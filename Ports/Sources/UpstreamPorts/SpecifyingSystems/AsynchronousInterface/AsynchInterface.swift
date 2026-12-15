@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 /// The asynchronous handshake from *Specifying Systems*.
 @TLAModel
-package enum AsynchInterfaceModel {
+package struct AsynchInterfaceModel {
     package enum Datum: String, CaseIterable {
         case d1, d2, d3
         case ap1 = "d1_OF_DATUM", ap2 = "d2_OF_DATUM"
@@ -19,42 +19,33 @@ package enum AsynchInterfaceModel {
         }
     }
 
-    package struct Configuration {
-        @TLAName("Data") package let dataValues: Set<Datum>
+    @TLAName("Data") package let dataValues: Set<Datum>
+
+    @TLAName("val") package var value: Datum
+    @TLAName("rdy") package var ready: Int
+    @TLAName("ack") package var acknowledged: Int
+
+    init(dataValues: Set<Datum>) {
+        self.dataValues = dataValues
+        value = oneOf(dataValues)
+        ready = oneOf(0...1)
+        acknowledged = ready
     }
 
-    package struct State {
-        @TLAName("val") package var value: Datum
-        @TLAName("rdy") package var ready: Int
-        @TLAName("ack") package var acknowledged: Int
+    @Action("Send") mutating func send() {
+        require(ready == acknowledged)
+        let datum = oneOf(dataValues)
+        value = datum
+        ready = 1 - ready
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case send = "Send"
-        case receive = "Rcv"
+    @Action("Rcv") mutating func receive() {
+        require(ready != acknowledged)
+        acknowledged = 1 - acknowledged
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "AsynchInterface") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals)
-            let state = State.initially(in: scope,
-                value: .oneOf(config.dataValues),
-                ready: .oneOf(IntRange(0, through: 1)),
-                acknowledged: .value(State.initial(\.ready)))
-
-            Do(Action.send, when: state.ready == state.acknowledged) {
-                With(config.dataValues) { datum in
-                    state.value.set(datum)
-                }
-                state.ready.set(1 - state.ready)
-            }
-            Do(Action.receive, when: state.ready != state.acknowledged) {
-                state.acknowledged.set(1 - state.acknowledged)
-            }
-            Invariant("TypeInvariant") {
-                config.dataValues.contains(state.value) && (0...1).contains(state.ready) && (0...1).contains(state.acknowledged)
-            }
-        }
+    @Invariant("TypeInvariant") var typeInvariant: Bool {
+        dataValues.contains(value) && (0...1).contains(ready) && (0...1).contains(acknowledged)
     }
 }
 

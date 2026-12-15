@@ -5,53 +5,37 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum DieHardModel {
-    package struct State {
-        package var big = 0
-        package var small = 0
-    }
+package struct DieHardModel {
+    package var big = 0
+    package var small = 0
 
-    package enum Action: String, CaseIterable, Sendable {
-        case fillSmallJug = "FillSmallJug"
-        case fillBigJug = "FillBigJug"
-        case emptySmallJug = "EmptySmallJug"
-        case emptyBigJug = "EmptyBigJug"
-        case smallToBig = "SmallToBig"
-        case bigToSmall = "BigToSmall"
-    }
+    @Action("FillSmallJug") mutating func fillSmallJug() { small = 3 }
+    @Action("FillBigJug") mutating func fillBigJug() { big = 5 }
+    @Action("EmptySmallJug") mutating func emptySmallJug() { small = 0 }
+    @Action("EmptyBigJug") mutating func emptyBigJug() { big = 0 }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "DieHard") { state in
-            Extends(.naturals)
-            Do(Action.fillSmallJug) { state.small.set(3) }
-            Do(Action.fillBigJug) { state.big.set(5) }
-            Do(Action.emptySmallJug) { state.small.set(0) }
-            Do(Action.emptyBigJug) { state.big.set(0) }
-            Do(Action.smallToBig) {
-                If(state.big + state.small <= 5) {
-                    state.big += state.small
-                    state.small.set(0)
-                } else: {
-                    state.small.set(state.small - (5 - state.big))
-                    state.big.set(5)
-                }
-            }
-            Do(Action.bigToSmall) {
-                If(state.big + state.small <= 3) {
-                    state.small.set(state.big + state.small)
-                    state.big.set(0)
-                } else: {
-                    state.big.set(state.big - (3 - state.small))
-                    state.small.set(3)
-                }
-            }
-            Invariant("TypeOK") {
-                (0...5).contains(state.big)
-                (0...3).contains(state.small)
-            }
-            Invariant("NotSolved") { state.big != 4 }
+    @Action("SmallToBig") mutating func smallToBig() {
+        if big + small <= 5 {
+            big = big + small
+            small = 0
+        } else {
+            small = small - (5 - big)
+            big = 5
         }
     }
+
+    @Action("BigToSmall") mutating func bigToSmall() {
+        if big + small <= 3 {
+            small = big + small
+            big = 0
+        } else {
+            big = big - (3 - small)
+            small = 3
+        }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool { (0...5).contains(big) && (0...3).contains(small) }
+    @Invariant("NotSolved") var notSolved: Bool { big != 4 }
 }
 
 package enum DieHardChecks {

@@ -6,69 +6,60 @@ import SwiftTLAMacros
 
 // Upstream: specifications/Prisoners_Single_Switch/Prisoner.tla.
 @TLAModel
-package enum PrisonerSingleSwitchModel {
+package struct PrisonerSingleSwitchModel {
     package enum Light: String, CaseIterable {
         case off, on
     }
 
-    package struct Configuration {
-        @TLAName("Prisoner") package let prisoners: Set<String>
-        @TLAName("Light_Unknown") package let initialLightIsUnknown: Bool
+    @TLAName("Prisoner") package let prisoners: Set<String>
+    @TLAName("Light_Unknown") package let initialLightIsUnknown: Bool
+
+    /// Upstream `Counter == CHOOSE p \in Prisoner : TRUE`.
+    var designatedCounter: String { prisoners.first(where: { _ in true })! }
+    var otherPrisoners: Set<String> { prisoners.subtracting(Set<String>([designatedCounter])) }
+    var signalLimit: Int { initialLightIsUnknown ? 2 : 1 }
+    var victoryThreshold: Int { initialLightIsUnknown ? 2 * prisoners.count - 1 : prisoners.count }
+
+    package var count: Int = 1
+    package var announced: Bool = false
+    package var signalled: [String: Int]
+    package var light: Light
+    @TLAName("has_visited") package var visitedPrisoners: Set<String> = Set<String>()
+
+    init(prisoners: Set<String>, initialLightIsUnknown: Bool) {
+        self.prisoners = prisoners
+        self.initialLightIsUnknown = initialLightIsUnknown
+        signalled = Dictionary(uniqueKeysWithValues: prisoners.subtracting(Set<String>([prisoners.first(where: { _ in true })!]))
+            .map { prisoner in (prisoner, 0) })
+        light = oneOf(initialLightIsUnknown ? Set<Light>([.off, .on]) : Set<Light>([.off]))
     }
 
-    package struct State {
-        package var count: Int = 1
-        package var announced: Bool = false
-        package var signalled: [String: Int]
-        package var light: Light
-        @TLAName("has_visited") package var visitedPrisoners: Set<String> = Set<String>()
-    }
-
-    package enum Action: Hashable, Sendable {
-        @TLAName("WardenAction") case visitSwitchRoom(prisoner: String)
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Prisoner") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.finiteSets, .naturals)
-            let designatedCounter = Select(from: config.prisoners) { _ in true }
-            let otherPrisoners = config.prisoners.removing(designatedCounter)
-            let signalLimit = If(config.initialLightIsUnknown, then: 2, else: 1)
-            let victoryThreshold = If(config.initialLightIsUnknown,
-                then: 2 * config.prisoners.count - 1, else: config.prisoners.count)
-
-            let state = State.initially(in: scope,
-                signalled: .value(Dictionary<String, Int>.mapping(over: otherPrisoners) { _ in 0 }),
-                light: .oneOf(If(config.initialLightIsUnknown,
-                then: SetExpr<Light>.literal(.off, .on),
-                else: SetExpr<Light>.literal(.off))))
-
-            let visitSwitchRoom = Do(Action.Label.visitSwitchRoom, over: config.prisoners) { prisoner in
-                If(prisoner == designatedCounter) {
-                    If(state.light == Light.on) {
-                        state.light.set(Light.off)
-                        state.count += 1
-                    }
-                    state.announced.set(state.count >= victoryThreshold)
-                }.ElseIf(state.light == Light.off && state.signalled[prisoner] < signalLimit) {
-                    state.light.set(Light.on)
-                    state.signalled[prisoner] += 1
-                }
-                state.visitedPrisoners.insert(prisoner)
+    @Action("WardenAction", fairness: .weakForEach)
+    mutating func visitSwitchRoom(@In(\Self.prisoners) prisoner: String) {
+        if prisoner == designatedCounter {
+            if light == .on {
+                light = .off
+                count = count + 1
             }
-            WeakFairness(each: visitSwitchRoom)
-
-            Invariant("TypeOK") {
-                IntRange(1, through: victoryThreshold + 1).contains(state.count)
-                    && Bool.all.contains(state.announced)
-                    && Functions(from: otherPrisoners, to: IntRange(0, through: 2)).contains(state.signalled)
-                    && SetExpr<Light>.literal(.off, .on).contains(state.light)
-                    && state.visitedPrisoners.isSubset(of: config.prisoners)
-            }
-            Invariant("VictoryOK") { !state.announced || state.visitedPrisoners == config.prisoners }
-            Eventually("Terminating", state.announced)
+            announced = count >= victoryThreshold
+        } else if light == .off && signalled[prisoner]! < signalLimit {
+            light = .on
+            signalled[prisoner] = signalled[prisoner]! + 1
         }
+        visitedPrisoners.insert(prisoner)
     }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        (1...victoryThreshold + 1).contains(count)
+            && Set<Bool>([false, true]).contains(announced)
+            && Dictionary.all(from: otherPrisoners, to: 0...2).contains(signalled)
+            && Set<Light>([.off, .on]).contains(light)
+            && visitedPrisoners.isSubset(of: prisoners)
+    }
+
+    @Invariant("VictoryOK") var victoryOK: Bool { !announced || visitedPrisoners == prisoners }
+
+    @Temporal("Terminating") var terminating: TemporalProperty { .eventually(announced) }
 }
 
 package enum PrisonerSingleSwitchChecks {

@@ -5,7 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum TransactionCommitModel {
+package struct TransactionCommitModel {
     package enum Manager: String, CaseIterable {
         case r1, r2, r3
         case ap1 = "r1_OF_RM", ap2 = "r2_OF_RM", ap3 = "r3_OF_RM"
@@ -21,50 +21,49 @@ package enum TransactionCommitModel {
         case working, prepared, committed, aborted
     }
 
-    package struct State {
-        @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
+    @TLAName("RM") package let resourceManagers: Set<Manager>
+
+    @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
+
+    init(resourceManagers: Set<Manager>) {
+        self.resourceManagers = resourceManagers
+        resourceManagerStates = Dictionary(uniqueKeysWithValues: resourceManagers.map { manager in (manager, Phase.working) })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Prepare") case prepare(manager: Manager)
-        @TLAName("Decide") case commitOrAbort(manager: Manager)
-    }
-
-    package struct Configuration {
-        @TLAName("RM") package let resourceManagers: Set<Manager>
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TCommit") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope,
-                resourceManagerStates: .value(Dictionary<Manager, Phase>.mapping(over: config.resourceManagers) { _ in Phase.working }))
-            let canCommit = config.resourceManagers.allSatisfy { manager in
-                state.resourceManagerStates[manager] == Phase.prepared || state.resourceManagerStates[manager] == Phase.committed
-            }
-            let noManagerHasCommitted = !config.resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.committed }
-
-            Do(Action.Label.prepare, over: config.resourceManagers) { manager in
-                Guard(state.resourceManagerStates[manager] == Phase.working)
-                state.resourceManagerStates[manager].set(Phase.prepared)
-            }
-            Do(Action.Label.commitOrAbort, over: config.resourceManagers) { manager in
-                Either {
-                    When(state.resourceManagerStates[manager] == Phase.prepared && canCommit) {
-                        state.resourceManagerStates[manager].set(Phase.committed)
-                    }
-                    When((state.resourceManagerStates[manager] == Phase.working || state.resourceManagerStates[manager] == Phase.prepared) && noManagerHasCommitted) {
-                        state.resourceManagerStates[manager].set(Phase.aborted)
-                    }
-                }
-            }
-
-            Invariant("TCTypeOK") {
-                Functions(from: config.resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted)).contains(state.resourceManagerStates)
-            }
-            Invariant("TCConsistent") {
-                noManagerHasCommitted || !config.resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.aborted }
-            }
+    var canCommit: Bool {
+        resourceManagers.allSatisfy { manager in
+            resourceManagerStates[manager]! == .prepared || resourceManagerStates[manager]! == .committed
         }
+    }
+
+    var noManagerHasCommitted: Bool {
+        !resourceManagers.contains { manager in resourceManagerStates[manager]! == .committed }
+    }
+
+    @Action("Prepare") mutating func prepare(manager: Manager) {
+        require(resourceManagers.contains(manager))
+        require(resourceManagerStates[manager]! == .working)
+        resourceManagerStates[manager] = .prepared
+    }
+
+    @Action("Decide") mutating func commitOrAbort(manager: Manager) {
+        require(resourceManagers.contains(manager))
+        if oneOf([true, false]) {
+            require(resourceManagerStates[manager]! == .prepared && canCommit)
+            resourceManagerStates[manager] = .committed
+        } else {
+            require((resourceManagerStates[manager]! == .working || resourceManagerStates[manager]! == .prepared)
+                && noManagerHasCommitted)
+            resourceManagerStates[manager] = .aborted
+        }
+    }
+
+    @Invariant("TCTypeOK") var typeOK: Bool {
+        Dictionary.all(from: resourceManagers, to: Set<Phase>([.working, .prepared, .committed, .aborted])).contains(resourceManagerStates)
+    }
+
+    @Invariant("TCConsistent") var consistent: Bool {
+        noManagerHasCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager]! == .aborted }
     }
 }
 
@@ -77,7 +76,7 @@ package enum TransactionCommitChecks {
     package static let oneAPManager = run("OneAPManager", .init(resourceManagers: [.ap1]))
     package static let scenarios = [threeManagers, aptCommit, oneManager, oneAPManager]
 
-    private static func run(_ name: String, _ configuration: TransactionCommitModel.Configuration) -> Run {
+    private static func run(_ name: String, _ configuration: TransactionCommitModel.Machine.Configuration) -> Run {
         .run(name, configuration: configuration, checking: [.TCTypeOK, .TCConsistent], deadlock: nil)
     }
 }
