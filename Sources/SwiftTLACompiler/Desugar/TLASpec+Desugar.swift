@@ -60,7 +60,7 @@ extension TLASpec {
       actions.append(.init(name: step.model.label.name, body: lowered.action, bindings: step.bindings,
         isTermination: false, displacedAssignmentTargets: lowered.displacedAssignmentTargets))
       invariants += lowered.assertions.enumerated().map {
-        NamedStatePredicate(name: CompilerAssertionName.step(label: step.model.label.name, ordinal: $0.offset),
+        NamedStatePredicate(name: "__step_assert_\(step.model.label.name)_\($0.offset)",
           body: step.bindings.reversed().reduce($0.element) { body, binding in
             .forAll(binding.domain, binding.name, body)
           })

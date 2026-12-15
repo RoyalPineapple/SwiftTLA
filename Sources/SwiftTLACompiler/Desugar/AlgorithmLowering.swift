@@ -1108,7 +1108,7 @@ enum AlgorithmLowerer {
         _ invariants: [NamedStatePredicate]
     ) -> [NamedStatePredicate] {
         invariants.enumerated().map { ordinal, invariant in
-            NamedStatePredicate(name: CompilerAssertionName.algorithm(ordinal: ordinal), body: invariant.body)
+            NamedStatePredicate(name: "__pcal_assert_\(ordinal)", body: invariant.body)
         }
     }
 
