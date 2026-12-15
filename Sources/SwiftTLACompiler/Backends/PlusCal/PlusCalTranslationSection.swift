@@ -1,4 +1,3 @@
-import PlusCalSyntax
 import TLAPlusParser
 import TLAPlusSyntax
 import SwiftTLA
@@ -14,11 +13,9 @@ struct RenderedSpecificationDefinition: Sendable, Equatable {
     let fairness: [TLAExpressionSource]
 
     func source(named name: String? = nil, startingWith initial: String = "Init") throws -> TLAModuleSource.Section {
-        let variables = try frame.map { ExprSyntax.reference(try IdentifierSyntax(validating: $0)) }
-        let next = ExprSyntax.reference(try IdentifierSyntax(validating: "Next"))
-        let stuttering = try ExprSyntax.alwaysStuttering(action: next, frame: variables.count == 1 ? variables[0] : .tuple(variables))
-        let initial = ExprSyntax.reference(try IdentifierSyntax(validating: initial))
-        return try Self.definition(named: name ?? self.name, predicates: [.syntax(initial), .syntax(stuttering)] + fairness)
+        let variables = frame.count == 1 ? frame[0] : "<<\(frame.joined(separator: ", "))>>"
+        let stuttering = TLAExpressionSource.assembled("[][Next]_\(raw: variables)")
+        return try Self.definition(named: name ?? self.name, predicates: [.reference(initial), stuttering] + fairness)
     }
 
     static func initialization(named name: String = "Init",
@@ -27,32 +24,19 @@ struct RenderedSpecificationDefinition: Sendable, Equatable {
     }
 
     static func definition(named name: String, predicates: [TLAExpressionSource],
-                           junction: JunctionListExprSyntax.Junction = .and) throws -> TLAModuleSource.Section {
-        let name = try IdentifierSyntax(validating: name)
-        let (emptyValue, bullet) = switch junction {
-        case .and: (true, "/\\")
-        case .or: (false, "\\/")
+                           junction: TLAInfixOperator = .and) throws -> TLAModuleSource.Section {
+        guard TLAModuleSource.syntaxIdentifier(name) != nil else {
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering,
+                path: "definitions.\(name)", expected: "an unreserved TLA+ identifier", actual: name,
+                nextSafeAction: "Choose a valid formal definition name.")
         }
-        let expressions = predicates.compactMap(\.expression)
-        guard expressions.count == predicates.count, expressions.allSatisfy(isInlineOperand) else {
-            // Legacy clauses arrive in their final layout. The library junction builder
-            // also moves multiline operands to a new line and may reindent them.
-            if predicates.count == 1 { return .rendered("\(name.text) == \(predicates[0])") }
-            return .rendered((["\(name.text) =="] + predicates.map { "  \(bullet) \($0)" }).joined(separator: "\n"))
-        }
-        let body: ExprSyntax = switch expressions.count {
-        case 0: .boolean(emptyValue)
-        case 1: expressions[0]
-        default: try JunctionListExprSyntax(junction: junction, elements: expressions).expression
-        }
-        return try .syntax(DeclListSyntax([.definition(OperatorDeclSyntax(name.text, body: body))]))
-    }
-
-    private static func isInlineOperand(_ expression: ExprSyntax) -> Bool {
-        if case .junctionList = expression.expressionKind { return false }
-        let tokens = expression.tokens()
-        return tokens.first?.leadingTrivia.isEmpty == true && tokens.allSatisfy { token in
-            !token.leadingTrivia.contains(10) && !token.leadingTrivia.contains(13)
+        // Legacy clauses arrive in their final layout and stay source.
+        let section: (String) -> TLAModuleSource.Section = predicates.allSatisfy { $0.expression != nil }
+            ? TLAModuleSource.Section.declaration : TLAModuleSource.Section.rendered
+        switch predicates.count {
+        case 0: return section("\(name) == \(junction == .and ? "TRUE" : "FALSE")")
+        case 1: return section("\(name) == \(predicates[0])")
+        default: return section((["\(name) =="] + predicates.map { "  \(junction.rawValue) \($0)" }).joined(separator: "\n"))
         }
     }
 }
@@ -68,7 +52,7 @@ enum PlusCalTranslationSection {
 
     /// Marks the compiler's ordered translation declarations as one replaceable PlusCal region.
     static func markedSections(_ sections: [Section]) -> [Section] {
-        [.trivia(.beginTranslation)] + sections + [.trivia(.endTranslation)]
+        [.trivia(#"\* BEGIN TRANSLATION"#)] + sections + [.trivia(#"\* END TRANSLATION"#)]
     }
 
     struct SpecificationSelection {
@@ -171,7 +155,7 @@ enum PlusCalTranslationSection {
             self.section = section
             switch section {
             case .syntax(let declarations):
-                (names, references) = Self.inspect(declarations.positionedElements)
+                (names, references) = Self.inspect(declarations)
             case .syntaxFragment(_, let node):
                 names = []
                 references = Self.references(in: [node])
@@ -179,74 +163,49 @@ enum PlusCalTranslationSection {
                 names = []
                 references = []
             case .rendered(let legacy):
-                let parsed = TLAPlusParser.Parser.parseDeclarationList(source: legacy)
-                do {
-                    let declarations = try parsed.requireCompleteSyntax()
-                    (names, references) = Self.inspect(declarations.positionedElements)
-                } catch is ParseDiagnostic {
-                    (names, references) = Self.recovered(parsed.root)
-                } catch FragmentParseError.incompleteSyntax {
-                    (names, references) = Self.recovered(parsed.root)
+                let module = Parser.parse(source: "---- MODULE Section ----\n\(legacy)\n====\n").module
+                if module.hasError {
+                    // Keep the original section and conservatively recognize names from the recovered
+                    // declaration headers and identifier tokens. Trivia and literal contents never supply identifiers.
+                    names = Set(module.units.compactMap(Self.name))
+                    references = Set(module.units.flatMap { $0.tokens(viewMode: .sourceAccurate) }
+                        .filter { if case .identifier = $0.tokenKind { true } else { false } }.map(\.text))
+                } else {
+                    (names, references) = Self.inspect(Array(module.units))
                 }
             }
         }
 
         static func hasContent(_ section: Section) -> Bool {
-            switch section {
-            case .syntax(let declarations): !declarations.isEmpty
-            case .syntaxFragment(let prefix, let node): !prefix.isEmpty || node.totalLength.utf8Length != 0
-            case .trivia(let trivia): !trivia.description.isEmpty
-            case .rendered(let legacy): !legacy.isEmpty
-            }
+            !section.text.isEmpty
         }
 
-        private static func inspect(_ declarations: [Syntax]) -> (Set<String>, Set<String>) {
-            (Set(declarations.compactMap(name)), references(in: declarations))
+        private static func inspect(_ declarations: [DeclSyntax]) -> (Set<String>, Set<String>) {
+            (Set(declarations.compactMap(name)), references(in: declarations.map(Syntax.init)))
         }
 
-        private static func name(_ declaration: Syntax) -> String? {
-            switch PlusCalSyntax.DefinitionSyntax(declaration) {
-            case .operator(let definition)?: identifier(definition.nameToken._syntaxNode)
-            case .instance(let definition)?: identifier(definition.nameToken._syntaxNode)
-            case .function(let definition)?: identifier(definition.nameToken._syntaxNode)
-            case .local(let local)?: name(local.declarationNode)
-            default: nil
-            }
-        }
-
-        private static func identifier(_ node: Syntax) -> String? {
-            guard let token = TokenSyntax(node), token.tokenKind == .identifier else { return nil }
-            return token.text
+        private static func name(_ declaration: DeclSyntax) -> String? {
+            if let definition = declaration.as(OperatorDeclSyntax.self) { return definition.definedName }
+            if let instance = declaration.as(ModuleDefinitionDeclSyntax.self) { return instance.signature.name.text }
+            return declaration.as(FunctionDeclSyntax.self)?.name.text
         }
 
         private static func references(in nodes: [Syntax]) -> Set<String> {
             var pending = nodes
             var references: Set<String> = []
             while let node = pending.popLast() {
-                if let reference = DeclReferenceExprSyntax(node), reference.baseName.tokenKind == .identifier {
-                    references.insert(reference.baseName.text)
-                } else if let qualified = QualifiedReferenceExprSyntax(node) {
-                    if let qualifier = identifier(qualified.qualifier) {
-                        references.insert(qualifier)
-                    } else {
-                        pending.append(qualified.qualifier)
+                if let reference = node.as(GeneralIdentifierExprSyntax.self) {
+                    if let qualifier = reference.prefixElements.first {
+                        if let name = qualifier.name, case .identifier = name.tokenKind { references.insert(name.text) }
+                        pending.append(contentsOf: reference.prefixElements.compactMap { $0.arguments.map(Syntax.init) })
+                    } else if let name = reference.name, case .identifier = name.tokenKind {
+                        references.insert(name.text)
                     }
                 } else {
                     pending.append(contentsOf: node.children(viewMode: .sourceAccurate))
                 }
             }
             return references
-        }
-
-        // The library cannot strictly parse every legacy declaration. Keep the
-        // original section and conservatively recognize names from the recovered
-        // declaration headers and identifier tokens. Trivia and literal contents
-        // never supply identifiers.
-        private static func recovered(_ fragment: Syntax) -> (Set<String>, Set<String>) {
-            let declarations = fragment.children(viewMode: .sourceAccurate)
-                .first(where: { $0.kind == .declarationList })?.children(viewMode: .sourceAccurate) ?? []
-            let identifiers = fragment.tokens(viewMode: .sourceAccurate).filter { $0.tokenKind == .identifier }.map(\.text)
-            return (Set(declarations.compactMap(name)), Set(identifiers))
         }
     }
 }

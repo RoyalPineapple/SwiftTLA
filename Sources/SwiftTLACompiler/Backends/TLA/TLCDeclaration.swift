@@ -1,4 +1,5 @@
-import TLCSyntax
+import TLAPlusParser
+import TLAPlusSyntax
 import SwiftTLA
 
 /// Keep generated bindings identifiable until composite values have been lifted into the module.
@@ -17,38 +18,41 @@ package enum TLCDeclaration: Equatable, Sendable {
         }
     }
 
-    func directive() throws -> DirectiveSyntax {
+    /// The directive line, checked by TLC's configuration grammar.
+    func directive() throws -> String {
+        let line: String
         switch self {
         case .constant(let name, let value):
-            let binding = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: name),
-                value: value.configurationLiteral())
-            return try DirectiveSyntax(.constant, bindings: [binding])
+            line = "CONSTANT \(name) = \(try value.configurationLiteral())"
         case .replacement(let name, let module, let target):
-            let binding = try ConstantBindingSyntax(name: ConfigNameSyntax(validating: name),
-                overrideModule: module, overrideTarget: target)
-            return try DirectiveSyntax(.constant, bindings: [binding])
+            // `]_` would read as one token.
+            let qualifier = module.map { "[\($0)]" + (target.hasPrefix("_") ? " " : "") } ?? ""
+            line = "CONSTANT \(name) <- \(qualifier)\(target)"
         case .constraint(let name):
-            return try DirectiveSyntax(.constraint, name: name)
+            line = "CONSTRAINT \(name)"
         case .actionConstraint(let name):
-            return try DirectiveSyntax(.actionConstraint, name: name)
-        case .external:
-            throw ConfigurationSyntaxError.expectedDirective
+            line = "ACTION_CONSTRAINT \(name)"
+        case .external(let line):
+            return line
         }
+        return try TLCConfiguration.checkedDirective(line)
     }
 }
 
 private extension TLAValue {
-    func configurationLiteral() throws -> ConfigValueSyntax {
+    func configurationLiteral() throws -> String {
         switch self {
-        case .int(let n): return .init(integer: n)
-        case .bool(let value): return .init(boolean: value)
-        case .string(let value): return .init(string: FormalStringEncoding.encode(value))
-        case .constant(let name): return try .init(modelValue: name)
+        case .int(let n): return String(n)
+        case .bool(let value): return value ? "TRUE" : "FALSE"
+        case .string(let value): return Self.stringSyntax(value).description
+        case .constant(let name): return name
         case .set(let values):
             let elements = try values.map { try $0.configurationLiteral() }
-            return .init(elements: orderedLiteralElements(elements))
+            return "{\(elements.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }.joined(separator: ", "))}"
         case .record, .tuple, .function:
-            throw ConfigurationSyntaxError.expectedValue
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering, path: "TLC configuration",
+                expected: "a configuration literal", actual: description,
+                nextSafeAction: "Lift the composite value into a module definition.")
         }
     }
 }

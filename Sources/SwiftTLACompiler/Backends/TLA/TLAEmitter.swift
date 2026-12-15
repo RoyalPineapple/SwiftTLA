@@ -24,37 +24,26 @@ private enum ActionRenderingTask {
 }
 
 private enum CompoundActionSyntax {
-    case junction(ExprSyntax.Operator)
+    case junction
     case conditional
-    case definition(String)
-    case existential(String)
+    case definition
+    case existential
 
+    /// A complete span alternates delimiter fragments and operand nodes. A
+    /// child that needed multiple fragments leaves the span in its original layout.
     func construct(_ parts: ArraySlice<TLAExpressionSource>) throws -> ExprSyntax? {
-        // A complete span alternates delimiter fragments and operand nodes. A
-        // child that needed multiple fragments leaves the span in its original layout.
-        let offsets: [Int]
-        if case .conditional = self {
-            guard parts.count == 7 else { return nil }
-            offsets = [1, 3, 5]
-        } else {
-            guard parts.count == 5 else { return nil }
-            offsets = [1, 3]
+        guard parts.count == (self == .conditional ? 7 : 5) else { return nil }
+        var template = TLASourceTemplate(stringLiteral: "")
+        for (offset, part) in parts.enumerated() {
+            if offset.isMultiple(of: 2) {
+                guard case .text(let delimiter) = part else { return nil }
+                template.append(delimiter)
+            } else {
+                template.append(part)
+            }
         }
-        let nodes = offsets.compactMap { parts[parts.startIndex + $0].expression }
-        guard nodes.count == offsets.count else { return nil }
-        switch self {
-        case .junction(let operation):
-            return ExprSyntax.retainingInfix(nodes[0], operation, nodes[1]).map(ExprSyntax.parentheses)
-        case .conditional:
-            return .parentheses(IfThenElseExprSyntax(condition: nodes[0], thenExpression: .parentheses(nodes[1]),
-                elseExpression: .parentheses(nodes[2])).expression)
-        case .definition(let name):
-            let definition = try OperatorDeclSyntax(name, body: nodes[0])
-            return try .parentheses(LetInExprSyntax(definitions: [definition], body: nodes[1]).expression)
-        case .existential(let name):
-            let binding = try QuantifierBindingSyntax(names: [IdentifierSyntax(validating: name)], domain: nodes[0])
-            return try .parentheses(QuantifiedExprSyntax(.existential, bindings: [binding], body: nodes[1]).expression)
-        }
+        guard template.typed else { return nil }
+        return ExprSyntax.assembled(template)
     }
 }
 
@@ -1031,7 +1020,7 @@ struct TLAEmitter {
                         parts.append(.text(fold.onSuccess("\(target)' = \(fold.value)")))
                     } else {
                         let reference = TLAExpressionSource.reference(target)
-                        let next = reference.expression.map { TLAExpressionSource.syntax(.prime($0)) } ?? .text("\(target)'")
+                        let next = TLAExpressionSource.assembled("\(reference)'")
                         let assignment = try next.infix(.equal, stateSource(value))
                         parts.append(try actionGuard(assignment, by: evaluationDefined(value)))
                     }
@@ -1054,7 +1043,7 @@ struct TLAEmitter {
                     if let defined {
                         parts.append(.text("(IF \(defined) THEN "))
                     } else {
-                        tasks.append(.assemble(.existential(name), start: parts.count))
+                        tasks.append(.assemble(.existential, start: parts.count))
                     }
                     parts.append(.text("(\\E \(name) \\in "))
                     parts.append(try stateSource(set))
@@ -1093,18 +1082,18 @@ struct TLAEmitter {
                     if let defined {
                         parts.append(.text("(IF \(defined) THEN "))
                     } else {
-                        tasks.append(.assemble(.definition(name), start: parts.count))
+                        tasks.append(.assemble(.definition, start: parts.count))
                     }
                     parts.append(.text("(LET \(name) == "))
                     parts.append(try stateSource(value))
                     parts.append(.text(" IN "))
                     schedule([.expression(body), .text(defined == nil ? ")" : ") ELSE FALSE)")])
                 case .and(let lhs, let rhs):
-                    tasks.append(.assemble(.junction(.and), start: parts.count))
+                    tasks.append(.assemble(.junction, start: parts.count))
                     parts.append(.text("("))
                     schedule([.expression(lhs), .text(" /\\ "), .expression(rhs), .text(")")])
                 case .or(let lhs, let rhs):
-                    tasks.append(.assemble(.junction(.or), start: parts.count))
+                    tasks.append(.assemble(.junction, start: parts.count))
                     parts.append(.text("("))
                     schedule([.expression(lhs), .text(" \\/ "), .expression(rhs), .text(")")])
                 }
@@ -2127,11 +2116,7 @@ struct TLAEmitter {
                     children.append(cell)
                 }
                 let names = children.map { _ in local() }
-                let field = try RecordFieldNameSyntax(validating: "value")
-                let nodes = try names.map { name in
-                    try MemberAccessExprSyntax(base: .reference(IdentifierSyntax(validating: name)), fieldName: field).expression
-                }
-                let operands = nodes.map(TLAExpressionSource.syntax)
+                let operands = names.map { TLAExpressionSource.assembled("\(raw: $0).value") }
                 let isSwiftDivision = value.operation == .swiftQuotient || value.operation == .swiftRemainder
                 let expression: String
                 if isSwiftDivision {
@@ -2140,8 +2125,6 @@ struct TLAEmitter {
                         magnitude: local(), remainder: local())
                     let withDivisor = try TLAExpressionSource.syntax(computation).binding(divisor, to: operands[1])
                     expression = try withDivisor.binding(dividend, to: operands[0]).description
-                } else if let written = try value.operation.constructed(nodes, binderName: binderName) {
-                    expression = written.description
                 } else {
                     let syntax = try value.operation.tlaSyntax(operandCount: operands.count, binderName: binderName, recordName: local)
                     expression = syntax.map { part in
@@ -2632,15 +2615,8 @@ struct TLAEmitter {
     }
 
     private func signedArithmeticNotEqual(_ lhs: TLAExpressionSource, _ rhs: TLAExpressionSource) throws -> TLAExpressionSource {
-        try TLAExpressionSource.assembling([lhs, rhs], spelling: { "\(lhs) # \(rhs)" }) { operands in
-            let operation = try OperatorReferenceExprSyntax(validatingSpelling: "#")
-            let node = try InfixOperatorExprSyntax(leftOperand: operands[0], operator: operation,
-                rightOperand: operands[1], grouping: .byPrecedence)
-            // Some legacy operands rely on the surrounding guard's precedence.
-            guard node.leftOperand.expressionKind == operands[0].expressionKind,
-                  node.rightOperand.expressionKind == operands[1].expressionKind else { return nil }
-            return node.expression
-        }
+        // Operands that rely on the surrounding guard's precedence stay text.
+        TLAExpressionSource.assembled("\(lhs) # \(rhs)")
     }
 
     private func signedDivisionSites(_ operation: CompiledOperation, dividend: TLAExpressionSource,
@@ -2664,49 +2640,45 @@ struct TLAEmitter {
     }
 
     private func signedDivisionBody(dividend: String, divisor: String) throws -> ExprSyntax {
-        let lhs = try ExprSyntax.reference(IdentifierSyntax(validating: dividend))
-        let rhs = try ExprSyntax.reference(IdentifierSyntax(validating: divisor))
-        func negative(_ operand: ExprSyntax) -> ExprSyntax {
-            .parentheses(PrefixOperatorExprSyntax(operator: .negative, operand: operand).expression)
+        let lhs = try reference(dividend), rhs = try reference(divisor)
+        return try typed("(IF \(rhs) < 0 THEN (-\(lhs)) \\div (-\(rhs)) ELSE \(lhs) \\div \(rhs))")
+    }
+
+    private func reference(_ name: String) throws -> ExprSyntax {
+        guard let expression = ExprSyntax.reference(name) else {
+            throw CompiledValueType.diagnostic("rendering.swiftArithmetic", "invalid local name \(name)")
         }
-        return .parentheses(IfThenElseExprSyntax(condition: .binary(rhs, .lessThan, .integer(0)),
-            thenExpression: .binary(negative(lhs), .div, negative(rhs)),
-            elseExpression: .binary(lhs, .div, rhs)).expression)
+        return expression
+    }
+
+    private func typed(_ template: TLASourceTemplate) throws -> ExprSyntax {
+        guard let expression = TLAExpressionSource.assembled(template).expression else {
+            throw CompiledValueType.diagnostic("rendering.swiftArithmetic", "expected typed signed arithmetic")
+        }
+        return expression
     }
 
     private func swiftDivisionBody(_ operation: CompiledOperation, dividend: String, divisor: String,
                                    magnitude: String, remainder: String) throws -> ExprSyntax {
-        func reference(_ name: String) throws -> ExprSyntax {
-            try .reference(IdentifierSyntax(validating: name))
-        }
         let lhs = try reference(dividend)
         let rhs = try reference(divisor)
         let modulus = try reference(magnitude)
         let residue = try reference(remainder)
-        let zero = ExprSyntax.integer(0)
-        let negativeDivisor = ExprSyntax.binary(rhs, .lessThan, zero)
-        let negativeRHS = PrefixOperatorExprSyntax(operator: .negative, operand: rhs).expression
-        let absoluteDivisor = IfThenElseExprSyntax(condition: negativeDivisor, thenExpression: negativeRHS, elseExpression: rhs)
-        let nonzeroResidue = ExprSyntax.binary(residue, .notEqual, zero)
-        let dividendIsNegative = ExprSyntax.binary(lhs, .lessThan, zero)
-        let roundsAwayFromZero = ExprSyntax.binary(dividendIsNegative, .and, nonzeroResidue,
-            grouping: .byPrecedence)
-        let signedRemainder = IfThenElseExprSyntax(condition: roundsAwayFromZero,
-            thenExpression: .binary(residue, .subtract, modulus), elseExpression: residue).expression
+        let absoluteDivisor = try typed("IF \(rhs) < 0 THEN -\(rhs) ELSE \(rhs)")
+        let signedRemainder = try typed(
+            "IF \(lhs) < 0 /\\ \(residue) /= 0 THEN \(residue) - \(modulus) ELSE \(residue)")
         let result: ExprSyntax
         if operation == .swiftRemainder {
             result = signedRemainder
         } else {
             // Removing the signed residue moves toward zero. The resulting dividend
             // divides exactly, even in TLC's Naturals override for negative operands.
-            let exact = ExprSyntax.binary(lhs, .subtract, .parentheses(signedRemainder))
-            let quotient = ExprSyntax.binary(.parentheses(exact), .div, modulus)
-            let negativeQuotient = PrefixOperatorExprSyntax(operator: .negative, operand: .parentheses(quotient)).expression
-            result = IfThenElseExprSyntax(condition: negativeDivisor, thenExpression: negativeQuotient, elseExpression: quotient).expression
+            let quotient = try typed("(\(lhs) - (\(signedRemainder))) \\div \(modulus)")
+            result = try typed("IF \(rhs) < 0 THEN -(\(quotient)) ELSE \(quotient)")
         }
         let withResidue = try TLAExpressionSource.syntax(result).binding(remainder,
-            to: .syntax(.binary(lhs, .percent, modulus)))
-        let withModulus = try withResidue.binding(magnitude, to: .syntax(.parentheses(absoluteDivisor.expression)))
+            to: .syntax(typed("\(lhs) % \(modulus)")))
+        let withModulus = try withResidue.binding(magnitude, to: .syntax(typed("(\(absoluteDivisor))")))
         guard let syntax = withModulus.expression else {
             throw CompiledValueType.diagnostic("rendering.swiftArithmetic", "expected typed signed arithmetic")
         }
@@ -2766,9 +2738,7 @@ struct TLAEmitter {
             if case .stutteringStep = claim.operation {
                 let action = try stateSource(claim)
                 let frame = try stateSource(claim.children[0]).parenthesized()
-                return try TLAExpressionSource.assembling([action, frame], spelling: { "[][\(action)]_\(frame)" }) {
-                    try .alwaysStuttering(action: $0[0], frame: $0[1])
-                }
+                return TLAExpressionSource.assembled("[][\(action)]_\(frame)")
             }
             return try stateSource(claim).prefixed(.always)
         case .eventually(let predicate):
@@ -2836,11 +2806,9 @@ struct TLAEmitter {
         let fields = variables.map(TLAExpressionSource.reference)
         let frame = try condition.projection.map { try stateSource($0).parenthesized() }
             ?? (fields.count == 1 ? fields[0] : .tuple(fields))
-        let strength: FairnessExprSyntax.Strength = condition.isStrong ? .strong : .weak
+        let strength = condition.isStrong ? "SF_" : "WF_"
         func fair(_ action: TLAExpressionSource) throws -> TLAExpressionSource {
-            try TLAExpressionSource.assembling([frame, action], spelling: { "\(strength.rawValue)\(frame)(\(action))" }) {
-                try FairnessExprSyntax(strength, frame: $0[0], action: $0[1]).expression
-            }
+            TLAExpressionSource.assembled("\(raw: strength)\(frame)(\(action))")
         }
         let action: TLAExpressionSource
         switch condition.scope {
@@ -3128,14 +3096,19 @@ struct TLAEmitter {
                     parts.append(operands[0].multiplying(operands[1]).parenthesized())
                     continue
                 }
-                let nodes = operands.compactMap(\.expression)
-                if nodes.count == operands.count, let syntax = try operation.constructed(nodes, binderName: binderName) {
+                let template = try operation.tlaSyntax(operandCount: operands.count,
+                    binderName: binderName, recordName: { localName("record") })
+                var source = TLASourceTemplate(stringLiteral: "")
+                for part in template {
+                    switch part {
+                    case .text(let text): source.append(text)
+                    case .operand(let i): source.append(operands[i])
+                    }
+                }
+                if case .syntax(let syntax) = TLAExpressionSource.assembled(source) {
                     parts.append(.syntax(syntax))
                 } else {
-                    // A legacy child or unsupported spelling keeps the original template
-                    // and its operand order. Never parse that text to synthesize a node.
-                    let template = try operation.tlaSyntax(operandCount: operands.count,
-                        binderName: binderName, recordName: { localName("record") })
+                    // A legacy child or unsupported spelling keeps the original template and its operand order.
                     for part in template {
                         switch part {
                         case .text(let text): parts.append(.text(text))
@@ -3259,17 +3232,14 @@ struct TLAEmitter {
                 case .value, .stateVariable, .boundValue:
                     parts.append(try stateSource(expression, stateNames: stateNames))
                 case .integerSet: parts.append(.reference("Int"))
-                case .stringSet: parts.append(.syntax(BuiltinSetExprSyntax(.string).expression))
+                case .stringSet: parts.append(.reference("STRING"))
                 case .typeParameterValues(let name): parts.append(.reference(name))
                 case .checkingRegister(let id):
                     parts.append(try TLAExpressionSource.reference("TLCGet").applying([.literal(.int(id.ordinal))]))
                 case .checkingLevel:
                     parts.append(try TLAExpressionSource.reference("TLCGet").applying([.literal(.string("level"))]))
                 case .checkingDiameter:
-                    let getter = try ExprSyntax.reference(IdentifierSyntax(validating: "TLCGet"))
-                    let get = try OperatorApplicationExprSyntax(base: getter, arguments: [TLAValue.stringSyntax("stats")]).expression
-                    let field = try RecordFieldNameSyntax(validating: "diameter")
-                    parts.append(.syntax(MemberAccessExprSyntax(base: get, fieldName: field).expression))
+                    parts.append(.assembled(#"TLCGet("stats").diameter"#))
                 case .setCheckingRegister(let id):
                     tasks.append(.application(.reference("TLCSet"), start: parts.count, explicitEmptyList: false))
                     tasks.append(.operand(expression.children[0]))
@@ -3702,7 +3672,7 @@ struct TLAEmitter {
 /// Operand-delimited TLA+ syntax, independent of the expression representation.
 extension CompiledOperation {
     /// Direct infix rendering after checked arithmetic and control have selected their lowering.
-    var tlaInfixOperator: ExprSyntax.Operator? {
+    var tlaInfixOperator: TLAInfixOperator? {
         switch self {
         case .add: .add
         case .subtract: .subtract

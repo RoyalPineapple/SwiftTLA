@@ -18,17 +18,16 @@ extension ConfiguredInt64 {
         lines.remove(at: marker)
         let body = lines.joined(separator: "\n")
         let bytes = Array(body.utf8)
-        guard let module = try? Parser.parse(source: bytes).requireSingleCompleteModule() else {
-            throw invalidCheckingView()
-        }
+        let file = Parser.parse(source: body)
+        guard !file.hasError else { throw invalidCheckingView() }
         // A copy in a comment, or a longer definition sharing the expected prefix,
         // is not the local arithmetic instance selected by this module.
-        let locals = module.localDeclarations
-        let localDefinitions = Set(locals.compactMap { OperatorDeclSyntax($0.declarationNode)?.name.text })
+        let locals = file.module.units.filter(\.isLocal)
+        let localDefinitions = Set(locals.compactMap { $0.as(OperatorDeclSyntax.self)?.definedName })
         let helpers = try locals.compactMap { local -> (Self, Range<AbsolutePosition>)? in
-            guard let instance = InstanceDeclSyntax(local.declarationNode),
-                  instance.module.text == "Integers" else { return nil }
-            let name = instance.name.text
+            guard let instance = local.as(ModuleDefinitionDeclSyntax.self),
+                  instance.instantiation.moduleName.text == "Integers" else { return nil }
+            let name = instance.signature.name.text
             guard name.hasSuffix("Math"), name.count > 4 else { return nil }
             let prefix = String(name.dropLast(4))
             let base = ConfiguredInt64(prefix: prefix)
@@ -41,20 +40,18 @@ extension ConfiguredInt64 {
             let end = start.advanced(by: definitions.count)
             guard end.utf8Offset <= bytes.count,
                   bytes[start.utf8Offset..<end.utf8Offset].elementsEqual(definitions),
-                  locals.contains(where: { $0.endPosition == end }) else { return nil }
+                  locals.contains(where: { $0.endPositionBeforeTrailingTrivia == end }) else { return nil }
             return (wire, start..<end)
         }
         guard helpers.count == 1, let (wire, range) = helpers.first else { throw invalidCheckingView() }
-        return (wire, try wire.decode(Syntax(module), bytes: bytes, removing: range))
+        return (wire, try wire.decode(Syntax(file), bytes: bytes, removing: range))
     }
 
     /// The text overload is for an existing source boundary. Compiled operands
     /// that already have a syntax tree keep their positioned children.
     package func checkingView(_ text: String) throws -> String {
-        let bytes = Array(text.utf8)
-        let parsed = Parser.parseExpression(source: bytes)
-        guard (try? parsed.requireCompleteSyntax()) != nil else { throw Self.invalidCheckingView() }
-        return try decode(parsed.root, bytes: bytes)
+        guard let parsed = ExprSyntax.parsed(text) else { throw Self.invalidCheckingView() }
+        return try checkingView(parsed)
     }
 
     func checkingView(_ expression: ExprSyntax) throws -> String {
@@ -101,29 +98,30 @@ extension ConfiguredInt64 {
         while let step = pending.popLast() {
             switch step {
             case .visit(let node):
-                if let helpers, node.kind == .localDeclaration, helpers.contains(node.positionAfterSkippingLeadingTrivia) {
+                if let helpers, node.is(DeclSyntax.self), helpers.contains(node.positionAfterSkippingLeadingTrivia) {
                     if node.positionAfterSkippingLeadingTrivia == helpers.lowerBound {
                         edits.append(SourceEdit(range: helpers, replacement: ""))
                     }
-                } else if let call = OperatorApplicationExprSyntax(node),
-                          let name = DeclReferenceExprSyntax(call.base)?.baseName.text, names.contains(name) {
-                    guard call.arguments.count == (name == inRange ? 1 : 2) else { throw Self.invalidCheckingView() }
+                } else if let call = node.as(OperatorApplicationExprSyntax.self),
+                          let name = call.callee.referenceName, names.contains(name) {
+                    guard call.arguments.arguments.count == (name == inRange ? 1 : 2) else { throw Self.invalidCheckingView() }
                     pending.append(.apply(call, name, edits.count))
-                    for argument in call.arguments.reversed() { pending.append(.visit(Syntax(argument))) }
-                } else if let tuple = ExprSyntax(node), tuple.expressionKind == .tuple,
-                          let tag = tuple.operands.first, tag.expressionKind == .stringLiteral,
+                    for argument in call.arguments.arguments.reversed() { pending.append(.visit(Syntax(argument.value))) }
+                } else if let tuple = node.as(TupleExprSyntax.self),
+                          let tag = tuple.elements.first?.expression, tag.is(StringLiteralExprSyntax.self),
                           tag.trimmedDescription == marker {
-                    let limbs = tuple.operands.dropFirst().compactMap { field -> Int? in
+                    let operands = tuple.elements.map(\.expression)
+                    let limbs = operands.dropFirst().compactMap { field -> Int? in
                         let text = field.trimmedDescription
                         guard let number = Int(text), String(number) == text else { return nil }
                         return number
                     }
-                    guard tuple.operands.count == 5, let value = Self.checkedLiteralValue(limbs) else {
+                    guard operands.count == 5, let value = Self.checkedLiteralValue(limbs) else {
                         throw Self.invalidCheckingView()
                     }
                     edits.append(SourceEdit(range: tuple.trimmedRange,
                         replacement: InitialIntFailureObservation.checkedIntegerLiteral(value)))
-                } else if let token = TokenSyntax(node) {
+                } else if let token = node.as(TokenSyntax.self) {
                     guard token.text != marker, !names.contains(token.text), !internalNames.contains(token.text) else {
                         throw Self.invalidCheckingView()
                     }
@@ -133,8 +131,9 @@ extension ConfiguredInt64 {
 
             case .apply(let call, let name, let index):
                 var children = edits[index...]
-                let operands = call.arguments.map { operand in
-                    let range = operand.trimmedRange
+                let operands = call.arguments.arguments.map { operand in
+                    // The argument's own range ends before its separating comma.
+                    let range = operand.value.trimmedRange
                     let changes = children.prefix { $0.range.lowerBound < range.upperBound }
                     children.removeFirst(changes.count)
                     return render(range, changes)

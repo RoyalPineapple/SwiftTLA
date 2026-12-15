@@ -1,22 +1,6 @@
-import TLCParser
-import TLCSyntax
+import TLAPlusParser
 import TLAPlusSyntax
 import SwiftTLA
-
-extension DirectiveSyntax {
-    init(_ kind: DirectiveKind, name: String) throws {
-        try self.init(kind, values: [ConfigValueSyntax(identifier: name)])
-    }
-}
-
-extension ConfigurationSyntax {
-    package var completeDirectives: [DirectiveSyntax]? {
-        guard diagnostics.isEmpty else { return nil }
-        let directives = self.directives
-        guard directives.count == children(viewMode: .all).dropLast().count else { return nil }
-        return directives
-    }
-}
 
 struct TLCModuleReplacement: Equatable, Sendable {
     let moduleName: String
@@ -45,10 +29,10 @@ package enum TLCStart: Equatable, Sendable {
         }
     }
 
-    func directives() throws -> [DirectiveSyntax] {
+    func directives() -> [String] {
         switch self {
-        case .specification(let name): [try .init(.specification, name: name)]
-        case .initialAndNext(let initial, let next): [try .init(.initial, name: initial), try .init(.next, name: next)]
+        case .specification(let name): ["SPECIFICATION \(name)"]
+        case .initialAndNext(let initial, let next): ["INIT \(initial)", "NEXT \(next)"]
         case .declared: []
         }
     }
@@ -261,68 +245,37 @@ package struct TLCConfiguration: Equatable, Sendable {
     }
 
     package func render(usesSymmetryReduction: Bool) throws -> String {
-        var sections: [String] = []
-        var directives: [DirectiveSyntax] = []
-        var pending: Trivia = []
-        var external: [String] = []
-
-        func append(_ directive: DirectiveSyntax) throws {
-            directives.append(try directive.withLeadingTrivia(pending))
-            pending = .newline
+        var lines: [String] = []
+        func append(_ keyword: String, name: String) throws {
+            lines.append(try Self.checkedDirective("\(keyword) \(name)"))
         }
-        func append(_ kind: DirectiveKind, name: String) throws {
-            try append(DirectiveSyntax(kind, name: name))
-        }
-        func writeTypedSection() throws {
-            sections.append(try ConfigurationSyntax(reusing: directives, endOfFileTrivia: pending).description)
-            directives.removeAll(keepingCapacity: true)
-            pending = []
-        }
-        func appendExternal() throws {
-            guard !external.isEmpty else { return }
-            let source = external.joined(separator: "\n") + "\n"
-            external.removeAll(keepingCapacity: true)
-            let parsed = TLCParser.Parser.parse(source: source)
-            // These declarations come from the reference tool. Keep unsupported directive
-            // grammar at that boundary, with the original spacing and order.
-            guard let imported = parsed.completeDirectives else {
-                try writeTypedSection()
-                sections.append(source)
-                return
-            }
-            if let first = imported.first {
-                directives.append(try first.withLeadingTrivia(pending + first.keyword.leadingTriviaPieces))
-                directives.append(contentsOf: imported.dropFirst())
-                pending = parsed.endOfFileToken.leadingTriviaPieces
-            } else {
-                pending += parsed.endOfFileToken.leadingTriviaPieces
-            }
-        }
-
         if !assumptionsOnly {
-            for directive in try start.directives() { try append(directive) }
-            try append(DirectiveSyntax(.checkDeadlock, values: [.init(boolean: checkDeadlock)]))
+            for directive in start.directives() { lines.append(try Self.checkedDirective(directive)) }
+            lines.append("CHECK_DEADLOCK \(checkDeadlock ? "TRUE" : "FALSE")")
         }
-        for declaration in declarations {
-            if case .external(let line) = declaration {
-                external.append(line)
-            } else {
-                try appendExternal()
-                try append(declaration.directive())
-            }
-        }
-        try appendExternal()
+        // Reference declarations come from the reference tool. Keep their spacing and order.
+        for declaration in declarations { lines.append(try declaration.directive()) }
         if !assumptionsOnly {
-            for name in intrinsicInvariants + invariants + reachabilityProperties { try append(.invariant, name: name) }
-            for name in properties + refinements { try append(.property, name: name) }
+            for name in intrinsicInvariants + invariants + reachabilityProperties { try append("INVARIANT", name: name) }
+            for name in properties + refinements { try append("PROPERTY", name: name) }
             // TLC cannot soundly check liveness on a symmetry-reduced graph.
             if usesSymmetryReduction && supportsSymmetryChecks {
-                for name in symmetry { try append(.symmetry, name: name) }
+                for name in symmetry { try append("SYMMETRY", name: name) }
             }
-            if let view { try append(.view, name: view) }
-            if let postcondition { try append(.postcondition, name: postcondition) }
+            if let view { try append("VIEW", name: view) }
+            if let postcondition { try append("POSTCONDITION", name: postcondition) }
         }
-        try writeTypedSection()
-        return sections.joined()
+        return lines.isEmpty ? "" : lines.joined(separator: "\n") + "\n"
+    }
+
+    /// A generated directive line, which TLC's configuration grammar must read as one directive.
+    static func checkedDirective(_ line: String) throws -> String {
+        let file = Parser.parseConfigFile(source: line)
+        guard !file.hasError, file.directives.count == 1, file.description == line else {
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .rendering, path: "TLC configuration",
+                expected: "one TLC configuration directive", actual: line,
+                nextSafeAction: "Use configuration names that TLC reads as names.")
+        }
+        return line
     }
 }
