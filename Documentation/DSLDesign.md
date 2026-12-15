@@ -408,8 +408,35 @@ state; expansion remains inside the caller's atomic step.
 Specification macros require unique immutable bindings.
 A macro body contains no control transfer (`Goto`, `Call`, `Return` or `Stop`), as a PlusCal macro contains none.
 
-`DieHardestParallelModel` uses these macros for the upstream `NextParallel` and `NextParallelFreeze` operators.
-Both variants retain one atomic transition for the two jug configurations.
+### Search-wide freeze
+
+The two actions in `DieHardestParallelModel` move both jug pairs in one atomic step.
+`NextParallelFreeze` holds a solved pair fixed based on the current state.
+The global variant uses the ordinary `NextParallel` action and adds a policy to one check.
+
+```swift
+let ordinary = try DieHardestParallelChecks.nextParallel
+let search = try DieHardestParallelModel.Machine.ValidationScenario.run(
+    "NextParallelGlobalFreeze",
+    configuration: ordinary.configuration,
+    checking: [],
+    expectingViolations: [.NotSolved],
+    checkingMode: .decisiveCounterexample,
+    freezing: .init([\.c1, \.c2], whenContaining: ordinary.configuration.goal)
+)
+```
+
+Each field tracks the first breadth-first layer where any branch reaches the goal.
+All moves into that layer remain eligible. From that layer onward, the search keeps
+only ordinary moves that leave that field unchanged, even on unsolved branches.
+In this puzzle every reachable pair has an empty or full jug, so an ordinary move
+can always leave it unchanged. The policy never invents such a move.
+
+The generated machine has no search history. Each check starts fresh, and replay
+reconstructs discoveries on sibling branches. The selected TLC export uses
+`TLCGet` and `TLCSet` for the same single-worker breadth-first search.
+This restriction is specific to the selected search. An exhausted restricted
+graph cannot establish safety for all unrestricted moves.
 
 ### Atomicity and assignment semantics
 

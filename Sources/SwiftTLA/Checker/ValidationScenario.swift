@@ -82,7 +82,10 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package var capturesCheckingContextAccess = false
     package var boundaryTemporalProperties: Set<Property> = []
 
-    public init(properties: Set<Property>, checkDeadlock: Bool = true) {
+    public let globalFreeze: GlobalFreeze?
+
+    public init(properties: Set<Property>, checkDeadlock: Bool = true, globalFreeze: GlobalFreeze? = nil) {
+        self.globalFreeze = globalFreeze
         self.properties = properties
         self.checkDeadlock = checkDeadlock
     }

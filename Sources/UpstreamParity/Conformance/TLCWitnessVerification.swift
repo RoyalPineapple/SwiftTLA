@@ -107,7 +107,7 @@ package enum TLCWitnessVerification {
         }
         let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64).replayCounterexample(
             trace, initialMachines: scenario.initialMachines(), renderedActions: rendered.actions,
-            maximumStates: report.maximumStates, checkingDeadlock: exitStatus == 11)
+            maximumStates: report.maximumStates, checkingDeadlock: exitStatus == 11, globalFreeze: scenario.checking.globalFreeze)
 
         if exitStatus == 11 {
             guard report.deadlock == .violated, replay.finalIsDeadlocked == true else {

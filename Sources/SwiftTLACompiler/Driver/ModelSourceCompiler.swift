@@ -447,6 +447,13 @@ public struct CompiledModel: Sendable {
         source: String, declarationNamed name: String, fileName: String = "<source>",
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
+        self = try AuthoredSwiftSource.withCompilerStack {
+            try Self.compile(source, named: name, fileName: fileName, fileID: fileID, linked: linked)
+        }
+    }
+
+    private static func compile(_ source: String, named name: String, fileName: String,
+                                fileID: String?, linked: [any TLALinked.Type]) throws -> Self {
         let file = try AuthoredSwiftSource.parse(source)
         // Read each model through its statement in the file, so that its positions, and so the lines of the authored
         // arms' locations, are the file's.
@@ -459,9 +466,9 @@ public struct CompiledModel: Sendable {
                 nextSafeAction: "Supply the model's source and Swift declaration name.")
         }
         if let model = enums.first {
-            try self.init(declaration: model, fileName: fileName, fileID: fileID, linked: linked)
+            return try Self(declaration: model, fileName: fileName, fileID: fileID, linked: linked)
         } else if let model = structs.first {
-            try self.init(declaration: model, fileName: fileName, fileID: fileID, linked: linked)
+            return try Self(declaration: model, fileName: fileName, fileID: fileID, linked: linked)
         } else { throw ModelMacroError.invalidHost }
     }
 
@@ -564,8 +571,10 @@ public struct CompiledModel: Sendable {
                 nextSafeAction: "Supply a scenario generated from the same model declaration.")
         }
         if let parameters = try scenario.externalRunParameters() {
-            return try compilation.program.render(external: scenario, parameters: parameters, refinementTargets: linkedPrograms(targets),
-                sourceTargetPaths: sourceTargetPaths)
+            return try AuthoredSwiftSource.withCompilerStack {
+                try compilation.program.render(external: scenario, parameters: parameters,
+                    refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
+            }
         }
         return try compilation.program.render(validation: scenario.name, publicActions: scenario.formalInteractions(),
             refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)

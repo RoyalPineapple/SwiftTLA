@@ -67,20 +67,32 @@ package enum AuthoredSwiftSource {
     private enum Grammar: Sendable, Equatable { case file, expression, declaration, type }
 
     private static func parseOnDedicatedStack(_ source: String, as grammar: Grammar) -> Syntax {
-        #if canImport(Darwin)
-        // Each token consumes at least one source byte. A short type fragment has
-        // a smaller maximum depth than an arbitrary declaration or expression.
         let required = grammar == .type && source.utf8.count <= 64 ? 4 << 20 : 12 << 20
+        return onDedicatedStack(required: required) { parseSyntax(source, grammar) }
+    }
+
+    /// The Debug source reader and renderer also walk recursive syntax after the
+    /// parser returns. Keep that work off a small cooperative executor stack.
+    package static func withCompilerStack<Value: Sendable>(
+        _ body: @escaping @Sendable () throws -> Value
+    ) throws -> Value {
+        try onDedicatedStack(required: 4 << 20) { Result { try body() } }.get()
+    }
+
+    private static func onDedicatedStack<Value: Sendable>(
+        required: Int, _ body: @escaping @Sendable () -> Value
+    ) -> Value {
+        #if canImport(Darwin)
         let caller = pthread_self()
         let bottom = UInt(bitPattern: pthread_get_stackaddr_np(caller)) - UInt(pthread_get_stacksize_np(caller))
         var local = UInt8(0)
         if withUnsafePointer(to: &local, { UInt(bitPattern: $0) >= bottom + UInt(required) }) {
-            return parseSyntax(source, grammar)
+            return body()
         }
         #endif
 
-        let result = ParseResult()
-        let thread = Thread { result.complete(with: parseSyntax(source, grammar)) }
+        let result = StackResult<Value>()
+        let thread = Thread { result.complete(with: body()) }
         // SwiftParser's nesting bound limits recursion depth. Its Debug frames can still exceed
         // the stack of a cooperative executor worker before reaching that bound.
         thread.stackSize = 16 << 20
@@ -102,22 +114,22 @@ package enum AuthoredSwiftSource {
         }
     }
 
-    private final class ParseResult: Sendable {
+    private final class StackResult<Value: Sendable>: Sendable {
         private let ready = DispatchSemaphore(value: 0)
         #if canImport(os)
-        private let syntax = OSAllocatedUnfairLock<Syntax?>(initialState: nil)
+        private let storage = OSAllocatedUnfairLock<Value?>(initialState: nil)
         #else
-        private let syntax = Mutex<Syntax?>(nil)
+        private let storage = Mutex<Value?>(nil)
         #endif
 
-        func complete(with result: Syntax) {
-            syntax.withLock { $0 = result }
+        func complete(with result: Value) {
+            storage.withLock { $0 = result }
             ready.signal()
         }
 
-        func wait() -> Syntax {
+        func wait() -> Value {
             ready.wait()
-            return syntax.withLock { $0! }
+            return storage.withLock { $0! }
         }
     }
 }

@@ -169,7 +169,7 @@ package enum NativeValidationRunner {
             // The properties that need the whole graph: the selected ones that are neither invariants nor goals.
             graph = try ReachabilityGraph(machine: preparation.first, capture: capture,
                 checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
-                    checkDeadlock: false),
+                    checkDeadlock: false, globalFreeze: scenario.checking.globalFreeze),
                 behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness,
                 fairnessFailure: preparation.fairnessFailure, viewEvidence: batch.viewEvidence, checkingContextAccess: batch.checkingContextAccess)
         } else {
@@ -260,7 +260,8 @@ package enum NativeValidationRunner {
         let observe: ((MachineValidationEvent<Scenario.Machine>) throws -> Void)? = preparation.needsGraph ? { event in
             try capture.observe(event)
         } : nil
-        var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
+        var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock,
+            globalFreeze: scenario.checking.globalFreeze)
         checking.capturesViewEvidence = preparation.capturesViewEvidence
         checking.capturesCheckingContextAccess = true
         checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(preparation.safety).subtracting(preparation.refinement)
@@ -297,7 +298,8 @@ package enum NativeValidationRunner {
         let preparation = try prepare(scenario, rendered: rendered)
         var capture = ReachabilityGraphCapture<Scenario.Machine>()
         let needsGraph = preparation.needsGraph
-        var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock)
+        var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock,
+            globalFreeze: scenario.checking.globalFreeze)
         checking.capturesViewEvidence = preparation.capturesViewEvidence
         checking.capturesCheckingContextAccess = true
         checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(preparation.safety).subtracting(preparation.refinement)

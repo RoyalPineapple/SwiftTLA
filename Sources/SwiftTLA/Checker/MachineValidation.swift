@@ -157,8 +157,10 @@ package struct ExplorationPrefix<Machine: StateMachine> {
     private var context: CheckingContext<Machine.CheckingRegisters>
     private var expanded: [Machine.Snapshot: [(action: Machine.Action, machine: Machine)]] = [:]
     private var awaitingAdmission: Machine.Snapshot?
+    private var freeze: FreezeTraversal?
 
-    package init(initialMachines: [Machine], maximumStates: Int) throws {
+    package init(initialMachines: [Machine], maximumStates: Int, globalFreeze: GlobalFreeze? = nil) throws {
+        freeze = try globalFreeze.map { try FreezeTraversal($0) }
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
         self.initial = initial
@@ -197,11 +199,15 @@ package struct ExplorationPrefix<Machine: StateMachine> {
             guard frontier.state.head < frontier.state.discovered else { throw ExplorationError.traceTargetNotReachable }
             if frontier.state.head == frontier.state.layerEnd {
                 frontier.releaseExpanded()
-                try frontier.startLayer(checking: &context, needsSuccessorLevel: false)
+                try frontier.startLayer(checking: &context, needsSuccessorLevel: freeze != nil)
             }
             let source = try frontier.takeSource().machine
             // Recover the entire row before any admission can preempt evaluation.
-            let successors = try source.successors(checking: &context)
+            var successors = try source.successors(checking: &context)
+            if freeze != nil {
+                let level = context.currentLevel + 1
+                successors = try successors.filter { try freeze?.permits(from: source, to: $0.machine, successorLevel: level) != false }
+            }
             let sourceSnapshot = source.snapshot
             expanded[sourceSnapshot] = successors
             awaitingAdmission = sourceSnapshot
@@ -635,6 +641,7 @@ public enum MachineValidator {
             try frontier.send(.noInitialStates)
             throw ExplorationError.noInitialStates
         }
+        var freeze = try checking.globalFreeze.map { try FreezeTraversal($0, observations: observations) }
         let initialRegisters = try first.initialCheckingRegisters()
         let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
         var context = CheckingContext(registers: initialRegisters, observations: observations, arrivalRegisters: arrivalRegisters)
@@ -832,6 +839,7 @@ public enum MachineValidator {
                 var branchBatches: [[NativeBranchYield]] = []
                 var delivered = 0
                 var stoppedVisitor = false
+                var retainedMove = false
                 // `configurationChecked`: the caller already compared this successor's configuration.
                 func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool,
                              configurationChecked: Bool) throws -> Bool {
@@ -850,6 +858,11 @@ public enum MachineValidator {
                     guard configurationChecked || sameConfiguration(successor) else {
                         throw ExplorationError.configurationMismatch
                     }
+                    if try freeze?.permits(from: machine, to: successor, successorLevel: successorLevel) == false {
+                        exclusions?.frozenCandidates += 1
+                        return true
+                    }
+                    retainedMove = true
                     if fairnessFailure == nil {
                         do {
                             for scope in fairness.indices where !fairnessEnabledness[scope][source]
@@ -1040,7 +1053,7 @@ public enum MachineValidator {
                     }
                     return summary(decision)
                 }
-                if !hasSuccessor && !stateEvaluationFailed {
+                if (freeze == nil ? !hasSuccessor : !retainedMove) && !stateEvaluationFailed {
                     deadlockFound = true
                     try emitEvent(.deadlock(state: source))
                     if checking.checkDeadlock && stopOnViolation {

@@ -61,6 +61,8 @@ public struct NativeConstraintExclusions: Equatable, Sendable {
     public internal(set) var successorStateCandidates = 0
     /// Candidates rejected by the action constraint before applying a successor state constraint.
     public internal(set) var actionCandidates = 0
+    /// Ordinary machine moves excluded by a previously solved component.
+    public internal(set) var frozenCandidates = 0
 }
 
 /// Counts from the actual traversal up to the report's stopping point.
@@ -173,6 +175,9 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             if let excluded = context.traversal?.exclusions {
                 scope.append("excluded candidates \(excluded.initialStateCandidates) initial, "
                     + "\(excluded.successorStateCandidates) state, \(excluded.actionCandidates) action")
+            }
+            if let count = context.traversal?.exclusions.frozenCandidates, count > 0 {
+                scope.append("\(count) moves excluded by global freeze")
             }
             if !omittedProperties.isEmpty {
                 scope.append(omittedProperties.count == 1 ? "1 property omitted" : "\(omittedProperties.count) properties omitted")
@@ -468,6 +473,10 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             }.joined(separator: ", ")
         }
         var lines = ["Search identity · \(searchIdentity == .view ? "VIEW" : "full snapshot")"]
+        if let freeze = checking.globalFreeze {
+            let names = freeze.fields.map(\.swiftName).joined(separator: ", ")
+            lines.append("Global freeze · \(names) stop changing after the first layer containing \(freeze.goal) in each field")
+        }
         if searchIdentity == .view {
             lines.append("Different complete snapshots may share this identity. Checks are scoped to retained representatives.")
             lines.append("Invariants and reachability also check applicable constraint boundaries.")
@@ -698,6 +707,9 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             let excluded = traversal.exclusions
             lines.append("Excluded candidates · \(excluded.initialStateCandidates) initial, \(excluded.successorStateCandidates) state, "
                 + "\(excluded.actionCandidates) action")
+            if excluded.frozenCandidates > 0 {
+                lines.append("Excluded by global freeze · \(excluded.frozenCandidates) moves")
+            }
         } else {
             lines.append("Traversal and excluded candidate counts unavailable")
         }

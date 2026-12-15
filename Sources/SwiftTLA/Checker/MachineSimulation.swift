@@ -57,6 +57,7 @@ public enum MachineSimulator {
         onCompletion: ((Int, NativeConstraintExclusions) -> Void)? = nil,
         using generator: inout Generator
     ) throws -> NativeSimulationResult<Machine> {
+        guard checking.globalFreeze == nil else { throw ExplorationError.unsupportedActionSampling }
         guard traceCount > 0 else { throw ExplorationError.invalidSimulationTraceCount(traceCount) }
         guard maximumDepth > 0 else { throw ExplorationError.invalidSimulationDepth(maximumDepth) }
         // Order and termination belong to the generated control machine: admission, how many walks

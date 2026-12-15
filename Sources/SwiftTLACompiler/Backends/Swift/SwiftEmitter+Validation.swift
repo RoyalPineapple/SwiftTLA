@@ -297,6 +297,16 @@ extension SwiftEmitter {
             let profile = profiles.isEmpty ? "nil" : "fairness?.rawValue"
             let ordinal = profiles.isEmpty ? "nil" : "fairness.map { Fairness.allCases.firstIndex(of: $0)! }"
             let profileCases = profiles.map { "case `" + $0.name + "` = " + String(reflecting: $0.name) }.joined(separator: "\n")
+            let canFreeze = program.variableTypes.values.contains {
+                if case .dictionary(.string, .int) = $0 { return true }
+                return false
+            }
+            let searchParameter = canFreeze ? ", freezing: SwiftTLA.FreezeOnFirstHit<Machine.State>? = nil" : ""
+            let searchArgument = canFreeze ? ", globalFreeze: freezing?.policy" : ""
+            let options = (viewNames.isEmpty ? "" : ", view: View? = nil")
+                + (symmetries.isEmpty ? "" : ", symmetry: Symmetry? = nil")
+                + profileParameter + searchParameter
+                + (model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")
             peerAPI = """
             \(viewNames.isEmpty ? "" : "public enum View: \(nativeIntType), Sendable { " + viewCases + " }")
             \(symmetries.isEmpty ? "" : "public enum Symmetry: \(nativeStringType), Sendable { " + symmetryCases + " }")
@@ -308,11 +318,11 @@ extension SwiftEmitter {
             }
             public static func run(_ name: \(nativeStringType), label: \(nativeStringType)? = nil, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
                 expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
-                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(viewNames.isEmpty ? "" : ", view: View? = nil")\(symmetries.isEmpty ? "" : ", symmetry: Symmetry? = nil")\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
+                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(options)) -> Self {
                 let selected = checking.union(expectingViolations)
                 return Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
-                    checking: .init(properties: selected, checkDeadlock: deadlock != nil), checkingMode: checkingMode,
+                    checking: .init(properties: selected, checkDeadlock: deadlock != nil\(searchArgument)), checkingMode: checkingMode,
                     behavior: behavior, selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"), selectedFairnessProfile: \(ordinal),
                     selectedFairnessProfileName: \(profile), selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"), selectedPostcondition: nil, postconditionName: nil,
                     postconditionExpectation: nil, expectations: \(expected),

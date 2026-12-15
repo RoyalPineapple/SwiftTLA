@@ -9,7 +9,7 @@ import UpstreamParity
 struct DieHardestCorpusCheckingTests {
     @Test("Global freeze keeps the faster instance at its shortest solution while the slower finishes")
     func checksGlobalFreeze() throws {
-        let scenario = try DieHardestGlobalFreezeChecks.nextParallelGlobalFreeze
+        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze
         guard case .counterexample(let result) = try scenario.check(maximumStates: 100_000) else {
             Issue.record("Global freeze must find the upstream running example's solution")
             return
@@ -21,32 +21,71 @@ struct DieHardestCorpusCheckingTests {
         #expect(states[2].c2.values.contains(2))
         #expect(states.dropFirst(2).allSatisfy { $0.c2 == states[2].c2 })
         #expect(try #require(states.last).c1.values.contains(2))
-        var machine = try DieHardestGlobalFreezeModel.Machine.makeMachine(configuration: scenario.configuration)
-        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-        var registerChanges = [[context.registers.firstFreeze, context.registers.secondFreeze]]
+        var machine = try DieHardestParallelModel.Machine.makeMachine(configuration: scenario.configuration)
+        #expect(try machine.replay(result).state == states.last)
         for step in result.transitions {
-            try context.advanceLevel()
-            let successors = try machine.successors(checking: &context)
-            machine = try #require(successors.first { $0.machine.snapshot == step.after }?.machine)
-            let pair = [context.registers.firstFreeze, context.registers.secondFreeze]
-            if registerChanges.last != pair { registerChanges.append(pair) }
+            let successors = try machine.successors()
+            machine = try #require(successors.first { $0.action == .nextParallel && $0.machine.snapshot == step.after }?.machine)
         }
-        #expect(registerChanges == [[999, 999], [999, 3], [7, 3]])
+        let plain = try renderCorpusValidation(DieHardestParallelChecks.nextParallel)
+        #expect(!plain.tlaBundle.tla.contains("TLCGet("))
         let rendered = try renderCorpusValidation(scenario)
         #expect(rendered.tlaBundle.tla.contains("TLCGet(\"level\")"))
         #expect(!rendered.tlaBundle.cfg.contains("CONSTRAINT"))
     }
 
-    @Test("Global-freeze trace replay includes register writes outside the reported path")
+    @Test("Global freeze filters only existing moves and first hits affect sibling branches")
+    func globalFreezeGraph() throws {
+        let ordinary = try DieHardestParallelChecks.nextParallel
+        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze
+        let plain = try ordinary.explore(maximumStates: 1_000)
+        let restricted = try scenario.explore(maximumStates: 1_000)
+        let moves = plain.transitions.mapValues { Set($0.map(\.target)) }
+        let filtered = restricted.transitions.mapValues { Set($0.map(\.target)) }
+        #expect(moves.count == 304)
+        #expect(moves.values.reduce(0) { $0 + $1.count } == 6_256)
+        #expect(filtered.count == 84)
+        #expect(filtered.values.reduce(0) { $0 + $1.count } == 424)
+        var seen = Set(restricted.initialStates)
+        var frontier = seen
+        var depth = 0
+        var sawUnsolvedFrozenSibling = false
+        while !frontier.isEmpty {
+            var next = Set<DieHardestParallelModel.Machine.Snapshot>()
+            for source in frontier {
+                let allowed = try #require(moves[source])
+                let expected = allowed.filter {
+                    (depth < 2 || $0.state.c2 == source.state.c2) && (depth < 6 || $0.state.c1 == source.state.c1)
+                }
+                #expect(filtered[source] == expected)
+                if depth >= 2 && !source.state.c2.values.contains(2) && expected != allowed {
+                    sawUnsolvedFrozenSibling = true
+                }
+                next.formUnion(expected)
+            }
+            frontier = next.subtracting(seen)
+            seen.formUnion(frontier)
+            depth += 1
+        }
+        #expect(sawUnsolvedFrozenSibling)
+        #expect(seen == Set(filtered.keys))
+        let report = try scenario.checkReport(maximumStates: 1_000)
+        let exclusions = try #require(report.coverage.context.traversal?.exclusions)
+        #expect(exclusions.frozenCandidates > 0)
+        #expect(exclusions.actionCandidates == 0)
+        #expect(report.description.contains("Global freeze"))
+    }
+
+    @Test("Global-freeze trace replay includes discoveries outside the reported path")
     func replaysGlobalExploration() throws {
-        let scenario = try DieHardestGlobalFreezeChecks.nextParallelGlobalFreeze
+        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze
         guard case .counterexample(let result) = try scenario.check(maximumStates: 100_000) else {
             Issue.record("Expected global-freeze counterexample")
             return
         }
         let rendered = try renderCorpusValidation(scenario)
-        let initial = try DieHardestGlobalFreezeModel.Machine.initialMachines(configuration: scenario.configuration)
-        func data(_ states: [DieHardestGlobalFreezeModel.Machine.State]) throws -> Data {
+        let initial = try DieHardestParallelModel.Machine.initialMachines(configuration: scenario.configuration)
+        func data(_ states: [DieHardestParallelModel.Machine.State]) throws -> Data {
             let encoded: [[Any]] = states.enumerated().map { index, state in
                 [index + 1, [
                     "c1": Dictionary(uniqueKeysWithValues: state.c1.map { ($0.key, $0.value) }),
@@ -55,7 +94,7 @@ struct DieHardestCorpusCheckingTests {
                 ] as [String: Any]]
             }
             let actions: [[Any]] = encoded.indices.dropFirst().map { index in
-                [encoded[index - 1], ["name": "NextParallelGlobalFreeze"], encoded[index]]
+                [encoded[index - 1], ["name": "NextParallel"], encoded[index]]
             }
             let document: [String: Any] = ["vars": ["c1", "c2", "s1", "s2"],
                 "counterexample": ["state": encoded, "action": actions]]
@@ -64,18 +103,38 @@ struct DieHardestCorpusCheckingTests {
         }
         let states = result.trace.map { $0.state.state }
         let replay = try TLCTraceParser().replayCounterexample(data(states), initialMachines: initial,
-            renderedActions: rendered.actions, maximumStates: 100_000, checkingDeadlock: false)
+            renderedActions: rendered.actions, maximumStates: 100_000, checkingDeadlock: false,
+            globalFreeze: scenario.checking.globalFreeze)
         #expect(replay.trace.steps.count == 7)
         #expect(replay.final.state == states.last)
         let fastCopy = [[0, 0], [1, 0], [1, 0], [0, 0], [0, 3], [1, 2], [1, 2]]
         let delayed = states.enumerated().map { index, state in
-            DieHardestGlobalFreezeModel.Machine.State(c1: state.c1,
+            DieHardestParallelModel.Machine.State(c1: state.c1,
                 c2: ["j1": fastCopy[index][0], "j2": fastCopy[index][1]], s1: state.s1, s2: state.s2)
         }
-        #expect(throws: TLCTraceError.self) {
+        let ordinary = try renderCorpusValidation(DieHardestParallelChecks.nextParallel)
+        let unrestricted = try TLCTraceParser().replayCounterexample(data(delayed), initialMachines: initial,
+            renderedActions: ordinary.actions, maximumStates: 100_000, checkingDeadlock: false)
+        #expect(unrestricted.final.state == delayed.last)
+        #expect(throws: TLCTraceError.invalidState(3)) {
             try TLCTraceParser().replayCounterexample(data(delayed), initialMachines: initial,
-                renderedActions: rendered.actions, maximumStates: 100_000, checkingDeadlock: false)
+                renderedActions: rendered.actions, maximumStates: 100_000, checkingDeadlock: false,
+                globalFreeze: scenario.checking.globalFreeze)
         }
+    }
+
+    @Test("Evidence cannot silently replace the selected global search with unrestricted exploration")
+    func requiresSelectedSearch() throws {
+        let scenario = try DieHardestParallelChecks.nextParallelGlobalFreeze
+        let ordinary = try DieHardestParallelChecks.nextParallel
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: output) }
+        #expect(throws: ExplorationError.configurationMismatch) {
+            try MachineValidationEvidence.write(scenario: scenario, initialMachines: scenario.initialMachines(),
+                caseID: "die-hardest-global-freeze", maximumStates: 1_000, stopOnViolation: true,
+                checking: ordinary.checking, to: output)
+        }
+        #expect(!FileManager.default.fileExists(atPath: output.path))
     }
 
     @Test("Global freeze selects the unchanged upstream operator through a local configuration harness")
