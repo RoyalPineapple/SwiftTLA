@@ -43,6 +43,17 @@ struct UpstreamScenarioCoverageTests {
         try ScenarioCheckCoverage.annotateUpstream(scenario, caseID: "fixture", reportURL: url)
     }
 
+    @Test("step assertions checked as generated invariants need no named reference property")
+    func annotatesStepAssertionChecks() throws {
+        let scenario = try OrderedGraphCheckerChecks.graph1
+        let url = try retainedReport(properties: [
+            "Termination": .satisfied, "Live": .satisfied, "Refinement": .satisfied
+        ], deadlockSelected: true)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        try ScenarioCheckCoverage.annotateUpstream(scenario, caseID: "fixture", reportURL: url)
+    }
+
     private func retainedReport(properties: [String: ValidationVerdict], deadlockSelected: Bool = false) throws -> URL {
         let report = UpstreamTLCParityReport(
             schema: "swifttla.upstream-tlc-parity", caseID: "fixture",

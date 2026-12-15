@@ -345,6 +345,26 @@ jobs:
           # The input key already hashes rendered TLA/CFG, action names, and pinned TLC/bridge inputs.
           key: upstream-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.upstream-key.outputs.key }}-${{ hashFiles('Sources/UpstreamParity/Conformance/UpstreamTLCParity.swift', 'Sources/UpstreamParity/Conformance/AssumptionValidationEvidence.swift', 'Sources/UpstreamParity/Conformance/GeneratedTLCOracle.swift', 'Sources/UpstreamParity/Conformance/BinaryGraphEvidence.swift', 'Sources/UpstreamParity/Conformance/CanonicalBinaryState.swift', 'Sources/UpstreamParity/Conformance/CompactTLCGraphEvent.swift', 'Sources/UpstreamParity/Conformance/TLCGraphReader.swift', 'Sources/UpstreamParity/Conformance/TLCProcess.swift', 'Sources/UpstreamParity/Conformance/TLCTraceParser.swift', 'Ports/Tools/TLCGraphBridge/**/*.java') }}
           restore-keys: upstream-tlc-${{ runner.os }}-${{ runner.arch }}-${{ inputs.validator_toolchain_key }}-${{ steps.upstream-key.outputs.key }}-
+      - name: Identify reusable generated TLC oracle
+        if: inputs.native_enabled
+        id: oracle-key
+        run: |
+          maximum_states=$(jq -er --arg id "$CASE_ID" '
+            [.cases[] | select(.id == $id) | .exploration.maximumStateLimit]
+            | if length == 0 then 10000000
+              elif length == 1 then [10000000, .[0]] | max
+              else error("duplicate case ID") end
+            | select(type == "number" and . > 0 and floor == .)
+          ' Verification/FiniteGraph/cases.json)
+          key=$(.build/validation-bin/tlc-validate oracle cache-key \
+            --case "$CASE_ID" --maximum-states "$maximum_states")
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v5
+        if: inputs.native_enabled
+        id: oracle-download
+        with:
+          name: generated-oracle-${{ env.SWIFT_TLA_SHA }}-${{ github.run_id }}-${{ inputs.case_id }}
+          path: .build/validation-evidence/oracle/${{ inputs.case_id }}
       - name: Verify reusable upstream TLC evidence
         id: upstream-reuse
         env:
@@ -366,6 +386,14 @@ jobs:
               reuse=true
             fi
           fi
+          # TLC output is not byte-reproducible, so this run's generated oracle can differ from
+          # the one the cached comparison used. Reuse only a comparison of this run's oracle;
+          # otherwise compare again rather than fail on a stale cache.
+          if [ "$reuse" = true ] && [ -f "$cached/generated-graph/oracle.json" ] &&
+              ! cmp -s ".build/validation-evidence/oracle/$CASE_ID/oracle.json" "$cached/generated-graph/oracle.json"; then
+            echo "Cached comparison used another generated oracle; comparing again."
+            reuse=false
+          fi
           if [ "$reuse" = false ] && [ -d "$cached" ]; then
             stale=$(mktemp -d "$RUNNER_TEMP/stale-upstream.XXXXXX")
             mv "$cached" "$stale/$CASE_ID"
@@ -386,26 +414,6 @@ jobs:
         run: |
           mkdir -p "$SWIFTTLA_UPSTREAM_REFERENCE_CACHE"
           echo "count=$(find "$SWIFTTLA_UPSTREAM_REFERENCE_CACHE" -name reference-origin.json | wc -l)" >> "$GITHUB_OUTPUT"
-      - name: Identify reusable generated TLC oracle
-        if: inputs.native_enabled
-        id: oracle-key
-        run: |
-          maximum_states=$(jq -er --arg id "$CASE_ID" '
-            [.cases[] | select(.id == $id) | .exploration.maximumStateLimit]
-            | if length == 0 then 10000000
-              elif length == 1 then [10000000, .[0]] | max
-              else error("duplicate case ID") end
-            | select(type == "number" and . > 0 and floor == .)
-          ' Verification/FiniteGraph/cases.json)
-          key=$(.build/validation-bin/tlc-validate oracle cache-key \
-            --case "$CASE_ID" --maximum-states "$maximum_states")
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v5
-        if: inputs.native_enabled
-        id: oracle-download
-        with:
-          name: generated-oracle-${{ env.SWIFT_TLA_SHA }}-${{ github.run_id }}-${{ inputs.case_id }}
-          path: .build/validation-evidence/oracle/${{ inputs.case_id }}
       - name: Restore a cached comparison's generated graph from its oracle
         if: steps.upstream-reuse.outputs.reuse == 'true' && inputs.native_enabled
         env:
