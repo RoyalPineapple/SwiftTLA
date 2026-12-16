@@ -198,21 +198,25 @@ private struct MachineFunctions {
                 let expected = typed ? 0 : 1
                 if nested != expected { problems.append("\(step) declares \(nested) evaluations, expected \(expected)") }
             }
-            // The checker takes the step through the body.
-            if let visitor = functions["_visitSuccessors\(ordinal)"], !Self.calls(visitor, step) {
-                problems.append("_visitSuccessors\(ordinal) does not call \(step)")
+            // A typed process prepares the turn once before its consuming commit.
+            // Only preparation may call the step. Other actions enter the step directly.
+            let prepare = "_prepareTurn\(ordinal)"
+            let entry = functions[prepare] == nil ? step : prepare
+            if entry == prepare {
+                let callers = functions.compactMap { Self.calls($0.value, step) ? $0.key : nil }
+                if callers != [prepare] { problems.append("\(step) callers: \(callers.sorted())") }
+            }
+            if let visitor = functions["_visitSuccessors\(ordinal)"], !Self.calls(visitor, entry) {
+                problems.append("_visitSuccessors\(ordinal) does not call \(entry)")
+            }
+            if let commit = functions["_commitSelected"], !Self.calls(commit, entry) {
+                problems.append("send does not call \(entry)")
             }
         }
         // No commit outside the step bodies, and no update text written out in any other function.
         for (name, function) in functions where !name.hasPrefix("_step") {
             if name.hasPrefix("_commit"), name != "_commitSelected" { problems.append("\(name) is a commit") }
             if Self.nestedFunctions(in: function).contains("evaluate") { problems.append("\(name) evaluates a step itself") }
-        }
-        // `send` takes each step body.
-        if let send = functions["_commitSelected"] {
-            for ordinal in stepOrdinals where !Self.calls(send, "_step\(ordinal)") {
-                problems.append("send does not call _step\(ordinal)")
-            }
         }
         return problems
     }
@@ -252,37 +256,29 @@ struct OneStepBodyTests {
             let actions = model.program.behavior.actions.filter { !model.program.layout.actions[$0.id.ordinal].isTermination }
             try #require(actions.count == count)
             let report = model.executionReport
-            if recordsOverflow {
-                // Ordered additions record the failing assignment through the successor visitor.
-                let runStep = try #require(machine.functions["_runStep"])
-                let apply = try #require(machine.functions["_applySelected"])
-                let outcome = try #require(machine.functions["_sendOutcome"])
-                #expect(runStep.trimmedDescription.contains("try send(action)"))
-                #expect(send.trimmedDescription.contains("_applySelected(action)"))
-                #expect(apply.trimmedDescription.contains("_sendOutcome(for: action)"))
-                #expect(outcome.trimmedDescription.contains("_visitSuccessors(for: action,"))
-            } else {
-                #expect(send.trimmedDescription.contains("_commitSelected(action)"))
-            }
+            let runStep = try #require(machine.functions["_runStep"])
+            let commit = try #require(machine.functions["_commitSelected"])
+            #expect(runStep.trimmedDescription.contains("try send(action)"))
+            #expect(send.trimmedDescription.contains("_commitSelected(action)"))
+            #expect(send.trimmedDescription.contains("_processFreshness = SwiftTLA._NativeProcessFreshness()"))
             for action in actions {
                 let ordinal = action.id.ordinal
                 let step = "_step\(ordinal)"
+                let prepare = "_prepareTurn\(ordinal)"
+                let preparation = try #require(machine.functions[prepare])
                 let visitor = try #require(machine.functions["_visitSuccessors\(ordinal)"])
                 let name = model.program.layout.actions[ordinal].declaration.name
                 let route = try #require(report.actions.first { $0.name == name })
+                #expect(route.path == .straightLine(commitsInPlace: true))
+                #expect(route.run == .send)
+                #expect(machine.stepOrdinals.contains(ordinal))
+                #expect(MachineFunctions.calls(preparation, step))
+                #expect(MachineFunctions.calls(visitor, prepare))
+                #expect(MachineFunctions.calls(commit, prepare))
+                #expect(run.trimmedDescription.contains("_runStep(.\(name),"))
+                #expect(!MachineFunctions.calls(run, prepare))
                 if recordsOverflow {
-                    #expect(route.path == .tree(.recordsAssignmentFailure))
-                    #expect(route.run == .send)
-                    #expect(machine.functions[step] == nil)
-                    #expect(machine.functions["_visitUpdates\(ordinal)"] != nil)
-                    #expect(visitor.trimmedDescription.contains("_visitUpdates\(ordinal)(from:"))
-                    #expect(run.trimmedDescription.contains("_runStep(.\(name),"))
-                } else {
-                    let commit = try #require(machine.functions["_commitSelected"])
-                    #expect(machine.stepOrdinals.contains(ordinal))
-                    #expect(MachineFunctions.calls(visitor, step))
-                    #expect(MachineFunctions.calls(commit, step))
-                    #expect(MachineFunctions.calls(run, step))
+                    #expect(visitor.trimmedDescription.contains("return [failure]"))
                 }
             }
             var depth = 0, maximum = 0
