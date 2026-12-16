@@ -140,7 +140,7 @@ extension ParserSession {
                     && !procedureTurnNames.contains(method.name.sourceIdentifierName)
             }
         }
-        let helpers = StructActionHelpers(scope: sourceScope, methods: methods)
+        let helpers = StructActionHelpers(scope: sourceScope, methods: methods, members: model.model.memberBlock.members)
         let captures: StructHelperCaptures
         do {
             let definitions = try helperDefinitions(namedHelpers, modelScope: sourceScope)

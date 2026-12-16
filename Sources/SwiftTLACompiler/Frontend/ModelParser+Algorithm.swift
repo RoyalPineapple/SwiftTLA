@@ -116,7 +116,7 @@ private enum AlgorithmSourceConstruct: Equatable {
         case "StateConstraint": self = .stateConstraint
         case "ActionConstraint": self = .actionConstraint
         case "When": self = .choiceArm
-        case "Guard", "require": self = .whenCondition
+        case "Guard": self = .whenCondition
         case "Assert": self = .assert
         case "Assign": self = .assign
         case "Goto": self = .goto
@@ -137,6 +137,25 @@ private enum AlgorithmSourceConstruct: Equatable {
         expression.as(DeclReferenceExprSyntax.self)
             ?? expression.as(GenericSpecializationExprSyntax.self)?
                 .expression.as(DeclReferenceExprSyntax.self)
+    }
+}
+
+private enum ActionStatementPrimitive: String {
+    case require, assert
+
+    var module: String { self == .require ? "SwiftTLA" : "Swift" }
+
+    var construct: AlgorithmSourceConstruct { self == .require ? .whenCondition : .assert }
+
+    static func reference(in expression: ExprSyntax) -> (primitive: Self, qualifier: String?)? {
+        if let reference = expression.as(DeclReferenceExprSyntax.self),
+           reference.argumentNames == nil, let primitive = Self(rawValue: reference.baseName.sourceIdentifierName) {
+            return (primitive, nil)
+        }
+        guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+              let qualifier = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
+              let primitive = Self(rawValue: member.declName.baseName.sourceIdentifierName), qualifier == primitive.module else { return nil }
+        return (primitive, qualifier)
     }
 }
 
@@ -1472,6 +1491,7 @@ extension ParserSession {
     struct StructActionHelpers {
         let scope: TypedFacadeScope
         let methods: [String: [FunctionDeclSyntax]]
+        let members: MemberBlockItemListSyntax
     }
 
     private struct AlgorithmParseBlock {
@@ -1677,9 +1697,23 @@ extension ParserSession {
                 block.parsed += expanded
                 continue
             }
-            let nativeAssertion = authoredState.namesFieldsBare
-                && call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "assert"
-            guard let construct = nativeAssertion ? AlgorithmSourceConstruct.assert : AlgorithmSourceConstruct(call.calledExpression) else {
+            let construct: AlgorithmSourceConstruct
+            if let helpers, let (primitive, qualifier) = ActionStatementPrimitive.reference(in: call.calledExpression) {
+                let name = qualifier ?? primitive.rawValue
+                if block.scope.containsBinding(named: name) || sourceTypes.typeParameters.contains(name)
+                    || sourceModelTypeName == name || SourceDeclarationTypes.declaresMember(named: name, in: helpers.members) {
+                    let remedy = qualifier == nil
+                        ? "Write `\(primitive.module).\(primitive.rawValue)(...)` to name the model primitive."
+                        : "Rename that declaration to use the `\(primitive.module)` module qualifier."
+                    algorithmSourceDiagnostic = algorithmSourceDiagnostic ?? .init(
+                        message: "'\(name)' is declared in this scope.", source: call.calledExpression,
+                        expected: "a call to `\(primitive.module).\(primitive.rawValue)`", nextSafeAction: remedy)
+                    return fail(block)
+                }
+                construct = primitive.construct
+            } else if let parsed = AlgorithmSourceConstruct(call.calledExpression) {
+                construct = parsed
+            } else {
                 if let callee = Self.instanceMethodName(call.calledExpression), callee.first?.isLowercase == true {
                     rejectActionStatement(call, "A step cannot call '\(callee)': each action is its own step. "
                         + "Write the shared statements in this step, or move a shared value into a helper function.")
