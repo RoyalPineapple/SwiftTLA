@@ -1,18 +1,16 @@
 import SwiftTLA
 
 extension AlgorithmModel {
-    /// The actions of a straight-line Int algorithm: every label assigns Int roots from Int literals,
-    /// Int reads and additions, with no loop. Their additions report an overflow at the failing assignment.
+    /// Each straight-line turn that assigns Int roots from literals, reads and additions can report
+    /// overflow at its failing assignment, even when another turn branches or loops.
     func orderedIntActionNames(enclosingIntRoots: Set<String>, enumerateInitialControl: Bool) -> Set<String> {
         guard processes.isEmpty, procedures.isEmpty, !enumerateInitialControl else { return [] }
         let steps = sequentialSteps
-        let shared = components.compactMap { component -> AlgorithmStateModel? in
-            guard case .shared(let state) = component else { return nil }
-            return state
+        let sharedIntRoots = components.compactMap { component -> String? in
+            guard case .shared(let state) = component, state.swiftTypeName == "Int" else { return nil }
+            return state.root
         }
-        guard steps.allSatisfy({ $0.loopCondition == nil }),
-              shared.allSatisfy({ $0.swiftTypeName == "Int" }) else { return [] }
-        let roots = enclosingIntRoots.union(shared.map(\.root))
+        let roots = enclosingIntRoots.union(sharedIntRoots)
         func isOrderedInt(_ root: StateExpr) -> Bool {
             var pending = [root]
             while let expression = pending.popLast() {
@@ -27,6 +25,7 @@ extension AlgorithmModel {
         }
         var actionNames: Set<String> = []
         for (index, step) in steps.enumerated() {
+            guard step.loopCondition == nil else { continue }
             let next = steps.indices.contains(index + 1) ? steps[index + 1].label : nil
             // A process turn spells out the linear continuation that the algorithm lowerer otherwise supplies.
             let hasLinearTransfer = switch step.statements.last {
@@ -35,12 +34,11 @@ extension AlgorithmModel {
             default: false
             }
             let assignments = hasLinearTransfer ? step.statements.dropLast() : step.statements[...]
-            for assignment in assignments {
-                guard case .set(.root(let root), let value) = assignment, roots.contains(root), isOrderedInt(value) else {
-                    return []
-                }
+            let hasOnlyIntAssignments = assignments.allSatisfy { assignment in
+                guard case .set(.root(let root), let value) = assignment else { return false }
+                return roots.contains(root) && isOrderedInt(value)
             }
-            if !assignments.isEmpty { actionNames.insert(step.label.name) }
+            if !assignments.isEmpty, hasOnlyIntAssignments { actionNames.insert(step.label.name) }
         }
         guard !actionNames.isEmpty else { return [] }
         actionNames.insert(CompilerControlSymbol.terminatingAction.rawValue)

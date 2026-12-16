@@ -1,16 +1,20 @@
 import SwiftTLAPortChecker
 import SwiftTLA
+import SwiftTLACompiler
 import Testing
 import UpstreamParity
 
 struct NativeReportCommandTests {
     @Test("The plain check describes the comparison actually used by the search")
     func reportsMeasuredComparison() throws {
+        let compiled = try compiledFixture(ReportCommandHistory.self, in: "NativeReportCommandFixtures.swift")
         func measure(_ id: String, _ comparison: NativeStateComparison) throws -> NativeCheckMeasurement {
             try PortCatalog.$current.withValue(nativeReportCommandCatalog) {
                 let selected = try modelValidationScenarios(caseID: id)
                 let scenario = try #require(selected.first).scenario
-                return try NativeValidationRunner.check(scenario: scenario, maximumStates: 3, stateComparison: comparison)
+                let rendered = try compiled.render(validation: scenario)
+                return try NativeValidationRunner.check(scenario: scenario, rendered: rendered,
+                    maximumStates: 3, stateComparison: comparison)
             }
         }
         let exact = try measure("diagnostic-report-history-full", .exact)

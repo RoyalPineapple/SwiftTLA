@@ -275,9 +275,10 @@ struct SearchAgreementTests {
         typealias Machine = SearchAgreementViewedInvariants.Machine
         func expectViewScope(_ report: CheckReport<Machine>) {
             #expect(report.searchIdentity == .view)
-            let scope = report.description.split(separator: "\n").dropFirst().prefix(3).map(String.init)
+            let scope = report.description.split(separator: "\n").dropFirst().prefix(4).map(String.init)
             #expect(scope == [
                 "Search identity · VIEW",
+                "State comparison · exact equality",
                 "Different complete snapshots may share this identity. Checks are scoped to retained representatives.",
                 "Invariants and reachability also check applicable constraint boundaries.",
             ])
