@@ -92,10 +92,13 @@ struct FieldIdentitySourceAction: Sendable {
                     guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
                           member.base != nil, member.declName.argumentNames == nil,
                           call.arguments.count == 1, call.arguments.first?.label == nil,
-                          call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-                          let mutation = CollectionMutation(rawValue: member.declName.baseName.sourceIdentifierName) else {
+                          call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
                         return nil
                     }
+                    // The statement parser lowers field.set(rhs) to the same whole-field write as field = rhs.
+                    let name = member.declName.baseName.sourceIdentifierName
+                    let mutation = CollectionMutation(rawValue: name)
+                    guard name == "set" || mutation != nil else { return nil }
                     operation = .assignment(target: target, value: value, mutation: mutation)
                 } else {
                     operation = .assignment(target: target, value: value, mutation: nil)

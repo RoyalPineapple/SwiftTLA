@@ -1778,8 +1778,11 @@ extension ParserSession {
               let value = decodeTypedFacadeValue(valueSyntax, scope: scope,
                 expectedType: typedFacadeValueType(targetSyntax, scope: scope))
         else { return nil }
-        if case .lessThan = value {
-            recordSwiftComparison(target: targetSyntax, value: valueSyntax, scope: scope)
+        switch value {
+        case .lessThan, .add:
+            recordSwiftBinaryAssignment(value, target: targetSyntax, value: valueSyntax, scope: scope)
+        default:
+            break
         }
         return .set(target: target, value: value)
     }

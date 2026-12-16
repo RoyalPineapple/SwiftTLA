@@ -49,11 +49,12 @@ extension ParserSession {
             offset: source.positionAfterSkippingLeadingTrivia.utf8Offset, length: source.trimmedLength.utf8Length, operation: operation))
     }
 
-    func recordSwiftComparison(
+    func recordSwiftBinaryAssignment(
+        _ operation: StateExpr,
         target: ExprSyntax, value: ExprSyntax, scope: TypedFacadeScope
     ) {
         guard swiftAssumptionAction != nil,
-              let field = swiftAssumptionField(target, scope: scope), field.type == .bool else { return }
+              let field = swiftAssumptionField(target, scope: scope) else { return }
         let left: ExprSyntax, right: ExprSyntax
         if let infix = value.as(InfixOperatorExprSyntax.self) {
             left = infix.leftOperand
@@ -67,6 +68,14 @@ extension ParserSession {
         }
         guard let first = swiftAssumptionField(left, scope: scope), first.type == .int,
               let second = swiftAssumptionInteger(right, scope: scope) else { return }
-        recordSwiftOperation(.lessThan(target: field.field.name, left: first.field.name, right: second), at: value)
+        switch operation {
+        case .lessThan where field.type == .bool:
+            recordSwiftOperation(.lessThan(target: field.field.name, left: first.field.name, right: second), at: value)
+        case .add where field.type == .int && field.field.name.utf8.elementsEqual(first.field.name.utf8):
+            // Only a read of the target itself has the same operands as compound addition.
+            recordSwiftOperation(.addition(target: field.field.name, operand: second), at: value)
+        default:
+            break
+        }
     }
 }
