@@ -64,7 +64,9 @@ struct TransitionPlacementTests {
 
         for marker in ProcessMarker.allCases {
             try requireExternalDiagnostic(in: processModel(misplaced: marker), marker: "\(marker.attribute) var value",
-                message: "Put @\(marker.rawValue) on an instance method of a @TLAModel struct.")
+                message: marker == .process
+                    ? "Put @Process on an async method of a @TLAModel struct."
+                    : "Put @Procedure on a nonthrowing method of a @TLAModel struct.")
         }
     }
 
