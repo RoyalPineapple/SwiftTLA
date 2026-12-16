@@ -70,12 +70,12 @@ package struct NamedVar: Sendable, CustomStringConvertible, Equatable {
     }
   }
 }
-public struct ActionBinding: Sendable, Hashable {
-  public let name: String
-  public let domain: StateExpr
+package struct ActionBinding: Sendable, Hashable {
+  package let name: String
+  package let domain: StateExpr
   package let generatedSwiftType: String?
 
-  public init(name: String, values: [TLAValue]) {
+  package init(name: String, values: [TLAValue]) {
     self.init(name: name, values: values, generatedSwiftType: nil)
   }
 
@@ -116,7 +116,7 @@ package struct ActionParameter<Domain: TLAValueType>: Sendable {
     self.name = name
     self.values = values
   }
-  public var actionBinding: ActionBinding {
+  package var actionBinding: ActionBinding {
     ActionBinding(
       name: name,
       values: values.map(\.tlaValue),

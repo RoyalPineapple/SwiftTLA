@@ -207,8 +207,13 @@ struct GeneratedStateMachineTests {
         for line in 12...15 {
             #expect(errors.contains { $0.contains("InvalidActionParameterAPI.swift:\(line):") && $0.contains("no macro named 'spec'") })
         }
-        #expect(build.output.contains("value of type 'NamedAction' has no member 'binding'"))
-        #expect(build.output.contains("incorrect argument label in call (have 'name:body:binding:', expected 'name:body:bindings:')"))
+        for (line, name) in [(4, "NamedAction"), (6, "NamedAction"), (9, "ActionBinding")] {
+            #expect(errors.contains { error in
+                error.contains("InvalidActionParameterAPI.swift:\(line):")
+                    && (error.contains("cannot find '\(name)' in scope")
+                        || (error.contains("'\(name)'") && error.contains("is inaccessible")))
+            }, "\(build.output)")
+        }
     }
 
     @Test("Algorithm initialization produces the expected generated and explored states")
