@@ -385,8 +385,16 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
         case deadlock(state: Int)
     }
 
-    fileprivate private(set) var snapshots: [Machine.Snapshot] = []
     fileprivate private(set) var ids: [Machine.Snapshot: Int] = [:]
+    // The validator already retains representatives while it compares arrivals.
+    // Materialize the graph's dense table only after traversal releases that storage.
+    fileprivate func orderedSnapshots() -> [Machine.Snapshot] {
+        guard let first = ids.keys.first else { return [] }
+        var result = Array(repeating: first, count: ids.count)
+        for (snapshot, id) in ids { result[id] = snapshot }
+        return result
+    }
+
     fileprivate private(set) var initialIDs: [Int] = []
     fileprivate private(set) var targets: [Int] = []
     fileprivate private(set) var actions: [Machine.Action] = []
@@ -414,14 +422,13 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
     package mutating func observe(_ event: MachineValidationEvent<Machine>) throws {
         switch event {
         case .state(let id, let snapshot, let initial, let predecessor, let action):
-            guard id == snapshots.count, ids.updateValue(id, forKey: snapshot) == nil else {
+            guard id == ids.count, ids.updateValue(id, forKey: snapshot) == nil else {
                 throw ExplorationError.configurationMismatch
             }
-            snapshots.append(snapshot)
             discoveryArrivals?.append(.init(source: predecessor, action: action))
             if initial { initialIDs.append(id) }
         case .edge(let source, let action, let target):
-            guard snapshots.indices.contains(source), snapshots.indices.contains(target),
+            guard (0..<ids.count).contains(source), (0..<ids.count).contains(target),
                   source >= offsets.count - 1 else {
                 throw ExplorationError.configurationMismatch
             }
@@ -446,7 +453,7 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
                 temporalProbeWitnesses[property] = (snapshot, .init(source: predecessor, action: action))
             }
         case .deadlock(let state):
-            guard snapshots.indices.contains(state) else { throw ExplorationError.configurationMismatch }
+            guard (0..<ids.count).contains(state) else { throw ExplorationError.configurationMismatch }
             deadlocked.append(state)
             currentArrival = nil
             lastViolation = .deadlock(state: state)
@@ -464,7 +471,7 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
     /// Offsets for every captured state: a state not yet expanded has no edges.
     fileprivate var completedOffsets: [Int] {
         var completed = offsets
-        while completed.count <= snapshots.count { completed.append(targets.count) }
+        while completed.count <= ids.count { completed.append(targets.count) }
         return completed
     }
 
@@ -473,7 +480,7 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
         let offsets = completedOffsets
         guard !redirected.isEmpty else { return .init(offsets: offsets, targets: targets, actions: actions, branches: branches) }
         var result = WitnessTopology<Machine.Action>(offsets: [0], targets: [], actions: [])
-        for source in snapshots.indices {
+        for source in 0..<ids.count {
             for position in offsets[source]..<offsets[source + 1] where !redirected.contains(position) {
                 if let evidence = branches[position] { result.branches[result.targets.count] = evidence }
                 result.targets.append(targets[position])
@@ -501,6 +508,7 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
         guard let found = try shortestTrace(offsets: topology.offsets, targets: topology.targets,
             initial: initialIDs, goal: goal) else { throw ExplorationError.traceTargetNotReachable }
 
+        let snapshots = orderedSnapshots()
         var steps: [(action: Machine.Action?, state: Machine.Snapshot)] = [(nil, snapshots[found.start])]
         var branches: [Int: ObservedBranchEvidence] = [:]
         for edge in found.edges {
@@ -516,6 +524,7 @@ package struct ReachabilityGraphCapture<Machine: StateMachine> {
 
     fileprivate func partialFindings() throws -> ReachabilityGraph<Machine>.PartialFindings {
         guard let discoveryArrivals else { return (goals: [:], temporalSafety: [:]) }
+        let snapshots = orderedSnapshots()
         func paths(_ findings: [Machine.Property: (snapshot: Machine.Snapshot, arrival: Arrival)]) throws
             -> ReachabilityGraph<Machine>.ArrivalPaths {
             try findings.mapValues { witness in
@@ -809,12 +818,13 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         }
         if let enabledness {
             guard enabledness.count == fairness.count,
-                  enabledness.allSatisfy({ $0.count == capture.snapshots.count }) else {
+                  enabledness.allSatisfy({ $0.count == capture.ids.count }) else {
                 throw ExplorationError.configurationMismatch
             }
         }
         self.machine = machine
-        snapshots = capture.snapshots
+        let snapshots = capture.orderedSnapshots()
+        self.snapshots = snapshots
         ids = capture.ids
         initialIDs = capture.initialIDs
         offsets = capture.completedOffsets
@@ -829,10 +839,10 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         arrivals = capture.arrivals
         var violations = capture.violations
         if checking.checkDeadlock {
-            for state in capture.deadlocked { violations[capture.snapshots[state], default: []].append(.deadlock) }
+            for state in capture.deadlocked { violations[snapshots[state], default: []].append(.deadlock) }
         }
         safetyViolations = violations
-        deadlockedStates = Set(capture.deadlocked.map { capture.snapshots[$0] })
+        deadlockedStates = Set(capture.deadlocked.map { snapshots[$0] })
         let goals = Set(Machine.reachabilityProperties).intersection(checking.properties)
         reachabilityTargets = Dictionary(uniqueKeysWithValues: goals.map { ($0, capture.goalStates[$0] ?? []) })
         let missing: ReachabilityOutcome<Machine.Snapshot>
