@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel(refinementTarget: true, named: "AbstractPairCounter")
 struct NativePairCounterTarget {
-    var value = Pair(first: 0, second: 0)
+    var value: Pair<Int, Int> = Pair(first: 0, second: 0)
 
     @Action("advance") mutating func advance() {
         require(value.first < 2)

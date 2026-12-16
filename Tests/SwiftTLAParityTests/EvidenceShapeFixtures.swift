@@ -24,14 +24,14 @@ struct EvidenceShapesModel {
 
     var step = 0
     var flag = false
-    var label = "start"
+    var label: String = "start"
     var color: Color = .red
-    var history = [Int]()
-    var pair = Pair(first: 0, second: false)
-    var groups = Set([Set<Int>(), Set([1])])
-    var byIndex = [1: false, 2: false]
-    var byName = ["a": 0, "b": 0]
-    var events = Set<Event>()
+    var history: [Int] = []
+    var pair: Pair<Int, Bool> = Pair(first: 0, second: false)
+    var groups: Set<Set<Int>> = [[], [1]]
+    var byIndex: [Int: Bool] = [1: false, 2: false]
+    var byName: [String: Int] = ["a": 0, "b": 0]
+    var events: Set<Event> = []
     var last: Event = .first(Tick(kind: "tick", at: 0))
 
     @Action("advance") mutating func advance() {
