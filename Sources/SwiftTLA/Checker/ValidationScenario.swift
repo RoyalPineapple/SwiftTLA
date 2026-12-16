@@ -64,7 +64,7 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package private(set) var retainsGraph = false
     package private(set) var capturesInvocationScope = false
     /// Also used by graph consumers that stream through all evaluation failures.
-    package var capturesViewEvidence = false
+    package var capturesIdentityEvidence = false
     package var capturesCheckingContextAccess = false
     package var boundaryTemporalProperties: Set<Property> = []
 

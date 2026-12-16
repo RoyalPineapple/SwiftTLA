@@ -2,6 +2,7 @@
 public enum NativeSelectionUnavailableReason: Equatable, Sendable {
     case stateLimit
     case stoppedOnCounterexample
+    case fingerprintOmittedSnapshots
     case temporal(TemporalDiagnosticReason)
     case refinement(NativeRefinementUnavailableReason)
     /// Traversal finished without an observation for this requirement.
@@ -27,7 +28,7 @@ extension CheckReport.Coverage {
         return switch stopReason {
         case .stateLimit: .stateLimit
         case .counterexample: .stoppedOnCounterexample
-        case .exhausted: .missingObservation
+        case .exhausted: context.traversal?.fingerprintOmittedSnapshots == true ? .fingerprintOmittedSnapshots : .missingObservation
         }
     }
 }

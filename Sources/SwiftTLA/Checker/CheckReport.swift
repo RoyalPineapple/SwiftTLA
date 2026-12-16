@@ -91,6 +91,8 @@ public struct NativeTraversalCoverage: Equatable, Sendable {
     public let retainedTransitions: Int
     /// Whether a different complete snapshot was omitted by VIEW so far. Nil if VIEW evidence is unavailable or unused.
     public let viewOmittedSnapshots: Bool?
+    /// Whether a fingerprint collision omitted a snapshot. Nil if fingerprint hits were not compared.
+    public let fingerprintOmittedSnapshots: Bool?
     public let checkingContextAccess: NativeCheckingContextAccess
     public let exclusions: NativeConstraintExclusions
     /// Reached rejections by a paired machine's queue-capacity guard. Nil for other machines.
@@ -231,6 +233,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                 scope.append("full snapshot identity")
             }
             scope.append(stateComparison?.description ?? "state comparison unavailable")
+            if context.traversal?.fingerprintOmittedSnapshots == true { scope.append("fingerprints omitted snapshots") }
             if context.traversal?.checkingContextAccess.mayDependOnTraversal == true { scope.append("checking traversal scope") }
             if let capacity = context.pairQueueCapacity {
                 var bound = "queue capacity \(capacity) per sender"
@@ -650,7 +653,13 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             }
         case .exhausted(let graph):
             lines.append("Search exhausted")
-            deadlockVerdict = graph.deadlockedStates.isEmpty ? .satisfied : .violated
+            deadlockVerdict = if !graph.deadlockedStates.isEmpty {
+                .violated
+            } else if graph.fingerprintOmittedSnapshots {
+                nil
+            } else {
+                .satisfied
+            }
             if checking.checkDeadlock, deadlockVerdict == .violated { lines.append("DEADLOCK" + deadlockIntent) }
             effectiveFairness = graph.fairnessFailure == nil ? graph.selectedFairness.map(FairnessScope.init) : nil
             if !graph.temporalResults.isEmpty {
@@ -673,7 +682,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                         appendResult(property, observed: .violated, verdict: "NOT REACHED WITHIN VIEW")
                     case .notReachedWithinTraversal:
                         goals[property] = .notReachedWithinTraversal
-                        appendResult(property, observed: .violated, verdict: "NOT REACHED WITHIN THIS TRAVERSAL")
+                        appendResult(property, observed: graph.fingerprintOmittedSnapshots ? nil : .violated,
+                            verdict: "NOT REACHED WITHIN THIS TRAVERSAL")
                     case nil: appendResult(property, observed: nil, verdict: "UNDETERMINED · missing result")
                     }
                 } else if let result = graph.temporalResults[property] {
@@ -701,7 +711,17 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                     }
                 } else if Machine.invariantProperties.contains(property) {
                     let scope = reportsTraversalContext ? " within this traversal" : searchIdentity == .view ? " within VIEW scope" : ""
-                    appendResult(property, observed: .satisfied, verdict: "HELD in every checked state" + scope)
+                    let observed: ValidationExpectation? = if graph.safetyViolations.values.contains(where: { $0.contains(.invariant(property)) }) {
+                        .violated
+                    } else {
+                        graph.fingerprintOmittedSnapshots ? nil : .satisfied
+                    }
+                    let verdict = switch observed {
+                    case .violated: "VIOLATED"
+                    case .satisfied: "HELD in every checked state" + scope
+                    case nil: "UNDETERMINED · fingerprints omitted snapshots"
+                    }
+                    appendResult(property, observed: observed, verdict: verdict)
                 } else if Machine.refinementProperties.contains(property) {
                     switch graph.refinementVerdict(for: property) {
                     case .satisfied: appendResult(property, observed: .satisfied, verdict: "HELD")
@@ -709,6 +729,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                     case .unavailable(let reason):
                         let detail = switch reason {
                         case .viewOmittedSnapshots: "VIEW omitted snapshots"
+                        case .fingerprintOmittedSnapshots: "fingerprints omitted snapshots"
                         case .traversalContext: "checking traversal used shared registers or level"
                         case .fairnessUnavailable: "fairness unavailable"
                         case .noFairBehavior: "no reachable fair behavior"
@@ -732,7 +753,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         if let postcondition = requirements.postcondition {
             let observed: ValidationExpectation?
-            if let traversalSummary, traversalSummary.completion == .exhausted {
+            if let traversalSummary, traversalSummary.completion == .exhausted,
+               traversalSummary.fingerprintOmittedSnapshots != true {
                 observed = try postcondition.evaluate(traversalSummary).map { $0 ? .satisfied : .violated }
             } else {
                 observed = nil
@@ -776,6 +798,9 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                 + "\(traversal.distinctStates) distinct states · \(traversal.retainedTransitions) retained transitions")
             if let omitted = traversal.viewOmittedSnapshots {
                 lines.append(omitted ? "VIEW omitted complete snapshots" : "No VIEW omissions observed")
+            }
+            if let omitted = traversal.fingerprintOmittedSnapshots {
+                lines.append(omitted ? "Fingerprints omitted complete snapshots" : "No fingerprint omissions observed")
             }
             if let rejected = traversal.queueCapacityRejections { lines.append("Queue capacity rejections · \(rejected)") }
             let excluded = traversal.exclusions

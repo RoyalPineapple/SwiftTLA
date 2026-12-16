@@ -68,7 +68,7 @@ package enum NativeValidationRunner {
         let safety: Set<Scenario.Property>
         let decisive: Bool
         let needsGraph: Bool
-        let capturesViewEvidence: Bool
+        let capturesIdentityEvidence: Bool
         let fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>]
         let fairnessFailure: (any Error)?
     }
@@ -127,7 +127,7 @@ package enum NativeValidationRunner {
             throw NativeValidationRunnerError.unavailable("decisive mode requires one selected safety check")
         }
         let needsGraph = !scenario.checking.properties.intersection(temporal.union(refinement)).isEmpty
-        let capturesViewEvidence = needsGraph || (scenario.usesView && !safety.isDisjoint(with: reachability))
+        let capturesIdentityEvidence = needsGraph || (scenario.usesView && !safety.isDisjoint(with: reachability))
         var fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = []
         var fairnessFailure: (any Error)?
         if needsGraph && scenario.behavior == .specification {
@@ -137,7 +137,7 @@ package enum NativeValidationRunner {
         return .init(names: names, initialOutcomes: initialOutcomes,
             initialFailureChecked: initialFailureCheck != nil, first: first,
             invariant: invariant, reachability: reachability, refinement: refinement,
-            safety: safety, decisive: decisive, needsGraph: needsGraph, capturesViewEvidence: capturesViewEvidence,
+            safety: safety, decisive: decisive, needsGraph: needsGraph, capturesIdentityEvidence: capturesIdentityEvidence,
             fairness: fairness, fairnessFailure: fairnessFailure)
     }
 
@@ -160,20 +160,27 @@ package enum NativeValidationRunner {
         if decisive, batch.violatedInvariants.isEmpty && batch.reachedProperties.isEmpty {
             throw NativeValidationRunnerError.unavailable("selected decisive safety witness")
         }
+        // An observed collision invalidates a claim of graph completeness. A
+        // decisive concrete counterexample still stands on its own.
+        if !decisive && batch.stateComparison == .fingerprint64 && batch.identityEvidence?.omittedSnapshots == true {
+            throw NativeValidationRunnerError.unavailable("distinct snapshots share a fingerprint")
+        }
         let graph: ReachabilityGraph<Scenario.Machine>?
         if preparation.needsGraph {
             guard let enabledness = batch.fairnessEnabledness else {
                 throw NativeValidationRunnerError.unavailable("fairness enabledness")
             }
-            guard batch.searchIdentity != .view || batch.viewEvidence != nil else {
-                throw NativeValidationRunnerError.unavailable("concrete VIEW edges")
+            if batch.searchIdentity == .view || batch.stateComparison == .fingerprint64 {
+                guard batch.identityEvidence != nil else {
+                    throw NativeValidationRunnerError.unavailable("concrete graph edges")
+                }
             }
             // The properties that need the whole graph: the selected ones that are neither invariants nor goals.
             graph = try ReachabilityGraph(machine: preparation.first, capture: capture,
                 checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
                     checkDeadlock: false, globalFreeze: scenario.checking.globalFreeze),
                 behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness,
-                fairnessFailure: preparation.fairnessFailure, viewEvidence: batch.viewEvidence,
+                fairnessFailure: preparation.fairnessFailure, identityEvidence: batch.identityEvidence,
                 checkingContextAccess: batch.checkingContextAccess, stateComparison: batch.stateComparison,
                 searchIdentity: batch.searchIdentity)
         } else {
@@ -193,7 +200,7 @@ package enum NativeValidationRunner {
                 if batch.reachedProperties.contains(property) {
                     verdict = .reached
                 } else if batch.completion != .exhausted || batch.checkingContextAccess?.mayDependOnTraversal == true
-                    || (scenario.usesView && batch.viewEvidence?.omittedSnapshots != false) {
+                    || (scenario.usesView && batch.identityEvidence?.omittedSnapshots != false) {
                     verdict = .unavailable
                 } else {
                     verdict = .unreachable
@@ -213,7 +220,8 @@ package enum NativeValidationRunner {
                 case .violated: verdict = .violated
                 case .unavailable(.noFairBehavior): verdict = .vacuous
                 case .unavailable(.traversalContext), .unavailable(.fairnessUnavailable): verdict = .unavailable
-                case .unavailable(.viewOmittedSnapshots): throw NativeValidationRunnerError.unavailable(name)
+                case .unavailable(.viewOmittedSnapshots), .unavailable(.fingerprintOmittedSnapshots):
+                    throw NativeValidationRunnerError.unavailable(name)
                 }
             } else {
                 throw ExplorationError.unsupportedValidationProperty(name)
@@ -266,7 +274,7 @@ package enum NativeValidationRunner {
         } : nil
         var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock,
             globalFreeze: scenario.checking.globalFreeze)
-        checking.capturesViewEvidence = preparation.capturesViewEvidence
+        checking.capturesIdentityEvidence = preparation.capturesIdentityEvidence
         checking.capturesCheckingContextAccess = true
         checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(preparation.safety).subtracting(preparation.refinement)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -305,7 +313,7 @@ package enum NativeValidationRunner {
         let needsGraph = preparation.needsGraph
         var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock,
             globalFreeze: scenario.checking.globalFreeze, stateComparison: stateComparison)
-        checking.capturesViewEvidence = preparation.capturesViewEvidence
+        checking.capturesIdentityEvidence = preparation.capturesIdentityEvidence
         checking.capturesCheckingContextAccess = true
         checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(preparation.safety).subtracting(preparation.refinement)
         let searchStartedAt = DispatchTime.now().uptimeNanoseconds
