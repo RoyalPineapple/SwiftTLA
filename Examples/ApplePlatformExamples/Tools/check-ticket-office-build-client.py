@@ -96,6 +96,19 @@ def main():
 printf '%s\\n' '{"receipt": {}, "source": "fresh", "severity": "success"}'
 """, encoding="utf-8")
         run("empty-receipt", "--host", str(failed_host), status=1, diagnostic=r"error: .*did not return valid evidence")
+        failed_host.write_text(f"""#!/usr/bin/env python3
+import subprocess
+import sys
+
+result = subprocess.run([{str(args.host.resolve())!r}], input=sys.stdin.buffer.read(), capture_output=True, check=False)
+sys.stdout.buffer.write(result.stdout)
+sys.exit(result.returncode)
+""", encoding="utf-8")
+        run("scrubbed-scoped-warning", "--host", str(failed_host), "--maximum-states", "1", "--policy", "warn",
+            stop="stateLimit", diagnostic=r"warning: Ticket Office oneSeat: exact completion evidence is incomplete")
+        run("scrubbed-anticipated-warning", "--host", str(failed_host), "--reserve-first", "false", "--expect", "violated",
+            stop="counterexample", observed="violated", expected="violated",
+            diagnostic=r"warning: Ticket Office oneSeat: exact completion evidence is incomplete")
         if args.manifest:
             check_cache(temp, args, run)
 
@@ -160,6 +173,9 @@ def check_pending_publication(temp, host, run, flags, cache):
          r"error: .*checker receipt does not match the invocation", 1, None),
         ("wrong-disposition", 'output["severity"] = "warning"\noutput.pop("stagedEntry")\nprint(json.dumps(output))',
          r"error: .*checker disposition disagrees", 1, None),
+        ("inexact-traversal", 'output["receipt"]["scope"]["traversal"]["excludedActions"] = 1\n'
+         'output.pop("stagedEntry")\nprint(json.dumps(output))',
+         r"error: .*completed checker traversal lacks exact completion evidence", 1, None),
         ("wrong-evidence-source", 'output["source"] = "reused"\nprint(json.dumps(output))',
          r"error: .*unexpected reused checker evidence", 1, None),
     )

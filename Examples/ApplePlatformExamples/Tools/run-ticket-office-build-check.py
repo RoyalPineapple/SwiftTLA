@@ -36,7 +36,8 @@ def validate_host_result(output, request):
     origin = receipt["origin"]
     scope = receipt["scope"]
     results = receipt["properties"]
-    if (not origin["runID"] or origin["toolVersions"] != request["toolVersions"] or not receipt["summary"]
+    if (not origin["runID"] or origin["toolVersions"] != request["toolVersions"]
+            or not isinstance(receipt["summary"], str) or not receipt["summary"]
             or scope["identity"] != "fullSnapshot" or scope["startingSelection"] != "configuredCandidates"
             or scope["behavior"] != "specification" or scope.get("viewOperator") is not None
             or scope["enumeratesAllInitialStates"] is not True or type(scope["startingCandidates"]) is not int
@@ -56,13 +57,32 @@ def validate_host_result(output, request):
         raise ValueError("checker disposition disagrees with the reported evidence or selected policy")
     if completed:
         traversal = scope["traversal"]
-        if traversal["identity"] != scope["identity"] or traversal["comparison"] != scope["comparison"]:
-            raise ValueError("completed checker traversal disagrees with the reported scope")
+        excluded_counts = [traversal[name] for name in ("excludedInitial", "excludedSuccessors", "excludedActions", "excludedFrozen")]
+        counts = [traversal[name] for name in ("initialIdentities", "distinctStates", "retainedTransitions")]
+        initial, distinct, retained = counts
+        queue_rejections = traversal.get("queueCapacityRejections")
+        omitted = [traversal.get(name) for name in ("viewOmittedSnapshots", "fingerprintOmittedSnapshots")]
+        if (traversal["identity"] != scope["identity"] or traversal["comparison"] != scope["comparison"]
+                or scope.get("viewName") is not None or scope["fairnessResolution"] not in ("resolved", "notRequested")
+                or any(type(count) is not int for count in counts + excluded_counts)
+                or not 0 < initial <= scope["startingCandidates"] or not initial <= distinct <= scope["maximumStates"]
+                or retained < 0 or any(excluded_counts) or traversal["dependsOnTraversal"] is not False
+                or any(value is not None and value is not False for value in omitted)
+                or (queue_rejections is not None and (type(queue_rejections) is not int or queue_rejections != 0))):
+            raise ValueError("completed checker traversal lacks exact completion evidence")
     if output["source"] not in ("fresh", "reused"):
         raise ValueError("unknown checker evidence source")
     if output["source"] == "reused" and (request["fresh"] or request["manifest"] is None or not completed
-                                         or output.get("stagedEntry") is not None):
+                                         or output.get("stagedEntry") is not None or not cacheable_observation(receipt)):
         raise ValueError("unexpected reused checker evidence")
+
+
+def cacheable_observation(receipt):
+    population = receipt.get("startingPopulationDigest")
+    return (receipt.get("counterexample") is None and isinstance(population, str)
+            and re.fullmatch(r"[0-9a-f]{64}", population) is not None
+            and all(result["expected"] == "satisfied" and result.get("observed") == "satisfied"
+                    for result in receipt["properties"].values()))
 
 
 def promote_staged_entry(output, stage, cache):
@@ -70,6 +90,7 @@ def promote_staged_entry(output, stage, cache):
     if name is None:
         return
     if (output["source"] != "fresh" or output["severity"] != "success" or stage is None
+            or not cacheable_observation(output["receipt"])
             or re.fullmatch(r"[0-9a-f]{64}\.json", name) is None):
         raise ValueError("unexpected pending cache entry")
     pending = stage / name
@@ -110,6 +131,13 @@ def run_host(args, invocation):
         print(f"error: Ticket Office build check host stopped with signal {-result.returncode}.", file=sys.stderr)
         return None, 1
     return result, result.returncode
+
+
+def ensure_visible_warning(output, property_name, stderr):
+    prefix = f"warning: {property_name}:"
+    if output["severity"] == "warning" and not any(line.startswith(prefix) for line in stderr.splitlines()):
+        summary = " ".join(output["receipt"]["summary"].splitlines())
+        print(f"warning: Ticket Office {property_name}: exact completion evidence is incomplete. {summary}", file=sys.stderr)
 
 
 def main():
@@ -170,6 +198,7 @@ def main():
                 output = json.loads(result.stdout)
                 validate_host_result(output, invocation)
                 promote_staged_entry(output, stage, cache)
+                ensure_visible_warning(output, invocation["property"], result.stderr)
             except (OSError, ValueError, AttributeError, KeyError, TypeError) as error:
                 print(f"error: Ticket Office build check did not return valid evidence ({error}).", file=sys.stderr)
                 return 1
