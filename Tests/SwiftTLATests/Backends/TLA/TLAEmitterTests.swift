@@ -333,10 +333,10 @@ struct TLAEmitterTests {
         let compilation = try TLASpec(name: "OrderedCases", variables: [], actions: [], invariants: []).compile()
         let names = ["a", "b", "c", "d", "e", "f", "g"]
         let identifiers = names.indices.map { BinderID(ordinal: $0) }
-        let bindings = CompiledBindings(binders: Dictionary(uniqueKeysWithValues: zip(identifiers, names)))
+        let bindings = Dictionary(uniqueKeysWithValues: zip(identifiers, names))
         let leaves = identifiers.map(IRExpr.boundValue)
         let renderer = TLAEmitter(moduleName: "OrderedCases", reservedNames: [], layout: compilation.layout,
-            bindings: bindings, operators: compilation.semantics.operators, actions: [], functions: [])
+            bindings: .init(binders: bindings), operators: compilation.semantics.operators, actions: [], functions: [])
         let first = CompiledCaseBranch(condition: leaves[0], value: leaves[1])
         let second = CompiledCaseBranch(condition: leaves[2], value: leaves[3])
         let third = CompiledCaseBranch(condition: leaves[4], value: leaves[5])
