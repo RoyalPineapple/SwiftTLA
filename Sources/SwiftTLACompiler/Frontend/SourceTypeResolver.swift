@@ -29,6 +29,9 @@ package final class SourceTypeResolver {
             let qualified = Self.qualifiedName(of: declaration)
             if qualified != name { nominalNames[qualified, default: []].append(name) }
         }
+        for (qualified, name) in metadata.structQualifications where !nominalNames[qualified, default: []].contains(name) {
+            nominalNames[qualified, default: []].append(name)
+        }
         self.nominalNames = nominalNames
         enums = CompiledEnums(cases: cases, variants: resolvedVariants())
     }

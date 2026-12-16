@@ -319,6 +319,7 @@ struct Lowerer {
                     domain: nil,
                     body: try lower(definition.body, at: "\(path).body", scope: scope),
                     isRecursive: false, capturedBindings: [], referencedOperators: [],
+                    declaredResultType: definition.declaredResultType,
                     evaluatesArgumentsEagerly: definition.evaluatesArgumentsEagerly
                 )
             }
@@ -1328,7 +1329,8 @@ struct Lowerer {
             let boundScope = try bind(definition.parameters, at: "\(path).parameters", scope: scope)
             let parameters = try compiledParameters(definition.parameters, scope: boundScope, at: "\(path).parameters")
             let body = try lowerWithReferences(definition.body, at: "\(path).body", scope: boundScope)
-            return (id: id, parameters: parameters, body: body, eager: definition.evaluatesArgumentsEagerly)
+            return (id: id, parameters: parameters, body: body, declaredResultType: definition.declaredResultType,
+                eager: definition.evaluatesArgumentsEagerly)
         }
         let numbers = Dictionary(uniqueKeysWithValues: lowered.enumerated().map { ($1.id, $0) })
         let calls = lowered.map { $0.body.operatorReferences.compactMap { numbers[$0] }.sorted() }
@@ -1338,7 +1340,8 @@ struct Lowerer {
         return lowered.enumerated().map { index, definition in
             CompiledOperatorDefinition(id: definition.id, parameters: definition.parameters, domain: nil,
                 body: definition.body.expression, isRecursive: recursive.contains(index),
-                capturedBindings: [], referencedOperators: [], evaluatesArgumentsEagerly: definition.eager)
+                capturedBindings: [], referencedOperators: [], declaredResultType: definition.declaredResultType,
+                evaluatesArgumentsEagerly: definition.eager)
         }
     }
 

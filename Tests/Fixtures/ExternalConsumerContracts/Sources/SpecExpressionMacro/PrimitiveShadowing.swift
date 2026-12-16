@@ -7,23 +7,16 @@ private enum Bool { case local }
 private enum String { case local }
 
 @TLAModel
-private enum PrimitiveShadowingModel {
-    struct State {
-        var count = 0
-        var ready = false
-        var note: Swift.String = "idle"
-    }
+private struct PrimitiveShadowingModel {
+    var count = 0
+    var ready = false
+    var note: Swift.String = "idle"
 
-    enum Action: Swift.String, CaseIterable, Sendable { case advance }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.advance, when: !state.ready) {
-                state.count += 1
-                state.ready.set(true)
-                state.note.set("ready")
-            }
-        }
+    @Action("advance") mutating func advance() {
+        require(!ready)
+        count += 1
+        ready = true
+        note = "ready"
     }
 }
 

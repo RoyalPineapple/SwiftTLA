@@ -1,0 +1,50 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// The only path is 0 --raise(2)--> 2 --next--> 3. The first step has an argument
+/// that passes its guard outside the domain and another inside it that fails the guard.
+@TLAModel
+struct EnablednessCounter {
+    var value = 0
+
+    var canMove: Bool { isEnabled(.next) }
+
+    @Action("Raise") mutating func raise(@In(1...2) to target: Int) {
+        require(value == 0 && target > 1)
+        value = target
+    }
+
+    @Action("Finish") mutating func next() {
+        require(value == 2)
+        value = 3
+    }
+
+    @Invariant("Available") var available: Bool {
+        canMove == (value != 3)
+            && isEnabled(.action(.next)) == (value == 2)
+            && isEnabled(.action(.raise(to: 2))) == (value == 0)
+            && !isEnabled(.action(.raise(to: 1)))
+            && !isEnabled(.action(.raise(to: 3)))
+    }
+
+    @Temporal("Progress") var progress: TemporalProperty {
+        .always(isEnabled(.next) || value == 3)
+    }
+}
+
+@TLAModel
+struct EnablednessSignal {
+    enum Signal: CaseIterable, Sendable { case ready, waiting }
+
+    var gate = false
+
+    @Action("Accept") mutating func receive(from signal: Signal) {
+        require(signal == .ready && !gate)
+        gate = true
+    }
+
+    @Invariant("Matches") var matches: Bool {
+        isEnabled(.action(.receive(from: .ready))) == !gate
+            && !isEnabled(.action(.receive(from: .waiting)))
+    }
+}

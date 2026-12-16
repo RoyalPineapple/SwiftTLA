@@ -310,11 +310,12 @@ struct CanonicalSpecificationEncoder {
             }
         }
         let tag = definition.evaluatesArgumentsEagerly ? "swift-operator-definition" : "operator-definition"
+        let result = definition.declaredResultType.map { [node("result-type", [nativeTypeKey($0)])] } ?? []
         return node(tag, [
             definition.name,
             canonicalList(parameters),
             node("expression", [stateKey(definition.body, environment: environment, next: &next)])
-        ])
+        ] + result)
     }
     private func canonicalActionCall(_ value: FormalActionCall) -> String { node("actionCall", [value.name, canonicalList(value.arguments.map(canonicalValue))]) }
     private func canonicalList(_ values: [String]) -> String { node("list", values) }

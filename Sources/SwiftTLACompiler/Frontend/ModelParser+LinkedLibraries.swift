@@ -3,7 +3,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 extension ParserSession {
-    private func resolveLinkedLibrary(named name: String) -> LinkedLibrary? {
+    func resolveLinkedLibrary(named name: String) -> LinkedLibrary? {
         guard case .source(let source, let formalModule) = linkedLibraries[name] else { return linkedLibraries[name] }
         let resolved: LinkedLibrary
         do {

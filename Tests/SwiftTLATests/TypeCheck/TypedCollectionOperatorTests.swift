@@ -836,7 +836,7 @@ private enum FoldGeneratedModel {
 
     @Test("configured Swift-set subsets preserve type and exclude the empty set")
     func configuredSwiftSetSubsetsPreserveType() throws {
-        let scenarios = try NonEmptySubsetSelectionModel.Machine.validationScenarios()
+        let scenarios = try NonEmptySubsetSelectionModel.scenarios()
         #expect(scenarios.count == 2)
         let expected: [Set<Set<Int>>] = [
             [Set([1]), Set([2]), Set([1, 2])],

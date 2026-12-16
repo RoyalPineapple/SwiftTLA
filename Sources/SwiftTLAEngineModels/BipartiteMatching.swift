@@ -48,249 +48,263 @@ import SwiftTLAMacros
 /// A step that branches writes its array elements inside the branches: the generated run changes an
 /// array's own buffer for an element write in a branch or in a step without branches.
 @TLAModel
-enum BipartiteMatching {
-    struct Configuration: Sendable {
-        let leftCount: Int
-        let rightCount: Int
-        /// One entry for each left vertex and one more: the number of candidates of earlier left vertices.
-        let offsets: [Int]
-        let targets: [Int]
+struct BipartiteMatching {
+    enum Location: String, CaseIterable, Sendable {
+        case nextLeft, finish, scan, descend, augment
+        case done = "Done"
     }
 
-    struct State {
-        /// The right vertex matched to each left vertex; zero for a left vertex with no partner.
-        var partner: [Int]
-        /// The left vertex matched to each right vertex; zero for a free right vertex.
-        var owner: [Int]
-        /// The root of the last round that read each right vertex as a candidate; zero for one never read.
-        var seen: [Int]
-        /// The left vertex each left vertex was last entered from; zero for one never entered from another.
-        var from: [Int]
-        /// The right vertex each left vertex was last entered through; zero where `from` is zero.
-        var via: [Int]
-        /// The position in `targets` of the last candidate each left vertex has read in the round that
-        /// entered it last.
-        var cursor: [Int]
-        /// The left vertex of the current round. Every left vertex before it has a partner.
-        var root: Int = 0
-        /// The left vertex whose candidates are being read; zero between two rounds.
-        var current: Int = 0
-        /// The candidate read last.
-        var candidate: Int = 0
-        /// While a path is augmented: the left vertex that takes `gift`. Zero otherwise.
-        var walker: Int = 0
-        /// While a path is augmented: the right vertex `walker` takes. Zero otherwise.
-        var gift: Int = 0
-        /// The root has no augmenting path.
-        var failed: Bool = false
+    let leftCount: Int
+    let rightCount: Int
+    /// One entry for each left vertex and one more: the number of candidates of earlier left vertices.
+    let offsets: [Int]
+    let targets: [Int]
+
+    /// The right vertex matched to each left vertex; zero for a left vertex with no partner.
+    var partner: [Int]
+    /// The left vertex matched to each right vertex; zero for a free right vertex.
+    var owner: [Int]
+    /// The root of the last round that read each right vertex as a candidate; zero for one never read.
+    var seen: [Int]
+    /// The left vertex each left vertex was last entered from; zero for one never entered from another.
+    var from: [Int]
+    /// The right vertex each left vertex was last entered through; zero where `from` is zero.
+    var via: [Int]
+    /// The position in `targets` of the last candidate each left vertex has read in the round that
+    /// entered it last.
+    var cursor: [Int]
+    /// The left vertex of the current round. Every left vertex before it has a partner.
+    var root: Int = 0
+    /// The left vertex whose candidates are being read; zero between two rounds.
+    var current: Int = 0
+    /// The candidate read last.
+    var candidate: Int = 0
+    /// While a path is augmented: the left vertex that takes `gift`. Zero otherwise.
+    var walker: Int = 0
+    /// While a path is augmented: the right vertex `walker` takes. Zero otherwise.
+    var gift: Int = 0
+    /// The root has no augmenting path.
+    var failed: Bool = false
+    var pc: Location = .nextLeft
+
+    init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int]) {
+        self.leftCount = leftCount
+        self.rightCount = rightCount
+        self.offsets = offsets
+        self.targets = targets
+        partner = Array(repeating: 0, count: leftCount)
+        owner = Array(repeating: 0, count: rightCount)
+        seen = Array(repeating: 0, count: rightCount)
+        from = Array(repeating: 0, count: leftCount)
+        via = Array(repeating: 0, count: leftCount)
+        cursor = Array(repeating: 0, count: leftCount)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case nextLeft
-        case finish
-        case scan
-        case descend
-        case augment
-        // The compiler names the action that ends an algorithm.
-        // swiftlint:disable:next identifier_name
-        case Terminating
+    // One run of candidates for each left vertex, in number order, and every candidate is a right vertex.
+    @Assumption var validConfiguration: Bool {
+        leftCount >= 0 && rightCount >= 0 && offsets.count == leftCount + 1
+            && offsets[0] == 0 && offsets[leftCount] == targets.count
+            && (0..<leftCount).allSatisfy { left in
+                offsets[left] <= offsets[(left + 1)]
+            }
+            && (0..<targets.count).allSatisfy { position in
+                targets[position] >= 1 && targets[position] <= rightCount
+            }
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "BipartiteMatching") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                partner: .value(SequenceMapping(length: config.leftCount) { _ in 0 }),
-                owner: .value(SequenceMapping(length: config.rightCount) { _ in 0 }),
-                seen: .value(SequenceMapping(length: config.rightCount) { _ in 0 }),
-                from: .value(SequenceMapping(length: config.leftCount) { _ in 0 }),
-                via: .value(SequenceMapping(length: config.leftCount) { _ in 0 }),
-                cursor: .value(SequenceMapping(length: config.leftCount) { _ in 0 }))
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-            // One run of candidates for each left vertex, in number order, and every candidate is a right vertex.
-            Assume(
-                config.leftCount >= 0 && config.rightCount >= 0 && config.offsets.count == config.leftCount + 1
-                    && config.offsets[1] == 0 && config.offsets[config.leftCount + 1] == config.targets.count
-                    && IntRange(1, through: config.leftCount).allSatisfy { left in
-                        config.offsets[left] <= config.offsets[left + 1]
-                    }
-                    && IntRange(1, through: config.targets.count).allSatisfy { position in
-                        config.targets[position] >= 1 && config.targets[position] <= config.rightCount
-                    }
-            )
+    @Action("nextLeft") mutating func nextLeft() {
+        require(pc == .nextLeft)
+        if root < leftCount && !failed {
+            root += 1
+            cursor[root - 1] = offsets[root - 1]
+            current = root
+            pc = .scan
+        } else {
+            pc = .finish
+        }
+    }
 
-            Algorithm("BipartiteMatching", fairness: .weak) {
-                While(Action.nextLeft, state.root < config.leftCount && !state.failed) {
-                    state.root += 1
-                    state.cursor[state.root].set(config.offsets[state.root])
-                    state.current.set(state.root)
-                    Goto(Action.scan)
-                }
-                Do(Action.finish) {
-                    Stop()
-                }
-                Do(Action.scan) {
-                    If(state.cursor[state.current] == config.offsets[state.current + 1]) {
-                        If(state.current == state.root) {
-                            state.failed.set(true)
-                            state.current.set(0)
-                            Goto(Action.nextLeft)
-                        } else: {
-                            state.current.set(state.from[state.current])
-                            Goto(Action.scan)
-                        }
-                    } else: {
-                        state.candidate.set(config.targets[state.cursor[state.current] + 1])
-                        If(state.seen[state.candidate] == state.root) {
-                            state.cursor[state.current] += 1
-                            Goto(Action.scan)
-                        }.ElseIf(state.owner[state.candidate] == 0) {
-                            state.cursor[state.current] += 1
-                            state.seen[state.candidate].set(state.root)
-                            state.walker.set(state.current)
-                            state.gift.set(state.candidate)
-                            Goto(Action.augment)
-                        } else: {
-                            state.cursor[state.current] += 1
-                            Goto(Action.descend)
-                        }
-                    }
-                }
-                Do(Action.descend) {
-                    state.seen[state.candidate].set(state.root)
-                    state.from[state.owner[state.candidate]].set(state.current)
-                    state.via[state.owner[state.candidate]].set(state.candidate)
-                    state.cursor[state.owner[state.candidate]].set(config.offsets[state.owner[state.candidate]])
-                    state.current.set(state.owner[state.candidate])
-                    Goto(Action.scan)
-                }
-                Do(Action.augment) {
-                    If(state.walker == state.root) {
-                        state.owner[state.gift].set(state.walker)
-                        state.partner[state.walker].set(state.gift)
-                        state.walker.set(0)
-                        state.gift.set(0)
-                        state.current.set(0)
-                        Goto(Action.nextLeft)
-                    } else: {
-                        state.owner[state.gift].set(state.walker)
-                        state.partner[state.walker].set(state.gift)
-                        state.gift.set(state.via[state.walker])
-                        state.walker.set(state.from[state.walker])
-                        Goto(Action.augment)
-                    }
-                }
+    @Action("finish") mutating func finish() {
+        require(pc == .finish)
+        pc = .done
+    }
 
-                Invariant("cursorsStayInRange") {
-                    state.partner.count == config.leftCount && state.from.count == config.leftCount
-                        && state.via.count == config.leftCount && state.cursor.count == config.leftCount
-                        && state.owner.count == config.rightCount && state.seen.count == config.rightCount
-                        && state.root >= 0 && state.root <= config.leftCount
-                        && state.current >= 0 && state.current <= state.root
-                        && state.walker >= 0 && state.walker <= state.root
-                        && state.candidate >= 0 && state.candidate <= config.rightCount
-                        && state.gift >= 0 && state.gift <= config.rightCount
-                        && IntRange(1, through: config.rightCount).allSatisfy { right in
-                            state.seen[right] >= 0 && state.seen[right] <= state.root
-                                && state.owner[right] >= 0 && state.owner[right] < state.root + 1
-                        }
-                        && IntRange(1, through: config.leftCount).allSatisfy { left in
-                            state.partner[left] >= 0 && state.partner[left] <= config.rightCount
-                                && state.from[left] >= 0 && state.from[left] <= config.leftCount
-                                && state.via[left] >= 0 && state.via[left] <= config.rightCount
-                                && ((left > state.root && state.cursor[left] == 0)
-                                    || (state.cursor[left] >= config.offsets[left]
-                                        && state.cursor[left] <= config.offsets[left + 1]))
-                        }
-                        && (state.current == 0
-                            || (state.cursor[state.current] >= config.offsets[state.current]
-                                && state.cursor[state.current] <= config.offsets[state.current + 1]))
-                }
-                // The matching is a partial injection along candidate edges: each partner is a candidate of its
-                // left vertex and is owned by it, and each owned right vertex is its owner's partner, except
-                // the right vertex an augmentation is about to hand on, which its old owner has given up.
-                Invariant("matchingIsAPartialInjectionOfCandidates") {
-                    IntRange(1, through: config.leftCount).allSatisfy { left in
-                        state.partner[left] == 0
-                            || (state.owner[state.partner[left]] == left
-                                && IntRange(config.offsets[left] + 1, through: config.offsets[left + 1]).contains { position in
-                                    config.targets[position] == state.partner[left]
-                                })
-                    }
-                    && IntRange(1, through: config.rightCount).allSatisfy { right in
-                        state.owner[right] == 0 || state.partner[state.owner[right]] == right
-                            || (state.walker != 0 && right == state.gift)
-                    }
-                }
-                // Rounds go in number order: every left vertex before the root has a partner, and every one
-                // after it has none and has never been entered.
-                Invariant("leftVerticesBeforeTheRootAreMatched") {
-                    IntRange(1, through: config.leftCount).allSatisfy { left in
-                        (left >= state.root || state.partner[left] > 0)
-                            && (left <= state.root || (state.partner[left] == 0 && state.from[left] == 0))
-                    }
-                    && (state.root == 0 || state.from[state.root] == 0)
-                }
-                // During a search, every right vertex the round has seen is free only if it is the one being
-                // handed on, and its owner was entered through it from a left vertex the round has entered,
-                // which had read it: the root or the owner of another seen right vertex.
-                Invariant("searchFollowsAlternatingPaths") {
-                    state.walker != 0 || state.current == 0
-                        || IntRange(1, through: config.rightCount).allSatisfy { right in
-                            state.seen[right] != state.root || state.root == 0
-                                || (state.owner[right] != 0 && state.via[state.owner[right]] == right
-                                    && state.from[state.owner[right]] != 0
-                                    && (state.from[state.owner[right]] == state.root
-                                        || state.seen[state.partner[state.from[state.owner[right]]]] == state.root)
-                                    && IntRange(config.offsets[state.from[state.owner[right]]] + 1,
-                                                through: state.cursor[state.from[state.owner[right]]]).contains { position in
-                                        config.targets[position] == right
-                                    })
-                        }
-                }
-                // An augmentation walks from the left vertex that found a free right vertex back to the root:
-                // the walker was entered by the round, and the right vertex it takes was read by it.
-                Invariant("augmentationWalksBackToTheRoot") {
-                    state.walker == 0
-                        || ((state.walker == state.root || state.seen[state.via[state.walker]] == state.root)
-                            && state.seen[state.gift] == state.root
-                            && IntRange(config.offsets[state.walker] + 1, through: config.offsets[state.walker + 1])
-                                .contains { position in config.targets[position] == state.gift })
-                }
-                // A failed round is a certificate that no matching gives every left vertex a partner. The left
-                // vertices it entered are the root and the owners of the right vertices it saw. Every
-                // candidate of each of them is seen and owned, so their candidates are matched to the entered
-                // vertices other than the root: one right vertex fewer than there are left vertices (Hall).
-                Invariant("failureIsAHallViolation") {
-                    !state.failed || (
-                        state.root > 0 && state.partner[state.root] == 0
-                            && IntRange(config.offsets[state.root] + 1, through: config.offsets[state.root + 1])
-                                .allSatisfy { position in
-                                    state.seen[config.targets[position]] == state.root
-                                        && state.owner[config.targets[position]] != 0
-                                }
-                            && IntRange(1, through: config.rightCount).allSatisfy { right in
-                                state.seen[right] != state.root
-                                    || (state.owner[right] != 0
-                                        && IntRange(config.offsets[state.owner[right]] + 1,
-                                                    through: config.offsets[state.owner[right] + 1]).allSatisfy { position in
-                                            state.seen[config.targets[position]] == state.root
-                                                && state.owner[config.targets[position]] != 0
-                                        })
-                            }
-                    )
-                }
-                // A run that ends without failing matches every left vertex.
-                Invariant("finishedRunMatchesEveryLeftVertex") {
-                    !Finished() || state.failed || (
-                        state.walker == 0 && state.current == 0
-                            && IntRange(1, through: config.leftCount).allSatisfy { left in state.partner[left] > 0 }
-                    )
-                }
-                Eventually("terminates", Finished())
+    @Action("scan") mutating func scan() {
+        require(pc == .scan)
+        if cursor[current - 1] == offsets[current] {
+            if current == root {
+                failed = true
+                current = 0
+                pc = .nextLeft
+            } else {
+                current = from[current - 1]
+                pc = .scan
+            }
+        } else {
+            candidate = targets[cursor[current - 1]]
+            if seen[candidate - 1] == root {
+                cursor[current - 1] += 1
+                pc = .scan
+            } else if owner[candidate - 1] == 0 {
+                cursor[current - 1] += 1
+                seen[candidate - 1] = root
+                walker = current
+                gift = candidate
+                pc = .augment
+            } else {
+                cursor[current - 1] += 1
+                pc = .descend
             }
         }
     }
+
+    @Action("descend") mutating func descend() {
+        require(pc == .descend)
+        seen[candidate - 1] = root
+        from[owner[candidate - 1] - 1] = current
+        via[owner[candidate - 1] - 1] = candidate
+        cursor[owner[candidate - 1] - 1] = offsets[owner[candidate - 1] - 1]
+        current = owner[candidate - 1]
+        pc = .scan
+    }
+
+    @Action("augment") mutating func augment() {
+        require(pc == .augment)
+        if walker == root {
+            owner[gift - 1] = walker
+            partner[walker - 1] = gift
+            walker = 0
+            gift = 0
+            current = 0
+            pc = .nextLeft
+        } else {
+            owner[gift - 1] = walker
+            partner[walker - 1] = gift
+            gift = via[walker - 1]
+            walker = from[walker - 1]
+            pc = .augment
+        }
+    }
+
+    // swiftlint:disable:next identifier_name
+    @Action("Terminating") mutating func Terminating() {
+        require(pc == .done)
+    }
+
+    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+        partner.count == leftCount && from.count == leftCount
+            && via.count == leftCount && cursor.count == leftCount
+            && owner.count == rightCount && seen.count == rightCount
+            && root >= 0 && root <= leftCount
+            && current >= 0 && current <= root
+            && walker >= 0 && walker <= root
+            && candidate >= 0 && candidate <= rightCount
+            && gift >= 0 && gift <= rightCount
+            && (0..<rightCount).allSatisfy { right in
+                seen[right] >= 0 && seen[right] <= root
+                    && owner[right] >= 0 && owner[right] < root + 1
+            }
+            && (0..<leftCount).allSatisfy { left in
+                partner[left] >= 0 && partner[left] <= rightCount
+                    && from[left] >= 0 && from[left] <= leftCount
+                    && via[left] >= 0 && via[left] <= rightCount
+                    && (((left + 1) > root && cursor[left] == 0)
+                        || (cursor[left] >= offsets[left]
+                            && cursor[left] <= offsets[(left + 1)]))
+            }
+            && (current == 0
+                || (cursor[current - 1] >= offsets[current - 1]
+                    && cursor[current - 1] <= offsets[current]))
+    }
+
+    // The matching is a partial injection along candidate edges: each partner is a candidate of its
+    // left vertex and is owned by it, and each owned right vertex is its owner's partner, except
+    // the right vertex an augmentation is about to hand on, which its old owner has given up.
+    @Invariant("matchingIsAPartialInjectionOfCandidates") var matchingIsAPartialInjectionOfCandidates: Bool {
+        (0..<leftCount).allSatisfy { left in
+            partner[left] == 0
+                || (owner[partner[left] - 1] == (left + 1)
+                    && (offsets[left]..<offsets[(left + 1)]).contains { position in
+                        targets[position] == partner[left]
+                    })
+        }
+        && (0..<rightCount).allSatisfy { right in
+            owner[right] == 0 || partner[owner[right] - 1] == (right + 1)
+                || (walker != 0 && (right + 1) == gift)
+        }
+    }
+
+    // Rounds go in number order: every left vertex before the root has a partner, and every one
+    // after it has none and has never been entered.
+    @Invariant("leftVerticesBeforeTheRootAreMatched") var leftVerticesBeforeTheRootAreMatched: Bool {
+        (0..<leftCount).allSatisfy { left in
+            ((left + 1) >= root || partner[left] > 0)
+                && ((left + 1) <= root || (partner[left] == 0 && from[left] == 0))
+        }
+        && (root == 0 || from[root - 1] == 0)
+    }
+
+    // During a search, every right vertex the round has seen is free only if it is the one being
+    // handed on, and its owner was entered through it from a left vertex the round has entered,
+    // which had read it: the root or the owner of another seen right vertex.
+    @Invariant("searchFollowsAlternatingPaths") var searchFollowsAlternatingPaths: Bool {
+        walker != 0 || current == 0
+            || (0..<rightCount).allSatisfy { right in
+                seen[right] != root || root == 0
+                    || (owner[right] != 0 && via[owner[right] - 1] == (right + 1)
+                        && from[owner[right] - 1] != 0
+                        && (from[owner[right] - 1] == root
+                            || seen[partner[from[owner[right] - 1] - 1] - 1] == root)
+                        && (offsets[from[owner[right] - 1] - 1]..<cursor[from[owner[right] - 1] - 1]).contains { position in
+                            targets[position] == (right + 1)
+                        })
+            }
+    }
+
+    // An augmentation walks from the left vertex that found a free right vertex back to the root:
+    // the walker was entered by the round, and the right vertex it takes was read by it.
+    @Invariant("augmentationWalksBackToTheRoot") var augmentationWalksBackToTheRoot: Bool {
+        walker == 0
+            || ((walker == root || seen[via[walker - 1] - 1] == root)
+                && seen[gift - 1] == root
+                && (offsets[walker - 1]..<offsets[walker])
+                    .contains { position in targets[position] == gift })
+    }
+
+    // A failed round is a certificate that no matching gives every left vertex a partner. The left
+    // vertices it entered are the root and the owners of the right vertices it saw. Every
+    // candidate of each of them is seen and owned, so their candidates are matched to the entered
+    // vertices other than the root: one right vertex fewer than there are left vertices (Hall).
+    @Invariant("failureIsAHallViolation") var failureIsAHallViolation: Bool {
+        !failed || (
+            root > 0 && partner[root - 1] == 0
+                && (offsets[root - 1]..<offsets[root])
+                    .allSatisfy { position in
+                        seen[targets[position] - 1] == root
+                            && owner[targets[position] - 1] != 0
+                    }
+                && (0..<rightCount).allSatisfy { right in
+                    seen[right] != root
+                        || (owner[right] != 0
+                            && (offsets[owner[right] - 1]..<offsets[owner[right]]).allSatisfy { position in
+                                seen[targets[position] - 1] == root
+                                    && owner[targets[position] - 1] != 0
+                            })
+                }
+        )
+    }
+
+    // A run that ends without failing matches every left vertex.
+    @Invariant("finishedRunMatchesEveryLeftVertex") var finishedRunMatchesEveryLeftVertex: Bool {
+        pc != .done || failed || (
+            walker == 0 && current == 0
+                && (0..<leftCount).allSatisfy { left in partner[left] > 0 }
+        )
+    }
+
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension BipartiteMatching.Configuration {

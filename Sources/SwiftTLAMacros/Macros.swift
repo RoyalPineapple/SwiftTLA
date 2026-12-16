@@ -34,7 +34,7 @@ public macro spec(_ name: StaticString, @SpecBuilder _ body: () -> [SpecComponen
 public macro spec(_ name: StaticString, @SpecBuilder scoped body: (SpecificationScope) -> [SpecComponent]) -> TLASpec =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
 
-/// Sets the published TLA identifier of an authored state field or action case.
+/// Sets the published TLA identifier of a state field, action case or struct model helper.
 @attached(peer)
 public macro TLAName(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
@@ -71,6 +71,10 @@ public macro Fairness() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 @attached(peer)
 public macro Invariant(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
+/// Uses this computed @Invariant to select initial states. The invariant remains available for checking.
+@attached(peer)
+public macro Initial() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
 /// A state predicate the checker should try to reach.
 @attached(peer)
 public macro Reachable(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
@@ -83,6 +87,16 @@ public macro Assumption() = #externalMacro(module: "SwiftTLAModelPlugin", type: 
 /// Limits which states the checker explores. The action remains available to public dispatch.
 @attached(peer)
 public macro Constraint() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Filters checker transitions with a method that receives the projected value before and after the step.
+/// Public action execution still uses the original transition.
+@attached(peer)
+public macro ActionConstraint(on value: AnyKeyPath) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Names a computed state projection that a check can use as its search identity.
+@attached(peer)
+public macro StateView(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Permutes a finite set or independently permutes the two configuration sets in a pair.
 @attached(peer)
@@ -98,6 +112,10 @@ public macro Temporal(_ name: StaticString) = #externalMacro(module: "SwiftTLAMo
 /// Gives an authored State or Configuration field a report label.
 @attached(peer)
 public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Binds a model's computed property to a linked formal module or to one typed instance of it.
+@attached(peer)
+public macro TLAInstance() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Restricts a Configuration field to an explicit formal set of allowed values.
 @attached(peer)
@@ -226,3 +244,8 @@ public macro spec<Effects: TransitionEffects>(effects: Effects.Type,
 @attached(peer)
 public macro Refinement(_ name: StaticString? = nil, behavior: ModelBehavior = .specification) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// Each awaited method owns one atomic turn. Give a process family an `@In` parameter.
+/// An explicit algorithm name preserves the spelling in an existing PlusCal specification.
+@attached(peer)
+public macro Process(_ name: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

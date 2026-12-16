@@ -1736,7 +1736,7 @@ extension ParserSession {
         return explicitFormalLibrary(named: type, source: expression) ?? linkedFormalModule(named: type, source: expression)
     }
 
-    private func linkedFormalModule(named name: String, source: ExprSyntax) -> TLASpec? {
+    func linkedFormalModule(named name: String, source: ExprSyntax) -> TLASpec? {
         switch importedModules[name] {
         case .declaration(let module):
             return module
@@ -2046,13 +2046,14 @@ extension ParserSession {
 
     /// The conjunction of a predicate's expressions, after its local `let`s. A `return` gives the last one.
     func parsePredicateBody(
-        _ statements: CodeBlockItemListSyntax, named name: String, kind: String, source: Syntax
+        _ statements: CodeBlockItemListSyntax, named name: String, kind: String, source: Syntax,
+        scope: TypedFacadeScope? = nil
     ) throws(SourceParseDiagnostic) -> StateExpr {
         func unsupported(_ source: some SyntaxProtocol) -> SourceParseDiagnostic {
             .init(message: "\(kind) '\(name)' contains an unsupported \(kind.lowercased()) expression.", source: source)
         }
         var expressions: [StateExpr] = []
-        var scope = sourceScope
+        var scope = scope ?? sourceScope
         for statement in statements {
             if let returned = statement.item.as(ReturnStmtSyntax.self)?.expression {
                 guard let parsed = decodeTypedFacadeValue(returned, scope: scope) else { throw unsupported(returned) }

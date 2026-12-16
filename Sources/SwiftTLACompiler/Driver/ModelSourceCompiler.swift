@@ -7,9 +7,16 @@ import SwiftTLACompilerSupport
 // MARK: - Shared parsing and verification
 
 package enum ModelSourceCompiler {
+    package static func modelAttribute(in declaration: some DeclGroupSyntax) -> AttributeSyntax? {
+        declaration.attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }.first {
+            let name = SourceDeclarationTypes.attributeName($0)
+            return name == "TLAModel" || name == "PortModel"
+        }
+    }
+
     static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
         if declaration.is(EnumDeclSyntax.self) || isStructModel(declaration),
-           let attribute = StructModelSyntax.attribute(named: "TLAModel", in: declaration.attributes),
+           let attribute = modelAttribute(in: declaration),
            let flag = attribute.arguments?.as(LabeledExprListSyntax.self)?.first(where: { $0.label?.text == "refinementTarget" }) {
             return flag.expression.as(BooleanLiteralExprSyntax.self)?.literal.text == "true"
         }
@@ -107,8 +114,7 @@ package enum ModelSourceCompiler {
         let memberList = declaration.memberBlock.members
 
         let source = try Self.findSpec(in: memberList, defaultName: typeName)
-        let modelAttribute = StructModelSyntax.attribute(named: "TLAModel", in: declaration.attributes)
-        let named = modelAttribute?.arguments?.as(LabeledExprListSyntax.self)?.filter { $0.label?.text == "named" } ?? []
+        let named = modelAttribute(in: declaration)?.arguments?.as(LabeledExprListSyntax.self)?.filter { $0.label?.text == "named" } ?? []
         if source == nil, let model = try StructModelSyntax.read(declaration) {
             let moduleName = try structModuleName(named, defaultName: typeName)
             return try parsedStructModel(model, moduleName: moduleName, linked: linked, invariantLocation: invariantLocation)
@@ -195,7 +201,7 @@ package enum ModelSourceCompiler {
         let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
             actionNamespace: header.actions)
         let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,
-            typeParameters: typeParameters, linked: shared)
+            typeParameters: typeParameters, linked: shared, structOwner: declaration.name.sourceIdentifierName)
         let closure = ClosureExprSyntax(statements: [])
         var input = ModelParser.ParseInput(name: moduleName, closure: closure)
         input.modelTypeName = model.typeName
@@ -204,8 +210,6 @@ package enum ModelSourceCompiler {
         input.linkedLibrarySources = linked.librarySources
         input.invariantLocation = invariantLocation
         input.structModel = model
-        input.helperFunctions = try ModelHelperFunctions.read(in: memberList,
-            startingAt: model.definitionNodes.flatMap { ModelHelperFunctions.referencedNames(in: $0) })
         let source: ModelSpecificationSyntax.Specification = (name: moduleName, closure: closure, effects: nil, header: header)
         return ParsedModel(typeName: model.typeName, members: withGenerated, source: source,
             sourceMetadata: sourceMetadata,
@@ -571,10 +575,8 @@ public struct CompiledModel: Sendable {
                 nextSafeAction: "Supply a scenario generated from the same model declaration.")
         }
         if let parameters = try scenario.externalRunParameters() {
-            return try AuthoredSwiftSource.withCompilerStack {
-                try compilation.program.render(external: scenario, parameters: parameters,
-                    refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
-            }
+            return try compilation.program.render(external: scenario, parameters: parameters,
+                refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
         }
         return try compilation.program.render(validation: scenario.name, publicActions: scenario.formalInteractions(),
             refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)

@@ -60,7 +60,7 @@ extension ParserSession {
         }
     }
 
-    private static func oneOfPresenceSyntax(_ expression: ExprSyntax) -> (member: ExprSyntax, present: Bool)? {
+    static func oneOfPresenceSyntax(_ expression: ExprSyntax) -> (member: ExprSyntax, present: Bool)? {
         let lhs: ExprSyntax
         let rhs: ExprSyntax
         let operation: BinaryOperatorExprSyntax?

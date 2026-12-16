@@ -107,6 +107,19 @@ private enum RecordUnionFieldModel {
 }
 
 struct FormalUnionTests {
+    @Test("An ordinary record selects the enum case without a contextual result type")
+    func distinguishConcreteAndSymbolicValues() {
+        typealias Token = RecordUnionFieldModel.Token
+        typealias Message = OneOf<Token, Token>
+        let token = Token(type: "tk", q: 2)
+        let first = Message.first(token)
+        let second = Message.second(token)
+        #expect(first.firstValue == token)
+        #expect(second.secondValue == token)
+        let expression = Message.first(token.expr)
+        #expect(expression.stateExpr == token.stateExpr)
+    }
+
     @Test("Formal set membership follows the encoded value across union alternatives")
     func formalSetCoalescesOverlappingAlternatives() {
         typealias Element = OneOf<Int, Int>

@@ -1,4 +1,6 @@
 import SwiftTLA
+import SwiftTLACompilerSupport
+
 package struct CompiledRefinementLink: Sendable {
     package let program: IRProgram
     package let includesControl: Bool
@@ -58,8 +60,11 @@ extension IRProgram {
                 throw CompiledValueType.diagnostic("configuration", "supply the declared parameters exactly once or select a validation")
             }
         }
-        let rendered = try renderUnlinked(scenario: scenario, configuration: configuration,
-            derivingKeySymmetry: derivingKeySymmetry, globalFreeze: globalFreeze)
+        // PlusCal export parses nested expressions even when the caller supplied only a configuration.
+        let rendered = try AuthoredSwiftSource.withCompilerStack {
+            try renderUnlinked(scenario: scenario, configuration: configuration,
+                derivingKeySymmetry: derivingKeySymmetry, globalFreeze: globalFreeze)
+        }
         var result = rendered.specification
         let bindings = rendered.bindings
         for refinement in generatedRefinements {

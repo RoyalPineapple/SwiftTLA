@@ -77,7 +77,7 @@ package enum SourceDeclarationTypes {
     package static func metadata(
         in members: MemberBlockItemListSyntax,
         enums: [SourceEnum]? = nil, actionNamespace: String? = nil, typeParameters: [String] = [],
-        linked: [DeclSyntax] = []
+        linked: [DeclSyntax] = [], structOwner: String? = nil
     ) throws -> SourceTypeMetadata {
         var enums = try enums ?? collectEnumVariables(from: members)
         var typeNames = Set<String>()
@@ -98,6 +98,11 @@ package enum SourceDeclarationTypes {
         var structs = Dictionary(uniqueKeysWithValues: members.compactMap { member in
             member.decl.as(StructDeclSyntax.self).map { ($0.name.text, $0) }
         })
+        let structQualifications = structOwner.map { owner in
+            Dictionary(uniqueKeysWithValues: structs.map { name, declaration in
+                (owner + "." + declaration.name.sourceIdentifierName, name)
+            })
+        } ?? [:]
         // A shared declaration from a linked module is a top-level type. The model's own type of the same name
         // shadows it, as in Swift.
         let shared = linked.filter { declaration in
@@ -123,7 +128,7 @@ package enum SourceDeclarationTypes {
             collectVariantEnums(from: MemberBlockItemListSyntax(shared.map { MemberBlockItemSyntax(decl: $0) }), excluding: nil)
         ) { own, _ in own }
         return SourceTypeMetadata(aliases: aliases, structs: structs, enums: allEnums, actionNamespace: actionNamespace,
-            typeParameters: typeParameters, variants: variants)
+            typeParameters: typeParameters, variants: variants, structQualifications: structQualifications)
     }
 
     /// Qualified spellings must name the module that owns the recognized type.

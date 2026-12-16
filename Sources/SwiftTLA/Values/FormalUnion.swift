@@ -42,11 +42,13 @@ public enum OneOf<First: TLAValueType, Second: TLAValueType>: TLAValueType, Send
     }
 
     /// Lifts a symbolic value into the first formal alternative.
+    @_disfavoredOverload
     public static func first(_ value: some TypedExpression<First>) -> Expr<Self> {
         Expr(value.stateExpr)
     }
 
     /// Lifts a symbolic value into the second formal alternative.
+    @_disfavoredOverload
     public static func second(_ value: some TypedExpression<Second>) -> Expr<Self> {
         Expr(value.stateExpr)
     }

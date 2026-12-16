@@ -6,7 +6,7 @@ import SwiftTLAMacros
 /// only as a payload; a `FormalDictionary` of integers; and a Swift dictionary of Swift sets keyed by the model's
 /// own enum.
 @TLAModel
-enum AuthoredStorageModel {
+struct AuthoredStorageModel {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case a, b
         static var defaultValue: Self { .a }
@@ -22,34 +22,28 @@ enum AuthoredStorageModel {
         let name: String
     }
 
-    struct State {
-        var note: Note = Note(label: "start", count: 0)
-        var counts: FormalDictionary<Int, Int> = [1: 0, 2: 0]
-        var links: [Node: Set<Node>] = [.a: [], .b: []]
+    var note: Note = Note(label: "start", count: 0)
+    var counts: FormalDictionary<Int, Int> = [1: 0, 2: 0]
+    var links: [Node: Set<Node>] = [Node.a: Set<Node>([]), Node.b: Set<Node>([])]
+
+    var notes: Set<Note> { Set([Note(label: "x", count: 1), Note(label: "y", count: 2)]) }
+    var tags: Set<Tag> { Set([Tag(name: "t")]) }
+
+    @Action("write") mutating func write(@In(\Self.notes) note written: Note) {
+        require(note.count == 0)
+        note = written
+        counts[written.count] = counts[written.count]! + 1
     }
 
-    enum Action: Hashable, Sendable {
-        case write(note: Note)
-        case link(from: Node)
-        case mark(tag: Tag)
+    @Action("link") mutating func link(from: Node) {
+        require(links[from]!.isEmpty)
+        links[from] = Set([Node.b])
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.Label.write, over: SetExpr<Note>(Note(label: "x", count: 1), Note(label: "y", count: 2))) { written in
-                Guard(state.note.count == 0)
-                Assign(state.note, to: written)
-                Assign(state.counts[written.count], to: state.counts[written.count] + 1)
-            }
-            Do(Action.Label.link, over: Node.all) { from in
-                Guard(state.links[from].cardinality == 0)
-                Assign(state.links[from], to: Set<Node>([.b]))
-            }
-            Do(Action.Label.mark, over: SetExpr<Tag>(Tag(name: "t"))) { tag in
-                Guard(state.note.count == 0 && tag.name == "t")
-                Assign(state.note, to: Note.expression(label: tag.name, count: 3))
-            }
-            Invariant("OneWrite") { state.counts[1] + state.counts[2] <= 1 }
-        }
+    @Action("mark") mutating func mark(@In(\Self.tags) tag: Tag) {
+        require(note.count == 0 && tag.name == "t")
+        note = Note(label: tag.name, count: 3)
     }
+
+    @Invariant("OneWrite") var oneWrite: Bool { counts[1]! + counts[2]! <= 1 }
 }

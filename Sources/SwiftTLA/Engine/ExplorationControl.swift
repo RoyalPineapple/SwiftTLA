@@ -5,7 +5,7 @@
 ///
 /// The model owns order and termination only. Which successor is new, which check fails and
 /// what a snapshot hashes to are answers the driver supplies by choosing the action.
-enum ExplorationControl {
+struct ExplorationControl {
     enum Phase: String, CaseIterable, Sendable { case admitting, expanding, done 
 
         private var _formalSetIndex: Swift.Int {
@@ -17,6 +17,14 @@ enum ExplorationControl {
             case .done:
                 return 2
             }
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public func hash(into hasher: inout Swift.Hasher) {
+            hasher.combine(_formalSetIndex)
         }
 
         public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
@@ -64,6 +72,14 @@ enum ExplorationControl {
             }
         }
 
+        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public func hash(into hasher: inout Swift.Hasher) {
+            hasher.combine(_formalSetIndex)
+        }
+
         public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
@@ -88,20 +104,168 @@ enum ExplorationControl {
         }
     }
 
+    /// The most states a run may insert. A check instance binds a small value; the driver binds its own.
+    let budget: Int
+
+    var phase: Phase = .admitting
+    var outcome: Outcome = .running
+    /// States inserted so far. Each has an id below this count.
+    var discovered: Int = 0
+    /// The next state to expand.
+    var head: Int = 0
+    /// One past the last state of the current layer.
+    var layerEnd: Int = 0
+    /// Layers started. Initial states are at level one.
+    var level: Int = 0
+    /// A source has been taken and its successors are being visited.
+    var visiting: Bool = false
+    /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
+    var failureRecorded: Bool = false
+
+    var positiveBudget: Bool { budget > 0 }
+
+    mutating func admitInitial() {
+        require(phase == .admitting && discovered < budget)
+        discovered += 1
+    }
+
+    mutating func initialOverBudget() {
+        require(phase == .admitting && discovered == budget)
+        phase = .done
+        outcome = .stateLimit
+    }
+
+    mutating func initialViolation() {
+        require(phase == .admitting)
+        phase = .done
+        outcome = .violation
+    }
+
+    mutating func initialReachability() {
+        require(phase == .admitting)
+        phase = .done
+        outcome = .reachability
+    }
+
+    mutating func initialEvaluationFailure() {
+        require(phase == .admitting)
+        phase = .done
+        outcome = .evaluationFailure
+    }
+
+    mutating func finishAdmission() {
+        require(phase == .admitting && discovered > 0)
+        phase = .expanding
+    }
+
+    mutating func noInitialStates() {
+        require(phase == .admitting && discovered == 0)
+        phase = .done
+        outcome = .noInitialStates
+    }
+
+    mutating func startLayer() {
+        require(phase == .expanding && !visiting
+            && head == layerEnd && head < discovered)
+        level += 1
+        layerEnd = discovered
+    }
+
+    mutating func takeSource() {
+        require(phase == .expanding && !visiting && head < layerEnd)
+        head += 1
+        visiting = true
+    }
+
+    mutating func discoverSuccessor() {
+        require(phase == .expanding && visiting && discovered < budget)
+        discovered += 1
+    }
+
+    mutating func successorOverBudget() {
+        require(phase == .expanding && visiting && discovered == budget)
+        phase = .done
+        outcome = .stateLimit
+        visiting = false
+    }
+
+    mutating func successorViolation() {
+        require(phase == .expanding && visiting)
+        phase = .done
+        outcome = .violation
+        visiting = false
+    }
+
+    mutating func successorReachability() {
+        require(phase == .expanding && visiting)
+        phase = .done
+        outcome = .reachability
+        visiting = false
+    }
+
+    mutating func successorEvaluationFailure() {
+        require(phase == .expanding && visiting)
+        phase = .done
+        outcome = .evaluationFailure
+        visiting = false
+    }
+
+    mutating func recordEvaluationFailure() {
+        require(phase != .done && !failureRecorded)
+        failureRecorded = true
+    }
+
+    mutating func finishSource() {
+        require(phase == .expanding && visiting)
+        visiting = false
+    }
+
+    mutating func exhaust() {
+        require(phase == .expanding && !visiting && head == discovered
+            && !failureRecorded)
+        phase = .done
+        outcome = .exhausted
+    }
+
+    mutating func exhaustAfterFailure() {
+        require(phase == .expanding && !visiting
+            && head == discovered && failureRecorded)
+        phase = .done
+        outcome = .evaluationFailure
+    }
+
+    var ordered: Bool {
+        head <= layerEnd && layerEnd <= discovered && discovered <= budget
+    }
+
+    var doneHasOutcome: Bool {
+        (phase == .done) == (outcome != .running)
+    }
+
+    var everyLayerIsNonempty: Bool {
+        level <= discovered
+    }
+
+    var exhaustedMeansNothingPending: Bool {
+        outcome != .exhausted || head == discovered
+    }
+
+    var exhaustedMeansNoRecordedFailure: Bool {
+        outcome != .exhausted || !failureRecorded
+    }
+
+    var visitingOnlyWhileExpanding: Bool {
+        !visiting || phase == .expanding
+    }
+
     struct State {
         var phase: Phase = .admitting
         var outcome: Outcome = .running
-        /// States inserted so far. Each has an id below this count.
         var discovered: Int = 0
-        /// The next state to expand.
         var head: Int = 0
-        /// One past the last state of the current layer.
         var layerEnd: Int = 0
-        /// Layers started. Initial states are at level one.
         var level: Int = 0
-        /// A source has been taken and its successors are being visited.
         var visiting: Bool = false
-        /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
         var failureRecorded: Bool = false
 
         public init(phase: Phase = .admitting, outcome: Outcome = .running, discovered: Int = 0, head: Int = 0, layerEnd: Int = 0, level: Int = 0, visiting: Bool = false, failureRecorded: Bool = false) {
@@ -140,58 +304,10 @@ enum ExplorationControl {
             [\State.phase: "phase", \State.outcome: "outcome", \State.discovered: "discovered", \State.head: "head", \State.layerEnd: "layerEnd", \State.level: "level", \State.visiting: "visiting", \State.failureRecorded: "failureRecorded"]
         }
 
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) else {
-                return false
-            }
-            guard SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) else {
-                return false
-            }
-            guard lhs.`discovered` == rhs.`discovered` else {
-                return false
-            }
-            guard lhs.`head` == rhs.`head` else {
-                return false
-            }
-            guard lhs.`layerEnd` == rhs.`layerEnd` else {
-                return false
-            }
-            guard lhs.`level` == rhs.`level` else {
-                return false
-            }
-            guard lhs.`visiting` == rhs.`visiting` else {
-                return false
-            }
-            guard lhs.`failureRecorded` == rhs.`failureRecorded` else {
-                return false
-            }
-            return true
-        }
-
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            SwiftTLA._combineFormalHash(self.`phase`, into: &hasher)
-            SwiftTLA._combineFormalHash(self.`outcome`, into: &hasher)
-            hasher.combine(self.`discovered`)
-            hasher.combine(self.`head`)
-            hasher.combine(self.`layerEnd`)
-            hasher.combine(self.`level`)
-            hasher.combine(self.`visiting`)
-            hasher.combine(self.`failureRecorded`)
-        }
-
         public typealias InitialDomains = Void
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case admitInitial, initialOverBudget, initialViolation, initialReachability, initialEvaluationFailure
-        case finishAdmission, noInitialStates
-        case startLayer, takeSource, discoverSuccessor, successorOverBudget
-        case successorViolation, successorReachability, successorEvaluationFailure
-        case recordEvaluationFailure, finishSource, exhaust, exhaustAfterFailure
-    }
-
-    /// The most states a run may insert. A check instance binds a small value; the driver binds its own.
-    struct Configuration: Sendable {
+    struct Configuration {
         let budget: Int
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
@@ -207,7 +323,7 @@ enum ExplorationControl {
         }
 
         public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "budget", _sourceOffset: 213, _sourceLength: 6)
+            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "budget", _sourceOffset: 93, _sourceLength: 6)
             return Fields(budget: _field0)
         }
 
@@ -230,109 +346,35 @@ enum ExplorationControl {
         }
     }
 
-    static let spec: TLASpec = SwiftTLA.TLASpec("ExplorationControl", scoped: {
-            let config = Configuration._parameters.register(in: $0)
-            let state = State._fields(in: $0, initially: ())
+    enum Action: Swift.String, CaseIterable, Sendable {
+        case admitInitial = "admitInitial"
+        case initialOverBudget = "initialOverBudget"
+        case initialViolation = "initialViolation"
+        case initialReachability = "initialReachability"
+        case initialEvaluationFailure = "initialEvaluationFailure"
+        case finishAdmission = "finishAdmission"
+        case noInitialStates = "noInitialStates"
+        case startLayer = "startLayer"
+        case takeSource = "takeSource"
+        case discoverSuccessor = "discoverSuccessor"
+        case successorOverBudget = "successorOverBudget"
+        case successorViolation = "successorViolation"
+        case successorReachability = "successorReachability"
+        case successorEvaluationFailure = "successorEvaluationFailure"
+        case recordEvaluationFailure = "recordEvaluationFailure"
+        case finishSource = "finishSource"
+        case exhaust = "exhaust"
+        case exhaustAfterFailure = "exhaustAfterFailure"
+    }
 
-                    Assume(config.budget > 0)
+    private enum _EnabledStep: Swift.Sendable {
+        case next
+        case action(Action)
+    }
 
-                    Do(Action.admitInitial, when: state.phase == .admitting && state.discovered < config.budget) {
-                        state.discovered += 1
-                    }
-                    Do(Action.initialOverBudget, when: state.phase == .admitting && state.discovered == config.budget) {
-                        state.phase.set(.done)
-                        state.outcome.set(.stateLimit)
-                    }
-                    Do(Action.initialViolation, when: state.phase == .admitting) {
-                        state.phase.set(.done)
-                        state.outcome.set(.violation)
-                    }
-                    Do(Action.initialReachability, when: state.phase == .admitting) {
-                        state.phase.set(.done)
-                        state.outcome.set(.reachability)
-                    }
-                    Do(Action.initialEvaluationFailure, when: state.phase == .admitting) {
-                        state.phase.set(.done)
-                        state.outcome.set(.evaluationFailure)
-                    }
-                    Do(Action.finishAdmission, when: state.phase == .admitting && state.discovered > 0) {
-                        state.phase.set(.expanding)
-                    }
-                    Do(Action.noInitialStates, when: state.phase == .admitting && state.discovered == 0) {
-                        state.phase.set(.done)
-                        state.outcome.set(.noInitialStates)
-                    }
-
-                    Do(Action.startLayer, when: state.phase == .expanding && !state.visiting
-                        && state.head == state.layerEnd && state.head < state.discovered) {
-                        state.level += 1
-                        state.layerEnd.set(state.discovered)
-                    }
-                    Do(Action.takeSource, when: state.phase == .expanding && !state.visiting && state.head < state.layerEnd) {
-                        state.head += 1
-                        state.visiting.set(true)
-                    }
-                    Do(Action.discoverSuccessor, when: state.phase == .expanding && state.visiting && state.discovered < config.budget) {
-                        state.discovered += 1
-                    }
-                    Do(Action.successorOverBudget, when: state.phase == .expanding && state.visiting && state.discovered == config.budget) {
-                        state.phase.set(.done)
-                        state.outcome.set(.stateLimit)
-                        state.visiting.set(false)
-                    }
-                    Do(Action.successorViolation, when: state.phase == .expanding && state.visiting) {
-                        state.phase.set(.done)
-                        state.outcome.set(.violation)
-                        state.visiting.set(false)
-                    }
-                    Do(Action.successorReachability, when: state.phase == .expanding && state.visiting) {
-                        state.phase.set(.done)
-                        state.outcome.set(.reachability)
-                        state.visiting.set(false)
-                    }
-                    Do(Action.successorEvaluationFailure, when: state.phase == .expanding && state.visiting) {
-                        state.phase.set(.done)
-                        state.outcome.set(.evaluationFailure)
-                        state.visiting.set(false)
-                    }
-                    Do(Action.recordEvaluationFailure, when: state.phase != .done && !state.failureRecorded) {
-                        state.failureRecorded.set(true)
-                    }
-                    Do(Action.finishSource, when: state.phase == .expanding && state.visiting) {
-                        state.visiting.set(false)
-                    }
-                    Do(Action.exhaust, when: state.phase == .expanding && !state.visiting && state.head == state.discovered
-                        && !state.failureRecorded) {
-                        state.phase.set(.done)
-                        state.outcome.set(.exhausted)
-                    }
-                    Do(Action.exhaustAfterFailure, when: state.phase == .expanding && !state.visiting
-                        && state.head == state.discovered && state.failureRecorded) {
-                        state.phase.set(.done)
-                        state.outcome.set(.evaluationFailure)
-                    }
-
-                    Invariant("ordered") {
-                        state.head <= state.layerEnd
-                        state.layerEnd <= state.discovered
-                        state.discovered <= config.budget
-                    }
-                    Invariant("doneHasOutcome") {
-                        (state.phase == .done) == (state.outcome != .running)
-                    }
-                    Invariant("everyLayerIsNonempty") {
-                        state.level <= state.discovered
-                    }
-                    Invariant("exhaustedMeansNothingPending") {
-                        state.outcome != .exhausted || state.head == state.discovered
-                    }
-                    Invariant("exhaustedMeansNoRecordedFailure") {
-                        state.outcome != .exhausted || !state.failureRecorded
-                    }
-                    Invariant("visitingOnlyWhileExpanding") {
-                        !state.visiting || state.phase == .expanding
-                    }
-        })
+    private func isEnabled(_ step: _EnabledStep) -> Swift.Bool {
+        Swift.preconditionFailure("Evaluate isEnabled(_:) through the generated machine.")
+    }
 
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
         public typealias State = ExplorationControl.State
@@ -374,14 +416,6 @@ enum ExplorationControl {
                 .exhaustedMeansNothingPending: "exhaustedMeansNothingPending",
                 .exhaustedMeansNoRecordedFailure: "exhaustedMeansNoRecordedFailure",
                 .visitingOnlyWhileExpanding: "visitingOnlyWhileExpanding"]
-        }
-        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.ordered: .init(file: "ExplorationControl.swift", line: 125, column: 9, endLine: 129, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 130, column: 9, endLine: 132, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .everyLayerIsNonempty: .init(file: "ExplorationControl.swift", line: 133, column: 9, endLine: 135, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .exhaustedMeansNothingPending: .init(file: "ExplorationControl.swift", line: 136, column: 9, endLine: 138, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 139, column: 9, endLine: 141, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift"),
-                .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 142, column: 9, endLine: 144, endColumn: 10, fileID: "SwiftTLA/ExplorationControl.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = ExplorationControl.Machine
@@ -611,14 +645,14 @@ enum ExplorationControl {
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.discovered, ExplorationControl.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.failureRecorded, ExplorationControl.Machine._nativeFormalVisit5)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.head, ExplorationControl.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.layerEnd, ExplorationControl.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.level, ExplorationControl.Machine._nativeFormalVisit4)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.outcome, ExplorationControl.Machine._nativeFormalVisit13)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, ExplorationControl.Machine._nativeFormalVisit17)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.visiting, ExplorationControl.Machine._nativeFormalVisit5)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.discovered, ExplorationControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 7), snapshot.state.failureRecorded, ExplorationControl.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.head, ExplorationControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.layerEnd, ExplorationControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.level, ExplorationControl.Machine._nativeFormalVisit2)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.outcome, ExplorationControl.Machine._nativeFormalVisit11)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, ExplorationControl.Machine._nativeFormalVisit15)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.visiting, ExplorationControl.Machine._nativeFormalVisit3)
             return true
         }
         private struct _Updates: Sendable {
@@ -634,26 +668,10 @@ enum ExplorationControl {
 
             func merging(_ other: Self) -> Self? {
                 var result = self
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_phase_0, other._value_phase_0, equivalent: { lhs, rhs in
-            let _mergeEqual__value_phase_0 = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            func _identityEqual0(_ lhs: Phase, _ rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return _nativeValueRank2(lhs) == _nativeValueRank2(rhs)
-                            }
-                            return _identityEqual0(lhs, rhs)
-                        }
-            return _mergeEqual__value_phase_0(lhs, rhs)
-                    }) else {
+                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_phase_0, other._value_phase_0) else {
                     return nil
                 }
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_outcome_1, other._value_outcome_1, equivalent: { lhs, rhs in
-                    let _mergeEqual__value_outcome_1 = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            func _identityEqual0(_ lhs: Outcome, _ rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return _nativeValueRank3(lhs) == _nativeValueRank3(rhs)
-                            }
-                            return _identityEqual0(lhs, rhs)
-                        }
-                    return _mergeEqual__value_outcome_1(lhs, rhs)
-                    }) else {
+                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_outcome_1, other._value_outcome_1) else {
                     return nil
                 }
                 guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_discovered_2, other._value_discovered_2) else {
@@ -696,7 +714,7 @@ enum ExplorationControl {
                     let _value_phase_0: Phase = Phase.`admitting`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder0 = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder0(_selectedInitial!.phase, _value_phase_0) || _initialValueOrder0(_value_phase_0, _selectedInitial!.phase)) else {
                         return
@@ -708,7 +726,7 @@ enum ExplorationControl {
                     let _value_outcome_1: Outcome = Outcome.`running`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder1 = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return ExplorationControl.Machine._nativeValueRank3(lhs) < ExplorationControl.Machine._nativeValueRank3(rhs)
+                        return ExplorationControl.Machine._nativeValueRank17(lhs) < ExplorationControl.Machine._nativeValueRank17(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder1(_selectedInitial!.outcome, _value_outcome_1) || _initialValueOrder1(_value_outcome_1, _selectedInitial!.outcome)) else {
                         return
@@ -819,7 +837,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`admitting`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -859,7 +877,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`admitting`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -892,7 +910,7 @@ enum ExplorationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`admitting`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                            return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -919,7 +937,7 @@ enum ExplorationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`admitting`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                            return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -946,7 +964,7 @@ enum ExplorationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`admitting`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                            return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -978,7 +996,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`admitting`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1013,7 +1031,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`admitting`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1057,7 +1075,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`expanding`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1112,7 +1130,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`expanding`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1164,7 +1182,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`expanding`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1210,7 +1228,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`expanding`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1254,7 +1272,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`expanding`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1295,7 +1313,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`expanding`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1336,7 +1354,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`expanding`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1377,7 +1395,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`done`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1415,7 +1433,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`expanding`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1456,7 +1474,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`expanding`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1512,7 +1530,7 @@ enum ExplorationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`expanding`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                                        return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -2428,14 +2446,14 @@ enum ExplorationControl {
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`done`
                 let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                            return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) == (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 let _recordLeft: Outcome = state.state.outcome
                 let _recordRight: Outcome = Outcome.`running`
                 let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return ExplorationControl.Machine._nativeValueRank3(lhs) < ExplorationControl.Machine._nativeValueRank3(rhs)
+                            return ExplorationControl.Machine._nativeValueRank17(lhs) < ExplorationControl.Machine._nativeValueRank17(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()))
@@ -2452,7 +2470,7 @@ enum ExplorationControl {
                 let _recordLeft: Outcome = state.state.outcome
                 let _recordRight: Outcome = Outcome.`exhausted`
                 let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return ExplorationControl.Machine._nativeValueRank3(lhs) < ExplorationControl.Machine._nativeValueRank3(rhs)
+                            return ExplorationControl.Machine._nativeValueRank17(lhs) < ExplorationControl.Machine._nativeValueRank17(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2471,7 +2489,7 @@ enum ExplorationControl {
                 let _recordLeft: Outcome = state.state.outcome
                 let _recordRight: Outcome = Outcome.`exhausted`
                 let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return ExplorationControl.Machine._nativeValueRank3(lhs) < ExplorationControl.Machine._nativeValueRank3(rhs)
+                            return ExplorationControl.Machine._nativeValueRank17(lhs) < ExplorationControl.Machine._nativeValueRank17(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2499,7 +2517,7 @@ enum ExplorationControl {
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`expanding`
                 let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return ExplorationControl.Machine._nativeValueRank2(lhs) < ExplorationControl.Machine._nativeValueRank2(rhs)
+                            return ExplorationControl.Machine._nativeValueRank16(lhs) < ExplorationControl.Machine._nativeValueRank16(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2642,7 +2660,51 @@ enum ExplorationControl {
                 }
             }()
         }
-        private static func _nativeValueRank2(_ value: Phase) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeFormalVisit2<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.integer(value)
+        }
+        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+            try out.boolean(value)
+        }
+        private static let _nativeFormalLiteral4: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("evaluationFailure"))
+        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("exhausted"))
+        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noInitialStates"))
+        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reachability"))
+        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("running"))
+        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("stateLimit"))
+        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("violation"))
+        private static func _nativeFormalVisit11<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Outcome, _ out: inout __SwiftTLAProjectionSink) throws {
+            switch value {
+            case .`evaluationFailure`:
+                try out.literal(ExplorationControl.Machine._nativeFormalLiteral4)
+            case .`exhausted`:
+                try out.literal(ExplorationControl.Machine._nativeFormalLiteral5)
+            case .`noInitialStates`:
+                try out.literal(ExplorationControl.Machine._nativeFormalLiteral6)
+            case .`reachability`:
+                try out.literal(ExplorationControl.Machine._nativeFormalLiteral7)
+            case .`running`:
+                try out.literal(ExplorationControl.Machine._nativeFormalLiteral8)
+            case .`stateLimit`:
+                try out.literal(ExplorationControl.Machine._nativeFormalLiteral9)
+            case .`violation`:
+                try out.literal(ExplorationControl.Machine._nativeFormalLiteral10)
+            }
+        }
+        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admitting"))
+        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
+        private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("expanding"))
+        private static func _nativeFormalVisit15<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
+            switch value {
+            case .`admitting`:
+                try out.literal(ExplorationControl.Machine._nativeFormalLiteral12)
+            case .`done`:
+                try out.literal(ExplorationControl.Machine._nativeFormalLiteral13)
+            case .`expanding`:
+                try out.literal(ExplorationControl.Machine._nativeFormalLiteral14)
+            }
+        }
+        private static func _nativeValueRank16(_ value: Phase) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`admitting`:
                 return 0
@@ -2652,7 +2714,7 @@ enum ExplorationControl {
                 return 2
             }
         }
-        private static func _nativeValueRank3(_ value: Outcome) -> SwiftTLA.TLAValue.IntegerLiteralType {
+        private static func _nativeValueRank17(_ value: Outcome) -> SwiftTLA.TLAValue.IntegerLiteralType {
             switch value {
             case .`evaluationFailure`:
                 return 0
@@ -2668,50 +2730,6 @@ enum ExplorationControl {
                 return 5
             case .`violation`:
                 return 6
-            }
-        }
-        private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.integer(value)
-        }
-        private static func _nativeFormalVisit5<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
-            try out.boolean(value)
-        }
-        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("evaluationFailure"))
-        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("exhausted"))
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noInitialStates"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reachability"))
-        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("running"))
-        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("stateLimit"))
-        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("violation"))
-        private static func _nativeFormalVisit13<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Outcome, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
-            case .`evaluationFailure`:
-                try out.literal(ExplorationControl.Machine._nativeFormalLiteral6)
-            case .`exhausted`:
-                try out.literal(ExplorationControl.Machine._nativeFormalLiteral7)
-            case .`noInitialStates`:
-                try out.literal(ExplorationControl.Machine._nativeFormalLiteral8)
-            case .`reachability`:
-                try out.literal(ExplorationControl.Machine._nativeFormalLiteral9)
-            case .`running`:
-                try out.literal(ExplorationControl.Machine._nativeFormalLiteral10)
-            case .`stateLimit`:
-                try out.literal(ExplorationControl.Machine._nativeFormalLiteral11)
-            case .`violation`:
-                try out.literal(ExplorationControl.Machine._nativeFormalLiteral12)
-            }
-        }
-        private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admitting"))
-        private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
-        private static let _nativeFormalLiteral16: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("expanding"))
-        private static func _nativeFormalVisit17<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
-            switch value {
-            case .`admitting`:
-                try out.literal(ExplorationControl.Machine._nativeFormalLiteral14)
-            case .`done`:
-                try out.literal(ExplorationControl.Machine._nativeFormalLiteral15)
-            case .`expanding`:
-                try out.literal(ExplorationControl.Machine._nativeFormalLiteral16)
             }
         }
     }

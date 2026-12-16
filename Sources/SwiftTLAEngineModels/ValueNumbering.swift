@@ -29,247 +29,252 @@ import SwiftTLAMacros
 ///     costs.append(children.reduce(...) { min(4, $0 + costs[$1]) })         -> `price`, one child a step
 ///     values[node] = number; groups[number].append(node); counts[number] += 1 -> `record`
 @TLAModel
-package enum ValueNumbering {
-    package struct Configuration: Sendable {
-        package let count: Int
-        package let code: [Int]
-        /// One entry for each node and one more: the number of children of earlier nodes.
-        package let offsets: [Int]
-        package let targets: [Int]
-        package let roots: [Int]
+package struct ValueNumbering {
+    package enum Location: String, CaseIterable, Sendable {
+        case admit, finish, descend, number, price, record
+        case done = "Done"
     }
 
-    package struct State {
-        package var visited: [Bool]
-        /// Each node's class, or zero.
-        package var value: [Int]
-        /// The nodes being walked, the last one deepest, and the position in `targets` of the child
-        /// each one read last.
-        package var frames: [Int] = []
-        package var cursors: [Int] = []
-        /// Roots read so far.
-        package var admitted: Int = 0
-        /// The class of each key.
-        package var classes: [[Int]: Int] = [:]
-        package var counts: [Int] = []
-        package var costs: [Int] = []
-        /// Numbered nodes in the order they were numbered.
-        package var order: [Int] = []
-        /// The node being numbered, its class, and the position in `targets` of the child priced last.
-        package var node: Int = 0
-        package var number: Int = 0
-        package var edge: Int = 0
+    package let count: Int
+    package let code: [Int]
+    /// One entry for each node and one more: the number of children of earlier nodes.
+    package let offsets: [Int]
+    package let targets: [Int]
+    package let roots: [Int]
+
+    package var visited: [Bool]
+    /// Each node's class, or zero.
+    package var value: [Int]
+    /// The nodes being walked, the last one deepest, and the position in `targets` of the child
+    /// each one read last.
+    package var frames: [Int] = []
+    package var cursors: [Int] = []
+    /// Roots read so far.
+    package var admitted: Int = 0
+    /// The class of each key.
+    package var classes: [[Int]: Int] = [:]
+    package var counts: [Int] = []
+    package var costs: [Int] = []
+    /// Numbered nodes in the order they were numbered.
+    package var order: [Int] = []
+    /// The node being numbered, its class, and the position in `targets` of the child priced last.
+    package var node: Int = 0
+    package var number: Int = 0
+    package var edge: Int = 0
+    package var pc: Location = .admit
+
+    init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int]) {
+        self.count = count
+        self.code = code
+        self.offsets = offsets
+        self.targets = targets
+        self.roots = roots
+        visited = Array(repeating: false, count: count)
+        value = Array(repeating: 0, count: count)
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case admit
-        case finish
-        case descend
-        case number
-        case price
-        case record
-        // The compiler names the action that ends an algorithm.
-        // swiftlint:disable:next identifier_name
-        case Terminating
+    // One run of children for each node, in node order, and every number in the graph is a node.
+    // Expression trees have no cycle. On a cycle the walk still ends: a node on it is still open
+    // when the walk meets it again, so no node on the cycle gets a class.
+    @Assumption var validConfiguration: Bool {
+        count >= 0 && code.count == count && offsets.count == count + 1
+            && offsets[0] == 0 && offsets[count] == targets.count
+            && (0..<count).allSatisfy { node in
+                offsets[node] <= offsets[(node + 1)] && code[node] >= 0
+            }
+            && (0..<targets.count).allSatisfy { position in
+                targets[position] >= 1 && targets[position] <= count
+            }
+            && (0..<roots.count).allSatisfy { position in
+                roots[position] >= 1 && roots[position] <= count
+            }
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "ValueNumbering") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                visited: .value(SequenceMapping(length: config.count) { _ in false }),
-                value: .value(SequenceMapping(length: config.count) { _ in 0 }))
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-            // One run of children for each node, in node order, and every number in the graph is a node.
-            // Expression trees have no cycle. On a cycle the walk still ends: a node on it is still open
-            // when the walk meets it again, so no node on the cycle gets a class.
-            Assume(
-                config.count >= 0 && config.code.count == config.count && config.offsets.count == config.count + 1
-                    && config.offsets[1] == 0 && config.offsets[config.count + 1] == config.targets.count
-                    && IntRange(1, through: config.count).allSatisfy { node in
-                        config.offsets[node] <= config.offsets[node + 1] && config.code[node] >= 0
-                    }
-                    && IntRange(1, through: config.targets.count).allSatisfy { position in
-                        config.targets[position] >= 1 && config.targets[position] <= config.count
-                    }
-                    && IntRange(1, through: config.roots.count).allSatisfy { position in
-                        config.roots[position] >= 1 && config.roots[position] <= config.count
-                    }
-            )
+    @Action("admit") mutating func admit() {
+        require(pc == .admit)
+        if admitted < roots.count {
+            admitted += 1
+            if visited[roots[admitted - 1] - 1] {
+                if value[roots[admitted - 1] - 1] > 0 {
+                    counts[value[roots[admitted - 1] - 1] - 1] += 1
+                }
+            } else {
+                visited[roots[admitted - 1] - 1] = true
+                frames.append(roots[admitted - 1])
+                cursors.append(offsets[roots[admitted - 1] - 1])
+                pc = .descend
+            }
+        } else {
+            pc = .finish
+        }
+    }
 
-            Algorithm("ValueNumbering", fairness: .weak) {
-                While(Action.admit, state.admitted < config.roots.count) {
-                    state.admitted += 1
-                    If(state.visited[config.roots[state.admitted]]) {
-                        If(state.value[config.roots[state.admitted]] > 0) {
-                            state.counts[state.value[config.roots[state.admitted]]] += 1
-                        }
-                    } else: {
-                        state.visited[config.roots[state.admitted]].set(true)
-                        state.frames.append(config.roots[state.admitted])
-                        state.cursors.append(config.offsets[config.roots[state.admitted]])
-                        Goto(Action.descend)
-                    }
-                }
-                Do(Action.finish) {
-                    Stop()
-                }
-                Do(Action.descend) {
-                    If(state.frames.count == 0) {
-                        Goto(Action.admit)
-                    }.ElseIf(state.cursors[state.cursors.count] == config.offsets[state.frames[state.frames.count] + 1]) {
-                        state.node.set(state.frames[state.frames.count])
-                        state.frames.set(state.frames.prefix(length: state.frames.count - 1))
-                        state.cursors.set(state.cursors.prefix(length: state.cursors.count - 1))
-                        Goto(Action.number)
-                    }.ElseIf(state.visited[config.targets[state.cursors[state.cursors.count] + 1]]) {
-                        If(state.value[config.targets[state.cursors[state.cursors.count] + 1]] > 0) {
-                            state.counts[state.value[config.targets[state.cursors[state.cursors.count] + 1]]] += 1
-                        }
-                        state.cursors[state.cursors.count] += 1
-                        Goto(Action.descend)
-                    } else: {
-                        // A step assigns each variable once, as a PlusCal label does: the cursor advances
-                        // and the child's frame is pushed in one assignment.
-                        let child = config.targets[state.cursors[state.cursors.count] + 1]
-                        state.visited[child].set(true)
-                        state.frames.append(child)
-                        state.cursors.set(state.cursors.prefix(length: state.cursors.count - 1)
-                            .appending(state.cursors[state.cursors.count] + 1).appending(config.offsets[child]))
-                        Goto(Action.descend)
-                    }
-                }
-                Do(Action.number) {
-                    If(config.code[state.node] == 0
-                        || !IntRange(config.offsets[state.node] + 1, through: config.offsets[state.node + 1])
-                            .allSatisfy { position in state.value[config.targets[position]] > 0 }) {
-                        Goto(Action.descend)
-                    }.ElseIf(state.classes.keys.contains(
-                        SequenceMapping(length: config.offsets[state.node + 1] - config.offsets[state.node]) { child in
-                            state.value[config.targets[config.offsets[state.node] + child]]
-                        }.prepending(config.code[state.node]))) {
-                        state.number.set(state.classes[
-                            SequenceMapping(length: config.offsets[state.node + 1] - config.offsets[state.node]) { child in
-                                state.value[config.targets[config.offsets[state.node] + child]]
-                            }.prepending(config.code[state.node])])
-                        Goto(Action.record)
-                    } else: {
-                        state.number.set(state.counts.count + 1)
-                        state.classes.updateValue(state.number, forKey:
-                            SequenceMapping(length: config.offsets[state.node + 1] - config.offsets[state.node]) { child in
-                                state.value[config.targets[config.offsets[state.node] + child]]
-                            }.prepending(config.code[state.node]))
-                        state.counts.append(0)
-                        state.costs.append(If(config.offsets[state.node] == config.offsets[state.node + 1], then: 0, else: 1))
-                        state.edge.set(config.offsets[state.node])
-                        Goto(Action.price)
-                    }
-                }
-                Do(Action.price) {
-                    If(state.edge == config.offsets[state.node + 1]) {
-                        Goto(Action.record)
-                    } else: {
-                        state.edge += 1
-                        state.costs[state.number].set(If(
-                            state.costs[state.number] + state.costs[state.value[config.targets[state.edge]]] < 4,
-                            then: state.costs[state.number] + state.costs[state.value[config.targets[state.edge]]],
-                            else: 4))
-                        Goto(Action.price)
-                    }
-                }
-                Do(Action.record) {
-                    state.value[state.node].set(state.number)
-                    state.counts[state.number] += 1
-                    state.order.append(state.node)
-                    Goto(Action.descend)
-                }
+    @Action("finish") mutating func finish() {
+        require(pc == .finish)
+        pc = .done
+    }
 
-                Invariant("cursorsStayInRange") {
-                    state.visited.count == config.count && state.value.count == config.count
-                        && state.frames.count == state.cursors.count && state.frames.count <= config.count
-                        && state.admitted >= 0 && state.admitted <= config.roots.count
-                        && state.counts.count == state.costs.count && state.counts.count <= config.count
-                        && state.order.count <= config.count
-                        && IntRange(1, through: state.frames.count).allSatisfy { depth in
-                            state.cursors[depth] >= config.offsets[state.frames[depth]]
-                                && state.cursors[depth] <= config.offsets[state.frames[depth] + 1]
-                        }
-                }
-                // The walk holds a path: each frame is a visited, unnumbered child of the frame before, the one
-                // its cursor read last, and no node is on the path twice.
-                Invariant("walkIsAPathOfOpenNodes") {
-                    IntRange(1, through: state.frames.count).allSatisfy { depth in
-                        state.visited[state.frames[depth]] && state.value[state.frames[depth]] == 0
-                            && !state.order.contains(state.frames[depth])
-                            && (depth == 1 || config.targets[state.cursors[depth - 1]] == state.frames[depth])
-                            && IntRange(depth + 1, through: state.frames.count).allSatisfy { deeper in
-                                state.frames[deeper] != state.frames[depth]
-                            }
-                    }
-                }
-                // Each numbered node is in `order` once, has a code, and has the class of its key; every
-                // class has a numbered node, and two classes have different keys.
-                Invariant("classesAreTheKeysOfNumberedNodes") {
-                    IntRange(1, through: state.order.count).allSatisfy { position in
-                        state.visited[state.order[position]] && config.code[state.order[position]] > 0
-                            && state.value[state.order[position]] >= 1
-                            && state.value[state.order[position]] <= state.counts.count
-                            && state.order.filter { other in other == state.order[position] }.count == 1
-                            && state.classes[
-                                SequenceMapping(length: config.offsets[state.order[position] + 1]
-                                                    - config.offsets[state.order[position]]) { child in
-                                    state.value[config.targets[config.offsets[state.order[position]] + child]]
-                                }.prepending(config.code[state.order[position]])] == state.value[state.order[position]]
-                    }
-                    && IntRange(1, through: config.count).allSatisfy { node in
-                        state.value[node] == 0 || state.order.contains(node)
-                    }
-                    && state.classes.keys.count == state.counts.count
-                    && state.classes.keys.allSatisfy { key in
-                        state.classes[key] >= 1 && state.classes[key] <= state.counts.count
-                    }
-                }
-                // A node is numbered only after its children: every child of a numbered node has a class
-                // that was there before the node's own.
-                Invariant("childrenAreNumberedFirst") {
-                    IntRange(1, through: state.order.count).allSatisfy { position in
-                        IntRange(config.offsets[state.order[position]] + 1,
-                                 through: config.offsets[state.order[position] + 1]).allSatisfy { edge in
-                            IntRange(1, through: position - 1).contains { earlier in
-                                state.order[earlier] == config.targets[edge]
-                            }
-                        }
-                    }
-                }
-                // A class's cost is zero without children, and otherwise at least one and at most four.
-                Invariant("costsAreCapped") {
-                    IntRange(1, through: state.costs.count).allSatisfy { number in
-                        state.costs[number] >= 0 && state.costs[number] <= 4
-                    }
-                }
-                // When the run ends, every node under a root is visited, and a node with a code whose
-                // children all have classes has a class itself.
-                Invariant("finishedRunNumbersEveryEligibleNode") {
-                    !Finished() || (
-                        state.frames.count == 0
-                            && IntRange(1, through: config.roots.count).allSatisfy { position in
-                                state.visited[config.roots[position]]
-                            }
-                            && IntRange(1, through: config.count).allSatisfy { node in
-                                !state.visited[node] || (
-                                    IntRange(config.offsets[node] + 1, through: config.offsets[node + 1])
-                                        .allSatisfy { edge in state.visited[config.targets[edge]] }
-                                    && ((state.value[node] > 0)
-                                        == (config.code[node] > 0
-                                            && IntRange(config.offsets[node] + 1, through: config.offsets[node + 1])
-                                                .allSatisfy { edge in state.value[config.targets[edge]] > 0 })))
-                            }
-                    )
-                }
-                Eventually("terminates", Finished())
+    @Action("descend") mutating func descend() {
+        require(pc == .descend)
+        if frames.count == 0 {
+            pc = .admit
+        } else if cursors[cursors.count - 1] == offsets[frames[frames.count - 1]] {
+            node = frames[frames.count - 1]
+            frames.remove(at: frames.count - 1)
+            cursors.remove(at: cursors.count - 1)
+            pc = .number
+        } else if visited[targets[cursors[cursors.count - 1]] - 1] {
+            if value[targets[cursors[cursors.count - 1]] - 1] > 0 {
+                counts[value[targets[cursors[cursors.count - 1]] - 1] - 1] += 1
+            }
+            cursors[cursors.count - 1] += 1
+            pc = .descend
+        } else {
+            let child = targets[cursors[cursors.count - 1]]
+            visited[child - 1] = true
+            frames.append(child)
+            cursors = Array(cursors.dropLast()) + [cursors[cursors.count - 1] + 1, offsets[child - 1]]
+            pc = .descend
+        }
+    }
+
+    @Action("number") mutating func numberNode() {
+        require(pc == .number)
+        if code[node - 1] == 0
+            || !(offsets[node - 1]..<offsets[node])
+                .allSatisfy({ position in value[targets[position] - 1] > 0 }) {
+            pc = .descend
+        } else {
+            let key = [code[node - 1]] + (offsets[node - 1]..<offsets[node]).map { position in
+                value[targets[position] - 1]
+            }
+            if classes.keys.contains(key) {
+                number = classes[key]!
+                pc = .record
+            } else {
+                number = counts.count + 1
+                classes.updateValue(number, forKey: key)
+                counts.append(0)
+                costs.append(offsets[node - 1] == offsets[node] ? 0 : 1)
+                edge = offsets[node - 1]
+                pc = .price
             }
         }
     }
+
+    @Action("price") mutating func price() {
+        require(pc == .price)
+        if edge == offsets[node] {
+            pc = .record
+        } else {
+            edge += 1
+            let cost = costs[number - 1] + costs[value[targets[edge - 1] - 1] - 1]
+            costs[number - 1] = cost < 4 ? cost : 4
+            pc = .price
+        }
+    }
+
+    @Action("record") mutating func record() {
+        require(pc == .record)
+        value[node - 1] = number
+        counts[number - 1] += 1
+        order.append(node)
+        pc = .descend
+    }
+
+    // swiftlint:disable:next identifier_name
+    @Action("Terminating") mutating func Terminating() {
+        require(pc == .done)
+    }
+
+    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+        visited.count == count && value.count == count
+            && frames.count == cursors.count && frames.count <= count
+            && admitted >= 0 && admitted <= roots.count
+            && counts.count == costs.count && counts.count <= count
+            && order.count <= count
+            && (0..<frames.count).allSatisfy { depth in
+                cursors[depth] >= offsets[frames[depth] - 1]
+                    && cursors[depth] <= offsets[frames[depth]]
+            }
+    }
+
+    // The walk holds a path: each frame is a visited, unnumbered child of the frame before, the one
+    // its cursor read last, and no node is on the path twice.
+    @Invariant("walkIsAPathOfOpenNodes") var walkIsAPathOfOpenNodes: Bool {
+        (0..<frames.count).allSatisfy { depth in
+            visited[frames[depth] - 1] && value[frames[depth] - 1] == 0
+                && !order.contains(frames[depth])
+                && ((depth + 1) == 1 || targets[cursors[depth - 1] - 1] == frames[depth])
+                && ((depth + 1)..<frames.count).allSatisfy { deeper in
+                    frames[deeper] != frames[depth]
+                }
+        }
+    }
+
+    // Each numbered node is in `order` once, has a code, and has the class of its key; every
+    // class has a numbered node, and two classes have different keys.
+    @Invariant("classesAreTheKeysOfNumberedNodes") var classesAreTheKeysOfNumberedNodes: Bool {
+        (0..<order.count).allSatisfy { position in
+            let member = order[position]
+            return visited[member - 1] && code[member - 1] > 0
+                && value[member - 1] >= 1 && value[member - 1] <= counts.count
+                && order.filter { other in other == member }.count == 1
+                && classes[[code[member - 1]] + (offsets[member - 1]..<offsets[member]).map { edge in
+                    value[targets[edge] - 1]
+                }]! == value[member - 1]
+        }
+        && (0..<count).allSatisfy { node in
+            value[node] == 0 || order.contains((node + 1))
+        }
+        && classes.keys.count == counts.count
+        && classes.keys.allSatisfy { key in
+            classes[key]! >= 1 && classes[key]! <= counts.count
+        }
+    }
+
+    // A node is numbered only after its children: every child of a numbered node has a class
+    // that was there before the node's own.
+    @Invariant("childrenAreNumberedFirst") var childrenAreNumberedFirst: Bool {
+        (0..<order.count).allSatisfy { position in
+            (offsets[order[position] - 1]..<offsets[order[position]]).allSatisfy { edge in
+                (1..<(position + 1)).contains { earlier in
+                    order[earlier - 1] == targets[edge]
+                }
+            }
+        }
+    }
+
+    // A class's cost is zero without children, and otherwise at least one and at most four.
+    @Invariant("costsAreCapped") var costsAreCapped: Bool {
+        (0..<costs.count).allSatisfy { number in
+            costs[number] >= 0 && costs[number] <= 4
+        }
+    }
+
+    // When the run ends, every node under a root is visited, and a node with a code whose
+    // children all have classes has a class itself.
+    @Invariant("finishedRunNumbersEveryEligibleNode") var finishedRunNumbersEveryEligibleNode: Bool {
+        pc != .done || (
+            frames.count == 0
+                && (0..<roots.count).allSatisfy { position in
+                    visited[roots[position] - 1]
+                }
+                && (0..<count).allSatisfy { node in
+                    !visited[node] || (
+                        (offsets[node]..<offsets[(node + 1)])
+                            .allSatisfy { edge in visited[targets[edge] - 1] }
+                        && ((value[node] > 0)
+                            == (code[node] > 0
+                                && (offsets[node]..<offsets[(node + 1)])
+                                    .allSatisfy { edge in value[targets[edge] - 1] > 0 })))
+                }
+        )
+    }
+
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension ValueNumbering.Configuration {

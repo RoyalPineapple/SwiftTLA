@@ -320,6 +320,12 @@ package enum SwiftBackend {
     }
 
     package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+        // Emission also parses generated declarations. A caller on a cooperative worker
+        // can have less stack than the parser needs for a nested action.
+        try AuthoredSwiftSource.withCompilerStack { try emitMembers(for: compilation) }
+    }
+
+    private static func emitMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var emitter = SwiftEmitter(model: compilation)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
             return try emitter.assumptionMembers()

@@ -129,6 +129,7 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
     public let body: StateExpr
     public let plusCalPhase: AuthoredPlusCalDeclarationPhase
     public let plusCalDependencies: [String]
+    package let declaredResultType: CompiledValueType?
     package let evaluatesArgumentsEagerly: Bool
     package let sourceIssue: SourceModelIssue?
 
@@ -145,7 +146,9 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
 
     package init(name: String, parameters: [FormalParameter], body: StateExpr,
                  plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude, plusCalDependencies: [String] = [],
+                 declaredResultType: CompiledValueType? = nil,
                  evaluatesArgumentsEagerly: Bool) {
+        self.declaredResultType = declaredResultType
         self.evaluatesArgumentsEagerly = evaluatesArgumentsEagerly
         self.name = name
         self.parameters = parameters

@@ -165,3 +165,14 @@ public func printValue<Value: TLAValueType, Result: TLAValueType>( // swiftlint:
 public func randomElement<Member>(from domain: Set<Member>) -> Member { // swiftlint:disable:this unavailable_function
     preconditionFailure("Evaluate RandomElement through the checker.")
 }
+
+/// The outcome of one atomic turn inside a process. Pending commits the turn and keeps
+/// its position. Completion commits and supplies the value to the next instruction.
+public enum Progress<Value: Sendable>: Sendable {
+    case pending
+    case completed(Value)
+}
+
+extension Progress where Value == Void {
+    public static func completed() -> Self { .completed(()) }
+}

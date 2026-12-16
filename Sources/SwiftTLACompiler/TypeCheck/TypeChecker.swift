@@ -1091,8 +1091,9 @@ package struct TypeChecker: Sendable {
             }
         }
         let parameters = formalParameters.compactMap(\.valueBinder)
+        let resultContext = definition.declaredResultType ?? expected
         let key = CheckedOperatorSpecialization(operation: operation, arguments: valueTypes,
-            resultContext: expected, captures: captured.bindings, callbacks: identities)
+            resultContext: resultContext, captures: captured.bindings, callbacks: identities)
         if activeOperators.contains(where: { active in
             guard active.operation == key.operation, active.arguments.count == key.arguments.count else { return false }
             let pairs = Array(zip(active.arguments, key.arguments))
@@ -1108,7 +1109,7 @@ package struct TypeChecker: Sendable {
         if !activeOperators.contains(key), activeOperators.count >= Self.maximumActiveSpecializations {
             throw CompiledValueType.diagnostic("operator", "native specialization exceeds the compiler limit of \(Self.maximumActiveSpecializations) active function shapes")
         }
-        let context = try Self.operandContext(specializationResults[key] ?? .unknown, expected)
+        let context = try Self.operandContext(specializationResults[key] ?? .unknown, resultContext)
         if activeOperators.contains(key) {
             return .recursive(.init(specialization: key, parameters: parameters, implementation: .recursive,
                 result: context, bindings: bindings, boundOperators: boundOperators, callbackUses: callbackUses, callbackArguments: callbackArguments))
@@ -1201,6 +1202,11 @@ package struct TypeChecker: Sendable {
         // representation. Later raw scalar reads must not erase enum identity.
         if inputs.types.canProjectRead(existing, to: expected) {
             return .checked(.init(type: expected, computationType: existing))
+        }
+        // A shape-only use, such as Cardinality asking for a set of unknown elements,
+        // must not recheck a source whose element representation has already been resolved.
+        if !expected.resolved, (try? CompiledValueType.merge(existing, expected)) == existing {
+            return .checked(.init(type: existing, computationType: existing))
         }
         if expected != .unknown, existing != expected, let source = argumentSources[id] {
             let refinement = ArgumentRefinement(expression: source.expression, bindings: source.scope.bindings, expected: expected)
@@ -1347,7 +1353,7 @@ package struct TypeChecker: Sendable {
                     try expression.validateOperandArity()
                     if let alternatives = expected.unionAlternatives {
                         switch expression.operation {
-                        case .value, .functionLiteral, .setLiteral, .recordLiteral, .union, .intersection, .setDifference:
+                        case .value, .functionLiteral, .setLiteral, .tupleLiteral, .recordLiteral, .union, .intersection, .setDifference:
                             ancestors.append(expression)
                             operandFrames.append([:])
                             trials.append(UnionTrial(expression: expression, expected: expected,

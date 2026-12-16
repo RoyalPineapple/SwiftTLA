@@ -60,8 +60,10 @@ package enum AlgorithmDiagnosticCode: String, Sendable, Hashable {
 
     package var nextSafeAction: String {
         switch self {
-        case .plusCalRepeatedAssignment, .plusCalStatementAfterTransfer:
-            "Split the statements into separate Do steps, so that a label separates them as PlusCal requires."
+        case .plusCalRepeatedAssignment:
+            "Compute the new value and assign it once to keep the update atomic. Use separate steps only if other actions may interleave."
+        case .plusCalStatementAfterTransfer:
+            "Move the statement after the control transfer to a separate labeled step."
         case .plusCalMacroControlTransfer:
             "Move the control transfer out of the macro into the Do step that calls it."
         case .plusCalProcedureLocalChoice:

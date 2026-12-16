@@ -33,10 +33,19 @@ package struct ModelHelperFunctions {
         return member.declName
     }
 
+    static func instanceMember(in expression: ExprSyntax) -> DeclReferenceExprSyntax? {
+        guard let member = expression.as(MemberAccessExprSyntax.self),
+              member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) else { return nil }
+        return member.declName
+    }
+
     /// The helpers `closure` calls, directly or through another helper, in the order they are first met. Nothing
     /// is checked: an overloaded name is left out, and a cycle is followed once.
     static func calledFunctions(in members: MemberBlockItemListSyntax, startingAt names: [String]) -> [FunctionDeclSyntax] {
-        let functions = HelperFunctionSyntax.staticFunctions(in: members)
+        calledFunctions(HelperFunctionSyntax.staticFunctions(in: members), startingAt: names)
+    }
+
+    private static func calledFunctions(_ functions: [FunctionDeclSyntax], startingAt names: [String]) -> [FunctionDeclSyntax] {
         var byName: [String: FunctionDeclSyntax] = [:]
         for function in functions {
             byName[function.name.sourceIdentifierName] = byName[function.name.sourceIdentifierName] ?? function
@@ -64,9 +73,12 @@ package struct ModelHelperFunctions {
     }
 
     static func read(in members: MemberBlockItemListSyntax, startingAt names: [String]) throws(SourceParseDiagnostic) -> Self {
-        let called = calledFunctions(in: members, startingAt: names)
+        try read(HelperFunctionSyntax.staticFunctions(in: members), startingAt: names)
+    }
+
+    static func read(_ all: [FunctionDeclSyntax], startingAt names: [String]) throws(SourceParseDiagnostic) -> Self {
+        let called = calledFunctions(all, startingAt: names)
         guard !called.isEmpty else { return .empty }
-        let all = HelperFunctionSyntax.staticFunctions(in: members)
         for function in called where all.filter({ $0.name.sourceIdentifierName == function.name.sourceIdentifierName }).count > 1 {
             throw SourceParseDiagnostic(
                 message: "Helper function '\(function.name.sourceIdentifierName)' is declared more than once. Give each helper its own name.",
@@ -171,7 +183,8 @@ private final class CycleReferenceCollector: SyntaxVisitor {
         guard rejection == nil, members.contains(name) else { return .visitChildren }
         let reference: ExprSyntax
         if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id {
-            guard ModelHelperFunctions.selfMember(in: ExprSyntax(member)) != nil else { return .visitChildren }
+            guard ModelHelperFunctions.selfMember(in: ExprSyntax(member)) != nil
+                || ModelHelperFunctions.instanceMember(in: ExprSyntax(member)) != nil else { return .visitChildren }
             reference = ExprSyntax(member)
         } else {
             guard !scopes.contains(where: { $0.contains(name) }) else { return .visitChildren }
@@ -212,7 +225,8 @@ private final class HelperNameCollector: SyntaxVisitor {
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.sourceIdentifierName
         if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == node.id {
-            guard ModelHelperFunctions.selfMember(in: ExprSyntax(member)) != nil else { return .visitChildren }
+            guard ModelHelperFunctions.selfMember(in: ExprSyntax(member)) != nil
+                || ModelHelperFunctions.instanceMember(in: ExprSyntax(member)) != nil else { return .visitChildren }
         } else {
             guard !scopes.contains(where: { $0.contains(name) }) else { return .visitChildren }
         }

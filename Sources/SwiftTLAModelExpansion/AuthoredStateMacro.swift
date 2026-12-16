@@ -123,10 +123,17 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @Control on a stored var of a @TLAModel struct.", source: node)
             }
             return []
-        case "Refinement":
+        case "Refinement", "TLAInstance":
             guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
-                throw SourceParseDiagnostic(message: "Put @Refinement on a computed state projection of a @TLAModel struct.",
+                let attribute = node.attributeName.trimmedDescription
+                throw SourceParseDiagnostic(message: "Put @\(attribute) on a computed property of a @TLAModel struct.",
                     source: node.trimmedDescription)
+            }
+            return []
+        case "Process":
+            guard let method = declaration.as(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first),
+                  method.signature.effectSpecifiers?.asyncSpecifier != nil else {
+                throw SourceParseDiagnostic(message: "Put @Process on an async method of a @TLAModel struct.", source: node)
             }
             return []
         case "Action":
@@ -139,10 +146,29 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @Symmetry on a set property of a @TLAModel struct.", source: node.trimmedDescription)
             }
             return []
+        case "StateView":
+            guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @StateView on a computed property of a @TLAModel struct.", source: node)
+            }
+            return []
+        case "Initial":
+            guard let variable = declaration.as(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first),
+                  variable.attributes.contains(where: {
+                      $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) == "Invariant"
+                  }) else {
+                throw SourceParseDiagnostic(message: "Put @Initial on the same computed property as @Invariant in a @TLAModel struct.",
+                    source: node)
+            }
+            return []
         case "Invariant", "Reachable", "Assumption", "Constraint":
             guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 let name = node.attributeName.trimmedDescription
                 throw SourceParseDiagnostic(message: "Put @\(name) on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)
+            }
+            return []
+        case "ActionConstraint":
+            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @ActionConstraint on a method of a @TLAModel struct.", source: node)
             }
             return []
         case "Temporal", "Fairness":
@@ -185,6 +211,11 @@ extension FormalNameExpansion {
         }
         // A struct model's own properties are its State and Configuration fields.
         if declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) { return [] }
+        if let function = declaration.as(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first),
+           function.signature.effectSpecifiers == nil,
+           node.arguments?.as(LabeledExprListSyntax.self)?.first?.label == nil {
+            return []
+        }
         // The State and Configuration `@TLAModel` generates for a struct model: their lexical context stops at the
         // generated struct, which carries its role's attribute.
         if declaration.is(VariableDeclSyntax.self), let generated = context.lexicalContext.first?.as(StructDeclSyntax.self),
@@ -223,10 +254,8 @@ extension FormalNameExpansion {
     }
 }
 
-/// A struct marked `@TLAModel`: a model written as one struct.
+/// Struct models use the same owner check in macro expansion and source compilation.
 func isTLAModelStruct(_ syntax: Syntax?) -> Bool {
-    syntax?.as(StructDeclSyntax.self)?.attributes.contains {
-        guard let type = $0.as(AttributeSyntax.self)?.attributeName else { return false }
-        return type.as(IdentifierTypeSyntax.self)?.name.text == "TLAModel" || type.as(MemberTypeSyntax.self)?.name.text == "TLAModel"
-    } == true
+    guard let model = syntax?.as(StructDeclSyntax.self) else { return false }
+    return ModelSourceCompiler.modelAttribute(in: model) != nil
 }
