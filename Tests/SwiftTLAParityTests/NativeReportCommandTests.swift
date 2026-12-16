@@ -6,11 +6,16 @@ import UpstreamParity
 struct NativeReportCommandTests {
     @Test("The plain check describes the comparison actually used by the search")
     func reportsMeasuredComparison() throws {
-        let full = try #require(modelValidationScenarios(caseID: "diagnostic-report-history-full").first)
-        let reduced = try #require(modelValidationScenarios(caseID: "diagnostic-report-history-byphase").first)
-        let exact = try NativeValidationRunner.check(scenario: full.scenario, maximumStates: 3, stateComparison: .exact)
-        let hashed = try NativeValidationRunner.check(scenario: full.scenario, maximumStates: 3, stateComparison: .fingerprint64)
-        let projected = try NativeValidationRunner.check(scenario: reduced.scenario, maximumStates: 3, stateComparison: .fingerprint64)
+        func measure(_ id: String, _ comparison: NativeStateComparison) throws -> NativeCheckMeasurement {
+            try PortCatalog.$current.withValue(nativeReportCommandCatalog) {
+                let selected = try modelValidationScenarios(caseID: id)
+                let scenario = try #require(selected.first).scenario
+                return try NativeValidationRunner.check(scenario: scenario, maximumStates: 3, stateComparison: comparison)
+            }
+        }
+        let exact = try measure("diagnostic-report-history-full", .exact)
+        let hashed = try measure("diagnostic-report-history-full", .fingerprint64)
+        let projected = try measure("diagnostic-report-history-byphase", .fingerprint64)
         #expect(exact.report.states == 3)
         #expect(hashed.report.states == exact.report.states)
         #expect(hashed.report.properties == exact.report.properties)
@@ -29,7 +34,7 @@ struct NativeReportCommandTests {
         let summary = try #require(reduced.split(separator: "\n").dropFirst().first)
         #expect(summary.contains("VIEW phaseKey"))
         #expect(summary.contains("VIEW omitted snapshots"))
-        #expect(summary.contains("1 starting candidate (configured candidates)"))
+        #expect(summary.contains("1 starting candidate (all legal starts)"))
         #expect(summary.contains("search exhausted within 3-state limit"))
         #expect(reduced.contains("Search identity · VIEW\n"))
         #expect(reduced.contains("VIEW name · phaseKey\n"))
@@ -37,7 +42,7 @@ struct NativeReportCommandTests {
         #expect(reduced.contains("Search exhausted\n"))
         #expect(reduced.contains("historyBelowTwo  HELD in every checked state within VIEW scope · expected to hold"))
         #expect(reduced.contains("Checks omitted · historyAtZero"))
-        #expect(reduced.contains("Starting candidates · 1 · configured candidates\n"))
+        #expect(reduced.contains("Starting candidates · 1 · all legal starts\n"))
         #expect(reduced.contains("Scope: 3-state limit · deadlock checking off\n"))
         #expect(reduced.contains("Traversal counts · 1 initial identities · 2 distinct states · 2 retained transitions\n"))
         #expect(reduced.contains("Traversal fairness · none\n"))

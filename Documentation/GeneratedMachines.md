@@ -4,6 +4,9 @@
 The machine owns its execution state and exposes the declared fields through
 the model’s `State` value. Sending a typed action updates the machine in place.
 
+See [What a check establishes](CheckingEvidence.md) for the difference between
+a property outcome, an expected outcome and the scope of a search.
+
 ```swift
 var machine = try BoundedCounter.Machine.makeMachine()
 try machine.send(.advance)

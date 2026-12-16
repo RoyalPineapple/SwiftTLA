@@ -126,7 +126,7 @@ struct ViewWitnessReplayTests {
             #expect(limited.description.contains("beforeEnd  UNDETERMINED · state limit"))
             #expect(limited.coverage.oneLineSummary.hasPrefix("Selected checks undetermined"))
             #expect(limited.coverage.oneLineSummary.contains("full snapshot identity"))
-            #expect(limited.coverage.oneLineSummary.contains("1 starting candidate (configured candidates)"))
+            #expect(limited.coverage.oneLineSummary.contains("1 starting candidate (all legal starts)"))
             #expect(limited.coverage.oneLineSummary.contains("stopped at 1-state limit"))
             #expect(!limited.coverage.oneLineSummary.contains("\n"))
 

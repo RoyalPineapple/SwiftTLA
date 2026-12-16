@@ -1,0 +1,62 @@
+# What a check establishes
+
+The [bounded counter](GeneratedMachines.md) increments once. Its `@Process`
+awaits `advance()`, which checks the guard and writes the next value. The
+compiler resolves that turn once. The macro generates the Swift machine and
+its action visitor from the resolved program. The formal exporter renders
+the program and a configuration for a separate TLC run.
+
+## What ran
+
+Calling `send(.advance)` asks the generated machine for a successor. For
+this counter the first send commits both the increment and the change of
+control position. A second send is disabled. Comparing just the public
+integer would miss a bug that left the machine at the wrong position.
+
+The native checker visits possible transitions through the same generated
+machine. It can explore several alternatives where a public send would
+have to choose between distinct outcomes. A path through a projected graph
+can also join different complete snapshots. Replay the actions against the
+complete starting snapshot and configuration before using a path as an
+application reproduction.
+
+A separate TLC comparison checks the exported model under its configured
+starts, action relation, properties, constraints and fairness. Matching one
+configuration says nothing about an untested population or the external
+effects delivered by an application.
+
+## Three questions for a report
+
+1. **What happened?** Inspect the observed result for each requested property.
+   A concrete violation remains a violation if the search stopped there.
+2. **Was that expected?** A regression case can expect a violation. Its
+   expectation can be met even though the property failed.
+3. **Was the search sufficient?** Inspect the starting population, state
+   identity, comparison method, excluded candidates and stopping reason.
+   An exhausted VIEW covers its retained representatives. An exhausted
+   search from the current snapshot need not cover every legal start.
+
+For example, consider a counter starting at either 0 or 1, incrementing
+until 2. A parity VIEW can merge 2 with 0. Asking for exact comparisons
+of those **view values** still merges the two. To establish a requirement
+over complete snapshots, run the generated scenario without a VIEW,
+request `stateComparison: .exact` in `checkReport`, then inspect
+`report.coverage.exactExplorationUnmetReasons(requiring:)`. Supply the
+properties the caller requires, including any that could have been omitted
+from the scenario. An empty list means the search met that evidence
+requirement. Read the observed results separately to learn which properties held.
+
+## State comparison
+
+On a 64-bit host, generated full-snapshot searches use 64-bit fingerprints
+by default. A fingerprint hit can merge distinct states and hide a
+successor. The CLI's birthday estimate uses the number of retained
+identities and assumes uniform, independent hashes. It cannot bound the
+number of states missed. Exact comparison checks equality on hash hits.
+Caller-supplied identities also use equality, so even a constant hash
+can distinguish unequal values.
+
+For an exhaustive port scenario, append `--comparison exact` or
+`--comparison fingerprint64` to `tlc-validate native check --case <id>
+--maximum-states <limit>`. Read the comparison the run reports. A VIEW
+uses equality even when the requested comparison was fingerprinting.
