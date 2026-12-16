@@ -50,11 +50,13 @@ struct SequentialLoopControlTests {
                 @TLAModel
                 struct GuardedLoopOverflow {
                     var value = 1
+                    var unread = 0
 
                     @Process("loop") mutating func run() async { await advance() }
 
                     mutating func advance() -> Progress<Void> {
                         if value < 2 {
+                            unread = 7
                             \(first)
                             \(second)
                             return .pending
@@ -67,7 +69,8 @@ struct SequentialLoopControlTests {
             let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
             let macroCompilation = try ModelSourceCompiler.parseAndVerify(declaration)
             let program = macroCompilation.program
-            let value = try #require(program.layout.testVariableID(named: "value"))
+            let value = try #require(program.layout.variables.first { $0.declaration.name == "value" })
+            let unread = try #require(program.layout.testVariableID(named: "unread"))
             let module = try program.renderModule()
             let configuration = module.configuration
             let rendered = try RenderedSpecification(_generatedModule: module.source,
@@ -84,12 +87,42 @@ struct SequentialLoopControlTests {
             let counter = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
             let advance = try #require(program.layout.actions.first { $0.declaration.name == "advance" })
             let regions = program[advance.id].body.orderedAlternativeFailureRegions(afterControlGuardOf: counter.id)
-            if captureFirst {
-                let bindings = try #require(regions.first?.bindings)
-                #expect(bindings.map(\.target) == [value])
-            } else {
-                #expect(regions.isEmpty)
+            let histories = module.renderedModuleSource.split(separator: "\n").filter {
+                $0.hasPrefix("__SwiftTLAActionFailureHistory\(advance.id.ordinal) == ")
             }
+            guard captureFirst else {
+                #expect(regions.isEmpty)
+                #expect(histories.isEmpty)
+                continue
+            }
+
+            let bindings = try #require(regions.first?.bindings)
+            try #require(bindings.map(\.target) == [unread, value.id])
+            let prefix = bindings[0].binder
+            let prefixName = try #require(program.binderNames[prefix])
+            let site = bindings[1].binder
+            let history = try #require(histories.first)
+            let wireIntegers = ConfiguredInt64.isDeclared(in: module.renderedModuleSource)
+            let bound = wireIntegers ? ConfiguredInt64.literal(2) : "2"
+            let maximum = wireIntegers ? ConfiguredInt64.literal(Int.max) : String(Int.max)
+            let seven = wireIntegers ? ConfiguredInt64.literal(7) : "7"
+            let left = value.formalName
+            let location = try #require(program.layout.controlLocations.first { $0.sourceName == "advance" })
+            let entry = try #require(history.range(of: "\(counter.formalName) = \"\(location.formalName)\""))
+            let selector = wireIntegers ? "Less(\(left), \(bound))" : "\(left) < \(bound)"
+            let selected = try #require(history.range(of: selector))
+            let overflow = try #require(history.range(of: "~("))
+            let retainedOperands = "(LET \(prefixName) == \(seven) IN <<\(left), \(maximum)>>)"
+            let occurrence = try #require(history.range(of:
+                "branch |-> 0, site |-> \(site.ordinal), target |-> \(value.id.ordinal), "
+                    + "payload |-> <<\"integerOverflow\", \"addition\", \(retainedOperands)>>, "
+                    + "before |-> (LET \(prefixName) == \(seven) IN <<[binding |-> \(prefix.ordinal), "
+                    + "target |-> \(unread.ordinal), value |-> \(prefixName)]>>)"))
+            try #require(entry.upperBound <= selected.lowerBound && selected.upperBound <= overflow.lowerBound)
+            #expect(overflow.lowerBound < occurrence.lowerBound)
+            let guards = String(history[entry.upperBound..<overflow.lowerBound])
+            #expect(guards.components(separatedBy: " THEN ").count == 3)
+            #expect(!guards.contains(" ELSE "))
         }
     }
 }
