@@ -106,14 +106,14 @@ struct DictionaryKeyInsertionAndRemovalTests {
         ])
         for name in ["put", "overwrite", "putSum", "flag", "putBoth"] {
             let commit = try #require(commits[name])
-            #expect(commit.contains(".updateValue(") && !commit.contains("uniqueKeysWithValues"), "\(name)")
+            #expect(commit.contains("SwiftTLA._nativeDictionaryInsertInPlace(&") && !commit.contains("uniqueKeysWithValues"), "\(name)")
         }
         for name in ["drop", "dropPresent", "dropSum", "unflag"] {
             let commit = try #require(commits[name])
-            #expect(commit.contains(".removeValue(forKey:") && !commit.contains("uniqueKeysWithValues"), "\(name)")
+            #expect(commit.contains("SwiftTLA._nativeDictionaryRemoveInPlace(&") && !commit.contains("uniqueKeysWithValues"), "\(name)")
         }
         let move = try #require(commits["move"])
-        #expect(move.contains(".updateValue(") && move.contains(".removeValue(forKey:"))
+        #expect(move.contains("SwiftTLA._nativeDictionaryInsertInPlace(&") && move.contains("SwiftTLA._nativeDictionaryRemoveInPlace(&"))
         // The presence guard asks the dictionary; it does not build the set of keys.
         #expect(move.contains(try Regex(#"functionDomain\(_value_table_\d+, contains: _value_cursor_\d+\)"#)))
     }

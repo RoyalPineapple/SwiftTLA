@@ -282,9 +282,9 @@ struct InPlaceCollectionStepTests {
         let commits = try inPlaceCommits(InPlacePairedSteps.self, in: fixtures)
         #expect(Set(commits.keys) == ["record", "retire", "recordSum"])
         let record = try #require(commits["record"])
-        #expect(record.contains(".insert(") && record.contains(".replaceValue("))
+        #expect(record.contains("SwiftTLA._nativeSetInsert(&") && record.contains("SwiftTLA._nativeDictionaryReplaceInPlace(&"))
         let retire = try #require(commits["retire"])
-        #expect(retire.contains(".remove(") && retire.contains(".append("))
+        #expect(retire.contains("SwiftTLA._nativeSetRemove(&") && retire.contains("SwiftTLA._nativeSequenceAppendInPlace(&"))
     }
 
     @Test("a step with a payload changes its collection in place and steps like plain Swift")
@@ -323,8 +323,8 @@ struct InPlaceCollectionStepTests {
         // `replaceOrSwap` writes under a condition, so its path is not `.inPlace` (its body still writes in place in each arm).
         #expect(Set(commits.keys) == ["replace", "replaceSum", "copyNext", "swap", "swapSum"])
         let replace = try #require(commits["replace"])
-        #expect(replace.contains("checkSequenceIndex(") && !replace.contains("sequenceReplacing"))
+        #expect(replace.contains("SwiftTLA._nativeCheckSequenceIndex(") && !replace.contains("sequenceReplacing"))
         let swap = try #require(commits["swap"])
-        #expect(swap.contains(".swapAt(") && !swap.contains("sequenceSwapping"))
+        #expect(swap.contains("SwiftTLA._nativeSequenceSwapInPlace(&") && !swap.contains("sequenceSwapping"))
     }
 }

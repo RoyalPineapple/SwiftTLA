@@ -8,6 +8,10 @@ import sys
 
 
 def cases():
+    yield ("CompileAssumptionTests/configuredInsertion",
+           "Semantic probe · insertion-assumption · three labeled commits and one disabled overflow action")
+    yield ("CompileAssumptionTests/configuredInsertion",
+           "Semantic probe · insertion-assumption-wrong-declaration · TLC=safetyViolation")
     yield ("ReachedChoiceTests/exportedChoiceBypassesAnEmptyDomainWhenThePrefixFails",
            "Semantic probe · reached-choice · starts=1 states=2 edges=1")
     for member in ("false", "true"):
