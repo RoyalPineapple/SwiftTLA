@@ -7,7 +7,7 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 struct AssignmentFamilyTests {
-    private typealias Expected = AssignmentFamilyExpectations
+    fileprivate typealias Expected = AssignmentFamilyExpectations
 
     private static let turns = Result {
         try CompiledModel(source: AssignmentFamilyFixtures.turns, declarationNamed: "AssignmentFamilyModel")
