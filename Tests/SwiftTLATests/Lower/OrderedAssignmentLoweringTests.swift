@@ -345,6 +345,8 @@ struct OrderedAssignmentLoweringTests {
             let input: [Int]
             let otherInput: [Int]
             var items: [Int]
+            var copied: [Int]
+            var marker: [Int] = [7, 9]
             var limit: Int
             var cursor = 1
             var result = 0
@@ -353,6 +355,7 @@ struct OrderedAssignmentLoweringTests {
                 self.input = input
                 self.otherInput = otherInput
                 items = input
+                copied = otherInput
                 limit = input.count
             }
 
@@ -375,7 +378,7 @@ struct OrderedAssignmentLoweringTests {
                 let left = items[cursor - 1]
                 let right = items[cursor]
                 items.swapAt(cursor - 1, cursor)
-                items[cursor - 1] = left
+                copied[cursor - 1] = left
                 result = right * 2
             }
 
@@ -387,6 +390,7 @@ struct OrderedAssignmentLoweringTests {
         let mutations = [
             ("self.input = input", "self.input = otherInput", "variables.authoredInputs"),
             ("items = input", "items = otherInput", "variables.authoredArrayInitializers"),
+            ("[7, 9]", "[9, 7]", "variables.authoredArrayInitializers"),
             ("limit = input.count", "limit = otherInput.count", "variables.authoredIntInitializers"),
             ("@Process(\"Order\") ", "", "algorithms.authoredProcess"),
             ("{ await exchange() }", "{}", "algorithms.Order.authoredLabels"),
@@ -395,7 +399,7 @@ struct OrderedAssignmentLoweringTests {
             ("cursor = limit - 1\n            limit -= 1", "limit -= 1\n            cursor = limit - 1", "actions.Read.authoredSyntax"),
             (".completed(true)", ".pending", "actions.Read.authoredSyntax"),
             ("items.swapAt(cursor - 1, cursor)", "items.swapAt(cursor, cursor - 1)", "actions.Exchange.authoredSyntax"),
-            ("items[cursor - 1] = left", "items[cursor] = left", "actions.Exchange.authoredSyntax"),
+            ("copied[cursor - 1] = left", "copied[cursor] = left", "actions.Exchange.authoredSyntax"),
             ("result = right * 2", "result = left * 2", "actions.Exchange.authoredSyntax"),
         ]
         for (before, after, path) in mutations {

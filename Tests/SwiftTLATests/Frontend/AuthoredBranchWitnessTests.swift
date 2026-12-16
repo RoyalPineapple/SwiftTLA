@@ -81,7 +81,7 @@ struct AuthoredBranchWitnessTests {
                 }
             }
 
-            mutating func advance() -> Progress<Bool> {
+            mutating func advance() -> SwiftTLA.Progress<Bool> {
                 require(value < 2)
                 let arm = oneOf(1...2)
                 if arm == 1 { // first

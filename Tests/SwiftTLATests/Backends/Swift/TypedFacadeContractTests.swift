@@ -189,7 +189,12 @@ struct TypedFacadeContractTests {
       $0.contains("requires that 'TLAValue' conform to '_GeneratedRecordValue'")
         || $0.contains("has no dynamic member 'becomes' using key path from root type 'TLAValue'")
     }, "Unexpected raw assignment diagnostic: \(rawAssignmentErrors)")
-    let rejectedLines = [18, 135, 136, 138, 139, 140, 143, 144, 146, 147, 149, 152, 155, 158, 159, 160]
+    // With no statement macro builder, Swift rejects the declarations before checking their calls.
+    for line in [134, 137, 149] {
+      #expect(errors.contains { $0.contains("InvalidTypedFacade.swift:\(line):") && $0.contains("cannot find 'Macro' in scope") })
+      #expect(errors.contains { $0.contains("InvalidTypedFacade.swift:\(line):") && $0.contains("cannot find type 'MacroParameter' in scope") })
+    }
+    let rejectedLines = [18, 139, 140, 143, 144, 146, 147, 154, 155, 158, 159, 160]
       + Array(123...133) + Array(23...26) + Array(28...41) + Array(43...58) + Array(60...71)
     for line in rejectedLines {
       #expect(errors.contains { $0.contains("InvalidTypedFacade.swift:\(line):") },

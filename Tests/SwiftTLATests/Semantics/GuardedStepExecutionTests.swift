@@ -92,6 +92,11 @@ struct GuardedStepExecutionTests {
             try checkBooleanProcedureGuard(in: declaration)
             let workers = rendered.actions.filter { $0.sourceName == "procedure.choose.prepare" }
             try #require(workers.count == 2)
+            let nativeCalls = try Set(GuardedProcesses.Node.allCases.map {
+                try initial.formalCall(for: .procedure_choose_prepare(process: $0)).description
+            })
+            #expect(Set(workers.map(\.emittedInvocationName)) == nativeCalls)
+            #expect(Set(workers.map(\.renderedName)) == nativeCalls)
             Attachment.record(Array(authored), named: source.lastPathComponent)
             Attachment.record(Array(module.tla.utf8), named: "\(module.name).tla")
             Attachment.record(Array(cfg.utf8), named: "\(module.name).cfg")

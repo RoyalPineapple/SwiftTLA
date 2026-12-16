@@ -34,8 +34,20 @@ package enum AuthoredSwiftSource {
     }
 
     package static func parseType(_ source: String) throws -> TypeSyntax {
-        switch source {
-        case "Bool", "Int", "String": return TypeSyntax(IdentifierTypeSyntax(name: .identifier(source)))
+        // SwiftParser tries both inline-array and collection syntax at each nested bracket.
+        // Extend the primitive fast path only for exact, balanced array spellings.
+        var leaf = source[...]
+        var depth = 0
+        while leaf.first == "[", leaf.last == "]" {
+            depth += 1
+            guard depth <= maximumNestingLevel else { throw Error.nestingLimit }
+            leaf = leaf.dropFirst().dropLast()
+        }
+        switch leaf {
+        case "Bool", "Int", "String":
+            var type = TypeSyntax(IdentifierTypeSyntax(name: .identifier(String(leaf))))
+            for _ in 0..<depth { type = TypeSyntax(ArrayTypeSyntax(element: type)) }
+            return type
         default: break
         }
         let type = parseOnDedicatedStack(source, as: .type).cast(TypeSyntax.self)

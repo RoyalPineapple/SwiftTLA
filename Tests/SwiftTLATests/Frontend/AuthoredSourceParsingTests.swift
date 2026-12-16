@@ -152,6 +152,17 @@ struct AuthoredSourceParsingTests {
         #expect(resolved == .int)
     }
 
+    @Test("Primitive array spellings preserve syntax, parser fallback and the nesting limit")
+    func preservesArraySpelling() throws {
+        for spelling in ["[[Bool]]", "[String]", "[[Int]]", "[[Int: Bool]]", "[ Int ]"] {
+            #expect(try AuthoredSwiftSource.parseType(spelling).description == spelling)
+        }
+        #expect(throws: AuthoredSwiftSource.Error.self) { try AuthoredSwiftSource.parseType("[[Int]") }
+        let depth = AuthoredSwiftSource.maximumNestingLevel + 1
+        let overLimit = String(repeating: "[", count: depth) + "Int" + String(repeating: "]", count: depth)
+        #expect(throws: AuthoredSwiftSource.Error.self) { try AuthoredSwiftSource.parseType(overLimit) }
+    }
+
     @Test("An attached declaration recovered by SwiftParser cannot reach lowering")
     func rejectsRecoveredDeclaration() throws {
         var parser = Parser("""

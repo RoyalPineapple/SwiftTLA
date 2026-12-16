@@ -59,9 +59,10 @@ struct PlainActionStatementTests {
          let second = oneOf(SetExpr<Int>.literal(3, 4))
          n = first + second
          """),
+        // The explicit set keeps the builder reference on the same constant-domain representation as oneOf.
         ("""
          seen.insert(1)
-         With(Phase.all) { next in
+         With(Set(Phase.all)) { next in
              phase.set(next)
          }
          """, """

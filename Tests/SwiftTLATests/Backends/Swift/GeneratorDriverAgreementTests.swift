@@ -37,7 +37,14 @@ struct GeneratorDriverAgreementTests {
             sourceFiles: [file: .init(moduleName: "Model", fullFilePath: absolutePath)])
         let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
         #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        return (generated, expand(file, uniqueNamePrefix: compilerNames))
+        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+        // The stock in-process expander can lose the enclosing name on a synthesized State.
+        // Require the real generator to target the nested State and correct only the simulated host.
+        let target = "extension \(model.name.text).State: SwiftTLA._AuthoredModelState"
+        #expect(generated.components(separatedBy: target).count == 2)
+        let compiler = expand(file, uniqueNamePrefix: compilerNames)
+            .replacingOccurrences(of: "extension State: SwiftTLA._AuthoredModelState", with: target)
+        return (generated, compiler)
     }
 
     /// Where two lists of members' tokens first differ, with the next tokens of each.

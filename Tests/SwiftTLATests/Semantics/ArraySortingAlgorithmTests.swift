@@ -198,11 +198,23 @@ struct ArraySortingAlgorithmTests {
         let second = "(cursor + 1)"
         let bubbleSwap = "[items EXCEPT ![\(first)] = items[\(second)], ![\(second)] = items[\(first)]]"
         #expect(bubble.contains(bubbleSwap))
-        // TLC leaves the array unchanged for an index outside it, so the export states each index failure:
-        // the first index, then the second when the first is in the array.
-        #expect(bubble.contains("THEN ~((\(first) \\in DOMAIN (items))) ELSE FALSE))"))
-        #expect(bubble.contains("(IF (\(first) \\in DOMAIN (items)) THEN ~((\(second) \\in DOMAIN (items))) ELSE FALSE)"))
-        #expect(bubble.contains("== <<\(first), Len(items)>>") && bubble.contains("== <<\(second), Len(items)>>"))
+        // Check the swap's two failure operators inside the surrounding checked arithmetic.
+        // An out-of-bounds second index is reported only after the first index is found in the array.
+        let bubbleLines = bubble.split(separator: "\n")
+        let swapFailures = bubbleLines.filter {
+            $0.hasPrefix("__SwiftTLASequenceIndexOutOfBoundsFailure") && $0.contains(#"pc = "swap""#)
+        }
+        try #require(swapFailures.count == 2)
+        let firstOutOfBounds = "~((\(first) \\in DOMAIN (items)))"
+        let secondOutOfBounds = "~((\(second) \\in DOMAIN (items)))"
+        #expect(swapFailures[0].contains("THEN \(firstOutOfBounds) ELSE FALSE)"))
+        #expect(!swapFailures[0].contains(secondOutOfBounds))
+        #expect(swapFailures[1].contains("(IF (\(first) \\in DOMAIN (items)) THEN \(secondOutOfBounds) ELSE FALSE)"))
+        for (failure, index) in zip(swapFailures, [first, second]) {
+            let failureName = failure.prefix { $0 != " " }
+            let operandsName = failureName.replacingOccurrences(of: "Failure", with: "Operands")
+            #expect(bubbleLines.contains { $0 == "\(operandsName) == <<\(index), Len(items)>>" })
+        }
         #expect(try module(.insertion).contains(
             "[items EXCEPT ![((cursor - 2) + 1)] = items[\(first)], ![\(first)] = items[((cursor - 2) + 1)]]"))
         let selectionLeft = "((start - 1) + 1)"

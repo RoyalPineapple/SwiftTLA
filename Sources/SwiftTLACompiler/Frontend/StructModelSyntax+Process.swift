@@ -113,9 +113,17 @@ extension StructModelSyntax {
 
 extension StructModelSyntax.ActionMethod {
     var progressType: TypeSyntax? {
-        guard let type = function.signature.returnClause?.type.as(IdentifierTypeSyntax.self),
-              type.name.text == "Progress", let arguments = type.genericArgumentClause?.arguments, arguments.count == 1
-        else { return nil }
+        guard let type = function.signature.returnClause?.type else { return nil }
+        let arguments: GenericArgumentListSyntax?
+        if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == "Progress" {
+            arguments = identifier.genericArgumentClause?.arguments
+        } else if let member = type.as(MemberTypeSyntax.self), member.name.text == "Progress",
+                  member.baseType.trimmedDescription == "SwiftTLA" {
+            arguments = member.genericArgumentClause?.arguments
+        } else {
+            return nil
+        }
+        guard let arguments, arguments.count == 1 else { return nil }
         return arguments.first?.argument.as(TypeSyntax.self)
     }
 

@@ -283,7 +283,13 @@ enum OrderedIntSourceWitness {
             if let array = arrayReference(syntax) { return array }
             if let literal = syntax.as(ArrayExprSyntax.self) {
                 let items = literal.elements.compactMap { read($0.expression) }
-                return items.count == literal.elements.count ? .tupleLiteral(items) : nil
+                guard items.count == literal.elements.count else { return nil }
+                let values = items.compactMap { item -> TLAValue? in
+                    if case .value(let value) = item { return value }
+                    return nil
+                }
+                if values.count == items.count { return .value(.tuple(values)) }
+                return .tupleLiteral(items)
             }
             if let empty = syntax.as(FunctionCallExprSyntax.self), empty.arguments.isEmpty, empty.trailingClosure == nil,
                ["[Int]", "[Swift.Int]"].contains(empty.calledExpression.tokens(viewMode: .sourceAccurate).map(\.text).joined()) {
