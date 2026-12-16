@@ -325,10 +325,12 @@ division by zero. Use `integerDivided(by:)` and `modulo(_:)` when the original
 formal operation uses TLA+'s floor division and nonnegative remainder.
 
 Ordinary TLC uses signed 32-bit integers. Values and evaluated intermediates
-must fit that representation. Eligible scalar modules can export a configured
+must fit that representation. Eligible modules can export a configured
 signed 64-bit representation for checked addition, subtraction,
-multiplication, equality and order. The alternative does not cover division,
-remainder, negation, collections, procedures, temporal properties or fairness.
+multiplication, equality and order. Sets and arrays of integers or Booleans
+can carry those values through literals, set union, intersection, difference
+and array append. The representation does not cover division, remainder,
+negation, indexing, procedures, temporal properties or fairness.
 An arithmetic limit or interrupted TLC run cannot supply complete agreement
 evidence.
 

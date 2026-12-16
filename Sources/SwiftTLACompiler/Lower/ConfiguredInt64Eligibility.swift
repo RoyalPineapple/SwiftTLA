@@ -13,7 +13,7 @@ extension IRProgram {
                       return type == .controlLocation && variable.id == layout.programCounterID()
                   }
                   return variable.declaration.origin == .source && type != .controlLocation
-                      && isConfiguredScalar(type)
+                      && isConfiguredStorage(type)
                       && (variable.resolvedValueType == nil || variable.resolvedValueType == type)
               }),
               layout.checkingRegisters.isEmpty,
@@ -81,6 +81,15 @@ extension IRProgram {
             action.bindings.isEmpty && supportsConfiguredAction(action.body, needsWide: &needsWide, extendedArithmetic: &extendedArithmetic)
         }) else { return nil }
         return needsWide ? extendedArithmetic : nil
+    }
+
+    // Set algebra and sequence append preserve the member representation. Keep
+    // indexes, cardinalities and other operations outside this storage rule.
+    private func isConfiguredStorage(_ type: CompiledValueType?) -> Bool {
+        switch type {
+        case .set(.int)?, .set(.bool)?, .array(.int)?, .array(.bool)?: true
+        default: isConfiguredScalar(type)
+        }
     }
 
     private func isConfiguredScalar(_ type: CompiledValueType?) -> Bool {
@@ -151,11 +160,11 @@ extension IRProgram {
                       supportsConfiguredExpression(rhs, allowsArithmetic: true, needsWide: &needsWide,
                           extendedArithmetic: &extendedArithmetic) else { return false }
             case .unchanged(let target):
-                guard isConfiguredScalar(variableTypes[target])
+                guard isConfiguredStorage(variableTypes[target])
                       || (target == layout.programCounterID() && variableTypes[target] == .controlLocation)
                 else { return false }
             case .define(let binder, let value, let body):
-                guard isConfiguredScalar(value.resultType), bindingTypes[binder] == value.resultType,
+                guard isConfiguredStorage(value.resultType), bindingTypes[binder] == value.resultType,
                       supportsConfiguredExpression(value, allowsArithmetic: true, needsWide: &needsWide,
                           extendedArithmetic: &extendedArithmetic) else { return false }
                 pending.append(body)
@@ -199,8 +208,16 @@ extension IRProgram {
                 }
                 continue
             }
-            guard isConfiguredScalar(type) else { return false }
+            guard isConfiguredStorage(type) else { return false }
             switch node.operation {
+            case .setLiteral:
+                guard case .set(let member) = type, children.allSatisfy({ $0.resultType == member }) else { return false }
+            case .tupleLiteral:
+                guard case .array(let member) = type, children.allSatisfy({ $0.resultType == member }) else { return false }
+            case .union, .intersection, .setDifference:
+                guard case .set = type, children.map(\.resultType) == [type, type] else { return false }
+            case .tupleAppend:
+                guard case .array(let member) = type, children.map(\.resultType) == [type, member] else { return false }
             case .value:
                 guard hasConfiguredLiteral(node, type: type) else { return false }
                 if Self.isWideLiteral(node) { needsWide = true }
