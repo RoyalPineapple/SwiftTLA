@@ -14,7 +14,7 @@ import UpstreamParity
 struct PublicActionExpectationTests {
     @Test("a returned builder keeps the registered identity of its selected interaction")
     func returnedBuilderOwnsTheSelectedReference() throws {
-        final class CapturedCheck: PublicActionDeclaration {
+        final class CapturedCheck: PublicActionDeclaration, SpecComponent {
             #if canImport(os)
             let storage: OSAllocatedUnfairLock<PropertyReference>
             #else
