@@ -15,7 +15,7 @@ struct StateLevelDependencies {
             Dictionary(uniqueKeysWithValues: function.parameters.enumerated().map { ($1.binder, $0) })
         }
         // A helper can read state through a recursive call or ignore a state-valued argument. Propagate only demanded reads.
-        // [Counterexample](../../../Documentation/CompilerSafeguards.md#this-helper-looks-constant)
+        // [Compiler invariants](../README.md#state-dependencies)
         var demands = Array(repeating: Demand(), count: functions.count)
         var changed = true
         while changed {

@@ -19,7 +19,7 @@ public func _nativeValidateProcessEntry<Snapshot: Equatable, Source: _NativeProc
     location: Source.Location, source _: Source.Type
 ) throws {
     // A machine can leave this location and return to an equal snapshot. The old preparation must still be refused.
-    // [Counterexample](../../../Documentation/CompilerSafeguards.md#the-transition-is-typed-the-freshness-check-is-redundant)
+    // [Compiler invariants](../../SwiftTLACompiler/README.md#transition-freshness)
     guard freshness === liveFreshness, _nativeEqual(entry, live), _nativeEqual(location, Source.location) else {
         throw GeneratedMachineError.noMatchingSuccessor
     }
@@ -48,7 +48,7 @@ public func _nativePreparePair<Machine, Result>(
 ) rethrows -> _NativePreparedPair<Machine, Result> {
     var next = machine
     // If the second participant refuses, the first must still be unchanged. Keep both updates on the working copy.
-    // [Counterexample](../../../Documentation/CompilerSafeguards.md#we-can-publish-the-first-participant-while-we-prepare-the-second)
+    // [Compiler invariants](../../SwiftTLACompiler/README.md#atomic-publication)
     let result = try prepare(&next)
     return .init(next: next, result: result)
 }

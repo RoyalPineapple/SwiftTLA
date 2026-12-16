@@ -294,7 +294,7 @@ public enum _NativeSendOutcome<Snapshot: Sendable>: Sendable {
     public static func collect(_ visit: ((Snapshot) -> Void) throws -> [NativeMachineEvaluationError]) throws -> Self {
         var result: Self = .none
         // Returning on the first yield would silently commit a success when a later arm fails.
-        // [Counterexample](../../../Documentation/CompilerSafeguards.md#the-next-snapshot-contains-everything-we-need)
+        // [Compiler invariants](../../SwiftTLACompiler/README.md#branch-outcomes)
         let failures = try visit { result.record($0) }
         if let failure = _firstNativeEvaluationFailure(failures) { throw failure }
         return result

@@ -187,7 +187,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         public func exactExplorationUnmetReasons(requiring properties: Set<Machine.Property>,
                                                  checkDeadlock: Bool = false) -> [ExactExplorationUnmetReason] {
             // A VIEW can exhaust its representatives while hiding a violating snapshot. Exhaustion alone cannot certify full coverage.
-            // [Counterexample](../../../Documentation/CompilerSafeguards.md#the-search-finished-so-we-can-say-it-passed)
+            // [Compiler invariants](../../SwiftTLACompiler/README.md#search-coverage)
             var reasons: [ExactExplorationUnmetReason] = []
             if searchIdentity == .view { reasons.append(.projectedSearch) }
             if stateComparison == .fingerprint64 { reasons.append(.fingerprintComparison) }

@@ -14,7 +14,7 @@ struct NativePreparedEffectCommit<Machine: Sendable, Effects: TransitionEffects>
         on session: TransitionEffectSession<Machine, Action, Effects>
     ) -> NativeCommittedEffectDelivery<Effects.Receiver> {
         // The first callback may reenter the session. Publish before releasing the capability to deliver it.
-        // [Counterexample](../../../Documentation/CompilerSafeguards.md#we-can-publish-the-first-participant-while-we-prepare-the-second)
+        // [Compiler invariants](../../SwiftTLACompiler/README.md#atomic-publication)
         session.publishEffectMachine(next)
         return .init(requests: requests)
     }

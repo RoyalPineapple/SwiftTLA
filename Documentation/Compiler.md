@@ -7,7 +7,7 @@ SwiftTLA's compiler reads a `@TLAModel` struct and produces two outputs from one
 
 This page is the map. It names each phase, its input and output types and the folder that holds it.
 
-Before removing a check or merging two representations, read [Before you simplify the compiler](CompilerSafeguards.md). It pairs each safeguard with a small program that explains why it exists.
+See [Compiler invariants](../Sources/SwiftTLACompiler/README.md) for validation responsibilities, failure cases and criteria for removing checks.
 
 ## Pipeline
 

@@ -37,7 +37,7 @@ enum AlgorithmLowerer {
             }
         }
         // Two writes of 1 look redundant until a later addition overflows. Both writes belong in its failure history.
-        // [Counterexample](../../../Documentation/CompilerSafeguards.md#the-four-lines-that-explain-most-of-this)
+        // [Compiler invariants](../README.md#ordered-writes)
         var displacedTargets: [String: String] = [:]
         let scheduled = scheduleAtomicStatements(step.model.statements, binding: binding) {
             displacedTargets[$0] = $1
