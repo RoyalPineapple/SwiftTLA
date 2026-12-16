@@ -53,8 +53,11 @@ extension IRProgram {
             guard let type = variableTypes[variable] else { return nil }
             switch initialization {
             case .value(let value):
-                guard hasConfiguredLiteral(value, type: type) else { return nil }
-                if Self.isWideLiteral(value) { needsWide = true }
+                // A configured branch or dependent initializer can require a wide integer
+                // before the first action runs. Check its operands as we do for assignments.
+                guard value.resultType == type,
+                      supportsConfiguredExpression(value, allowsArithmetic: true, needsWide: &needsWide,
+                          extendedArithmetic: &extendedArithmetic) else { return nil }
             case .memberOf(let set):
                 guard isConfiguredLiteralSet(set, element: type) else { return nil }
                 if set.children.contains(where: Self.isWideLiteral) { needsWide = true }

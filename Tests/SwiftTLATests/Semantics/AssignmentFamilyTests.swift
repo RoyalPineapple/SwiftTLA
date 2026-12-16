@@ -160,6 +160,7 @@ struct AssignmentFamilyTests {
         print("Semantic probe · assignment-family-initial-success · TLC=one initialized state")
 
         let bundle = try model.render(configuration: TLAStateProjection(validating: [.init(token: key, value: .int(1))])).tlaBundle
+        try #require(bundle.usesConfiguredInt64)
         try expectNoInitializedStates(bundle, id: "assignment-family-configured-no-start")
 
         let site = initializer - 1
