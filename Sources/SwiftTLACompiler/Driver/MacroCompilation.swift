@@ -290,16 +290,36 @@ package final class MacroCompilation: Sendable {
         return false
     }
 
-    // Authored wrappers compare with Swift equality. The emitter handles colliding enum encodings in generated
-    // State and Action members, including aliases outside a registered finite domain.
-    package var authoredStateIdentityFields: [String] { [] }
-    package var authoredConfigurationIdentityFields: [String] { [] }
+    // The State and Configuration macros apply formal equality only where Swift enum tags can alias.
+    package var authoredStateIdentityFields: [String] {
+        api.variables.compactMap { field in
+            guard let type = program.variableTypes[field.id], program.enums.hasAliasedCases(type) else { return nil }
+            return field.argumentLabel
+        }
+    }
+
+    package var authoredConfigurationIdentityFields: [String] {
+        program.layout.parameters.compactMap { parameter in
+            guard let type = program.bindingTypes[parameter.binder], program.enums.hasAliasedCases(type) else { return nil }
+            return parameter.reference.name
+        }
+    }
 
     package var terminalActionName: String? {
         api.actions.first { program.layout.actions[$0.compiledAction.ordinal].isTermination }?.swiftIdentifier
     }
 
-    package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] { [] }
+    package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
+        api.actions.compactMap { action in
+            let bindings = zip(program[action.compiledAction].bindings, action.bindings).filter { $0.1.isPublic }
+            let positions: [Int] = bindings.enumerated().compactMap { position, binding in
+                guard let type = program.bindingTypes[binding.0.binder], program.enums.hasAliasedCases(type) else { return nil }
+                return position
+            }
+            guard !positions.isEmpty else { return nil }
+            return (action.swiftIdentifier.filter { $0 != "`" }, positions)
+        }
+    }
 
     package var authoredDeliveryPayloadActions: [String] {
         api.actions.compactMap { action in

@@ -4,6 +4,12 @@ package struct CompiledEnums: Sendable {
     package let cases: [String: [(name: String, value: CompiledValue)]]
     package let domains: [String: Set<CompiledValue>]
 
+    /// A finite enum can register a canonical subset and still expose Swift cases with the same formal encoding.
+    func hasAliasedCases(_ type: CompiledValueType) -> Bool {
+        guard case .named(let name) = type, let members = cases[name], let values = domains[name] else { return false }
+        return members.count != values.count
+    }
+
     /// The TLA value of a projected read is determined by the declared integer cases.
     func integerProjectionInput(_ rhs: IRExpr) -> IRExpr? {
         guard rhs.operation == .convert, rhs.resultType == .int, rhs.children.count == 1 else { return nil }

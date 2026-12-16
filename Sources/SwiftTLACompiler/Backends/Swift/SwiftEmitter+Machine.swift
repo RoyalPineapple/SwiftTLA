@@ -152,13 +152,13 @@ extension SwiftEmitter {
         public var state: State { _execution.state }
         public var snapshot: Snapshot { _execution }
         """)
-        try addStructuralIdentity(to: &stateDeclarations, fields: api.variables.map {
-            (name: $0.swiftIdentifier, type: program.variableTypes[$0.id]!)
-        })
         if let state = model.authoredHeader?.state {
             if state != "State" { declarations += try nativeDeclarations("public typealias State = \(state)") }
             declarations += stateDeclarations.dropFirst()
         } else {
+            try addStructuralIdentity(to: &stateDeclarations, fields: api.variables.map {
+                (name: $0.swiftIdentifier, type: program.variableTypes[$0.id]!)
+            })
             declarations += stateDeclarations
         }
         return declarations
@@ -330,8 +330,8 @@ extension SwiftEmitter {
         fields: [(name: String, type: CompiledValueType)],
         cases: [(name: String, types: [CompiledValueType])], includingPublicState: Bool
     ) throws -> [DeclSyntax] {
-        guard fields.contains(where: { needsIdentityHelper($0.type) })
-                || cases.contains(where: { $0.types.contains(where: needsIdentityHelper) })
+        guard fields.contains(where: { program.enums.hasAliasedCases($0.type) })
+                || cases.contains(where: { $0.types.contains(where: program.enums.hasAliasedCases) })
                 || (includingPublicState && !snapshotPublicFields().isEmpty) else { return [] }
         let bodies = try structuralIdentityBodies(fields: fields, cases: cases,
             includingPublicState: includingPublicState)
@@ -341,13 +341,6 @@ extension SwiftEmitter {
     private func structuralEquivalence(_ type: CompiledValueType) throws -> String {
         let bodies = try structuralIdentityBodies(fields: [], cases: [], includingPublicState: false, value: type)
         return "{ (lhs: \(try swiftType(type)), rhs: \(try swiftType(type))) -> \(nativeBoolType) in\n\(bodies.equality)\n}"
-    }
-
-    private func needsIdentityHelper(_ type: CompiledValueType) -> Bool {
-        // A finite enum may register a canonical subset while exposing Swift cases with the same formal encoding.
-        guard case .named(let name) = type,
-              let members = program.enums.cases[name], let values = program.enums.domains[name] else { return false }
-        return members.count != values.count
     }
 
     private func structuralIdentityBodies(
@@ -366,10 +359,10 @@ extension SwiftEmitter {
             return result
         }
         func equal(_ type: CompiledValueType, _ lhs: String, _ rhs: String) -> String {
-            needsIdentityHelper(type) ? "_identityEqual\(index(type))(\(lhs), \(rhs))" : "(\(lhs) == \(rhs))"
+            program.enums.hasAliasedCases(type) ? "_identityEqual\(index(type))(\(lhs), \(rhs))" : "(\(lhs) == \(rhs))"
         }
         func hash(_ type: CompiledValueType, _ value: String, into hasher: String) -> String {
-            needsIdentityHelper(type)
+            program.enums.hasAliasedCases(type)
                 ? "_identityHash\(index(type))(\(value), into: &\(hasher))" : "\(hasher).combine(\(value))"
         }
         func member(_ name: String) -> String {
@@ -724,7 +717,7 @@ extension SwiftEmitter {
         let merges = try program.layout.variables.map { slot in
             let name = variable(slot.id)
             let type = program.variableTypes[slot.id]!
-            if needsIdentityHelper(type) {
+            if program.enums.hasAliasedCases(type) {
                 return """
                 guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result.\(name), other.\(name), equivalent: { lhs, rhs in
                     let _mergeEqual_\(name) = \(try structuralEquivalence(type))

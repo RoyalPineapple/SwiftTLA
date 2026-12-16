@@ -1,6 +1,8 @@
 import SwiftParser
 import SwiftSyntax
+import SwiftTLA
 import SwiftTLACompilerSupport
+import SwiftTLAMacros
 import Testing
 @testable import SwiftTLADeclarationExpansion
 @testable import SwiftTLACompiler
@@ -86,6 +88,17 @@ struct GeneratedFormalIdentitySourceTests {
         ])
     }
 
+    @Test("generated state compares enum aliases by formal identity")
+    func publicStateCoalescesFormalEnumAliases() {
+        let on = FormalAliasStateModel.State(status: .on)
+        let alias = FormalAliasStateModel.State(status: .alias)
+        let off = FormalAliasStateModel.State(status: .off)
+        #expect(on.status != alias.status)
+        #expect(on == alias)
+        #expect(on != off)
+        #expect(Set([on, alias, off]).count == 2)
+    }
+
     @Test("action payloads holding source types compare formally")
     func actionIdentity() throws {
         let declaration = try #require(Parser.parse(source: "enum Action { case pick(Int, Slot)\ncase stop }")
@@ -97,4 +110,18 @@ struct GeneratedFormalIdentitySourceTests {
         #expect(source.contains("hasher.combine(_value0)\nSwiftTLA._combineFormalHash(_value1, into: &hasher)"))
         #expect(!source.contains("tlaValue"))
     }
+}
+
+@TLAModel
+public struct FormalAliasStateModel {
+    public enum Status: String, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
+        case on = "e\u{301}", off, alias = "é"
+
+        public static var defaultValue: Self { .on }
+        public static let finiteValues: [Self] = [.on, .off]
+    }
+
+    public var status: Status = .on
+
+    @Action("turnOff") mutating func turnOff() { status = .off }
 }
