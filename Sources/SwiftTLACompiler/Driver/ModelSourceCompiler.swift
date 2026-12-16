@@ -415,6 +415,7 @@ package enum ModelSourceCompiler {
             } + facts.configurationFields.map { .init(field: $0, role: .configuration) }
             surface.swiftOperationAssumptions = facts.swiftOperationAssumptions
             surface.fieldIdentitySourceActions = facts.fieldIdentitySourceActions
+            surface.processTransitionSource = facts.processTransitionSource
             let names = declaration.memberBlock.members.flatMap { member -> [String] in
                 if let name = member.decl.asProtocol(NamedDeclSyntax.self)?.name { return [name.sourceIdentifierName] }
                 return member.decl.as(VariableDeclSyntax.self)?.bindings.compactMap {

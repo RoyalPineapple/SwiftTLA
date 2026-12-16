@@ -36,6 +36,7 @@ extension ModelParser {
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields, swiftOperationAssumptions: parser.swiftOperationAssumptions,
             fieldIdentitySourceActions: parser.fieldIdentitySourceActions,
+            processTransitionSource: ProcessTransitionSource(model: model),
             preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)

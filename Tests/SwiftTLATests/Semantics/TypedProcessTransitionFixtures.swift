@@ -1,0 +1,23 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+public struct TypedCustomerTurn {
+    public var ticket: Int = oneOf(Set<Int>([7, 9_223_372_036_854_775_807]))
+    public var trail: Int = 0
+    public var receipt: Int = 0
+
+    @Process("Customer") public mutating func run() async {
+        await collect()
+        await finish()
+    }
+
+    mutating func collect() {
+        trail = 19
+        receipt = ticket + 1
+    }
+
+    mutating func finish() {
+        trail = receipt
+    }
+}

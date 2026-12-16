@@ -75,6 +75,7 @@ extension SwiftEmitter {
         } else {
             snapshotState = "public let state: State"
         }
+        let processFreshness = model.processTransitionPlans.isEmpty ? "" : "\nprivate var _processFreshness = SwiftTLA._NativeProcessFreshness()"
         var machineDeclarations = try nativeDeclarations("""
         public struct CheckingRegisters: Sendable {
             \(registerFields)
@@ -100,7 +101,7 @@ extension SwiftEmitter {
             \(snapshotState)
             \(fields)
         }
-        private var _execution: Snapshot
+        private var _execution: Snapshot\(processFreshness)
         """)
         guard let snapshotIndex = machineDeclarations.firstIndex(where: {
             $0.as(StructDeclSyntax.self)?.name.text == "Snapshot"
@@ -218,6 +219,7 @@ extension SwiftEmitter {
             """)
         }
         // The step body of each action with one outcome at most: the checker, `send` and the run all take it.
+        declarations += try processTransitionDeclarations()
         var bodies: [ActionID: StepBody] = [:]
         for action in program.behavior.actions where emittedActionIDs.contains(action.id) {
             let implementation = try actionImplementation(action, configurationParameters: appendedParameters)
@@ -246,12 +248,22 @@ extension SwiftEmitter {
         }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments, bodies: bodies)
         if !api.actions.isEmpty {
-            let entry = DeclSyntax(stringLiteral: """
-            public mutating func send(_ action: Action) throws {
-                \(routesCommits ? "if try _commitSelected(action) { return }" : "")
-                try _applySelected(action)
+            let entry: DeclSyntax
+            if model.processTransitionPlans.isEmpty {
+                entry = DeclSyntax(stringLiteral: """
+                public mutating func send(_ action: Action) throws {
+                    \(routesCommits ? "if try _commitSelected(action) { return }" : "")
+                    try _applySelected(action)
+                }
+                """)
+            } else {
+                entry = DeclSyntax(stringLiteral: """
+                public mutating func send(_ action: Action) throws {
+                    if try !_commitSelected(action) { try _applySelected(action) }
+                    _processFreshness = SwiftTLA._NativeProcessFreshness()
+                }
+                """)
             }
-            """)
             declarations.append(entry)
             declarations += try runToCompletionDeclarations(bodies: bodies)
         }
@@ -707,14 +719,19 @@ extension SwiftEmitter {
         return declarations
     }
 
-    func executionState(values: (VariableID) throws -> String) rethrows -> String {
-        let publicFields = try model.api.variables.map {
+    func executionPublicState(values: (VariableID) throws -> String) rethrows -> String {
+        let fields = try model.api.variables.map {
             "\($0.argumentLabel): \(authoredStateValue($0.id, from: try values($0.id)))"
         }.joined(separator: ", ")
+        return "State(\(fields))"
+    }
+
+    func executionState(values: (VariableID) throws -> String) rethrows -> String {
+        let publicState = try executionPublicState(values: values)
         let privateFields = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map {
             ", \(variable($0.id)): \(try values($0.id))"
         }.joined()
-        return "Snapshot(state: State(\(publicFields))\(privateFields))"
+        return "Snapshot(state: \(publicState)\(privateFields))"
     }
 
     func updateDeclarations() throws -> [DeclSyntax] {
@@ -1314,6 +1331,9 @@ extension SwiftEmitter {
         if let plan = model.fieldIdentityPlans[action.id] {
             return try fieldIdentityStep(action, plan: plan, name: name.filter { $0 != "`" })
         }
+        if let edge = model.processTransitionPlans[action.id] {
+            return try processActionImplementation(action, edge: edge, name: name.filter { $0 != "`" })
+        }
         let signature = try updateSignature(action, configurationParameters: configurationParameters)
         let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
         if let steps = inlineSteps(of: action) {
@@ -1398,6 +1418,14 @@ extension SwiftEmitter {
                 arguments.append("\(name): \(name)")
             }
             let step = try bodies[action.id].map { body in
+                if model.processTransitionPlans[action.id] != nil {
+                    return """
+                    var enabled = false
+                    let failures = try _visitSuccessors\(action.id.ordinal)(from: state, checking: &context) { _ in enabled = true }
+                    if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
+                    if enabled { return true }
+                    """
+                }
                 if body.usesTypedState {
                     let argument = fieldIdentityArgument(action.id)
                     let captured = argument.map { ", \($0.capturedArgument)" } ?? ""
@@ -1475,6 +1503,7 @@ extension SwiftEmitter {
         """
         // The step body runs on copies of the variables it writes; the successor is built from them.
         let body = try stepBody.map { stepBody in
+            if let edge = model.processTransitionPlans[action.id] { return processVisitorBody(action.id, edge: edge) }
             if stepBody.usesTypedState {
                 let forwarded = fieldArgument.map { ", \($0.forwardedArgument)" } ?? ""
                 let checking = stepBody.usesContext ? ", checking: &context" : ""
@@ -1638,7 +1667,9 @@ extension SwiftEmitter {
                 \(visitorSetup.joined(separator: "\n"))
                 return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart), checking: &context, visit)
             """)
-            if let body = bodies[action.id], body.usesTypedState {
+            if model.processTransitionPlans[action.id] != nil {
+                commitCases.append("case \(label):\n\(processCommitBody(action.id))")
+            } else if let body = bodies[action.id], body.usesTypedState {
                 let captured = fieldArgument.map { ", \($0.capturedArgument)" } ?? ""
                 let checking = body.usesContext ? ", checking: &_typedContext" : ""
                 let usesOriginalBuffer = model.fieldIdentityPlans[action.id]?.deferredCollectionWrites.isEmpty == false
@@ -2324,7 +2355,7 @@ enum CompactStep {
 
 extension SwiftEmitter {
     /// Reads `body` as one straight line of steps, or gives the first reason it has to be a tree of outcomes.
-    func stepShape(for action: CompiledAction, body: IRAction) -> StepShape {
+    func stepShape(for action: CompiledAction, body: IRAction, retainsOrderedProcessFailures: Bool = false) -> StepShape {
         enum Segment {
             case visit(IRAction, [BinderID])
             case otherwise(Set<VariableID>)
@@ -2380,7 +2411,9 @@ extension SwiftEmitter {
                     if predicate.authoredArmOffset != nil { canStartChoice = false }
                 case .define(let id, let rhs, let child):
                     guard declared.insert(id).inserted else { return .tree(.bindingDefinedTwice) }
-                    guard nativeActionFailureRecordingSource(value: rhs, site: id, action: action.id,
+                    let recordsInStep = retainsOrderedProcessFailures && !projected && regions.isEmpty
+                        && program.requiresOrderedIntOutput(action.id)
+                    guard recordsInStep || nativeActionFailureRecordingSource(value: rhs, site: id, action: action.id,
                             lexical: scope.map(binder), regions: regions, program: program,
                             projectedPreceding: projected ? [] : nil) == nil else {
                         return .tree(.recordsAssignmentFailure)

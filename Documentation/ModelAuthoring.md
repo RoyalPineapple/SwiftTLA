@@ -239,6 +239,35 @@ against the existing model before accepting a migration.
 
 ## 3. Behavior and atomic action semantics
 
+#### Sending process actions
+
+The [customer model](../Tests/SwiftTLATests/Semantics/TypedProcessTransitionFixtures.swift)
+issues a receipt, then records it. The two calls establish when each action
+can run.
+
+```swift
+@Process("Customer") public mutating func run() async {
+    await collect()
+    await finish()
+}
+```
+
+In the application, send one action at a time.
+
+```swift
+var customer = try TypedCustomerTurn.Machine.makeMachine(.init(ticket: 7))
+try customer.send(.collect)
+// receipt == 8, trail == 19
+try customer.send(.finish)
+// receipt == 8, trail == 8
+```
+
+Sending `.finish` before `.collect` throws. Starting with `Int.max` exercises
+a different failure. The first turn assigns 19 to `trail` before adding 1
+to the ticket. The addition overflows, so the machine commits neither the
+write nor the move to `finish`. The [client and formal checks](../Tests/SwiftTLATests/Semantics/TypedProcessTransitionTests.swift)
+exercise both starting values.
+
 ### Independent atomic steps
 
 Write state as stored properties and steps as synchronous mutating methods.

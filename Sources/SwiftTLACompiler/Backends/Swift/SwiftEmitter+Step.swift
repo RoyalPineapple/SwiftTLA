@@ -59,7 +59,9 @@ extension SwiftEmitter {
     /// a condition. An element replaced before statements that read the new array is written early, in the
     /// variable's own buffer, which `evaluate` then takes `inout`; a deferred write puts the old element back
     /// unless the step completes and assigns the new array. The body returns whether the step was enabled.
-    mutating func stepBody(_ action: CompiledAction, steps: [CompactStep], name actionName: String) throws -> StepBody {
+    mutating func stepBody(
+        _ action: CompiledAction, steps: [CompactStep], name actionName: String, recordsOrderedProcessFailures: Bool = false
+    ) throws -> StepBody {
         let previousContext = checkingContextName
         checkingContextName = "context"
         defer { checkingContextName = previousContext }
@@ -206,10 +208,26 @@ extension SwiftEmitter {
             }
             if evaluations[index] != nil { continue }
             switch step {
-            case .binding(let id, let value, _):
+            case .binding(let id, let value, let scope):
                 let name = binder(id)
+                let rhs = try source(of: value)
                 bindings.append((name, lines.count))
-                lines.append("let \(name) = \(try source(of: value))")
+                if recordsOrderedProcessFailures, let recording = nativeActionFailureRecordingSource(value: value, site: id,
+                    action: action.id, lexical: scope.map(binder), regions: [], program: program) {
+                    read.insert("context")
+                    read.formUnion(scope.map(binder))
+                    lines.append("""
+                    let \(name): \(try swiftType(value.resultType))
+                    do {
+                        \(name) = \(rhs)
+                    } catch let failure as NativeMachineEvaluationError {
+                        \(recording)
+                        throw failure
+                    }
+                    """)
+                } else {
+                    lines.append("let \(name) = \(rhs)")
+                }
             case .write(let id, let value, _):
                 written.insert(id)
                 if plainWrites[id] == index {

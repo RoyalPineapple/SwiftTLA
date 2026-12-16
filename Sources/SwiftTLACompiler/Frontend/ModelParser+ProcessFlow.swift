@@ -56,6 +56,16 @@ enum ProcessFlow {
         return collector.immediateBooleanSteps
     }
 
+    static func directUnitInvocations(in statements: CodeBlockItemListSyntax) -> [(name: String, syntax: FunctionCallExprSyntax)]? {
+        guard let block = try? parse(statements), !block.isEmpty else { return nil }
+        var result: [(String, FunctionCallExprSyntax)] = []
+        for statement in block {
+            guard case .call(let invocation, nil) = statement, invocation.call.arguments.isEmpty else { return nil }
+            result.append((invocation.name, invocation.call))
+        }
+        return result
+    }
+
     static func lower(
         _ statements: CodeBlockItemListSyntax,
         processParameter: String?,

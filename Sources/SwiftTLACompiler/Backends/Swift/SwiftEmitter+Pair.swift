@@ -163,12 +163,14 @@ extension SwiftEmitter {
                 isolation: isolated any _Concurrency.Actor = #isolation
             ) -> SwiftTLA.TransitionEffectSession<Machine, Action, \(requests)> {
                 .connect(machine: self, performing: { machine, action in
-                    var next = machine
-                    var requested: [SwiftTLA.TransitionEffectObservation] = []
-                    try next._send(action) { try SwiftTLA._nativeAppendContents(&requested, \(checked)._effectObservations(in: $0.snapshot)) }
-                    let requests = try SwiftTLA._nativeMap(requested) { try \(requests).prepare($0, isolation: isolation) }
-                    machine = next
-                    return requests
+                    let prepared = try SwiftTLA._nativePreparePair(machine) { next in
+                        var requested: [SwiftTLA.TransitionEffectObservation] = []
+                        try next._send(action) {
+                            try SwiftTLA._nativeAppendContents(&requested, \(checked)._effectObservations(in: $0.snapshot))
+                        }
+                        return try SwiftTLA._nativeMap(requested) { try \(requests).prepare($0, isolation: isolation) }
+                    }
+                    return prepared.commit(to: &machine)
                 }, receiving: makeReceiver, isolation: isolation)
             }
             """
@@ -233,9 +235,10 @@ extension SwiftEmitter {
 
             /// Takes one step of a model, then delivers every message it caused. Nothing changes when any part fails.
             public mutating func send(_ action: Action) throws {
-                var next = self
-                try next._send(action) { _ in }
-                self = next
+                let prepared = try SwiftTLA._nativePreparePair(self) { next in
+                    try next._send(action) { _ in }
+                }
+                prepared.commit(to: &self)
             }
 
             /// Whether the model can take this step now.

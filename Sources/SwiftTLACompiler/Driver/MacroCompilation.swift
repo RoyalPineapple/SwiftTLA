@@ -25,6 +25,7 @@ package struct GeneratedSurface: Sendable {
     var swiftStorageAssumptions: [SwiftStorageAssumption.Source] = []
     var swiftOperationAssumptions: [SwiftOperationAssumption] = []
     var fieldIdentitySourceActions: [FieldIdentitySourceAction] = []
+    var processTransitionSource: ProcessTransitionSource?
     var swiftAssumptionPrefix = "_swiftTLACheck"
     /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
     package var sharedTypeNames: Set<String> = []
@@ -58,6 +59,7 @@ package final class MacroCompilation: Sendable {
     package let surface: GeneratedSurface
     let swiftAssumptions: ResolvedSwiftAssumptions
     let fieldIdentityPlans: [ActionID: NativeFieldIdentityPlan]
+    let processTransitionPlans: [ActionID: NativeProcessTransitionPlan.Edge]
     package let fieldIdentityProjections: [FieldIdentityProjection]
     let api: GeneratedMachineAPI
     /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
@@ -104,6 +106,7 @@ package final class MacroCompilation: Sendable {
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
         (fieldIdentityPlans, fieldIdentityProjections) = try NativeFieldIdentityPlan.resolve(program: program, surface: surface, api: api)
+        processTransitionPlans = try NativeProcessTransitionPlan.resolve(program: program, surface: surface, api: api)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
         try Self.rejectFormalCollisions(program: program, surface: surface)
@@ -425,6 +428,7 @@ package enum SwiftBackend {
             for member in members { member }
         }
         try FieldIdentityProjection.validateMachine(machine, for: compilation)
+        try ProcessTransitionValidation.validateMachine(machine, for: compilation)
         if compilation.hasPublicActionDeclarations {
             declarations.append("typealias Expect = Machine.Expect")
         }
