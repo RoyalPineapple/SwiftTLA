@@ -23,9 +23,9 @@ extension ParserSession {
     func fairnessProfile(
         _ property: StructModelSyntax.CheckingProperty, model: StructModelSyntax
     ) throws(SourceParseDiagnostic) -> FairnessProfileDecl? {
+        let primitives = ModelPrimitiveBindings(model: model.model)
         guard let call = Self.singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self),
-              let operation = call.calledExpression.as(MemberAccessExprSyntax.self), operation.base == nil,
-              operation.declName.baseName.text == "excluding" else { return nil }
+              try primitives.fairnessOperation(in: call)?.baseName.text == "excluding" else { return nil }
         guard property.parameters.isEmpty, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
               let list = argument.expression.as(ArrayExprSyntax.self), !list.elements.isEmpty else {
@@ -48,13 +48,13 @@ extension ParserSession {
     func fairnessConditions(
         _ property: StructModelSyntax.CheckingProperty, model: StructModelSyntax
     ) throws(SourceParseDiagnostic) -> [FairnessCondition] {
+        let primitives = ModelPrimitiveBindings(model: model.model)
         guard let call = Self.singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self),
-              let operation = call.calledExpression.as(MemberAccessExprSyntax.self), operation.base == nil,
-              ["weak", "strong"].contains(operation.declName.baseName.text),
+              let operation = try primitives.fairnessOperation(in: call), ["weak", "strong"].contains(operation.baseName.text),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, let target = call.arguments.first else {
             throw SourceParseDiagnostic(message: "Write one .weak or .strong fairness rule.", source: property.body)
         }
-        let strong = operation.declName.baseName.text == "strong"
+        let strong = operation.baseName.text == "strong"
         if target.label?.text == "anyOf", call.arguments.count == 1 {
             return [try fairnessGroup(target.expression, strong: strong, parameter: property.parameters.first, model: model)]
         }

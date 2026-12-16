@@ -81,7 +81,7 @@ extension ParserSession {
                 throw SourceParseDiagnostic(message: "Give the state property its initial value: `= value` or `= oneOf(values)`, "
                     + "where it is declared or in `init`.", source: field.identifier)
             }
-            let domain = StructModelSyntax.initialDomain(initial)
+            let domain = model.initialDomains[field.name]
             if let domain, let variant = variantOfAllValues(domain) {
                 throw SourceParseDiagnostic(message: Self.variantDomainRule(variant), source: domain)
             }
@@ -140,7 +140,7 @@ extension ParserSession {
                     && !procedureTurnNames.contains(method.name.sourceIdentifierName)
             }
         }
-        let helpers = StructActionHelpers(scope: sourceScope, methods: methods, members: model.model.memberBlock.members)
+        let helpers = StructActionHelpers(scope: sourceScope, methods: methods, primitives: .init(model: model.model))
         let captures: StructHelperCaptures
         do {
             let definitions = try helperDefinitions(namedHelpers, modelScope: sourceScope)
@@ -254,7 +254,8 @@ extension ParserSession {
             components.symmetrySets.append(SymmetrySetDecl(name, domain: domain).resolved())
             declarationLocations.symmetries.append(offset)
         case .fairness:
-            if model.process?.parameter != nil, Self.isProcessFairness(property) { return }
+            if model.process?.parameter != nil,
+               try Self.processFairnessOperation(property, primitives: .init(model: model.model)) != nil { return }
             if let profile = try fairnessProfile(property, model: model) {
                 components.fairnessProfiles.append(profile)
                 declarationLocations.properties["fairnessProfiles.\(name)", default: []].append(offset)

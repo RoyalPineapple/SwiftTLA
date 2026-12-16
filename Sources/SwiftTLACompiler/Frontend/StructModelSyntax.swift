@@ -26,6 +26,7 @@ package struct StructModelSyntax {
         /// `on: \Self.value`: fair only to steps that change the value.
         let fairnessProjection: ExprSyntax?
         var isProcessTurn = false
+        var turnResult = ProcessTurnResult.unit
         var body: CodeBlockItemListSyntax { function.body?.statements ?? [] }
     }
 
@@ -77,6 +78,8 @@ package struct StructModelSyntax {
     let properties: [CheckingProperty]
     /// The start of each state property that `init` sets, by name.
     let initialValues: [String: ExprSyntax]
+    /// State declarations whose initializers call the model choice primitive.
+    let initialDomains: [String: ExprSyntax]
 
     package var typeName: String { model.name.text }
 
@@ -116,6 +119,7 @@ package struct StructModelSyntax {
         guard let model = declaration.as(StructDeclSyntax.self), recognizes(model) else { return nil }
         try validateInitialPlacement(in: model)
         let members = model.memberBlock.members
+        let primitives = ModelPrimitiveBindings(model: model)
         let process = try processMethod(in: model)
         let procedures = try procedureMethods(in: model, process: process)
         let effects = try effectDeclaration(in: model)
@@ -140,30 +144,30 @@ package struct StructModelSyntax {
                 }
             }
             if let function = member.decl.as(FunctionDeclSyntax.self) {
-                if let property = try checkingDeclaration(member.decl, attributes: function.attributes) {
+                if let property = try checkingDeclaration(member.decl, attributes: function.attributes, primitives: primitives) {
                     properties.append(property)
                 } else if let attribute = actionAttribute(function) {
                     guard process?.names.contains(function.name.sourceIdentifierName) != true else {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
                             source: attribute)
                     }
-                    actions.append(try actionMethod(function, attribute: attribute))
+                    actions.append(try actionMethod(function, attribute: attribute, primitives: primitives))
                 } else if let process, process.names.contains(function.name.sourceIdentifierName) {
-                    actions.append(try process.turn(function))
+                    actions.append(try process.turn(function, primitives: primitives))
                 }
                 continue
             }
             guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
             if Self.attribute(named: "TLAInstance", in: variable.attributes) != nil { continue }
             if let refinement = attribute(named: "Refinement", in: variable.attributes) {
-                guard try checkingDeclaration(member.decl, attributes: variable.attributes) == nil,
+                guard try checkingDeclaration(member.decl, attributes: variable.attributes, primitives: primitives) == nil,
                       variable.attributes.compactMap({ $0.as(AttributeSyntax.self) })
                         .filter({ SourceDeclarationTypes.attributeName($0) == "Refinement" }).count == 1 else {
                     throw SourceParseDiagnostic(message: "Give a refinement property only one checking role.", source: refinement)
                 }
                 continue
             }
-            if let property = try checkingDeclaration(member.decl, attributes: variable.attributes) {
+            if let property = try checkingDeclaration(member.decl, attributes: variable.attributes, primitives: primitives) {
                 properties.append(property)
                 continue
             }
@@ -215,10 +219,17 @@ package struct StructModelSyntax {
                 source: initializers[1])
         }
         let initialValues = try initializers.first.map { try Self.initialValues($0, configuration: configuration) } ?? [:]
+        var initialDomains: [String: ExprSyntax] = [:]
+        for field in state {
+            guard let binding = field.decl.as(VariableDeclSyntax.self)?.bindings.first,
+                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+                  let initial = binding.initializer?.value ?? initialValues[name] else { continue }
+            initialDomains[name] = try primitives.oneOfArgument(in: initial)
+        }
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
             derived: derived, process: process, procedures: procedures, effectDeclaration: effects?.name,
             actions: actions, properties: properties,
-            initialValues: initialValues)
+            initialValues: initialValues, initialDomains: initialDomains)
     }
 
     private static func effectDeclaration(in model: StructDeclSyntax) throws -> (name: String, syntax: LabeledExprSyntax)? {
@@ -271,11 +282,17 @@ package struct StructModelSyntax {
     }
 
     /// The kind a fairness argument names: `.weak`, `.strong`, `.weakForEach` or `.strongForEach`.
-    private static func fairnessKind(_ expression: ExprSyntax) throws -> String {
-        guard let kind = expression.as(MemberAccessExprSyntax.self), kind.base == nil,
+    private static func fairnessKind(_ expression: ExprSyntax, primitives: ModelPrimitiveBindings) throws(SourceParseDiagnostic) -> String {
+        guard let kind = expression.as(MemberAccessExprSyntax.self), kind.declName.argumentNames == nil,
               ["weak", "strong", "weakForEach", "strongForEach"].contains(kind.declName.baseName.text) else {
             throw SourceParseDiagnostic(message: "Fairness is `.weak`, `.strong`, `.weakForEach` or `.strongForEach`.",
                 source: expression)
+        }
+        if let base = kind.base {
+            guard let reference = ModelPrimitive.actionFairness.call(in: base) else {
+                throw SourceParseDiagnostic(message: "Qualify an action's fairness with `SwiftTLA.ActionFairness`.", source: base)
+            }
+            try primitives.validate(reference, at: base)
         }
         return kind.declName.baseName.text
     }
@@ -309,18 +326,10 @@ package struct StructModelSyntax {
         return member.declName.baseName.text
     }
 
-    /// The domain supplied by a declaration-site or initializer-body `oneOf`.
-    static func initialDomain(_ initial: ExprSyntax) -> ExprSyntax? {
-        guard let call = initial.as(FunctionCallExprSyntax.self),
-              call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "oneOf",
-              call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-              call.trailingClosure == nil else { return nil }
-        return argument.expression
-    }
-
-    private static func generatedStateField(_ member: MemberBlockItemSyntax) -> DeclSyntax {
+    private func generatedStateField(_ member: MemberBlockItemSyntax) -> DeclSyntax {
         guard let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
-              let initial = binding.initializer?.value, initialDomain(initial) != nil else { return member.decl }
+              let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+              binding.initializer != nil, initialDomains[name] != nil else { return member.decl }
         // Generated State stores the chosen value. Its Swift initializer must not execute the DSL choice.
         return DeclSyntax(variable.with(\.bindings, PatternBindingListSyntax([binding.with(\.initializer, nil)])))
     }
@@ -331,7 +340,7 @@ package struct StructModelSyntax {
         func members(_ declarations: [DeclSyntax]) -> String {
             declarations.map { "    " + $0.trimmedDescription }.joined(separator: "\n")
         }
-        let publicState = stateFields.filter { Self.controlAttribute(in: $0.decl) == nil }.map(Self.generatedStateField)
+        let publicState = stateFields.filter { Self.controlAttribute(in: $0.decl) == nil }.map(generatedStateField)
         var source = actions.isEmpty ? "" : "\(access)struct \(Self.stateTypeName) {\n\(members(publicState))\n}\n"
         if !configurationFields.isEmpty {
             source += "\(access)struct \(Self.configurationTypeName) {\n\(members(configurationFields.map(\.decl)))\n}\n"
@@ -404,7 +413,9 @@ package struct StructModelSyntax {
         attribute(named: "Action", in: function.attributes)
     }
 
-    private static func actionMethod(_ function: FunctionDeclSyntax, attribute: AttributeSyntax) throws -> ActionMethod {
+    private static func actionMethod(
+        _ function: FunctionDeclSyntax, attribute: AttributeSyntax, primitives: ModelPrimitiveBindings
+    ) throws -> ActionMethod {
         guard function.modifiers.contains(where: { $0.name.text == "mutating" }),
               !function.modifiers.contains(where: { $0.name.text == "static" }),
               function.signature.returnClause == nil, function.signature.effectSpecifiers == nil,
@@ -424,7 +435,7 @@ package struct StructModelSyntax {
                 + "to steps that change a value, `on: \\Self.value`; write a parameter's domain on the parameter: "
                 + "`@In(0...2) ballot: Int`.", source: extras[0])
         }
-        let fairness = try extras.first.map { try fairnessKind($0.expression) }
+        let fairness = try extras.first.map { try fairnessKind($0.expression, primitives: primitives) }
         let fairnessProjection = extras.dropFirst().first?.expression
         let parameters = try parameters(of: function)
         return ActionMethod(function: function, formalName: formalName, swiftName: function.name.text, parameters: parameters,
@@ -466,7 +477,9 @@ package struct StructModelSyntax {
         }
     }
 
-    private static func checkingDeclaration(_ declaration: DeclSyntax, attributes: AttributeListSyntax) throws -> CheckingProperty? {
+    private static func checkingDeclaration(
+        _ declaration: DeclSyntax, attributes: AttributeListSyntax, primitives: ModelPrimitiveBindings
+    ) throws -> CheckingProperty? {
         let initialMarkers = attributes.compactMap { $0.as(AttributeSyntax.self) }
             .filter { SourceDeclarationTypes.attributeName($0) == "Initial" }
         if initialMarkers.count > 1 {
@@ -494,6 +507,10 @@ package struct StructModelSyntax {
             let resultType: TypeSyntax
             let body: CodeBlockItemListSyntax
             let parameters: [Parameter]
+            func matchesResult(_ type: TypeSyntax) throws(SourceParseDiagnostic) -> Bool {
+                if role == .fairness { return try primitives.isFairnessRuleType(type) }
+                return type.trimmedDescription == role.result
+            }
             if let function = declaration.as(FunctionDeclSyntax.self) {
                 let actionConstraint = role == .actionConstraint
                 let arity = actionConstraint ? 2 : 1
@@ -501,7 +518,7 @@ package struct StructModelSyntax {
                       !function.modifiers.contains(where: { ["static", "mutating"].contains($0.name.text) }),
                       function.genericParameterClause == nil, function.signature.effectSpecifiers == nil,
                       function.signature.parameterClause.parameters.count == arity,
-                      let type = function.signature.returnClause?.type, type.trimmedDescription == role.result,
+                      let type = function.signature.returnClause?.type, try matchesResult(type),
                       let statements = function.body?.statements else {
                     if role == .postcondition {
                         throw SourceParseDiagnostic(message: "Use @Postcondition on a nonmutating method that takes the validation "
@@ -529,7 +546,7 @@ package struct StructModelSyntax {
                       variable.bindingSpecifier.text == "var", variable.bindings.count == 1, let binding = variable.bindings.first,
                       let token = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier,
                       let type = binding.typeAnnotation?.type,
-                      role == .symmetry || role == .stateView || type.trimmedDescription == role.result,
+                      try (role == .symmetry || role == .stateView || matchesResult(type)),
                       let statements = binding.accessorBlock?.getterBody else {
                     throw SourceParseDiagnostic(message: "@\(kind) requires an instance `var name: \(role.result) { ... }` with only a getter.",
                         source: declaration)
