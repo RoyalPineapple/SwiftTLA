@@ -34,7 +34,7 @@ public struct BuildCheckCache: Sendable {
         let population: String? = if inputs != nil, Scenario.self is any _GeneratedBuildCheckScenario.Type,
                                      request.stateComparison == .exact, request.hasStableCacheInputs {
             // Two increments overflow from Int.max − 1 and succeed from zero. Bind reuse to the actual starts.
-            // [Counterexample](../../Documentation/CompilerSafeguards.md#the-generated-action-bytes-havent-changed-reuse-the-result)
+            // [Compiler invariants](../SwiftTLACompiler/README.md#cache-identity)
             try? BuildCheckPopulation.digest(starts: scenario.initialMachines())
         } else {
             nil
