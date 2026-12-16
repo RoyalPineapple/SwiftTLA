@@ -4,32 +4,28 @@ import Testing
 @testable import SwiftTLACompiler
 
 extension ExecutableFieldIdentityTests {
-    @Test("Pinned TLC agrees with all three labeled nested operations and stops at the inner overflow",
+    @Test("Pinned TLC checks signed quotient and remainder, skipped division, and the reached divisor",
           .enabled(if: pinnedTLCIsInstalled))
-    func configuredNestedOperands() throws {
-        let fixture = NestedFieldIdentityFixtures.self
-        let model = try CompiledModel(source: fixture.model, declarationNamed: fixture.modelName)
+    func configuredSignedNestedOperands() throws {
+        let fixture = NestedFieldIdentityProbeFixtures.self
+        let model = try CompiledModel(source: fixture.signedModel, declarationNamed: fixture.signedName)
         let rendered = try model.render()
         let bundle = rendered.tlaBundle
+        try #require(!bundle.usesConfiguredInt64)
         let formal = try model.program.renderModule()
         let combine = try action("combine", in: rendered).emittedInvocationName
         let compare = try action("compare", in: rendered).emittedInvocationName
         let lazy = try action("lazy", in: rendered).emittedInvocationName
-        let overflow = try action("overflow", in: rendered)
-        let lazyOverflow = try action("lazyOverflow", in: rendered)
+        let division = try action("division", in: rendered)
         let lazyFailure = try #require(formal.actionFailureOperators[lazy])
-        let strictSites = try #require(formal.orderedActionFailures[overflow.emittedBaseName])
-        let reachedLazySites = try #require(formal.orderedActionFailures[lazyOverflow.emittedBaseName])
-        let strict = try #require(strictSites.first)
-        let reachedLazy = try #require(reachedLazySites.first)
-        let operands = try #require(strict.operands)
-        let lazyOperands = try #require(reachedLazy.operands)
-        try #require(strict.operation == "addition" && reachedLazy.operation == "addition")
-        let before = strict.predicate.replacingOccurrences(of: "OverflowFailure", with: "OverflowBefore")
-        try #require(before != strict.predicate)
-        let division = try #require(strictSites.first { $0.predicate.contains("DivisionByZeroFailure") })
+        let sites = try #require(formal.orderedActionFailures[division.emittedBaseName])
+        let reached = try #require(sites.first { $0.predicate.contains("DivisionByZeroFailure") })
+        let divisor = try #require(reached.operands)
+        let earlier = sites.prefix(while: { $0 != reached })
+        try #require(earlier.count == 2 && earlier.allSatisfy { $0.operation == "addition" })
+        let noEarlierFailure = earlier.map { #"~\#($0.predicate)"# }.joined(separator: #" /\ "#)
 
-        func n(_ value: Int) -> String { bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value) }
+        func n(_ value: Int) -> String { String(value) }
 
         let name = "FieldIdentityNestedProbe"
         let probe = #"""
@@ -62,22 +58,80 @@ extension ExecutableFieldIdentityTests {
                    ELSE /\ lt /\ ~le /\ ~gt /\ ~ge /\ ~eq /\ ne /\ ~inverted)
                 /\ either = (arrived = "lazy") /\ both = (arrived # "lazy")
             ExpectedFailure ==
-                /\ ~ENABLED \#(overflow.emittedInvocationName)
-                /\ ~ENABLED \#(lazyOverflow.emittedInvocationName)
+                /\ ~(ENABLED \#(division.emittedInvocationName))
                 /\ ~\#(lazyFailure)
-                /\ \#(strict.predicate) = ready
-                /\ \#(reachedLazy.predicate) = ready
-                /\ ~\#(division.predicate)
-                /\ (ready => /\ \#(operands) = <<\#(n(Int.max)), \#(n(1))>>
-                             /\ \#(before) = <<\#(n(23)), \#(n(Int.max))>>
-                             /\ \#(lazyOperands) = <<\#(n(Int.max)), \#(n(1))>>)
+                /\ \#(noEarlierFailure)
+                /\ \#(reached.predicate) = ready
+                /\ (ready => \#(divisor) = 0)
             ExpectedTotal == TLCGet("stats").distinct = 8
             ====
             """#
         let result = try runProbe(bundle: bundle, root: bundle.root.tla, name: name, probe: probe, cfg: extendedConfig,
-                                  id: "field-identity-nested")
+                                  id: "field-identity-signed-nested")
         try #require(result.outcome == .completed, "\(result.output)")
-        print("Semantic probe · field-identity-nested · TLC=two starts, six labeled outcomes, inner overflow without a successor")
+        print("Semantic probe · field-identity-signed-nested · TLC=two starts, six labeled outcomes, division by zero without a successor")
+    }
+
+    @Test("Pinned TLC keeps wide nested failure order, both preceding writes, and both lazy paths",
+          .enabled(if: pinnedTLCIsInstalled))
+    func configuredWideNestedOperands() throws {
+        let fixture = NestedFieldIdentityProbeFixtures.self
+        let model = try CompiledModel(source: fixture.wideModel, declarationNamed: fixture.wideName)
+        let rendered = try model.render()
+        let bundle = rendered.tlaBundle
+        try #require(bundle.usesConfiguredInt64)
+        let formal = try model.program.renderModule()
+        let lazy = try action("lazy", in: rendered)
+        let overflow = try action("overflow", in: rendered)
+        let lazyOverflow = try action("lazyOverflow", in: rendered)
+        let skipped = try #require(formal.actionFailureOperators[lazy.emittedBaseName])
+        let strictSites = try #require(formal.orderedActionFailures[overflow.emittedBaseName])
+        let lazySites = try #require(formal.orderedActionFailures[lazyOverflow.emittedBaseName])
+        let first = try #require(strictSites.first)
+        let multiply = try #require(strictSites.first { $0.operation == "multiplication" })
+        let reached = try #require(lazySites.first)
+        try #require(first.operation == "addition" && reached.operation == "addition")
+        let operands = try #require(first.operands)
+        let lazyOperands = try #require(reached.operands)
+        let prefix = first.predicate.replacingOccurrences(of: "OverflowFailure", with: "OverflowBefore")
+        try #require(prefix != first.predicate)
+
+        func n(_ value: Int) -> String { ConfiguredInt64.literal(value) }
+
+        let name = "FieldIdentityWideNestedProbe"
+        let probe = #"""
+            ---- MODULE \#(name) ----
+            EXTENDS \#(bundle.root.name), TLC
+            ExpectedSnapshot ==
+                /\ y \in {\#(n(2)), \#(n(5))}
+                /\ x = \#(n(6)) /\ unread = \#(n(17)) /\ maximum = \#(n(Int.max)) /\ sum = \#(n(0))
+                /\ ~decoy /\ either = (~ready) /\ both = ready
+                /\ (ENABLED \#(lazy.emittedInvocationName)) = ready
+            ExpectedFailure ==
+                /\ ~(ENABLED \#(overflow.emittedInvocationName))
+                /\ ~(ENABLED \#(lazyOverflow.emittedInvocationName))
+                /\ ~\#(skipped)
+                /\ \#(first.predicate) = ready
+                /\ \#(reached.predicate) = ready
+                /\ ~\#(multiply.predicate)
+                /\ (ready => /\ \#(operands) = <<\#(n(Int.max)), \#(n(1))>>
+                             /\ \#(prefix) = <<\#(n(23)), \#(n(Int.max))>>
+                             /\ \#(lazyOperands) = <<\#(n(Int.max)), \#(n(1))>>)
+            ExpectedTotal == TLCGet("stats").distinct = 4
+            ====
+            """#
+        let cfg = """
+            INIT Init
+            NEXT Next
+            CHECK_DEADLOCK FALSE
+            INVARIANT ExpectedSnapshot
+            INVARIANT ExpectedFailure
+            POSTCONDITION ExpectedTotal
+            """
+        let result = try runProbe(bundle: bundle, root: bundle.root.tla, name: name, probe: probe, cfg: cfg,
+                                  id: "field-identity-wide-nested")
+        try #require(result.outcome == .completed, "\(result.output)")
+        print("Semantic probe · field-identity-wide-nested · TLC=two starts, two labeled outcomes, strict and lazy overflow without successors")
     }
 
     @Test("Pinned TLC checks Set removal and Array append, including the first error after each attempted mutation",
@@ -87,6 +141,7 @@ extension ExecutableFieldIdentityTests {
         let model = try CompiledModel(source: fixture.model, declarationNamed: fixture.modelName)
         let rendered = try model.render()
         let bundle = rendered.tlaBundle
+        try #require(bundle.usesConfiguredInt64)
         let hostile = try CompiledModel(source: fixture.model + "\n\n" + fixture.overloads,
                                        declarationNamed: fixture.modelName).render().tlaBundle
         #expect(bundle.root == hostile.root && bundle.imports == hostile.imports && bundle.cfg == hostile.cfg)

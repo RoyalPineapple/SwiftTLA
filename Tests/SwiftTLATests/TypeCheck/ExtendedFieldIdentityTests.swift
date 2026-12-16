@@ -1,4 +1,5 @@
 import Foundation
+import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 import Testing
@@ -14,6 +15,54 @@ extension ExecutableFieldIdentityTests {
         ])
         try #require(run.status == 0, "\(run.output)")
         #expect(run.output.contains("Nested operands matched two starts, six commits, and four first failures"))
+    }
+
+    @Test("The signed and wide formal probe sources produce the same outcomes through native send and checking")
+    func nestedProbeClients() throws {
+        let fixtures = NestedFieldIdentityProbeFixtures.self
+        let result = try runExternalGeneratedConsumer(files: [
+            ("Signed.swift", fixtures.signedModel), ("Wide.swift", fixtures.wideModel), ("Client.swift", fixtures.client)
+        ])
+        try #require(result.status == 0, "\(result.output)")
+        #expect(result.output.split(whereSeparator: \.isNewline).map(String.init) == [
+            "signed: two starts, six commits, two reached divisions by zero",
+            "wide: two starts, two commits, four first overflows with both preceding bindings"
+        ])
+    }
+
+    @Test("The checked lazy branch cannot invert which Boolean value reaches its RHS")
+    func lazyConditionMutations() throws {
+        let fixture = NestedFieldIdentityProbeFixtures.self
+        let authored = try #require(Parser.parse(source: fixture.signedModel).statements.compactMap {
+            $0.item.as(StructDeclSyntax.self)
+        }.first { $0.name.text == fixture.signedName })
+        let compilation = try ModelSourceCompiler.parseAndVerify(authored)
+        let ordinal = try #require(compilation.program.layout.actions.first { $0.declaration.name == "lazy" }).id.ordinal
+        let expanded = try expandedModel(fixture.signedModel)
+        let uses = try stepUses(named: "_step\(ordinal)", in: expanded, modelName: fixture.signedName)
+
+        func validate(_ code: String) throws {
+            let model = try #require(Parser.parse(source: code).statements.compactMap {
+                $0.item.as(StructDeclSyntax.self)
+            }.first { $0.name.text == fixture.signedName })
+            try FieldIdentityProjection.validate(in: model, for: compilation)
+        }
+
+        try validate(expanded)
+        for (original, alternative) in [
+            ("_nativeFieldAndReachesRight", "_nativeFieldOrReachesRight"),
+            ("_nativeFieldOrReachesRight", "_nativeFieldAndReachesRight")
+        ] {
+            let conditions = uses.calls[original, default: []]
+            try #require(conditions.count == 1)
+            let changed = replacing(conditions[0].calledExpression, with: "SwiftTLA.\(alternative)", in: expanded)
+            do {
+                try validate(changed)
+                Issue.record("The compiler accepted the wrong conditional helper \(alternative)")
+            } catch let diagnostic as SourceParseDiagnostic {
+                #expect(diagnostic.message.contains("expected the real operand of '\(original)'"), "\(diagnostic.message)")
+            }
+        }
     }
 
     @Test("The live macro removes and appends the selected values and rolls back both after overflow",

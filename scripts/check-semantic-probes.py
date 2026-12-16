@@ -13,8 +13,10 @@ def cases():
     for selection in ("available", "unselected"):
         yield ("ExecutableFieldIdentityTests/configuredPayloadEnabledness",
                f"Semantic probe · field-identity-payload-{selection} · TLC=three states with only the admitted payload edge and Finish")
-    yield ("ExecutableFieldIdentityTests/configuredNestedOperands",
-           "Semantic probe · field-identity-nested · TLC=two starts, six labeled outcomes, inner overflow without a successor")
+    yield ("ExecutableFieldIdentityTests/configuredSignedNestedOperands",
+           "Semantic probe · field-identity-signed-nested · TLC=two starts, six labeled outcomes, division by zero without a successor")
+    yield ("ExecutableFieldIdentityTests/configuredWideNestedOperands",
+           "Semantic probe · field-identity-wide-nested · TLC=two starts, two labeled outcomes, strict and lazy overflow without successors")
     yield ("ExecutableFieldIdentityTests/configuredRemovalAndAppend",
            "Semantic probe · field-identity-remove-append · TLC=two starts, four labeled outcomes, two failing actions without successors")
     for model in ("counter", "reordered", "flag-set"):

@@ -120,8 +120,17 @@ private struct FieldStepSource {
     }
 
     mutating func write(_ write: NativeFieldIdentityPlan.Write, binder: BinderID, actual: IRExpr) throws {
-        let displaced: VariableID? = plan.hasDisabledExit || plan.terminal[write.target] == write.ordinal ? nil : write.target
-        guard write.ordinal == writes.count, writes[binder] == nil, binder.displacedAssignmentTarget == displaced else {
+        let isLastReached = plan.lastReachedWrites[write.target] == write.ordinal
+        let displaced = binder.displacedAssignmentTarget
+        let targetMatches = if !isLastReached {
+            displaced == write.target
+        } else if plan.hasDisabledExit {
+            // The scheduler may have seen a later write that frame completion pruned from the disabled suffix.
+            displaced == nil || displaced == write.target
+        } else {
+            displaced == nil
+        }
+        guard write.ordinal == writes.count, writes[binder] == nil, targetMatches else {
             throw mismatch("write \(write.ordinal + 1) has a different order or destination")
         }
         evaluatingWrite = true

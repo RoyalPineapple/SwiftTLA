@@ -84,6 +84,7 @@ struct NativeFieldIdentityPlan: Sendable {
     let markers: [VariableID: String]
     let fieldTypes: [VariableID: CompiledValueType]
     let terminal: [VariableID: Int]
+    let lastReachedWrites: [VariableID: Int]
     let hasDisabledExit: Bool
     let writeCount: Int
 
@@ -220,6 +221,7 @@ struct NativeFieldIdentityPlan: Sendable {
         self.markers = markers
         self.fieldTypes = fieldTypes
         let terminalWrites = disabled ? [:] : latest
+        lastReachedWrites = latest
         terminal = terminalWrites
         hasDisabledExit = disabled
         writeCount = ordinal
