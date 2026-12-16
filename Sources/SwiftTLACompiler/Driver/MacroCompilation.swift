@@ -386,6 +386,7 @@ package enum SwiftBackend {
             return try assumptionWitnessMembers(for: compilation) + emitter.assumptionMembers()
         }
         var members = try emitter.machineMembers()
+        try NativeStateConstruction.validate(members, using: emitter)
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
         var declarations: [DeclSyntax] = []
         guard compilation.namespace else { return members + declarations }
