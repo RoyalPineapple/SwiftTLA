@@ -1696,15 +1696,13 @@ struct Lowerer {
                     var children = branches.enumerated().map { ($0.element, "\(path).branch[\($0.offset)]") }
                     if let otherwise { children.append((otherwise, "\(path).otherwise")) }
                     schedule(children, at: path, scope: scope, build: { values in
-                        var compiledBranches: [CompiledCaseBranch] = []
-                        for index in stride(from: 0, to: branches.count, by: 2) {
-                            compiledBranches.append(.init(condition: values[index].expression, value: values[index + 1].expression))
+                        func branch(at index: Int) -> CompiledCaseBranch {
+                            .init(condition: values[index].expression, value: values[index + 1].expression)
                         }
-                        guard let first = compiledBranches.first else { throw Self.invalidTraversal(at: path) }
                         return .caseExpr(
-                            first,
-                            Array(compiledBranches.dropFirst()),
-                            otherwise: values.count == branches.count ? nil : values.last?.expression
+                            branch(at: 0),
+                            stride(from: 2, to: branches.count, by: 2).map { branch(at: $0) },
+                            otherwise: otherwise.map { _ in values[branches.count].expression }
                         )
                     }, on: &tasks)
                     }()

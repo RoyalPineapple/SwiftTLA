@@ -208,7 +208,6 @@ private enum EvaluatorTask {
     case collectionStart(CompiledOperation, body: IRExpr, scope: EvaluatorScope)
     case collectionStep(CollectionEvaluation, body: IRExpr, scope: EvaluatorScope)
     case collectionResult(CollectionEvaluation, body: IRExpr, scope: EvaluatorScope)
-    case caseBranch(CompiledCase, index: Int, scope: EvaluatorScope)
     case caseCondition(CompiledCase, index: Int, scope: EvaluatorScope)
     case exceptFunction(key: IRExpr, scope: EvaluatorScope)
     case foldSequence(parameters: [BinderID], direction: SequenceFoldDirection, body: IRExpr,
@@ -462,20 +461,16 @@ struct IREvaluator: Sendable {
                     tasks.append(.collectionStep(collection, body: body, scope: scope))
                 }
 
-            case .caseBranch(let selection, let index, let scope):
-                guard index < selection.branches.count else {
-                    guard let otherwise = selection.otherwise else { throw EvalError.noMatchingCase }
-                    tasks.append(.expression(otherwise, scope))
-                    continue
-                }
-                tasks.append(.caseCondition(selection, index: index, scope: scope))
-                tasks.append(.expression(selection.branches[index].condition, scope))
-
             case .caseCondition(let selection, let index, let scope):
                 if try boolean(try popValue(from: &values)) {
-                    tasks.append(.expression(selection.branches[index].value, scope))
+                    tasks.append(.expression(selection.branch(at: index).value, scope))
+                } else if index + 1 < selection.branchCount {
+                    tasks.append(.caseCondition(selection, index: index + 1, scope: scope))
+                    tasks.append(.expression(selection.branch(at: index + 1).condition, scope))
+                } else if let otherwise = selection.otherwise {
+                    tasks.append(.expression(otherwise, scope))
                 } else {
-                    tasks.append(.caseBranch(selection, index: index + 1, scope: scope))
+                    throw EvalError.noMatchingCase
                 }
 
             case .exceptFunction(let key, let scope):
@@ -758,7 +753,8 @@ struct IREvaluator: Sendable {
                     tasks.append(.expression(function, scope))
                     tasks.append(.expression(replacement, scope))
                 case .caseExpr(let selection):
-                    tasks.append(.caseBranch(selection, index: 0, scope: scope))
+                    tasks.append(.caseCondition(selection, index: 0, scope: scope))
+                    tasks.append(.expression(selection.branch(at: 0).condition, scope))
                 case .forAll(let binder):
                     let set = expression.children[0]
                     let predicate = expression.children[1]

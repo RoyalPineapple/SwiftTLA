@@ -47,10 +47,10 @@ extension IRExpr {
     /// The `switch` as a `CASE` on the subject's tag whose values bind each named payload value with a `LET`: the
     /// meaning TLA+ gives it, written with the evaluator's own operations.
     package func variantSwitchAsCase() -> IRExpr? {
-        guard case .variantSwitch(let arms) = operation, children.count == arms.count + 1 else { return nil }
+        guard case .variantSwitch(let arms) = operation, let first = arms.first,
+              children.count == arms.count + 1 else { return nil }
         let subject = children[0]
-        var branches: [CompiledCaseBranch] = []
-        for (arm, body) in zip(arms, children.dropFirst()) {
+        func branch(_ arm: CompiledVariantArm, body: IRExpr) -> CompiledCaseBranch {
             let tag = IRExpr(operation: .recordAccess(arm.tagField), children: [subject])
             let condition = IRExpr(operation: .equal, children: [tag, .value(.string(arm.tag))])
             var value = body
@@ -61,9 +61,9 @@ extension IRExpr {
                 if let position = payload.position { read = .init(operation: .tupleAccess(position), children: [read]) }
                 value = .init(operation: .letValue(binder), children: [read, value])
             }
-            branches.append(.init(condition: condition, value: value))
+            return .init(condition: condition, value: value)
         }
-        guard let first = branches.first else { return nil }
-        return .caseExpr(first, Array(branches.dropFirst()), otherwise: nil)
+        let remaining = zip(arms.dropFirst(), children.dropFirst(2)).map { arm, body in branch(arm, body: body) }
+        return .caseExpr(branch(first, body: children[1]), remaining, otherwise: nil)
     }
 }

@@ -2733,7 +2733,7 @@ struct SwiftEmitter {
         switch expression {
         case .caseExpr(let selection):
             var body = ""
-            for branch in selection.branches {
+            try selection.forEachBranch { branch in
                 let condition = try self.expression(branch.condition, state: state, substitutions: substitutions,
                     activeFunctions: activeFunctions)
                 let value = try self.expression(branch.value, state: state, substitutions: substitutions,

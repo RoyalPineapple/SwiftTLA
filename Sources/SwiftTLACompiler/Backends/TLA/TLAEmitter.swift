@@ -2955,21 +2955,22 @@ struct TLAEmitter {
                 case .caseExpr(let selection):
                     try expression.validateOperandArity()
                     // A TLA+ CASE with multiple matching guards does not choose the first one.
-                    let prefix = selection.branches.dropLast()
+                    let prefixCount = selection.branchCount - 1
                     var template: [TLAExpressionPart] = []
                     var operands: [IRExpr] = []
                     func operand(_ expression: IRExpr) {
                         template.append(.operand(operands.count))
                         operands.append(expression)
                     }
-                    for branch in prefix {
+                    for index in 0..<prefixCount {
+                        let branch = selection.branch(at: index)
                         template.append(.text("(IF "))
                         operand(branch.condition)
                         template.append(.text(" THEN "))
                         operand(branch.value)
                         template.append(.text(" ELSE "))
                     }
-                    let last = selection.branches.last!
+                    let last = selection.lastBranch
                     template.append(.text("CASE "))
                     operand(last.condition)
                     template.append(.text(" -> "))
@@ -2978,7 +2979,7 @@ struct TLAEmitter {
                         template.append(.text(" [] OTHER -> "))
                         operand(otherwise)
                     }
-                    if !prefix.isEmpty { template.append(.text(String(repeating: ")", count: prefix.count))) }
+                    if prefixCount > 0 { template.append(.text(String(repeating: ")", count: prefixCount))) }
                     tasks.append(.constructTemplate(template, start: parts.count))
                     tasks.append(contentsOf: operands.reversed().map(StateRenderingTask.operand))
                 case .variantSwitch(let arms):

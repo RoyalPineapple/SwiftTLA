@@ -28,6 +28,27 @@ struct StructuredCaseSemanticsTests {
         }
     }
 
+    @Test("Rebuilding retains CASE arm occurrences and the separate default", arguments: [false, true])
+    func rebuildingPreservesCaseArms(hasSecond: Bool) throws {
+        let first = CompiledCaseBranch(condition: .value(.boolean(false)), value: .value(.integer(7)))
+        let second = CompiledCaseBranch(condition: .value(.boolean(false)), value: .value(.integer(7)))
+        let otherwise = IRExpr.value(.integer(19))
+        let expression = IRExpr.caseExpr(first, hasSecond ? [second] : [], otherwise: otherwise)
+        let rewritten = IRExpr.rebuilding(operation: expression.operation, resultType: .int, children: expression.children)
+        guard case .caseExpr(let selection) = rewritten.operation else {
+            Issue.record("Rebuilding changed the CASE operation")
+            return
+        }
+        let expectedLast = hasSecond ? second : first
+        #expect(selection.branchCount == (hasSecond ? 2 : 1))
+        #expect(selection.branch(at: 0).condition.hasSameOccurrence(as: first.condition))
+        #expect(selection.branch(at: 0).value.hasSameOccurrence(as: first.value))
+        #expect(selection.lastBranch.condition.hasSameOccurrence(as: expectedLast.condition))
+        #expect(selection.lastBranch.value.hasSameOccurrence(as: expectedLast.value))
+        #expect(selection.otherwise?.hasSameOccurrence(as: otherwise) == true)
+        #expect(try makeEvaluator().evaluate(rewritten) == .integer(19))
+    }
+
     @Test("Variant-to-CASE lowering binds only the selected declaration's payload")
     func interpreterKeepsVariantPayloadsWithTheirArms() throws {
         let evaluator = try makeEvaluator()

@@ -13,22 +13,31 @@ package struct CompiledCaseBranch: Hashable, Sendable {
 package struct CompiledCase: Hashable, Sendable {
     enum OperandRole { case condition, value, otherwise }
 
-    package let branches: [CompiledCaseBranch]
+    private let first: CompiledCaseBranch
+    private let remaining: [CompiledCaseBranch]
     package let otherwise: IRExpr?
 
     init(first: CompiledCaseBranch, remaining: [CompiledCaseBranch], otherwise: IRExpr?) {
-        self.init(branches: [first] + remaining, otherwise: otherwise)
-    }
-
-    private init(branches: [CompiledCaseBranch], otherwise: IRExpr?) {
-        self.branches = branches
+        self.first = first
+        self.remaining = remaining
         self.otherwise = otherwise
     }
 
-    var operandCount: Int { branches.count * 2 + (otherwise == nil ? 0 : 1) }
+    var branchCount: Int { remaining.count + 1 }
+    var lastBranch: CompiledCaseBranch { remaining.last ?? first }
+    var operandCount: Int { branchCount * 2 + (otherwise == nil ? 0 : 1) }
+
+    func branch(at index: Int) -> CompiledCaseBranch {
+        index == 0 ? first : remaining[index - 1]
+    }
+
+    func forEachBranch(_ visit: (CompiledCaseBranch) throws -> Void) rethrows {
+        try visit(first)
+        try remaining.forEach(visit)
+    }
 
     func forEachOperand(_ visit: (OperandRole, IRExpr) -> Void) {
-        for branch in branches {
+        forEachBranch { branch in
             visit(.condition, branch.condition)
             visit(.value, branch.value)
         }
@@ -38,11 +47,12 @@ package struct CompiledCase: Hashable, Sendable {
     /// Generic rewriters supply transformed children in the structural traversal order.
     func replacingOperands(_ operands: [IRExpr]) -> Self {
         precondition(operands.count == operandCount)
-        var rewritten = operands.makeIterator()
-        let branches = branches.map { _ in
-            CompiledCaseBranch(condition: rewritten.next()!, value: rewritten.next()!)
+        func branch(at offset: Int) -> CompiledCaseBranch {
+            CompiledCaseBranch(condition: operands[offset], value: operands[offset + 1])
         }
-        return .init(branches: branches, otherwise: otherwise.map { _ in rewritten.next()! })
+        let remaining = stride(from: 2, to: branchCount * 2, by: 2).map { branch(at: $0) }
+        return .init(first: branch(at: 0), remaining: remaining,
+            otherwise: otherwise.map { _ in operands[branchCount * 2] })
     }
 }
 

@@ -344,7 +344,8 @@ struct TLAEmitterTests {
             (.caseExpr(first, [second], otherwise: leaves[4]), "(IF a THEN b ELSE CASE c -> d [] OTHER -> e)"),
             (.caseExpr(first, [second], otherwise: nil), "(IF a THEN b ELSE CASE c -> d)"),
             (.caseExpr(first, [second, third], otherwise: leaves[6]), "(IF a THEN b ELSE (IF c THEN d ELSE CASE e -> f [] OTHER -> g))"),
-            (.caseExpr(first, [], otherwise: nil), "CASE a -> b")
+            (.caseExpr(first, [], otherwise: nil), "CASE a -> b"),
+            (.caseExpr(first, [], otherwise: leaves[2]), "CASE a -> b [] OTHER -> c")
         ]
         for (expression, expected) in cases {
             #expect(try renderer.state(expression) == expected)
