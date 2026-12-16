@@ -127,13 +127,13 @@ struct AuthoredInvariantWitnessTests {
         let cases: [(Machine.Property, String, String)] = [
             (.HeldBookNeedsOpenDesk, "HeldBookNeedsOpenDesk", """
                 Always("HeldBookNeedsOpenDesk") {
-                                !link.isQuiet || borrower.state.phase == .idle || desk.state.phase == .open
-                            }
+                            !link.isQuiet || borrower.state.phase == .idle || desk.state.phase == .open
+                        }
                 """),
             (.DeskHasKnownPhase, "DeskHasKnownPhase", #"Invariant("DeskHasKnownPhase") { desk.state.phase == .closed || desk.state.phase == .open }"#),
-            (.desk_HasKnownPhase, "desk_HasKnownPhase", #"Invariant("HasKnownPhase") { state.phase == .closed || state.phase == .open }"#),
+            (.desk_HasKnownPhase, "desk_HasKnownPhase", #"@Invariant("HasKnownPhase") var knownPhase: Bool { phase == .closed || phase == .open }"#),
             (.borrower_HasKnownPhase, "borrower_HasKnownPhase",
-                #"Invariant("HasKnownPhase") { state.phase == .idle || state.phase == .waiting || state.phase == .holding }"#)
+                #"@Invariant("HasKnownPhase") var knownPhase: Bool { phase == .idle || phase == .waiting || phase == .holding }"#)
         ]
         let locations = Machine.authoredInvariantLocations
         #expect(Set(locations.keys) == Set(cases.map(\.0)))
@@ -141,7 +141,8 @@ struct AuthoredInvariantWitnessTests {
         let movedMembers = try moved.nativeMembers().map(\.description).joined(separator: "\n")
         for (property, name, spelling) in cases {
             let range = try #require(locations[property])
-            #expect(try text(at: range, in: source, file: fixture.path) == spelling)
+            let excerpt = try text(at: range, in: source, file: fixture.path)
+            #expect(excerpt == spelling)
             let file = String(reflecting: range.file)
             let columns = "column: \(range.column), endLine: "
             #expect(range.fileID == fileID)

@@ -35,7 +35,7 @@ enum BranchwiseConjunctionFailureFixture {
     }
 
     static func generatedSource(_ compilation: MacroCompilation) throws -> String {
-        let members = try SwiftBackend.members(for: compilation).map(\.description).joined(separator: "\n")
+        let members = try generatedMemberSource(for: compilation)
         return "import SwiftTLA\nenum \(modelName) {\n\(members)\n}\n"
     }
 }

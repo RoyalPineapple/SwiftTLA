@@ -10,7 +10,7 @@ struct CheckingEffectsTests {
         let ordered = try CheckingEffectsFixture.ordered.compile()
         let branches = try CheckingEffectsFixture.branches.compile()
         let source = try [ordered, branches].map { compiled in
-            let members = try SwiftBackend.members(for: compiled).map(\.description).joined(separator: "\n")
+            let members = try generatedMemberSource(for: compiled)
             return "enum \(compiled.surface.typeName) {\n\(members)\n}"
         }.joined(separator: "\n\n")
         let client = """

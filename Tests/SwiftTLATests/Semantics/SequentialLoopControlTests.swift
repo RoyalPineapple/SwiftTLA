@@ -38,25 +38,33 @@ struct SequentialLoopControlTests {
 
     @Test("A disabled loop step retains only failures reached before its guard")
     func retainsOverflowBeforeDisabledGuard() throws {
-        let fixture = testSourceFile("SequentialLoopControlFixtures.swift")
-        let source = try String(contentsOf: fixture, encoding: .utf8)
-        let loop = "if value < 1 {\n            value += 1"
-        try #require(source.components(separatedBy: loop).count == 2)
         let assignment = "value += 9_223_372_036_854_775_807"
         let disabled = "require(false)"
 
         for captureFirst in [true, false] {
             let first = captureFirst ? assignment : disabled
             let second = captureFirst ? disabled : assignment
-            let variant = source.replacingOccurrences(of: loop, with: """
-                if value < 2 {
-                    \(first)
-                    \(second)
-                """)
-            try #require(variant != source)
-            let declaration = try #require(Parser.parse(source: variant).statements.compactMap {
-                $0.item.as(StructDeclSyntax.self)
-            }.first { $0.name.text == "FinishingLoop" })
+            // Pending returns to the same turn; completion exits it. These are the two
+            // continuations of the original conditional loop.
+            let source = """
+                @TLAModel
+                struct GuardedLoopOverflow {
+                    var value = 1
+
+                    @Process("loop") mutating func run() async { await advance() }
+
+                    mutating func advance() -> Progress<Void> {
+                        if value < 2 {
+                            \(first)
+                            \(second)
+                            return .pending
+                        } else {
+                            return .completed()
+                        }
+                    }
+                }
+                """
+            let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
             let macroCompilation = try ModelSourceCompiler.parseAndVerify(declaration)
             let program = macroCompilation.program
             let value = try #require(program.layout.testVariableID(named: "value"))
@@ -69,10 +77,13 @@ struct SequentialLoopControlTests {
                 invariants: configuration.invariants, reachabilityProperties: configuration.reachabilityProperties,
                 properties: configuration.properties, refinements: configuration.refinements, symmetry: configuration.symmetry,
                 actions: module.renderedActions)
-            // TypeOK is always selected; the evaluation-failure check exists only when the overflow is reachable.
+            // TypeOK is always selected. The overflow check and operands exist only when the addition is reached.
             #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK") == captureFirst)
+            let operands = module.evaluationFailureDeclarations.filter { $0.hasPrefix("__SwiftTLAOverflowOperands") }
+            #expect(operands.count == (captureFirst ? 1 : 0))
             let counter = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
-            let regions = program[program.layout.actions[0].id].body.orderedAlternativeFailureRegions(afterControlGuardOf: counter.id)
+            let advance = try #require(program.layout.actions.first { $0.declaration.name == "advance" })
+            let regions = program[advance.id].body.orderedAlternativeFailureRegions(afterControlGuardOf: counter.id)
             if captureFirst {
                 let bindings = try #require(regions.first?.bindings)
                 #expect(bindings.map(\.target) == [value])

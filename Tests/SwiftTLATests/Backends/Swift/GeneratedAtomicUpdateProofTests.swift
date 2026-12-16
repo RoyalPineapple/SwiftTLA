@@ -167,7 +167,7 @@ struct GeneratedAtomicUpdateProofTests {
         var surface = GeneratedSurface(typeName: model)
         surface.namespace = true
         let compilation = try MacroCompilation(program: program, surface: surface)
-        let members = try SwiftBackend.members(for: compilation).map(\.description).joined(separator: "\n")
+        let members = try generatedMemberSource(for: compilation)
         let generated = "import SwiftTLA\nenum \(model) {\n\(members)\n}\n"
         let rendered = try program.renderModule()
         let action = try #require(program.behavior.actions.first)

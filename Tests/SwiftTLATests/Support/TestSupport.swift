@@ -1,8 +1,15 @@
 import SwiftTLACompilerSupport
 @testable import SwiftTLACompiler
 import Foundation
+import SwiftBasicFormat
 import SwiftSyntax
 @testable import SwiftTLA
+
+func generatedMemberSource(for compilation: MacroCompilation) throws -> String {
+    try AuthoredSwiftSource.withCompilerStack {
+        try SwiftBackend.members(for: compilation).map { $0.formatted().description }.joined(separator: "\n")
+    }
+}
 
 extension DeclTable {
     func testVariableID(named name: String) -> VariableID? {

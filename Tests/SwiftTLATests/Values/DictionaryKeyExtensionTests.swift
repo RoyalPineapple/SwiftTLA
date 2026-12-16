@@ -48,13 +48,13 @@ struct DictionaryKeyExtensionTests {
 
     @Test(arguments: DictionaryKeyWitnessLocation.allCases)
     func sourceExportPreservesFormalKeyActionOrRejectsVisibleWitness(_ location: DictionaryKeyWitnessLocation) throws {
-        let original = try CompiledModel(fixtureSource: Fixture.model, declarationNamed: "ExtensionDictionaryKeys").render()
+        let original = try CompiledModel(source: Fixture.model, declarationNamed: "ExtensionDictionaryKeys").render()
         try #require(original.actions.contains { $0.sourceName == "insert" })
 
         // The source exporter receives one source file. In the separate-file case that file has no witness text.
         let source = Fixture.declarationFile(Fixture.model, at: location)
         do {
-            let rendered = try CompiledModel(fixtureSource: source, declarationNamed: "ExtensionDictionaryKeys").render()
+            let rendered = try CompiledModel(source: source, declarationNamed: "ExtensionDictionaryKeys").render()
             #expect(rendered.tlaBundle.tla == original.tlaBundle.tla)
             #expect(rendered.tlaBundle.cfg == original.tlaBundle.cfg)
         } catch let diagnostic as CompilationDiagnostic {
@@ -66,7 +66,7 @@ struct DictionaryKeyExtensionTests {
 
     @Test(.enabled(if: pinnedTLCIsInstalled))
     func exportedInsertReachesTwoDistinctFormalKeys() throws {
-        let rendered = try CompiledModel(fixtureSource: Fixture.model, declarationNamed: "ExtensionDictionaryKeys").render()
+        let rendered = try CompiledModel(source: Fixture.model, declarationNamed: "ExtensionDictionaryKeys").render()
         let bundle = rendered.tlaBundle
         let action = try #require(rendered.actions.first { $0.sourceName == "insert" }).emittedBaseName
         func number(_ value: Int) -> String {

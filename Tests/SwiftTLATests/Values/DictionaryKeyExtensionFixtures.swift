@@ -24,20 +24,13 @@ enum DictionaryKeyExtensionFixture {
         import SwiftTLAMacros
 
         @TLAModel
-        enum ExtensionDictionaryKeys {
+        struct ExtensionDictionaryKeys {
             \(keyDeclaration(formal: true))
 
-            struct State { var entries: [Key: Int] }
-            enum Action: String, CaseIterable, Sendable { case insert }
+            var entries: [Key: Int] = [Key(id: 1, group: false): 11]
 
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self, initially: .init(entries: .oneOf(SetExpr<[Key: Int]>.literal(
-                    Dictionary<Key, Int>.mapping(over: SetExpr<Key>.literal(Key(id: 1, group: false))) { _ in 11 }
-                )))) { state in
-                    Do(Action.insert) {
-                        state.entries.updateValue(22, forKey: Key(id: 2, group: false))
-                    }
-                }
+            @Action("insert") mutating func insert() {
+                entries.updateValue(22, forKey: Key(id: 2, group: false))
             }
         }
         """
@@ -47,25 +40,18 @@ enum DictionaryKeyExtensionFixture {
         import SwiftTLAMacros
 
         @TLAModel
-        enum ExtensionDictionaryKeys {
+        struct ExtensionDictionaryKeys {
             \(keyDeclaration(formal: true))
 
             struct Box: Hashable, Sendable {
                 var entries: [Key: Int]
                 var note: Int
             }
-            struct State { var box: Box }
-            enum Action: String, CaseIterable, Sendable { case insert }
 
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self, initially: .init(box: .oneOf(SetExpr<Box>.literal(
-                    Box.expression(entries: Dictionary<Key, Int>.mapping(
-                        over: SetExpr<Key>.literal(Key(id: 1, group: false))) { _ in 11 }, note: 7)
-                )))) { state in
-                    Do(Action.insert) {
-                        state.box.entries.updateValue(22, forKey: Key(id: 2, group: false))
-                    }
-                }
+            var box: Box = Box(entries: [Key(id: 1, group: false): 11], note: 7)
+
+            @Action("insert") mutating func insert() {
+                box.entries.updateValue(22, forKey: Key(id: 2, group: false))
             }
         }
         """
