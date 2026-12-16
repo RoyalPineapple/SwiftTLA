@@ -70,8 +70,11 @@ extension AssignmentFamilyTests {
                       case .integerOverflow(.addition, let initialOperands) = failure.failure else {
                     fatalError("Expected a single reached initializer failure and no start")
                 }
-                let initialized = try failure.formalBindingsBeforeFailure().entries.map {
-                    "\($0.token)=\($0.value)"
+                let initialized = try failure.formalBindingsBeforeFailure().entries.map { entry in
+                    guard case .int(let value) = entry.value else {
+                        fatalError("Expected an integer in the initializer failure prefix")
+                    }
+                    return "\(entry.token)=\(value)"
                 }.joined(separator: ",")
                 print("initialOverflow=\(site):\(initialOperands.map(String.init).joined(separator: ",")):\(initialized)")
             }
