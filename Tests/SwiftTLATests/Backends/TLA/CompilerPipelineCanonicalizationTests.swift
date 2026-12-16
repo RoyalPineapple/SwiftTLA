@@ -1388,7 +1388,7 @@ struct CompilerPipelineCanonicalizationTests {
                 initialization: .memberOf(domain), generatedSwiftType: "Int", origin: choice.origin)
             let domainCompilation = try domainSpecification.compile()
             let domainProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: domainCompilation))
-            let altered = try reorderedProgram(domainProgram,
+            let altered = try reorderedStorage(domainProgram,
                 positions: domain == .integerSet ? [0, 1, 4, 2, 3, 5] : [0, 1, 2, 5, 3, 4])
             do {
                 _ = try IRProgram(sealing: altered)
@@ -1416,9 +1416,9 @@ struct CompilerPipelineCanonicalizationTests {
             failureProgram.layout.variables[entry.variable.ordinal].declaration.name
         }
         #expect(failureOrder == ["limit", "firstIndependent", "secondIndependent", "choice", "derived", "lastIndependent"])
-        let changed = try reorderedProgram(failureProgram, positions: [0, 2, 1, 3, 4, 5])
+        let changed = try reorderedStorage(failureProgram, positions: [0, 2, 1, 3, 4, 5])
         do {
-            try changed.validateInitializationDependencies()
+            _ = try IRProgram(sealing: changed)
             Issue.record("Resolved initialization order corruption accepted: firstFailurePayload")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unsupportedGeneratedValueShape)
