@@ -85,6 +85,21 @@ struct DieHardestCorpusCheckingTests {
         }
         let rendered = try renderCorpusValidation(scenario)
         let initial = try DieHardestParallelModel.Machine.initialMachines(configuration: scenario.configuration)
+        let start = try #require(initial.first { $0.snapshot == result.trace.first?.state })
+        let first = try #require(result.transitions.first)
+        let action = try #require(first.action)
+        let destinations = try start.successors(for: action).map(\.snapshot)
+        #expect(destinations.contains(first.after))
+        #expect(Set(destinations).count > 1)
+        #expect(try start.replay(result).snapshot == result.trace.last?.state)
+        var application = start
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try application.send(action) }
+        #expect(application.snapshot == start.snapshot)
+        do {
+            _ = try result.replay(from: start)
+            Issue.record("Expected public replay to refuse the ambiguous first jug move")
+        } catch CounterexampleReplayError.ambiguousAction(step: 1) {}
+
         func data(_ states: [DieHardestParallelModel.Machine.State]) throws -> Data {
             let encoded: [[Any]] = states.enumerated().map { index, state in
                 [index + 1, [

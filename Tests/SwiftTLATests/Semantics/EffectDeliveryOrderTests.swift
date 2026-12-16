@@ -14,7 +14,7 @@ struct EffectDeliveryOrderTests {
 
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try session.send(.reply) }
         #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
-        // The overflowing step issued a request before its assignment failed.
+        // The overflowing step wrote the stage and requested close before its second write failed.
         #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
             try session.send(.overflow)
         }
@@ -27,6 +27,54 @@ struct EffectDeliveryOrderTests {
         #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
         #expect(try session.state() == committed)
         #expect(session.log.commands == begun)
+    }
+
+    @Test("Dispatch distinguishes snapshots whose only difference is the requested effect")
+    func selectsHiddenEffectSnapshots() throws {
+        let start = try EnumEffectDelivery.Machine.makeMachine()
+        var context = CheckingContext(registers: try start.initialCheckingRegisters())
+        context.startRecordingBranchYields()
+        let alternatives = try start.successors(for: .split, checking: &context)
+        let yields = context.finishRecordingBranchYields()
+        #expect(yields.map(\.retained) == [true, true])
+        #expect(Set(yields.compactMap(\.arm)).count == 2)
+        try #require(alternatives.count == 2)
+        #expect(alternatives.allSatisfy { $0.state == start.state })
+        #expect(Set(alternatives.map(\.snapshot)).count == 2)
+        let requests = try alternatives.map { try $0.describeEffects(arrivingAt: $0.snapshot) }
+        #expect(requests.map(\.count) == [1, 1])
+        #expect(Set(requests).count == 2)
+        for alternative in alternatives {
+            #expect(try start.successor(for: .split, matching: alternative.snapshot)?.snapshot == alternative.snapshot)
+        }
+
+        var commands: [DeliveryCommand] = []
+        let session = start.connect { _ in { commands.append($0) } }
+        #expect(try start.successors(for: .reply).isEmpty)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try session.send(.reply) }
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
+        #expect(session.machine.snapshot == start.snapshot)
+        #expect(commands.isEmpty)
+
+        let startingSuccessors = try start.successors(for: .begin)
+        try #require(startingSuccessors.count == 1)
+        try session.send(.begin)
+        let committed = session.machine.snapshot
+        #expect(committed == startingSuccessors[0].snapshot)
+        #expect(commands == begun)
+
+        let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
+        var visited = 0
+        #expect(throws: overflow) {
+            try session.machine.visitSuccessors(for: .overflow, checking: &context) { _ in
+                visited += 1
+                return true
+            }
+        }
+        #expect(visited == 0)
+        #expect(throws: overflow) { try session.send(.overflow) }
+        #expect(session.machine.snapshot == committed)
+        #expect(commands == begun)
     }
 
     @Test("equal yields commit one request, while overflow on either side of a yield prevents delivery")

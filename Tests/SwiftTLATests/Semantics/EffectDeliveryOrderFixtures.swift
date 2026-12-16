@@ -18,7 +18,7 @@ enum DeliveryCommand: Hashable, Sendable {
 }
 
 /// `begin` issues three requests around its assignment. `reply` is the response a receiver sends back.
-/// `split` has two successors. `overflow` fails in evaluation after it issued a request.
+/// `split` has two successors. `overflow` writes the stage and issues a request before the load fails.
 @TLAModel(effects: DeliveryEffects.self)
 struct ProtocolEffectDelivery {
     var stage: Int = 0
@@ -48,6 +48,7 @@ struct ProtocolEffectDelivery {
     }
 
     @Action("overflow") mutating func overflow() {
+        stage = 9
         effects.close()
         load += 1
     }
@@ -82,6 +83,7 @@ struct EnumEffectDelivery {
     }
 
     @Action("overflow") mutating func overflow() {
+        stage = 9
         effects.close()
         load += 1
     }

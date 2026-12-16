@@ -207,11 +207,19 @@ struct ProcessTurnContractTests {
     @Test("An interleaved process cannot replace the value returned by another process")
     func interleavedHandoff() throws {
         var machine = try InterleavedTurns.Machine.makeMachine()
+        let saved = try #require(TLAStateProjection.Token(validating: "saved"))
+        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         try machine.send(.reserve(process: 1))
         let first = machine.snapshot
+        let firstResult = try machine.formalProjection(of: first)
+        #expect(firstResult.value(for: saved) == .function([.int(1): .int(1), .int(2): .int(0)]))
+        #expect(firstResult.value(for: pc) == .function([.int(1): .string("record"), .int(2): .string("reserve")]))
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.record(process: 2)) }
         #expect(machine.snapshot == first)
         try machine.send(.reserve(process: 2))
+        let bothResults = try machine.formalProjection(of: machine.snapshot)
+        #expect(bothResults.value(for: saved) == .function([.int(1): .int(1), .int(2): .int(2)]))
+        #expect(bothResults.value(for: pc) == .function([.int(1): .string("record"), .int(2): .string("record")]))
         try machine.send(.record(process: 1))
         #expect(machine.state.total == 1)
         try machine.send(.record(process: 2))
