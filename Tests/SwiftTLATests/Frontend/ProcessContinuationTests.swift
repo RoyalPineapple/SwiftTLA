@@ -291,6 +291,27 @@ struct ProcessContinuationTests {
         }
     }
 
+    @Test("An optional turn made of one if statement can return from each arm")
+    func optionalTurnWithExplicitReturns() throws {
+        let source = """
+        @TLAModel struct MergeDecision {
+            var remaining = 1
+            @Process("Merge") mutating func run() async {
+                while let left = await choose() {
+                    if left { await takeLeft() } else { await takeRight() }
+                }
+            }
+            func choose() -> Bool? {
+                if remaining == 0 { return nil } else { return remaining == 1 }
+            }
+            mutating func takeLeft() { remaining = 0 }
+            mutating func takeRight() { remaining = 1 }
+        }
+        """
+        let module = try CompiledModel(source: source, declarationNamed: "MergeDecision").render()
+        #expect(module.actions.contains { $0.sourceName == "choose" })
+    }
+
     @Test("A merely optional lookup cannot be mistaken for a present Boolean result")
     func rejectsOpaqueOptionalReturn() {
         let source = """

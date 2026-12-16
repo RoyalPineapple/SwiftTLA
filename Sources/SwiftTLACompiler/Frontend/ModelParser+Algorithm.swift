@@ -1578,14 +1578,18 @@ extension ParserSession {
                     return fail(block)
                 }
                 let saved = structuralBinderName(.statement, of: variable)
-                if let choice = parseChoiceLet(variable, scope: block.scope, primitives: helpers?.primitives) {
-                    block.bindings.append((block.parsed, saved, choice.source, true))
-                    block.parsed = []
-                    block.scope = block.scope.extending(binding: choice.name, to: .variable(saved), shape: choice.shape,
-                        dependsOnChoice: true)
-                    continue
+                do {
+                    if let choice = try parseChoiceLet(variable, scope: block.scope, primitives: helpers?.primitives) {
+                        block.bindings.append((block.parsed, saved, choice.source, true))
+                        block.parsed = []
+                        block.scope = block.scope.extending(binding: choice.name, to: .variable(saved), shape: choice.shape,
+                            dependsOnChoice: true)
+                        continue
+                    }
+                } catch {
+                    algorithmSourceDiagnostic = error
+                    return fail(block)
                 }
-                if algorithmSourceDiagnostic != nil { return fail(block) }
                 guard let binding = parseFormalLet(variable, scope: block.scope) else { return fail(block) }
                 block.bindings.append((block.parsed, saved, binding.value, false))
                 block.parsed = []
@@ -1613,9 +1617,14 @@ extension ParserSession {
                 var chosen: [SyntaxIdentifier: StateExpr] = [:]
                 for element in choice.conditions {
                     guard case .expression(let syntax) = element.condition else { continue }
-                    guard let argument = parseChoiceArgument(syntax, scope: block.scope, primitives: helpers?.primitives) else {
-                        if algorithmSourceDiagnostic != nil { return fail(block) }
-                        continue
+                    let argument: ExprSyntax
+                    do {
+                        guard let choice = try parseChoiceArgument(syntax, scope: block.scope, primitives: helpers?.primitives)
+                        else { continue }
+                        argument = choice
+                    } catch {
+                        algorithmSourceDiagnostic = error
+                        return fail(block)
                     }
                     guard let domain = choiceDomain(argument, scope: block.scope) else { return fail(block) }
                     let saved = structuralBinderName(.expression, of: syntax)
@@ -1780,11 +1789,11 @@ extension ParserSession {
     /// For `let x = oneOf(s)`, evaluate the rest of the block once for every member of `s`.
     private func parseChoiceLet(
         _ declaration: VariableDeclSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
-    ) -> (name: String, source: StateExpr, shape: CompiledValueType?)? {
+    ) throws(SourceParseDiagnostic) -> (name: String, source: StateExpr, shape: CompiledValueType?)? {
         guard declaration.bindings.count == 1, let binding = declaration.bindings.first,
               let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
               let initial = binding.initializer?.value,
-              let argument = parseChoiceArgument(initial, scope: scope, primitives: primitives)
+              let argument = try parseChoiceArgument(initial, scope: scope, primitives: primitives)
         else { return nil }
         if decodesHelperBody {
             guard let choice = choiceDomain(argument, scope: scope) else { return nil }
@@ -1796,13 +1805,8 @@ extension ParserSession {
 
     private func parseChoiceArgument(
         _ expression: ExprSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
-    ) -> ExprSyntax? {
-        do {
-            return try (primitives ?? .init(model: nil)).oneOfArgument(in: expression) { scope.containsBinding(named: $0) }
-        } catch {
-            algorithmSourceDiagnostic = error
-            return nil
-        }
+    ) throws(SourceParseDiagnostic) -> ExprSyntax? {
+        try (primitives ?? .init(model: nil)).oneOfArgument(in: expression) { scope.containsBinding(named: $0) }
     }
 
     /// The members `oneOf(s)` chooses among, for any Swift collection `s`: a set as it is, a range of integers as
