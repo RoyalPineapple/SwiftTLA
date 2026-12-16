@@ -45,6 +45,7 @@ struct SequenceMembershipTests {
         var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "SequenceMembershipModel")))
         let source = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(!source.contains("_NativeMachineOperations.functionSet("))
+        #expect(!source.contains("SwiftTLA._nativeFunctionSet("))
         #expect(try compiledFixture(SequenceMembershipModel.self, in: "SequenceMembershipFixtures.swift").render(configuration: SequenceMembershipModel.Configuration(maximum: 100, length: 100, __zeroBasedSequenceIndex_1: 1))
             .tlaBundle.tla.contains("ZSeq"))
     }

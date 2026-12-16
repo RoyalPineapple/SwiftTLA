@@ -720,7 +720,7 @@ struct NativeCodeGenerationTests {
         var emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
         #expect(generated.contains("OneOf<Left, Right>.second"))
-        #expect(generated.contains("_NativeMachineOperations.swiftQuotient"))
+        #expect(generated.contains("SwiftTLA._nativeIntSwiftQuotient("))
         let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" })
         #expect(model.program.variableTypes[value.id] == .oneOf(.named("Left"), .named("Right")))
         #expect(!NativeTypeDeclarations(model: model).finiteValues.contains([.constant("left"), .constant("right")]))
