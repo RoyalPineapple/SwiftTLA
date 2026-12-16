@@ -234,6 +234,12 @@ receiver's generated `Action.Delivery` member.
 | `@Procedure` and its synchronous turns | A formal call and return with the procedure frame |
 | `Progress.pending` and `.completed` | Stay at the current turn or advance along the authored continuation |
 
+Comma-separated conditions run from left to right. In
+`if ready, oneOf(choices) { … } else { … }`, a false `ready` takes the
+`else` branch once, even when `choices` is empty. If `ready` is true and
+the choice is empty, the action has no successor. This distinction also
+applies to a choice in an `else if` arm that an earlier arm skipped.
+
 The compiler owns the program counter, terminal action and procedure frames.
 The formal export includes the control relevant to the model. Independent
 actions need no process control state. Call `plusCalBundle()` on a rendered
@@ -302,6 +308,12 @@ express one obligation per member. In
 `.weakForEachProcess(excluding: [])` supplies per-process progress and
 `.excluding([.nonCritical])` declares a selectable profile. A profile changes
 temporal assumptions without removing executable transitions.
+
+For an action, write `fairness: .strong` or `fairness: SwiftTLA.ActionFairness.strong`.
+The compiler rejects `fairness: ActionFairness.strong` because another type
+in the client can use the same name and supply a different rule. The macro
+reads the model declaration in isolation. Keep library module names unshadowed
+in the surrounding file and imports.
 
 Declare interchangeable values with `@Symmetry` where the model admits the
 permutation. A generic model constrained to equality-only `TLAKey` can derive

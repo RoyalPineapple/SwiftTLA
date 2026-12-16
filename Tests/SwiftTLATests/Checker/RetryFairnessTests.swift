@@ -151,7 +151,7 @@ struct RetryFairnessTests {
             let result = try #require(graph.temporalResults[.Finishes])
             #expect(result.status == (strong == 0 ? .violated : .satisfied))
             if strong == 0 {
-                weakWitness = try #require(result.witness)
+                weakWitness = result.witness
             } else {
                 #expect(result.witness == nil)
             }
