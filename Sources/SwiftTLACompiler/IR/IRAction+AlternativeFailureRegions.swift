@@ -231,7 +231,8 @@ package extension IRAction {
                 case .assign(let target, let value) where isScalar(value):
                     if case .boundValue(let binder) = value.operation,
                        targets.updateValue(target, forKey: binder) != nil { return false }
-                case .guard_(let test) where test.children.isEmpty && test.booleanConstant != nil:
+                // Frame completion can balance a trailing guard into the terminal conjunction.
+                case .guard_(let test) where isScalarTest(test):
                     break
                 case .unchanged:
                     break
