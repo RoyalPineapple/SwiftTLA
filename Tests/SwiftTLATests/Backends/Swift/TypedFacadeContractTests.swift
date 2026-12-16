@@ -184,7 +184,8 @@ struct TypedFacadeContractTests {
     #expect(build.status != 0)
     #expect(build.output.contains("requires that 'StateExpr' conform to 'TypedExpression'"))
     let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-    for (line, type) in [(162, "Var"), (163, "ActionExpr"), (164, "ActionTarget")] {
+    let hiddenTypes = [(162, "Var"), (163, "ActionExpr"), (164, "ActionTarget"), (165, "CheckingRegister")]
+    for (line, type) in hiddenTypes {
       #expect(errors.contains {
         $0.contains("InvalidTypedFacade.swift:\(line):")
           && $0.contains("'\(type)'")

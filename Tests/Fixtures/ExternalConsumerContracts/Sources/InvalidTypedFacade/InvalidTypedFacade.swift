@@ -162,3 +162,4 @@ let reversedDoDomainTypes = Do(DomainTestAction.select, over: SetExpr<Int>.liter
 let legacyVariable = Var<Int>("count")
 let legacyAction: ActionExpr = .unchanged(.named("count"))
 let legacyTarget: ActionTarget = .named("count")
+let legacyRegister: CheckingRegister<Int>? = nil

@@ -458,17 +458,6 @@ package final class SpecificationScope {
     public var checkingLevel: Expr<Int> { Expr(.checkingLevel) }
     public var checkingDiameter: Expr<Int> { Expr(.checkingDiameter) }
 
-    public func checkingRegister<Value: TLAValueType>(
-        as: Value.Type, initial: some TypedExpression<Value>, _name: String = "",
-        _sourceOffset: Int? = nil, _sourceLength: Int = 0
-    ) -> CheckingRegister<Value> {
-        let reference = CheckingRegisterReference(name: _name,
-            sourceOffset: _sourceOffset, sourceLength: _sourceLength)
-        checkingRegisters.append(.init(reference: reference,
-            swiftType: swiftSurfaceTypeName(for: Value.self), initial: initial.stateExpr))
-        return CheckingRegister(reference: reference)
-    }
-
     public func parameter<Value: TLAValueType, Domain: FormalSetValue>(
         tlaName: String? = nil, as: Value.Type, in domain: some TypedExpression<Domain>, label: String? = nil, _name: String = "",
         _sourceOffset: Int? = nil, _sourceLength: Int = 0
