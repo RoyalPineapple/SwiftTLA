@@ -361,8 +361,8 @@ struct ExecutableFieldIdentityTests {
                 ---- MODULE \#(name) ----
                 EXTENDS \#(bundle.root.name), TLC
                 VARIABLE sent
-                ProbeInit == Init /\ ~sent
-                ProbeNext == ~sent /\ \#(tick) /\ sent'
+                ProbeInit == Init /\ sent = FALSE
+                ProbeNext == ~sent /\ \#(tick) /\ sent' = TRUE
                 ExpectedInsertion ==
                     /\ ready = (~sent)
                     /\ (IF sent THEN \#(fixture.fields(sent: true, number: number))
@@ -468,8 +468,8 @@ struct ExecutableFieldIdentityTests {
             ---- MODULE \#(name) ----
             EXTENDS \#(bundle.root.name), TLC
             VARIABLES sent, startSecond
-            ProbeInit == Init /\ ~sent /\ startSecond = second /\ second \in {\#(allowedSeconds)}
-            ProbeNext == ~sent /\ \#(copy) /\ sent' /\ UNCHANGED startSecond
+            ProbeInit == Init /\ sent = FALSE /\ startSecond = second /\ second \in {\#(allowedSeconds)}
+            ProbeNext == ~sent /\ \#(copy) /\ sent' = TRUE /\ UNCHANGED startSecond
             ExpectedTwins ==
                 /\ unread = \#(number(17))
                 /\ ~decoy

@@ -159,7 +159,13 @@ struct CompileAssumptionTests {
             bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(integer) : String(integer)
         }
 
-        let overflow = try #require(model.program.layout.actions.first { $0.declaration.name == "fails" }).id.ordinal
+        let failure = try #require(rendered.actions.first { $0.sourceName == "fails" && $0.arguments.isEmpty })
+        let moduleOutput = try model.program.renderModule()
+        let sites = try #require(moduleOutput.orderedActionFailures[failure.emittedBaseName])
+        try #require(sites.count == 1)
+        let overflow = sites[0]
+        try #require(overflow.operation == "addition")
+        let operands = try #require(overflow.operands)
         let name = "InsertionAssumptionProbe"
         let module = #"""
             ---- MODULE \#(name) ----
@@ -181,8 +187,8 @@ struct CompileAssumptionTests {
                         [] OTHER -> FALSE
             ExpectedOverflow ==
                 /\ ~ENABLED \#(try action("fails"))
-                /\ __SwiftTLAOverflowFailure\#(overflow) = ready
-                /\ (ready => __SwiftTLAOverflowOperands\#(overflow) = <<\#(number(Int.max)), \#(number(1))>>)
+                /\ \#(overflow.predicate) = ready
+                /\ (ready => \#(operands) = <<\#(number(Int.max)), \#(number(1))>>)
             ExpectedTotal == TLCGet("stats").distinct = 4
             ====
             """#
