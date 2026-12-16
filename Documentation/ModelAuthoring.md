@@ -205,10 +205,18 @@ mutating func clock() async {
 }
 ```
 
-An awaited method has a synchronous body. A successful turn publishes its
-writes and next position together. Other processes can run between turns.
-The generated machine runs these operations. The async method supplies
-control flow to the compiler and never starts a Swift task.
+An awaited turn normally has a synchronous body. An async turn can end by
+awaiting a declared async procedure; an ordinary async call inside a turn is
+rejected at the call. A successful turn publishes its writes and next position
+together. Other processes can run between turns. The process's `async` body
+supplies control flow to the compiler and never starts a Swift task.
+
+Swift callers get an unavailability diagnostic at a direct `@Process` call.
+Use the generated machine's actions. Ordinary authored helper methods keep
+their Swift availability, so calling a helper directly runs its ordinary Swift
+body and does not advance the generated machine. Model-only operations such as
+`require` and `oneOf` can trap if executed directly. The private async turn
+overloads used for Swift type checking also trap if executed.
 
 * A Boolean predicate is itself a step. Both results commit and select a
   continuation. A false guard inside the step instead discards the candidate.
@@ -223,6 +231,10 @@ control flow to the compiler and never starts a Swift task.
   saved in the process's own `@Control` slot. The saved maximum and peer are
   part of the snapshot, including when a check starts midway through a scan.
   Read live ticket numbers in the comparison step.
+  With `processCount == 0` and a nonnegative ticket bound, its modeled
+  `1...processCount` is empty. The per-process dictionaries are empty, and
+  there is no baker action or per-baker fairness obligation. This is
+  intentionally different from constructing `1...0` as a Swift `ClosedRange`.
 * [Simple](../Ports/Sources/UpstreamPorts/TeachingConcurrency/TeachingConcurrency_Simple.swift)
   checks that `positionDomain == Set(processes)`. The domain includes finished
   members. Use `position(of: process) == .raiseFlag` to test a specific turn
@@ -303,6 +315,11 @@ and constants. To choose against current state, use `let buyer = oneOf(waiting)`
 inside the method. An empty choice contributes no successor. A set's choice
 order is not a source-order guarantee.
 
+Put `@Action`, `@Process` and `@Procedure` on their respective model instance
+methods. A marker on a stored property is a diagnostic at the marker. Keep
+the property as state and move the marker to the method that defines its
+behavior.
+
 Swift names identify methods and fields. `@Action("begin")` and a process
 turn's `@TLAName("a")` give the formal action name. Use `@TLAModel(named:)`
 when retaining the upstream module name. A display label customizes the
@@ -317,6 +334,18 @@ swap state without an intermediate state becoming observable. A late
 preserves the first reached failure, its operands and earlier bindings.
 Application dispatch succeeds only when it selects a unique acceptable
 successor. A refused, ambiguous or failed send commits nothing.
+
+A modeled read of `table[key]!` requires `key` in the dictionary's domain.
+For `table == [1: 8]`, the read at 1 produces 8. At 2 a reached read is an
+evaluation failure. A preceding false `require(key == 1)` disables that path
+without evaluating the read. An assignment before either refusal or failure
+remains uncommitted. For example, [the boundary model](../Tests/SwiftTLATests/Frontend/LanguageExecutionBoundaryFixtures.swift)
+also distinguishes a choice from `1...limit` at 0 and 1. At 0 the modeled
+range is empty and the action has no successor. At 1 it has one candidate.
+
+A synchronous mutating helper called by the turn runs within that same
+transition and shares its staged writes. It has no return value and cannot
+recurse. A value helper computes an expression without writing model state.
 
 Register effects with `@TLAModel(effects: CameraEffects.self)`. The methods on
 `effects` take the declared payload types and observe the values at the request
@@ -368,8 +397,12 @@ run meets its expectation. The deadlock still appears in the outcome.
 
 Swift `Int` division truncates toward zero and remainder keeps the dividend's
 sign. The generated machine checks reached arithmetic, including overflow and
-division by zero. Use `integerDivided(by:)` and `modulo(_:)` when the original
-formal operation uses TLA+'s floor division and nonnegative remainder.
+division by zero. A turn that evaluates `count += 1` at `Int.max - 1`
+can commit `Int.max`. At `Int.max` it fails and keeps its complete entry
+snapshot. A false earlier guard suppresses that evaluation. A short-circuited
+right operand of `&&` or `||` is also skipped. Use `integerDivided(by:)`
+and `modulo(_:)` when the original formal operation uses TLA+'s floor
+division and nonnegative remainder.
 
 Ordinary TLC uses signed 32-bit integers. Values and evaluated intermediates
 must fit that representation. Eligible modules can export a configured

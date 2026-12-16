@@ -39,7 +39,7 @@ EXAMPLES = {
         "generated-machine-testing": "GeneratedMachineTests.swift",
     },
 }
-LINKED_DOCUMENTS = ["Documentation/Adoption.md", *EXAMPLES]
+LINKED_DOCUMENTS = ["Documentation/Adoption.md", "Documentation/ModelAuthoring.md", *EXAMPLES]
 
 failures = []
 

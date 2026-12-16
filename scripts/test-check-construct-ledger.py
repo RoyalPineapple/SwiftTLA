@@ -40,5 +40,47 @@ class RetiredConstructTests(unittest.TestCase):
         self.assertTrue(any("current evidence" in error for error in errors))
 
 
+class LanguageInventoryTests(unittest.TestCase):
+    def language(self):
+        return {
+            "entryRevision": "a" * 40,
+            "reviewedRevision": "b" * 40,
+            "wholeInventoryConstructs": ["Original"],
+            "cases": [{
+                "id": "T02",
+                "family": "Turn",
+                "placement": "require(predicate)",
+                "entryRule": "A false guard has no successor.",
+                "entryDisposition": "supported",
+                "sources": ["Compiler.swift"],
+                "relatedConstructs": ["Original"],
+                "testLeads": [],
+                "remaining": "Check the generated edge.",
+            }],
+            "entryMacros": [],
+            "observations": [{
+                "cases": ["T02"], "revision": "c" * 40, "sha256": "d" * 64,
+                "artifact": "client.log", "scope": "A disabled guard and an enabled no-op.",
+            }],
+        }
+
+    def validate(self, language):
+        errors = []
+        checker["validate_language"](language, {"Original"}, errors)
+        return errors
+
+    def test_inventory_links_retained_artifacts_and_historical_constructs(self):
+        self.assertEqual(self.validate(self.language()), [])
+
+    def test_dangling_links_and_unbound_observations_are_rejected(self):
+        language = self.language()
+        language["cases"][0]["relatedConstructs"] = ["Removed"]
+        language["observations"][0].update(cases=["Missing"], sha256="")
+        errors = self.validate(language)
+        self.assertIn("language: unknown related construct Removed", errors)
+        self.assertIn("language observations[0]: unknown case Missing", errors)
+        self.assertIn("language observations[0]: requires sha256", errors)
+
+
 if __name__ == "__main__":
     unittest.main()
