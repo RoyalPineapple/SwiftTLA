@@ -41,13 +41,7 @@ extension IRProgram {
 
         var extendedArithmetic: Set<CompiledOperation> = []
         var needsWide = behavior.parameterDomains.values.contains { domain in
-            if case .value(.set(let members)) = domain.operation {
-                return members.contains { member in
-                    guard case .integer(let value) = member else { return false }
-                    return Int32(exactly: value) == nil
-                }
-            }
-            return domain.children.contains(where: Self.isWideLiteral)
+            Self.isWideLiteral(domain) || domain.children.contains(where: Self.isWideLiteral)
         }
         for (variable, initialization) in behavior.initializations {
             guard let type = variableTypes[variable] else { return nil }
@@ -109,6 +103,10 @@ extension IRProgram {
         guard expression.resultType == type, expression.children.isEmpty else { return false }
         switch (type, expression.operation) {
         case (.int, .value(.integer)), (.bool, .value(.boolean)): return true
+        case (.set(let element), .value(.set(let members))):
+            return hasConfiguredCollectionMembers(members, of: element)
+        case (.array(let element), .value(.tuple(let members))):
+            return hasConfiguredCollectionMembers(members, of: element)
         case (.controlLocation, .controlLocation(let id)):
             guard layout.programCounterID() != nil, let location = layout.controlLocation(id) else { return false }
             switch location.owner {
@@ -124,6 +122,14 @@ extension IRProgram {
         case (.named(let name), .value(.integer(let value))):
             return isConfiguredScalar(type) && enums.domains[name]?.contains(.integer(value)) == true
         default: return false
+        }
+    }
+
+    private func hasConfiguredCollectionMembers(_ members: some Sequence<CompiledValue>, of type: CompiledValueType) -> Bool {
+        switch type {
+        case .int: members.allSatisfy { if case .integer = $0 { true } else { false } }
+        case .bool: members.allSatisfy { if case .boolean = $0 { true } else { false } }
+        default: false
         }
     }
 
@@ -146,8 +152,17 @@ extension IRProgram {
     }
 
     private static func isWideLiteral(_ expression: IRExpr) -> Bool {
-        guard case .value(.integer(let value)) = expression.operation else { return false }
-        return Int32(exactly: value) == nil
+        guard case .value(let value) = expression.operation else { return false }
+        return containsWideInteger(value)
+    }
+
+    private static func containsWideInteger(_ value: CompiledValue) -> Bool {
+        switch value {
+        case .integer(let integer): Int32(exactly: integer) == nil
+        case .set(let members): members.contains(where: containsWideInteger)
+        case .tuple(let members): members.contains(where: containsWideInteger)
+        default: false
+        }
     }
 
     private func supportsConfiguredAction(_ root: IRAction, needsWide: inout Bool,

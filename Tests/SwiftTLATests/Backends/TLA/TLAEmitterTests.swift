@@ -145,8 +145,8 @@ struct TLAEmitterTests {
         let rendered = try compilation.productExport().tlaBundle.tla
         #expect(rendered.contains("advance_step =="))
         #expect(rendered.contains("advance_step__2 =="))
-        #expect(rendered.contains("CanAdvance == ENABLED advance_step\n"))
-        #expect(rendered.contains("CanAlsoAdvance == ENABLED advance_step__2\n"))
+        #expect(rendered.contains("CanAdvance == (ENABLED advance_step)\n"))
+        #expect(rendered.contains("CanAlsoAdvance == (ENABLED advance_step__2)\n"))
         #expect(rendered.contains("  \\/ advance_step__2\n"))
         #expect(rendered.components(separatedBy: "Spec ==\n  /\\ Init\n  /\\ [][Next]_count\n").count == 2)
         for names in [["Spec"], ["Init"], ["count"], ["Next", "advance"], ["Next"],
@@ -165,7 +165,7 @@ struct TLAEmitterTests {
             do {
                 let output = try varied.productExport().tlaBundle.tla
                 let actionName = try #require(varied.layout.actions.first?.renderedName)
-                #expect(output.contains("CanAdvance == ENABLED \(actionName)\n"))
+                #expect(output.contains("CanAdvance == (ENABLED \(actionName))\n"))
             } catch {
                 Issue.record("Valid action names \(names) failed their TLA export: \(error)")
             }
@@ -225,7 +225,7 @@ struct TLAEmitterTests {
         let parameter = try #require(compilation.bindings.binderName(binding.binder))
         let action = "(\\E \(parameter) \\in {1, 2}: advance(\(parameter)))"
         let rendered = try compilation.productExport().tlaBundle.tla
-        #expect(rendered.contains("CanAdvance == ENABLED \(action)"))
+        #expect(rendered.contains("CanAdvance == (ENABLED \(action))"))
         #expect(rendered.contains("WF_count(\(action))"))
         #expect(rendered.contains("SF_count(\(action))"))
         #expect(rendered.contains("WF_count(advance__0)"))

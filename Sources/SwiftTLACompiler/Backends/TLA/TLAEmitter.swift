@@ -742,7 +742,17 @@ struct TLAEmitter {
     }
 
     private func literalSource(_ value: CompiledValue) throws -> TLAExpressionSource {
-        try .literal(RenderedSpecification.renamingModelValues(value.rendered(using: layout), names: modelValueSymbols))
+        // The frontend folds a collection of literals into a single value. Its
+        // members still need the same encoding as separately evaluated operands.
+        if configuredInt64 != nil {
+            switch value {
+            case .integer(let integer): return .syntax(ConfiguredInt64.literalSyntax(integer))
+            case .tuple(let elements): return try .tuple(elements.map(literalSource))
+            case .set(let members): return try .set(members.sorted().map(literalSource))
+            default: break
+            }
+        }
+        return try .literal(RenderedSpecification.renamingModelValues(value.rendered(using: layout), names: modelValueSymbols))
     }
 
     func assumptions(_ behavior: CompiledBehavior) throws -> [String] {
@@ -3017,10 +3027,7 @@ struct TLAEmitter {
         if let local = outlineValues[operand] { return .reference(local) }
         if let input = outlineParameters[operand.operation] { return .reference(input) }
         switch operand.operation {
-        case .value(.integer(let value)) where configuredInt64 != nil: return .syntax(ConfiguredInt64.literalSyntax(value))
-        case .value(let value):
-            return try .literal(RenderedSpecification.renamingModelValues(value.rendered(using: layout),
-                names: modelValueSymbols))
+        case .value(let value): return try literalSource(value)
         case .stateVariable(let variable): return try .reference(stateNames[variable] ?? variableName(variable))
         case .boundValue(let binder): return try .reference(binderName(binder))
         default: return try compositeState(operand, stateNames: stateNames)
@@ -3295,7 +3302,7 @@ struct TLAEmitter {
                         schedule([.text("(IF "), .expression(argument), .text(" \\in "), .expression(binding.domain),
                             .text(" THEN ENABLED \(name)("), .expression(argument), .text(") ELSE FALSE)")])
                     } else {
-                        parts.append(.text("ENABLED \(try actionReference(id))"))
+                        parts.append(try actionReferenceSource(id).prefixed(.enabled, separator: " ").parenthesized())
                     }
                 case .convert:
                     tasks.append(.expression(expression.children[0]))

@@ -54,6 +54,6 @@ struct NativeEnablednessTests {
         #expect(throws: (any Error).self) { try machine.violatedInvariants(checking: [.demandedInvariant], atLevel: 1) }
         #expect(throws: (any Error).self) { try machine.matchedReachabilityProperties(checking: [.demandedReachable]) }
         let rendered = try compiledFixture(GuardedEnabledness.self, in: "EnablednessFixtures.swift").render().tlaBundle.root.tla
-        #expect(rendered.contains("IF (count > 0) THEN ENABLED divide ELSE FALSE"))
+        #expect(rendered.contains("IF (count > 0) THEN (ENABLED divide) ELSE FALSE"))
     }
 }

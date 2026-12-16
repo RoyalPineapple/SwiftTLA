@@ -23,7 +23,7 @@ struct StructEnablednessTests {
 
         let model = try compiledFixture(EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
         let text = try model.render(validation: scenario).tlaBundle.tla
-        #expect(text.contains("ENABLED Finish"))
+        #expect(text.contains("(ENABLED Finish) = (value = 2)"))
         #expect(text.contains("ENABLED Raise(2)"))
         #expect(text.contains("THEN ENABLED Raise(3) ELSE FALSE"))
     }
