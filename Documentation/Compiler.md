@@ -23,7 +23,10 @@ flowchart TD
     TC --> SP["Specialize<br/>Specializer"]
     SP --> IR["Typed IR: IRProgram"]
     IR --> SL["SwiftLowering"] --> SE["SwiftEmitter"] --> SWIFT["generated Swift"]
-    SRC --> SURF["GeneratedSurface<br/>case names, labels, locations"] --> SE
+    SRC --> SURF["GeneratedSurface<br/>names, locations and authored operations"]
+    SURF --> MC["MacroCompilation<br/>resolve assumptions and field identities"]
+    IR --> MC
+    MC --> SE
     IR --> TE["TLAEmitter"] --> TLA[".tla and .cfg"]
     TE --> PE["PlusCalEmitter"] --> PCAL["PlusCal"]
 ```
@@ -46,16 +49,28 @@ There is one IR. `IRExpr` is the expression form from lowering through type chec
 
 ## Two side inputs
 
-Two facts come straight from the Swift source and skip the AST:
+The compiler keeps two kinds of source information alongside the AST.
 
-- **Swift type facts** (`SourceTypeResolver`): the Swift types the author declared. Type checking needs them.
-- **The generated surface** (`GeneratedSurface`): Swift names for action cases, payload labels, record fields and source locations. Only the Swift backend needs them.
+- `SourceTypeResolver` supplies the Swift types the author declared to the IR type checker.
+- `GeneratedSurface` carries Swift names, payload labels, source locations and the operations captured before scheduling.
+
+`MacroCompilation` binds the recorded assumptions to the same `IRProgram`
+used for emission. Swift type-checks private, uncalled functions generated
+from those assumptions. Two fields of the same type satisfy the same type
+constraint, so covered actions also carry declaration and write identities
+through the executable step. For example, after `a = b` and `b = 0`, a read
+of `a` must still use the value captured by the first assignment.
+
+SwiftTLA inspects the generated syntax before returning the machine members.
+It checks the field projections and how dispatch and the visitor publish the
+step result. See [Model authoring](ModelAuthoring.md#what-a-model-build-checks)
+for the scope of these checks and the separate role of TLC.
 
 ## Modules
 
 | Module | Holds | Who imports it |
 |---|---|---|
-| `SwiftTLA` | The DSL and its AST (`DSL/`), runtime values (`Values/`), generated-machine support (`Runtime/`), the checker (`Checker/`), the TLA+ spelling shared by values and the compiler (`Formal/`), standard libraries (`StdLib/`) and the engine machines (`Engine/`) | Apps |
+| `SwiftTLA` | The internal model AST (`DSL/`), runtime values (`Values/`), generated-machine support (`Runtime/`), the checker (`Checker/`), the TLA+ spelling shared by values and the compiler (`Formal/`), standard libraries (`StdLib/`) and the engine machines (`Engine/`) | Apps |
 | `SwiftTLAMacros` | Model and authoring attributes, including `@TLAModel`, `@Action` and `@Process` | Apps |
 | `SwiftTLACompiler` | Every phase above | Macro plugins, `swifttla-generate`, export tools, tests |
 | `SwiftTLACompilerSupport` | The few Swift syntax readers that the declaration macros share with the compiler. It stays separate because the compiler depends on the standard libraries, which the declaration macros build | The compiler and the declaration macros |
