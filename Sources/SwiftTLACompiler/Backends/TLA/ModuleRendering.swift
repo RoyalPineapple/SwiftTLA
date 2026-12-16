@@ -547,7 +547,7 @@ extension IRProgram {
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
             definitions: [], definitionsBeforeInstances: instanceLines + (typeInvariant.map { [.rendered($0.definition)] } ?? []),
             definitionsAfterInstances: [], instances: instances,
-            recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
+            recursiveFunctions: renderer.resolvedFunctionSections(), renderedRefinements: renderedRefinements,
             renderedFormalModuleReplacements: formalModuleReplacements.map(renderer.formalModuleReplacement),
             configuration: metadata.tlcConfiguration(specificationName: layout.specificationName, behavior: behavior, replacements: replacements,
                 refinementNames: refinements.map(\.name), hasState: !layout.variables.isEmpty)
@@ -678,7 +678,7 @@ extension CompiledModuleMetadata {
             definitionsBeforeInstances: (formalRecursion + module.definitionsBeforeInstances.map { definitions[$0] })
                 .map(TLAModuleSource.Section.rendered),
             definitionsAfterInstances: module.definitionsAfterInstances.map { definitions[$0] },
-            instances: instances, recursiveFunctions: recursiveFunctions,
+            instances: instances, recursiveFunctions: recursiveFunctions.map(TLAModuleSource.Section.rendered),
             renderedRefinements: renderedRefinements,
             renderedFormalModuleReplacements: renderedFormalModuleReplacements,
             configuration: tlcConfiguration(specificationName: layout.specificationName, behavior: semantics.behavior,
@@ -690,7 +690,7 @@ extension CompiledModuleMetadata {
     func assembleModule(
         behavior: CompiledBehavior, renderer: TLAEmitter,
         definitions: [String], definitionsBeforeInstances: [TLAModuleSource.Section], definitionsAfterInstances: [String],
-        instances: [TLAModuleSource.Section], recursiveFunctions: [String], renderedRefinements: [String],
+        instances: [TLAModuleSource.Section], recursiveFunctions: [TLAModuleSource.Section], renderedRefinements: [String],
         renderedFormalModuleReplacements: [String], configuration: TLCConfiguration,
         requiredStandardModules: Set<StandardModule>, importedNames: [String], instancesAfterBehavior: Bool = false,
         globalFreeze: GlobalFreezeClauses? = nil
@@ -822,7 +822,7 @@ extension CompiledModuleMetadata {
         definitionsBeforeInstances: [TLAModuleSource.Section],
         definitionsAfterInstances: [String],
         renderedInstances: [TLAModuleSource.Section],
-        recursiveFunctions: [String],
+        recursiveFunctions: [TLAModuleSource.Section],
         renderedInvariants: [TLAModuleSource.Section],
         renderedTemporalProperties: [TLAModuleSource.Section],
         renderedConstraint: TLAModuleSource.Section?,
@@ -888,7 +888,7 @@ extension CompiledModuleMetadata {
                 + renderer.checkedCallDeclarations())
             for replacement in renderedFormalModuleReplacements { group([replacement]) }
             for definition in definitionsBeforeInstances { completed += [definition, .blank] }
-            group(recursiveFunctions)
+            if !recursiveFunctions.isEmpty { completed += recursiveFunctions + [.blank] }
             if !instancesAfterBehavior {
                 for instance in instances { completed += [instance, .blank] }
             }

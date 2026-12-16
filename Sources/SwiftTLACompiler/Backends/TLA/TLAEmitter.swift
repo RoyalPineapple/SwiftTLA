@@ -785,6 +785,10 @@ struct TLAEmitter {
     }
 
     func resolvedFunctionDefinitions(excluding excluded: Set<ResolvedFunctionID> = []) throws -> [String] {
+        try resolvedFunctionSections(excluding: excluded).map(\.text)
+    }
+
+    func resolvedFunctionSections(excluding excluded: Set<ResolvedFunctionID> = []) throws -> [TLAModuleSource.Section] {
         // A LAMBDA is written where it is passed.
         let lambdas = operatorParameters?.lambdas ?? []
         let written = functions.indices.map(ResolvedFunctionID.init(ordinal:)).filter { id in
@@ -796,15 +800,26 @@ struct TLAEmitter {
         // ones it calls; they may call the recursive definitions, which the RECURSIVE line declares before them.
         let higherOrder = orderedByCalls(written.filter { operatorParameters?.signatures[$0] != nil })
         let recursive = written.filter { operatorParameters?.signatures[$0] == nil }
-        let signatures = try recursive.map { id in
-            let name = try resolvedFunctionName(id)
-            let captures = try functionStateParameters(id)
-            let parameters = functions[id.ordinal].parameters.count - (operatorParameters?.callbackCaptureCounts[id] ?? 0)
-            let slots = Array(repeating: "_", count: parameters + captures.count).joined(separator: ", ")
-            return name + (slots.isEmpty ? "" : "(\(slots))")
+        var sections: [TLAModuleSource.Section] = []
+        if !recursive.isEmpty {
+            let signatures = try recursive.enumerated().map { index, id in
+                let name = try resolvedFunctionName(id)
+                let captures = try functionStateParameters(id)
+                let parameters = functions[id.ordinal].parameters.count - (operatorParameters?.callbackCaptureCounts[id] ?? 0)
+                let slotCount = parameters + captures.count
+                let placeholders = (0..<slotCount).map { slot in
+                    PlaceholderSyntax(trailingComma: slot + 1 == slotCount ? nil : .commaToken(trailingTrivia: .space))
+                }
+                let arity = placeholders.isEmpty ? nil : ArityClauseSyntax(placeholders: PlaceholderListSyntax(placeholders))
+                let declarator = IdentifierDeclaratorSyntax(name: .identifier(name), arity: arity)
+                return ConstantItemSyntax(declarator: .identifier(declarator),
+                    trailingComma: index + 1 == recursive.count ? nil : .commaToken(trailingTrivia: .space))
+            }
+            let declaration = RecursiveDeclSyntax(recursiveKeyword: .keyword(.RECURSIVE, trailingTrivia: .space),
+                items: ConstantItemListSyntax(signatures))
+            sections.append(.syntax([DeclSyntax(declaration)]))
         }
-        return try (signatures.isEmpty ? [] : ["RECURSIVE " + signatures.joined(separator: ", ")])
-            + (higherOrder + recursive).map(resolvedFunctionDefinition)
+        return try sections + (higherOrder + recursive).map { .rendered(try resolvedFunctionDefinition($0)) }
     }
 
     /// The functions, each after every function in the list that it reaches through calls or the callbacks it passes.

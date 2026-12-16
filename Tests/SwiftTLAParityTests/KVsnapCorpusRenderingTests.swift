@@ -22,10 +22,24 @@ struct KVsnapCorpusRenderingTests {
         }
     }
 
-    @Test("replacing the PlusCal translation keeps the declared module dependencies")
+    @Test("KVsnap partitions its forward declarations and preserves imports through retranslation")
     func retranslatedModuleRetainsImportedClosure() throws {
         let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
         let original = try rendered.plusCalBundle()
+        let lines = original.tla.split(separator: "\n")
+        let algorithm = try #require(lines.firstIndex { $0.hasPrefix("(*--algorithm KVsnap {") })
+        let begin = try #require(lines.firstIndex(of: "\\* BEGIN TRANSLATION"))
+        let end = try #require(lines.firstIndex(of: "\\* END TRANSLATION"))
+        try #require(algorithm < begin && begin < end)
+
+        let before = try forwardDefinitions(in: lines[..<algorithm])
+        let translated = try forwardDefinitions(in: lines[(begin + 1)..<end])
+        let direct = try forwardDefinitions(in: rendered.tlaBundle.tla.split(separator: "\n")[...])
+        #expect(Set(before.keys).isSuperset(of: ["InitialState", "SnapshotIsolation_1", "perms"]))
+        #expect(Set(translated.keys) == ["sequence", "transactionValue"])
+        #expect(Set(before.keys).isDisjoint(with: translated.keys))
+        #expect(before.merging(translated, uniquingKeysWith: { before, _ in before }) == direct)
+
         let marker = "\\* BEGIN TRANSLATION\n"
         let translation = original.tla.replacingOccurrences(of: marker, with: marker + "\\* external translation\n")
         try #require(translation != original.tla)
@@ -46,6 +60,27 @@ struct KVsnapCorpusRenderingTests {
         #expect(throws: GeneratedTLCOracle.Error.self) {
             _ = try GeneratedTLCOracle.translatorBundle(changed, replacingTranslationIn: original)
         }
+    }
+
+    private func forwardDefinitions(in lines: ArraySlice<Substring>) throws -> [Substring: Substring] {
+        var definitions: [Substring: Substring] = [:]
+        for declaration in lines.indices where lines[declaration].hasPrefix("RECURSIVE ") {
+            // KVsnap uses ordinary operator names and underscore placeholders in its top-level signatures.
+            let names = lines[declaration].dropFirst("RECURSIVE ".count).split {
+                !$0.isLetter && !$0.isNumber && $0 != "_"
+            }
+            for name in names where name != "_" {
+                let bodies = lines.indices.filter {
+                    lines[$0].hasPrefix("\(name)(") || lines[$0].hasPrefix("\(name) ==")
+                }
+                try #require(bodies.count == 1, "Expected one definition of \(name) in the forward declaration's section.")
+                let body = try #require(bodies.first)
+                #expect(declaration < body, "Expected forward declaration of \(name) before its definition.")
+                let duplicate = definitions.updateValue(lines[body], forKey: name)
+                #expect(duplicate == nil, "Duplicate forward declaration of \(name).")
+            }
+        }
+        return definitions
     }
 
     @Test("KVsnap compiled bundles preserve module closure and properties")

@@ -114,7 +114,7 @@ enum PlusCalTranslationSection {
                 RenderedSpecificationDefinition.initialization(predicates: selection.ordinaryPredicates))
         }
         while true {
-            let translation = retained(body: body, outside: before + after)
+            let translation = try retained(body: body, outside: before + after)
             let used = translation.reduce(into: Set<String>()) { $0.formUnion($1.references) }
             let remaining = after.filter { $0.names.isDisjoint(with: used) }
             if remaining.count == after.count {
@@ -138,11 +138,25 @@ enum PlusCalTranslationSection {
     /// - Parameters:
     ///   - body: the rendered declarations of the formal module.
     ///   - outside: the declarations that the PlusCal file states before or after the translation.
-    private static func retained(body: [InspectedSection], outside: [InspectedSection]) -> [InspectedSection] {
+    private static func retained(body: [InspectedSection], outside: [InspectedSection]) throws -> [InspectedSection] {
         let outsideText = Set(outside.map { $0.section.text })
         let outsideNames = outside.reduce(into: Set<String>()) { $0.formUnion($1.names) }
-        return body.filter {
-            ($0.names.isEmpty || !$0.names.isSubset(of: outsideNames)) && !outsideText.contains($0.section.text)
+        return try body.compactMap { declaration in
+            guard declaration.names.isEmpty || !declaration.names.isSubset(of: outsideNames),
+                  !outsideText.contains(declaration.section.text) else { return nil }
+            guard case .syntax(let nodes) = declaration.section, nodes.count == 1,
+                  var recursive = nodes.first?.as(RecursiveDeclSyntax.self) else { return declaration }
+
+            // One signature list can precede both prelude functions and definitions that stay in the translation.
+            var signatures = recursive.items.filter { item in
+                guard case .identifier(let name) = item.declarator else { return true }
+                return !outsideNames.contains(name.name.text)
+            }
+            if signatures.count == recursive.items.count { return declaration }
+            guard let last = signatures.indices.last else { return nil }
+            signatures[last].trailingComma = nil
+            recursive.items = ConstantItemListSyntax(signatures)
+            return try InspectedSection(.syntax([DeclSyntax(recursive)]))
         }
     }
 
