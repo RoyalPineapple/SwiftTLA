@@ -1536,8 +1536,12 @@ struct Lowerer {
                     }()
                 case .not, .and, .or, .ifThenElse:
                     scheduleBooleanBranch(expression, at: path, scope: scope, on: &tasks)
-                case .printReturning(let value, let result): scheduleBinary(value, result, at: path, scope: scope, operation: .printReturning, on: &tasks)
-                case .printT(let value): scheduleUnary(value, at: path, scope: scope, operation: .printT, on: &tasks)
+                case .printReturning(let value, let result):
+                    requiredStandardModules.insert(.tlc)
+                    scheduleBinary(value, result, at: path, scope: scope, operation: .printReturning, on: &tasks)
+                case .printT(let value):
+                    requiredStandardModules.insert(.tlc)
+                    scheduleUnary(value, at: path, scope: scope, operation: .printT, on: &tasks)
                 case .cardinality(let value): scheduleUnary(value, at: path, scope: scope, operation: .cardinality, on: &tasks)
                 case .powerSet(let value): scheduleUnary(value, at: path, scope: scope, operation: .powerSet, on: &tasks)
                 case .sequenceSet(let value): scheduleUnary(value, at: path, scope: scope, operation: .sequenceSet, on: &tasks)
