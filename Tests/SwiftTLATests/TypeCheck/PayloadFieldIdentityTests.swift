@@ -172,7 +172,8 @@ extension ExecutableFieldIdentityTests {
         let authored = try payloadDeclaration(source, name: name)
         let compilation = try ModelSourceCompiler.parseAndVerify(authored)
         let ordinal = try #require(compilation.program.layout.actions.first { $0.declaration.name == "Raise" }).id.ordinal
-        let expanded = try expandedModel(source)
+        // The shared fixture contains multiple models. The expansion host accepts one declaration.
+        let expanded = try expandedModel("import SwiftTLA\nimport SwiftTLAMacros\n" + authored.trimmedDescription)
         let original = try payloadDeclaration(expanded, name: name)
         try FieldIdentityProjection.validate(in: original, for: compilation)
         let uses = try stepUses(named: "_isEnabled\(ordinal)", in: expanded, modelName: name, parameterCount: 3)
