@@ -197,6 +197,19 @@ public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, 
 
     deinit { replies.finish() }
 
+    /// Connects generated execution. Only the session interprets observed requests as callbacks.
+    @_documentation(visibility: internal)
+    public static func _connectGenerated(
+        machine: Machine,
+        observing: @escaping (inout Machine, Action) throws -> [TransitionEffectObservation],
+        receiving makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> Effects.Receiver,
+        isolation: isolated any Actor = #isolation
+    ) -> TransitionEffectSession {
+        connect(machine: machine, performing: { candidate, action in
+            try observing(&candidate, action).map { try Effects.prepare($0, isolation: isolation) }
+        }, receiving: makeReceiver, isolation: isolation)
+    }
+
     /// Connects a machine on the caller's actor. The caller must be on an actor: code with no actor
     /// does not compile.
     public static func connect(
@@ -233,22 +246,24 @@ public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, 
             throw CancellationError()
         }
         try advance(.begin)
-        var candidate = machine
-        let requests: [Request]
+        let prepared: NativePreparedEffectCommit<Machine, Effects>
         do {
-            requests = try perform(&candidate, action)
+            var candidate = machine
+            let requests = try perform(&candidate, action)
+            prepared = .init(next: candidate, requests: requests)
         } catch {
             try advance(.rejectStep)
             throw error
         }
-        for _ in requests { try advance(.issue) }
+        for _ in 0..<prepared.requestCount { try advance(.issue) }
         try advance(.commit)
-        machine = candidate
-        for request in requests {
-            try advance(.deliver)
-            request(receiver)
-        }
+        let delivery = prepared.publish(on: self)
+        try delivery.deliver(to: receiver) { try advance(.deliver) }
         try advance(.finish)
+    }
+
+    func publishEffectMachine(_ next: Machine) {
+        machine = next
     }
 
     /// Ends the session. Every later send throws `CancellationError` and changes nothing, also a

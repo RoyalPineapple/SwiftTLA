@@ -301,9 +301,9 @@ extension SwiftEmitter {
                     _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(effects).Receiver,
                     isolation: isolated any _Concurrency.Actor = #isolation
                 ) -> SwiftTLA.TransitionEffectSession<Self, Action, \(effects)> {
-                    .connect(machine: self, performing: { machine, action in
+                    ._connectGenerated(machine: self, observing: { machine, action in
                         try machine.send(action)
-                        return try Self._effectObservations(in: machine._execution).map { try \(effects).prepare($0, isolation: isolation) }
+                        return try Self._effectObservations(in: machine._execution)
                     }, receiving: makeReceiver, isolation: isolation)
                 }
                 """)

@@ -156,21 +156,18 @@ extension SwiftEmitter {
 
             /// Connects the pair to the application's receivers of the unwired effects.
             ///
-            /// One `send` commits the step, runs the waiting deliveries until both queues are empty,
-            /// then hands the unwired requests of all those steps to the receivers, in order.
+            /// One `send` runs the step and waiting deliveries until both queues are empty. It commits
+            /// the pair, then hands the unwired requests of all those steps to the receivers, in order.
             public func connect(
                 _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(requests).Receiver,
                 isolation: isolated any _Concurrency.Actor = #isolation
             ) -> SwiftTLA.TransitionEffectSession<Machine, Action, \(requests)> {
-                .connect(machine: self, performing: { machine, action in
-                    let prepared = try SwiftTLA._nativePreparePair(machine) { next in
-                        var requested: [SwiftTLA.TransitionEffectObservation] = []
-                        try next._send(action) {
-                            try SwiftTLA._nativeAppendContents(&requested, \(checked)._effectObservations(in: $0.snapshot))
-                        }
-                        return try SwiftTLA._nativeMap(requested) { try \(requests).prepare($0, isolation: isolation) }
+                ._connectGenerated(machine: self, observing: { candidate, action in
+                    var requested: [SwiftTLA.TransitionEffectObservation] = []
+                    try candidate._send(action) {
+                        try SwiftTLA._nativeAppendContents(&requested, \(checked)._effectObservations(in: $0.snapshot))
                     }
-                    return prepared.commit(to: &machine)
+                    return requested
                 }, receiving: makeReceiver, isolation: isolation)
             }
             """
