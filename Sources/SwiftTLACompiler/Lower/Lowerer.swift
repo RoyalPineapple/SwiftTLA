@@ -60,6 +60,7 @@ struct Lowerer {
     private let formalParameters: Set<String>
     private let incomingModuleParameters: [FormalModuleReplacement]
     private let authoredAlgorithm: AlgorithmModel?
+    private let terminationProperty: NamedTemporal?
     private let reservedRenderedNames: Set<String>
     private let rootOperators: [String: OperatorID]
     private let importedOperatorIDs: Set<OperatorID>
@@ -92,6 +93,7 @@ struct Lowerer {
         formalParameters = Set(spec.formalParameters.map(\.name))
         self.incomingModuleParameters = incomingModuleParameters
         authoredAlgorithm = spec.sourceAlgorithms.first?.model
+        terminationProperty = spec.temporalProperties.first { $0.name == "Termination" }
         var renderedNames = spec.renderedDeclarationNames()
         renderedNames.formUnion(spec.symmetrySets.map { "Symm\($0.variableName)" })
         renderedNames.formUnion(incomingModuleParameters.map(\.operatorName))
@@ -812,7 +814,7 @@ struct Lowerer {
         in algorithm: AlgorithmModel
     ) throws -> (properties: [CompiledPropertyLayout], translatorOwnedNames: Set<String>) {
         func isTranslatorTermination(_ temporal: NamedTemporal) -> Bool {
-            guard temporal.name == "Termination",
+            guard temporal.name == "Termination", temporal.bindings.isEmpty,
                   case .eventually(let expression) = temporal.expr
             else { return false }
             if algorithm.processes.isEmpty {
@@ -836,7 +838,12 @@ struct Lowerer {
                 }
             }
 
-            var remaining = Set(algorithm.processes.map(\.domain))
+            func population(_ domain: StateExpr) -> StateExpr {
+                guard let members = domain.literalSetMembers else { return domain }
+                return .value(.set(Set(members)))
+            }
+
+            var remaining = Set(algorithm.processes.map { population($0.domain) })
             var predicates = [expression]
             while let predicate = predicates.popLast() {
                 let domain: StateExpr
@@ -851,7 +858,7 @@ struct Lowerer {
                     guard let id = finishedProcess(in: predicate) else { return false }
                     domain = .setLiteral([id])
                 }
-                guard remaining.remove(domain) != nil else { return false }
+                guard remaining.remove(population(domain)) != nil else { return false }
             }
             return remaining.isEmpty
         }
@@ -907,7 +914,12 @@ struct Lowerer {
             return (properties, translatorOwnedNames)
         }
 
-        return try collect(algorithm.components, path: "components")
+        var plan = try collect(algorithm.components, path: "components")
+        // A struct model declares its temporal properties on the model, outside the process body.
+        if let terminationProperty, isTranslatorTermination(terminationProperty) {
+            plan.translatorOwnedNames.insert(terminationProperty.name)
+        }
+        return plan
     }
 
     private mutating func authoredPlusCalState(

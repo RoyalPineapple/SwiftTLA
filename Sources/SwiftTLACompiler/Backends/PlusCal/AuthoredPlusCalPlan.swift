@@ -9,6 +9,33 @@ internal struct CompiledAuthoredPlusCalAlgorithmPlan: Sendable {
     let sequentialSteps: [CompiledAuthoredPlusCalStep]
     let properties: [CompiledPropertyLayout]
     let translatorOwnedPropertyNames: Set<String>
+
+    /// A finite body or an explicit transfer to Done keeps the translator's terminal stutter.
+    /// The translator omits it if any process consists solely of a literal `while (TRUE)`
+    /// and there is no explicit transfer to Done.
+    func translatorDeclaresTermination(layout: DeclTable) -> Bool {
+        let bodies = processes.isEmpty ? [sequentialSteps] : processes.map(\.steps)
+        let hasEndlessWhile = bodies.contains { steps in
+            steps.count == 1 && steps[0].loopCondition?.operation == .value(.boolean(true))
+        }
+        if !hasEndlessWhile { return true }
+
+        var pending = (bodies + procedures.map(\.steps)).flatMap { $0.flatMap(\.statements) }
+        while let statement = pending.popLast() {
+            switch statement {
+            case .goto(let target) where layout.controlLocation(target)?.formalName == "Done":
+                return true
+            case .letBinding(_, _, let body), .with(_, _, let body):
+                pending.append(contentsOf: body)
+            case .ifElse(_, let first, let second), .either(let first, let second):
+                pending.append(contentsOf: first)
+                pending.append(contentsOf: second)
+            default:
+                break
+            }
+        }
+        return false
+    }
 }
 
 internal struct CompiledAuthoredPlusCalState: Sendable {
