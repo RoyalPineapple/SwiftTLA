@@ -40,15 +40,16 @@ enum SwiftLowering: Sendable {
             self = .ordinary(parameterOrder: [])
             return
         }
-        let parameters = Set(resolved.parameters.map(\.binder))
+        let parameterList = resolved.parameters.map(\.binder)
+        let parameters = Set(parameterList)
         let prefix = Self.entryReads(resolved.body, parameters: parameters)
-        let eager = resolved.parameters.prefix(resolved.eagerArgumentCount).map(\.binder)
+        let eager = Array(parameterList.prefix(resolved.eagerArgumentCount))
         var seen = Set(eager)
         let order = eager + prefix.bindings.filter { seen.insert($0).inserted }
         // Swift value arguments run at entry. Formal arguments may be forced
         // here only where their first use precedes any other fallible operation.
         guard let body = Self.lower(resolved.body, returningTo: function, visited: [function], functions: functions),
-              seen == parameters || Self.canDeferArguments(in: body, parameters: resolved.parameters.map(\.binder),
+              seen == parameters || Self.canDeferArguments(in: body, parameters: parameterList,
                   deferred: parameters.subtracting(seen))
         else {
             self = .ordinary(parameterOrder: order)

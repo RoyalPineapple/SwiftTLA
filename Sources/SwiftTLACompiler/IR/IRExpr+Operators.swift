@@ -11,7 +11,7 @@ package struct CompiledCaseBranch: Hashable, Sendable {
 
 /// An ordered, nonempty CASE. Each test owns its selected value; OTHER belongs to no arm.
 package struct CompiledCase: Hashable, Sendable {
-    enum OperandRole { case condition, value, otherwise }
+    enum OperandRole: Hashable { case condition(Int), value(Int), otherwise }
 
     // Keep one complete arm through every rewrite. OTHER alone cannot supply the final condition and value.
     // [Compiler invariants](../README.md#ordered-selection)
@@ -38,23 +38,46 @@ package struct CompiledCase: Hashable, Sendable {
         try remaining.forEach(visit)
     }
 
-    func forEachOperand(_ visit: (OperandRole, IRExpr) -> Void) {
-        forEachBranch { branch in
-            visit(.condition, branch.condition)
-            visit(.value, branch.value)
+    func operand(at role: OperandRole) -> IRExpr? {
+        switch role {
+        case .condition(let index): branch(at: index).condition
+        case .value(let index): branch(at: index).value
+        case .otherwise: otherwise
         }
-        if let otherwise { visit(.otherwise, otherwise) }
     }
 
-    /// Generic rewriters supply transformed children in the structural traversal order.
-    func replacingOperands(_ operands: [IRExpr]) -> Self {
-        precondition(operands.count == operandCount)
-        func branch(at offset: Int) -> CompiledCaseBranch {
-            CompiledCaseBranch(condition: operands[offset], value: operands[offset + 1])
+    func successor(of role: OperandRole) -> OperandRole? {
+        switch role {
+        case .condition(let index): .value(index)
+        case .value(let index) where index + 1 < branchCount: .condition(index + 1)
+        case .value: otherwise == nil ? nil : .otherwise
+        case .otherwise: nil
         }
-        let remaining = stride(from: 2, to: branchCount * 2, by: 2).map { branch(at: $0) }
-        return .init(first: branch(at: 0), remaining: remaining,
-            otherwise: otherwise.map { _ in operands[branchCount * 2] })
+    }
+
+    func forEachOperand(reversed: Bool = false, _ visit: (OperandRole, IRExpr) throws -> Void) rethrows {
+        if reversed, let otherwise { try visit(.otherwise, otherwise) }
+        for offset in 0..<branchCount {
+            let index = reversed ? branchCount - 1 - offset : offset
+            let arm = branch(at: index)
+            if reversed {
+                try visit(.value(index), arm.value)
+                try visit(.condition(index), arm.condition)
+            } else {
+                try visit(.condition(index), arm.condition)
+                try visit(.value(index), arm.value)
+            }
+        }
+        if !reversed, let otherwise { try visit(.otherwise, otherwise) }
+    }
+
+    func mapOperands(_ transform: (OperandRole, IRExpr) throws -> IRExpr) rethrows -> Self {
+        func rewrite(_ index: Int, _ arm: CompiledCaseBranch) throws -> CompiledCaseBranch {
+            try .init(condition: transform(.condition(index), arm.condition), value: transform(.value(index), arm.value))
+        }
+        return try .init(first: rewrite(0, first),
+            remaining: remaining.enumerated().map { try rewrite($0.offset + 1, $0.element) },
+            otherwise: otherwise.map { try transform(.otherwise, $0) })
     }
 }
 
@@ -342,7 +365,7 @@ extension IRExpr {
                 if eager { visit(value, scope: scope) }
 
             default:
-                expression.children.forEach { visit($0, scope: scope) }
+                expression.forEachStructuralOperand { _, child in visit(child, scope: scope) }
             }
         }
 
@@ -402,18 +425,8 @@ package indirect enum IRAction: Sendable {
     case or(Self, Self)
 
     package func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> IRAction {
-        switch self {
-        case .assign(let id, let value): return .assign(id, try transform(value))
-        case .unchanged(let id): return .unchanged(id)
-        case .guard_(let predicate): return .guard_(try transform(predicate).recordingGuard(predicate.guardObservation))
-        case .existsAction(let id, let domain, let body):
-            return .existsAction(id, try transform(domain), try body.map(transform))
-        case .define(let id, let value, let body):
-            return .define(id, try transform(value), try body.map(transform))
-        case .ifElse(let condition, let yes, let no):
-            return .ifElse(try transform(condition), try yes.map(transform), try no.map(transform))
-        case .and(let lhs, let rhs): return .and(try lhs.map(transform), try rhs.map(transform))
-        case .or(let lhs, let rhs): return .or(try lhs.map(transform), try rhs.map(transform))
+        try traverse(scope: .init(), mode: .rewrite, observe: { _, _ in }) { expression, _, _ in
+            try transform(expression)
         }
     }
 }
@@ -501,8 +514,9 @@ package struct CompiledAction: Sendable {
     package func map(
         _ transform: (IRExpr) throws -> IRExpr
     ) rethrows -> CompiledAction {
-        .init(id: id, bindings: try bindings.map { try $0.map(transform) },
-            body: try body.map(transform))
+        try traverse(mode: .rewrite, observe: { _, _ in }) { expression, _, _ in
+            try transform(expression)
+        }
     }
 }
 

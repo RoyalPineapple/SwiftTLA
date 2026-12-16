@@ -54,49 +54,98 @@ package struct CompiledBehavior: Sendable {
     package func map(
         _ transform: (IRExpr) throws -> IRExpr
     ) rethrows -> CompiledBehavior {
-        try .init(
-            checkDeadlock: checkDeadlock,
-            parameterDomains: parameterDomains.mapValues(transform),
-            checkingRegisterInitializations: checkingRegisterInitializations.mapValues(transform),
-            namedViews: try namedViews.map { ($0.name, try transform($0.expression)) },
-            namedPostconditions: try namedPostconditions.map { try $0.map(transform) },
-            validationScenarios: try validationScenarios.map { scenario -> CompiledValidationScenario in
-                let bindings = try scenario.bindings.mapValues(transform)
-                let view = try scenario.view.map(transform)
-                let postcondition = try scenario.postcondition.map(transform)
-                return .init(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
-                    bindings: bindings, expectations: scenario.expectations,
-                    deadlockExpectation: scenario.deadlockExpectation,
-                    checks: scenario.checks, checkDeadlock: scenario.checkDeadlock,
-                    behavior: scenario.behavior, checkingMode: scenario.checkingMode,
-                    symmetry: scenario.symmetry, fairnessProfileIndex: scenario.fairnessProfileIndex,
-                    view: view, postcondition: postcondition,
-                    postconditionName: scenario.postconditionName,
+        try traverse(mode: .rewrite, observe: { _, _ in }) { expression, _, _ in
+            try transform(expression)
+        }
+    }
+
+    func traverse(
+        mode: IRStructuralMode, observe: IRStructuralObserver,
+        expression: IRStructuralExpression
+    ) rethrows -> Self {
+        let root = IRStructuralScope()
+        let parameterDomains = try mode.mapValues(parameterDomains) { try expression($0, root, .domain) }
+        let registerInitializations = try mode.mapValues(checkingRegisterInitializations) {
+            try expression($0, root, .initializer)
+        }
+        let views = try mode.map(namedViews) { view in
+            let value = try expression(view.expression, root, .view)
+            return (view.name, value)
+        }
+        let postconditions = try mode.map(namedPostconditions) { postcondition in
+            let value = try expression(postcondition.expression, root, .postcondition)
+            return mode.assemble(postcondition) {
+                .init(swiftName: postcondition.swiftName, name: postcondition.name, expression: value)
+            }
+        }
+        let scenarios = try mode.map(validationScenarios) { scenario in
+            let scope = IRStructuralScope(.scenario(scenario.name))
+            let bindings = try mode.mapValues(scenario.bindings) { try expression($0, scope, .value) }
+            let view = try scenario.view.map { try expression($0, scope, .view) }
+            let postcondition = try scenario.postcondition.map { try expression($0, scope, .postcondition) }
+            return mode.assemble(scenario) {
+                .init(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
+                    bindings: bindings, expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
+                    checks: scenario.checks, checkDeadlock: scenario.checkDeadlock, behavior: scenario.behavior,
+                    checkingMode: scenario.checkingMode, symmetry: scenario.symmetry, fairnessProfileIndex: scenario.fairnessProfileIndex,
+                    view: view, postcondition: postcondition, postconditionName: scenario.postconditionName,
                     postconditionExpectation: scenario.postconditionExpectation)
-            },
-            initializations: initializations.map {
-                (variable: $0.variable, initialization: try $0.initialization.map(transform))
-            },
-            initialInvariant: initialInvariant,
-            actions: actions.map { try $0.map(transform) },
-            enabledActionIndices: enabledActionIndices,
-            enabledActionDependencies: enabledActionDependencies,
-            invariants: invariants.map { try $0.map(transform) },
-            reachabilityProperties: reachabilityProperties.map { try $0.map(transform) },
-            temporalProperties: temporalProperties.map { property in
-                try .init(id: property.id, name: property.name,
-                    expression: property.expression.map { try $0.map(transform) },
-                    bindings: property.bindings.map { try $0.map(transform) })
-            },
-            fairness: fairness.map { try $0.map(transform) },
-            fairnessProfiles: try fairnessProfiles.map { profile in
-                .init(name: profile.name, operatorName: profile.operatorName,
-                    excludedActions: profile.excludedActions,
-                    fairness: try profile.fairness.map { try $0.map(transform) })
-            },
-            constraint: constraint.map { try $0.map(transform) },
-            actionConstraint: actionConstraint.map { try $0.map(transform) },
-            assume: assume.map { try $0.map(transform) })
+            }
+        }
+        let initializations = try mode.map(initializations) { entry in
+            let initialization = try entry.initialization.map { try expression($0, root, .initializer) }
+            return (variable: entry.variable, initialization: initialization)
+        }
+        let actions = try mode.map(actions) { try $0.traverse(mode: mode, observe: observe, expression: expression) }
+        let invariants = try mode.map(invariants) { predicate in
+            try predicate.map { try expression($0, .init(.property(predicate.id)), .condition) }
+        }
+        let reachability = try mode.map(reachabilityProperties) { predicate in
+            try predicate.map { try expression($0, .init(.property(predicate.id)), .condition) }
+        }
+        let temporals = try mode.map(temporalProperties) { property in
+            let scope = IRStructuralScope(.property(property.id))
+            let predicateScope = scope.binding(property.bindings.map(\.binder))
+            let condition: TemporalCondition<CompiledStateQuery>
+            switch mode {
+            case .read:
+                for predicate in property.expression.predicates {
+                    _ = try expression(predicate.expression, predicateScope, .condition)
+                }
+                condition = property.expression
+            case .rewrite:
+                condition = try property.expression.map { predicate in
+                    try predicate.map { try expression($0, predicateScope, .condition) }
+                }
+            }
+            var bindingScope = scope
+            let bindings = try mode.map(property.bindings) { binding in
+                let value = try binding.map { try expression($0, bindingScope, .domain) }
+                bindingScope = bindingScope.binding(binding.binder)
+                return value
+            }
+            return mode.assemble(property) {
+                .init(id: property.id, name: property.name, expression: condition, bindings: bindings)
+            }
+        }
+        let fairness = try mode.map(fairness) { try $0.traverse(mode: mode, expression: expression) }
+        let profiles = try mode.map(fairnessProfiles) { profile in
+            let conditions = try mode.map(profile.fairness) { try $0.traverse(mode: mode, expression: expression) }
+            return mode.assemble(profile) {
+                .init(name: profile.name, operatorName: profile.operatorName, excludedActions: profile.excludedActions, fairness: conditions)
+            }
+        }
+        let constraint = try constraint.map { try $0.map { try expression($0, root, .condition) } }
+        let actionConstraint = try actionConstraint.map { try $0.map { try expression($0, root, .condition) } }
+        let assume = try assume.map { try $0.map { try expression($0, root, .condition) } }
+        return mode.assemble(self) {
+            .init(checkDeadlock: checkDeadlock, parameterDomains: parameterDomains,
+                checkingRegisterInitializations: registerInitializations, namedViews: views, namedPostconditions: postconditions,
+                validationScenarios: scenarios, initializations: initializations, initialInvariant: initialInvariant, actions: actions,
+                enabledActionIndices: enabledActionIndices, enabledActionDependencies: enabledActionDependencies,
+                invariants: invariants, reachabilityProperties: reachability, temporalProperties: temporals,
+                fairness: fairness, fairnessProfiles: profiles, constraint: constraint, actionConstraint: actionConstraint, assume: assume)
+        }
     }
 
 }
@@ -135,4 +184,17 @@ package struct CompiledValidationScenario: Sendable {
     package let postcondition: IRExpr?
     package let postconditionName: String?
     package let postconditionExpectation: ValidationExpectation?
+}
+
+extension CompiledFairnessCondition {
+    fileprivate func traverse(
+        mode: IRStructuralMode, expression: IRStructuralExpression
+    ) rethrows -> Self {
+        let root = IRStructuralScope()
+        let projection = try projection.map { try expression($0, root, .fairnessProjection) }
+        let preserved = try preserved.map { try expression($0, root, .fairnessPreserved) }
+        return mode.assemble(self) {
+            .init(scope: scope, isStrong: isStrong, projection: projection, preserved: preserved, enabledActions: enabledActions)
+        }
+    }
 }

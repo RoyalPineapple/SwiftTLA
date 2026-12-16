@@ -139,12 +139,20 @@ package struct IRExpr: Hashable, Sendable {
         operands = children
     }
 
-    /// Rebuild the same operand roles when a generic pass has rewritten the children.
-    static func rebuilding(operation: CompiledOperation, resultType: CompiledValueType, children: [Self]) -> Self {
+    enum OperandRole {
+        case ordinary(Int)
+        case selection(CompiledCase.OperandRole)
+    }
+
+    func forEachStructuralOperand(reversed: Bool = false, _ visit: (OperandRole, Self) throws -> Void) rethrows {
         if case .caseExpr(let selection) = operation {
-            return .init(operation: .caseExpr(selection.replacingOperands(children)), resultType: resultType, children: [])
+            try selection.forEachOperand(reversed: reversed) { try visit(.selection($0), $1) }
+        } else {
+            for offset in operands.indices {
+                let index = reversed ? operands.count - 1 - offset : offset
+                try visit(.ordinary(index), operands[index])
+            }
         }
-        return .init(operation: operation, resultType: resultType, children: children)
     }
 
     /// Validate the shape before a compiler pass indexes or ignores any child.

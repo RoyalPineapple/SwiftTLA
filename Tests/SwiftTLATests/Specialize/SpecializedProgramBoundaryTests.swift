@@ -65,34 +65,54 @@ struct SpecializedProgramBoundaryTests {
         }
     }
 
-    @Test("The publication boundary rejects a capture count outside a specialized LET signature",
-          arguments: [false, true])
-    func rejectsInvalidLocalCaptureCount(excessive: Bool) throws {
-        let definition = FormalOperatorDefinition(name: "AtLeast", parameters: [.value("minimum", typeName: "Int")],
-            body: .letIn([
-                LocalOperator("Raise", parameters: ["n"], body: .ifThenElse(
-                    .lessThan(.variable("n"), .variable("minimum")), .variable("minimum"), .variable("n")))
-            ], .operatorApplication(.reference("Raise", arity: 1), [.value(.int(2))])))
-        let call = StateExpr.operatorApplication(.reference("AtLeast", arity: 1), [.value(.variable("count"))])
+    @Test("A local call retains lexical argument identity, and publication rejects an omitted argument")
+    func bindsLexicalArguments() throws {
+        let local = LocalOperator("Between", parameters: ["n"], body: .and(
+            .lessThan(.variable("lower"), .variable("n")), .lessThan(.variable("n"), .variable("upper"))))
+        let written = StateExpr.letValue("lower", .int(3), .letValue("upper", .int(9),
+            .letIn([local], .operatorApplication(.reference("Between", arity: 1), [.value(.int(7))]))))
         let model = TLASpec(name: "SealedCapture", variables: [.init(name: "count", initial: .int(0))],
-            actions: [.init(name: "advance", body: .assign(.named("count"), call))],
-            invariants: [], formalOperatorDefinitions: [definition])
-        var storage = try specialized(try model.compile())
+            actions: [], invariants: [.init(name: "Ordered", body: written)])
+        let storage = try specialized(try model.compile())
         let original = try IRProgram(sealing: storage)
-        #expect(try original.renderModule().renderedModuleSource.contains("AtLeast(minimum) == (LET Raise(n) =="))
-        let local = try #require(storage.localFunctionNames.first(where: { $0.value == "Raise" })?.key)
-        let scope = try #require(storage.localFunctionScopes[local])
-        #expect(scope.capturedParameterCount == 1)
-        let parameterCount = original[local].parameters.count
-        let captureCount = excessive ? parameterCount + 1 : -1
-        storage.localFunctionScopes[local] = .init(declaringFunctions: scope.declaringFunctions,
-            capturedParameterCount: captureCount)
+        let lower = try #require(storage.behavior.invariants.first?.predicate.expression)
+        let upper = try #require(lower.children.last)
+        let call = try #require(upper.children.last)
+        guard case .letValue = lower.operation, case .letValue = upper.operation, case .call(let id) = call.operation else {
+            Issue.record("Expected a call inside the two lexical bindings")
+            return
+        }
+        let arguments = try original[id].signature.arguments(call.children, for: id)
+        #expect(arguments.formals.count == 1)
+        #expect(arguments.lexicalCaptures.count == 2)
+        #expect(arguments.callbackCaptures.isEmpty)
+        #expect(try original.renderModule().renderedModuleSource.contains("Between(7, lower, upper)"))
+        let evaluator = IREvaluator(variableValues: [:], operators: .init(), functions: original.functions)
+        #expect(try evaluator.evaluate(lower) == .boolean(true))
+
+        func replacingArguments(_ operands: [IRExpr]) -> IRProgram.Storage {
+            let changedCall = IRExpr(operation: call.operation, resultType: call.resultType, children: operands)
+            let changedUpper = IRExpr(operation: upper.operation, resultType: upper.resultType,
+                                      children: [upper.children[0], changedCall])
+            let changedLower = IRExpr(operation: lower.operation, resultType: lower.resultType,
+                                      children: [lower.children[0], changedUpper])
+            var changed = storage
+            changed.behavior = storage.behavior.map { $0.hasSameOccurrence(as: lower) ? changedLower : $0 }
+            return changed
+        }
+
+        let reversed = replacingArguments(Array(arguments.formals) + Array(arguments.lexicalCaptures.reversed()))
+        let changed = try IRProgram(sealing: reversed)
+        let changedRoot = try #require(reversed.behavior.invariants.first?.predicate.expression)
+        #expect(try evaluator.evaluate(changedRoot) == .boolean(false))
+        #expect(try changed.renderModule().renderedModuleSource.contains("Between(7, upper, lower)"))
+
         do {
-            _ = try IRProgram(sealing: storage)
-            Issue.record("Published a LET scope with an invalid capture count")
+            _ = try IRProgram(sealing: replacingArguments(Array(call.children.dropLast())))
+            Issue.record("Published a local call with a missing lexical argument")
         } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "function[\(local.ordinal)].localScope")
-            #expect(diagnostic.actual == "capture count \(captureCount) is outside 0...\(parameterCount)")
+            #expect(diagnostic.path == "call[\(id.ordinal)]")
+            #expect(diagnostic.actual == "expected 3 operands, found 2")
         }
     }
 

@@ -521,8 +521,7 @@ struct TLAEmitter {
             let signatures = try recursive.enumerated().map { index, id in
                 let name = try resolvedFunctionName(id)
                 let captures = try functionStateParameters(id)
-                let parameters = functions[id.ordinal].parameters.count - (operatorParameters?.callbackCaptureCounts[id] ?? 0)
-                let slotCount = parameters + captures.count
+                let slotCount = emittedValueParameters(id).count + captures.count
                 let placeholders = (0..<slotCount).map { slot in
                     PlaceholderSyntax(trailingComma: slot + 1 == slotCount ? nil : .commaToken(trailingTrivia: .space))
                 }
@@ -572,19 +571,23 @@ struct TLAEmitter {
         return callees.union(callees.flatMap { operatorParameters?.arguments[$0]?.values.map { $0 } ?? [] })
     }
 
+    private func emittedValueParameters(_ id: ResolvedFunctionID) -> [ResolvedFunctionSignature.Parameter] {
+        let signature = functions[id.ordinal].signature
+        if localDefinitions.captures[id] != nil { return signature.formals }
+        // A callback's captures are read where its LAMBDA is written.
+        if operatorParameters != nil { return signature.formals + signature.lexicalCaptures.map(\.parameter) }
+        return signature.parameters
+    }
+
     func resolvedFunctionDefinition(_ id: ResolvedFunctionID) throws -> String {
         let name = try resolvedFunctionName(id)
         let function = functions[id.ordinal]
         var renderer = self
         renderer.renderingFunction = id
-        var ownParameters = function.parameters
-        // Values captured by a callback are read where its LAMBDA is written.
-        ownParameters.removeLast(operatorParameters?.callbackCaptureCounts[id] ?? 0)
         if let captured = localDefinitions.captures[id] {
             // In place, the local reads its owner's binders where the lifted form took them as parameters.
-            ownParameters.removeLast(captured.count)
-            for (parameter, binder) in zip(function.parameters.suffix(captured.count), captured) {
-                renderer.binderSubstitution[parameter.binder] = binderSubstitution[binder] ?? binder
+            for (capture, binder) in zip(function.signature.lexicalCaptures, captured) {
+                renderer.binderSubstitution[capture.parameter.binder] = binderSubstitution[binder] ?? binder
             }
         }
         let locals = localDefinitions.locals[id] ?? []
@@ -592,7 +595,7 @@ struct TLAEmitter {
         let captures = try renderer.functionStateParameters(id)
         let names = try captures.map { try renderer.stateCaptureName($0) }
         let substitutions = Dictionary(uniqueKeysWithValues: zip(captures, names))
-        var parameterNames = try ownParameters.map { try renderer.binderName($0.binder) }
+        var parameterNames = try emittedValueParameters(id).map { try renderer.binderName($0.binder) }
         if let slots = operatorParameters?.signatures[id] {
             parameterNames = try declaredParameters(slots, values: parameterNames) { parameter, arity in
                 "\(try operatorParameters!.parameterName(parameter))(\(Array(repeating: "_", count: arity).joined(separator: ", ")))"
@@ -607,8 +610,7 @@ struct TLAEmitter {
             let definitions = try locals.map { local in
                 let definition = try renderer.resolvedFunctionDefinition(local)
                 guard localDefinitions.recursive.contains(local) else { return definition }
-                let slots = functions[local.ordinal].parameters.count - (localDefinitions.captures[local]?.count ?? 0)
-                    - (operatorParameters?.callbackCaptureCounts[local] ?? 0)
+                let slots = emittedValueParameters(local).count
                 let declaration = "RECURSIVE \(try resolvedFunctionName(local))"
                     + (slots == 0 ? "" : "(" + Array(repeating: "_", count: slots).joined(separator: ", ") + ")")
                 return declaration + "\n     " + definition
@@ -642,14 +644,13 @@ struct TLAEmitter {
     private func callbackText(_ id: ResolvedFunctionID?, stateNames: [VariableID: String]) throws -> String {
         guard let id, let plan = operatorParameters else { throw missing("callback", 0) }
         let function = functions[id.ordinal]
-        let own = plan.ownParameterCounts[id] ?? function.parameters.count
-        if !plan.lambdas.contains(id), own == function.parameters.count, function.domainGuard == nil,
+        if !plan.lambdas.contains(id), function.signature.captures.isEmpty, function.domainGuard == nil,
            localDefinitions.captures[id] == nil, try functionStateParameters(id, stateNames: stateNames).isEmpty {
             return try resolvedFunctionName(id)
         }
         var renderer = self
         renderer.renderingFunction = id
-        let parameters = try function.parameters.prefix(own).map { try renderer.binderName($0.binder) }
+        let parameters = try function.signature.formals.map { try renderer.binderName($0.binder) }
         let body = try renderer.state(function.body, stateNames: stateNames)
         let value = try function.domainGuard.map { "CASE \(try renderer.state($0, stateNames: stateNames)) -> (\(body))" } ?? body
         return "LAMBDA \(parameters.joined(separator: ", ")) : \(value)"
@@ -2717,7 +2718,7 @@ struct TLAEmitter {
             let node = visits[index].node
             let children = range.map { visits[$0].node }
             if children != node.children {
-                visits[index].node = .rebuilding(operation: node.operation, resultType: node.resultType, children: children)
+                visits[index].node = .init(operation: node.operation, resultType: node.resultType, children: children)
             }
         }
         return try stateSource(visits[0].node)
@@ -3053,20 +3054,16 @@ struct TLAEmitter {
                     tasks.append(.expression(expression.children[0]))
                 case .call(let id):
                     let name = try resolvedFunctionName(id)
-                    guard expression.children.count == functions[id.ordinal].parameters.count else {
-                        throw missing("resolved function arguments", id.ordinal)
-                    }
-                    var passed = expression.children
+                    let operands = expression.children
+                    let arguments = try functions[id.ordinal].signature.arguments(operands, for: id)
                     if let plan = operatorParameters {
-                        // Values captured by a callback are read where its LAMBDA is written.
-                        passed.removeLast(plan.callbackCaptureCounts[id] ?? 0)
                         if let context = renderingFunction, let parameter = plan.parameterCalls[context]?[id] {
-                            let arguments = Array(passed.prefix(plan.ownParameterCounts[id] ?? passed.count))
-                            try scheduleCall(plan.parameterName(parameter), arguments, explicitEmptyList: true)
+                            try scheduleCall(plan.parameterName(parameter), Array(arguments.formals), explicitEmptyList: true)
                             continue
                         }
                         if let slots = plan.signatures[id] {
-                            let values = passed.map(StateRenderingTask.expression)
+                            let values = arguments.formals.map(StateRenderingTask.expression)
+                                + arguments.lexicalCaptures.map(StateRenderingTask.expression)
                             let arguments = try declaredParameters(slots, values: values) { parameter, _ in
                                 if let context = renderingFunction, let forwarded = plan.forwarded[context]?[id]?[parameter] {
                                     return .text(try plan.parameterName(forwarded))
@@ -3085,15 +3082,18 @@ struct TLAEmitter {
                             continue
                         }
                     }
-                    if let captured = localDefinitions.captures[id] {
+                    let passed: [IRExpr]
+                    if localDefinitions.captures[id] != nil {
                         guard localsInScope.contains(id) else {
                             throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .rendering,
                                 path: "functions[\(id.ordinal)]", expected: "a call inside the LET that declares the local",
                                 actual: "a call outside the definition that holds the local in place",
                                 nextSafeAction: "Report this compiler defect; no generated output is safe to use.")
                         }
-                        passed.removeLast(captured.count)
-                    }
+                        passed = Array(arguments.formals)
+                    } else if operatorParameters != nil, !arguments.callbackCaptures.isEmpty {
+                        passed = Array(arguments.formals) + arguments.lexicalCaptures
+                    } else { passed = operands }
                     let captures: [TLAExpressionSource] = try functionStateParameters(id, stateNames: stateNames).map {
                         try .reference(stateNames[$0] ?? variableName($0))
                     }

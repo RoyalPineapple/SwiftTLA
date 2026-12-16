@@ -37,23 +37,24 @@ extension IRProgram {
         for (id, owner) in operatorParameters?.owners.sorted(by: { $0.key.ordinal < $1.key.ordinal }) ?? [] {
             placement.locals[owner, default: []].append(id)
             placement.captures[id] = operatorParameters?.capturedBinders[id] ?? []
-            if Self.calls(in: [self[id].body]).contains(where: { $0.operation == .call(id) }) { placement.recursive.insert(id) }
+            if calls(in: [self[id].body]).contains(where: { $0.operation == .call(id) }) { placement.recursive.insert(id) }
         }
         guard !localFunctionScopes.isEmpty else { return placement }
         var callers: [ResolvedFunctionID: Set<ResolvedFunctionID>] = [:]
         var capturedArguments: [ResolvedFunctionID: [ResolvedFunctionID: Set<[IRExpr]>]] = [:]
         for index in functions.indices {
             let caller = ResolvedFunctionID(ordinal: index)
-            for call in Self.calls(in: [self[caller].body] + (self[caller].domainGuard.map { [$0] } ?? [])) {
+            for call in calls(in: [self[caller].body] + (self[caller].domainGuard.map { [$0] } ?? [])) {
                 guard case .call(let callee) = call.operation else { continue }
                 callers[callee, default: []].insert(caller)
-                if let scope = localFunctionScopes[callee] {
+                if localFunctionScopes[callee] != nil {
+                    let arguments = try self[callee].signature.arguments(call.children, for: callee)
                     capturedArguments[callee, default: [:]][caller, default: []]
-                        .insert(Array(call.children.suffix(scope.capturedParameterCount)))
+                        .insert(Array(arguments.lexicalCaptures))
                 }
             }
         }
-        let calledFromRoots = Set(Self.calls(in: rootExpressions).compactMap { call -> ResolvedFunctionID? in
+        let calledFromRoots = Set(calls(in: rootExpressions).compactMap { call -> ResolvedFunctionID? in
             guard case .call(let id) = call.operation else { return nil }
             return id
         })
@@ -72,7 +73,7 @@ extension IRProgram {
                   readingByName.contains(id) || !readsState(id),
                   let arguments = capturedArguments[id]?[owner], arguments.count == 1, let captured = arguments.first
             else { continue }
-            let ownCaptures = self[id].parameters.suffix(scope.capturedParameterCount).map(\.binder)
+            let ownCaptures = self[id].signature.lexicalCaptures.map(\.parameter.binder)
             if let selfCalls = capturedArguments[id]?[id], !selfCalls.allSatisfy({ arguments in
                 arguments.map { argument -> BinderID? in
                     guard argument.children.isEmpty, case .boundValue(let binder) = argument.operation else { return nil }
@@ -95,48 +96,29 @@ extension IRProgram {
 
     /// Whether the function reads a state variable, itself or through a function it calls.
     func readsState(_ id: ResolvedFunctionID) -> Bool {
-        var pending = [self[id].body] + (self[id].domainGuard.map { [$0] } ?? [])
-        var visited: Set<IRExpr> = []
-        var visitedFunctions: Set<ResolvedFunctionID> = [id]
-        while let expression = pending.popLast() {
-            guard visited.insert(expression).inserted else { continue }
-            switch expression.operation {
-            case .stateVariable: return true
-            case .call(let callee) where visitedFunctions.insert(callee).inserted:
-                pending.append(self[callee].body)
-                if let domainGuard = self[callee].domainGuard { pending.append(domainGuard) }
-            default: break
-            }
-            pending += expression.children
+        let function = self[id]
+        let roots = [function.body] + (function.domainGuard.map { [$0] } ?? [])
+        return containsExpression(in: roots, followingCalls: true) { expression in
+            if case .stateVariable = expression.operation { return true }
+            return false
         }
-        return false
     }
 
     /// Every expression of the program outside the resolved functions.
     private var rootExpressions: [IRExpr] {
         var roots: [IRExpr] = []
-        let collect = { (expression: IRExpr) -> IRExpr in
-            roots.append(expression)
-            return expression
-        }
-        _ = behavior.map(collect)
-        _ = authoredAlgorithm?.map(collect)
-        for refinement in refinements { _ = refinement.variableMappings.map { $0.map(collect) } }
-        _ = generatedRefinements.map { $0.map(collect) }
-        roots += formalModuleReplacements.map(\.expression)
+        visitExpressionRoots(includingFunctions: false) { expression, _, _ in roots.append(expression) }
         return roots
     }
 
     /// The call expressions in the given expressions, not descending into the called functions.
-    private static func calls(in expressions: [IRExpr]) -> [IRExpr] {
-        var pending = expressions
-        var visited: Set<IRExpr> = []
+    private func calls(in expressions: [IRExpr]) -> [IRExpr] {
         var calls: [IRExpr] = []
-        while let expression = pending.popLast() {
-            guard visited.insert(expression).inserted else { continue }
+        _ = containsExpression(in: expressions) { expression in
             if case .call = expression.operation { calls.append(expression) }
-            pending += expression.children
+            return false
         }
         return calls
+
     }
 }

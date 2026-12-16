@@ -5,20 +5,86 @@ package struct ResolvedFunctionID: Hashable, Sendable {
     package let ordinal: Int
     package init(ordinal: Int) { self.ordinal = ordinal }
 }
+
+struct ResolvedFunctionSignature: Sendable {
+    typealias Parameter = (binder: BinderID, type: CompiledValueType)
+
+    struct Capture: Sendable {
+        /// A callback path distinguishes a callback's closed-over value from
+        /// a capture of the same binder in the function forwarding that callback.
+        struct Origin: Hashable, Sendable {
+            var callbacks: [OperatorID]
+            let binder: BinderID
+        }
+
+        let origin: Origin
+        let parameter: Parameter
+    }
+
+    struct Arguments {
+        let formals: ArraySlice<IRExpr>
+        let lexicalCaptures: ArraySlice<IRExpr>
+        let callbackCaptures: ArraySlice<IRExpr>
+    }
+
+    let formals: [Parameter]
+    let lexicalCaptures: [Capture]
+    let callbackCaptures: [Capture]
+    let evaluatesFormalsEagerly: Bool
+
+    init(formals: [Parameter], captures: [Capture] = [], evaluatesFormalsEagerly: Bool = false) {
+        self.formals = formals
+        lexicalCaptures = captures.filter { $0.origin.callbacks.isEmpty }
+        callbackCaptures = captures.filter { !$0.origin.callbacks.isEmpty }
+        self.evaluatesFormalsEagerly = evaluatesFormalsEagerly
+    }
+
+    var captures: [Capture] { lexicalCaptures + callbackCaptures }
+    var parameters: [Parameter] {
+        guard !lexicalCaptures.isEmpty || !callbackCaptures.isEmpty else { return formals }
+        var parameters = formals
+        parameters.reserveCapacity(formals.count + lexicalCaptures.count + callbackCaptures.count)
+        parameters.append(contentsOf: lexicalCaptures.lazy.map(\.parameter))
+        parameters.append(contentsOf: callbackCaptures.lazy.map(\.parameter))
+        return parameters
+    }
+
+    func call(_ id: ResolvedFunctionID, resultType: CompiledValueType, formals arguments: [IRExpr],
+              argumentForCapture: (Capture) throws -> IRExpr) throws -> IRExpr {
+        try Self.requireArity(of: arguments, expected: formals.count, for: id)
+        let actuals = try arguments + captures.map(argumentForCapture)
+        return .init(operation: .call(id), resultType: resultType, children: actuals)
+    }
+
+    /// Partition the flattened call operands by their roles at the backend boundary.
+    func arguments(_ operands: [IRExpr], for id: ResolvedFunctionID) throws -> Arguments {
+        let captureEnd = formals.count + lexicalCaptures.count
+        try Self.requireArity(of: operands, expected: captureEnd + callbackCaptures.count, for: id)
+        return .init(formals: operands[..<formals.count],
+                     lexicalCaptures: operands[formals.count..<captureEnd], callbackCaptures: operands[captureEnd...])
+    }
+
+    private static func requireArity(of operands: [IRExpr], expected: Int, for id: ResolvedFunctionID) throws {
+        guard operands.count == expected else {
+            throw CompiledValueType.diagnostic("call[\(id.ordinal)]", "expected \(expected) operands, found \(operands.count)")
+        }
+    }
+}
+
 package struct ResolvedFunction: Sendable {
-    package let parameters: [(binder: BinderID, type: CompiledValueType)]
+    let signature: ResolvedFunctionSignature
     package let resultType: CompiledValueType
     package let body: IRExpr
     package let domainGuard: IRExpr?
-    package var eagerArgumentCount = 0
+
+    package var parameters: [(binder: BinderID, type: CompiledValueType)] { signature.parameters }
+    package var eagerArgumentCount: Int { signature.evaluatesFormalsEagerly ? signature.formals.count : 0 }
 }
 
 /// Where a function that is an instance of a local (LET) operator was declared.
 package struct LocalFunctionScope: Sendable, Equatable {
     /// The functions whose own definition text holds the LET that declares the operator.
     package let declaringFunctions: Set<ResolvedFunctionID>
-    /// How many parameters at the end of the function's list carry the values it captures.
-    package let capturedParameterCount: Int
 }
 
 package struct ResolvedProjectionPair: Hashable, Sendable {
@@ -158,23 +224,15 @@ package struct IRProgram: Sendable {
     }
 
     package func requireImmutableDomain(_ domain: IRExpr, path: String) throws {
-        var pending = [domain]
-        var visited: Set<IRExpr> = []
-        var visitedFunctions: Set<ResolvedFunctionID> = []
-        while let expression = pending.popLast() {
-            guard visited.insert(expression).inserted else { continue }
+        _ = try containsExpression(in: [domain], followingCalls: true) { expression in
             switch expression.operation {
             case .stateVariable, .enabledAction, .controlLocation, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter:
                 throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
                     path: path, expected: "an immutable domain independent of machine state",
                     actual: expression.operation.diagnosticName,
                     nextSafeAction: "Define the legal domain using values or model parameters, not state or enabled actions.")
-            case .call(let id) where visitedFunctions.insert(id).inserted:
-                pending.append(self[id].body)
-                if let guardExpression = self[id].domainGuard { pending.append(guardExpression) }
-            default: break
+            default: return false
             }
-            pending.append(contentsOf: expression.children)
         }
     }
 
@@ -215,20 +273,14 @@ package struct IRProgram: Sendable {
 
     private func validatePostconditions() throws {
         for postcondition in behavior.validationPostconditions {
-            var pending = [postcondition.expression]
-            var visitedFunctions: Set<ResolvedFunctionID> = []
-            while let current = pending.popLast() {
+            _ = try containsExpression(in: [postcondition.expression], followingCalls: true) { current in
                 switch current.operation {
                 case .stateVariable, .checkingLevel, .checkingRegister, .setCheckingRegister,
                      .enabledAction, .nextState, .stutteringStep:
                     throw CompiledValueType.diagnostic("postconditions.\(postcondition.name)",
                         "A postcondition cannot read model state or a state-level checking value.")
-                case .call(let id) where visitedFunctions.insert(id).inserted:
-                    pending.append(self[id].body)
-                    if let guardExpression = self[id].domainGuard { pending.append(guardExpression) }
-                default: break
+                default: return false
                 }
-                pending.append(contentsOf: current.children)
             }
         }
     }
@@ -253,9 +305,11 @@ extension IRProgram {
 
     private func validateResolution() throws {
         try validateCatalogs()
-        var pending = resolvedExpressionRoots()
-        try appendActionExpressions(to: &pending)
-        if let plan = authoredAlgorithm { try appendAuthoredPlanExpressions(plan, to: &pending) }
+        var pending: [IRExpr] = []
+        let variables = Set(layout.variables.map(\.id))
+        try visitExpressionRoots(observe: { node, scope in
+            try validateStructuralNode(node, in: scope, variables: variables)
+        }) { expression, _, _ in pending.append(expression) }
         for (index, function) in functions.enumerated() {
             for (offset, parameter) in function.parameters.enumerated() where !parameter.type.resolved {
                 throw CompiledValueType.unresolvedDiagnostic(parameter.type, at: "function[\(index)].parameter[\(offset)]")
@@ -263,15 +317,11 @@ extension IRProgram {
             guard function.resultType.resolved else {
                 throw CompiledValueType.unresolvedDiagnostic(function.resultType, at: "function[\(index)].result")
             }
-            pending.append(function.body)
-            if let domainGuard = function.domainGuard { pending.append(domainGuard) }
         }
         let locations = Set(layout.controlLocations.map(\.id))
-        var visited: Set<IRExpr> = []
-        while let expression = pending.popLast() {
-            guard visited.insert(expression).inserted else { continue }
+        _ = try containsExpression(in: pending) { expression in
             try validateResolvedExpression(expression, locations: locations)
-            pending.append(contentsOf: expression.children)
+            return false
         }
     }
 
@@ -298,72 +348,10 @@ extension IRProgram {
                 throw CompiledValueType.unresolvedDiagnostic(type, at: "variables.\(variable.declaration.name)")
             }
         }
-        for (id, scope) in localFunctionScopes.sorted(by: { $0.key.ordinal < $1.key.ordinal }) {
+        for id in localFunctionScopes.keys.sorted(by: { $0.ordinal < $1.ordinal }) {
             let path = "function[\(id.ordinal)].localScope"
             guard functions.indices.contains(id.ordinal) else {
                 throw Self.incompleteResolution(path, "no resolved declaration for the local scope")
-            }
-            let parameterCount = self[id].parameters.count
-            guard (0...parameterCount).contains(scope.capturedParameterCount) else {
-                throw Self.incompleteResolution(path,
-                    "capture count \(scope.capturedParameterCount) is outside 0...\(parameterCount)")
-            }
-        }
-    }
-
-    private func resolvedExpressionRoots() -> [IRExpr] {
-        var roots = Array(behavior.parameterDomains.values)
-        roots.append(contentsOf: behavior.checkingRegisterInitializations.values)
-        roots += behavior.initializations.map { entry in
-            switch entry.initialization {
-            case .value(let value), .memberOf(let value): value
-            }
-        }
-        roots += (behavior.invariants + behavior.reachabilityProperties).map(\.predicate.expression)
-        for property in behavior.temporalProperties {
-            roots += property.expression.predicates.map(\.expression)
-            roots += property.bindings.map(\.domain)
-        }
-        for fairness in behavior.fairness + behavior.fairnessProfiles.flatMap(\.fairness) {
-            roots += [fairness.projection, fairness.preserved].compactMap { $0 }
-        }
-        roots += [behavior.constraint, behavior.actionConstraint, behavior.assume].compactMap { $0?.expression }
-        for scenario in behavior.validationScenarios { roots.append(contentsOf: scenario.bindings.values) }
-        roots += behavior.validationViews.map(\.expression)
-        roots += behavior.validationPostconditions.map(\.expression)
-        roots += formalModuleReplacements.map(\.expression)
-        roots += refinements.flatMap { $0.variableMappings.map(\.expression) }
-        roots += generatedRefinements.flatMap { ($0.parameters + $0.state).map(\.value.expression) }
-        return roots
-    }
-
-    private func appendActionExpressions(to roots: inout [IRExpr]) throws {
-        let variables = Set(layout.variables.map(\.id))
-        for action in behavior.actions {
-            let path = "actions.\(layout.actions[action.id.ordinal].declaration.name).body"
-            try action.body.verifyBranchwiseContinuation(at: path)
-            roots += action.bindings.map(\.domain)
-            var pending = [action.body]
-            while let part = pending.popLast() {
-                switch part {
-                case .assign(let target, _), .unchanged(let target):
-                    guard variables.contains(target) else {
-                        throw Self.incompleteResolution(path, "no state declaration for destination \(target.ordinal)")
-                    }
-                    if case .assign(_, let value) = part { roots.append(value) }
-                case .guard_(let test): roots.append(test)
-                case .define(let binder, let value, let continuation), .existsAction(let binder, let value, let continuation):
-                    guard binderNames[binder] != nil else {
-                        throw Self.incompleteResolution(path, "no declaration for binder \(binder.ordinal)")
-                    }
-                    roots.append(value)
-                    pending.append(continuation)
-                case .ifElse(let test, let yes, let no):
-                    roots.append(test)
-                    pending.append(contentsOf: [no, yes])
-                case .and(let left, let right), .or(let left, let right):
-                    pending.append(contentsOf: [right, left])
-                }
             }
         }
     }
@@ -378,10 +366,7 @@ extension IRProgram {
             guard functions.indices.contains(id.ordinal) else {
                 throw CompiledValueType.diagnostic("call[\(id.ordinal)]", "no resolved declaration for the call")
             }
-            let expected = functions[id.ordinal].parameters.count
-            guard expression.children.count == expected else {
-                throw CompiledValueType.diagnostic("call[\(id.ordinal)]", "expected \(expected) operands, found \(expression.children.count)")
-            }
+            _ = try functions[id.ordinal].signature.arguments(expression.children, for: id)
         case .stateVariable(let id) where variableTypes[id] == nil:
             throw Self.incompleteResolution("expression.variable[\(id.ordinal)]", "no state declaration for the read")
         case .boundValue(let id) where binderNames[id] == nil:
@@ -399,83 +384,78 @@ extension IRProgram {
         }
     }
 
-    private func appendAuthoredPlanExpressions(_ plan: CompiledAuthoredPlusCalAlgorithmPlan, to roots: inout [IRExpr]) throws {
-        let locals = plan.shared + plan.processes.flatMap(\.locals) + plan.procedures.flatMap(\.locals)
-        for local in locals {
-            switch local.initialization {
-            case .expression(let value), .memberOf(let value): roots.append(value)
+    private func validateStructuralNode(
+        _ node: IRStructuralNode, in scope: IRStructuralScope, variables: Set<VariableID>
+    ) throws {
+        switch node {
+        case .action(let action):
+            try action.body.verifyBranchwiseContinuation(at: actionBodyPath(action.id))
+        case .actionDestination(let target):
+            guard variables.contains(target) else {
+                throw Self.incompleteResolution(actionBodyPath(scope),
+                    "no state declaration for destination \(target.ordinal)")
+            }
+        case .actionBinder(let binder):
+            guard binderNames[binder] != nil else {
+                throw Self.incompleteResolution(actionBodyPath(scope), "no declaration for binder \(binder.ordinal)")
+            }
+        case .plusCalProcedure(let id):
+            guard let declaration = layout.procedure(id), declaration.algorithm == authoredAlgorithm?.algorithmName else {
+                throw Self.incompleteResolution("authoredPlusCal.procedures", "no local procedure declaration for \(id.ordinal)")
+            }
+        case .plusCalDestination(let target):
+            guard variableTypes[target] != nil else {
+                throw Self.incompleteResolution(plusCalPath(scope), "no state declaration for destination \(target.ordinal)")
+            }
+        case .plusCalStep(let label):
+            guard let owner = plusCalOwner(scope), layout.controlLocation(label)?.owner == owner else {
+                throw Self.incompleteResolution(plusCalPath(scope), "step \(label.ordinal) belongs to a different or missing control owner")
+            }
+        case .plusCalTransfer(let id):
+            guard let algorithm = authoredAlgorithm?.algorithmName,
+                  let owner = plusCalOwner(scope),
+                  let destination = layout.controlLocation(id),
+                  destination.owner == owner || destination.owner == .generated(algorithm: algorithm,
+                      purpose: CompilerControlSymbol.done.rawValue) else {
+                throw Self.incompleteResolution(plusCalPath(scope), "exit \(id.ordinal) belongs to a different or missing control owner")
+            }
+        case .plusCalCall(let id, let count):
+            guard let procedure = authoredAlgorithm?.procedures.first(where: { $0.id == id }),
+                  procedure.parameters.count == count else {
+                throw Self.incompleteResolution(plusCalPath(scope), "call \(id.ordinal) has no matching procedure signature")
             }
         }
-        func appendAssignment(_ location: CompiledAuthoredPlusCalLValue, value: IRExpr, path: String) throws {
-            roots.append(value)
-            var target = location
-            while true {
-                switch target {
-                case .root(let variable):
-                    guard variableTypes[variable] != nil else {
-                        throw Self.incompleteResolution(path, "no state declaration for destination \(variable.ordinal)")
-                    }
-                    return
-                case .field(let base, _): target = base
-                case .function(let base, let key), .element(let base, let key):
-                    roots.append(key)
-                    target = base
-                }
-            }
+    }
+
+    private func actionBodyPath(_ id: ActionID) -> String {
+        "actions.\(layout.actions[id.ordinal].declaration.name).body"
+    }
+
+    private func actionBodyPath(_ scope: IRStructuralScope) -> String {
+        if case .action(let id) = scope.owner { return actionBodyPath(id) }
+        return "actions"
+    }
+
+    private func plusCalPath(_ scope: IRStructuralScope) -> String {
+        switch scope.owner {
+        case .sequential: "authoredPlusCal.sequentialSteps"
+        case .process(let index): "authoredPlusCal.processes[\(index)]"
+        case .procedure(let id): "authoredPlusCal.procedures[\(id.ordinal)]"
+        default: "authoredPlusCal"
         }
-        let terminal = ControlOwner.generated(algorithm: plan.algorithmName, purpose: CompilerControlSymbol.done.rawValue)
-        func validate(_ steps: [CompiledAuthoredPlusCalStep], owner: ControlOwner, path: String) throws {
-            for step in steps {
-                guard layout.controlLocation(step.label)?.owner == owner else {
-                    throw Self.incompleteResolution(path, "step \(step.label.ordinal) belongs to a different or missing control owner")
-                }
-                if let condition = step.loopCondition { roots.append(condition) }
-                var pending = step.statements
-                while let statement = pending.popLast() {
-                    switch statement {
-                    case .goto(let id):
-                        guard let destination = layout.controlLocation(id),
-                              destination.owner == owner || destination.owner == terminal else {
-                            throw Self.incompleteResolution(path, "exit \(id.ordinal) belongs to a different or missing control owner")
-                        }
-                    case .call(let id, let arguments):
-                        guard let procedure = plan.procedures.first(where: { $0.id == id }),
-                              procedure.parameters.count == arguments.count else {
-                            throw Self.incompleteResolution(path, "call \(id.ordinal) has no matching procedure signature")
-                        }
-                        roots.append(contentsOf: arguments)
-                    case .letBinding(_, let value, let body), .with(_, let value, let body):
-                        roots.append(value)
-                        pending.append(contentsOf: body)
-                    case .ifElse(let condition, let yes, let no):
-                        roots.append(condition)
-                        pending.append(contentsOf: no)
-                        pending.append(contentsOf: yes)
-                    case .either(let yes, let no):
-                        pending.append(contentsOf: no)
-                        pending.append(contentsOf: yes)
-                    case .when(let condition), .assert(let condition): roots.append(condition)
-                    case .set(let target, let value): try appendAssignment(target, value: value, path: path)
-                    case .parallel(let assignments):
-                        for write in assignments { try appendAssignment(write.target, value: write.value, path: path) }
-                    case .return, .skip: break
-                    }
-                }
-            }
-        }
-        try validate(plan.sequentialSteps, owner: .sequential(algorithm: plan.algorithmName), path: "authoredPlusCal.sequentialSteps")
-        for (index, process) in plan.processes.enumerated() {
-            roots.append(process.domain)
-            if let fixed = process.fixedID { roots.append(fixed) }
-            try validate(process.steps, owner: .process(algorithm: plan.algorithmName, ordinal: index, typeName: process.swiftType),
-                path: "authoredPlusCal.processes[\(index)]")
-        }
-        for procedure in plan.procedures {
-            guard let declaration = layout.procedure(procedure.id), declaration.algorithm == plan.algorithmName else {
-                throw Self.incompleteResolution("authoredPlusCal.procedures", "no local procedure declaration for \(procedure.id.ordinal)")
-            }
-            try validate(procedure.steps, owner: .procedure(algorithm: plan.algorithmName, name: declaration.name),
-                path: "authoredPlusCal.procedures[\(procedure.id.ordinal)]")
+    }
+
+    private func plusCalOwner(_ scope: IRStructuralScope) -> ControlOwner? {
+        guard let plan = authoredAlgorithm else { return nil }
+        switch scope.owner {
+        case .sequential:
+            return .sequential(algorithm: plan.algorithmName)
+        case .process(let index):
+            return .process(algorithm: plan.algorithmName, ordinal: index, typeName: plan.processes[index].swiftType)
+        case .procedure(let id):
+            return layout.procedure(id).map { .procedure(algorithm: plan.algorithmName, name: $0.name) }
+        default:
+            return nil
         }
     }
 }

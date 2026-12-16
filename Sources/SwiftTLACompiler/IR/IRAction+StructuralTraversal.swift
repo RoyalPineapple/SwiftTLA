@@ -1,0 +1,56 @@
+extension IRAction {
+    func traverse(
+        scope: IRStructuralScope, mode: IRStructuralMode,
+        observe: IRStructuralObserver, expression: IRStructuralExpression
+    ) rethrows -> Self {
+        try IRStructuralChildren<Self>.walk([self], scope: scope, mode: mode) { part, scope in
+            switch part {
+            case .assign(let target, let value):
+                try observe(.actionDestination(target), scope)
+                let updated = try expression(value, scope, .assignmentValue(target))
+                return .leaf { .assign(target, updated) }
+            case .unchanged(let target):
+                try observe(.actionDestination(target), scope)
+                return .leaf { part }
+            case .guard_(let predicate):
+                let updated = try expression(predicate, scope, .condition)
+                return .leaf { .guard_(updated.recordingGuard(predicate.guardObservation)) }
+            case .existsAction(let binder, let domain, let body):
+                try observe(.actionBinder(binder), scope)
+                let updated = try expression(domain, scope, .domain)
+                return .branch([body], scope.binding(binder)) { .existsAction(binder, updated, $0[0]) }
+            case .define(let binder, let value, let body):
+                try observe(.actionBinder(binder), scope)
+                let updated = try expression(value, scope, .value)
+                return .branch([body], scope.binding(binder)) { .define(binder, updated, $0[0]) }
+            case .ifElse(let condition, let yes, let no):
+                let updated = try expression(condition, scope, .condition)
+                return .branch([yes, no], scope) { .ifElse(updated, $0[0], $0[1]) }
+            case .and(let left, let right):
+                return .branch([left, right], scope) { .and($0[0], $0[1]) }
+            case .or(let left, let right):
+                return .branch([left, right], scope) { .or($0[0], $0[1]) }
+            }
+        }[0]
+    }
+}
+
+extension CompiledAction {
+    func traverse(
+        mode: IRStructuralMode, observe: IRStructuralObserver,
+        expression: IRStructuralExpression
+    ) rethrows -> Self {
+        var scope = IRStructuralScope(.action(id))
+        try observe(.action(self), scope)
+        let bindings = try mode.map(bindings) { binding in
+            let domain = try expression(binding.domain, scope, .domain)
+            scope = scope.binding(binding.binder)
+            return mode.assemble(binding) {
+                .init(binder: binding.binder, sourceName: binding.sourceName,
+                    domain: domain, generatedSwiftType: binding.generatedSwiftType)
+            }
+        }
+        let body = try body.traverse(scope: scope, mode: mode, observe: observe, expression: expression)
+        return mode.assemble(self) { .init(id: id, bindings: bindings, body: body) }
+    }
+}

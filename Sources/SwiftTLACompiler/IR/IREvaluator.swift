@@ -802,13 +802,15 @@ struct IREvaluator: Sendable {
                         throw CompiledEvaluationError.unresolvedOperator
                     }
                     let function = functions[target.ordinal]
-                    guard function.parameters.count == expression.children.count else {
+                    let parameters = function.parameters
+                    let operands = expression.children
+                    guard parameters.count == operands.count else {
                         throw EvalError.invalidArity(.formalOperator,
-                            expected: function.parameters.count, actual: expression.children.count)
+                            expected: parameters.count, actual: operands.count)
                     }
                     try beginCall(tasks: &tasks, depth: &recursiveDepth)
                     var callScope = EvaluatorScope(bindings: .init(inherited: bindings), operatorBindings: [:])
-                    for (parameter, argument) in zip(function.parameters, expression.children) {
+                    for (parameter, argument) in zip(parameters, operands) {
                         callScope.bindings = callScope.bindings.binding(argument, from: scope,
                             to: parameter.binder, retainingIn: &pendingArguments)
                     }
@@ -818,7 +820,7 @@ struct IREvaluator: Sendable {
                     } else {
                         tasks.append(.expression(function.body, callScope))
                     }
-                    scheduleEagerBindings(function.parameters.prefix(function.eagerArgumentCount).map(\.binder),
+                    scheduleEagerBindings(parameters.prefix(function.eagerArgumentCount).map(\.binder),
                         scope: callScope, tasks: &tasks)
                 case .checkedCall:
                     throw CompiledEvaluationError.unresolvedOperator

@@ -31,7 +31,7 @@ package struct ExpressionOutlining: Sendable {
             guard numbers[node] == nil else { continue }
             numbers[node] = nodes.count + 1
             nodes.append(node)
-            work.append(contentsOf: node.children)
+            node.forEachStructuralOperand { _, child in work.append(child) }
         }
         var codes: [Code: Int] = [:]
         let code = nodes.map { node -> Int in
@@ -70,7 +70,7 @@ package struct ExpressionOutlining: Sendable {
                 switch child.operation {
                 case .stateVariable, .boundValue:
                     if captured.insert(child.operation).inserted { inputs.append(child) }
-                default: work.append(contentsOf: child.children.reversed())
+                default: child.forEachStructuralOperand(reversed: true) { _, operand in work.append(operand) }
                 }
             }
             guard !inputs.isEmpty else { continue }

@@ -28,17 +28,58 @@ struct StructuredCaseSemanticsTests {
         }
     }
 
+    @Test("Deep CASE checking and specialization retain the condition, value and default at every level")
+    func deepSelection() throws {
+        let depth = 512
+        var value = StateExpr.int(73)
+        for index in 0..<depth {
+            value = .firstMatch((when: .bool(false), then: .int(index)), fallback: value)
+        }
+        let spec = TLASpec(name: "DeepSelection", variables: [.init(name: "result", initial: value)],
+            actions: [], invariants: [])
+        let program = try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
+        guard case .value(let root) = program.behavior.initializations.first?.initialization else {
+            Issue.record("Missing deterministic initializer")
+            return
+        }
+        var cursor = root
+        for index in (0..<depth).reversed() {
+            guard case .caseExpr(let selection) = cursor.computation.operation,
+                  selection.branchCount == 1, selection.lastBranch.condition.booleanConstant == false,
+                  selection.lastBranch.value.computation.operation == .value(.integer(index)),
+                  let next = selection.otherwise else {
+                Issue.record("Lost CASE operand at arm \(index)")
+                return
+            }
+            cursor = next
+        }
+        #expect(cursor.computation.operation == .value(.integer(73)))
+        #expect(try makeEvaluator().evaluate(root) == .integer(73))
+    }
+
     @Test("Rebuilding retains CASE arm occurrences and the separate default", arguments: [false, true])
     func rebuildingPreservesCaseArms(hasSecond: Bool) throws {
         let first = CompiledCaseBranch(condition: .value(.boolean(false)), value: .value(.integer(7)))
         let second = CompiledCaseBranch(condition: .value(.boolean(false)), value: .value(.integer(7)))
         let otherwise = IRExpr.value(.integer(19))
         let expression = IRExpr.caseExpr(first, hasSecond ? [second] : [], otherwise: otherwise)
-        let rewritten = IRExpr.rebuilding(operation: expression.operation, resultType: .int, children: expression.children)
+        guard case .caseExpr(let original) = expression.operation else {
+            Issue.record("Expected a selection")
+            return
+        }
+        let rewritten = IRExpr(operation: .caseExpr(original.mapOperands { _, operand in operand }),
+            resultType: .int, children: [])
         guard case .caseExpr(let selection) = rewritten.operation else {
             Issue.record("Rebuilding changed the CASE operation")
             return
         }
+        let replacement = IRExpr.value(.integer(23))
+        let substituted = original.mapOperands { role, operand in
+            role == .value(0) ? replacement : operand
+        }
+        #expect(substituted.branch(at: 0).value.hasSameOccurrence(as: replacement))
+        #expect(substituted.otherwise?.hasSameOccurrence(as: otherwise) == true)
+        if hasSecond { #expect(substituted.lastBranch.value.hasSameOccurrence(as: second.value)) }
         let expectedLast = hasSecond ? second : first
         #expect(selection.branchCount == (hasSecond ? 2 : 1))
         #expect(selection.branch(at: 0).condition.hasSameOccurrence(as: first.condition))

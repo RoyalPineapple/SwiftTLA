@@ -60,7 +60,7 @@ struct StateLevelDependencies {
             default:
                 break
             }
-            pending += expression.children
+            expression.forEachStructuralOperand { _, child in pending.append(child) }
         }
         return result
     }

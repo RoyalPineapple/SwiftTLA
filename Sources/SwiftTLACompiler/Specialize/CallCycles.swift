@@ -44,7 +44,7 @@ extension ResolvedFunction {
         while let expression = pending.popLast() {
             guard visited.insert(expression).inserted else { continue }
             if case .call(let callee) = expression.operation { callees.insert(callee) }
-            pending += expression.children
+            expression.forEachStructuralOperand { _, child in pending.append(child) }
         }
         return callees
     }

@@ -923,7 +923,8 @@ struct SwiftEmitter {
         while let function = pending.popLast() {
             guard functions.insert(function).inserted else { continue }
             let resolved = program[function]
-            var bound = Set(resolved.parameters.map(\.binder))
+            let parameterBinders = Set(resolved.parameters.map(\.binder))
+            var bound = parameterBinders
             var reads: Set<BinderID> = []
             var nodes = [resolved.body] + [resolved.domainGuard].compactMap { $0 }
             while let node = nodes.popLast() {
@@ -944,7 +945,7 @@ struct SwiftEmitter {
                 }
                 nodes.append(contentsOf: node.children)
             }
-            if function == id { inputs.readParameters = reads.intersection(resolved.parameters.map(\.binder)) }
+            if function == id { inputs.readParameters = reads.intersection(parameterBinders) }
             reads.subtract(bound)
             if !reads.isSubset(of: parameters) { inputs.contextDependent = true }
             if !reads.isDisjoint(with: parameters) { inputs.configuration = true }
@@ -1009,10 +1010,11 @@ struct SwiftEmitter {
     private mutating func operatorDeclaration(_ id: ResolvedFunctionID, name functionName: String,
         state: String, activeFunctions: Set<ResolvedFunctionID>, sharedInputs: OperatorInputs? = nil) throws -> String {
         let resolved = program[id]
+        let parameters = resolved.parameters
         let readParameters = sharedInputs?.readParameters ?? operatorInputs(id).readParameters
         var declarations: [String] = []
         var nested: [BinderID: String] = [:]
-        for (parameter, type) in resolved.parameters {
+        for (parameter, type) in parameters {
             declarations.append("_ _input\(parameter.ordinal): @escaping () throws -> \(try swiftType(type))")
             nested[parameter] = "(try \(binder(parameter))())"
         }
@@ -1043,14 +1045,14 @@ struct SwiftEmitter {
                 return "\(binding) = try _tailArgument\(parameter.ordinal)()"
             }.joined(separator: "\n")
             var tailBindings: [BinderID: String] = [:]
-            let deferredParameters = resolved.parameters.map(\.binder).filter { !parameterOrder.contains($0) }
+            let deferredParameters = parameters.map(\.binder).filter { !parameterOrder.contains($0) }
             for parameter in parameterOrder {
                 tailBindings[parameter] = "_tailValue\(parameter.ordinal)"
             }
             for parameter in deferredParameters {
                 tailBindings[parameter] = "(try _readDeferred\(parameter.ordinal)())"
             }
-            let deferredInputs = try resolved.parameters.compactMap { parameter, type -> String? in
+            let deferredInputs = try parameters.compactMap { parameter, type -> String? in
                 guard deferredParameters.contains(parameter) else { return nil }
                 let name = String(parameter.ordinal)
                 let valueType = try swiftType(type)
@@ -1110,7 +1112,7 @@ struct SwiftEmitter {
                 argumentBindings.append("\(binding) = try _input\(parameter.ordinal)()")
                 nested[parameter] = name
             }
-            for (parameter, type) in resolved.parameters where !eagerParameters.contains(parameter) {
+            for (parameter, type) in parameters where !eagerParameters.contains(parameter) {
                 argumentBindings.append(try cachedBinding(named: binder(parameter), type: type, value: "try _input\(parameter.ordinal)()"))
             }
             let bindingCode = argumentBindings

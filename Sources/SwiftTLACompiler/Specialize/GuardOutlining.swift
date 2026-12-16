@@ -120,7 +120,7 @@ package struct GuardOutlining: Sendable {
             default: operation = .exact(node.operation)
             }
             key.append(Node(operation: operation, type: node.resultType, arity: node.children.count))
-            pending.append(contentsOf: node.children.reversed())
+            node.forEachStructuralOperand(reversed: true) { _, child in pending.append(child) }
         }
         guard writesRegister else { return nil }
         return (key, captures)

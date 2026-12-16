@@ -1,16 +1,4 @@
 import SwiftTLA
-/// A capture path distinguishes a callback's closed-over value from a same-named
-/// parameter in the function forwarding that callback.
-private struct CaptureKey: Hashable {
-    var callbacks: [OperatorID]
-    let binder: BinderID
-}
-
-private struct CaptureParameter {
-    let key: CaptureKey
-    let binder: BinderID
-    let type: CompiledValueType
-}
 
 private struct PlusCalTranslationNames {
     let declared: Set<String>
@@ -47,6 +35,20 @@ func specialize(_ checked: CheckedIR, inputs: CompiledTypeInputs) throws -> IRPr
 }
 
 private final class Specializer {
+    private typealias Capture = ResolvedFunctionSignature.Capture
+
+    private enum FunctionResolution {
+        case resolving(ResolvedFunctionSignature)
+        case resolved(ResolvedFunction)
+
+        var signature: ResolvedFunctionSignature {
+            switch self {
+            case .resolving(let signature): signature
+            case .resolved(let function): function.signature
+            }
+        }
+    }
+
     let checked: CheckedIR
     let inputs: CompiledTypeInputs
     let types: CompiledTypeContext
@@ -66,9 +68,8 @@ private final class Specializer {
     var functionOperators: [OperatorID] = []
     var projectionChecks: [ResolvedProjectionPair: Bool] = [:]
     var resolvedExpressions: [CheckedCallSite: IRExpr] = [:]
-    var functions: [ResolvedFunction?] = []
+    private var functions: [FunctionResolution] = []
     var functionIDs: [CheckedOperatorSpecialization: ResolvedFunctionID] = [:]
-    var functionCaptures: [[CaptureParameter]] = []
     var nextBinder: Int
     var binderNames: [BinderID: String]
     /// The parameters that each operator of the compilation declares, value and operator parameters in order.
@@ -117,10 +118,16 @@ private final class Specializer {
             try refinement.map(root)
         }
         let projections = Set(projectionChecks.compactMap { pair, allowed in allowed ? pair : nil })
-        let resolvedFunctions = try functions.map { try require($0) }
+        let resolvedFunctions: [ResolvedFunction] = try functions.map { resolution in
+            guard case .resolved(let function) = resolution else { return try require(nil) }
+            return function
+        }
         var expressionRoots: [IRExpr] = []
         for action in behavior.actions {
-            _ = action.map { expressionRoots.append($0); return $0 }
+            _ = action.traverse(mode: .read, observe: { _, _ in }) { expression, _, _ in
+                expressionRoots.append(expression)
+                return expression
+            }
         }
         expressionRoots += (behavior.invariants + behavior.reachabilityProperties).map { $0.predicate.expression }
         let outlines = try ExpressionOutlining(roots: expressionRoots,
@@ -226,12 +233,11 @@ private final class Specializer {
         return names
     }
 
-    /// Where each function with a local name was declared, and how many of its parameters are captured values.
+    /// Where each function with a local name was declared.
     func localFunctionScopes() -> [ResolvedFunctionID: LocalFunctionScope] {
         var scopes: [ResolvedFunctionID: LocalFunctionScope] = [:]
         for id in localFunctionNames().keys {
-            scopes[id] = .init(declaringFunctions: letDeclaringFunctions[functionOperators[id.ordinal]] ?? [],
-                capturedParameterCount: functionCaptures[id.ordinal].count)
+            scopes[id] = .init(declaringFunctions: letDeclaringFunctions[functionOperators[id.ordinal]] ?? [])
         }
         return scopes
     }
@@ -269,9 +275,9 @@ private final class Specializer {
         try expression(checked, function: nil, captures: [:])
     }
 
-    func expression(
+    private func expression(
         _ checked: IRExpr, function: ResolvedFunctionID?,
-        captures: [CaptureKey: BinderID]
+        captures: [Capture.Origin: BinderID]
     ) throws -> IRExpr {
         var pending: [(expression: IRExpr, call: ResolvedFunctionID?, expanded: Bool)] = [
             (checked, nil, false)
@@ -281,7 +287,14 @@ private final class Specializer {
             let site = CheckedCallSite(expression: node, function: function)
             if resolvedExpressions[site] != nil { continue }
             if task.expanded {
-                var children = try node.children.map {
+                if case .caseExpr(let selection) = node.operation {
+                    let mapped = try selection.mapOperands { _, operand in
+                        try require(resolvedExpressions[.init(expression: operand, function: function)])
+                    }
+                    resolvedExpressions[site] = .init(operation: .caseExpr(mapped), resultType: node.resultType, children: [])
+                    continue
+                }
+                let children = try node.children.map {
                     try require(resolvedExpressions[.init(expression: $0, function: function)])
                 }
                 if case .letIn = node.operation {
@@ -292,12 +305,17 @@ private final class Specializer {
                     resolvedExpressions[site] = body
                     continue
                 }
-                var operation = task.call.map(CompiledOperation.call) ?? node.operation
                 if let target = task.call,
                    case .checkedCall(let call, let origin, let operatorParameters) = node.operation {
-                    children += try captureArguments(for: target, call: call, origin: origin,
-                        operatorParameters: operatorParameters, captures: captures)
+                    resolvedExpressions[site] = try functions[target.ordinal].signature.call(
+                        target, resultType: node.resultType, formals: children
+                    ) { capture in
+                        try captureArgument(capture, call: call, origin: origin,
+                            operatorParameters: operatorParameters, captures: captures)
+                    }
+                    continue
                 }
+                var operation = node.operation
                 if case .boundValue(let binder) = operation,
                    let parameter = captures[.init(callbacks: [], binder: binder)] {
                     operation = .boundValue(parameter)
@@ -311,7 +329,7 @@ private final class Specializer {
                 if case .convert = operation, let source = children.first {
                     try node.validateResolvedConversion(from: source, in: types, checks: &projectionChecks)
                 }
-                resolvedExpressions[site] = .rebuilding(operation: operation, resultType: node.resultType, children: children)
+                resolvedExpressions[site] = .init(operation: operation, resultType: node.resultType, children: children)
                 continue
             }
             try node.validateOperandArity()
@@ -337,40 +355,38 @@ private final class Specializer {
                 call = target
             } else { call = nil }
             pending.append((node, call, true))
-            pending.append(contentsOf: node.children.reversed().map { ($0, nil, false) })
+            node.forEachStructuralOperand(reversed: true) { _, child in pending.append((child, nil, false)) }
         }
         return try require(resolvedExpressions[.init(expression: checked, function: function)])
     }
 
-    private func captureArguments(
-        for target: ResolvedFunctionID, call: CheckedOperatorCall, origin: OperatorID?,
-        operatorParameters: Set<OperatorID>, captures: [CaptureKey: BinderID]
-    ) throws -> [IRExpr] {
-        try functionCaptures[target.ordinal].map { capture in
-            var key = capture.key
-            if let origin, operatorParameters.contains(origin) {
+    private func captureArgument(
+        _ capture: Capture, call: CheckedOperatorCall, origin: OperatorID?,
+        operatorParameters: Set<OperatorID>, captures: [Capture.Origin: BinderID]
+    ) throws -> IRExpr {
+        var key = capture.origin
+        if let origin, operatorParameters.contains(origin) {
+            key.callbacks.insert(origin, at: 0)
+        } else if let parameter = key.callbacks.first, let actual = call.callbackArguments[parameter] {
+            key.callbacks.removeFirst()
+            if case .reference(let origin, _) = actual, operatorParameters.contains(origin) {
                 key.callbacks.insert(origin, at: 0)
-            } else if let parameter = key.callbacks.first, let actual = call.callbackArguments[parameter] {
-                key.callbacks.removeFirst()
-                if case .reference(let origin, _) = actual, operatorParameters.contains(origin) {
-                    key.callbacks.insert(origin, at: 0)
-                }
             }
-            let binder = try captures[key] ?? require(key.callbacks.isEmpty ? key.binder : nil)
-            return .init(operation: .boundValue(binder), resultType: capture.type, children: [])
         }
+        let binder = try captures[key] ?? require(key.callbacks.isEmpty ? key.binder : nil)
+        return .init(operation: .boundValue(binder), resultType: capture.parameter.type, children: [])
     }
 
-    private func captureParameters(_ call: CheckedOperatorCall) throws -> [CaptureParameter] {
+    private func captureParameters(_ call: CheckedOperatorCall) throws -> [Capture] {
         var captures = call.specialization.captures.sorted { $0.key.ordinal < $1.key.ordinal }.map {
-            (CaptureKey(callbacks: [], binder: $0.key), $0.value)
+            (Capture.Origin(callbacks: [], binder: $0.key), $0.value)
         }
         var pending = call.specialization.callbacks.sorted { $0.key.ordinal > $1.key.ordinal }.map {
             ([$0.key], $0.value)
         }
         while let (path, callback) = pending.popLast() {
             captures += callback.captures.sorted { $0.key.ordinal < $1.key.ordinal }.map {
-                (CaptureKey(callbacks: path, binder: $0.key), $0.value)
+                (Capture.Origin(callbacks: path, binder: $0.key), $0.value)
             }
             pending += callback.callbacks.sorted { $0.key.ordinal > $1.key.ordinal }.map {
                 (path + [$0.key], $0.value)
@@ -380,7 +396,7 @@ private final class Specializer {
             defer { nextBinder += 1 }
             let binder = BinderID(ordinal: nextBinder)
             binderNames[binder] = try require(binderNames[key.binder])
-            return .init(key: key, binder: binder, type: type)
+            return .init(origin: key, parameter: (binder, type))
         }
     }
 
@@ -389,19 +405,17 @@ private final class Specializer {
         if let id = functionIDs[key] { return id }
         let id = ResolvedFunctionID(ordinal: functions.count)
         functionIDs[key] = id
-        functions.append(nil)
         functionOperators.append(key.operation.declarationID)
-        let parameters = try captureParameters(call)
-        functionCaptures.append(parameters)
-        let captures = Dictionary(uniqueKeysWithValues: parameters.map { ($0.key, $0.binder) })
+        let signature = ResolvedFunctionSignature(formals: call.parameters, captures: try captureParameters(call),
+            evaluatesFormalsEagerly: eagerOperators.contains(key.operation.declarationID))
+        functions.append(.resolving(signature))
+        let captures = Dictionary(uniqueKeysWithValues: signature.captures.map { ($0.origin, $0.parameter.binder) })
         guard case .checked(let checkedBody, let checkedGuard) = call.implementation else {
             return try require(nil)
         }
         let body = try expression(checkedBody, function: id, captures: captures)
         let domainGuard = try checkedGuard.map { try expression($0, function: id, captures: captures) }
-        functions[id.ordinal] = .init(parameters: call.parameters + parameters.map { ($0.binder, $0.type) },
-            resultType: call.result, body: body, domainGuard: domainGuard,
-            eagerArgumentCount: eagerOperators.contains(key.operation.declarationID) ? call.parameters.count : 0)
+        functions[id.ordinal] = .resolved(.init(signature: signature, resultType: call.result, body: body, domainGuard: domainGuard))
         return id
     }
 }
@@ -444,9 +458,7 @@ extension Specializer {
         export.lambdas = lambdas
         export.parameterCalls = parameterCalls
         export.forwarded = forwardedCallbacks
-        for (key, id) in functionIDs {
-            export.ownParameterCounts[id] = functions[id.ordinal].parameters.count - functionCaptures[id.ordinal].count
-            export.callbackCaptureCounts[id] = functionCaptures[id.ordinal].filter { !$0.key.callbacks.isEmpty }.count
+        for key in functionIDs.keys {
             for case .operator(let parameter, _) in declaredParameters[key.operation.declarationID] ?? [] {
                 guard let name = operatorNames[parameter]?.split(separator: "!").last.map(String.init) else { return nil }
                 export.parameterNames[parameter] = name
@@ -509,19 +521,19 @@ extension Specializer {
             let calling = (callers[id] ?? []).subtracting([id])
             guard calling.count == 1, let caller = calling.first, let owner = caller,
                   export.signatures[owner] != nil else { return nil }
-            let own = export.ownParameterCounts[id] ?? 0
-            let captured = functionCaptures[id.ordinal].filter { $0.key.callbacks.isEmpty }
+            let signature = functions[id.ordinal].signature
             let ownerParameters = Set(functions[owner.ordinal].parameters.map(\.binder))
             var passed: Set<[BinderID]> = []
             for (site, resolved) in resolvedExpressions {
                 guard case .call(let callee) = resolved.operation, callee == id else { continue }
-                let binders = resolved.children.dropFirst(own).prefix(captured.count).compactMap { argument -> BinderID? in
+                let captures = try signature.arguments(resolved.children, for: id).lexicalCaptures
+                let binders = captures.compactMap { argument -> BinderID? in
                     guard argument.children.isEmpty, case .boundValue(let binder) = argument.operation else { return nil }
                     return binder
                 }
-                guard binders.count == captured.count else { return nil }
+                guard binders.count == captures.count else { return nil }
                 if site.function == id {
-                    guard binders == captured.map(\.binder) else { return nil }
+                    guard binders == signature.lexicalCaptures.map(\.parameter.binder) else { return nil }
                 } else {
                     guard binders.allSatisfy(ownerParameters.contains) else { return nil }
                     passed.insert(binders)
