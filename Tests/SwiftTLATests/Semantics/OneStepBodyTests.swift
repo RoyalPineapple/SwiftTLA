@@ -189,10 +189,14 @@ private struct MachineFunctions {
             for copy in ["_commit\(ordinal)", "_visitUpdates\(ordinal)"] where functions[copy] != nil {
                 problems.append("\(copy) beside \(step)")
             }
-            // The body evaluates once, in its own local `evaluate`.
             if let body = functions[step] {
+                // Planned field steps evaluate their typed operations directly. The original shared
+                // step representation keeps the one evaluation in a local `evaluate` function.
+                let typed = body.signature.parameterClause.parameters.first?.type
+                    .tokens(viewMode: .sourceAccurate).map(\.text) == ["inout", "State"]
                 let nested = Self.nestedFunctions(in: body).filter { $0 == "evaluate" }.count
-                if nested != 1 { problems.append("\(step) declares \(nested) evaluations") }
+                let expected = typed ? 0 : 1
+                if nested != expected { problems.append("\(step) declares \(nested) evaluations, expected \(expected)") }
             }
             // The checker takes the step through the body.
             if let visitor = functions["_visitSuccessors\(ordinal)"], !Self.calls(visitor, step) {
@@ -350,13 +354,17 @@ struct OneStepBodyTests {
     @Test("every action the report gives one outcome at most has exactly one step body, and nothing else holds its update")
     func fixtureMachines() throws {
         func check<Model>(_ model: Model.Type, in file: String) throws {
-            let program = try compiledFixture(model, in: file).program
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
-            let machine = MachineFunctions(try emitter.machineMembers())
+            let compiled = try compiledFixture(model, in: file)
+            let generated = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }
+                .first { $0.name.text == "Machine" })
+            let machine = MachineFunctions(generated.memberBlock.members.map(\.decl))
             #expect(machine.secondCopies() == [], "\(model)")
-            for action in program.behavior.actions {
+            for action in compiled.program.behavior.actions {
+                let name = compiled.program.layout.actions[action.id.ordinal].declaration.name
+                let route = try #require(compiled.executionReport.actions.first { $0.name == name })
                 let hasBody = machine.functions["_step\(action.id.ordinal)"] != nil
-                #expect(hasBody == (emitter.inlineSteps(of: action) != nil), "\(model) \(action.id.ordinal)")
+                #expect(hasBody == (route.path == .inPlace || route.path == .straightLine(commitsInPlace: true)),
+                    "\(model) \(action.id.ordinal)")
             }
         }
         let sequential = "SequentialRunToCompletionFixtures.swift", inPlace = "InPlaceCollectionStepFixtures.swift"

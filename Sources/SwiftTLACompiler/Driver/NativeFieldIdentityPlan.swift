@@ -2,7 +2,7 @@ import SwiftTLA
 
 /// An independent expectation from the accepted source block, with field roots bound to the returned layout.
 struct NativeFieldIdentityPlan: Sendable {
-    enum Origin: Equatable, Sendable {
+    enum Origin: Hashable, Sendable {
         case entry(VariableID)
         case write(VariableID, Int)
     }
@@ -34,24 +34,27 @@ struct NativeFieldIdentityPlan: Sendable {
     let markers: [VariableID: String]
     let terminal: [VariableID: Int]
 
-    var entryReads: Set<VariableID> {
+    let entryReads: Set<VariableID>
+    let deferredSetWrites: Set<Int>
+
+    private static func reads(in rows: [Row]) -> [Origin: Int] {
         var pending = rows.map { row in
             switch row {
             case .require(let value): value
             case .write(let write): write.value
             }
         }
-        var entries: Set<VariableID> = []
+        var reads: [Origin: Int] = [:]
         while let value = pending.popLast() {
             switch value {
-            case .read(.entry(let id)): entries.insert(id)
+            case .read(let origin): reads[origin, default: 0] += 1
             case .add(let lhs, let rhs), .lessThan(let lhs, let rhs), .insert(let lhs, let rhs):
                 pending.append(lhs)
                 pending.append(rhs)
-            case .read(.write), .integer, .boolean: break
+            case .integer, .boolean: break
             }
         }
-        return entries
+        return reads
     }
 
     init?(source: FieldIdentitySourceAction, fields: [String: VariableID], markers: [VariableID: String]) {
@@ -100,6 +103,21 @@ struct NativeFieldIdentityPlan: Sendable {
         self.rows = rows
         self.markers = markers
         terminal = latest
+        let reads = Self.reads(in: rows)
+        var deferred: Set<Int> = []
+        var deferredEntries: Set<VariableID> = []
+        for row in rows {
+            guard case .write(let write) = row, case .insert(.read(.entry(let entry)), _) = write.value,
+                  entry == write.target, latest[entry] == write.ordinal, reads[.entry(entry)] == 1,
+                  reads[.write(entry, write.ordinal)] == nil else { continue }
+            deferred.insert(write.ordinal)
+            deferredEntries.insert(entry)
+        }
+        deferredSetWrites = deferred
+        entryReads = Set(reads.keys.compactMap { origin in
+            guard case .entry(let field) = origin else { return nil }
+            return field
+        }).subtracting(deferredEntries)
     }
 }
 

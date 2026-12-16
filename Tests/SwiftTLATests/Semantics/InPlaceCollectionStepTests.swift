@@ -230,25 +230,6 @@ private struct PlainArraySteps: Equatable {
     }
 }
 
-/// The one step body of each action whose collection writes change the collection in place, by action name.
-private func inPlaceCommits<Model>(_ model: Model.Type) throws -> [String: String] {
-    let compilation = try syntaxSpecification(model, in: "InPlaceCollectionStepFixtures.swift")
-    let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-    var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: String(describing: model))))
-    var functions: [String: String] = [:]
-    for member in try emitter.machineMembers() {
-        if let function = member.as(FunctionDeclSyntax.self) { functions[function.name.text] = function.description }
-    }
-    var commits: [String: String] = [:]
-    for action in program.behavior.actions {
-        guard case .inPlace = emitter.stepPath(for: action) else { continue }
-        if let commit = functions["_step\(action.id.ordinal)"] {
-            commits[program.layout.actions[action.id.ordinal].declaration.name] = commit
-        }
-    }
-    return commits
-}
-
 struct InPlaceCollectionStepTests {
     private let fixtures = "InPlaceCollectionStepFixtures.swift"
 
@@ -259,7 +240,28 @@ struct InPlaceCollectionStepTests {
             actions: InPlaceSetSteps.Action.allCases, plain: PlainSetSteps.init,
             expected: { $0.applying($1) }, successors: { try $0.successors(for: $1) }, send: { try $0.send($1) })
         try witness.check(from: Machine.initialMachines(), steps: 200)
-        #expect(try Set(inPlaceCommits(InPlaceSetSteps.self, in: fixtures).keys) == ["insert", "remove", "removePresent", "insertSum"])
+        let commits = try inPlaceCommits(InPlaceSetSteps.self, in: fixtures)
+        #expect(Set(commits.keys) == ["insert", "remove", "removePresent", "insertSum"])
+        let model = try compiledFixture(InPlaceSetSteps.self, in: fixtures)
+        let machine = try #require(try model.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "Machine" })
+        let methods = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        let dispatch = try #require(methods.first { $0.name.text == "_commitSelected" }).trimmedDescription
+        for name in ["insert", "insertSum"] {
+            let commit = try #require(commits[name])
+            let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == name }).id.ordinal
+            let visit = try #require(methods.first { $0.name.text == "_visitSuccessors\(ordinal)" }).trimmedDescription
+            #expect(commit.contains("SwiftTLA._nativeStageFieldInsert("), "\(name)")
+            #expect(commit.contains("SwiftTLA._nativePublishFieldInsertion("), "\(name)")
+            #expect(!commit.contains("SwiftTLA._nativeFieldInsert("), "\(name)")
+            #expect(!commit.contains("_nativeCaptureField(state, State._SwiftTLAField0.self)"), "\(name)")
+            #expect(dispatch.contains("Self._step\(ordinal)(&_execution._state"), "\(name)")
+            #expect(visit.contains("Self._step\(ordinal)(&_typedState"), "\(name)")
+        }
+        for name in ["remove", "removePresent"] {
+            let commit = try #require(commits[name])
+            #expect(commit.contains("SwiftTLA._nativeSetRemove(&"), "\(name)")
+        }
     }
 
     @Test("a key update on a dictionary without Int keys or values steps like plain Swift")
@@ -319,7 +321,7 @@ struct InPlaceCollectionStepTests {
         #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 5, count: 3)) { try machine.send(.swapSum) }
         #expect(machine.state.row == [5, 3, 8])
 
-        let commits = try inPlaceCommits(InPlaceArraySteps.self)
+        let commits = try inPlaceCommits(InPlaceArraySteps.self, in: fixtures)
         // `replaceOrSwap` writes under a condition, so its path is not `.inPlace` (its body still writes in place in each arm).
         #expect(Set(commits.keys) == ["replace", "replaceSum", "copyNext", "swap", "swapSum"])
         let replace = try #require(commits["replace"])

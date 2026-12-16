@@ -83,8 +83,9 @@ struct ArgumentDomainMembershipTests {
         for name in ["_visitSuccessors", "_commitSelected"] {
             let function = try #require(functions.first { $0.name.text == name })
             let tokens = function.tokens(viewMode: .sourceAccurate).map(\.text)
-            try #require(tokens.contains("integerRangeBounds"), "\(name)")
-            try #require(!tokens.contains("integerRange"), "\(name)")
+            try #require(tokens.contains("_nativeIntegerRangeBounds"), "\(name)")
+            try #require(tokens.contains("_nativeRangeContains"), "\(name)")
+            try #require(!tokens.contains("integerRange") && !tokens.contains("_nativeIntegerRange"), "\(name)")
             try #require(!tokens.contains { $0.hasPrefix("_actionDomain") || $0 == "_visitActionCandidates" }, "\(name)")
         }
 

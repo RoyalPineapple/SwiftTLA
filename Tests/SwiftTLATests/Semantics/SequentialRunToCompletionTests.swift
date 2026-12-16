@@ -218,7 +218,7 @@ struct SequentialRunToCompletionTests {
 
     @Test("the report gives each action's step path")
     func reportsStepPaths() throws {
-        let sets = try emitter(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport()
+        let sets = try compiledFixture(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport
         #expect(sets.actions.map(\.name) == ["insert", "remove", "removePresent", "insertSum", "rewind"]) // UNCONFIRMED
         for name in ["insert", "remove", "removePresent", "insertSum"] {
             #expect(path(name, in: sets) == .inPlace)
@@ -271,7 +271,7 @@ struct SequentialRunToCompletionTests {
         #expect(path("apply", in: writes) == .straightLine(commitsInPlace: true))
 
         // Without a run, no action has a run step.
-        let plain = try emitter(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport()
+        let plain = try compiledFixture(InPlaceSetSteps.self, in: "InPlaceCollectionStepFixtures.swift").executionReport
         #expect(plain.actions.allSatisfy { $0.run == nil })
     }
 

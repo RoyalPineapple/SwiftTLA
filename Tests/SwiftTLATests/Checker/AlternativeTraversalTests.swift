@@ -136,7 +136,7 @@ struct AlternativeTraversalTests {
         let alternative = Self.normalized("""
             do {
             try _actionPart
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
             if _firstFailure == nil { _firstFailure = failure }
             }
             for _update in _branchUpdates { try emit(_update) }

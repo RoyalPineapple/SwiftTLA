@@ -14,15 +14,16 @@ struct NativeAuthoredStateStorageTests {
         let members = try generatedMembers()
         let invariant = try #require(members["_invariant0"])
         // Hand-written: the invariant applies the stored dictionary itself, read once for each key.
-        #expect(invariant.contains("functionValue(at: Key.`first`, in: state.state.values)"), "\(invariant)")
-        #expect(invariant.contains("functionValue(at: Key.`second`, in: state.state.values)"), "\(invariant)")
+        #expect(invariant.contains("SwiftTLA._nativeFunctionValue(at: Key.`first`, in: state.state.values)"), "\(invariant)")
+        #expect(invariant.contains("SwiftTLA._nativeFunctionValue(at: Key.`second`, in: state.state.values)"), "\(invariant)")
         let membership = try #require(members["_invariant1"])
-        #expect(membership.contains("in: state.state.members"))
+        #expect(membership.contains("SwiftTLA._nativeSetContains("))
+        #expect(membership.contains("SwiftTLA._nativeFunctionValue(at: Key.`second`, in: state.state.members)"))
         let updates = try #require(members["_Updates"])
         #expect(updates.contains("values: _value_values_0 ?? state.state.values"))
         #expect(updates.contains("members: _value_members_1 ?? state.state.members"))
         for (name, source) in members {
-            #expect(!source.contains("checkedProjection"), "\(name) projects stored state")
+            #expect(!source.contains("checkedProjection") && !source.contains("_nativeCheckedProjection"), "\(name) projects stored state")
         }
     }
 

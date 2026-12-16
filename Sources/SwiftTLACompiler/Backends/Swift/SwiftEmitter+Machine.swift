@@ -63,6 +63,18 @@ extension SwiftEmitter {
             return left == right
             """
         }
+        let snapshotState: String
+        if model.fieldIdentityPlans.values.contains(where: { !$0.deferredSetWrites.isEmpty }) {
+            // Deferred insertion plans require the actual buffer, with no second State retaining it on send.
+            precondition(hiddenVariables.isEmpty)
+            snapshotState = """
+            fileprivate var _state: State
+            public var state: State { _state }
+            fileprivate init(state: State) { _state = state }
+            """
+        } else {
+            snapshotState = "public let state: State"
+        }
         var machineDeclarations = try nativeDeclarations("""
         public struct CheckingRegisters: Sendable {
             \(registerFields)
@@ -85,7 +97,7 @@ extension SwiftEmitter {
         }
         \(arrivalEvaluation)
         public struct Snapshot: Hashable, Sendable {
-            public let state: State
+            \(snapshotState)
             \(fields)
         }
         private var _execution: Snapshot
@@ -1385,10 +1397,9 @@ extension SwiftEmitter {
             }
             let step = try bodies[action.id].map { body in
                 if body.usesTypedState {
-                    let checking = body.usesContext ? ", checking: &_typedContext" : ""
+                    let checking = body.usesContext ? ", checking: &context" : ""
                     return """
                     var _typedState = state.state
-                    \(body.usesContext ? "var _typedContext: CheckingContext<CheckingRegisters>? = nil" : "")
                     if try Self.\(stepBodyName(action.id))(&_typedState\(checking)) { return true }
                     """
                 }
@@ -1612,14 +1623,16 @@ extension SwiftEmitter {
             """)
             if let body = bodies[action.id], body.usesTypedState {
                 let checking = body.usesContext ? ", checking: &_typedContext" : ""
+                let usesOriginalBuffer = model.fieldIdentityPlans[action.id]?.deferredSetWrites.isEmpty == false
+                let state = usesOriginalBuffer ? "_execution._state" : "_typedState"
                 commitCases.append("""
                 case \(label):
-                    var _typedState = _execution.state
+                    \(usesOriginalBuffer ? "" : "var _typedState = _execution.state")
                     \(body.usesContext ? "var _typedContext: CheckingContext<CheckingRegisters>? = nil" : "")
-                    guard try Self.\(stepBodyName(action.id))(&_typedState\(checking)) else {
+                    guard try Self.\(stepBodyName(action.id))(&\(state)\(checking)) else {
                         throw GeneratedMachineError.noMatchingSuccessor
                     }
-                    _execution = Snapshot(state: _typedState)
+                    \(usesOriginalBuffer ? "" : "_execution = Snapshot(state: _typedState)")
                     return true
                 """)
             } else if let body = bodies[action.id] {

@@ -43,6 +43,12 @@ package struct FieldIdentityProjection: Sendable {
         let assign = try FunctionDeclSyntax("public static func _assign(_ value: Value, to state: inout Root)") {
             assignment
         }
+        let update = FunctionCallExprSyntax(calledExpression: DeclReferenceExprSyntax(baseName: .identifier("mutate")),
+            leftParen: .leftParenToken(), arguments: [LabeledExprSyntax(expression: InOutExprSyntax(expression: access))],
+            rightParen: .rightParenToken())
+        let modify = try FunctionDeclSyntax("public static func _modify(_ state: inout Root, _ mutate: (inout Value) -> Void)") {
+            update
+        }
         return DeclSyntax(try EnumDeclSyntax(
             "@_documentation(visibility: internal) public enum \(raw: marker): SwiftTLA._NativeWritableFieldProjection"
         ) {
@@ -50,6 +56,7 @@ package struct FieldIdentityProjection: Sendable {
             try TypeAliasDeclSyntax("public typealias Value = \(raw: type)")
             project
             assign
+            modify
         })
     }
 
@@ -89,7 +96,7 @@ package struct FieldIdentityProjection: Sendable {
                   marker.genericParameterClause == nil, marker.genericWhereClause == nil,
                   marker.modifiers.map({ $0.name.text }) == ["public"],
                   marker.inheritanceClause?.inheritedTypes.map({ tokens($0.type) }) == [["SwiftTLA", ".", "_NativeWritableFieldProjection"]],
-                  marker.memberBlock.members.count == 4 else { throw invalid("wrong marker for '\(field.field)'", at: declaration) }
+                  marker.memberBlock.members.count == 5 else { throw invalid("wrong marker for '\(field.field)'", at: declaration) }
             let aliases = marker.memberBlock.members.compactMap { $0.decl.as(TypeAliasDeclSyntax.self) }
             guard aliases.count == 2, aliases.allSatisfy({
                 $0.genericParameterClause == nil && $0.genericWhereClause == nil && $0.modifiers.map(\.name.text) == ["public"]
@@ -100,7 +107,7 @@ package struct FieldIdentityProjection: Sendable {
             }
             let methods = marker.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             let projectionSignature = ["(", "_", "state", ":", "Root", ")", "->", "Value"]
-            guard methods.count == 2,
+            guard methods.count == 3,
                   let projected = body(of: methods[0], named: "_project", signature: projectionSignature),
                   directField(projected, field: field.field) else {
                 throw invalid("projection must read 'state.\(field.field)' directly", at: marker)
@@ -111,6 +118,14 @@ package struct FieldIdentityProjection: Sendable {
                   directField(parts[0], field: field.field), parts[1].is(AssignmentExprSyntax.self),
                   directName(parts[2], "value") else {
                 throw invalid("destination must assign 'value' directly to 'state.\(field.field)'", at: marker)
+            }
+            let modifySignature = ["(", "_", "state", ":", "inout", "Root", ",", "_", "mutate", ":", "(", "inout", "Value", ")", "->", "Void", ")"]
+            guard let modified = body(of: methods[2], named: "_modify", signature: modifySignature)?.as(FunctionCallExprSyntax.self),
+                  directName(modified.calledExpression, "mutate"), modified.arguments.count == 1,
+                  modified.trailingClosure == nil, modified.additionalTrailingClosures.isEmpty,
+                  let argument = modified.arguments.first, argument.label == nil,
+                  let reference = argument.expression.as(InOutExprSyntax.self), directField(reference.expression, field: field.field) else {
+                throw invalid("buffer mutation must take 'state.\(field.field)' directly inout", at: marker)
             }
         }
     }

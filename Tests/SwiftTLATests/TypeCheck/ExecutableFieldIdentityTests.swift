@@ -72,6 +72,31 @@ struct ExecutableFieldIdentityTests {
         }
     }
 
+    @Test("The final send and visitor cannot publish the unchanged entry after the correct typed step")
+    func staleSnapshotPublications() throws {
+        let authored = try modelDeclaration(in: Source.model, name: Source.modelName)
+        let compilation = try ModelSourceCompiler.parseAndVerify(authored)
+        let source = try expandedModel(Source.model)
+        try FieldIdentityProjection.validate(in: modelDeclaration(in: source, name: Source.modelName), for: compilation)
+        let ordinal = try #require(compilation.program.layout.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
+        let paths = [
+            ("_commitSelected", "_execution.state", "typed dispatch must publish"),
+            ("_visitSuccessors\(ordinal)", "state.state", "typed visitor must publish")
+        ]
+        for (function, entry, diagnostic) in paths {
+            let uses = try stepUses(named: function, in: source, modelName: Source.modelName)
+            let operand = try #require(uses.snapshotPublications.first, "\(function)")
+            let changed = replacing(operand, with: entry, in: source)
+            let mutant = try modelDeclaration(in: changed, name: Source.modelName)
+            do {
+                try FieldIdentityProjection.validate(in: mutant, for: compilation)
+                Issue.record("Accepted an unchanged State publication in \(function)")
+            } catch let error as SourceParseDiagnostic {
+                #expect(error.message.contains(diagnostic), "\(error)")
+            }
+        }
+    }
+
     private func projection(in marker: EnumDeclSyntax) throws -> ExprSyntax {
         let method = try #require(marker.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             .first { $0.name.text == "_project" })
@@ -137,9 +162,9 @@ struct ExecutableFieldIdentityTests {
     @Test("The generated insertion, guard and overflowing arithmetic reject same-type operands with wrong origins")
     func operationTokenMutations() throws {
         let cases = [
-            (Source.counter, "FieldIdentityCounter", "tick", "_nativeFieldInsert", "_write0", "spare"),
-            (Source.reordered, "FieldIdentityReordered", "tick", "_nativeFieldInsert", "count", "spare"),
-            (Source.flagSet, "FieldIdentityFlagSet", "tick", "_nativeFieldInsert", "ready", "decoy"),
+            (Source.counter, "FieldIdentityCounter", "tick", "_nativeStageFieldInsert", "_write0", "spare"),
+            (Source.reordered, "FieldIdentityReordered", "tick", "_nativeStageFieldInsert", "count", "spare"),
+            (Source.flagSet, "FieldIdentityFlagSet", "tick", "_nativeStageFieldInsert", "ready", "decoy"),
             (Source.flagSet, "FieldIdentityFlagSet", "tick", "_nativeFieldPredicate", "ready", "decoy"),
             (Source.model, Source.modelName, "failure", "_nativeFieldAdd", "_write1", "_write0")
         ]
@@ -183,6 +208,28 @@ struct ExecutableFieldIdentityTests {
             #expect(diagnostic.path == "native.action.failure.fieldIdentity")
             #expect(diagnostic.actual.contains("authored operand"))
         }
+    }
+
+    @Test("Retagging an equal-typed guard operand still conflicts with the original predicate")
+    func pairedGuardOperandMutation() throws {
+        let modelName = "FieldIdentityFlagSet"
+        let model = try CompiledModel(source: Source.flagSet, declarationNamed: modelName)
+        let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == "tick" }).id.ordinal
+        let source = try expandedModel(Source.flagSet)
+        let uses = try stepUses(named: "_step\(ordinal)", in: source, modelName: modelName)
+        let predicate = try #require(uses.calls["_nativeFieldPredicate"]?.first)
+        let arguments = Array(predicate.arguments)
+        try #require(arguments.map { $0.label?.text } == [nil, "from", "at"])
+        try #require(arguments[0].expression.trimmedDescription == token("ready", in: model))
+        let alternate = try token("decoy", in: model)
+        let finalReady = try #require(uses.initializers["_write1"]?.as(FunctionCallExprSyntax.self))
+        try #require(finalReady.arguments.first?.expression.trimmedDescription == alternate)
+        let alternateOrigin = try #require(finalReady.arguments.first { $0.label?.text == "from" }).expression
+        let retagged = replacing(arguments[1].expression, with: alternateOrigin.trimmedDescription, in: source)
+        let changed = replacing(arguments[0].expression, with: alternate, in: retagged)
+        let result = try compileExpansion(changed)
+        #expect(result.status != 0, "\(result.output)")
+        #expect(result.output.contains("error:") && result.output.contains("_nativeFieldPredicate"), "\(result.output)")
     }
 
     @Test("Retagging the wrong overflow operand still conflicts with the original operation")
@@ -465,6 +512,7 @@ struct ExecutableFieldIdentityTests {
 
 private final class IdentityStepSites: SyntaxVisitor {
     var initializers: [String: ExprSyntax] = [:]
+    var snapshotPublications: [ExprSyntax] = []
     var calls: [String: [FunctionCallExprSyntax]] = [:]
 
     override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
@@ -479,6 +527,11 @@ private final class IdentityStepSites: SyntaxVisitor {
         if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
            member.base?.trimmedDescription == "SwiftTLA" {
             calls[member.declName.baseName.text, default: []].append(node)
+        }
+        if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Snapshot",
+           node.arguments.count == 1, let argument = node.arguments.first, argument.label?.text == "state",
+           argument.expression.trimmedDescription == "_typedState" {
+            snapshotPublications.append(argument.expression)
         }
         return .visitChildren
     }

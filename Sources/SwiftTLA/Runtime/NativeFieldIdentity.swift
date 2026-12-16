@@ -10,6 +10,7 @@ public protocol _NativeFieldProjection {
 @_documentation(visibility: internal)
 public protocol _NativeWritableFieldProjection: _NativeFieldProjection {
     static func _assign(_ value: Value, to state: inout Root)
+    static func _modify(_ state: inout Root, _ mutate: (inout Value) -> Void)
 }
 
 /// The declaration or expression occurrence that produced an operand.
@@ -38,6 +39,15 @@ public enum _NativeFieldComputation<Result: Sendable, Occurrence>: _NativeFieldO
     public typealias Value = Result
 }
 
+/// An evaluated insertion whose only consumer is the terminal write of the identified Set.
+@_documentation(visibility: internal)
+public struct _NativePendingSetInsertion<Position: _NativeWritePosition>: Sendable {
+    @usableFromInline let member: Position.Source.Value
+
+    @usableFromInline
+    init(_ member: Position.Source.Value) { self.member = member }
+}
+
 /// A reached operand. Its origin is preserved until another checked operation produces a result.
 @_documentation(visibility: internal)
 public struct _NativeFieldValue<Origin: _NativeFieldOrigin>: Sendable {
@@ -52,6 +62,12 @@ public struct _NativeFieldValue<Origin: _NativeFieldOrigin>: Sendable {
 public protocol _NativeFieldBinarySite {
     associatedtype Left: _NativeFieldOrigin
     associatedtype Right: _NativeFieldOrigin
+}
+
+/// The selected condition for one authored guard.
+@_documentation(visibility: internal)
+public protocol _NativeFieldPredicateSite {
+    associatedtype Condition: _NativeFieldOrigin where Condition.Value == Bool
 }
 
 @_documentation(visibility: internal)
@@ -124,9 +140,9 @@ where Occurrence.Left.Value == Set<Element>, Occurrence.Right.Value == Element {
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeFieldPredicate<Origin: _NativeFieldOrigin>(
-    _ operand: _NativeFieldValue<Origin>, from _: Origin.Type
-) -> Bool where Origin.Value == Bool {
+@inlinable public func _nativeFieldPredicate<Occurrence: _NativeFieldPredicateSite>(
+    _ operand: _NativeFieldValue<Occurrence.Condition>, from _: Occurrence.Condition.Type, at _: Occurrence.Type
+) -> Bool {
     operand.value
 }
 
@@ -143,6 +159,31 @@ where Occurrence.Left.Value == Set<Element>, Occurrence.Right.Value == Element {
     _: consuming _NativeFieldScope<Position>, after _: _NativeFieldValue<_NativeWrite<Position.Field, Position>>
 ) -> _NativeFieldScope<Position.Next> {
     _NativeFieldScope()
+}
+
+@_documentation(visibility: internal)
+@inlinable public func _nativeStageFieldInsert<Position: _NativeWritePosition, Element: Hashable & Sendable>(
+    _ member: _NativeFieldValue<Position.Source>, from _: Position.Source.Type,
+    at _: _NativeWrite<Position.Field, Position>.Type, in _: borrowing _NativeFieldScope<Position>
+) -> _NativePendingSetInsertion<Position> where Position.Source.Value == Element, Position.Field.Value == Set<Element> {
+    _NativePendingSetInsertion(member.value)
+}
+
+@_documentation(visibility: internal)
+@inlinable public func _nativeAdvanceFieldWrites<Position: _NativeWritePosition>(
+    _: consuming _NativeFieldScope<Position>, after _: _NativePendingSetInsertion<Position>
+) -> _NativeFieldScope<Position.Next> {
+    _NativeFieldScope()
+}
+
+@_documentation(visibility: internal)
+@inlinable public func _nativePublishFieldInsertion<
+    Position: _NativeWritePosition, Terminal: _NativeTerminalWritePosition, Element: Hashable & Sendable
+>(
+    _ insertion: _NativePendingSetInsertion<Position>, at _: _NativeWrite<Position.Field, Position>.Type,
+    to state: inout Position.Field.Root, in _: borrowing _NativeFieldScope<Terminal>
+) where Position.Source.Value == Element, Position.Field.Value == Set<Element> {
+    Position.Field._modify(&state) { _ = _nativeSetInsert(&$0, insertion.member) }
 }
 
 @_documentation(visibility: internal)

@@ -120,23 +120,53 @@ and independent checks of the exported behavior for that comparison.
 
 ```mermaid
 flowchart TD
-    A[Typed Swift model and selected peer validation] --> B[Resolve bindings, types and semantics once]
-    B --> C[Typed model]
-    C --> D[Generated Swift transitions and predicates]
-    D --> E[Application execution]
-    D --> F[Swift exploration and property checking]
-    C --> G[TLA+ and scenario configuration]
-    G --> H[Separate TLC validation]
-    F --> I[Compare graphs and property outcomes]
-    H --> I
+    A["Authored Swift model<br/>@TLAModel · @Action · @Process"]
+    A --> B["Resolve bindings, types<br/>and semantics"]
+    A --> C["Capture authored identities<br/>and compiler assumptions"]
+    B --> D["Resolved typed program"]
+    D --> E["Generate specialized Swift"]
+    D --> F["Generate TLA+ and configuration<br/>with TLAPlusSyntax"]
+
+    subgraph Integrity["Compile-time integrity"]
+        G["Typed field projections<br/>and versioned operands"]
+        H["Declaration and write<br/>identity checks"]
+        I["Swift type checking<br/>and ownership enforcement"]
+        G --> H
+        G --> I
+        H -->|Accepted| I
+    end
+
+    E --> G
+    C --> H
+    D --> H
+    H -->|Rejected| X["Compiler diagnostic"]
+    I -->|Rejected| X
+    I -->|Accepted| M["Optimized Swift machine<br/>Library primitives · Atomic commits"]
+
+    M --> N["Application execution"]
+    M --> O["Native model checking"]
+    F --> P["Independent TLC checking"]
+    O --> Q["Verification reports<br/>and counterexamples"]
+    O --> R["Compare states, transitions<br/>and property outcomes"]
+    P --> R
+
+    style Integrity fill:transparent,stroke:#64748b,stroke-width:1px
+    style D stroke:#a855f7,stroke-width:2px
+    style M stroke:#22c55e,stroke-width:2px
+    style X stroke:#ef4444,stroke-width:2px
+    style R stroke:#3b82f6,stroke-width:2px
 ```
+
+The diagram shows the field-identity path for the straight-line actions
+described above. SwiftTLA checks which declaration and write supplied an
+operand. Swift checks how the generated step uses its type and consumes its
+write scope. Either compiler can reject the step before the machine runs.
 
 Prefer Swift spellings that lower to existing typed operations. For example,
 `marked.insert(node)` lowers to one assignment of the union of `marked` and
 the singleton set containing `node`. The statement reads the current value
-of `marked` at that point in the step. To reuse a preservation proof, establish
-that the parser produces that assignment with the same target and
-operand bindings.
+of `marked` at that point in the step. Moving the insertion across a write
+to `node` can change which member the step inserts.
 
 Applications select transitions. Model checking explores transitions. Both use
 the same generated Swift implementations. Do not add an expression interpreter

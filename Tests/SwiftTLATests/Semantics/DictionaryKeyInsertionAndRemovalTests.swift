@@ -115,7 +115,7 @@ struct DictionaryKeyInsertionAndRemovalTests {
         let move = try #require(commits["move"])
         #expect(move.contains("SwiftTLA._nativeDictionaryInsertInPlace(&") && move.contains("SwiftTLA._nativeDictionaryRemoveInPlace(&"))
         // The presence guard asks the dictionary; it does not build the set of keys.
-        #expect(move.contains(try Regex(#"functionDomain\(_value_table_\d+, contains: _value_cursor_\d+\)"#)))
+        #expect(move.contains(try Regex(#"SwiftTLA\._nativeFunctionContains\(_value_table_\d+, _value_cursor_\d+\)"#)))
     }
 
     @Test("a dictionary grows and shrinks one key at a time and its key count follows the counter")

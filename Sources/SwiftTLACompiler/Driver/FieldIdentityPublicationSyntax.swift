@@ -1,0 +1,196 @@
+import SwiftSyntax
+
+extension FieldIdentityProjection {
+    static func validatePublications(
+        of step: FunctionDeclSyntax, action: String, visitorName: String, in functions: [FunctionDeclSyntax],
+        machine: StructDeclSyntax, directCommit: Bool
+    ) throws {
+        let stepName = step.name.text
+        let checking = step.signature.parameterClause.parameters.count == 2
+        let routers = functions.filter { $0.name.text == "_commitSelected" }
+        guard routers.count == 1, let router = routers.first,
+              router.modifiers.map(\.name.text) == ["private", "mutating"],
+              let actionParameter = router.signature.parameterClause.parameters.first,
+              router.signature.parameterClause.parameters.count == 1,
+              actionParameter.firstName.text == "_", actionParameter.secondName?.text == "action",
+              actionParameter.type.trimmedDescription == "Action",
+              let statements = router.body?.statements, statements.count == 1,
+              let dispatch = statements.first.flatMap(expression)?.as(SwitchExprSyntax.self),
+              directName(dispatch.subject, "action") else {
+            throw invalid("typed dispatch must publish the selected action's State", at: machine)
+        }
+        let cases = dispatch.cases.compactMap { $0.as(SwitchCaseSyntax.self) }.filter { matches($0, action: action) }
+        guard cases.count == 1, let branch = cases.first,
+              validCommit(Array(branch.statements), step: stepName, checking: checking, direct: directCommit) else {
+            throw invalid("typed dispatch must publish the State returned by '\(stepName)'", at: router)
+        }
+
+        let visitors = functions.filter { $0.name.text == visitorName }
+        guard visitors.count == 1, let visitor = visitors.first, let body = visitor.body,
+              validVisitorParameters(visitor.signature.parameterClause.parameters),
+              validVisitor(Array(body.statements), step: stepName, checking: checking) else {
+            throw invalid("typed visitor must publish the State returned by '\(stepName)'", at: machine)
+        }
+    }
+
+    private static func validCommit(_ body: [CodeBlockItemSyntax], step: String, checking: Bool, direct: Bool) -> Bool {
+        let guardIndex = (direct ? 0 : 1) + (checking ? 1 : 0)
+        guard body.count == guardIndex + (direct ? 2 : 3),
+              direct || typedState(body[0], from: "_execution"),
+              !checking || checkingLocal(body[guardIndex - 1]),
+              stepGuard(body[guardIndex], step: step, context: checking ? "_typedContext" : nil,
+                  direct: direct, visitor: false),
+              let output = body.last?.item.as(ReturnStmtSyntax.self)?.expression,
+              output.as(BooleanLiteralExprSyntax.self)?.literal.text == "true" else { return false }
+        if direct { return true }
+        guard let publish = expression(body[guardIndex + 1]) else { return false }
+        return commitsSnapshot(publish)
+    }
+
+    private static func validVisitorParameters(_ parameters: FunctionParameterListSyntax) -> Bool {
+        let values = Array(parameters)
+        guard values.count == 3 else { return false }
+        return values.map { $0.firstName.text } == ["from", "checking", "_"]
+            && values.compactMap { $0.secondName?.text } == ["state", "context", "visit"]
+            && values[0].type.trimmedDescription == "Snapshot"
+    }
+
+    private static func validVisitor(_ body: [CodeBlockItemSyntax], step: String, checking: Bool) -> Bool {
+        guard body.count == 5, typedState(body[0], from: "state"),
+              let run = body[1].item.as(DoStmtSyntax.self), let guardStatement = run.body.statements.first,
+              run.body.statements.count == 1, run.catchClauses.count == 1, let caught = run.catchClauses.first,
+              caught.body.statements.count == 1, let failure = caught.body.statements.first?.item.as(ReturnStmtSyntax.self),
+              let reasons = failure.expression?.as(ArrayExprSyntax.self)?.elements, reasons.count == 1,
+              let reason = reasons.first?.expression, directName(reason, "failure"),
+              stepGuard(guardStatement, step: step, context: checking ? "context" : nil, direct: false, visitor: true),
+              publishesBranch(body[2]), let publish = expression(body[3])?.as(TryExprSyntax.self), publish.questionOrExclamationMark == nil,
+              let visit = publish.expression.as(FunctionCallExprSyntax.self), directName(visit.calledExpression, "visit"),
+              let argument = onlyArgument(visit, label: nil), snapshot(argument),
+              let output = body[4].item.as(ReturnStmtSyntax.self)?.expression else { return false }
+        return output.as(ArrayExprSyntax.self)?.elements.isEmpty == true
+    }
+
+    private static func matches(_ branch: SwitchCaseSyntax, action: String) -> Bool {
+        guard let label = branch.label.as(SwitchCaseLabelSyntax.self), label.caseItems.count == 1,
+              let entry = label.caseItems.first, entry.whereClause == nil,
+              let value = entry.pattern.as(ExpressionPatternSyntax.self)?.expression.as(MemberAccessExprSyntax.self),
+              value.base == nil, value.declName.argumentNames == nil else { return false }
+        return value.declName.baseName.text.filter { $0 != "`" } == action.filter { $0 != "`" }
+    }
+
+    private static func binding(_ statement: CodeBlockItemSyntax, named name: String) -> PatternBindingSyntax? {
+        guard let variable = statement.item.as(VariableDeclSyntax.self), variable.bindingSpecifier.text == "var",
+              variable.modifiers.isEmpty, variable.bindings.count == 1, let binding = variable.bindings.first,
+              binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name, binding.accessorBlock == nil else { return nil }
+        return binding
+    }
+
+    private static func typedState(_ statement: CodeBlockItemSyntax, from root: String) -> Bool {
+        guard let binding = binding(statement, named: "_typedState"), binding.typeAnnotation == nil,
+              let source = binding.initializer?.value else { return false }
+        return qualified(source, root: root, member: "state")
+    }
+
+    private static func checkingLocal(_ statement: CodeBlockItemSyntax) -> Bool {
+        guard let local = binding(statement, named: "_typedContext"),
+              local.initializer?.value.is(NilLiteralExprSyntax.self) == true else { return false }
+        return local.typeAnnotation?.type.tokens(viewMode: .sourceAccurate).map(\.text) == ["CheckingContext", "<", "CheckingRegisters", ">", "?"]
+    }
+
+    private static func stepGuard(
+        _ statement: CodeBlockItemSyntax, step: String, context: String?, direct: Bool, visitor: Bool
+    ) -> Bool {
+        guard let guardStatement = statement.item.as(GuardStmtSyntax.self), guardStatement.conditions.count == 1,
+              case .expression(let condition)? = guardStatement.conditions.first?.condition,
+              let checked = condition.as(TryExprSyntax.self), checked.questionOrExclamationMark == nil,
+              let call = checked.expression.as(FunctionCallExprSyntax.self), qualified(call.calledExpression, root: "Self", member: step),
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, let target = call.arguments.first,
+              target.label == nil, let reference = target.expression.as(InOutExprSyntax.self),
+              direct ? qualified(reference.expression, root: "_execution", member: "_state") : directName(reference.expression, "_typedState"),
+              guardStatement.body.statements.count == 1,
+              let rejection = guardStatement.body.statements.first else { return false }
+        if let context {
+            guard call.arguments.count == 2, let argument = call.arguments.last, argument.label?.text == "checking",
+                  let reference = argument.expression.as(InOutExprSyntax.self), directName(reference.expression, context) else { return false }
+        } else if call.arguments.count != 1 {
+            return false
+        }
+        if visitor {
+            return rejection.item.as(ReturnStmtSyntax.self)?.expression?.as(ArrayExprSyntax.self)?.elements.isEmpty == true
+        }
+        guard let failure = rejection.item.as(ThrowStmtSyntax.self) else { return false }
+        return qualified(failure.expression, root: "GeneratedMachineError", member: "noMatchingSuccessor")
+    }
+
+    static func validateSnapshotBacking(in machine: StructDeclSyntax) throws {
+        let snapshots = machine.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .filter { $0.name.text == "Snapshot" }
+        guard snapshots.count == 1, let declaration = snapshots.first else {
+            throw invalid("typed dispatch requires the original Snapshot backing", at: machine)
+        }
+        let variables = declaration.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
+        let bindings = variables.flatMap { variable in variable.bindings.map { (variable, $0) } }
+        let fields = bindings.filter { $0.1.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "_state" }
+        let views = bindings.filter { $0.1.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "state" }
+        let initializers = declaration.memberBlock.members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
+        guard fields.count == 1, let (storage, stored) = fields.first, storage.bindingSpecifier.text == "var",
+              storage.modifiers.map(\.name.text) == ["fileprivate"], stored.typeAnnotation?.type.trimmedDescription == "State",
+              stored.accessorBlock == nil, stored.initializer == nil,
+              views.count == 1, let (view, computed) = views.first, view.bindingSpecifier.text == "var",
+              view.modifiers.map(\.name.text) == ["public"], computed.typeAnnotation?.type.trimmedDescription == "State",
+              case .getter(let getter)? = computed.accessorBlock?.accessors, getter.count == 1,
+              let read = getter.first.flatMap(expression), directName(read, "_state"),
+              initializers.count == 1, let initializer = initializers.first,
+              initializer.modifiers.map(\.name.text) == ["fileprivate"],
+              let parameter = initializer.signature.parameterClause.parameters.first,
+              initializer.signature.parameterClause.parameters.count == 1, parameter.firstName.text == "state",
+              parameter.secondName == nil, parameter.type.trimmedDescription == "State",
+              let body = initializer.body?.statements, body.count == 1, let assignment = body.first.flatMap(expression),
+              assignsBacking(assignment) else { throw invalid("typed dispatch requires the original Snapshot backing", at: declaration) }
+    }
+
+    private static func assignsBacking(_ expression: ExprSyntax) -> Bool {
+        if let infix = expression.as(InfixOperatorExprSyntax.self) {
+            return infix.operator.is(AssignmentExprSyntax.self) && backingName(infix.leftOperand) && directName(infix.rightOperand, "state")
+        }
+        guard let elements = expression.as(SequenceExprSyntax.self).map({ Array($0.elements) }), elements.count == 3 else { return false }
+        return backingName(elements[0]) && elements[1].is(AssignmentExprSyntax.self) && directName(elements[2], "state")
+    }
+
+    private static func backingName(_ expression: ExprSyntax) -> Bool {
+        directName(expression, "_state") || qualified(expression, root: "self", member: "_state")
+    }
+
+    private static func commitsSnapshot(_ expression: ExprSyntax) -> Bool {
+        if let infix = expression.as(InfixOperatorExprSyntax.self) {
+            return infix.operator.is(AssignmentExprSyntax.self) && directName(infix.leftOperand, "_execution") && snapshot(infix.rightOperand)
+        }
+        guard let elements = expression.as(SequenceExprSyntax.self).map({ Array($0.elements) }), elements.count == 3 else { return false }
+        return directName(elements[0], "_execution") && elements[1].is(AssignmentExprSyntax.self) && snapshot(elements[2])
+    }
+
+    private static func snapshot(_ expression: ExprSyntax) -> Bool {
+        guard let call = expression.as(FunctionCallExprSyntax.self), directName(call.calledExpression, "Snapshot"),
+              let value = onlyArgument(call, label: "state") else { return false }
+        return directName(value, "_typedState")
+    }
+
+    private static func publishesBranch(_ statement: CodeBlockItemSyntax) -> Bool {
+        guard let deferred = statement.item.as(DeferStmtSyntax.self), deferred.body.statements.count == 1,
+              let call = deferred.body.statements.first.flatMap(expression)?.as(FunctionCallExprSyntax.self),
+              libraryCall(call, named: "_nativePublishSingleBranchYield"), call.arguments.count == 2,
+              let first = call.arguments.first, first.label == nil, let context = first.expression.as(InOutExprSyntax.self),
+              directName(context.expression, "context"), let arm = call.arguments.last, arm.label?.text == "arm" else { return false }
+        return arm.expression.is(NilLiteralExprSyntax.self)
+    }
+
+    private static func onlyArgument(_ call: FunctionCallExprSyntax, label: String?) -> ExprSyntax? {
+        guard call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == label,
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else { return nil }
+        return argument.expression
+    }
+
+    private static func expression(_ item: CodeBlockItemSyntax) -> ExprSyntax? {
+        item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
+    }
+}

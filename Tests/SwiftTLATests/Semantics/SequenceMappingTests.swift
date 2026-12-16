@@ -32,8 +32,9 @@ struct SequenceMappingTests {
         var emitter = SwiftEmitter(model: try MacroCompilation(program: program,
             surface: GeneratedSurface(typeName: "ConfiguredSequenceMapping")))
         let machine = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(machine.contains("sequenceOffsets(length:"))
-        #expect(!machine.contains("sequenceElements("))
-        #expect(!machine.contains("integerRange(1,"))
+        #expect(machine.contains("SwiftTLA._nativeSequenceOffsets(length:"))
+        for helper in ["sequenceElements(", "integerRange(", "_nativeSequenceElements(", "_nativeIntegerRange("] {
+            #expect(!machine.contains(helper), "\(helper)")
+        }
     }
 }

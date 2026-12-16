@@ -107,7 +107,7 @@ import Testing
         let native = try #require(
             try emitter.actionImplementation(formalAction, configurationParameters: "").declarations.first)
         try #require(!native.hasError)
-        let call = "SwiftTLA._NativeMachineOperations.divide(5, -2)"
+        let call = "SwiftTLA._nativeIntDivide(5, -2)"
         try #require(native.description.components(separatedBy: call).count == 2)
     }
 
