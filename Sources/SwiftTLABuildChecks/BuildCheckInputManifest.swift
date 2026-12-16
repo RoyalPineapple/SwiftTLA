@@ -71,9 +71,10 @@ struct CapturedBuildCheckInputs: Encodable, Equatable {
 
     private static func attachedRuntime() throws -> (host: String, libraries: [File]) {
         #if os(macOS)
-        guard let executable = _dyld_get_image_name(0) else { throw BuildCheckInputError.unavailable }
-        let host = try BuildCheckDigest.file(at: String(cString: executable))
-        let libraries = try (1..<_dyld_image_count()).map { index in
+        let count = _dyld_image_count()
+        guard count > 0, let executable = _dyld_get_image_name(0) else { throw BuildCheckInputError.unavailable }
+        let host = try BuildCheckMachO.diskBackedIdentity(at: 0, path: String(cString: executable))
+        let libraries = try (1..<count).map { index in
             guard let image = _dyld_get_image_name(index) else { throw BuildCheckInputError.unavailable }
             let path = String(cString: image)
             guard path.hasPrefix("/") else { throw BuildCheckInputError.unavailable }
@@ -81,8 +82,9 @@ struct CapturedBuildCheckInputs: Encodable, Equatable {
             if path.hasPrefix("/usr/lib/") || path.hasPrefix("/System/Library/") {
                 return File(role: "system", path: path, digest: "operating-system")
             }
-            return try File(role: "loaded", path: path, digest: BuildCheckDigest.file(at: path))
+            return try File(role: "loaded", path: path, digest: BuildCheckMachO.diskBackedIdentity(at: index, path: path))
         }
+        guard _dyld_image_count() == count else { throw BuildCheckInputError.unavailable }
         return (host, libraries.sorted { $0.path < $1.path })
         #elseif os(Linux)
         let hostPath = "/proc/self/exe"
@@ -113,6 +115,50 @@ struct CapturedBuildCheckInputs: Encodable, Equatable {
         #endif
     }
 }
+
+#if os(macOS)
+enum BuildCheckMachO {
+    static func diskBackedIdentity(at index: UInt32, path: String) throws -> String {
+        guard path.hasPrefix("/"), let header = _dyld_get_image_header(index), let loadedUUID = uuid(in: header) else {
+            throw BuildCheckInputError.unavailable
+        }
+        return identity(loadedUUID: loadedUUID, fileDigest: try BuildCheckDigest.file(at: path))
+    }
+
+    static func identity(loadedUUID: UUID, fileDigest: String) -> String {
+        BuildCheckDigest.sha256(Data("\(loadedUUID.uuidString):\(fileDigest)".utf8))
+    }
+
+    static func uuid(in header: UnsafePointer<mach_header>) -> UUID? {
+        let value = header.pointee
+        guard value.magic == MH_MAGIC_64 else { return nil }
+        let start = UnsafeRawPointer(header).advanced(by: MemoryLayout<mach_header_64>.size)
+        let commands = UnsafeRawBufferPointer(start: start, count: Int(value.sizeofcmds))
+        return uuid(in: commands, count: Int(value.ncmds))
+    }
+
+    static func uuid(in commands: UnsafeRawBufferPointer, count: Int) -> UUID? {
+        let minimumSize = MemoryLayout<load_command>.size
+        guard count > 0, count <= commands.count / minimumSize else { return nil }
+        var offset = 0
+        var result: UUID?
+        for _ in 0..<count {
+            guard commands.count - offset >= minimumSize else { return nil }
+            let command = commands.loadUnaligned(fromByteOffset: offset, as: load_command.self)
+            let size = Int(command.cmdsize)
+            guard size >= minimumSize, size.isMultiple(of: 8), size <= commands.count - offset else { return nil }
+            if command.cmd == LC_UUID {
+                guard result == nil, size == MemoryLayout<uuid_command>.size else { return nil }
+                let bytes = commands.loadUnaligned(fromByteOffset: offset, as: uuid_command.self).uuid
+                guard withUnsafeBytes(of: bytes, { $0.contains { $0 != 0 } }) else { return nil }
+                result = UUID(uuid: bytes)
+            }
+            offset += size
+        }
+        return offset == commands.count ? result : nil
+    }
+}
+#endif
 
 private enum BuildCheckInputError: Error { case unavailable }
 
