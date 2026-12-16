@@ -36,7 +36,7 @@ struct StructInitialSelectionTests {
 
     @Test("Initial markers require one local computed invariant", arguments: [
         ("@Initial var allowed: Bool { value == 0 }", "same computed property as @Invariant"),
-        (#"@Initial @Foreign.Invariant("Allowed") var allowed: Bool { value == 0 }"#, "same computed property as @Invariant"),
+        (#"@Initial @Foreign.Invariant("Allowed") var allowed: Bool { value == 0 }"#, "Use @Invariant or @SwiftTLAMacros.Invariant."),
         (#"@Initial @Reachable("Allowed") var allowed: Bool { value == 0 }"#, "same computed property as @Invariant"),
         (#"@Initial @Invariant("Allowed") var allowed: Bool = true"#, "only a getter"),
         (#"@Initial @Invariant("Allowed") func allowed() -> Bool { value == 0 }"#, "same computed property as @Invariant"),
