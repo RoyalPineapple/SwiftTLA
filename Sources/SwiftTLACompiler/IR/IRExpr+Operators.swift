@@ -9,6 +9,43 @@ package struct CompiledCaseBranch: Hashable, Sendable {
     package let value: IRExpr
 }
 
+/// An ordered, nonempty CASE. Each test owns its selected value; OTHER belongs to no arm.
+package struct CompiledCase: Hashable, Sendable {
+    enum OperandRole { case condition, value, otherwise }
+
+    package let branches: [CompiledCaseBranch]
+    package let otherwise: IRExpr?
+
+    init(first: CompiledCaseBranch, remaining: [CompiledCaseBranch], otherwise: IRExpr?) {
+        self.init(branches: [first] + remaining, otherwise: otherwise)
+    }
+
+    private init(branches: [CompiledCaseBranch], otherwise: IRExpr?) {
+        self.branches = branches
+        self.otherwise = otherwise
+    }
+
+    var operandCount: Int { branches.count * 2 + (otherwise == nil ? 0 : 1) }
+
+    func forEachOperand(_ visit: (OperandRole, IRExpr) -> Void) {
+        for branch in branches {
+            visit(.condition, branch.condition)
+            visit(.value, branch.value)
+        }
+        if let otherwise { visit(.otherwise, otherwise) }
+    }
+
+    /// Generic rewriters supply transformed children in the structural traversal order.
+    func replacingOperands(_ operands: [IRExpr]) -> Self {
+        precondition(operands.count == operandCount)
+        var rewritten = operands.makeIterator()
+        let branches = branches.map { _ in
+            CompiledCaseBranch(condition: rewritten.next()!, value: rewritten.next()!)
+        }
+        return .init(branches: branches, otherwise: otherwise.map { _ in rewritten.next()! })
+    }
+}
+
 private struct CompiledDependencyScope {
     var operatorBindings: [OperatorID: CompiledDependencyBinding<CompiledFormalOperator>] = [:]
     var valueBindings: [BinderID: CompiledDependencyBinding<IRExpr>] = [:]

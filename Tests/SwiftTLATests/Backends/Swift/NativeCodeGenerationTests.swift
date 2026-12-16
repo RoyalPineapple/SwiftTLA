@@ -544,21 +544,7 @@ struct NativeCodeGenerationTests {
             resultType: .bool, children: [])
         let root = IRExpr(operation: .and,
             resultType: .bool, children: [leaf, leaf])
-        let behavior = CompiledBehavior(
-            checkDeadlock: compilation.semantics.behavior.checkDeadlock,
-            parameterDomains: [:],
-            checkingRegisterInitializations: [:],
-            validationScenarios: [],
-            initializations: [], initialInvariant: nil,
-            actions: [], enabledActionIndices: [], enabledActionDependencies: [:],
-            invariants: [], reachabilityProperties: [], temporalProperties: [], fairness: compilation.semantics.behavior.fairness,
-            fairnessProfiles: [],
-            constraint: nil, actionConstraint: nil, assume: nil)
-        let program = IRProgram(identity: compilation.identity, moduleMetadata: compilation.moduleMetadata,
-            moduleImports: compilation.moduleImports, formalModuleReplacements: [],
-            requiredStandardModules: compilation.requiredStandardModules, layout: compilation.layout,
-            behavior: behavior, refinements: [], generatedRefinements: [], enums: .init(), projections: [], variableTypes: [:], checkingRegisterTypes: [:], bindingTypes: [:], binderNames: [:],
-            functions: [], authoredAlgorithm: nil)
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "SharedPredicates"))
         var emitter = SwiftEmitter(model: model)
         let source = try emitter.booleanExpression(root, state: "state.", substitutions: [:], activeFunctions: [])

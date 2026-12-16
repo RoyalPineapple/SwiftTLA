@@ -295,10 +295,6 @@ struct TLAEmitterTests {
             (.setMap(binder), ["item + 1", "Items"], "{item + 1 : item \\in Items}"),
             (.forAll(binder), ["Items", "item > 0"], "(\\A item \\in Items : item > 0)"),
             (.functionLiteral(binder), ["Items", "item + 1"], "[item \\in Items |-> item + 1]"),
-            (.caseExpr(hasOtherwise: true), ["a", "b", "c", "d", "e"], "(IF a THEN b ELSE CASE c -> d [] OTHER -> e)"),
-            (.caseExpr(hasOtherwise: false), ["a", "b", "c", "d"], "(IF a THEN b ELSE CASE c -> d)"),
-            (.caseExpr(hasOtherwise: true), ["a", "b", "c", "d", "e", "f", "g"], "(IF a THEN b ELSE (IF c THEN d ELSE CASE e -> f [] OTHER -> g))"),
-            (.caseExpr(hasOtherwise: false), ["a", "b"], "CASE a -> b"),
             (.except, ["table", "key", "value"], "[table EXCEPT ![key] = value]"),
             (.letValue(binder), ["value", "body"], "(LET item == value IN body)")
         ]
@@ -330,10 +326,31 @@ struct TLAEmitterTests {
         let membership = IRExpr(operation: .in, resultType: .bool,
             children: [.value(.integer(1)), .boundValue(identifiers[5])])
         #expect(try renderer.state(membership) == "(1 \\in members)")
-        #expect(throws: CompilationDiagnostic.self) {
-            try CompiledOperation.caseExpr(hasOtherwise: false).tlaSyntax(
-                operandCount: 3, binderName: { _ in "item" }, recordName: { "recordKey" })
+    }
+
+    @Test("Ordered CASE keeps only its last arm and default in the TLA CASE spelling")
+    func orderedCaseSpelling() throws {
+        let compilation = try TLASpec(name: "OrderedCases", variables: [], actions: [], invariants: []).compile()
+        let names = ["a", "b", "c", "d", "e", "f", "g"]
+        let identifiers = names.indices.map { BinderID(ordinal: $0) }
+        let bindings = CompiledBindings(binders: Dictionary(uniqueKeysWithValues: zip(identifiers, names)))
+        let leaves = identifiers.map(IRExpr.boundValue)
+        let renderer = TLAEmitter(moduleName: "OrderedCases", reservedNames: [], layout: compilation.layout,
+            bindings: bindings, operators: compilation.semantics.operators, actions: [], functions: [])
+        let first = CompiledCaseBranch(condition: leaves[0], value: leaves[1])
+        let second = CompiledCaseBranch(condition: leaves[2], value: leaves[3])
+        let third = CompiledCaseBranch(condition: leaves[4], value: leaves[5])
+        let cases: [(IRExpr, String)] = [
+            (.caseExpr(first, [second], otherwise: leaves[4]), "(IF a THEN b ELSE CASE c -> d [] OTHER -> e)"),
+            (.caseExpr(first, [second], otherwise: nil), "(IF a THEN b ELSE CASE c -> d)"),
+            (.caseExpr(first, [second, third], otherwise: leaves[6]), "(IF a THEN b ELSE (IF c THEN d ELSE CASE e -> f [] OTHER -> g))"),
+            (.caseExpr(first, [], otherwise: nil), "CASE a -> b")
+        ]
+        for (expression, expected) in cases {
+            #expect(try renderer.state(expression) == expected)
         }
+        let misplacedOperand = IRExpr(operation: cases[0].0.operation, children: [leaves[0]])
+        #expect(throws: CompilationDiagnostic.self) { try renderer.state(misplacedOperand) }
     }
 
     @Test("Selected Boolean branches retain ordered evaluation failures in TLA output")

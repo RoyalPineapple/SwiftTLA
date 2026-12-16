@@ -1,50 +1,4 @@
 import SwiftTLA
-extension IRProgram {
-    package init(inputs: CompiledTypeInputs) throws {
-        // Pass 5: type check the lowered IR.
-        var checker = try TypeChecker(inputs: inputs)
-        let checked = try checker.checkProgram()
-        // Pass 6: specialize each function for the types it is called with.
-        // Only this module's own definitions have a name the author wrote in this module.
-        let operators = inputs.semantics.operators
-        let owned = Array(operators.formalDefinitionIDs.prefix(inputs.moduleMetadata.formalDefinitionCount))
-            + Array(operators.recursiveFunctionIDs.prefix(inputs.moduleMetadata.recursiveFunctionCount))
-        var authoredNames: [OperatorID: String] = [:]
-        for id in owned {
-            if let name = inputs.bindings.operatorName(id) { authoredNames[id] = name }
-        }
-        var program = try Specializer(checked: checked, types: inputs.types, authoredNames: authoredNames,
-            operatorNames: inputs.bindings.operatorNames, importedDefinitions: inputs.importedDefinitions(),
-            nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1,
-            plusCalDefineOperators: inputs.plusCalDefineOperators,
-            declaredParameters: operators.definitions.mapValues(\.parameters),
-            eagerOperators: Set(operators.definitions.values.filter(\.evaluatesArgumentsEagerly).map(\.id))).resolve()
-        if !program.importedFunctionDefinitions.isEmpty { program.importedInstances = inputs.importedInstances() }
-        try program.validatePostconditions()
-        self = program
-    }
-
-    private func validatePostconditions() throws {
-        for postcondition in behavior.validationPostconditions {
-            var pending = [postcondition.expression]
-            var visitedFunctions: Set<ResolvedFunctionID> = []
-            while let current = pending.popLast() {
-                switch current.operation {
-                case .stateVariable, .checkingLevel, .checkingRegister, .setCheckingRegister,
-                     .enabledAction, .nextState, .stutteringStep:
-                    throw CompiledValueType.diagnostic("postconditions.\(postcondition.name)",
-                        "A postcondition cannot read model state or a state-level checking value.")
-                case .call(let id) where visitedFunctions.insert(id).inserted:
-                    pending.append(self[id].body)
-                    if let guardExpression = self[id].domainGuard { pending.append(guardExpression) }
-                default: break
-                }
-                pending.append(contentsOf: current.children)
-            }
-        }
-    }
-}
-
 /// A capture path distinguishes a callback's closed-over value from a same-named
 /// parameter in the function forwarding that callback.
 private struct CaptureKey: Hashable {
@@ -75,8 +29,26 @@ private struct CheckedCallSite: Hashable {
 }
 
 /// Consumes checking annotations and retains only resolved calls for generation.
+func specialize(_ checked: CheckedIR, inputs: CompiledTypeInputs) throws -> IRProgram.Storage {
+    // Only this module's own definitions have a name the author wrote in this module.
+    let operators = inputs.semantics.operators
+    let owned = Array(operators.formalDefinitionIDs.prefix(inputs.moduleMetadata.formalDefinitionCount))
+        + Array(operators.recursiveFunctionIDs.prefix(inputs.moduleMetadata.recursiveFunctionCount))
+    var authoredNames: [OperatorID: String] = [:]
+    for id in owned {
+        if let name = inputs.bindings.operatorName(id) { authoredNames[id] = name }
+    }
+    return try Specializer(checked: checked, inputs: inputs, authoredNames: authoredNames,
+        operatorNames: inputs.bindings.operatorNames, importedDefinitions: inputs.importedDefinitions(),
+        nextBinder: (inputs.bindings.binders.keys.map(\.ordinal).max() ?? -1) + 1,
+        plusCalDefineOperators: inputs.plusCalDefineOperators,
+        declaredParameters: operators.definitions.mapValues(\.parameters),
+        eagerOperators: Set(operators.definitions.values.filter(\.evaluatesArgumentsEagerly).map(\.id))).resolve()
+}
+
 private final class Specializer {
-    let checked: IRProgram
+    let checked: CheckedIR
+    let inputs: CompiledTypeInputs
     let types: CompiledTypeContext
     let authoredNames: [OperatorID: String]
     /// The name of every operator of the compilation: top-level, local and imported.
@@ -111,7 +83,7 @@ private final class Specializer {
     /// A function passes two different operators for one callback of the same callee.
     var inconsistentForwarding = false
 
-    init(checked: IRProgram, types: CompiledTypeContext, authoredNames: [OperatorID: String],
+    init(checked: CheckedIR, inputs: CompiledTypeInputs, authoredNames: [OperatorID: String],
          operatorNames: [OperatorID: String], importedDefinitions: [OperatorID: ImportedDefinition], nextBinder: Int,
          plusCalDefineOperators: Set<OperatorID> = [], declaredParameters: [OperatorID: [CompiledFormalParameter]] = [:],
          eagerOperators: Set<OperatorID> = []) {
@@ -123,11 +95,12 @@ private final class Specializer {
         self.authoredNames = authoredNames
         self.operatorNames = operatorNames
         self.checked = checked
-        binderNames = checked.binderNames
-        self.types = types
+        binderNames = inputs.bindings.binders
+        self.inputs = inputs
+        self.types = inputs.types
     }
 
-    func resolve() throws -> IRProgram {
+    func resolve() throws -> IRProgram.Storage {
         var behavior = try checked.behavior.map(root)
         behavior.outlineGuards()
         let authoredAlgorithm = try checked.authoredAlgorithm.map { try $0.map(root) }
@@ -145,83 +118,34 @@ private final class Specializer {
         }
         let projections = Set(projectionChecks.compactMap { pair, allowed in allowed ? pair : nil })
         let resolvedFunctions = try functions.map { try require($0) }
-        try validateResolvedCalls(resolvedFunctions)
-        for (index, function) in resolvedFunctions.enumerated() {
-            for (offset, parameter) in function.parameters.enumerated() where !parameter.type.resolved {
-                throw CompiledValueType.unresolvedDiagnostic(parameter.type, at: "function[\(index)].parameter[\(offset)]")
-            }
-            guard function.resultType.resolved else {
-                throw CompiledValueType.unresolvedDiagnostic(function.resultType, at: "function[\(index)].result")
-            }
-        }
         var expressionRoots: [IRExpr] = []
         for action in behavior.actions {
             _ = action.map { expressionRoots.append($0); return $0 }
         }
         expressionRoots += (behavior.invariants + behavior.reachabilityProperties).map { $0.predicate.expression }
         let outlines = try ExpressionOutlining(roots: expressionRoots,
-            parameters: Set(checked.layout.parameters.map(\.binder)))
+            parameters: Set(inputs.layout.parameters.map(\.binder)))
         let export = try operatorParameterExport(resolvedFunctions)
-        var program = IRProgram(identity: checked.identity, moduleMetadata: checked.moduleMetadata,
-            moduleImports: checked.moduleImports, formalModuleReplacements: replacements,
-            requiredStandardModules: checked.requiredStandardModules, layout: checked.layout,
-            expressionOutlining: outlines, behavior: behavior, refinements: refinements,
-            generatedRefinements: generatedRefinements, enums: checked.enums,
+        let imported = importedFunctionDefinitions()
+        return IRProgram.Storage(identity: inputs.identity, moduleMetadata: inputs.moduleMetadata,
+            moduleImports: inputs.moduleImports, formalModuleReplacements: replacements,
+            requiredStandardModules: inputs.requiredStandardModules, layout: inputs.layout,
+            expressionOutlining: outlines, operatorParameters: export, behavior: behavior, refinements: refinements,
+            generatedRefinements: generatedRefinements, enums: types.enums,
             projections: projections, variableTypes: checked.variableTypes,
-            checkingRegisterTypes: checked.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,
+            checkingRegisterTypes: inputs.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,
             functions: resolvedFunctions,
             authoredFunctionNames: authoredFunctionNames(allowingCallbacks: export.map { Set($0.signatures.keys) } ?? []),
             localFunctionNames: localFunctionNames(), localFunctionScopes: localFunctionScopes(),
-            importedFunctionDefinitions: importedFunctionDefinitions(),
+            importedFunctionDefinitions: imported,
             specializedFunctionNames: specializedFunctionNames(),
             plusCalDefineFunctions: Set(functionIDs.compactMap { key, id -> ResolvedFunctionID? in
                 guard case .reference(let operation, _) = key.operation, plusCalDefineOperators.contains(operation),
                       key.captures.isEmpty, key.callbacks.isEmpty else { return nil }
                 return id
             }),
+            importedInstances: imported.isEmpty ? [:] : inputs.importedInstances(),
             authoredAlgorithm: authoredAlgorithm)
-        program.operatorParameters = export
-        try program.validateInitializationDependencies()
-        for register in checked.layout.checkingRegisters {
-            try program.requireImmutableDomain(try require(behavior.checkingRegisterInitializations[register.id]),
-                path: "checkingRegisters.\(register.reference.name).initial at \(register.reference.sourceSpan)")
-        }
-        for parameter in checked.layout.parameters {
-            try program.requireImmutableDomain(try require(behavior.parameterDomains[parameter.binder]),
-                path: "parameters.\(parameter.reference.name).domain at \(parameter.reference.sourceSpan)")
-        }
-        for property in behavior.temporalProperties {
-            for binding in property.bindings {
-                try program.requireImmutableDomain(binding.domain,
-                    path: "temporalProperties.\(property.name).bindings.\(binding.sourceName)")
-            }
-        }
-        for action in behavior.actions {
-            for binding in action.bindings {
-                try program.requireImmutableDomain(binding.domain,
-                    path: "actions.\(checked.layout.actions[action.id.ordinal].declaration.name).bindings.\(binding.sourceName).domain")
-            }
-        }
-        for refinement in generatedRefinements {
-            for parameter in refinement.parameters {
-                try program.requireImmutableDomain(parameter.value.expression,
-                    path: "generatedModelInstances.\(refinement.instanceName).bindings.\(parameter.fieldName)")
-            }
-        }
-        return program
-    }
-
-    private func validateResolvedCalls(_ declarations: [ResolvedFunction]) throws {
-        for expression in resolvedExpressions.values {
-            guard case .call(let id) = expression.operation else { continue }
-            guard declarations.indices.contains(id.ordinal) else {
-                throw CompiledValueType.diagnostic("call[\(id.ordinal)]", "no resolved declaration for the call")
-            }
-            let expected = declarations[id.ordinal].parameters.count
-            guard expression.children.count == expected else {
-                throw CompiledValueType.diagnostic("call[\(id.ordinal)]", "expected \(expected) operands, found \(expression.children.count)")
-            }
-        }
     }
 
     /// A function can carry its author's name only when the rename cannot change or break the module:
@@ -316,12 +240,12 @@ private final class Specializer {
     /// allocate them, so a definition that would meet one keeps its generated name.
     private func plusCalTranslationNames() -> PlusCalTranslationNames? {
         guard let algorithm = checked.authoredAlgorithm else { return nil }
-        let variables = checked.layout.variables.map(\.formalName)
-        let labels = checked.layout.controlLocations.map(\.formalName)
+        let variables = inputs.layout.variables.map(\.formalName)
+        let labels = inputs.layout.controlLocations.map(\.formalName)
         return .init(
             declared: Set(["pc", "stack", "self", "ProcSet", "Init", "Next", "Spec", "vars", "Termination",
                 "defaultInitValue", "Done", "Error", algorithm.name]
-                + labels + algorithm.processes.map(\.name) + checked.layout.procedures.map(\.name)),
+                + labels + algorithm.processes.map(\.name) + inputs.layout.procedures.map(\.name)),
             renamed: variables + labels)
     }
 
@@ -387,7 +311,7 @@ private final class Specializer {
                 if case .convert = operation, let source = children.first {
                     try node.validateResolvedConversion(from: source, in: types, checks: &projectionChecks)
                 }
-                resolvedExpressions[site] = .init(operation: operation, resultType: node.resultType, children: children)
+                resolvedExpressions[site] = .rebuilding(operation: operation, resultType: node.resultType, children: children)
                 continue
             }
             try node.validateOperandArity()

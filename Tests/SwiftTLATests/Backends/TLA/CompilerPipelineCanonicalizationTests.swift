@@ -1327,7 +1327,7 @@ struct CompilerPipelineCanonicalizationTests {
 
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         try program.validateInitializationDependencies()
-        func reorderedProgram(_ program: IRProgram, positions: [Int]) throws -> IRProgram {
+        func reorderedStorage(_ program: IRProgram, positions: [Int]) throws -> IRProgram.Storage {
             try #require(program.behavior.initializations.count == positions.count)
             let source = program.behavior
             let reorderedInitials = positions.map { source.initializations[$0] }
@@ -1344,7 +1344,7 @@ struct CompilerPipelineCanonicalizationTests {
                 temporalProperties: source.temporalProperties, fairness: source.fairness,
                 fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
                 actionConstraint: source.actionConstraint, assume: source.assume)
-            return IRProgram(identity: program.identity, moduleMetadata: program.moduleMetadata,
+            return IRProgram.Storage(identity: program.identity, moduleMetadata: program.moduleMetadata,
                 moduleImports: program.moduleImports,
                 formalModuleReplacements: program.formalModuleReplacements,
                 requiredStandardModules: program.requiredStandardModules, layout: program.layout,
@@ -1360,9 +1360,9 @@ struct CompilerPipelineCanonicalizationTests {
             ("laterReadyLimit", [0, 2, 1, 3, 4, 5], "limit", "secondIndependent"),
             ("newlyReadyRead", [0, 1, 2, 3, 5, 4], "lastIndependent", "derived"),
         ] {
-            let altered = try reorderedProgram(program, positions: positions)
+            let altered = try reorderedStorage(program, positions: positions)
             do {
-                try altered.validateInitializationDependencies()
+                _ = try IRProgram(sealing: altered)
                 Issue.record("Resolved initialization order corruption accepted: \(label)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.code == .unsupportedGeneratedValueShape)
@@ -1391,7 +1391,7 @@ struct CompilerPipelineCanonicalizationTests {
             let altered = try reorderedProgram(domainProgram,
                 positions: domain == .integerSet ? [0, 1, 4, 2, 3, 5] : [0, 1, 2, 5, 3, 4])
             do {
-                try altered.validateInitializationDependencies()
+                _ = try IRProgram(sealing: altered)
                 Issue.record("Resolved initialization order corruption accepted: \(label)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.code == .unsupportedGeneratedValueShape)
@@ -1455,7 +1455,7 @@ struct CompilerPipelineCanonicalizationTests {
             temporalProperties: source.temporalProperties, fairness: source.fairness,
             fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
             actionConstraint: source.actionConstraint, assume: source.assume)
-        let altered = IRProgram(identity: program.identity, moduleMetadata: program.moduleMetadata,
+        let altered = IRProgram.Storage(identity: program.identity, moduleMetadata: program.moduleMetadata,
             moduleImports: program.moduleImports,
             formalModuleReplacements: program.formalModuleReplacements,
             requiredStandardModules: program.requiredStandardModules, layout: program.layout,
@@ -1467,7 +1467,7 @@ struct CompilerPipelineCanonicalizationTests {
             authoredAlgorithm: program.authoredAlgorithm)
 
         do {
-            try altered.validateInitializationDependencies()
+            _ = try IRProgram(sealing: altered)
             Issue.record("The resolved initialization plan accepted a forward state read")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "variables.dependent.initialization")

@@ -7,8 +7,8 @@ import SwiftTLA
 ///     2 Desugar     TLASpec.loweredSourceModel                TLASpec                    TLASpec, algorithms as actions
 ///     3 Link        ModuleLinker.resolve                      TLASpec and its imports    the module closure
 ///     4 Lower       DeclTable, Lowerer.lower                  linked AST                 LoweredModule (untyped IR)
-///     5 TypeCheck   TypeChecker.checkProgram                  LoweredModule, Swift types IR with result types
-///     6 Specialize  Specializer.resolve                       checked IR                 IRProgram (typed IR)
+///     5 TypeCheck   TypeChecker.checkProgram                  LoweredModule, Swift types CheckedIR
+///     6 Specialize  Specializer.resolve                       CheckedIR                  specialized storage
 ///     7 Emit        SwiftEmitter, TLAEmitter, PlusCalEmitter  IRProgram                  Swift, TLA+, PlusCal, TLC .cfg
 ///
 /// Every pass is a pure function of its input. `ModelSourceCompiler` runs pass 1 and then the two steps below;
@@ -19,8 +19,21 @@ package enum Pipeline {
         try ast.compile()
     }
 
-    /// Passes 5 and 6: from untyped IR and the Swift types the author declared to typed IR.
+    /// Passes 5 and 6, followed by sealing the specialized result for the backends.
     package static func typedIR(_ lowered: LoweredModule, types: SourceTypeResolver) throws -> IRProgram {
-        try IRProgram(inputs: types.resolve(in: lowered))
+        try typedIR(types.resolve(in: lowered))
+    }
+
+    static func typedIR(_ inputs: CompiledTypeInputs) throws -> IRProgram {
+        var checker = try TypeChecker(inputs: inputs)
+        let checked = try checker.checkProgram()
+        return try IRProgram(sealing: specialize(checked, inputs: inputs))
+    }
+}
+
+extension IRProgram {
+    /// Existing clients that already resolved source types use the same publication boundary.
+    package init(inputs: CompiledTypeInputs) throws {
+        self = try Pipeline.typedIR(inputs)
     }
 }

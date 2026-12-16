@@ -165,6 +165,11 @@ private struct SavedValueBinding {
     let domain: Set<CompiledValue>?
 }
 
+private struct CaseOperand {
+    let role: CompiledCase.OperandRole
+    let expression: IRExpr
+}
+
 private enum ExpressionCheckTask {
     case check(IRExpr, expected: CompiledValueType)
     case nextUnionAlternative
@@ -183,8 +188,8 @@ private enum ExpressionCheckTask {
     case finishCheckedOperands(expected: CompiledValueType)
     case finish(expected: CompiledValueType)
     case completeOccurrence(CheckedType)
-    case caseOperands(index: Int, type: CompiledValueType, expected: CompiledValueType)
-    case caseValue(index: Int, expected: CompiledValueType)
+    case caseOperands([CaseOperand], index: Int, type: CompiledValueType, expected: CompiledValueType)
+    case caseValue([CaseOperand], index: Int, expected: CompiledValueType)
     case variantArm(index: Int, type: CompiledValueType, expected: CompiledValueType)
     case variantArmValue(index: Int, expected: CompiledValueType)
     case recordFields(ArraySlice<CompiledRecordEntry>, expected: CompiledValueType)
@@ -320,7 +325,7 @@ package struct TypeChecker: Sendable {
         }
     }
 
-    package mutating func checkProgram() throws -> IRProgram {
+    package mutating func checkProgram() throws -> CheckedIR {
         var checkingRegisterInitializations: [CheckingRegisterID: IRExpr] = [:]
         for register in inputs.layout.checkingRegisters {
             guard let type = inputs.checkingRegisterTypes[register.id], type.resolved,
@@ -568,13 +573,8 @@ package struct TypeChecker: Sendable {
             CompiledFormalModuleReplacement(moduleName: $0.moduleName, operatorName: $0.operatorName,
                 definitionName: $0.definitionName, expression: try checkOperand($0.expression, expected: .unknown))
         }
-        return IRProgram(identity: inputs.identity, moduleMetadata: inputs.moduleMetadata,
-            moduleImports: inputs.moduleImports, formalModuleReplacements: replacements,
-            requiredStandardModules: inputs.requiredStandardModules, layout: inputs.layout, behavior: behavior,
-            refinements: refinements, generatedRefinements: generatedRefinements,
-            enums: inputs.types.enums, projections: [], variableTypes: variables,
-            checkingRegisterTypes: inputs.checkingRegisterTypes, bindingTypes: bindingTypes, binderNames: inputs.bindings.binders,
-            functions: [], authoredAlgorithm: authoredAlgorithm)
+        return CheckedIR(behavior: behavior, formalModuleReplacements: replacements, authoredAlgorithm: authoredAlgorithm,
+            refinements: refinements, generatedRefinements: generatedRefinements, variableTypes: variables, bindingTypes: bindingTypes)
     }
 
     private mutating func checkAuthoredAlgorithm(_ plan: CompiledAuthoredPlusCalAlgorithmPlan) throws -> CompiledAuthoredPlusCalAlgorithmPlan {
@@ -748,7 +748,7 @@ package struct TypeChecker: Sendable {
         } else {
             operation = expression.operation
         }
-        let computation = IRExpr(operation: operation,
+        let computation = IRExpr.rebuilding(operation: operation,
             resultType: annotation.computationType, children: annotation.children)
         guard annotation.type != computation.resultType else { return computation }
         return .init(operation: .convert, resultType: annotation.type, children: [computation])
@@ -1331,10 +1331,11 @@ package struct TypeChecker: Sendable {
                 }
                 if !refinements.isEmpty {
                     pending.append(.completeOccurrence(annotation))
+                    let sourceOperands = expression.children
                     for (operand, expected) in refinements.reversed() {
                         pending.append(contentsOf: [
                             .discard, .retainOperand(operand.key),
-                            .check(expression.children[operand.key], expected: expected)
+                            .check(sourceOperands[operand.key], expected: expected)
                         ])
                     }
                     return
@@ -1368,10 +1369,13 @@ package struct TypeChecker: Sendable {
                         }
                     }
                     switch expression.operation {
-                    case .caseExpr:
+                    case .caseExpr(let selection):
+                        var operands: [CaseOperand] = []
+                        operands.reserveCapacity(selection.operandCount)
+                        selection.forEachOperand { role, expression in operands.append(.init(role: role, expression: expression)) }
                         ancestors.append(expression)
                         operandFrames.append([:])
-                        pending.append(.caseOperands(index: 0, type: expected, expected: expected))
+                        pending.append(.caseOperands(operands, index: 0, type: expected, expected: expected))
                     case .variantSwitch:
                         // The subject first: its variant gives each arm's payload types.
                         ancestors.append(expression)
@@ -2393,29 +2397,30 @@ package struct TypeChecker: Sendable {
                     results.append(checked.type)
                     try finish(checked, in: &self)
                     }()
-                case .caseOperands(let index, let type, let expected):
+                case .caseOperands(let operands, let index, let type, let expected):
                     try { () throws in
-                    guard let expression = ancestors.last, case .caseExpr(let hasOtherwise) = expression.operation else {
-                        throw CompiledValueType.diagnostic("case", "missing checked case expression")
-                    }
-                    let branchOperands = expression.children.count - (hasOtherwise ? 1 : 0)
-                    if index == expression.children.count {
+                    if index == operands.count {
                         let checked = try checkedType(type, expected: expected)
-                        let contexts = expression.children.indices.map {
-                            $0 < branchOperands && $0.isMultiple(of: 2) ? CompiledValueType.bool : checked.computationType
+                        let contexts = operands.map { operand in
+                            if case .condition = operand.role { return CompiledValueType.bool }
+                            return checked.computationType
                         }
                         results.append(checked.type)
                         try finish(.init(type: checked.type, computationType: checked.computationType,
                             operandContexts: contexts), in: &self)
-                    } else if index < branchOperands && index.isMultiple(of: 2) {
+                        return
+                    }
+                    let operand = operands[index]
+                    switch operand.role {
+                    case .condition:
                         pending.append(contentsOf: [
-                            .caseOperands(index: index + 1, type: type, expected: expected),
-                            .discard, .retainOperand(index), .check(expression.children[index], expected: .bool)
+                            .caseOperands(operands, index: index + 1, type: type, expected: expected),
+                            .discard, .retainOperand(index), .check(operand.expression, expected: .bool)
                         ])
-                    } else {
+                    case .value, .otherwise:
                         pending.append(contentsOf: [
-                            .caseValue(index: index + 1, expected: expected),
-                            .retainOperand(index), .check(expression.children[index], expected: type)
+                            .caseValue(operands, index: index + 1, expected: expected),
+                            .retainOperand(index), .check(operand.expression, expected: type)
                         ])
                     }
                     }()
@@ -2457,12 +2462,12 @@ package struct TypeChecker: Sendable {
                     }
                     pending.append(.variantArm(index: index, type: type, expected: expected))
                     }()
-                case .caseValue(let index, let expected):
+                case .caseValue(let operands, let index, let expected):
                     try { () throws in
                     guard let type = results.popLast() else {
                         throw CompiledValueType.diagnostic("case", "missing checked case value")
                     }
-                    pending.append(.caseOperands(index: index, type: type, expected: expected))
+                    pending.append(.caseOperands(operands, index: index, type: type, expected: expected))
                     }()
                 case .finishCheckedOperands(let expected):
                     try { () throws in

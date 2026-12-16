@@ -49,10 +49,10 @@ extension IRExpr {
     package func variantSwitchAsCase() -> IRExpr? {
         guard case .variantSwitch(let arms) = operation, children.count == arms.count + 1 else { return nil }
         let subject = children[0]
-        var branches: [IRExpr] = []
+        var branches: [CompiledCaseBranch] = []
         for (arm, body) in zip(arms, children.dropFirst()) {
             let tag = IRExpr(operation: .recordAccess(arm.tagField), children: [subject])
-            branches.append(.init(operation: .equal, children: [tag, .value(.string(arm.tag))]))
+            let condition = IRExpr(operation: .equal, children: [tag, .value(.string(arm.tag))])
             var value = body
             for (index, binder) in arm.binders.enumerated().reversed() {
                 guard let binder else { continue }
@@ -61,8 +61,9 @@ extension IRExpr {
                 if let position = payload.position { read = .init(operation: .tupleAccess(position), children: [read]) }
                 value = .init(operation: .letValue(binder), children: [read, value])
             }
-            branches.append(value)
+            branches.append(.init(condition: condition, value: value))
         }
-        return .init(operation: .caseExpr(hasOtherwise: false), children: branches)
+        guard let first = branches.first else { return nil }
+        return .caseExpr(first, Array(branches.dropFirst()), otherwise: nil)
     }
 }

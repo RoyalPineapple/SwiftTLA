@@ -70,7 +70,7 @@ package enum CompiledOperation: Hashable, Sendable {
     case functionLiteral(BinderID)
     case functionApply
     case except
-    case caseExpr(hasOtherwise: Bool)
+    indirect case caseExpr(CompiledCase)
     case forAll(BinderID)
     case exists(BinderID)
     case choose(BinderID)
@@ -121,13 +121,30 @@ package struct IRExpr: Hashable, Sendable {
     }
     package let operation: CompiledOperation
     package let resultType: CompiledValueType
-    package let children: [Self]
+    private let operands: [Self]
+
+    /// Structural traversal in source order. CASE evaluation uses its ordered arms directly.
+    package var children: [Self] {
+        guard case .caseExpr(let selection) = operation else { return operands }
+        var projected: [Self] = []
+        projected.reserveCapacity(selection.operandCount)
+        selection.forEachOperand { _, expression in projected.append(expression) }
+        return projected
+    }
 
     package init(operation: CompiledOperation, resultType: CompiledValueType = .unknown,
          children: [Self]) {
         self.operation = operation
         self.resultType = resultType
-        self.children = children
+        operands = children
+    }
+
+    /// Rebuild the same operand roles when a generic pass has rewritten the children.
+    static func rebuilding(operation: CompiledOperation, resultType: CompiledValueType, children: [Self]) -> Self {
+        if case .caseExpr(let selection) = operation {
+            return .init(operation: .caseExpr(selection.replacingOperands(children)), resultType: resultType, children: [])
+        }
+        return .init(operation: operation, resultType: resultType, children: children)
     }
 
     /// Validate the shape before a compiler pass indexes or ignores any child.
@@ -136,7 +153,7 @@ package struct IRExpr: Hashable, Sendable {
         switch operation {
         case .value, .integerSet, .stringSet, .typeParameterValues, .stateVariable, .boundValue,
              .checkingRegister, .checkingLevel, .checkingDiameter, .controlLocation, .operatorReference,
-             .operatorApplication:
+             .operatorApplication, .caseExpr:
             expected = 0
         case .setCheckingRegister, .negate, .assertView, .nextState, .convert, .not, .printT, .cardinality,
              .powerSet, .sequenceSet, .unionAll, .tupleAccess, .tupleLength, .tupleHead, .tupleTail,
@@ -153,12 +170,6 @@ package struct IRExpr: Hashable, Sendable {
         case .recordLiteral(let fields): expected = fields.count
         case .variantSwitch(let arms): expected = 1 + arms.count
         case .checkedCall(let annotation, _, _): expected = annotation.parameters.count
-        case .caseExpr(let hasOtherwise):
-            let branches = children.count - (hasOtherwise ? 1 : 0)
-            guard branches >= 2, branches.isMultiple(of: 2) else {
-                throw CompiledValueType.diagnostic("case", "expected at least one condition/value branch")
-            }
-            return
         case .enabledAction:
             guard children.count <= 1 else {
                 throw CompiledValueType.diagnostic("expression.enabledAction", "expected at most one operand, found \(children.count)")
@@ -167,9 +178,9 @@ package struct IRExpr: Hashable, Sendable {
         case .setLiteral, .tupleLiteral, .call:
             return
         }
-        guard children.count == expected else {
+        guard operands.count == expected else {
             throw CompiledValueType.diagnostic("expression.\(operation.diagnosticName)",
-                "expected \(expected) operands, found \(children.count)")
+                "expected \(expected) operands, found \(operands.count)")
         }
     }
 
@@ -315,9 +326,7 @@ extension IRExpr {
         .init(operation: .except, children: [function, key, value])
     }
     package static func caseExpr(_ first: CompiledCaseBranch, _ remaining: [CompiledCaseBranch], otherwise: Self?) -> Self {
-        let branches = ([first] + remaining).flatMap { [$0.condition, $0.value] }
-        let children = branches + (otherwise.map { [$0] } ?? [])
-        return .init(operation: .caseExpr(hasOtherwise: otherwise != nil), children: children)
+        .init(operation: .caseExpr(.init(first: first, remaining: remaining, otherwise: otherwise)), children: [])
     }
     package static func forAll(_ domain: Self, _ binder: BinderID, _ predicate: Self) -> Self {
         .init(operation: .forAll(binder), children: [domain, predicate])

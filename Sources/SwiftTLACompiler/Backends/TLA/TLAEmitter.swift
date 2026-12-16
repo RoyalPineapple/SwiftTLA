@@ -8,6 +8,7 @@ private enum StateRenderingTask {
     case application(TLAExpressionSource, start: Int, explicitEmptyList: Bool)
     case finishSignedArithmetic(dividend: String, divisor: String, start: Int)
     case finishOperand(start: Int)
+    case constructTemplate([TLAExpressionPart], start: Int)
     case finishSet(start: Int)
     case checkedView(FormalValueShape, sourceType: CompiledValueType, start: Int)
     case formalArgument(CompiledFormalCallArgument)
@@ -2716,7 +2717,7 @@ struct TLAEmitter {
             let node = visits[index].node
             let children = range.map { visits[$0].node }
             if children != node.children {
-                visits[index].node = .init(operation: node.operation, resultType: node.resultType, children: children)
+                visits[index].node = .rebuilding(operation: node.operation, resultType: node.resultType, children: children)
             }
         }
         return try stateSource(visits[0].node)
@@ -2812,6 +2813,27 @@ struct TLAEmitter {
             tasks.append(contentsOf: scheduled.reversed())
         }
 
+        func finishTemplate(_ template: [TLAExpressionPart], operands: [TLAExpressionSource]) {
+            var source = TLASourceTemplate(stringLiteral: "")
+            for part in template {
+                switch part {
+                case .text(let text): source.append(text)
+                case .operand(let index): source.append(operands[index])
+                }
+            }
+            if case .syntax(let syntax) = TLAExpressionSource.assembled(source) {
+                parts.append(.syntax(syntax))
+            } else {
+                // A legacy child or unsupported spelling keeps the original template and its operand order.
+                for part in template {
+                    switch part {
+                    case .text(let text): parts.append(.text(text))
+                    case .operand(let index): parts.append(operands[index])
+                    }
+                }
+            }
+        }
+
         while let task = tasks.popLast() {
             switch task {
             case .text(let text):
@@ -2835,24 +2857,11 @@ struct TLAEmitter {
                 }
                 let template = try operation.tlaSyntax(operandCount: operands.count,
                     binderName: binderName, recordName: { localName("record") })
-                var source = TLASourceTemplate(stringLiteral: "")
-                for part in template {
-                    switch part {
-                    case .text(let text): source.append(text)
-                    case .operand(let i): source.append(operands[i])
-                    }
-                }
-                if case .syntax(let syntax) = TLAExpressionSource.assembled(source) {
-                    parts.append(.syntax(syntax))
-                } else {
-                    // A legacy child or unsupported spelling keeps the original template and its operand order.
-                    for part in template {
-                        switch part {
-                        case .text(let text): parts.append(.text(text))
-                        case .operand(let i): parts.append(operands[i])
-                        }
-                    }
-                }
+                finishTemplate(template, operands: operands)
+            case .constructTemplate(let template, let start):
+                let operands = Array(parts[start...])
+                parts.removeSubrange(start...)
+                finishTemplate(template, operands: operands)
             case .application(let callee, let start, let explicitEmptyList):
                 let application = try callee.applying(Array(parts[start...]), explicitEmptyList: explicitEmptyList)
                 parts.replaceSubrange(start..., with: [application])
@@ -2943,6 +2952,35 @@ struct TLAEmitter {
                     }
                     tasks.append(.checkedView(shape, sourceType: value.resultType, start: parts.count))
                     tasks.append(.expression(value))
+                case .caseExpr(let selection):
+                    try expression.validateOperandArity()
+                    // A TLA+ CASE with multiple matching guards does not choose the first one.
+                    let prefix = selection.branches.dropLast()
+                    var template: [TLAExpressionPart] = []
+                    var operands: [IRExpr] = []
+                    func operand(_ expression: IRExpr) {
+                        template.append(.operand(operands.count))
+                        operands.append(expression)
+                    }
+                    for branch in prefix {
+                        template.append(.text("(IF "))
+                        operand(branch.condition)
+                        template.append(.text(" THEN "))
+                        operand(branch.value)
+                        template.append(.text(" ELSE "))
+                    }
+                    let last = selection.branches.last!
+                    template.append(.text("CASE "))
+                    operand(last.condition)
+                    template.append(.text(" -> "))
+                    operand(last.value)
+                    if let otherwise = selection.otherwise {
+                        template.append(.text(" [] OTHER -> "))
+                        operand(otherwise)
+                    }
+                    if !prefix.isEmpty { template.append(.text(String(repeating: ")", count: prefix.count))) }
+                    tasks.append(.constructTemplate(template, start: parts.count))
+                    tasks.append(contentsOf: operands.reversed().map(StateRenderingTask.operand))
                 case .variantSwitch(let arms):
                     // CASE on the tag; the arms are disjoint and cover every case, so the CASE needs no OTHER. A
                     // switch read only where a test has matched its cases names those cases alone, and is not
@@ -3177,7 +3215,13 @@ struct TLAEmitter {
                     schedule([.expression(expression.children[0]), .text(" : "),
                         .expression(expression.children[1]),
                         .text("} IN (CHOOSE \(member) \\in \(candidates) : (\\A \(other) \\in \(candidates) : \(least))))")])
-                case .add, .subtract, .multiply, .modulo, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .and, .or, .in, .subset, .union, .intersection, .setDifference, .tupleDynamicAccess, .tupleAppend, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .sequenceSelect, .functionApply, .functionSet, .randomSubset, .randomElement, .setSum, .integerRange, .negate, .not, .printT, .printReturning, .cardinality, .powerSet, .sequenceSet, .tupleLength, .tupleHead, .tupleTail, .domain, .sequenceFromSet, .sequenceFromFunction, .ifThenElse, .setFilter, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess, .functionLiteral, .except, .caseExpr, .forAll, .exists, .choose, .letValue:
+                case .add, .subtract, .multiply, .modulo, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
+                     .and, .or, .in, .subset, .union, .intersection, .setDifference, .tupleDynamicAccess, .tupleAppend,
+                     .tupleConcatenate, .tupleRemoving, .tuplePrefix, .sequenceSelect, .functionApply, .functionSet, .randomSubset,
+                     .randomElement, .setSum, .integerRange, .negate, .not, .printT, .printReturning, .cardinality, .powerSet,
+                     .sequenceSet, .tupleLength, .tupleHead, .tupleTail, .domain, .sequenceFromSet, .sequenceFromFunction,
+                     .ifThenElse, .setFilter, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess, .functionLiteral, .except,
+                     .forAll, .exists, .choose, .letValue:
                     try schedule(expression.operation, expression.children)
                 case .tupleReplacing, .tupleSwapping:
                     try schedule(expression.operation, expression.children)
@@ -3563,21 +3607,6 @@ extension CompiledOperation {
             parts = [.text("[\(try binderName(binder)) \\in "), .operand(0), .text(" |-> "), .operand(1), .text("]")]
         case .except:
             parts = [.text("["), .operand(0), .text(" EXCEPT !["), .operand(1), .text("] = "), .operand(2), .text("]")]
-        case .caseExpr(let hasOtherwise):
-            let branchOperands = operandCount - (hasOtherwise ? 1 : 0)
-            guard branchOperands >= 2, branchOperands.isMultiple(of: 2) else {
-                throw CompiledValueType.diagnostic("rendering.case", "CASE requires condition/value pairs and an optional default")
-            }
-            // Overlapping TLA CASE arms do not guarantee the first matching value.
-            var branches: [TLAExpressionPart] = []
-            for index in stride(from: 0, to: branchOperands - 2, by: 2) {
-                branches += [.text("(IF "), .operand(index), .text(" THEN "),
-                    .operand(index + 1), .text(" ELSE ")]
-            }
-            branches += [.text("CASE "), .operand(branchOperands - 2), .text(" -> "), .operand(branchOperands - 1)]
-            if hasOtherwise { branches += [.text(" [] OTHER -> "), .operand(branchOperands)] }
-            if branchOperands > 2 { branches.append(.text(String(repeating: ")", count: branchOperands / 2 - 1))) }
-            parts = branches
         case .forAll(let binder):
             parts = [.text("(\\A \(try binderName(binder)) \\in "), .operand(0), .text(" : "), .operand(1), .text(")")]
         case .exists(let binder):

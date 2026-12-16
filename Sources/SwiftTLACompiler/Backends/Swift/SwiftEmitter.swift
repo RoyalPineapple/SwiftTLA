@@ -2731,14 +2731,23 @@ struct SwiftEmitter {
             try self.expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
         switch expression {
-        case .caseExpr(let hasOtherwise):
-            let result = node.resultType
+        case .caseExpr(let selection):
             var body = ""
-            for index in 0..<(node.children.count / 2) {
-                body += "if \(try emit(index * 2)) { return \(try emit(index * 2 + 1)) }\n"
+            for branch in selection.branches {
+                let condition = try self.expression(branch.condition, state: state, substitutions: substitutions,
+                    activeFunctions: activeFunctions)
+                let value = try self.expression(branch.value, state: state, substitutions: substitutions,
+                    activeFunctions: activeFunctions)
+                body += "if \(condition) { return \(value) }\n"
             }
-            body += hasOtherwise ? "return \(try emit(node.children.count - 1))" : "throw NativeMachineEvaluationError.noMatchingCase"
-            return "(try { () throws -> \(try swiftType(result)) in\n\(body)\n}())"
+            if let otherwise = selection.otherwise {
+                let value = try self.expression(otherwise, state: state, substitutions: substitutions,
+                    activeFunctions: activeFunctions)
+                body += "return \(value)"
+            } else {
+                body += "throw NativeMachineEvaluationError.noMatchingCase"
+            }
+            return "(try { () throws -> \(try swiftType(node.resultType)) in\n\(body)\n}())"
         case .letValue(let binding, let eager):
             if !eager, let direct = try arrayTraversal(receiver: node.children[0], binding: binding, traversal: node.children[1],
                 state: state, substitutions: substitutions, activeFunctions: activeFunctions) {

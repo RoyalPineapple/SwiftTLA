@@ -19,7 +19,7 @@ struct TypedIRExprRenderingTests {
         let filter = IRExpr.setFilter(domain, item, matches)
         let map = IRExpr.setMap(.boundValue(item), item, domain)
         let all = IRExpr(operation: .forAll(item), children: [filter, matches])
-        let ordered = IRExpr(operation: .caseExpr(hasOtherwise: true), children: [yes, one, yes, two, three])
+        let ordered = IRExpr.caseExpr(.init(condition: yes, value: one), [.init(condition: yes, value: two)], otherwise: three)
         let expression = IRExpr(operation: .tupleLiteral, children: [map, all, ordered])
 
         let syntax = try #require(try renderer.stateSource(expression).expression)

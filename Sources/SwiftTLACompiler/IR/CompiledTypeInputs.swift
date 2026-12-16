@@ -140,7 +140,7 @@ package final class CompiledTypeInputs: Sendable {
             let abstractInputs = try CompiledTypeInputs(compilation: refinement.abstract,
                 types: types, resolveSourceType: resolveSourceType)
             return .init(id: refinement.id, name: refinement.name, instance: refinement.instance, operator: refinement.operator,
-                abstract: try IRProgram(inputs: abstractInputs),
+                abstract: try Pipeline.typedIR(abstractInputs),
                 variableMappings: refinement.variableMappings)
         }
         generatedRefinements = compilation.generatedRefinements
@@ -350,4 +350,15 @@ package struct CompiledTypeContext: Sendable {
         case .unsupported(let name): throw CompiledValueType.diagnostic("view", "unsupported formal shape " + name)
         }
     }
+}
+
+/// Type-checked operands can still refer to unspecialized calls. Only specialization consumes them.
+package struct CheckedIR: Sendable {
+    let behavior: CompiledBehavior
+    let formalModuleReplacements: [CompiledFormalModuleReplacement]
+    let authoredAlgorithm: CompiledAuthoredPlusCalAlgorithmPlan?
+    let refinements: [CompiledRefinementProgram]
+    let generatedRefinements: [CompiledGeneratedModelRefinement]
+    let variableTypes: [VariableID: CompiledValueType]
+    let bindingTypes: [BinderID: CompiledValueType]
 }

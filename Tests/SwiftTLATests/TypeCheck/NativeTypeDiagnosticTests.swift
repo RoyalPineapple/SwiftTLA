@@ -53,7 +53,7 @@ import Testing
         }
         let compilation = try specification.compile()
         weak var previousInputs: CompiledTypeInputs?
-        let checked = try { () throws -> IRProgram in
+        let checked = try { () throws -> CheckedIR in
             let inputs = try SourceTypeResolver().resolve(in: compilation)
             previousInputs = inputs
             var checker = try TypeChecker(inputs: inputs)
