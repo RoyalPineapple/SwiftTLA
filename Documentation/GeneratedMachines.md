@@ -81,7 +81,7 @@ the published TLC label.
 | `try machine.send(.enqueueReadRequest(actor: 1))` | `TryRead(1)` |
 
 Authored collection fields keep the declared Swift type, including type
-aliases. See [authored collection types](DSLDesign.md#authored-collection-types)
+aliases. See [authored collection types](ModelAuthoring.md#authored-collection-types)
 for collection spelling and key conversion. Tuples and structural records use
 generated immutable structs. Named Swift records keep their declared types.
 Both record forms expose typed fields. Finite unions become generated enums
@@ -156,8 +156,8 @@ typed start when the model declares both.
 | Dictionary literals and collection spelling | The compiler rejects duplicate literal keys in modeled function bindings. Use one spelling of a collection type throughout the model. |
 | Sequence folds | `reduce` takes the accumulator first and visits elements from first to last. `foldRight` takes the element first and visits them from last to first. Use an explicit sequence when the order affects the result or the first failure. |
 
-See [authored collection types](DSLDesign.md#authored-collection-types) and
-[folding sequences](DSLDesign.md#folding-sequences) for examples. To reuse a
+See [authored collection types](ModelAuthoring.md#authored-collection-types) and
+[folding sequences](ModelAuthoring.md#folding-sequences) for examples. To reuse a
 modeled helper across files, follow the external [shared-library client](../Tests/Fixtures/SharedLibraryClient/README.md).
 It defines `AdmissionPolicy` in one library source and calls it from `PolicyGate`
 in the model source. The plugin links the library once. The client exercises

@@ -19,7 +19,7 @@ The generated state keeps the authored collection types, including Swift
 Set members and dictionary keys use formal identity. `ZeroBasedSequence` uses
 contiguous offsets from zero. Pairs and records use generated immutable
 structs, and finite unions use generated enums.
-[Collection and indexing guide](../../../Documentation/DSLDesign.md)
+[Collection and indexing guide](../../../Documentation/ModelAuthoring.md)
 
 A method marked `@Action("advance")` with no arguments generates
 `.advance`. A parameter such as `@In(1...4) request: Int` gives the checker

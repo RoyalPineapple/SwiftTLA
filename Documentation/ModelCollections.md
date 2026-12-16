@@ -44,7 +44,7 @@ the same device as the Swift call. [Compiling device example](../Tests/Fixtures/
 
 The native checker keeps these devices distinct. Formal symmetry requires an
 explicit declaration or an eligible equality-only key domain. See the
-[configuration and symmetry contracts](DSLDesign.md#fairness-and-symmetry).
+[configuration and symmetry contracts](ModelAuthoring.md#fairness-and-symmetry).
 
 ## Records and ordered collections
 

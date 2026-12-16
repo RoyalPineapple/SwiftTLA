@@ -49,7 +49,7 @@ These stay as they are, each for the reason given. A change that turns one of th
 
 - Every algorithm construct is a PlusCal or TLA+ construct and obeys its restrictions. Our exported PlusCal is then valid by construction, and Lamport's translator is an independent witness of what the compiler means.
 - SwiftTLA may be stricter than PlusCal. It is never looser: it never accepts a model whose exported PlusCal the official translator rejects. A model whose PlusCal the translator accepts must still compile.
-- Before you add or change an algorithm construct, find its row in the [PlusCal mapping](Documentation/DSLDesign.md#pluscal-mapping) and keep the row true. A construct without a row is not added.
+- Before you add or change an algorithm construct, find its row in the [PlusCal mapping](Documentation/ModelAuthoring.md#pluscal-mapping) and keep the row true. A construct without a row is not added.
 
 | SwiftTLA | PlusCal / TLA+ | Rules inherited (manual section) |
 |---|---|---|
@@ -65,7 +65,7 @@ Use `plusCalBundle()` on a rendered model when its algorithm route supports that
 
 ## Types First
 
-- SwiftTLA uses Swift's type system to make TLA+ better. For each feature, ask what a Swift type can prove, so that TLC has less to check or checks more soundly. See [types first](Documentation/DSLDesign.md#types-first).
+- SwiftTLA uses Swift's type system to make TLA+ better. For each feature, ask what a Swift type can prove, so that TLC has less to check or checks more soundly. See [types first](Documentation/ModelAuthoring.md#types-first).
 - Types carry structure and proofs about structure: which values exist, which operations a value supports, which steps and claims belong to which model. A fact the type checker proves is not checked again at run time or by TLC unless the check is an independent witness of the translation.
 - The search stays in the generated machine and in TLC. No computation in the type checker: no type-level arithmetic or search, nothing undecidable, nothing whose failure is an unreadable type error.
 - A type-derived reduction or domain is computed once by the compiler and used by native checking and the TLA+ export alike. It is never a second path, and it never rejects a valid model.
@@ -102,7 +102,7 @@ Treat string-keyed and otherwise untyped data as a guarded boundary.
 
 ## Model Authoring
 
-- Apply the [language design rules](Documentation/DSLDesign.md#language-design-rules) to product APIs, examples, and ports. Declare shared application state as stored properties on the model struct. Keep process and procedure locals in their lexical scope. Use `@Control` for persistent control storage that belongs in the complete snapshot.
+- Apply the [language design rules](Documentation/ModelAuthoring.md#language-design-rules) to product APIs, examples, and ports. Declare shared application state as stored properties on the model struct. Keep process and procedure locals in their lexical scope. Use `@Control` for persistent control storage that belongs in the complete snapshot.
 - Keep `Var`, `Variable`, and `Action` in the formal core for generated code, imported TLA+ modules, and parity fixtures. Do not introduce them as a second public authoring style.
 - Remove compatibility spellings instead of preserving them. Migrate repository callers in the same change.
 

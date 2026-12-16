@@ -374,7 +374,7 @@ You tap **Save**, keep typing and see **Saved** just as an earlier save finishes
 |---|---|
 | Trying SwiftUI | [Build a counter and a clock](CounterAndClock.md) |
 | Building an app | [Generated machines, SwiftUI, actors and effects](GeneratedMachines.md) |
-| Writing a model | [Actions, choices and control flow](DSLDesign.md#independent-atomic-steps) |
+| Writing a model | [Actions, choices and control flow](ModelAuthoring.md#independent-atomic-steps) |
 | Diagnosing a failure | [Read a counterexample and replay public actions](GeneratedMachines.md#understand-a-failure) |
 | Connected devices | [Browse a Bluetooth peripheral](../Examples/ApplePlatformExamples/README.md#browse-a-peripheral) · [Recover from a hub reset](../Examples/ApplePlatformExamples/README.md#accessory-reset) |
 | Algorithms | [Watch four sorts run](../Examples/ApplePlatformExamples/README.md#watch-four-sorts-run) · [Step through Sorted Merge](../Examples/ApplePlatformExamples/README.md#merge-two-sorted-lists) |

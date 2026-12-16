@@ -199,5 +199,5 @@ For larger models, a `VIEW` can group different snapshots under one search key. 
 
 - [Read the camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L107-L117) to see how an app distinguishes successive recording attempts and their callbacks.
 - [Explore generated machines](GeneratedMachines.md) for action arguments, SwiftUI, actors and effects.
-- [Compare independent steps and algorithms](DSLDesign.md#independent-atomic-steps) to choose when order belongs in the model.
+- [Compare independent steps and algorithms](ModelAuthoring.md#independent-atomic-steps) to choose when order belongs in the model.
 - [Export a TLA+ module](GeneratedMachines.md#export-formal-artifacts) to explore the same rules with TLC.

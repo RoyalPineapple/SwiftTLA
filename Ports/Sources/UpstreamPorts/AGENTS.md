@@ -2,7 +2,7 @@
 
 This directory is a parity corpus. Each port must preserve the published model's
 state space and labeled transition relation for its declared finite configuration.
-Follow the [language design rules](../../../Documentation/DSLDesign.md#language-design-rules)
+Follow the [language design rules](../../../Documentation/ModelAuthoring.md#language-design-rules)
 when deciding how to express the same behavior in Swift.
 
 ## Author a struct model

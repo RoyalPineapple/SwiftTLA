@@ -1,4 +1,4 @@
-# SwiftTLA authoring and implementation contract
+# Model authoring in SwiftTLA
 
 Author a model as an ordinary Swift struct annotated with `@TLAModel`.
 Independent transitions are `@Action` methods. Use `@Process` when the
@@ -94,11 +94,33 @@ can perform on a key, which lets the compiler identify eligible symmetries.
 Compilation diagnoses unsupported operations with their source locations.
 Both emitters use the same resolved types and declarations.
 
+### What a model build checks
+
+The generated Swift includes private functions that Swift type-checks without
+calling them. They compare the types of authored fields with the generated
+state and configuration and check selected uses, such as inserting a member
+into a set. They do not run the initializer or explore any transitions.
+
+Types alone cannot distinguish two `Int` fields. For example, in
+`first = 1`, `second = first + 1`, `first = 3`, the addition must read the
+first write even if the last write would eventually replace it. For supported
+straight-line actions, the compiler records the source of each read before
+processing its assignment. It checks the resolved operands against that order
+and carries field and write identities through the generated step. The compiler
+also checks that each field marker reads the declared storage directly.
+Public dispatch and native exploration call the same step.
+
+This additional identity check currently targets simple, unconfigured models
+with integer, Boolean and corresponding Set fields. It does not cover every
+expression, branch or process. A source-only TLA+ export does not establish
+that Swift has compiled the corresponding model. Use a matching Swift build
+and independent checks of the exported behavior for that comparison.
+
 ## 2. Architecture
 
 ```mermaid
 flowchart TD
-    A[Typed DSL and selected peer validation] --> B[Resolve bindings, types and semantics once]
+    A[Typed Swift model and selected peer validation] --> B[Resolve bindings, types and semantics once]
     B --> C[Typed model]
     C --> D[Generated Swift transitions and predicates]
     D --> E[Application execution]
@@ -419,7 +441,7 @@ information loss and reconstruction from rendered text are not valid fallbacks.
 
 Use familiar Swift value types for model state: integers, booleans, structs,
 enums, arrays, and sets. Authors must not translate ordinary records and
-collections into parallel DSL schema/value types just to declare model state.
+collections into parallel schema and value types just to declare model state.
 Generate the formal projection at the boundary.
 
 Use ordinary record construction and enum cases in state and transition
