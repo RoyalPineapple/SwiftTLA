@@ -186,6 +186,80 @@ struct TypedProcessTransitionTests {
         }
     }
 
+    @Test("The generated commit must check its prepared entry, live epoch and authored source")
+    func sharedEntryValidationMutations() throws {
+        let authored = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
+        let compilation = try ModelSourceCompiler.parseAndVerify(modelDeclaration(authored))
+        let source = try expandedModel(authored)
+        let original = try modelDeclaration(source)
+        try ProcessTransitionValidation.validate(in: original, for: compilation)
+
+        let machine = try machineDeclaration(in: original)
+        let prepared = try #require(machine.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "PreparedTransition" })
+        let successor = try #require(prepared.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .first { $0.name.text == "successor" })
+        let validation = try #require(successor.body?.statements.first)
+        let calls = TurnCalls(viewMode: .sourceAccurate)
+        calls.walk(validation)
+        let checks = calls.calls["_nativeValidateProcessEntry", default: []]
+        try #require(checks.count == 1)
+        let check = checks[0]
+        let arguments = Array(check.arguments)
+        try #require(arguments.map { $0.label?.text } == ["entry", "live", "freshness", "liveFreshness", "location", "source"])
+        try #require(arguments[0].expression.trimmedDescription == "entry")
+        try #require(arguments[2].expression.trimmedDescription == "freshness")
+        try #require(arguments[5].expression.trimmedDescription == "From.self")
+
+        let wrongSource = replacing(arguments[5].expression, with: "To.self", in: source)
+        // The destination marker has the same location type, so object compilation alone accepts this swap.
+        let swiftAlone = try runClient(wrongSource, run: false)
+        try #require(swiftAlone.status == 0, "\(swiftAlone.output)")
+
+        for (description, mutant) in [
+            ("omitted the check", replacing(validation, with: "", in: source)),
+            ("swallowed the validation error", replacing(validation, with: "_ = try? \(check.trimmedDescription)", in: source)),
+            ("validated the destination marker", wrongSource),
+            ("substituted the live snapshot for the prepared entry", replacing(arguments[0].expression, with: "live", in: source)),
+            ("substituted the live epoch for the prepared epoch", replacing(arguments[2].expression, with: "liveFreshness", in: source))
+        ] {
+            do {
+                try ProcessTransitionValidation.validate(in: modelDeclaration(mutant), for: compilation)
+                Issue.record("Accepted a commit that \(description)")
+            } catch let diagnostic as SourceParseDiagnostic {
+                #expect(diagnostic.message.contains("the consuming commit must check live freshness, snapshot and source location"),
+                    "\(description): \(diagnostic)")
+            }
+        }
+    }
+
+    private enum EntryMarker: _NativeProcessLocation {
+        static let location = 7
+    }
+
+    @Test("The shared entry helper rejects each mismatch independently")
+    func sharedEntryValidation() throws {
+        let entry = [3, 5]
+        let epoch = _NativeProcessFreshness()
+        let foreignEpoch = _NativeProcessFreshness()
+        let source = EntryMarker.location
+        try _nativeValidateProcessEntry(entry: entry, live: entry, freshness: epoch, liveFreshness: epoch,
+            location: source, source: EntryMarker.self)
+
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+            try _nativeValidateProcessEntry(entry: entry, live: entry, freshness: epoch, liveFreshness: foreignEpoch,
+                location: source, source: EntryMarker.self)
+        }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+            try _nativeValidateProcessEntry(entry: entry, live: [3, 6], freshness: epoch, liveFreshness: epoch,
+                location: source, source: EntryMarker.self)
+        }
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) {
+            try _nativeValidateProcessEntry(entry: entry, live: entry, freshness: epoch, liveFreshness: epoch,
+                location: source + 1, source: EntryMarker.self)
+        }
+    }
+
     @Test("The real consuming commit rejects an independently initialized machine with the same snapshot")
     func preparedTurnFreshness() throws {
         let authored = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)

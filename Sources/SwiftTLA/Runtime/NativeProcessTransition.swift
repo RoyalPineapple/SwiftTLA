@@ -11,9 +11,16 @@ public final class _NativeProcessFreshness: Sendable {
     public init() {}
 }
 
+/// Checks that a prepared transition still applies at its authored source.
 @_documentation(visibility: internal)
-public func _nativeProcessFreshnessMatches(_ lhs: _NativeProcessFreshness, _ rhs: _NativeProcessFreshness) -> Bool {
-    lhs === rhs
+@inlinable
+public func _nativeValidateProcessEntry<Snapshot: Equatable, Source: _NativeProcessLocation>(
+    entry: Snapshot, live: Snapshot, freshness: _NativeProcessFreshness, liveFreshness: _NativeProcessFreshness,
+    location: Source.Location, source _: Source.Type
+) throws {
+    guard freshness === liveFreshness, _nativeEqual(entry, live), _nativeEqual(location, Source.location) else {
+        throw GeneratedMachineError.noMatchingSuccessor
+    }
 }
 
 /// The complete result of running a pair and its deliveries on a working copy.

@@ -101,35 +101,25 @@ package enum ProcessTransitionValidation {
         guard candidates.count == 1, let successor = candidates.first, successor.modifiers.map(\.name.text) == ["consuming"],
               tokens(successor.signature) == ["(", "from", "live", ":", "Snapshot", ",", "freshness", "liveFreshness", ":"]
                 + freshnessType + [")", "throws", "->", "Snapshot"],
-              let body = successor.body, body.statements.count == 2,
-              let guardStatement = body.statements.first?.item.as(GuardStmtSyntax.self),
+              let body = successor.body,
               let returned = body.statements.last?.item.as(ReturnStmtSyntax.self)?.expression,
               let snapshot = call(returned, named: "Snapshot", labels: ["state", counter]) else {
             throw invalid("the consuming commit must construct its successor snapshot", at: prepared)
         }
-        let predicates = guardStatement.conditions.compactMap { element -> ExprSyntax? in
-            if case .expression(let condition) = element.condition { return condition }
-            return nil
-        }
-        guard guardStatement.conditions.count == 3, predicates.count == 3,
-              checkPair(predicates[0], "_nativeProcessFreshnessMatches", ["freshness"], ["liveFreshness"]),
-              checkPair(predicates[1], "_nativeEqual", ["entry"], ["live"]),
-              checkPair(predicates[2], "_nativeEqual", ["live", ".", counter], ["From", ".", "location"]),
-              guardStatement.body.statements.count == 1,
-              let rejection = guardStatement.body.statements.first?.item.as(ThrowStmtSyntax.self),
-              FieldIdentityProjection.qualified(rejection.expression, root: "GeneratedMachineError", member: "noMatchingSuccessor") else {
-            throw invalid("the consuming commit must check live freshness, snapshot and source location", at: guardStatement)
+        guard body.statements.count == 2, let validation = body.statements.first.flatMap(FieldIdentityProjection.expression),
+              let attempt = validation.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil,
+              let check = call(attempt.expression, named: "_nativeValidateProcessEntry",
+                labels: ["entry", "live", "freshness", "liveFreshness", "location", "source"], root: "SwiftTLA"),
+              check.arguments.map({ tokens($0.expression) }) == [
+                ["entry"], ["live"], ["freshness"], ["liveFreshness"], ["live", ".", counter], ["From", ".", "self"]
+              ] else {
+            throw invalid("the consuming commit must check live freshness, snapshot and source location", at: body)
         }
         let operands = Array(snapshot.arguments)
         guard FieldIdentityProjection.directName(operands[0].expression, "state"),
               FieldIdentityProjection.qualified(operands[1].expression, root: "To", member: "location") else {
             throw invalid("the consuming commit must store the prepared state at its typed destination", at: returned)
         }
-    }
-
-    private static func checkPair(_ expression: ExprSyntax, _ name: String, _ left: [String], _ right: [String]) -> Bool {
-        guard let comparison = call(expression, named: name, labels: [nil, nil], root: "SwiftTLA") else { return false }
-        return comparison.arguments.map { tokens($0.expression) } == [left, right]
     }
 
     static func marker(_ id: ControlLocationID) -> String { "_TurnLocation\(id.ordinal)" }

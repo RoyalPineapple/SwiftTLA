@@ -49,10 +49,8 @@ extension SwiftEmitter {
             \(factories.joined(separator: "\n"))
 
             consuming func successor(from live: Snapshot, freshness liveFreshness: SwiftTLA._NativeProcessFreshness) throws -> Snapshot {
-                guard SwiftTLA._nativeProcessFreshnessMatches(freshness, liveFreshness), SwiftTLA._nativeEqual(entry, live),
-                      SwiftTLA._nativeEqual(live.\(slot), From.location) else {
-                    throw GeneratedMachineError.noMatchingSuccessor
-                }
+                try SwiftTLA._nativeValidateProcessEntry(entry: entry, live: live, freshness: freshness, liveFreshness: liveFreshness,
+                    location: live.\(slot), source: From.self)
                 return Snapshot(state: state, \(slot): To.location)
             }
         }
