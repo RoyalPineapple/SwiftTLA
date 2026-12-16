@@ -31,7 +31,7 @@ struct NestedAlternativeOutcomeTests {
         var spec = TLASpec(name: Self.model, variables: [
             .init(name: "gate", initialization: .memberOf(.setLiteral([.int(0), .int(1), .int(2)])), origin: .source),
             .init(name: "x", initial: .int(0)), .init(name: "y", initial: .int(0)),
-            .init(name: "unread", initial: .value(.bool(false))), .init(name: "divisor", initial: .int(0))
+            .init(name: "unread", initial: .bool(false)), .init(name: "divisor", initial: .int(0))
         ], actions: [], invariants: [])
         spec.sourceAtomicSteps = [.init(model: .init(label: .init(name: "pick"), statements: [statement]))]
         let program = try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
