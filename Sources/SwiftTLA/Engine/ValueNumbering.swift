@@ -584,6 +584,9 @@ package struct ValueNumbering {
             public var usesView: SwiftTLA.TLAValue.BooleanLiteralType {
                 selectedView != nil
             }
+            public var enumeratesAllInitialStates: SwiftTLA.TLAValue.BooleanLiteralType {
+                !usesSampledInitialStates
+            }
 
             public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
                 guard case .exhausted = summary.completion else {
