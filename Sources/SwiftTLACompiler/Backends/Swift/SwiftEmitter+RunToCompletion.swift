@@ -89,7 +89,7 @@ extension SwiftEmitter {
         let actions = program.behavior.actions.map { action -> MachineExecutionReport.Action in
             let path: MachineExecutionReport.StepPath
             if let plan = model.fieldIdentityPlans[action.id] {
-                path = plan.deferredSetWrites.isEmpty ? .straightLine(commitsInPlace: true) : .inPlace
+                path = plan.deferredCollectionWrites.isEmpty ? .straightLine(commitsInPlace: true) : .inPlace
             } else {
                 switch stepPath(for: action) {
                 case .inPlace: path = .inPlace

@@ -13,7 +13,7 @@ extension FieldIdentityProjection {
             throw invalid("typed actions must use the model's original State type", at: machine)
         }
         let functions = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-        if compilation.fieldIdentityPlans.values.contains(where: { !$0.deferredSetWrites.isEmpty }) {
+        if compilation.fieldIdentityPlans.values.contains(where: { !$0.deferredCollectionWrites.isEmpty }) {
             try validateSnapshotBacking(in: machine)
         }
         for (id, plan) in compilation.fieldIdentityPlans.sorted(by: { $0.key.ordinal < $1.key.ordinal }) {
@@ -26,11 +26,13 @@ extension FieldIdentityProjection {
             }
             try validateCaptures(plan, body: body)
             try validateDestinations(plan, action: id, body: body)
+            try FieldIdentityOperationSyntax.validate(plan, action: id, body: body, machine: machine,
+                qualifiesSet: compilation.surface.shadowedSwiftCollections.contains("Set"))
             guard let action = compilation.api.actions.first(where: { $0.compiledAction == id }) else {
                 throw invalid("missing public action for '\(name)'", at: step)
             }
             try validatePublications(of: step, action: action.swiftIdentifier, visitorName: "_visitSuccessors\(id.ordinal)",
-                in: functions, machine: machine, directCommit: !plan.deferredSetWrites.isEmpty)
+                in: functions, machine: machine, directCommit: !plan.deferredCollectionWrites.isEmpty)
         }
     }
 
@@ -72,10 +74,10 @@ extension FieldIdentityProjection {
         var expected = Dictionary(uniqueKeysWithValues: plan.terminal.map { ("_write\($0.value)", $0.key) })
         let finalScope = "_scope\((plan.terminal.values.max() ?? -1) + 1)"
         let calls = FieldIdentityCalls(name: "_nativePublishField")
-        let insertions = FieldIdentityCalls(name: "_nativePublishFieldInsertion")
+        let mutations = FieldIdentityCalls(name: "_nativePublishFieldMutation")
         calls.walk(body)
-        insertions.walk(body)
-        guard calls.matches.count + insertions.matches.count == expected.count,
+        mutations.walk(body)
+        guard calls.matches.count + mutations.matches.count == expected.count,
               let returned = body.statements.last?.item.as(ReturnStmtSyntax.self),
               returned.expression?.as(BooleanLiteralExprSyntax.self)?.literal.text == "true" else {
             throw invalid("wrong number of terminal field writes or missing success return", at: body)
@@ -87,7 +89,7 @@ extension FieldIdentityProjection {
             guard arguments.count == 4, arguments.map({ $0.label?.text }) == [nil, "at", "to", "in"],
                   let write = arguments[0].expression.as(DeclReferenceExprSyntax.self), write.argumentNames == nil,
                   let field = expected.removeValue(forKey: write.baseName.text), let index = plan.terminal[field],
-                  libraryCall(call, named: plan.deferredSetWrites.contains(index) ? "_nativePublishFieldInsertion" : "_nativePublishField"),
+                  libraryCall(call, named: plan.deferredCollectionWrites[index] != nil ? "_nativePublishFieldMutation" : "_nativePublishField"),
                   let marker = plan.markers[field],
                   matchesWrite(arguments[1].expression, marker: marker, position: "_FieldPosition\(action.ordinal)_\(index)"),
                   let destination = arguments[2].expression.as(InOutExprSyntax.self), directName(destination.expression, "state"),

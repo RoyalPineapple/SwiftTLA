@@ -52,6 +52,8 @@ extension SwiftEmitter {
 }
 
 private struct FieldStepSource {
+    private typealias Mutation = NativeFieldIdentityPlan.CollectionMutation
+
     private struct Operand {
         let local: String
         let origin: String
@@ -104,14 +106,25 @@ private struct FieldStepSource {
         defer { evaluatingWrite = false }
         let value: Operand
         let writer: String
-        if plan.deferredSetWrites.contains(write.ordinal) {
-            guard case .insert(.read(.entry(let field)), let member) = write.value, field == write.target,
-                  actual.operation == .union, let base = actual.children.first,
-                  base.operation == .stateVariable(field), base.resultType == actual.resultType, base.children.isEmpty else {
-                throw mismatch("a deferred insertion must update its original Set")
+        if let mutation = plan.deferredCollectionWrites[write.ordinal] {
+            let target: VariableID
+            let member: NativeFieldIdentityPlan.Value
+            switch (mutation, write.value) {
+            case (.insert, .insert(.read(.entry(let field)), let element)),
+                 (.remove, .remove(.read(.entry(let field)), let element)),
+                 (.append, .append(.read(.entry(let field)), let element)):
+                target = field
+                member = element
+            default:
+                throw mismatch("a deferred collection mutation must update its original field")
             }
-            value = try operand(member, actual: insertedMember(actual))
-            writer = "_nativeStageFieldInsert"
+            let inputs = try collectionInputs(mutation, actual: actual)
+            guard target == write.target, inputs.base.operation == .stateVariable(target),
+                  inputs.base.resultType == actual.resultType, inputs.base.children.isEmpty else {
+                throw mismatch("a deferred collection mutation must update its original field")
+            }
+            value = try operand(member, actual: inputs.member)
+            writer = "_nativeStageFieldMutation"
         } else {
             value = try operand(write.value, actual: actual)
             writer = "_nativeWriteField"
@@ -162,34 +175,97 @@ private struct FieldStepSource {
         case (.add(let left, let right), .add):
             return try binary("_nativeFieldAdd", lhs: left, rhs: right, actual: actual, checked: true)
 
+        case (.subtract(let left, let right), .subtract):
+            return try binary("_nativeFieldSubtract", lhs: left, rhs: right, actual: actual, checked: true)
+
+        case (.multiply(let left, let right), .multiply):
+            return try binary("_nativeFieldMultiply", lhs: left, rhs: right, actual: actual, checked: true)
+
+        case (.quotient(let left, let right), .swiftQuotient):
+            return try binary("_nativeFieldQuotient", lhs: left, rhs: right, actual: actual, checked: true)
+
+        case (.remainder(let left, let right), .swiftRemainder):
+            return try binary("_nativeFieldRemainder", lhs: left, rhs: right, actual: actual, checked: true)
+
         case (.lessThan(let left, let right), .lessThan):
             return try binary("_nativeFieldLess", lhs: left, rhs: right, actual: actual, checked: false)
 
+        case (.lessOrEqual(let left, let right), .lessOrEqual):
+            return try binary("_nativeFieldLessOrEqual", lhs: left, rhs: right, actual: actual, checked: false)
+
+        case (.greaterThan(let left, let right), .greaterThan):
+            return try binary("_nativeFieldGreater", lhs: left, rhs: right, actual: actual, checked: false)
+
+        case (.greaterOrEqual(let left, let right), .greaterOrEqual):
+            return try binary("_nativeFieldGreaterOrEqual", lhs: left, rhs: right, actual: actual, checked: false)
+
+        case (.equal(let left, let right), .equal):
+            return try binary("_nativeFieldEqual", lhs: left, rhs: right, actual: actual, checked: false)
+
+        case (.notEqual(let left, let right), .notEqual):
+            return try binary("_nativeFieldNotEqual", lhs: left, rhs: right, actual: actual, checked: false)
+
+        case (.negate(let value), .negate):
+            return try unary("_nativeFieldNegate", input: value, actual: actual, checked: true)
+
+        case (.not(let value), .not):
+            return try unary("_nativeFieldNot", input: value, actual: actual, checked: false)
+
+        case (.and(let left, let right), .and):
+            return try lazyBoolean("_nativeFieldAnd", lhs: left, rhs: right, actual: actual)
+
+        case (.or(let left, let right), .or):
+            return try lazyBoolean("_nativeFieldOr", lhs: left, rhs: right, actual: actual)
+
         case (.insert(let set, let member), .union):
-            let inserted = try insertedMember(actual)
-            let left = try operand(set, actual: actual.children[0])
-            let right = try operand(member, actual: inserted)
-            return try compute("_nativeFieldInsert", left, right, type: actual.resultType, checked: false)
+            return try collection(.insert, base: set, member: member, actual: actual)
+
+        case (.remove(let set, let member), .setDifference):
+            return try collection(.remove, base: set, member: member, actual: actual)
+
+        case (.append(let sequence, let member), .tupleAppend):
+            return try collection(.append, base: sequence, member: member, actual: actual)
 
         default:
             throw mismatch("the authored operand and resolved operation differ")
         }
     }
 
-    private func insertedMember(_ actual: IRExpr) throws -> IRExpr {
-        guard actual.children.count == 2, case .set(let element) = actual.resultType else {
-            throw mismatch("set insertion does not return a set")
-        }
-        let singleton = actual.children[1]
-        switch singleton.operation {
-        case .setLiteral where singleton.children.count == 1:
-            return singleton.children[0]
-        case .value(.set(let members)) where members.count == 1:
-            guard let value = members.first else { throw mismatch("missing inserted member") }
-            return IRExpr(operation: .value(value), resultType: element, children: [])
+    private func collectionInputs(_ mutation: Mutation, actual: IRExpr) throws -> (base: IRExpr, member: IRExpr) {
+        guard actual.children.count == 2 else { throw mismatch("a collection mutation requires a collection and member") }
+        let base = actual.children[0]
+        let member = actual.children[1]
+        switch (mutation, actual.operation, actual.resultType) {
+        case (.append, .tupleAppend, .array):
+            return (base, member)
+        case (.insert, .union, .set(let element)), (.remove, .setDifference, .set(let element)):
+            switch member.operation {
+            case .setLiteral where member.children.count == 1:
+                return (base, member.children[0])
+            case .value(.set(let members)) where members.count == 1:
+                guard let value = members.first else { throw mismatch("missing mutated Set member") }
+                return (base, IRExpr(operation: .value(value), resultType: element, children: []))
+            default:
+                throw mismatch("a Set mutation requires one member")
+            }
         default:
-            throw mismatch("set insertion does not have one inserted member")
+            throw mismatch("the authored and resolved collection mutations differ")
         }
+    }
+
+    private mutating func collection(
+        _ mutation: Mutation, base: NativeFieldIdentityPlan.Value, member: NativeFieldIdentityPlan.Value, actual: IRExpr
+    ) throws -> Operand {
+        let inputs = try collectionInputs(mutation, actual: actual)
+        let left = try operand(base, actual: inputs.base)
+        let right = try operand(member, actual: inputs.member)
+        let function: String
+        switch mutation {
+        case .insert: function = "_nativeFieldInsert"
+        case .remove: function = "_nativeFieldRemove"
+        case .append: function = "_nativeFieldAppend"
+        }
+        return try compute(function, left, right, type: actual.resultType, checked: false)
     }
 
     private mutating func tag(operands: (Operand, Operand)? = nil) -> String {
@@ -216,23 +292,65 @@ private struct FieldStepSource {
         return .init(local: local, origin: "SwiftTLA._NativeFieldLiteral<\(type), \(occurrence)>")
     }
 
+    private mutating func unary(
+        _ function: String, input: NativeFieldIdentityPlan.Value, actual: IRExpr, checked: Bool
+    ) throws -> Operand {
+        guard actual.children.count == 1 else { throw mismatch("the resolved unary operation does not have one operand") }
+        let input = try operand(input, actual: actual.children[0])
+        let occurrence = "_FieldOccurrence\(action.ordinal)_\(tags.count)"
+        tags.append("""
+        private enum \(occurrence): SwiftTLA._NativeFieldUnarySite {
+            typealias Operand = \(input.origin)
+        }
+        """)
+        let type = try emitter.swiftType(actual.resultType)
+        let local = "_operand\(tags.count - 1)"
+        lines.append("let \(local) = \(checked ? "try " : "")SwiftTLA.\(function)(\(input.argument), at: \(occurrence).self)")
+        return .init(local: local, origin: "SwiftTLA._NativeFieldComputation<\(type), \(occurrence)>")
+    }
+
     private mutating func binary(
         _ function: String, lhs: NativeFieldIdentityPlan.Value, rhs: NativeFieldIdentityPlan.Value, actual: IRExpr, checked: Bool
     ) throws -> Operand {
-        guard actual.children.count == 2 else { throw mismatch("the resolved operation has no operand pair") }
+        guard actual.children.count == 2, !actual.operation.evaluatesRightOperandFirst else {
+            throw mismatch("the resolved operation does not evaluate its two operands in authored order")
+        }
         let left = try operand(lhs, actual: actual.children[0])
         let right = try operand(rhs, actual: actual.children[1])
-        return try compute(function, left, right, type: actual.resultType, checked: checked)
+        return try compute(function, left, right, type: actual.resultType, checked: checked, recordsAddition: actual.operation == .add)
     }
 
-    private mutating func compute(_ function: String, _ left: Operand, _ right: Operand,
-                                  type: CompiledValueType, checked: Bool) throws -> Operand {
+    private mutating func lazyBoolean(
+        _ function: String, lhs: NativeFieldIdentityPlan.Value, rhs: NativeFieldIdentityPlan.Value, actual: IRExpr
+    ) throws -> Operand {
+        guard actual.children.count == 2 else { throw mismatch("the resolved Boolean operation does not have two operands") }
+        let left = try operand(lhs, actual: actual.children[0])
+        let start = lines.count
+        let right = try operand(rhs, actual: actual.children[1])
+        let reached = (Array(lines[start...]) + ["return \(right.local)"]).joined(separator: "\n")
+        lines.removeSubrange(start...)
+        let occurrence = tag(operands: (left, right))
+        let local = "_operand\(tags.count - 1)"
+        let type = try emitter.swiftType(actual.resultType)
+        let origin = "SwiftTLA._NativeFieldComputation<\(type), \(occurrence)>"
+        lines.append("""
+        let \(local) = try SwiftTLA.\(function)(\(left.argument), { () throws -> SwiftTLA._NativeFieldValue<\(right.origin)> in
+            \(reached)
+        }, from: \(right.origin).self, at: \(occurrence).self)
+        """)
+        return .init(local: local, origin: origin)
+    }
+
+    private mutating func compute(
+        _ function: String, _ left: Operand, _ right: Operand, type: CompiledValueType, checked: Bool, recordsAddition: Bool = false
+    ) throws -> Operand {
         let valueType = try emitter.swiftType(type)
         let occurrence = tag(operands: (left, right))
         let local = "_operand\(tags.count - 1)"
         let call = "SwiftTLA.\(function)(\(left.argument), \(right.argument), at: \(occurrence).self)"
         let origin = "SwiftTLA._NativeFieldComputation<\(valueType), \(occurrence)>"
-        if checked, evaluatingWrite, writes.values.allSatisfy({ emitter.program.variableTypes[$0.target] == .int }) {
+        // The ordered addition receipt stores Int assignments. Mixed histories belong to the action-choice recorder.
+        if recordsAddition, evaluatingWrite, writes.values.allSatisfy({ emitter.program.variableTypes[$0.target] == .int }) {
             usesContext = true
             let preceding = try writes.values.sorted { $0.ordinal < $1.ordinal }.map { write in
                 let value = try writeOrigin(field: write.target, position: write.ordinal)
@@ -254,16 +372,37 @@ private struct FieldStepSource {
         return .init(local: local, origin: origin)
     }
 
+    private func collectionMutationType(_ mutation: Mutation, field: VariableID) throws -> String {
+        let tag: String
+        let member: CompiledValueType
+        switch (mutation, emitter.program.variableTypes[field]) {
+        case (.insert, .set(let element)): (tag, member) = ("_NativeFieldSetInsertion", element)
+        case (.remove, .set(let element)): (tag, member) = ("_NativeFieldSetRemoval", element)
+        case (.append, .array(let element)): (tag, member) = ("_NativeFieldSequenceAppend", element)
+        default: throw mismatch("the deferred collection mutation does not match the stored type")
+        }
+        return try "SwiftTLA.\(tag)<\(emitter.swiftType(member))>"
+    }
+
     func declarations() throws -> (declarations: [DeclSyntax], body: StepBody) {
         let count = writes.count
         let positionDeclarations = try writes.values.sorted { $0.ordinal < $1.ordinal }.map { write in
             let index = write.ordinal
-            let conformance = index == 0 ? "_NativeStartWritePosition" : "_NativeWritePosition"
+            let conformance: String
+            let operation: String
+            if let mutation = plan.deferredCollectionWrites[index] {
+                conformance = index == 0 ? "_NativeStartCollectionWritePosition" : "_NativeCollectionWritePosition"
+                operation = "typealias Mutation = \(try collectionMutationType(mutation, field: write.target))"
+            } else {
+                conformance = index == 0 ? "_NativeStartWritePosition" : "_NativeWritePosition"
+                operation = ""
+            }
             return """
             private enum \(phase(index)): SwiftTLA.\(conformance) {
                 typealias Source = \(writeSources[index])
                 typealias Field = \(try field(write.target))
                 typealias Next = \(phase(index + 1))
+                \(operation)
             }
             """
         }
@@ -272,7 +411,7 @@ private struct FieldStepSource {
         }
         let publishes = try plan.terminal.sorted { $0.key.ordinal < $1.key.ordinal }.map { id, position in
             let origin = try writeOrigin(field: id, position: position)
-            let publisher = plan.deferredSetWrites.contains(position) ? "_nativePublishFieldInsertion" : "_nativePublishField"
+            let publisher = plan.deferredCollectionWrites[position] == nil ? "_nativePublishField" : "_nativePublishFieldMutation"
             return "SwiftTLA.\(publisher)(_write\(position), at: \(origin).self, to: &state, in: _scope\(count))"
         }
         let scopes = count == 0 ? [] : ["let _scope0 = SwiftTLA._nativeBeginFieldWrites(\(phase(0)).self)"]

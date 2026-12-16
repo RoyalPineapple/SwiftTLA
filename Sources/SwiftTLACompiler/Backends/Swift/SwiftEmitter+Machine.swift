@@ -64,8 +64,8 @@ extension SwiftEmitter {
             """
         }
         let snapshotState: String
-        if model.fieldIdentityPlans.values.contains(where: { !$0.deferredSetWrites.isEmpty }) {
-            // Deferred insertion plans require the actual buffer, with no second State retaining it on send.
+        if model.fieldIdentityPlans.values.contains(where: { !$0.deferredCollectionWrites.isEmpty }) {
+            // Deferred collection mutations require the actual buffer, with no second State retaining it on send.
             precondition(hiddenVariables.isEmpty)
             snapshotState = """
             fileprivate var _state: State
@@ -1623,7 +1623,7 @@ extension SwiftEmitter {
             """)
             if let body = bodies[action.id], body.usesTypedState {
                 let checking = body.usesContext ? ", checking: &_typedContext" : ""
-                let usesOriginalBuffer = model.fieldIdentityPlans[action.id]?.deferredSetWrites.isEmpty == false
+                let usesOriginalBuffer = model.fieldIdentityPlans[action.id]?.deferredCollectionWrites.isEmpty == false
                 let state = usesOriginalBuffer ? "_execution._state" : "_typedState"
                 commitCases.append("""
                 case \(label):

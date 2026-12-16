@@ -2,6 +2,8 @@ import SwiftTLA
 
 /// An independent expectation from the accepted source block, with field roots bound to the returned layout.
 struct NativeFieldIdentityPlan: Sendable {
+    typealias CollectionMutation = FieldIdentitySourceAction.CollectionMutation
+
     enum Origin: Hashable, Sendable {
         case entry(VariableID)
         case write(VariableID, Int)
@@ -12,8 +14,45 @@ struct NativeFieldIdentityPlan: Sendable {
         case boolean(Bool)
         case read(Origin)
         case add(Value, Value)
+        case subtract(Value, Value)
+        case multiply(Value, Value)
+        case quotient(Value, Value)
+        case remainder(Value, Value)
+        case negate(Value)
+        case equal(Value, Value)
+        case notEqual(Value, Value)
         case lessThan(Value, Value)
+        case lessOrEqual(Value, Value)
+        case greaterThan(Value, Value)
+        case greaterOrEqual(Value, Value)
+        case not(Value)
+        case and(Value, Value)
+        case or(Value, Value)
         case insert(Value, Value)
+        case remove(Value, Value)
+        case append(Value, Value)
+
+        var mutation: (operation: CollectionMutation, collection: Value, member: Value)? {
+            switch self {
+            case .insert(let collection, let member): (.insert, collection, member)
+            case .remove(let collection, let member): (.remove, collection, member)
+            case .append(let collection, let member): (.append, collection, member)
+            default: nil
+            }
+        }
+
+        var children: [Value] {
+            switch self {
+            case .integer, .boolean, .read: []
+            case .negate(let operand), .not(let operand): [operand]
+            case .add(let lhs, let rhs), .subtract(let lhs, let rhs), .multiply(let lhs, let rhs),
+                 .quotient(let lhs, let rhs), .remainder(let lhs, let rhs), .equal(let lhs, let rhs),
+                 .notEqual(let lhs, let rhs), .lessThan(let lhs, let rhs), .lessOrEqual(let lhs, let rhs),
+                 .greaterThan(let lhs, let rhs), .greaterOrEqual(let lhs, let rhs), .and(let lhs, let rhs), .or(let lhs, let rhs),
+                 .insert(let lhs, let rhs), .remove(let lhs, let rhs), .append(let lhs, let rhs):
+                [lhs, rhs]
+            }
+        }
     }
 
     struct Write: Sendable {
@@ -32,10 +71,11 @@ struct NativeFieldIdentityPlan: Sendable {
 
     let rows: [Row]
     let markers: [VariableID: String]
+    let fieldTypes: [VariableID: CompiledValueType]
     let terminal: [VariableID: Int]
 
     let entryReads: Set<VariableID>
-    let deferredSetWrites: Set<Int>
+    let deferredCollectionWrites: [Int: CollectionMutation]
 
     private static func reads(in rows: [Row]) -> [Origin: Int] {
         var pending = rows.map { row in
@@ -46,54 +86,104 @@ struct NativeFieldIdentityPlan: Sendable {
         }
         var reads: [Origin: Int] = [:]
         while let value = pending.popLast() {
-            switch value {
-            case .read(let origin): reads[origin, default: 0] += 1
-            case .add(let lhs, let rhs), .lessThan(let lhs, let rhs), .insert(let lhs, let rhs):
-                pending.append(lhs)
-                pending.append(rhs)
-            case .integer, .boolean: break
-            }
+            if case .read(let origin) = value { reads[origin, default: 0] += 1 }
+            pending.append(contentsOf: value.children)
         }
         return reads
     }
 
-    init?(source: FieldIdentitySourceAction, fields: [String: VariableID], markers: [VariableID: String]) {
+    init?(
+        source: FieldIdentitySourceAction,
+        fields: [String: VariableID],
+        markers: [VariableID: String],
+        fieldTypes: [VariableID: CompiledValueType]
+    ) {
         var latest: [VariableID: Int] = [:]
         var rows: [Row] = []
         var ordinal = 0
-        func decode(_ expression: StateExpr) -> Value? {
-            switch expression {
-            case .value(.int(let value)): return .integer(value)
-            case .value(.bool(let value)): return .boolean(value)
-            case .variable(let variable):
-                guard let id = fields[variable] else { return nil }
-                return .read(latest[id].map { .write(id, $0) } ?? .entry(id))
-            case .add(let lhs, let rhs):
-                guard let lhs = decode(lhs), let rhs = decode(rhs) else { return nil }
-                return .add(lhs, rhs)
-            case .lessThan(let lhs, let rhs):
-                guard let lhs = decode(lhs), let rhs = decode(rhs) else { return nil }
-                return .lessThan(lhs, rhs)
+
+        func read(_ field: VariableID) -> Value {
+            .read(latest[field].map { .write(field, $0) } ?? .entry(field))
+        }
+
+        func decode(_ expression: StateExpr, as type: CompiledValueType) -> Value? {
+            func unary(_ operand: StateExpr, _ make: (Value) -> Value) -> Value? {
+                decode(operand, as: type).map(make)
+            }
+
+            func binary(_ left: StateExpr, _ right: StateExpr, input: CompiledValueType,
+                        _ make: (Value, Value) -> Value) -> Value? {
+                guard let lhs = decode(left, as: input), let rhs = decode(right, as: input) else { return nil }
+                return make(lhs, rhs)
+            }
+
+            switch (expression, type) {
+            case (.value(.int(let value)), .int): return .integer(value)
+            case (.value(.bool(let value)), .bool): return .boolean(value)
+            case (.variable(let variable), _):
+                guard let field = fields[variable], fieldTypes[field] == type else { return nil }
+                return read(field)
+            case (.add(let lhs, let rhs), .int): return binary(lhs, rhs, input: .int, Value.add)
+            case (.subtract(let lhs, let rhs), .int): return binary(lhs, rhs, input: .int, Value.subtract)
+            case (.multiply(let lhs, let rhs), .int): return binary(lhs, rhs, input: .int, Value.multiply)
+            case (.swiftQuotient(let lhs, let rhs), .int): return binary(lhs, rhs, input: .int, Value.quotient)
+            case (.swiftRemainder(let lhs, let rhs), .int): return binary(lhs, rhs, input: .int, Value.remainder)
+            case (.negate(let operand), .int): return unary(operand, Value.negate)
+            case (.lessThan(let lhs, let rhs), .bool): return binary(lhs, rhs, input: .int, Value.lessThan)
+            case (.lessOrEqual(let lhs, let rhs), .bool): return binary(lhs, rhs, input: .int, Value.lessOrEqual)
+            case (.greaterThan(let lhs, let rhs), .bool): return binary(lhs, rhs, input: .int, Value.greaterThan)
+            case (.greaterOrEqual(let lhs, let rhs), .bool): return binary(lhs, rhs, input: .int, Value.greaterOrEqual)
+            case (.equal(let lhs, let rhs), .bool):
+                return binary(lhs, rhs, input: .int, Value.equal) ?? binary(lhs, rhs, input: .bool, Value.equal)
+            case (.notEqual(let lhs, let rhs), .bool):
+                return binary(lhs, rhs, input: .int, Value.notEqual) ?? binary(lhs, rhs, input: .bool, Value.notEqual)
+            case (.not(let operand), .bool): return unary(operand, Value.not)
+            case (.and(let lhs, let rhs), .bool): return binary(lhs, rhs, input: .bool, Value.and)
+            case (.or(let lhs, let rhs), .bool): return binary(lhs, rhs, input: .bool, Value.or)
             default: return nil
             }
         }
+
+        func decodeMutation(
+            _ mutation: CollectionMutation, value: StateExpr, target: String, field: VariableID, type: CompiledValueType
+        ) -> Value? {
+            let item: StateExpr
+            let element: CompiledValueType
+            switch (mutation, value, type) {
+            case (.insert, .union(.variable(let receiver), .setLiteral(let members)), .set(let memberType)),
+                 (.remove, .setDifference(.variable(let receiver), .setLiteral(let members)), .set(let memberType)):
+                guard receiver == target, members.count == 1, let member = members.first else { return nil }
+                item = member
+                element = memberType
+            case (.append, .tupleAppend(.variable(let receiver), let member), .array(let memberType)):
+                guard receiver == target else { return nil }
+                item = member
+                element = memberType
+            default: return nil
+            }
+            guard let member = decode(item, as: element) else { return nil }
+            let collection = read(field)
+            switch mutation {
+            case .insert: return .insert(collection, member)
+            case .remove: return .remove(collection, member)
+            case .append: return .append(collection, member)
+            }
+        }
+
         for row in source.rows {
             switch row.operation {
             case .guardValue(let expression):
-                guard let value = decode(expression) else { return nil }
+                guard let value = decode(expression, as: .bool) else { return nil }
                 rows.append(.require(value))
-            case .assignment(let target, let expression, let insertsMember):
-                guard let field = fields[target] else { return nil }
-                let value: Value
-                if insertsMember {
-                    guard case .union(.variable(let receiver), .setLiteral(let members)) = expression,
-                          receiver == target, members.count == 1, let element = members.first,
-                          let collection = decode(.variable(receiver)), let member = decode(element) else { return nil }
-                    value = .insert(collection, member)
+            case .assignment(let target, let expression, let mutation):
+                guard let field = fields[target], let type = fieldTypes[field] else { return nil }
+                let value: Value?
+                if let mutation {
+                    value = decodeMutation(mutation, value: expression, target: target, field: field, type: type)
                 } else {
-                    guard let rhs = decode(expression) else { return nil }
-                    value = rhs
+                    value = decode(expression, as: type)
                 }
+                guard let value else { return nil }
                 rows.append(.write(.init(ordinal: ordinal, target: field, value: value, offset: row.offset,
                     length: row.length, path: row.path)))
                 latest[field] = ordinal
@@ -102,18 +192,20 @@ struct NativeFieldIdentityPlan: Sendable {
         }
         self.rows = rows
         self.markers = markers
+        self.fieldTypes = fieldTypes
         terminal = latest
         let reads = Self.reads(in: rows)
-        var deferred: Set<Int> = []
+        var deferred: [Int: CollectionMutation] = [:]
         var deferredEntries: Set<VariableID> = []
         for row in rows {
-            guard case .write(let write) = row, case .insert(.read(.entry(let entry)), _) = write.value,
-                  entry == write.target, latest[entry] == write.ordinal, reads[.entry(entry)] == 1,
+            guard case .write(let write) = row, let mutation = write.value.mutation,
+                  case .read(.entry(let entry)) = mutation.collection, entry == write.target,
+                  latest[entry] == write.ordinal, reads[.entry(entry)] == 1,
                   reads[.write(entry, write.ordinal)] == nil else { continue }
-            deferred.insert(write.ordinal)
+            deferred[write.ordinal] = mutation.operation
             deferredEntries.insert(entry)
         }
-        deferredSetWrites = deferred
+        deferredCollectionWrites = deferred
         entryReads = Set(reads.keys.compactMap { origin in
             guard case .entry(let field) = origin else { return nil }
             return field
@@ -122,7 +214,7 @@ struct NativeFieldIdentityPlan: Sendable {
 }
 
 extension NativeFieldIdentityPlan {
-    /// Batch one has no process, configuration, hidden state, or collection storage conversion.
+    /// Field tokens bind only direct scalar storage and native collections of those scalars.
     static func resolve(
         program: IRProgram, surface: GeneratedSurface
     ) throws -> (plans: [ActionID: Self], projections: [FieldIdentityProjection]) {
@@ -147,7 +239,7 @@ extension NativeFieldIdentityPlan {
         }
         var plans: [ActionID: Self] = [:]
         for action in surface.fieldIdentitySourceActions {
-            guard let plan = Self(source: action, fields: fields, markers: markers) else { continue }
+            guard let plan = Self(source: action, fields: fields, markers: markers, fieldTypes: program.variableTypes) else { continue }
             guard program.layout.actions.indices.contains(action.ordinal) else {
                 throw ResolvedSwiftAssumptions.missing(action.action, offset: action.offset)
             }
@@ -163,7 +255,9 @@ extension NativeFieldIdentityPlan {
 
     private static func eligible(_ type: CompiledValueType?, authored: AuthoredSwiftType?) -> Bool {
         switch (type, authored) {
-        case (.int, _), (.bool, _), (.set(.int), .swiftSet(.int)), (.set(.bool), .swiftSet(.bool)): return true
+        case (.int, _), (.bool, _), (.set(.int), .swiftSet(.int)), (.set(.bool), .swiftSet(.bool)),
+             (.array(.int), .array(.int)), (.array(.bool), .array(.bool)):
+            return true
         default: return false
         }
     }

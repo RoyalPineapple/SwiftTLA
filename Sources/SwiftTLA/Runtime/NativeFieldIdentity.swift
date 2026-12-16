@@ -39,9 +39,9 @@ public enum _NativeFieldComputation<Result: Sendable, Occurrence>: _NativeFieldO
     public typealias Value = Result
 }
 
-/// An evaluated insertion whose only consumer is the terminal write of the identified Set.
+/// An evaluated mutation whose only consumer is terminal publication to its collection field.
 @_documentation(visibility: internal)
-public struct _NativePendingSetInsertion<Position: _NativeWritePosition>: Sendable {
+public struct _NativePendingCollectionMutation<Position: _NativeCollectionWritePosition>: Sendable {
     @usableFromInline let member: Position.Source.Value
 
     @usableFromInline
@@ -64,6 +64,12 @@ public protocol _NativeFieldBinarySite {
     associatedtype Right: _NativeFieldOrigin
 }
 
+/// The independently selected input declaration for a unary operation.
+@_documentation(visibility: internal)
+public protocol _NativeFieldUnarySite {
+    associatedtype Operand: _NativeFieldOrigin
+}
+
 /// The selected condition for one authored guard.
 @_documentation(visibility: internal)
 public protocol _NativeFieldPredicateSite {
@@ -79,6 +85,14 @@ public protocol _NativeWritePosition {
 
 @_documentation(visibility: internal)
 public protocol _NativeStartWritePosition: _NativeWritePosition {}
+
+@_documentation(visibility: internal)
+public protocol _NativeCollectionWritePosition: _NativeWritePosition {
+    associatedtype Mutation: _NativeFieldCollectionMutation where Mutation.Element == Source.Value, Mutation.Collection == Field.Value
+}
+
+@_documentation(visibility: internal)
+public protocol _NativeStartCollectionWritePosition: _NativeStartWritePosition, _NativeCollectionWritePosition {}
 
 @_documentation(visibility: internal)
 public protocol _NativeTerminalWritePosition {}
@@ -111,35 +125,6 @@ public struct _NativeFieldScope<Position>: ~Copyable, Sendable {
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeFieldAdd<Occurrence: _NativeFieldBinarySite>(
-    _ left: _NativeFieldValue<Occurrence.Left>, from _: Occurrence.Left.Type,
-    _ right: _NativeFieldValue<Occurrence.Right>, from _: Occurrence.Right.Type, at _: Occurrence.Type
-) throws -> _NativeFieldValue<_NativeFieldComputation<Int, Occurrence>>
-where Occurrence.Left.Value == Int, Occurrence.Right.Value == Int {
-    try _NativeFieldValue(_nativeIntAdd(left.value, right.value))
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeFieldLess<Occurrence: _NativeFieldBinarySite>(
-    _ left: _NativeFieldValue<Occurrence.Left>, from _: Occurrence.Left.Type,
-    _ right: _NativeFieldValue<Occurrence.Right>, from _: Occurrence.Right.Type, at _: Occurrence.Type
-) -> _NativeFieldValue<_NativeFieldComputation<Bool, Occurrence>>
-where Occurrence.Left.Value == Int, Occurrence.Right.Value == Int {
-    _NativeFieldValue(_nativeLess(left.value, right.value))
-}
-
-@_documentation(visibility: internal)
-@inlinable public func _nativeFieldInsert<Occurrence: _NativeFieldBinarySite, Element: Hashable & Sendable>(
-    _ members: _NativeFieldValue<Occurrence.Left>, from _: Occurrence.Left.Type,
-    _ member: _NativeFieldValue<Occurrence.Right>, from _: Occurrence.Right.Type, at _: Occurrence.Type
-) -> _NativeFieldValue<_NativeFieldComputation<Set<Element>, Occurrence>>
-where Occurrence.Left.Value == Set<Element>, Occurrence.Right.Value == Element {
-    var result = members.value
-    _nativeSetInsert(&result, member.value)
-    return _NativeFieldValue(result)
-}
-
-@_documentation(visibility: internal)
 @inlinable public func _nativeFieldPredicate<Occurrence: _NativeFieldPredicateSite>(
     _ operand: _NativeFieldValue<Occurrence.Condition>, from _: Occurrence.Condition.Type, at _: Occurrence.Type
 ) -> Bool {
@@ -162,28 +147,26 @@ where Occurrence.Left.Value == Set<Element>, Occurrence.Right.Value == Element {
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeStageFieldInsert<Position: _NativeWritePosition, Element: Hashable & Sendable>(
+@inlinable public func _nativeStageFieldMutation<Position: _NativeCollectionWritePosition>(
     _ member: _NativeFieldValue<Position.Source>, from _: Position.Source.Type,
     at _: _NativeWrite<Position.Field, Position>.Type, in _: borrowing _NativeFieldScope<Position>
-) -> _NativePendingSetInsertion<Position> where Position.Source.Value == Element, Position.Field.Value == Set<Element> {
-    _NativePendingSetInsertion(member.value)
+) -> _NativePendingCollectionMutation<Position> {
+    _NativePendingCollectionMutation(member.value)
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeAdvanceFieldWrites<Position: _NativeWritePosition>(
-    _: consuming _NativeFieldScope<Position>, after _: _NativePendingSetInsertion<Position>
+@inlinable public func _nativeAdvanceFieldWrites<Position: _NativeCollectionWritePosition>(
+    _: consuming _NativeFieldScope<Position>, after _: _NativePendingCollectionMutation<Position>
 ) -> _NativeFieldScope<Position.Next> {
     _NativeFieldScope()
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativePublishFieldInsertion<
-    Position: _NativeWritePosition, Terminal: _NativeTerminalWritePosition, Element: Hashable & Sendable
->(
-    _ insertion: _NativePendingSetInsertion<Position>, at _: _NativeWrite<Position.Field, Position>.Type,
+@inlinable public func _nativePublishFieldMutation<Position: _NativeCollectionWritePosition, Terminal: _NativeTerminalWritePosition>(
+    _ mutation: _NativePendingCollectionMutation<Position>, at _: _NativeWrite<Position.Field, Position>.Type,
     to state: inout Position.Field.Root, in _: borrowing _NativeFieldScope<Terminal>
-) where Position.Source.Value == Element, Position.Field.Value == Set<Element> {
-    Position.Field._modify(&state) { _ = _nativeSetInsert(&$0, insertion.member) }
+) {
+    Position.Field._modify(&state) { Position.Mutation._apply(mutation.member, to: &$0) }
 }
 
 @_documentation(visibility: internal)

@@ -3,9 +3,15 @@ import SwiftTLA
 
 /// The occurrences accepted by the source parser, before atomic scheduling changes their operands or writes.
 struct FieldIdentitySourceAction: Sendable {
+    enum CollectionMutation: String, Sendable {
+        case insert
+        case remove
+        case append
+    }
+
     enum Operation: Sendable {
         case guardValue(StateExpr)
-        case assignment(target: String, value: StateExpr, insertsMember: Bool)
+        case assignment(target: String, value: StateExpr, mutation: CollectionMutation?)
     }
 
     struct Row: Sendable {
@@ -35,10 +41,15 @@ struct FieldIdentitySourceAction: Sendable {
             case .set(.root(let target), let value):
                 if let call = syntax.as(FunctionCallExprSyntax.self) {
                     guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-                          member.declName.baseName.sourceIdentifierName == "insert" else { return nil }
-                    operation = .assignment(target: target, value: value, insertsMember: true)
+                          member.base != nil, member.declName.argumentNames == nil,
+                          call.arguments.count == 1, call.arguments.first?.label == nil,
+                          call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+                          let mutation = CollectionMutation(rawValue: member.declName.baseName.sourceIdentifierName) else {
+                        return nil
+                    }
+                    operation = .assignment(target: target, value: value, mutation: mutation)
                 } else {
-                    operation = .assignment(target: target, value: value, insertsMember: false)
+                    operation = .assignment(target: target, value: value, mutation: nil)
                 }
             default:
                 return nil
