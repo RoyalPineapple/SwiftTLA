@@ -696,7 +696,7 @@ extension CompiledModuleMetadata {
         globalFreeze: GlobalFreezeClauses? = nil
     ) throws -> RenderedModule {
         let layout = renderer.layout
-        let functionLevels = renderer.functionLevels()
+        let stateLevels = StateLevelDependencies(functions: renderer.functions)
         func statePredicate(_ expression: IRExpr, negated: Bool = false) throws -> TLAExpressionSource {
             let rendered = try renderer.invariantPredicate(expression)
             let predicate = negated ? rendered.parenthesized().prefixed(.not) : rendered
@@ -704,8 +704,7 @@ extension CompiledModuleMetadata {
             // truth values unchanged while making initial-state witnesses observable.
             // A resolved function's level follows SANY: an argument it ignores does not raise the call's level.
             let requirements = expression.stateRequirements(operators: renderer.operators)
-            let readsState = renderer.functions.isEmpty ? !requirements.variables.isEmpty
-                : renderer.readsState(expression, functionLevels: functionLevels)
+            let readsState = stateLevels.readsState(in: expression, loweredRequirements: requirements)
             guard !readsState, !requirements.requiresCompleteState,
                   let variable = layout.variables.first else { return predicate }
             let state = try renderer.stateSource(.stateVariable(variable.id))
