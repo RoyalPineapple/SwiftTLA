@@ -8,6 +8,30 @@ import sys
 
 
 def cases():
+    yield ("ReachedChoiceTests/exportedChoiceBypassesAnEmptyDomainWhenThePrefixFails",
+           "Semantic probe · reached-choice · starts=1 states=2 edges=1")
+    for member in ("false", "true"):
+        for prop in ("RightPulses", "AllFinish"):
+            result = "completed" if member == "true" and prop == "RightPulses" else "livenessViolation"
+            yield ("RetryFairnessTests/configuredTLC", f"Semantic probe · retry-family-{member}-{prop} · TLC={result}")
+    for strong, result in ((0, "livenessViolation"), (1, "completed")):
+        yield ("RetryFairnessTests/configuredTLC", f"Semantic probe · retry-toggle-{strong} · TLC={result}")
+    for method, original, mutant in (
+        ("configuredHourClockWrapMutation", "hour-wrap-to-one", "hour-wrap-to-two"),
+        ("configuredOmittedOverflowMutation", "retained-overflow", "dropped-overflow"),
+        ("configuredWrongContinuationMutation", "authored-continuation", "wrong-continuation"),
+    ):
+        for case, result in ((original, "completed"), (mutant, "safetyViolation")):
+            yield (f"BehavioralMutationTests/{method}", f"Semantic probe · {case} · TLC={result}")
+    for probe, result in (
+        ("ordered", "completed with five commits and an ordered failure"),
+        ("equal-binder", "equal value; both physical reads reject the stale writer"),
+        ("distinct-binder", "stale writer violates authored state"),
+        ("initial-success", "one initialized state"),
+        ("initial-overflow", "first failure and before bindings"),
+    ):
+        method = "configuredInitialization" if probe.startswith("initial-") else "configuredAssignments"
+        yield (f"AssignmentFamilyTests/{method}", f"Semantic probe · assignment-family-{probe} · TLC={result}")
     yield ("GraphMutationTests/waterJugMutationsPreserveAllOtherGraphFacts",
            "Semantic probe · jug-graph · mutations=rejected")
     for receiver in ("protocol", "enum"):
