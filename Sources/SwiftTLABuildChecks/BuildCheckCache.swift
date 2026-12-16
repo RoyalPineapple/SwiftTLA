@@ -33,6 +33,8 @@ public struct BuildCheckCache: Sendable {
         guard origin.isValid else { throw BuildCheckError.invalidOrigin }
         let population: String? = if inputs != nil, Scenario.self is any _GeneratedBuildCheckScenario.Type,
                                      request.stateComparison == .exact, request.hasStableCacheInputs {
+            // Two increments overflow from Int.max − 1 and succeed from zero. Bind reuse to the actual starts.
+            // [Counterexample](../../Documentation/CompilerSafeguards.md#the-generated-action-bytes-havent-changed-reuse-the-result)
             try? BuildCheckPopulation.digest(starts: scenario.initialMachines())
         } else {
             nil
