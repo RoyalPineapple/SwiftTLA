@@ -1221,6 +1221,9 @@ extension CompiledModuleMetadata {
             switch expression.operation {
             case .value, .stateVariable, .controlLocation:
                 return true
+            case .boundValue(let binder):
+                // Model parameters are bound before Init. Local binders depend on their enclosing expression.
+                return expression.children.isEmpty && layout.parameters.contains { $0.binder == binder }
             case .integerSet, .stringSet, .typeParameterValues:
                 return expression.children.isEmpty
             case .convert, .setLiteral, .integerRange, .equal, .ifThenElse:

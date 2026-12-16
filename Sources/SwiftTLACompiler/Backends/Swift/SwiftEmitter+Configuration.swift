@@ -29,12 +29,12 @@ extension SwiftEmitter {
 
     func nativeConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
         guard needsConfigurationProjection(field) else { return value }
-        return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(try swiftType(type)))"
+        return "(try SwiftTLA._nativeCheckedProjection(\(value)) as \(try swiftType(type)))"
     }
 
     func authoredConfigurationValue(_ value: String, field: String, type: CompiledValueType) throws -> String {
         guard needsConfigurationProjection(field) else { return value }
-        return "try SwiftTLA._NativeMachineOperations.checkedProjection((\(value)) as \(try swiftType(type)))"
+        return "try SwiftTLA._nativeCheckedProjection((\(value)) as \(try swiftType(type)))"
     }
 
     mutating func configurationDeclarations(includeStoredConfiguration: Bool = true) throws -> [DeclSyntax] {

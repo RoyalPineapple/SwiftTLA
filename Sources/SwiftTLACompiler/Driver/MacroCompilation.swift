@@ -20,6 +20,12 @@ package struct GeneratedSurface: Sendable {
     /// The author's Swift type of each configuration field, by field name.
     package var authoredConfigurationTypes: [String: AuthoredSwiftType] = [:]
     package var sourceSetIdentities: Set<String> = []
+    /// Visible model declarations that share a name with an emitted Swift collection type or constructor.
+    var shadowedSwiftCollections: Set<String> = []
+    var swiftStorageAssumptions: [SwiftStorageAssumption.Source] = []
+    var swiftOperationAssumptions: [SwiftOperationAssumption] = []
+    var fieldIdentitySourceActions: [FieldIdentitySourceAction] = []
+    var swiftAssumptionPrefix = "_swiftTLACheck"
     /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
     package var sharedTypeNames: Set<String> = []
     /// The author's Swift type of each field of each record the model declares, by the record's type.
@@ -50,6 +56,9 @@ package struct GeneratedSurface: Sendable {
 package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
+    let swiftAssumptions: ResolvedSwiftAssumptions
+    let fieldIdentityPlans: [ActionID: NativeFieldIdentityPlan]
+    package let fieldIdentityProjections: [FieldIdentityProjection]
     let api: GeneratedMachineAPI
     /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
     /// `Dictionary`, and those it computes with as `FormalSet` and `FormalDictionary`, where the author's
@@ -60,15 +69,41 @@ package final class MacroCompilation: Sendable {
     /// The integer-keyed function types the author stores only as `ZeroBasedSequence`; generated code computes with it.
     package let zeroBasedCollections: Set<CompiledValueType>
 
+    /// Actions whose enabledness is read by a compiled native consumer.
+    var nativeEnabledActionIDs: Set<ActionID> {
+        var ids = program.behavior.constraint?.enabledActions ?? []
+        for action in api.actions {
+            ids.formUnion(program.behavior.enabledActionDependencies[action.compiledAction] ?? [])
+        }
+        for invariant in program.behavior.invariants + program.behavior.reachabilityProperties {
+            ids.formUnion(invariant.predicate.enabledActions)
+        }
+        for predicate in program.behavior.temporalProperties.flatMap({ $0.expression.predicates }) {
+            ids.formUnion(predicate.enabledActions)
+        }
+        for mapping in program.refinements.flatMap({ $0.variableMappings }) {
+            ids.formUnion(mapping.enabledActions)
+        }
+        for mapping in program.generatedRefinements.flatMap({ $0.parameters + $0.state }) {
+            ids.formUnion(mapping.value.enabledActions)
+        }
+        for condition in program.behavior.fairness {
+            ids.formUnion(condition.enabledActions)
+        }
+        return ids
+    }
+
     package init(program: IRProgram, surface: GeneratedSurface) throws {
         self.program = program
         self.surface = surface
+        swiftAssumptions = try ResolvedSwiftAssumptions(program: program, surface: surface)
         if !surface.refinementLabelFields.isEmpty,
            !surface.isParameterlessRefinementTarget || !program.layout.parameters.isEmpty {
             throw CompiledValueType.diagnostic(surface.typeName, "refinementLabels requires a parameterless refinement target")
         }
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
+        (fieldIdentityPlans, fieldIdentityProjections) = try NativeFieldIdentityPlan.resolve(program: program, surface: surface, api: api)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
         try Self.rejectFormalCollisions(program: program, surface: surface)
@@ -348,7 +383,7 @@ package enum SwiftBackend {
     private static func emitMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var emitter = SwiftEmitter(model: compilation)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
-            return try emitter.assumptionMembers()
+            return try assumptionWitnessMembers(for: compilation) + emitter.assumptionMembers()
         }
         var members = try emitter.machineMembers()
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
@@ -388,9 +423,10 @@ package enum SwiftBackend {
             for alias in aliases { alias }
             for member in members { member }
         }
+        try FieldIdentityProjection.validateMachine(machine, for: compilation)
         if compilation.hasPublicActionDeclarations {
             declarations.append("typealias Expect = Machine.Expect")
         }
-        return [DeclSyntax(machine)] + declarations
+        return try assumptionWitnessMembers(for: compilation) + [DeclSyntax(machine)] + declarations
     }
 }

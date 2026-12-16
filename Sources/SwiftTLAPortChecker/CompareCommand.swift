@@ -11,7 +11,8 @@ private enum CompareCommandError: Error, CustomStringConvertible {
     var description: String {
         switch self {
         case .usage:
-            "Usage: tlc-validate compare run --case <id-or-all> --native <directory> --oracle <directory> --output <directory>"
+            "Usage: tlc-validate compare run --case <id-or-all> --native <directory> --oracle <directory> "
+                + "--output <directory> [--comparison exact|fingerprint64]"
         case .unknownScenario(let id): "unknown scenario: \(id)"
         case .outputExists(let path): "output already exists: \(path)"
         }
@@ -42,9 +43,10 @@ func runCompare(arguments: [String]) -> Never {
                 in: URL(fileURLWithPath: arguments[8]).standardizedFileURL)
             exit(0)
         }
-        guard arguments.count == 9, arguments[0] == "run", arguments[1] == "--case",
+        guard arguments.count >= 9, arguments[0] == "run", arguments[1] == "--case",
               arguments[3] == "--native", arguments[5] == "--oracle",
               arguments[7] == "--output" else { throw CompareCommandError.usage }
+        let comparison = try requestedNativeComparison(arguments.dropFirst(9))
         let caseID = arguments[2] == "all" ? nil : arguments[2]
         let selected = try modelValidationScenarios(caseID: caseID)
         let selectedAssumptions = try assumptionValidationScenarios(caseID: caseID)
@@ -66,7 +68,7 @@ func runCompare(arguments: [String]) -> Never {
                     native: native.appendingPathComponent(id),
                     oracle: oracle.appendingPathComponent(id),
                     rendered: batch.render(scenario), to: output.appendingPathComponent(id),
-                    spoolExecutable: validationExecutableURL())
+                    spoolExecutable: validationExecutableURL(), stateComparison: comparison)
                 print("compare \(id): \(result.result)")
                 if result.result != "exact" { failures += 1 }
             } catch {

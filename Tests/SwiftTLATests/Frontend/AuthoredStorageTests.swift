@@ -18,9 +18,9 @@ struct AuthoredStorageTests {
         let application = try #require(updates.split(separator: "\n").first { $0.contains("Snapshot(state: State(") })
         let fields = application.components(separatedBy: "links:")
         try #require(fields.count == 2, "\(application)")
-        #expect(!application.contains("checkedProjection("))
+        #expect(!application.contains("checkedProjection(") && !application.contains("_nativeCheckedProjection("))
         let generated = members.values.joined(separator: "\n")
-        #expect(!generated.contains("checkedProjection("))
+        #expect(!generated.contains("checkedProjection(") && !generated.contains("_nativeCheckedProjection("))
     }
 
     @Test("Machine strings are NFC: canonically equivalent spellings are one value")
@@ -28,7 +28,7 @@ struct AuthoredStorageTests {
         let members = try generatedMemberSources(of: "AuthoredStringModel", in: "AuthoredStringFixtures.swift")
         #expect(!members.isEmpty)
         let generated = members.values.joined(separator: "\n")
-        #expect(!generated.contains("checkedProjection("))
+        #expect(!generated.contains("checkedProjection(") && !generated.contains("_nativeCheckedProjection("))
         #expect(!generated.contains("_NativeString"))
         // Literals are written in NFC, whichever spelling the author typed.
         #expect(!generated.unicodeScalars.contains("\u{301}"))

@@ -7,8 +7,10 @@ final class NativeCoverageClientTests: XCTestCase {
         typealias Machine = ViewedHistoryReport.Machine
         let scenario = Machine.ValidationScenario.run("phaseOnly", checking: [.historyBelowTwo],
             deadlock: nil, view: .phaseKey)
-        let reduced = try scenario.checkReport(maximumStates: 3)
+        let reduced = try scenario.checkReport(maximumStates: 3, stateComparison: .fingerprint64)
         let coverage = reduced.coverage
+        XCTAssertEqual(coverage.stateComparison, .exact)
+        XCTAssertEqual(coverage.exactExplorationUnmetReasons(requiring: [.historyBelowTwo]), [.projectedSearch])
         XCTAssertEqual(coverage.stopReason, .exhausted)
         XCTAssertEqual(coverage.searchIdentity, .view)
         XCTAssertEqual(coverage.selectedViewName, "phaseKey")
@@ -32,7 +34,10 @@ final class NativeCoverageClientTests: XCTestCase {
             let checked: Set<Machine.Property> = expectsViolation ? [] : [.historyBelowTwo]
             let expected: Set<Machine.Property> = expectsViolation ? [.historyBelowTwo] : []
             let full = try Machine.ValidationScenario.run("fullHistory", checking: checked,
-                expectingViolations: expected, deadlock: nil).checkReport(maximumStates: 3)
+                expectingViolations: expected, deadlock: nil).checkReport(maximumStates: 3, stateComparison: .exact)
+            XCTAssertEqual(full.coverage.stateComparison, .exact)
+            XCTAssertEqual(full.coverage.exactExplorationUnmetReasons(requiring: [.historyBelowTwo]),
+                           [.searchStopped(.counterexample)])
             XCTAssertEqual(full.coverage.stopReason, .counterexample)
             XCTAssertEqual(full.coverage.searchIdentity, .fullSnapshot)
             XCTAssertNil(full.coverage.selectedViewName)
@@ -68,8 +73,14 @@ final class NativeCoverageClientTests: XCTestCase {
 
         let concrete = Machine.ValidationScenario.run("fullGoals", checking: [.historyAtOne],
             expectingViolations: [.historyAtTwo], deadlock: nil)
-        let full = try concrete.checkReport(maximumStates: 3)
+        let full = try concrete.checkReport(maximumStates: 3, stateComparison: .exact)
         let complete = full.coverage
+        XCTAssertEqual(complete.exactExplorationUnmetReasons(requiring: [.historyAtOne, .historyAtTwo]), [])
+        let hashed = try concrete.checkReport(maximumStates: 3, stateComparison: .fingerprint64)
+        XCTAssertEqual(hashed.coverage.exactExplorationUnmetReasons(requiring: [.historyAtOne, .historyAtTwo]),
+                       [.fingerprintComparison])
+        XCTAssertEqual(hashed.coverage.propertyResults[.historyAtTwo]?.observed, .satisfied)
+        XCTAssertEqual(hashed.coverage.selectionSummary, .failed)
         XCTAssertEqual(complete.stopReason, .exhausted)
         XCTAssertEqual(complete.searchIdentity, .fullSnapshot)
         XCTAssertNil(complete.context.traversal?.viewOmittedSnapshots)

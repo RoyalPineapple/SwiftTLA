@@ -78,6 +78,48 @@ struct ValidationEvidenceComparisonTests {
         #expect(!coverage.coversCompleteScenario)
     }
 
+    @Test("Exhaustive and decisive verification reject altered or missing native search scope", arguments: [false, true])
+    func checksNativeSearchScope(graphComplete: Bool) throws {
+        let root = try fixture(graphComplete: graphComplete, tlcExitStatus: graphComplete ? 0 : 12)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let native = root.appendingPathComponent("native")
+        let path = native.appendingPathComponent("report.json")
+        let original = try Data(contentsOf: path)
+        var object = try #require(JSONSerialization.jsonObject(with: original) as? [String: Any])
+        let name = try #require(object["scenario"] as? String)
+        let scenario = try #require(SelectedChecksModel.scenarios().first { $0.name == name })
+        let oracle = root.appendingPathComponent("oracle")
+        let expected = NativeValidationSearch.expected(for: scenario, stateComparison: nil)
+        let baseline = try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
+            native: native, oracle: oracle, actions: actions, to: root.appendingPathComponent("baseline"))
+        #expect(baseline.result == "exact")
+        #expect(baseline.nativeSearch == expected)
+        let otherPolicy: NativeStateComparison = expected.comparison == .exact ? .fingerprint64 : .exact
+        let changedScopes: [[String: String]?] = [
+            ["identity": "view", "comparison": expected.comparison.rawValue],
+            ["identity": expected.identity.rawValue, "comparison": otherPolicy.rawValue],
+            nil
+        ]
+        for scope in changedScopes {
+            if let scope {
+                object["search"] = scope
+            } else {
+                object.removeValue(forKey: "search")
+            }
+            try JSONSerialization.data(withJSONObject: object).write(to: path)
+            #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("native search scope")) {
+                try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
+                    native: native, oracle: oracle, actions: actions, to: root.appendingPathComponent("rejected"))
+            }
+        }
+        object["search"] = ["identity": expected.identity.rawValue, "comparison": otherPolicy.rawValue]
+        try JSONSerialization.data(withJSONObject: object).write(to: path)
+        let overridden = try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
+            native: native, oracle: oracle, actions: actions, to: root.appendingPathComponent("overridden"),
+            stateComparison: otherPolicy)
+        #expect(overridden.nativeSearch?.comparison == otherPolicy)
+    }
+
     @Test("matching complete graphs must fit the generated TLC state budget", arguments: [1, 2])
     func completeGeneratedGraphHonorsStateBudget(maximumStates: Int) throws {
         let root = try fixture(maximumStates: maximumStates)
@@ -445,10 +487,8 @@ struct ValidationEvidenceComparisonTests {
         let root = try fixture(graphComplete: false, tlcExitStatus: 12)
         defer { try? FileManager.default.removeItem(at: root) }
         let trace = root.appendingPathComponent("oracle/tlc-graph/counterexample.json")
-        let corrupted = try String(contentsOf: trace, encoding: .utf8)
-            .replacingOccurrences(of: #""value":1"#, with: #""value":2"#)
-        try Data(corrupted.utf8).write(to: trace)
-        #expect(throws: TLCTraceError.self) { _ = try compare(root) }
+        try counterexample(reaching: 2).write(to: trace)
+        #expect(throws: TLCTraceError.invalidState(1)) { _ = try compare(root) }
     }
 
     @Test("a complete graph does not excuse an impossible retained TLC counterexample")
@@ -456,9 +496,8 @@ struct ValidationEvidenceComparisonTests {
         let root = try fixture(scenarioName: "All")
         defer { try? FileManager.default.removeItem(at: root) }
         let checked = root.appendingPathComponent("oracle/tlc-check")
-        try Data(#"{"vars":["value","pc"],"counterexample":{"state":[[1,{"value":0,"pc":"advance"}],[2,{"value":2,"pc":"advance"}]],"action":[[[1,{"value":0,"pc":"advance"}],{"name":"advance"},[2,{"value":2,"pc":"advance"}]]]}}"#.utf8)
-            .write(to: checked.appendingPathComponent("counterexample.json"))
-        #expect(throws: TLCTraceError.self) { _ = try compare(root) }
+        try counterexample(reaching: 2).write(to: checked.appendingPathComponent("counterexample.json"))
+        #expect(throws: TLCTraceError.invalidState(1)) { _ = try compare(root) }
     }
 
     @Test("early reachability and deadlock witnesses replay against generated transitions")
@@ -906,8 +945,10 @@ struct ValidationEvidenceComparisonTests {
         let allVerdicts = ["InitiallyZero": "violated", "Reached": "reached",
             "Safe": "satisfied", "StaysZero": "violated"]
         let verdicts = omitSelectedVerdicts ? [:] : allVerdicts.filter { selected.contains($0.key) }
+        let search = NativeValidationSearch.expected(for: scenario, stateComparison: nil)
         var nativeReport: [String: Any] = [
             "schema": "swifttla.native-validation-report", "scenario": name, "maximumStates": maximumStates,
+            "search": ["identity": search.identity.rawValue, "comparison": search.comparison.rawValue],
             "graphComplete": graphComplete, "initialStates": 1, "states": stateCount,
             "edges": edgeCount + (reverseEdge ? 1 : 0) + (stateCount > 2 ? 1 : 0), "properties": verdicts,
             "deadlockSelected": scenario.checking.checkDeadlock
@@ -942,16 +983,14 @@ struct ValidationEvidenceComparisonTests {
             let violated = name == "All" ? "InitiallyZero" : "Reached"
             try Data("Error: Invariant \(violated) is violated.\n".utf8)
                 .write(to: checked.appendingPathComponent("logs/tlc.stdout.log"))
-            try Data(#"{"vars":["value","pc"],"counterexample":{"state":[[1,{"value":0,"pc":"advance"}],[2,{"value":1,"pc":"advance"}]],"action":[[[1,{"value":0,"pc":"advance"}],{"name":"advance"},[2,{"value":1,"pc":"advance"}]]]}}"#.utf8)
-                .write(to: checked.appendingPathComponent("counterexample.json"))
+            try counterexample(reaching: 1).write(to: checked.appendingPathComponent("counterexample.json"))
         }
         if !graphComplete {
             try FileManager.default.createDirectory(at: tlc.appendingPathComponent("logs"),
                 withIntermediateDirectories: false)
             try Data("Error: Invariant InitiallyZero is violated.\n".utf8)
                 .write(to: tlc.appendingPathComponent("logs/tlc.stdout.log"))
-            try Data(#"{"vars":["value","pc"],"counterexample":{"state":[[1,{"value":0,"pc":"advance"}],[2,{"value":1,"pc":"advance"}]],"action":[[[1,{"value":0,"pc":"advance"}],{"name":"advance"},[2,{"value":1,"pc":"advance"}]]]}}"#.utf8)
-                .write(to: tlc.appendingPathComponent("counterexample.json"))
+            try counterexample(reaching: 1).write(to: tlc.appendingPathComponent("counterexample.json"))
         }
         var writer = try BinaryGraphEvidenceWriter(to: native.appendingPathComponent("machine.bin.gz"),
             caseID: "fixture")
@@ -981,6 +1020,19 @@ struct ValidationEvidenceComparisonTests {
             reverseEdge: reverseEdge, stateCount: stateCount),
             to: tlc.appendingPathComponent("graph-events.bin.gz"))
         return root
+    }
+
+    private func counterexample(reaching target: Int) -> Data {
+        // SelectedChecksModel's endless one-turn process needs no stored control.
+        Data(#"""
+            {
+              "vars": ["value"],
+              "counterexample": {
+                "state": [[1, {"value": 0}], [2, {"value": \#(target)}]],
+                "action": [[[1, {"value": 0}], {"name": "advance"}, [2, {"value": \#(target)}]]]
+              }
+            }
+            """#.utf8)
     }
 
     private func writeGzip(_ bytes: Data, to url: URL) throws {

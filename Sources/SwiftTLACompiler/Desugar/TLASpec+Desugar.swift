@@ -47,6 +47,7 @@ extension TLASpec {
       variables.append(.init(name: TransitionEffectOperand.root, initialization: .expression(TransitionEffectOperand.empty),
         tlaName: "requestedEffects", origin: .compiler))
     }
+    let independentStart = actions.endIndex
     for sourceStep in sourceAtomicSteps {
       let step: AtomicStep
       if observesTransitionEffects {
@@ -66,6 +67,8 @@ extension TLASpec {
           })
       }
     }
+
+    let independentSteps = independentStart..<actions.endIndex
 
     if algorithmPhase == .source {
       for algorithm in sourceAlgorithms {
@@ -100,7 +103,10 @@ extension TLASpec {
       }
     }
 
-    actions = try actions.map { try $0.completingFrame(variables: variables) }
+    actions = try actions.enumerated().map { index, action in
+      try action.completingFrame(variables: variables, preservingStraightLineDisplacements:
+        sourceAlgorithms.isEmpty && !observesTransitionEffects && independentSteps.contains(index))
+    }
 
     for action in actions {
       try ActionNormalization.verifyComplete(action.body, variables: variables,

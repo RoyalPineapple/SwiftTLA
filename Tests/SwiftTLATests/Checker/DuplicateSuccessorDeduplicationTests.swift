@@ -45,8 +45,8 @@ struct DuplicateSuccessorDeduplicationTests {
         let visitor = try #require(source.components(separatedBy: "private static func _visitSuccessors").dropFirst().first {
             $0.contains("updates.applying(to: state)")
         })
-        #expect(visitor.contains("var emitted = SwiftTLA._NativeMachineOperations.CandidateSet<Snapshot>()"))
-        #expect(visitor.contains("let retained = emitted.insert(candidate)"))
+        #expect(visitor.contains("var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)"))
+        #expect(visitor.contains("let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)"))
         #expect(!visitor.contains("emitted.contains"))
         #expect(!visitor.contains("emitted.append"))
     }

@@ -11,7 +11,7 @@ extension StructModelSyntax {
         let names: Set<String>
         var displayLabel: String?
 
-        func turn(_ method: FunctionDeclSyntax) throws -> ActionMethod {
+        func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
             let parameters = try StructModelSyntax.parameters(of: method)
             guard method.signature.effectSpecifiers?.throwsClause == nil, method.genericParameterClause == nil,
                   method.signature.effectSpecifiers?.asyncSpecifier == nil || method.signature.returnClause == nil,
@@ -25,7 +25,8 @@ extension StructModelSyntax {
             }
             return ActionMethod(function: method, formalName: try ParserSession.structHelperName(method),
                 swiftName: method.name.sourceIdentifierName, parameters: parameter.map { [$0] } ?? [],
-                fairness: nil, fairnessProjection: nil, isProcessTurn: true)
+                fairness: nil, fairnessProjection: nil, isProcessTurn: true,
+                turnResult: try ProcessTurnResult.read(method.signature.returnClause?.type, primitives: primitives))
         }
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
@@ -111,33 +112,50 @@ extension StructModelSyntax {
     }
 }
 
+struct ProcessTurnResult {
+    let payload: TypeSyntax?
+    let kind: ProcessFlow.ResultKind
+
+    static var unit: Self { .init(payload: nil, kind: .unit) }
+
+    static func read(_ written: TypeSyntax?, primitives: ModelPrimitiveBindings) throws(SourceParseDiagnostic) -> Self {
+        guard let written else { return .unit }
+        let type = try primitives.underlyingType(of: written)
+        if let progress = ModelPrimitive.progress.type(in: type) {
+            try primitives.validate(progress.reference, at: written)
+            guard let arguments = progress.arguments, arguments.count == 1,
+                  let payload = arguments.first?.argument.as(TypeSyntax.self) else {
+                throw SourceParseDiagnostic(message: "Progress takes one payload type, as in `SwiftTLA.Progress<Void>`.", source: written)
+            }
+            let resolvedPayload = try primitives.underlyingType(of: payload)
+            let kind: ProcessFlow.ResultKind = if isUnit(resolvedPayload) {
+                .progressUnit
+            } else if isBoolean(resolvedPayload) {
+                .progressBoolean
+            } else {
+                .progressValue
+            }
+            return .init(payload: payload, kind: kind)
+        }
+        if let member = type.as(MemberTypeSyntax.self), member.name.sourceIdentifierName == "Progress",
+           member.genericArgumentClause != nil {
+            throw SourceParseDiagnostic(message: "Use `SwiftTLA.Progress` for pending or completed process turns.", source: written)
+        }
+        if isUnit(type) { return .init(payload: type, kind: .unit) }
+        if type.is(OptionalTypeSyntax.self) { return .init(payload: type, kind: .optional) }
+        return .init(payload: type, kind: isBoolean(type) ? .boolean : .value)
+    }
+
+    private static func isUnit(_ type: TypeSyntax) -> Bool {
+        ["Void", "Swift.Void", "()"].contains(type.trimmedDescription)
+    }
+
+    private static func isBoolean(_ type: TypeSyntax) -> Bool {
+        ["Bool", "Swift.Bool"].contains(type.trimmedDescription)
+    }
+}
+
 extension StructModelSyntax.ActionMethod {
-    var progressType: TypeSyntax? {
-        guard let type = function.signature.returnClause?.type else { return nil }
-        let arguments: GenericArgumentListSyntax?
-        if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == "Progress" {
-            arguments = identifier.genericArgumentClause?.arguments
-        } else if let member = type.as(MemberTypeSyntax.self), member.name.text == "Progress",
-                  member.baseType.trimmedDescription == "SwiftTLA" {
-            arguments = member.genericArgumentClause?.arguments
-        } else {
-            return nil
-        }
-        guard let arguments, arguments.count == 1 else { return nil }
-        return arguments.first?.argument.as(TypeSyntax.self)
-    }
-
-    var payloadType: TypeSyntax? { progressType ?? function.signature.returnClause?.type }
-
-    var resultKind: ProcessFlow.ResultKind {
-        guard let type = payloadType else { return .unit }
-        let unit = ["Void", "()"].contains(type.trimmedDescription)
-        if progressType != nil {
-            if unit { return .progressUnit }
-            return type.trimmedDescription == "Bool" ? .progressBoolean : .progressValue
-        }
-        if unit { return .unit }
-        if type.is(OptionalTypeSyntax.self) { return .optional }
-        return type.trimmedDescription == "Bool" ? .boolean : .value
-    }
+    var payloadType: TypeSyntax? { turnResult.payload }
+    var resultKind: ProcessFlow.ResultKind { turnResult.kind }
 }

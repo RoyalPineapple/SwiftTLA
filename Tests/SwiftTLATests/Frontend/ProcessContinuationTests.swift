@@ -241,18 +241,24 @@ struct ProcessContinuationTests {
     @Test("The actual optional turn selects true, false and absent without an extra snapshot field")
     func executesImmediateOptionalBoolean() throws {
         var machine = try ImmediateOptionalProcess.Machine.makeMachine()
+        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
         let expected = [
-            (ImmediateOptionalProcess.Action.choose, ImmediateOptionalProcess.Action.takeLeft, 1, 0),
-            (.takeLeft, .choose, 1, 1), (.choose, .takeRight, 2, 1), (.takeRight, .choose, 2, 3),
-            (.choose, .finish, 3, 3), (.finish, .Terminating, 3, 3)
+            (ImmediateOptionalProcess.Action.choose, ImmediateOptionalProcess.Action.takeLeft, "takeLeft", 1, 0),
+            (.takeLeft, .choose, "choose", 1, 1), (.choose, .takeRight, "takeRight", 2, 1),
+            (.takeRight, .choose, "choose", 2, 3), (.choose, .finish, "finish", 3, 3),
+            (.finish, .Terminating, "Done", 3, 3)
         ]
-        for (action, next, choices, total) in expected {
+        for (action, next, position, choices, total) in expected {
             #expect(try machine.enabledActions() == [action])
+            let successors = try machine.successors(for: action)
+            try #require(successors.count == 1)
             try machine.send(action)
+            #expect(machine.snapshot == successors[0].snapshot)
             #expect(try machine.enabledActions() == [next])
             #expect(machine.state.choices == choices)
             #expect(machine.state.total == total)
             let formal = try machine.formalProjection(of: machine.snapshot)
+            #expect(formal.value(for: pc) == .string(position))
             #expect(formal.entries.map(\.token.description) == ["choices", "pc", "total"])
         }
         let finished = machine.snapshot
@@ -283,6 +289,27 @@ struct ProcessContinuationTests {
                 throw diagnostic
             }
         }
+    }
+
+    @Test("An optional turn made of one if statement can return from each arm")
+    func optionalTurnWithExplicitReturns() throws {
+        let source = """
+        @TLAModel struct MergeDecision {
+            var remaining = 1
+            @Process("Merge") mutating func run() async {
+                while let left = await choose() {
+                    if left { await takeLeft() } else { await takeRight() }
+                }
+            }
+            func choose() -> Bool? {
+                if remaining == 0 { return nil } else { return remaining == 1 }
+            }
+            mutating func takeLeft() { remaining = 0 }
+            mutating func takeRight() { remaining = 1 }
+        }
+        """
+        let module = try CompiledModel(source: source, declarationNamed: "MergeDecision").render()
+        #expect(module.actions.contains { $0.sourceName == "choose" })
     }
 
     @Test("A merely optional lookup cannot be mistaken for a present Boolean result")

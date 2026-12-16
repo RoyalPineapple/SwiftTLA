@@ -210,6 +210,59 @@ struct PairedMachineCheckingTests {
         #expect(session.machine.interleaving.snapshot == path.snapshot)
     }
 
+    @MainActor
+    @Test("Refusing a later queued reading rolls back both participants and suppresses earlier unwired effects")
+    func connectedRefusalDiscardsEarlierDeliveries() throws {
+        typealias Pair = QueuePriorityPair
+        let senderQueue = try #require(TLAStateProjection.Token(validating: "senderOutbox"))
+        let receiverQueue = try #require(TLAStateProjection.Token(validating: "receiverOutbox"))
+        func queueCounts(_ interleaving: Pair.Interleaving) throws -> [Int] {
+            let projected = try interleaving.formalProjection(of: interleaving.snapshot)
+            return try [senderQueue, receiverQueue].map { queue in
+                let value = try #require(projected.value(for: queue))
+                guard case .tuple(let messages) = value else {
+                    Issue.record("Expected messages in \(queue), found \(value)")
+                    return -1
+                }
+                return messages.count
+            }
+        }
+
+        var senderEffects: [PrioritySenderEffect] = []
+        var receiverEffects: [PriorityReceiverEffect] = []
+        let session = try Pair.Machine.makeMachine().connect { _ in
+            (sender: { senderEffects.append($0) }, receiver: { receiverEffects.append($0) })
+        }
+        try session.send(.receiver(.refuseSecond))
+        let before = session.machine.interleaving
+        let participants = session.machine.state
+        #expect(!participants.receiver.acceptsSecond)
+        #expect(try queueCounts(before) == [0, 0])
+
+        // The checker exposes tentative deliveries; the app commits only after every queue settles.
+        var path = before
+        try path.send(.sender_begin)
+        #expect(try queueCounts(path) == [2, 0])
+        try path.send(.deliver_sender_reading)
+        #expect(path.state.senderStarted)
+        #expect(path.state.receiverLatest == 1)
+        #expect(try queueCounts(path) == [1, 1])
+        #expect(try path.describeEffects(arrivingAt: path.snapshot).count == 1)
+        #expect(try !path.isEnabled(.deliver_sender_reading))
+        try path.send(.deliver_receiver_acknowledge)
+        #expect(try queueCounts(path) == [1, 0])
+        #expect(try path.describeEffects(arrivingAt: path.snapshot).count == 1)
+        #expect(try !path.isEnabled(.deliver_sender_reading))
+
+        #expect(try session.machine.isEnabled(.sender(.begin)))
+        #expect(throws: PairedMachineError.undeliveredMessage) { try session.send(.sender(.begin)) }
+        #expect(session.machine.state == participants)
+        #expect(session.machine.interleaving.snapshot == before.snapshot)
+        #expect(try queueCounts(session.machine.interleaving) == [0, 0])
+        #expect(senderEffects.isEmpty)
+        #expect(receiverEffects.isEmpty)
+    }
+
     @Test("two full queues whose deliveries each need room in the other queue are a deadlock the check reports")
     func fullQueuesDeadlock() throws {
         let report = try EndlessRally.Machine.makeMachine().checkReport(properties: [], checkDeadlock: true, maximumStates: 1_000)

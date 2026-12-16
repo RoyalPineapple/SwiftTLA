@@ -63,6 +63,18 @@ extension SwiftEmitter {
             return left == right
             """
         }
+        let snapshotState: String
+        if model.fieldIdentityPlans.values.contains(where: { !$0.deferredCollectionWrites.isEmpty }) {
+            // Deferred collection mutations require the actual buffer, with no second State retaining it on send.
+            precondition(hiddenVariables.isEmpty)
+            snapshotState = """
+            fileprivate var _state: State
+            public var state: State { _state }
+            fileprivate init(state: State) { _state = state }
+            """
+        } else {
+            snapshotState = "public let state: State"
+        }
         var machineDeclarations = try nativeDeclarations("""
         public struct CheckingRegisters: Sendable {
             \(registerFields)
@@ -85,7 +97,7 @@ extension SwiftEmitter {
         }
         \(arrivalEvaluation)
         public struct Snapshot: Hashable, Sendable {
-            public let state: State
+            \(snapshotState)
             \(fields)
         }
         private var _execution: Snapshot
@@ -719,13 +731,13 @@ extension SwiftEmitter {
             let type = program.variableTypes[slot.id]!
             if program.enums.hasAliasedCases(type) {
                 return """
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result.\(name), other.\(name), equivalent: { lhs, rhs in
+                guard SwiftTLA._nativeMergeUpdate(&result.\(name), other.\(name), equivalent: { lhs, rhs in
                     let _mergeEqual_\(name) = \(try structuralEquivalence(type))
                     return _mergeEqual_\(name)(lhs, rhs)
                 }) else { return nil }
                 """
             }
-            return "guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result.\(name), other.\(name)) else { return nil }"
+            return "guard SwiftTLA._nativeMergeUpdate(&result.\(name), other.\(name)) else { return nil }"
         }.joined(separator: "\n")
         let armMembers = branchLocations.isEmpty ? "" : """
             var arm: \(nativeIntType)?
@@ -847,7 +859,7 @@ extension SwiftEmitter {
                 }
                 if let operands = randomSubsetOperands {
                     code += "let \(name)_sampleLimit = \(try self.expression(operands.count, state: ""))\n"
-                    code += "try SwiftTLA._NativeMachineOperations.validateRandomSubsetCount(\(name)_sampleLimit)\n"
+                    code += "try SwiftTLA._nativeValidateRandomSubsetCount(\(name)_sampleLimit)\n"
                 }
                 let candidateSource: String
                 if let operands = randomSubsetOperands {
@@ -859,13 +871,13 @@ extension SwiftEmitter {
                         let from = try self.expression(operands.domain.children[0], state: "")
                         let to = try self.expression(operands.domain.children[1], state: "")
                         let forming = ", forming: \(try swiftType(expression.computation.resultType)).self"
-                        sample = "try SwiftTLA._NativeMachineOperations.randomFunctionSubset(upTo: \(name)_sampleLimit, from: \(from), to: \(to)\(forming))"
-                        exhaustive = "try SwiftTLA._NativeMachineOperations.randomFunctionInitialSupport(upTo: \(name)_sampleLimit, from: \(from), to: \(to)\(forming))"
+                        sample = "try SwiftTLA._nativeRandomFunctionSubset(upTo: \(name)_sampleLimit, from: \(from), to: \(to)\(forming))"
+                        exhaustive = "try SwiftTLA._nativeRandomFunctionInitialSupport(upTo: \(name)_sampleLimit, from: \(from), to: \(to)\(forming))"
                     } else {
-                        sample = "try SwiftTLA._NativeMachineOperations.randomSubset(upTo: \(name)_sampleLimit, from: \(domain))"
-                        exhaustive = "try SwiftTLA._NativeMachineOperations.randomSubsetInitialSupport(upTo: \(name)_sampleLimit, from: \(domain))"
+                        sample = "try SwiftTLA._nativeRandomSubset(\(name)_sampleLimit, from: \(domain))"
+                        exhaustive = "try SwiftTLA._nativeRandomSubsetInitialSupport(upTo: \(name)_sampleLimit, from: \(domain))"
                     }
-                    candidateSource = "(_sampleRandomSubset ? (\(sample)) : (\(exhaustive))).sorted(by: \(try ordering(type)))"
+                    candidateSource = "SwiftTLA._nativeSorted(_sampleRandomSubset ? (\(sample)) : (\(exhaustive)), by: \(try ordering(type)))"
                 } else if let members = try nominalSetElements(expression, state: "") {
                     candidateSource = "\(members).sorted(by: \(try crossOrdering(type, type)))"
                 } else {
@@ -884,7 +896,7 @@ extension SwiftEmitter {
                         : "\(name)_sampleLimit > 0 && \(name)_isMember"
                     let membershipSource = try self.expression(membership, state: "")
                     code += """
-                    let \(name)Candidates: [\(try swiftType(type))] = try SwiftTLA._NativeMachineOperations.initialCandidates(
+                    let \(name)Candidates: [\(try swiftType(type))] = try SwiftTLA._nativeInitialCandidates(
                         selecting: \(selecting),
                         enumerate: { \(candidateSource) },
                         contains: { \(name) in
@@ -1144,7 +1156,7 @@ extension SwiftEmitter {
                 """
                 do {
                     \(visit)
-                } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+                } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                     if _firstFailure == nil { _firstFailure = failure }
                 }
                 for _update in _branchUpdates { try emit(_update) }
@@ -1174,12 +1186,12 @@ extension SwiftEmitter {
                 }
             case .existsAction(let binding, let domainExpression, let child):
                 let domain = try operand(domainExpression).reference
-                let visit = childCall(child, binding: binding, emit: "{ _branchUpdates.append($0) }")
+                let visit = childCall(child, binding: binding, emit: "{ SwiftTLA._appendNativeOutcome(&_branchUpdates, $0) }")
                 body = """
                 var _firstFailure: NativeMachineEvaluationError?
                 var _branchUpdates: [_Updates] = []
                 for \(binder(binding)) in \(domain) {
-                    _branchUpdates.removeAll(keepingCapacity: true)
+                    SwiftTLA._nativeClearBuffer(&_branchUpdates)
                     \(alternative(visit))
                 }
                 if let _firstFailure { throw _firstFailure }
@@ -1203,13 +1215,13 @@ extension SwiftEmitter {
                     body = childCall(lhs, emit: "{ candidate in \(right) }")
                 }
             case .or(let lhs, let rhs):
-                let second = childCall(rhs, emit: "{ _branchUpdates.append($0) }")
-                let first = childCall(lhs, emit: "{ _branchUpdates.append($0) }")
+                let second = childCall(rhs, emit: "{ SwiftTLA._appendNativeOutcome(&_branchUpdates, $0) }")
+                let first = childCall(lhs, emit: "{ SwiftTLA._appendNativeOutcome(&_branchUpdates, $0) }")
                 body = """
                 var _firstFailure: NativeMachineEvaluationError?
                 var _branchUpdates: [_Updates] = []
                 \(alternative(first))
-                _branchUpdates.removeAll(keepingCapacity: true)
+                SwiftTLA._nativeClearBuffer(&_branchUpdates)
                 \(alternative(second))
                 if let _firstFailure { throw _firstFailure }
                 """
@@ -1245,8 +1257,8 @@ extension SwiftEmitter {
                 checkedBody = """
                 do {
                     \(body)
-                } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
-                    \(recording)failures.append(failure)
+                } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
+                    \(recording)SwiftTLA._appendNativeOutcome(&failures, failure)
                 }
                 """
             }
@@ -1297,10 +1309,13 @@ extension SwiftEmitter {
         let previous = checkingContextName
         checkingContextName = "context"
         defer { checkingContextName = previous }
-        let signature = try updateSignature(action, configurationParameters: configurationParameters)
-        let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
         let name = model.api.actions.first { $0.compiledAction == action.id }?.swiftIdentifier
             ?? program.layout.actions[action.id.ordinal].declaration.name
+        if let plan = model.fieldIdentityPlans[action.id] {
+            return try fieldIdentityStep(action, plan: plan, name: name.filter { $0 != "`" })
+        }
+        let signature = try updateSignature(action, configurationParameters: configurationParameters)
+        let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
         if let steps = inlineSteps(of: action) {
             let body = try stepBody(action, steps: steps, name: name.filter { $0 != "`" })
             return ([body.declaration], body)
@@ -1372,15 +1387,27 @@ extension SwiftEmitter {
                 loops += "for \(name) in \(domain) {\n"
                 if unary {
                     let type = program.bindingTypes[binding.binder]!
-                    let mismatch = typeDeclarations.identityElements.firstIndex(of: type).map {
+                    // A checked scalar argument keeps its own equality even if another collection registers this type.
+                    let identity = fieldIdentityArgument(action.id) == nil ? typeDeclarations.identityElements.firstIndex(of: type) : nil
+                    let mismatch = identity.map {
                         "!_SetIdentity\($0).equal(selected, \(name))"
-                    } ?? "selected != \(name)"
+                    } ?? "!SwiftTLA._nativeEqual(selected, \(name))"
                     loops += "if let selected, \(mismatch) { continue }\n"
                 }
                 closing += "}\n"
                 arguments.append("\(name): \(name)")
             }
             let step = try bodies[action.id].map { body in
+                if body.usesTypedState {
+                    let argument = fieldIdentityArgument(action.id)
+                    let captured = argument.map { ", \($0.capturedArgument)" } ?? ""
+                    let capture = argument.map { $0.capture + "\n    " } ?? ""
+                    let checking = body.usesContext ? ", checking: &context" : ""
+                    return """
+                    \(capture)var _typedState = state.state
+                    if try Self.\(stepBodyName(action.id))(&_typedState\(captured)\(checking)) { return true }
+                    """
+                }
                 // The step body runs on copies of the variables it writes.
                 let copies = try body.variables.filter(\.writes).map { "var \(variable($0.id)) = \(try stateValue($0.id))" }
                 let arm = body.tracksArm ? ["var _arm: \(nativeIntType)? = nil"] : []
@@ -1427,21 +1454,42 @@ extension SwiftEmitter {
     }
 
     func successorFunction(_ action: CompiledAction, api: GeneratedMachineAPI.Action, configurationParameters: String, configurationArguments: String, body stepBody: StepBody?) throws -> DeclSyntax {
-        let parameters = try action.bindings.map { binding in
-            "\(binder(binding.binder)): \(try swiftType(program.bindingTypes[binding.binder]!))"
-        }.joined(separator: ", ")
+        let fieldArgument = fieldIdentityArgument(action.id)
+        let parameters: String
+        if let fieldArgument {
+            parameters = fieldArgument.parameter
+        } else {
+            parameters = try action.bindings.map { binding in
+                "\(binder(binding.binder)): \(try swiftType(program.bindingTypes[binding.binder]!))"
+            }.joined(separator: ", ")
+        }
         let arguments = action.bindings.map { "\(binder($0.binder)): \(binder($0.binder))" }.joined(separator: ", ")
         let single = action.body.emitsAtMostOneCandidate
         let origin = branchLocations.isEmpty ? "nil" : "updates.arm"
-        let recordSingle = "yields?.append(.init(arm: \(origin), retained: true))"
+        let recordSingle = "SwiftTLA._nativeAppendBranchYield(&yields, arm: \(origin), retained: true)"
         let emit = single ? recordSingle + "\ntry visit(updates.applying(to: state))" : """
         let candidate = \(convertsAuthoredStorage ? "try " : "")updates.applying(to: state)
-        let retained = emitted.insert(candidate)
-        yields?.append(.init(arm: \(origin), retained: retained))
+        let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+        SwiftTLA._nativeAppendBranchYield(&yields, arm: \(origin), retained: retained)
         if retained { try visit(candidate) }
         """
         // The step body runs on copies of the variables it writes; the successor is built from them.
         let body = try stepBody.map { stepBody in
+            if stepBody.usesTypedState {
+                let forwarded = fieldArgument.map { ", \($0.forwardedArgument)" } ?? ""
+                let checking = stepBody.usesContext ? ", checking: &context" : ""
+                return """
+                var _typedState = state.state
+                do {
+                    guard try Self.\(stepBodyName(action.id))(&_typedState\(forwarded)\(checking)) else { return [] }
+                } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
+                    return [failure]
+                }
+                defer { SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil) }
+                try visit(Snapshot(state: _typedState))
+                return []
+                """
+            }
             let copies = try stepBody.variables.filter(\.writes).map { "var \(variable($0.id)) = \(try stateValue($0.id))" }
             let call = try stepBodyCall(stepBody, action: action, value: { id, writes in
                 try writes ? variable(id) : stateValue(id)
@@ -1452,21 +1500,19 @@ extension SwiftEmitter {
             \(locals.joined(separator: "\n"))
             do {
                 guard \(call) else { return [] }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                 return [failure]
             }
             defer {
-                if context?._recordsBranchYields == true {
-                    context?._appendBranchYields([.init(arm: \(stepBody.tracksArm ? "_arm" : "nil"), retained: true)])
-                }
+                SwiftTLA._nativePublishSingleBranchYield(&context, arm: \(stepBody.tracksArm ? "_arm" : "nil"))
             }
             try visit(\(successor))
             return []
             """
         } ?? """
-        \(single ? "" : "var emitted = SwiftTLA._NativeMachineOperations.CandidateSet<Snapshot>()")
-        var yields: [SwiftTLA.NativeBranchYield]? = context?._recordsBranchYields == true ? [] : nil
-        defer { if let yields { context?._appendBranchYields(yields) } }
+        \(single ? "" : "var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)")
+        var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+        defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
         return try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments)\(configurationArguments), checking: &context) { updates in
             \(emit)
         }
@@ -1554,9 +1600,11 @@ extension SwiftEmitter {
                         } else if binding.literalMembers == nil, case .integerRange = binding.domain.operation {
                             let lower = try expression(binding.domain.children[0], state: "_execution.")
                             let upper = try expression(binding.domain.children[1], state: "_execution.")
-                            membership = "(try SwiftTLA._NativeMachineOperations.integerRangeBounds(\(lower), \(upper))?.contains(\(name)) == true)"
+                            membership = "(try SwiftTLA._nativeRangeContains(SwiftTLA._nativeIntegerRangeBounds(\(lower), \(upper)), \(name)))"
                         } else {
-                            membership = "\(domain).contains(\(name))"
+                            membership = binding.literalMembers == nil
+                                ? "SwiftTLA._nativeSetContains(\(domain), \(name))"
+                                : "SwiftTLA._nativeContains(\(domain), \(name))"
                         }
                     }
                     visitorValidations.append("guard \(membership!) else { return [] }")
@@ -1565,7 +1613,7 @@ extension SwiftEmitter {
                     // A replay seed permutes candidate positions. A computed Set has
                     // process-local iteration order, while literal rows already have an order.
                     let candidates = binding.literalMembers == nil
-                        ? "(\(domain)).sorted(by: \(try ordering(type)))" : domain
+                        ? "SwiftTLA._nativeSorted(\(domain), by: \(try ordering(type)))" : domain
                     loops += "for \(name) in \(candidates) {\n"
                     closing += "}\n"
                 } else {
@@ -1580,12 +1628,33 @@ extension SwiftEmitter {
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
             let formalName = program.layout.actions[action.id.ordinal].renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
+            let fieldArgument = fieldIdentityArgument(action.id)
+            let visitorSetup = visitorValidations + (fieldArgument.map { [$0.capture] } ?? [])
+            let arguments = fieldArgument.map { [$0.capturedArgument] } ?? invocation
+            let visitorArguments = arguments.isEmpty ? "" : ", " + arguments.joined(separator: ", ")
+            let visitorStart = "_execution\(visitorArguments)\(configurationArguments)"
             visitorCases.append("""
             case \(label):
-                \(visitorValidations.joined(separator: "\n"))
-                return try Self._visitSuccessors\(action.id.ordinal)(from: _execution\(invocation.isEmpty ? "" : ", " + invocation.joined(separator: ", "))\(configurationArguments), checking: &context, visit)
+                \(visitorSetup.joined(separator: "\n"))
+                return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart), checking: &context, visit)
             """)
-            if let body = bodies[action.id] {
+            if let body = bodies[action.id], body.usesTypedState {
+                let captured = fieldArgument.map { ", \($0.capturedArgument)" } ?? ""
+                let checking = body.usesContext ? ", checking: &_typedContext" : ""
+                let usesOriginalBuffer = model.fieldIdentityPlans[action.id]?.deferredCollectionWrites.isEmpty == false
+                let state = usesOriginalBuffer ? "_execution._state" : "_typedState"
+                let setup = (commitValidations + (fieldArgument.map { [$0.capture] } ?? [])).map { $0 + "\n    " }.joined()
+                commitCases.append("""
+                case \(label):
+                    \(setup)\(usesOriginalBuffer ? "" : "var _typedState = _execution.state")
+                    \(body.usesContext ? "var _typedContext: CheckingContext<CheckingRegisters>? = nil" : "")
+                    guard try Self.\(stepBodyName(action.id))(&\(state)\(captured)\(checking)) else {
+                        throw GeneratedMachineError.noMatchingSuccessor
+                    }
+                    \(usesOriginalBuffer ? "" : "_execution = Snapshot(state: _typedState)")
+                    return true
+                """)
+            } else if let body = bodies[action.id] {
                 // A value outside the action's domain has no successor, as on the visitor.
                 // The machine's variables the step writes move into locals, and back after the step. A buffer
                 // the step changes in place leaves `_execution` meanwhile, so the local is its only holder.
@@ -1674,10 +1743,10 @@ extension SwiftEmitter {
             }
         }
         public func isEnabled(_ action: Action) throws -> \(nativeBoolType) {
-            try _sendOutcome(for: action).isEnabled
+            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
         public func successors(for action: Action) throws -> [Self] {
-            try _successors(for: action).map { execution in
+            try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution\(configurationArguments))
             }
         }
@@ -1686,7 +1755,7 @@ extension SwiftEmitter {
             var match: Self?
             do {
                 let failures = try _visitSuccessors(for: action, checking: &context) { execution in
-                    if execution == target {
+                    if SwiftTLA._nativeEqual(execution, target) {
                         match = Self(execution: execution\(configurationArguments))
                         throw _StopSuccessorTraversal()
                     }
@@ -1702,14 +1771,14 @@ extension SwiftEmitter {
         }
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
-            try _visitActionCandidates { result.append($0) }
+            try _visitActionCandidates { SwiftTLA._appendNativeOutcome(&result, $0) }
             return result
         }
         public func successors() throws -> [(action: Action, machine: Self)] {
             var context: CheckingContext<CheckingRegisters>?
             var result: [(action: Action, machine: Self)] = []
             _ = try _visitSuccessors(checking: &context) { action, machine in
-                result.append((action, machine))
+                SwiftTLA._appendNativeOutcome(&result, (action, machine))
                 return true
             }
             return result
@@ -1741,13 +1810,13 @@ extension SwiftEmitter {
                                 throw error
                             }
                         }
-                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && reason.isModelEvaluationFailure {
-                        failures.append(reason)
+                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
+                        SwiftTLA._appendNativeOutcome(&failures, reason)
                     } catch {
                         throw error
                     }
                     \(checksArrivalEvaluation ? """
-                    if !failures.isEmpty, let arrival = context?._arrivalEvaluationFailure(action: action, failures: failures) {
+                    if !SwiftTLA._nativeIsEmpty(failures), let arrival = context?._arrivalEvaluationFailure(action: action, failures: failures) {
                         throw arrival
                     }
                     """ : "")
@@ -1763,16 +1832,16 @@ extension SwiftEmitter {
             return found
         }
         public func enabledActions() throws -> [Action] {
-            try actionCandidates().filter { try isEnabled($0) }
+            try SwiftTLA._nativeFilter(actionCandidates()) { try isEnabled($0) }
         }
         private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
             var context: CheckingContext<CheckingRegisters>?
-            return try SwiftTLA._NativeSendOutcome<Snapshot>.collect { visit in
+            return try SwiftTLA._nativeCollectSendOutcome { visit in
                 try _visitSuccessors(for: action, checking: &context, visit)
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try _sendOutcome(for: action).selected(missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
             _execution = next
         }
         \(commitRouter)
@@ -1781,6 +1850,8 @@ extension SwiftEmitter {
     }
 
     mutating func propertyDeclarations(configurationParameters: String) throws -> [DeclSyntax] {
+        let set = swiftCollectionName("Set")
+        let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
@@ -1841,13 +1912,13 @@ extension SwiftEmitter {
             }
             declarations.append(DeclSyntax(declaration))
             checks.append(
-                "if checking.contains(.\(propertyCases[invariant.id]!)), "
+                "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[invariant.id]!)), "
                 + "try !Self._invariant\(invariant.id.ordinal)(in: _execution, atLevel: level\(arguments)) "
-                + "{ result.append(.\(propertyCases[invariant.id]!)) }")
+                + "{ SwiftTLA._appendNativeOutcome(&result, .\(propertyCases[invariant.id]!)) }")
         }
         declarations += try fragments.declarations("""
         public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
-        public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: \(nativeIntType)) throws -> [Property] {
+        public func violatedInvariants(\(checking), atLevel level: \(nativeIntType)) throws -> [Property] {
             \(checks.isEmpty ? "return []" : "var result: [Property] = []\n" + checks.joined(separator: "\n") + "\nreturn result")
         }
         """)
@@ -1859,14 +1930,14 @@ extension SwiftEmitter {
             }
             """)
             reachabilityChecks.append(
-                "if checking.contains(.\(propertyCases[property.id]!)), "
+                "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[property.id]!)), "
                 + "try Self._reachable\(property.id.ordinal)(in: _execution\(arguments)) "
-                + "{ result.append(.\(propertyCases[property.id]!)) }")
+                + "{ SwiftTLA._appendNativeOutcome(&result, .\(propertyCases[property.id]!)) }")
         }
         declarations += try fragments.declarations("""
         public static var reachabilityProperties: [Property] { \
         [\(program.behavior.reachabilityProperties.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
-        public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+        public func matchedReachabilityProperties(\(checking)) throws -> [Property] {
             \(reachabilityChecks.isEmpty ? "return []" : "var result: [Property] = []\n" + reachabilityChecks.joined(separator: "\n") + "\nreturn result")
         }
         """)
@@ -1906,17 +1977,19 @@ extension SwiftEmitter {
                 return fragments.insert(source)
             }
             if property.bindings.isEmpty {
-                temporalProperties.append("if checking.contains(.\(propertyCases[property.id]!)) { result[.\(propertyCases[property.id]!)] = \(condition(predicates)) }")
+                let propertyCase = propertyCases[property.id]!
+                temporalProperties.append("if SwiftTLA._nativeSetContains(checking, .\(propertyCase)) { "
+                    + "result[.\(propertyCase)] = \(condition(predicates)) }")
             } else {
                 let name = "_temporalMembers\(property.id.ordinal)"
                 let loops = try property.bindings.map { binding in
                     "for \(binder(binding.binder)) in \(try actionDomain(binding, state: "")) {"
                 }.joined(separator: "\n")
                 temporalProperties.append("""
-                if checking.contains(.\(propertyCases[property.id]!)) {
+                if SwiftTLA._nativeSetContains(checking, .\(propertyCases[property.id]!)) {
                 var \(name): [TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>] = []
                 \(loops)
-                \(name).append(\(condition(predicates)))
+                SwiftTLA._appendNativeOutcome(&\(name), \(condition(predicates)))
                 \(String(repeating: "}\n", count: property.bindings.count))
                 result[.\(propertyCases[property.id]!)] = .all(\(name))
                 }
@@ -1924,12 +1997,14 @@ extension SwiftEmitter {
             }
         }
         let unsupportedRefinements = program.refinements.filter { !supportsNativeRefinement($0) }.map {
-            "if checking.contains(.\(propertyCases[$0.id]!)) { throw ExplorationError.unsupportedRefinement(\(String(reflecting: $0.name))) }"
+            "if SwiftTLA._nativeSetContains(checking, .\(propertyCases[$0.id]!)) { "
+                + "throw ExplorationError.unsupportedRefinement(\(String(reflecting: $0.name))) }"
         }.joined(separator: "\n")
+        let conditionType = "TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>"
         let propertyBody = unsupportedRefinements + "\n" + (temporalProperties.isEmpty ? "return [:]" :
-            "var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result")
+            "var result: [Property: \(conditionType)] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result")
         declarations += try fragments.declarations("""
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>] {
+        public func temporalProperties(\(checking)) throws -> [Property: \(conditionType)] {
             \(propertyBody)
         }
         """)
@@ -2448,7 +2523,7 @@ extension SwiftEmitter {
             canThrow ? """
             do {
                 \(evaluation)
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                 return [failure]
             }
             """ : evaluation
@@ -2461,7 +2536,7 @@ extension SwiftEmitter {
             code = """
             \(projections)let choices: [\(choice.element)]
             \(catching(prepare, choice.canThrow))
-            return try SwiftTLA._NativeMachineOperations.visitCandidates(choices, emit: _emit) { \(choice.binder) in
+            return try SwiftTLA._nativeVisitCandidates(choices, emit: _emit) { \(choice.binder) in
                 \(initialise)
                 \(evaluation)
                 return updates

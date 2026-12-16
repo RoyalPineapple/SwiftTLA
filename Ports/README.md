@@ -20,7 +20,7 @@ This directory is a Swift package. It depends on SwiftTLA’s library, macros, a
 
 ## Writing a port
 
-Start with the [Swift DSL guide](../Documentation/DSLDesign.md) and the [port conventions](Sources/UpstreamPorts/AGENTS.md). In a `@TLAModel` struct, use stored variables for state and uninitialized stored constants for configuration inputs. Keep property selection in the peer scenario so several runs can share one model.
+Start with the [model authoring guide](../Documentation/ModelAuthoring.md) and the [port conventions](Sources/UpstreamPorts/AGENTS.md). In a `@TLAModel` struct, use stored variables for state and uninitialized stored constants for configuration inputs. Keep property selection in the peer scenario so several runs can share one model.
 
 - Use `@Action("Label")` on an independent action or `@TLAName("Label")` on a process turn to preserve the reference label. In Readers–Writers, `.enqueueReadRequest(actor: 2)` appears as `TryRead` in TLA+.
 - Use `@Action("TryRead", fairness: .weakForEach)` to require weak fairness for each actor's `TryRead` action. The action's `@In` parameter declares that domain.

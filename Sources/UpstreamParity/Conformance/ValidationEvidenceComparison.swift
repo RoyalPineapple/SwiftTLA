@@ -9,6 +9,7 @@ package struct ValidationEvidenceComparisonReport: Codable, Sendable {
     package let caseID: String
     package let result: String
     package let graphCompared: Bool
+    package let nativeSearch: NativeValidationSearch?
     package let difference: String?
     package let initialEvaluationFailure: ValidationVerdict?
     package let properties: [String: ValidationVerdict]
@@ -192,17 +193,23 @@ package enum ValidationEvidenceComparison {
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
         actions: [RenderedAction], rendered supplied: RenderedSpecification? = nil, to directory: URL, spoolExecutable: URL? = nil,
-        prepared: GeneratedSpool? = nil
+        prepared: GeneratedSpool? = nil, stateComparison: NativeStateComparison? = nil
     ) throws -> ValidationEvidenceComparisonReport {
         let decoder = JSONDecoder()
         let swift = try decoder.decode(NativeValidationReport.self,
             from: Data(contentsOf: native.appendingPathComponent("report.json")))
         let tlc = try decoder.decode(GeneratedTLCOracleReport.self,
             from: Data(contentsOf: oracle.appendingPathComponent("oracle.json")))
+        if case .simulation = scenario.checkingMode {
+            throw ValidationEvidenceComparisonError.invalidEvidence("sampled scenario requires trace evidence")
+        }
+        guard swift.search == NativeValidationSearch.expected(for: scenario, stateComparison: stateComparison) else {
+            throw ValidationEvidenceComparisonError.invalidEvidence("native search scope")
+        }
         try prepared?.requireBudget(native: swift.maximumStates, generated: tlc.maximumStates)
         guard swift.schema == "swifttla.native-validation-report",
               tlc.schema == "swifttla.generated-tlc-oracle",
-              tlc.caseID == caseID, swift.scenario == tlc.scenario,
+              tlc.caseID == caseID, swift.scenario == scenario.name, swift.scenario == tlc.scenario,
               Set((swift.publicActions ?? []).map(\.name)) == Set((tlc.publicActions ?? [:]).keys),
               swift.maximumStates > 0, swift.maximumStates == tlc.maximumStates,
               swift.deadlockSelected == tlc.deadlockSelected,
@@ -286,7 +293,7 @@ package enum ValidationEvidenceComparison {
         }
         let report = ValidationEvidenceComparisonReport(
             schema: "swifttla.validation-evidence-comparison", caseID: caseID,
-            result: difference == nil ? "exact" : "different", graphCompared: compareGraph,
+            result: difference == nil ? "exact" : "different", graphCompared: compareGraph, nativeSearch: swift.search,
             difference: difference, initialEvaluationFailure: swift.initialEvaluationFailure,
             properties: swift.properties, deadlock: swift.deadlock,
             deadlockSelected: swift.deadlockSelected,

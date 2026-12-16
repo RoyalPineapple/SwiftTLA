@@ -1,11 +1,12 @@
 # Compiler design
 
-SwiftTLA is a Swift-native DSL for state machines. It generates native Swift
-implementations, checks those same implementations, and exports equivalent TLA+
-for independent TLC validation. It is not a Swift spelling of arbitrary raw TLA+.
+SwiftTLA compiles a [defined subset of Swift](ModelAuthoring.md#language-design-rules)
+into an executable state machine and a TLA+ model. Resolve each operation once
+in the typed program. Both backends must preserve that meaning. When the source
+is ambiguous or unsupported, diagnose it at the authored location.
 
 ```text
-Typed Swift DSL
+Authored Swift model
       ↓
 Resolve and validate once
       ↓
@@ -20,7 +21,7 @@ Typed model
 ## One semantic pipeline
 
 The struct model's fields, action methods and process turns supply the Swift
-types. Use the [language design rules](DSLDesign.md#language-design-rules)
+types. Use the [language design rules](ModelAuthoring.md#language-design-rules)
 when choosing the authoring surface for an operation. Resolve lexical bindings,
 types, control flow, and declarations once. Preserve that information in the
 typed model consumed by both code generation and export. Backends must not
@@ -209,7 +210,7 @@ not enumerate states or actions, and it is not an application API, a
 native-checking fallback, or an independent implementation selected by a
 generated model. Formal calls remain serialization
 data for TLC action labels, not instructions for generated execution.
-The [removal of superseded callers](DSLDesign.md#8-acceptance-criteria) remains part of completion.
+The [removal of superseded callers](ModelAuthoring.md#8-acceptance-criteria) remains part of completion.
 
 ## Backstop
 

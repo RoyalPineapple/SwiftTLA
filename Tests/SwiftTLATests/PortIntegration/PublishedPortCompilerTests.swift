@@ -23,7 +23,7 @@ struct PublishedPortCompilerTests {
             $0.body?.description.contains("// releaseAnyActiveActor\n") == true
         })
         let tokens = method.tokens(viewMode: .sourceAccurate).map(\.text)
-        #expect(tokens.filter { $0 == "visitCandidates" }.count == 1)
+        #expect(tokens.filter { $0 == "_nativeVisitCandidates" }.count == 1)
         #expect(tokens.contains("if"))
         #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
     }

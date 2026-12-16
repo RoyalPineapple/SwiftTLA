@@ -375,8 +375,15 @@ struct QueuePriorityPair {
     @TLAModel(effects: PriorityReceiverEffect.self)
     struct Receiver {
         var latest: Int = 0
+        var acceptsSecond: Bool = true
+
+        @Action("refuseSecond") mutating func refuseSecond() {
+            require(acceptsSecond)
+            acceptsSecond = false
+        }
 
         @Action("record") mutating func record(@In(1...2) value: Int) {
+            require(value == 1 || acceptsSecond)
             latest = value
             effects.observedReading(value: value)
             if value == 1 {

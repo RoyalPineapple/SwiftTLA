@@ -38,6 +38,31 @@ struct NativeSampledValidationTests {
         #expect(trace.steps.first?.state == ["x": .int(3)])
     }
 
+    @Test("Sampled evidence cannot claim a visited-state comparison")
+    func rejectsSearchScopeOnSimulation() throws {
+        let scenario = try sampledScenario()
+        let rendered = try compiledFixture(TraceReplayInitialFailure.self,
+            in: "DecisiveScenarioFixtures.swift").render(validation: scenario)
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: output) }
+        let caseID = "sampled-scope"
+        #expect(throws: NativeValidationRunnerError.unavailable("simulation has no state comparison")) {
+            try NativeValidationRunner.run(scenario: scenario, caseID: caseID, rendered: rendered,
+                maximumStates: 10, stateComparison: .exact, to: output)
+        }
+        let report = try NativeValidationRunner.run(scenario: scenario, caseID: caseID, rendered: rendered,
+            maximumStates: 10, to: output)
+        #expect(report.search == nil)
+        try NativeValidationRunner.verifySampledWitness(scenario: scenario, caseID: caseID, report: report, in: output)
+        let path = output.appendingPathComponent("report.json")
+        var forged = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: Any])
+        forged["search"] = ["identity": "fullSnapshot", "comparison": "exact"]
+        let tampered = try JSONDecoder().decode(NativeValidationReport.self, from: JSONSerialization.data(withJSONObject: forged))
+        #expect(throws: NativeValidationRunnerError.invalidCoverage("sampled native report")) {
+            try NativeValidationRunner.verifySampledWitness(scenario: scenario, caseID: caseID, report: tampered, in: output)
+        }
+    }
+
     @Test("sampled evidence retains every requested inconclusive behavior")
     func retainsEverySampledTrace() throws {
         let scenario = try sampledScenario("sampledUnchecked")
@@ -81,7 +106,7 @@ struct NativeSampledValidationTests {
         forged.append(original)
         try forged.write(to: url, options: .atomic)
         let retained = NativeValidationReport(schema: report.schema, scenario: report.scenario,
-            maximumStates: report.maximumStates, graphComplete: false,
+            maximumStates: report.maximumStates, graphComplete: false, search: nil,
             initialStates: 2, states: 2, edges: 0,
             initialEvaluationFailure: nil, properties: report.properties,
             deadlock: report.deadlock, deadlockSelected: report.deadlockSelected,
@@ -227,7 +252,7 @@ struct NativeSampledValidationTests {
         bytes.append(0x0A)
         try bytes.write(to: url, options: .atomic)
         let retained = NativeValidationReport(schema: report.schema, scenario: report.scenario,
-            maximumStates: report.maximumStates, graphComplete: false, initialStates: 1, states: steps.count,
+            maximumStates: report.maximumStates, graphComplete: false, search: nil, initialStates: 1, states: steps.count,
             edges: steps.count - 1, initialEvaluationFailure: nil, properties: report.properties,
             deadlock: report.deadlock, deadlockSelected: report.deadlockSelected,
             postconditionName: report.postconditionName, postcondition: report.postcondition)

@@ -1,4 +1,4 @@
-# SwiftTLA authoring and implementation contract
+# Model authoring in SwiftTLA
 
 Author a model as an ordinary Swift struct annotated with `@TLAModel`.
 Independent transitions are `@Action` methods. Use `@Process` when the
@@ -8,12 +8,15 @@ order of atomic turns is part of the model.
 
 ## 1. Purpose
 
-SwiftTLA is a Swift-native DSL for describing state machines, generating native
-Swift implementations, and model checking those same implementations. Equivalent
-TLA+ output lets TLC validate the implementation independently.
+SwiftTLA defines a subset of Swift for authoring executable, model-checkable
+state machines. The native checker explores the generated machine your app runs.
+The compiler also exports a TLA+ model for independent checking with TLC.
 
-We are not building a Swift spelling of arbitrary raw TLA+. We do require enough
-expressiveness for the full pinned, TLC-marked Validated Examples corpus described
+**Our language contract is that every accepted construct has defined semantics
+and every unsupported construct receives a diagnostic.** If the compiler silently
+ignores a statement or guesses what a call means, treat that as a compiler bug.
+
+The language must express the full pinned, TLC-marked Validated Examples corpus described
 in [Compiler design](Design.md#corpus-membership), including applicable variants
 and configurations. Unsupported required features remain implementation work.
 
@@ -39,6 +42,29 @@ every reachable state. A guard determines whether an action can run. A false
 guard disables that action. A broken invariant reports a failure.
 
 ### Language design rules
+
+Finish supporting the Swift we already accept before adding more. An extension
+needs a concrete application or model that the existing language cannot express
+adequately. Record that use case, the rule, a working example and a failing
+or boundary example in the [construct ledger](../Verification/Ledger/README.md).
+Link the results from the generated machine and applicable independent checks.
+A test declaration alone does not establish that the check passed.
+
+Ask three questions before accepting a language feature or a new spelling.
+
+- **Does it feel like ordinary Swift?** Show the smallest useful example. Prefer the
+  Swift spelling a reader already knows when it carries the same meaning.
+- **Can we define its semantics precisely?** Specify evaluation order, state changes
+  and failure behavior. Give an unsupported example and a diagnostic that points
+  to the authored code and explains the supported alternative.
+- **Can we check the same behavior the application executes?** Exercise the generated
+  machine through the checker and public API. Compare the complete result with an
+  independently derived expectation. Identify choices that only the checker can make.
+
+For example, Swift's `guard ready else { return }` returns from a function.
+SwiftTLA's `require(ready)` disables a transition when `ready` is false. An
+enabled action that leaves the state unchanged and a disabled action can look
+identical in a snapshot. They differ when checking whether the system is stuck.
 
 Apply these rules when designing a feature, authoring a port, or reviewing a generated API.
 
@@ -68,27 +94,90 @@ can perform on a key, which lets the compiler identify eligible symmetries.
 Compilation diagnoses unsupported operations with their source locations.
 Both emitters use the same resolved types and declarations.
 
+### What a model build checks
+
+The generated Swift includes private functions that Swift type-checks without
+calling them. They compare the types of authored fields with the generated
+state and configuration and check selected uses, such as inserting a member
+into a set. They do not run the initializer or explore any transitions.
+
+Types alone cannot distinguish two `Int` fields. For example, in
+`first = 1`, `second = first + 1`, `first = 3`, the addition must read the
+first write even if the last write would eventually replace it. For supported
+straight-line actions, the compiler records the source of each read before
+processing its assignment. It checks the resolved operands against that order
+and carries field and write identities through the generated step. The compiler
+also checks that each field marker reads the declared storage directly.
+The compiler checks both routes to the step. Public `send` must forward the
+action it received to the commit switch. Native exploration must route each
+case to its own visitor. Redirecting a case to another visitor can change
+which transition the checker explores even when both functions have the
+same Swift signature.
+
+This additional check targets straight-line actions on unconfigured models
+with `Int` and `Bool` fields and Swift sets and arrays of those types.
+It covers selected arithmetic, comparisons, short-circuit conditions, set
+insertion and removal, and array append. An action can also take a single
+`Int` argument from a closed range of nonnegative integer literals. For
+example, with `@In(1...2)` and a guard requiring a value greater than one,
+only 2 can run. The guard excludes 1 and the domain excludes 3.
+
+Other operations, branches and processes do not yet have the same identity
+checks. A source-only TLA+ export does not establish that Swift has compiled
+the corresponding model. Use a matching Swift build and independent checks
+of the exported behavior for that comparison.
+
 ## 2. Architecture
 
 ```mermaid
 flowchart TD
-    A[Typed DSL and selected peer validation] --> B[Resolve bindings, types and semantics once]
-    B --> C[Typed model]
-    C --> D[Generated Swift transitions and predicates]
-    D --> E[Application execution]
-    D --> F[Swift exploration and property checking]
-    C --> G[TLA+ and scenario configuration]
-    G --> H[Separate TLC validation]
-    F --> I[Compare graphs and property outcomes]
-    H --> I
+    A["Authored Swift model<br/>@TLAModel · @Action · @Process"]
+    A --> B["Resolve bindings, types<br/>and semantics"]
+    A --> C["Capture authored identities<br/>and compiler assumptions"]
+    B --> D["Resolved typed program"]
+    D --> E["Generate specialized Swift"]
+    D --> F["Generate TLA+ and configuration<br/>with TLAPlusSyntax"]
+
+    subgraph Integrity["Compile-time integrity"]
+        G["Typed field projections<br/>and versioned operands"]
+        H["Declaration and write<br/>identity checks"]
+        I["Swift type checking<br/>and ownership enforcement"]
+        G --> H
+        G --> I
+        H -->|Accepted| I
+    end
+
+    E --> G
+    C --> H
+    D --> H
+    H -->|Rejected| X["Compiler diagnostic"]
+    I -->|Rejected| X
+    I -->|Accepted| M["Optimized Swift machine<br/>Library primitives · Atomic commits"]
+
+    M --> N["Application execution"]
+    M --> O["Native model checking"]
+    F --> P["Independent TLC checking"]
+    O --> Q["Verification reports<br/>and counterexamples"]
+    O --> R["Compare states, transitions<br/>and property outcomes"]
+    P --> R
+
+    style Integrity fill:transparent,stroke:#64748b,stroke-width:1px
+    style D stroke:#a855f7,stroke-width:2px
+    style M stroke:#22c55e,stroke-width:2px
+    style X stroke:#ef4444,stroke-width:2px
+    style R stroke:#3b82f6,stroke-width:2px
 ```
+
+The diagram shows the field-identity path for the straight-line actions
+described above. SwiftTLA checks which declaration and write supplied an
+operand. Swift checks how the generated step uses its type and consumes its
+write scope. Either compiler can reject the step before the machine runs.
 
 Prefer Swift spellings that lower to existing typed operations. For example,
 `marked.insert(node)` lowers to one assignment of the union of `marked` and
 the singleton set containing `node`. The statement reads the current value
-of `marked` at that point in the step. To reuse a preservation proof, establish
-that the parser produces that assignment with the same target and
-operand bindings.
+of `marked` at that point in the step. Moving the insertion across a write
+to `node` can change which member the step inserts.
 
 Applications select transitions. Model checking explores transitions. Both use
 the same generated Swift implementations. Do not add an expression interpreter
@@ -208,6 +297,12 @@ receiver's generated `Action.Delivery` member.
 | `@Procedure` and its synchronous turns | A formal call and return with the procedure frame |
 | `Progress.pending` and `.completed` | Stay at the current turn or advance along the authored continuation |
 
+Comma-separated conditions run from left to right. In
+`if ready, oneOf(choices) { … } else { … }`, a false `ready` takes the
+`else` branch once, even when `choices` is empty. If `ready` is true and
+the choice is empty, the action has no successor. This distinction also
+applies to a choice in an `else if` arm that an earlier arm skipped.
+
 The compiler owns the program counter, terminal action and procedure frames.
 The formal export includes the control relevant to the model. Independent
 actions need no process control state. Call `plusCalBundle()` on a rendered
@@ -234,10 +329,12 @@ division by zero. Use `integerDivided(by:)` and `modulo(_:)` when the original
 formal operation uses TLA+'s floor division and nonnegative remainder.
 
 Ordinary TLC uses signed 32-bit integers. Values and evaluated intermediates
-must fit that representation. Eligible scalar modules can export a configured
+must fit that representation. Eligible modules can export a configured
 signed 64-bit representation for checked addition, subtraction,
-multiplication, equality and order. The alternative does not cover division,
-remainder, negation, collections, procedures, temporal properties or fairness.
+multiplication, equality and order. Sets and arrays of integers or Booleans
+can carry those values through literals, set union, intersection, difference
+and array append. The representation does not cover division, remainder,
+negation, indexing, procedures, temporal properties or fairness.
 An arithmetic limit or interrupted TLC run cannot supply complete agreement
 evidence.
 
@@ -276,6 +373,12 @@ express one obligation per member. In
 `.weakForEachProcess(excluding: [])` supplies per-process progress and
 `.excluding([.nonCritical])` declares a selectable profile. A profile changes
 temporal assumptions without removing executable transitions.
+
+For an action, write `fairness: .strong` or `fairness: SwiftTLA.ActionFairness.strong`.
+The compiler rejects `fairness: ActionFairness.strong` because another type
+in the client can use the same name and supply a different rule. The macro
+reads the model declaration in isolation. Keep library module names unshadowed
+in the surrounding file and imports.
 
 Declare interchangeable values with `@Symmetry` where the model admits the
 permutation. A generic model constrained to equality-only `TLAKey` can derive
@@ -381,7 +484,7 @@ information loss and reconstruction from rendered text are not valid fallbacks.
 
 Use familiar Swift value types for model state: integers, booleans, structs,
 enums, arrays, and sets. Authors must not translate ordinary records and
-collections into parallel DSL schema/value types just to declare model state.
+collections into parallel schema and value types just to declare model state.
 Generate the formal projection at the boundary.
 
 Use ordinary record construction and enum cases in state and transition

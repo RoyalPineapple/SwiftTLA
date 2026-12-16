@@ -66,3 +66,25 @@ struct ReportCommandClock {
         ])]
     }
 }
+
+struct ExactReportCommandScenario: ModelValidationScenario {
+    typealias Machine = ReportCommandHistory.Machine
+    typealias Property = Machine.Property
+
+    let base: Machine.ValidationScenario
+
+    static var modelDeclarationName: String { Machine.ValidationScenario.modelDeclarationName }
+    var name: String { base.name }
+    var displayName: String { base.displayName }
+    var compilationIdentity: String { base.compilationIdentity }
+    var checking: ModelChecks<Property> {
+        .init(properties: base.checking.properties, checkDeadlock: base.checking.checkDeadlock, stateComparison: .exact)
+    }
+    var behavior: ModelBehavior { base.behavior }
+    var formalPropertyNames: [Property: String] { base.formalPropertyNames }
+    var expectations: [Property: ValidationExpectation] { base.expectations }
+    var deadlockExpectation: ValidationExpectation? { base.deadlockExpectation }
+
+    func externalRunParameters() throws -> TLAStateProjection? { try base.externalRunParameters() }
+    func initialMachines() throws -> [Machine] { try base.initialMachines() }
+}

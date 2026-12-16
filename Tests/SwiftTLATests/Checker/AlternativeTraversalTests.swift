@@ -136,7 +136,7 @@ struct AlternativeTraversalTests {
         let alternative = Self.normalized("""
             do {
             try _actionPart
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
             if _firstFailure == nil { _firstFailure = failure }
             }
             for _update in _branchUpdates { try emit(_update) }
@@ -144,8 +144,8 @@ struct AlternativeTraversalTests {
         // Each alternative: visit with the buffer as its consumer, keep the first model failure, then deliver.
         for line in alternative { #expect(body.contains(line)) }
         #expect(body.contains("var _branchUpdates: [_Updates] = []"))
-        #expect(body.contains("_branchUpdates.removeAll(keepingCapacity: true)"))
-        #expect(body.contains("{ _branchUpdates.append($0) }"))
+        #expect(body.contains("SwiftTLA._nativeClearBuffer(&_branchUpdates)"))
+        #expect(body.contains("{ SwiftTLA._appendNativeOutcome(&_branchUpdates, $0) }"))
         #expect(body.contains("if let _firstFailure { throw _firstFailure }"))
         // The existential iterates its domain with its binder as the loop variable.
         #expect(body.split(separator: "\n").contains { $0.hasPrefix("for ") && $0.contains(" in ") && !$0.contains("_update") })

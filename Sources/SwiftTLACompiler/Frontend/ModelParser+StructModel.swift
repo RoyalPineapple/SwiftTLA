@@ -15,6 +15,7 @@ extension ModelParser {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
                 linkedLibraries: libraries, modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,
                 configurationFields: configurationFields, authoredState: authoredState, structActions: model.actions,
+                modelDeclaration: model.model,
                 armLocation: input.armLocation, invariantLocation: input.invariantLocation)
         }
         let authoredState: ParserSession.AuthoredStateBinding
@@ -33,7 +34,9 @@ extension ModelParser {
         specification.moduleInstances += try parser.linkedLibraryInstances()
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields, preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
+            authoredStateFields: authoredState.fields, swiftOperationAssumptions: parser.swiftOperationAssumptions,
+            fieldIdentitySourceActions: parser.fieldIdentitySourceActions,
+            preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)
     }
@@ -81,7 +84,7 @@ extension ParserSession {
                 throw SourceParseDiagnostic(message: "Give the state property its initial value: `= value` or `= oneOf(values)`, "
                     + "where it is declared or in `init`.", source: field.identifier)
             }
-            let domain = StructModelSyntax.initialDomain(initial)
+            let domain = model.initialDomains[field.name]
             if let domain, let variant = variantOfAllValues(domain) {
                 throw SourceParseDiagnostic(message: Self.variantDomainRule(variant), source: domain)
             }
@@ -140,7 +143,7 @@ extension ParserSession {
                     && !procedureTurnNames.contains(method.name.sourceIdentifierName)
             }
         }
-        let helpers = StructActionHelpers(scope: sourceScope, methods: methods)
+        let helpers = StructActionHelpers(scope: sourceScope, methods: methods, primitives: .init(model: model.model))
         let captures: StructHelperCaptures
         do {
             let definitions = try helperDefinitions(namedHelpers, modelScope: sourceScope)
@@ -254,7 +257,8 @@ extension ParserSession {
             components.symmetrySets.append(SymmetrySetDecl(name, domain: domain).resolved())
             declarationLocations.symmetries.append(offset)
         case .fairness:
-            if model.process?.parameter != nil, Self.isProcessFairness(property) { return }
+            if model.process?.parameter != nil,
+               try Self.processFairnessOperation(property, primitives: .init(model: model.model)) != nil { return }
             if let profile = try fairnessProfile(property, model: model) {
                 components.fairnessProfiles.append(profile)
                 declarationLocations.properties["fairnessProfiles.\(name)", default: []].append(offset)
@@ -359,6 +363,8 @@ extension ParserSession {
             bindings.append(.init(name: parameter.name, domain: domain, generatedSwiftType: element.swiftType))
             bodyScope = bodyScope.extending(binding: parameter.name, to: .variable(parameter.name), shape: element)
         }
+        swiftAssumptionAction = action.formalName
+        defer { swiftAssumptionAction = nil }
         guard let statements = parseAlgorithmStatements(action.body, macros: specBindings.statementMacros, scope: bodyScope,
             helpers: helpers) else {
             components.diagnostics.append(algorithmSourceDiagnostic ?? .init(
@@ -371,6 +377,9 @@ extension ParserSession {
         } catch {
             components.diagnostics.append(.init(message: String(describing: error), source: action.function))
             return nil
+        }
+        if let source = FieldIdentitySourceAction(action, ordinal: components.sourceAtomicSteps.count, statements: statements) {
+            fieldIdentitySourceActions.append(source)
         }
         authoredActionNames[action.formalName] = action.swiftName
         declarationLocations.actions[action.formalName, default: []].append(

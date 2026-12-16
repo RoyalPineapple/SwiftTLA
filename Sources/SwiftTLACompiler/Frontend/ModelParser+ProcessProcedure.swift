@@ -54,7 +54,7 @@ extension StructModelSyntax {
                         throw SourceParseDiagnostic(message: "Each awaited procedure turn belongs to exactly one process or procedure.",
                             source: turn)
                     }
-                    return try local.turn(turn)
+                    return try local.turn(turn, primitives: .init(model: model))
                 }
             } else {
                 turns = [.init(function: method, formalName: try ParserSession.structHelperName(method), swiftName: sourceName,

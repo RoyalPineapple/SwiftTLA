@@ -80,12 +80,22 @@ private struct SeenIdentities<Identity: Hashable> {
     }
 }
 
+extension NativeStateComparison {
+    package static func effective<Machine>(
+        for machine: Machine.Type, usesView: Bool, requested: NativeStateComparison?
+    ) -> NativeStateComparison {
+        guard !usesView, machine is any GeneratedModelMachine.Type, Int.bitWidth == 64 else { return .exact }
+        return requested ?? .fingerprint64
+    }
+}
+
 /// The generated control machine owns admission, layer boundaries and source order.
 /// The driver binds its IDs to the Swift identity table and concrete frontier.
 private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
     private let maximumStates: Int
     private var control: ExplorationControl.Machine
     private var seen: SeenIdentities<Identity>
+    let stateComparison: NativeStateComparison
     // Admission and identity insertion share one order. The frontier index plus
     // `released` is therefore the state ID assigned by `seen`.
     private var pending: [Machine?] = []
@@ -93,8 +103,9 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
 
     var state: ExplorationControl.State { control.state }
 
-    init(maximumStates: Int, usesView: Bool = false) throws {
-        seen = SeenIdentities(compareValues: usesView || !(Machine.self is any GeneratedModelMachine.Type))
+    init(maximumStates: Int, usesView: Bool = false, stateComparison requested: NativeStateComparison? = nil) throws {
+        stateComparison = .effective(for: Machine.self, usesView: usesView, requested: requested)
+        seen = SeenIdentities(compareValues: stateComparison == .exact)
         self.maximumStates = maximumStates
         control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
     }
@@ -284,8 +295,8 @@ public struct MachineValidationObservation<Machine: StateMachine>: Sendable {
     }
 }
 
-/// Distinguishes observed complete-state edges from VIEW redirects in the edge stream.
-package struct ValidationViewEvidence: Sendable {
+/// Distinguishes observed complete-state edges from redirects to retained identities.
+package struct ValidationIdentityEvidence: Sendable {
     package var omittedInitial = false
     /// Zero-based positions in the emitted edge stream.
     package var redirectedEdges: Set<Int> = []
@@ -342,6 +353,8 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     }
 
     public let completion: Completion
+    public let searchIdentity: NativeSearchIdentity
+    public let stateComparison: NativeStateComparison
     /// The first model evaluation failure, even when another checking outcome stops exploration.
     public let firstEvaluationFailure: NativeMachineEvaluationError?
     public let initialStates: Int
@@ -360,7 +373,11 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     package let orderedActionFailureHistory: [ValidationActionFailureOccurrence]?
     /// A run that retains a graph returns the first failure of a fairness query here instead of throwing it.
     package let fairnessFailure: (any Error)?
-    package let viewEvidence: ValidationViewEvidence?
+    package let identityEvidence: ValidationIdentityEvidence?
+    /// A fingerprint hit omitted a different snapshot. Nil if fingerprint hits were not compared.
+    public var fingerprintOmittedSnapshots: Bool? {
+        stateComparison == .fingerprint64 ? identityEvidence?.omittedSnapshots : nil
+    }
     package let branchEvidence: ValidationBranchEvidence?
     package let traversal: NativeTraversalCoverage?
     package let decisiveArrivalExclusion: NativeCounterexampleAdmission?
@@ -543,12 +560,17 @@ public enum MachineValidator {
             throw ExplorationError.unsupportedValidationProperty(unsupported)
         }
 
-        var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates, usesView: usesView)
+        var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates, usesView: usesView,
+            stateComparison: checking.stateComparison)
+        let searchIdentity: NativeSearchIdentity = usesView ? .view : .fullSnapshot
+        let stateComparison = frontier.stateComparison
         if initialFailure != nil { try frontier.send(.recordEvaluationFailure) }
         var initialCount = 0
         var edgeCount = 0
-        var viewEvidence: ValidationViewEvidence? = usesView && (retainsGraph || checking.capturesViewEvidence) ? .init() : nil
-        var viewRepresentatives: [Machine.Snapshot]? = viewEvidence == nil ? nil : []
+        let comparesRepresentatives = (usesView || stateComparison == .fingerprint64)
+            && (retainsGraph || checking.capturesIdentityEvidence)
+        var identityEvidence: ValidationIdentityEvidence? = comparesRepresentatives ? .init() : nil
+        var identityRepresentatives: [Machine.Snapshot]? = identityEvidence == nil ? nil : []
         let recordsBranches = retainsGraph && stopOnViolation && !Machine.authoredBranchLocations.isEmpty
         var branchEvidence: ValidationBranchEvidence? = recordsBranches ? .init() : nil
         var maximumLevel = 0
@@ -579,8 +601,10 @@ public enum MachineValidator {
 
         func traversalCoverage() -> NativeTraversalCoverage? {
             exclusions.map { exclusions in
-                .init(identity: usesView ? .view : .fullSnapshot, initialIdentities: initialCount, distinctStates: frontier.state.discovered,
-                      retainedTransitions: edgeCount, viewOmittedSnapshots: viewEvidence?.omittedSnapshots,
+                .init(identity: searchIdentity, stateComparison: stateComparison, initialIdentities: initialCount,
+                      distinctStates: frontier.state.discovered,
+                      retainedTransitions: edgeCount, viewOmittedSnapshots: usesView ? identityEvidence?.omittedSnapshots : nil,
+                      fingerprintOmittedSnapshots: stateComparison == .fingerprint64 ? identityEvidence?.omittedSnapshots : nil,
                       checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions,
                       queueCapacityRejections: Machine.pairQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })
             }
@@ -603,7 +627,8 @@ public enum MachineValidator {
 
         func summary(_ completion: MachineValidationSummary<Machine.Property>.Completion)
             -> MachineValidationSummary<Machine.Property> {
-            .init(completion: completion, firstEvaluationFailure: firstEvaluationFailure,
+            .init(completion: completion, searchIdentity: searchIdentity, stateComparison: stateComparison,
+                  firstEvaluationFailure: firstEvaluationFailure,
                   initialStates: initialCount, states: frontier.state.discovered,
                   edges: edgeCount, maximumLevel: maximumLevel, violatedInvariants: violated,
                   reachedProperties: reached, deadlockFound: deadlockFound,
@@ -623,7 +648,7 @@ public enum MachineValidator {
                     successorCalls: successorCalls),
                   orderedActionFailureHistory: orderedActionFailureHistory,
                   fairnessFailure: retainsGraph ? fairnessFailure : nil,
-                  viewEvidence: viewEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage(),
+                  identityEvidence: identityEvidence, branchEvidence: branchEvidence, traversal: traversalCoverage(),
                   decisiveArrivalExclusion: decisiveArrivalExclusion, checkingContextAccess: observations?.observed)
         }
 
@@ -755,7 +780,7 @@ public enum MachineValidator {
             let insertStarted = DispatchTime.now().uptimeNanoseconds
             let id = frontier.recordIdentity(value, at: lookup)
             seenInsertNanoseconds += DispatchTime.now().uptimeNanoseconds - insertStarted
-            viewRepresentatives?.append(snapshot)
+            identityRepresentatives?.append(snapshot)
             for scope in fairness.indices { fairnessEnabledness[scope].append(false) }
             maximumLevel = max(maximumLevel, level)
             if initial { initialCount += 1 }
@@ -772,8 +797,8 @@ public enum MachineValidator {
                 let snapshot = machine.snapshot
                 let value = admitted ? try identity(machine, 1) : nil
                 let lookup = value.map(stateID)
-                if let id = lookup?.id, let representative = viewRepresentatives?[id], representative != snapshot {
-                    viewEvidence?.omittedInitial = true
+                if let id = lookup?.id, let representative = identityRepresentatives?[id], representative != snapshot {
+                    identityEvidence?.omittedInitial = true
                     try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil)
                 }
                 if !admitted || lookup?.id == nil {
@@ -814,7 +839,12 @@ public enum MachineValidator {
             let snapshot = machine.snapshot
             let value = try identity(machine, 1)
             let lookup = stateID(value)
-            if lookup.id == nil {
+            if let target = lookup.id {
+                if let representative = identityRepresentatives?[target], representative != snapshot {
+                    identityEvidence?.omittedInitial = true
+                    try checkTemporalSafetyProbe(from: machine, to: machine, predecessor: nil, action: nil)
+                }
+            } else {
                 _ = try insertDiscovered(machine, snapshot: snapshot, identity: value, lookup: lookup,
                     level: 1, initial: true, predecessor: nil, action: nil)
             }
@@ -907,20 +937,24 @@ public enum MachineValidator {
                     let snapshot = successor.snapshot
                     let value = try identity(successor, successorLevel)
                     let lookup = stateID(value)
-                    if let target = lookup.id {
-                        if let representative = viewRepresentatives?[target], representative != snapshot {
-                            viewEvidence?.redirectedEdges.insert(edgeCount)
-                            try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
-                        }
+                    let redirected = lookup.id.flatMap { identityRepresentatives?[$0] }.map { $0 != snapshot } == true
+                    func retainEdge(to target: Int) throws -> Bool {
+                        if redirected { identityEvidence?.redirectedEdges.insert(edgeCount) }
                         edgeCount += 1
                         try emitEvent(.edge(source: source, action: action, target: target))
                         return true
+                    }
+                    if let target = lookup.id, usesView || !redirected {
+                        if redirected { try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action) }
+                        return try retainEdge(to: target)
                     }
                     let admitted = try usesView || constraintHolds(successor)
                     let reached = try checkReachability(successor, atLevel: successorLevel, predecessor: source, action: action, identity: value)
                     let failed = try checkInvariants(successor, atLevel: successorLevel, predecessor: source, action: action,
                         identity: value, excluded: !admitted)
-                    if !admitted { try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action) }
+                    if !admitted || redirected {
+                        try checkTemporalSafetyProbe(from: machine, to: successor, predecessor: source, action: action)
+                    }
                     if failed && stopOnViolation {
                         if !admitted { decisiveArrivalExclusion = .excludedByStateConstraint }
                         decision = .decisiveViolation
@@ -931,11 +965,10 @@ public enum MachineValidator {
                         return false
                     }
                     guard admitted else { return true }
+                    if let target = lookup.id { return try retainEdge(to: target) }
                     let target = try insertDiscovered(successor, snapshot: snapshot, identity: value, lookup: lookup,
                         level: successorLevel, initial: false, predecessor: source, action: action)
-                    edgeCount += 1
-                    try emitEvent(.edge(source: source, action: action, target: target))
-                    return true
+                    return try retainEdge(to: target)
                 }
                 func evaluationFailure(_ action: Machine.Action, _ reason: NativeMachineEvaluationError) throws -> Bool {
                     stateEvaluationFailed = true

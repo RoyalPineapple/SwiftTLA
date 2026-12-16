@@ -9366,7 +9366,7 @@
     {
       "id": "AC-01",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "IndependentAtomicStepTests and GuardedStepExecutionTests cover top-level, sequential Algorithm, process, and procedure guards: disabled-body failure suppression, unchanged snapshots, control transfer, all enabled choices, and native exploration. The complete test scope passed hosted ordinary validation at edec23de. That historical SHA differs from auditedSwiftSHA and the current candidate, so this entry remains uncredited pending source-aligned admission.",
       "evidence": [{
         "sourceSHA": "edec23de112923eaf335ee102e5a51067c385db7",
@@ -9381,7 +9381,7 @@
     {
       "id": "AC-02",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "OrderedStepTests and GuardedStepExecutionTests cover sequential, process, and procedure assignment reads, enabled choices, and rejected-branch rollback. IndependentAtomicStepTests checks a dynamic top-level guard after assignment. This complete scope passed hosted ordinary validation at edec23de. Historical evidence is retained, but the criterion remains uncredited pending source-aligned admission.",
       "evidence": [{
         "sourceSHA": "edec23de112923eaf335ee102e5a51067c385db7",
@@ -9396,7 +9396,7 @@
     {
       "id": "AC-03",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "OrderedStepTests passes the exact x=1 to x=2,y=2 copy contract, ordered repeated writes, and the complete fixture graph containing only (1,0), (2,2), and (4,2). GeneratedSavedValueSwapTests proves saved-value swaps; OrderedStepTests checks capture and shadowing. This complete scope passed hosted ordinary validation at edec23de. Historical evidence is retained, but the criterion remains uncredited pending source-aligned admission.",
       "evidence": [{
         "sourceSHA": "edec23de112923eaf335ee102e5a51067c385db7",
@@ -9411,7 +9411,7 @@
     {
       "id": "AC-04",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "NativeReachabilityTests replays every reachable snapshot and action, including hidden control, termination, disabled dispatch, and ambiguity. NativeExecutionBoundaryTests checks identical arithmetic failure through enumeration, enabledness, dispatch, and exploration with snapshot preservation. NativeMachineExecutionTests supplies complete branching and constraint-boundary comparisons. This complete scope passed hosted ordinary validation at edec23de. Historical evidence is retained, but the criterion remains uncredited pending source-aligned admission.",
       "evidence": [{
         "sourceSHA": "edec23de112923eaf335ee102e5a51067c385db7",
@@ -9426,7 +9426,7 @@
     {
       "id": "AC-05",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "PositiveReachabilityTests checks witness replay through generated dispatch, complete graph retention, unreachable outcomes only after complete exploration, and resource-limit rejection for found and absent goals. ConfiguredProcessTests retains both a replayable completion witness and a separate noncompleting liveness cycle for nonempty unfair populations. This complete scope passed hosted ordinary validation at edec23de. Historical evidence is retained, but the criterion remains uncredited pending source-aligned admission.",
       "evidence": [{
         "sourceSHA": "edec23de112923eaf335ee102e5a51067c385db7",
@@ -9441,7 +9441,7 @@
     {
       "id": "AC-06",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "ValidationScenarioTests rejects missing, duplicate, foreign, and incompatible scalar bindings. At local 5bf85da3 it also accepts a closed typed expression, checks its native value and rendered CFG, and rejects a state-dependent binding; the focused suite and adjacent parameter/configuration suites passed locally, not hosted. ParameterResolutionTests and DictionaryConfigurationTests retain typed identities and reject incompatible domains, keys, and values. ConfiguredCounterExecutionTests, ConfiguredProcessTests, and SetConfigurationTests vary settings and populations with unchanged generated API types and reject invalid dependent domains or mixed configurations. The parameter-bound NonEmptySubsets model registers both model-owned scenarios for independent native-versus-generated-TLA comparison. Local tests check exact three- and seven-state initial domains, one symbolic TLA module with distinct CFG bindings, and both diagnostic case identities. Six historical suites passed hosted ordinary validation at edec23de. The new comparison cases and this criterion remain uncredited pending source-aligned hosted admission.",
       "evidence": [{
         "sourceSHA": "edec23de112923eaf335ee102e5a51067c385db7",
@@ -9456,7 +9456,7 @@
     {
       "id": "AC-07",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "ScenarioExpectationTests checks paired temporal and deadlock expectations. The weakly fair process retains identical initial snapshots, complete graphs, actual property and deadlock results, and TLA/CFG after only its expectation changes. Missing checks, incomplete exploration, and disagreeing comparisons remain failures. All six cases passed in hosted ordinary CI at 89eeff36; the criterion still needs final-head admission and does not credit an upstream configuration.",
       "evidence": [{
         "sourceSHA": "89eeff361e881f4bb1d5dbbc3e7a71c464fdad44",
@@ -9471,7 +9471,7 @@
     {
       "id": "AC-08",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "Complete initial-state sets, state identities, labeled edges, and changed connectivity remain significant even when counts and action names match. Early-stopped and incomplete captures fail, and equal property outcomes over different graphs cannot establish agreement. Complete graph capture remains separate from failing property traces. These contracts passed hosted ordinary validation at edec23de. Historical evidence is retained; source-aligned admission and all required end-to-end model evidence remain pending, so this criterion is uncredited.",
       "evidence": [{
         "sourceSHA": "edec23de112923eaf335ee102e5a51067c385db7",
@@ -9486,7 +9486,7 @@
     {
       "id": "AC-09",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "At hosted SHA 40b5752b, ordinary CI passed NativeReachabilityTests, NativeTemporalCheckingTests, and ScenarioExpectationTests. The independent matrix retained complete exact native-versus-generated-TLA graphs and all selected verdicts for Counter termination and unfinished deadlock, a violated invariant and temporal property, and transition-property stuttering. Its separate temporal matrix compared 18 native/TLC property results and three deadlock results exactly, including a same-state stuttering lasso. The two bound DeadlockScenarios differ only in expectation and produce identical native graphs and checks while changing admission. This source-aligned AC-09 matrix is accepted; final-head admission and the full corpus remain separate obligations.",
       "evidence": [
         {
@@ -9537,7 +9537,7 @@
     {
       "id": "AC-10",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "The parser rejects an unsupported Algorithm construct before publishing any compiled model, including through imports and instances (CompilerBoundaryDiagnosticTests). MachineValidationTests rejects unsupported selected checks and a state limit even for an expected invariant violation; ScenarioExpectationTests rejects a state limit even for an expected deadlock. GraphComparisonTests rejects matching timeouts, execution errors, and incomplete graphs. TLCGraphReaderTests exercises process timeouts, malformed events, closure, counts, and digests; TLCPropertyCheckTests leaves unsupported results unavailable rather than treating them as matches. ValidationEvidenceComparisonTests rejects failed TLC exits, impossible partial witnesses, malformed values, and corrupt or truncated binary streams. These are distinct failure boundaries, not repeated assertions of one helper. The ordinary CI suites and full independent validation passed at f13ec76e, but final-head admission is still required.",
       "evidence": [{
         "sourceSHA": "f13ec76ef1ad7d11394f6653d6dfa6312c388217",
@@ -9552,7 +9552,7 @@
     {
       "id": "AC-11",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "GeneratedMachineSendabilityTests requires compiler-checked Sendable for public generated machine, State, Action, Transition, Snapshot, CheckingRegisters, Property, Actor, Configuration, and ValidationScenario values. PublicConversionSendabilityTests requires Sendable for formal conversion protocol existentials. NativeSwiftEmitter emits explicit Sendable conformance for its generated value shapes; StateMachine and the conversion protocols inherit Sendable, and repository-owned Sources, Tests, and Examples contain no @unchecked Sendable. GeneratedRecordProjectionTests rejects missing, duplicate, extra, and incorrectly typed nested fields. StateProjectionCapabilityTests rejects invalid keys and nested duplicate fields. The current typed ConfiguredPopulationConsumer checks formal state and action projection, mixed-population rejection, and absent-member action rejection; the legacy ModelCollectionGeneratedMachineTests suite was removed with its API. NativeSwiftEmitter+Projection performs typed-to-formal conversion at serialization, and TLAStateProjection validates every recursive value case before exposure. Hosted ordinary CI passed the historical suites at 89eeff36; the cutover still requires final-head admission.",
       "evidence": [{
         "sourceSHA": "89eeff361e881f4bb1d5dbbc3e7a71c464fdad44",
@@ -9567,7 +9567,7 @@
     {
       "id": "AC-12",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "ModelMacro compiles #spec during macro expansion, and NativeSwiftEmitter emits typed machine methods without runtime compilation. Generated application execution, MachineValidator, NativeValidationRunner, and the active temporal/symmetry conformance workflows consume generated native transitions. A source call-site audit at a736e947 finds no ModelChecker, CompiledRuntime, RefinementChecker, or expression-evaluator call in migrated application examples, NativeValidationRunner, MachineValidationEvidence, or the native validation engine. The package-only ModelChecker and formal interpreter remain in formal-core tests and are not a migrated application or native-checking path; AC-12 does not require deleting a separate test oracle. TLC invocation is confined to validation infrastructure and independently checks the exported TLA, not the Swift machine. Direct-TLASpec corpus ports without generated machines retain separate migration gaps and cannot be credited as native configurations. This criterion is implemented; final-head hosted admission and the full corpus remain separate requirements.",
       "evidence": [{
         "sourceSHA": "033c3c4225f0b9d88582aebb11806ea15a009bd5",
@@ -9582,7 +9582,7 @@
     {
       "id": "AC-13",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "Duplicate public record-schema and configuration APIs, compatibility spellings, hand-maintained example TLA/CFG, and obsolete fixture-name aliases have been removed. Model-owned #spec scenarios supply registered bindings and checks; formal-core Var/Variable/Action remains only for generated or explicitly formal fixtures. A source audit at 852295bc found no legacy application authoring in Examples and no hand-maintained example TLA/CFG. README, Design, and ProductionReadiness describe the generated checker and justify the package-only formal interpreter's compiler/fixture boundary. Incomplete raw SimpleAllocator, NanoBlockchain, and EWD998Termination fixtures remain removed; the existing AsyncTerminationDetection model is migrated to #spec. Other EWD998 family models are deferred to a family-specific PR. Ordinary CI and the full unfiltered hosted matrix passed on 852295bc; this revised candidate requires its own final-head admission.",
       "evidence": [{
         "sourceSHA": "852295bc34d3f76141dbce4c1aa708dd54360e82",
@@ -9598,7 +9598,7 @@
     {
       "id": "AC-14",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "Explicit finite symmetry is opt-in through a registered immutable binding and safety-only TLC scenario; native checking remains unreduced. The source-audited ConcreteVerificationGraphTests, SymmetryDomainAdmissionTests, and SymmetryCounterexampleTests reject unsafe reductions, including temporal/refinement modes and non-equivariant domains. The generated native symmetry fixture is checked against independent raw and reduced TLC graphs. On hosted SHA 77ef17da, all four complete scope-2-through-5 orbit comparisons are exact, and ordinary CI plus the full validation gate pass. This accepts the bounded AC-14 contract, not other upstream configurations or a later final SHA.",
       "evidence": [{
         "sourceSHA": "77ef17da74a03eb16ec4080c4e1ecbdf2374934f",
@@ -9613,7 +9613,7 @@
     {
       "id": "AC-15",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "No fairness is inferred. Generated no/weak/strong fairness changes temporal outcomes without changing the complete three-state/four-edge graph, and the exported WF_/SF_ obligations match TLC. Source-audited configured-process, projected-fairness, and process-exemption tests cover the bounded B-04 forms. At hosted SHA 77ef17da, the 25 temporal/symmetry outcomes are exact; projected Cat fairness has complete graph and TypeOK/Victory/deadlock agreement for even and odd scenarios, and Dijkstra's excluded noncritical step has complete graph and MutualExclusion/DeadlockFreedom/deadlock agreement against both generated and pinned-upstream TLC. This accepts AC-15 for the bounded DSL surface; final-head admission and other corpus configurations remain separate.",
       "evidence": [
         {
@@ -9668,7 +9668,7 @@
     {
       "id": "AC-16",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "CompiledLowerer selects every registered property by identity unless a scenario explicitly selects a subset; expectations do not alter that set. The generated scenario carries the same typed selection into native checking and TLA export. At hosted 033c3c42, both ConstantStateClaims configurations select all five declared properties without a repeated check list; expected violations leave the other selected checks and default deadlock enabled. Retained native/generated-TLC comparisons have complete exact initial states, labeled graphs, five property verdicts, and deadlock verdicts for both configurations. Hosted ordinary tests also pass the owner-boundary checks for explicit omissions, disabled-check expectations, and rejection of missing comparison checks. The earlier selected-checks-0 decisive witness remains valid but is not used to claim full-graph or deadlock completion. AC-16 is accepted for this source revision; final-head admission and full corpus coverage remain separate.",
       "evidence": [
         {
@@ -9696,7 +9696,7 @@
     {
       "id": "AC-17",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "recordUnionGap": {
         "graphAndExport": "Diagnostic 52471 passes complete native/formal initial-state, state, and labeled-edge comparisons for nested record unions and same-field disjoint records. The RecordUnionValues scenarios now have source-aligned hosted native/generated-TLC complete-graph and deadlock parity at 77ef17da. They are DSL boundary evidence, not NanoBlockchain upstream parity.",
         "literalBoundary": "Native record-literal emission previously ignored unexpected fields, allowing a larger record to be narrowed into an earlier union alternative. The shared emitter now validates the exact field keys before construction. Diagnostics 79809 and 53930 pass strict and nested literal regressions. The subsequent record-union work retains the same strict boundary.",
@@ -9736,7 +9736,7 @@
     {
       "id": "AC-18",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "reason": "On 04a38db6, hosted StateDeclarationNamesTests, ParameterDeclarationNamesTests, PropertyDeclarationNamesTests, and CompilerBoundaryDiagnosticTests verify source-derived names, immutable Algorithm and Validation bindings, source-located invalid-label rejection, and presentation-only labels. Equal state, parameter, property, and scenario labels retain distinct identities; two Algorithm declarations are invalid regardless of label because a specification has one canonical Algorithm. Both LabelledPropertyClaims scenarios retain distinct names and have complete exact native/generated-TLC graph, property, and deadlock comparisons. The criterion has source-aligned hosted acceptance; final-head admission and the remaining DSL/corpus work are separate.",
       "evidence": [{
         "sourceSHA": "89eeff361e881f4bb1d5dbbc3e7a71c464fdad44",
@@ -9764,7 +9764,7 @@
     {
       "id": "AC-19",
       "status": "implemented",
-      "source": "Documentation/DSLDesign.md",
+      "source": "Documentation/ModelAuthoring.md",
       "localBoundaryAudit": "An untyped empty array initializer was already rejected, but its diagnostic pointed to the whole binding. The exact regression failed before the parser change, then passed with the diagnostic at the empty literal and an explicit-type remedy. The compiler-boundary, native-type, array, set-configuration, generated-record, and enum suites then passed all 92 selected tests. This is local pre-hosted regression evidence; the bounded AC-19 contract is accepted separately below at source-aligned hosted SHA 6203da06.",
       "reason": "The bounded inference contract is accepted at hosted SHA 6203da06. NativeTypeDiagnosticTests covers unambiguous typed operations, unresolved collection members, ambiguous cases, explicit declaration-local annotations, and refusal to infer an earlier state type from later assignments. CompilerBoundaryDiagnosticTests locates invalid action, predicate, refinement, configuration, and Validation bindings at their source; an unsupported helper call fails at its call, and an untyped empty array fails at its initializer with an explicit-type remedy. The exact empty-array regression failed before the parser fix and passed afterward with 92 related boundary, native-type, enum, record, array, and set tests. The source audit traces #spec from ModelMacro through one resolved CompiledProgram: CompiledTypeChecker requires recursively resolved source-variable and binder types; ProgramResolver visits behavior, authored algorithm, formal replacements, refinements, and generated-model refinements, rejecting unresolved result or computation types and function signatures; NativeSwiftEmitter rejects unknown value, order, and projection types. Both generated native execution and generated TLA export consume that program. This accepts the explicitly bounded DSL type contract, not arbitrary Swift expression support, all upstream configurations, or final-head admission.",
       "evidence": [{

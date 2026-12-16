@@ -8,6 +8,55 @@ import sys
 
 
 def cases():
+    yield ("ExecutableFieldIdentityTests/configuredRejectingGuards",
+           "Semantic probe · field-identity-constant-guard · TLC=one commit, one disabled guard, one reached overflow before rejection")
+    for selection in ("available", "unselected"):
+        yield ("ExecutableFieldIdentityTests/configuredPayloadEnabledness",
+               f"Semantic probe · field-identity-payload-{selection} · TLC=three states with only the admitted payload edge and Finish")
+    yield ("ExecutableFieldIdentityTests/configuredSignedNestedOperands",
+           "Semantic probe · field-identity-signed-nested · TLC=two starts, six labeled outcomes, division by zero without a successor")
+    yield ("ExecutableFieldIdentityTests/configuredWideNestedOperands",
+           "Semantic probe · field-identity-wide-nested · TLC=two starts, two labeled outcomes, strict and lazy overflow without successors")
+    yield ("ExecutableFieldIdentityTests/configuredRemovalAndAppend",
+           "Semantic probe · field-identity-remove-append · TLC=two starts, four labeled outcomes, two failing actions without successors")
+    for model in ("counter", "reordered", "flag-set"):
+        yield ("ExecutableFieldIdentityTests/configuredCollectionIdentity",
+               f"Semantic probe · field-identity-{model} · TLC=one start and one labeled insertion")
+    for model, result in (
+        ("twins", "two starts, two labeled copies and first overflow"),
+        ("equal-wrong-writer", "equal values conceal the wrong writer"),
+        ("distinct-wrong-writer", "safetyViolation"),
+    ):
+        yield ("ExecutableFieldIdentityTests/configuredTwinIdentity",
+               f"Semantic probe · field-identity-{model} · TLC={result}")
+    yield ("CompileAssumptionTests/configuredInsertion",
+           "Semantic probe · insertion-assumption · three labeled commits and one disabled overflow action")
+    yield ("CompileAssumptionTests/configuredInsertion",
+           "Semantic probe · insertion-assumption-wrong-declaration · TLC=safetyViolation")
+    yield ("ReachedChoiceTests/exportedChoiceBypassesAnEmptyDomainWhenThePrefixFails",
+           "Semantic probe · reached-choice · starts=1 states=2 edges=1")
+    for member in ("false", "true"):
+        for prop in ("RightPulses", "AllFinish"):
+            result = "completed" if member == "true" and prop == "RightPulses" else "livenessViolation"
+            yield ("RetryFairnessTests/configuredTLC", f"Semantic probe · retry-family-{member}-{prop} · TLC={result}")
+    for strong, result in ((0, "livenessViolation"), (1, "completed")):
+        yield ("RetryFairnessTests/configuredTLC", f"Semantic probe · retry-toggle-{strong} · TLC={result}")
+    for method, original, mutant in (
+        ("configuredHourClockWrapMutation", "hour-wrap-to-one", "hour-wrap-to-two"),
+        ("configuredOmittedOverflowMutation", "retained-overflow", "dropped-overflow"),
+        ("configuredWrongContinuationMutation", "authored-continuation", "wrong-continuation"),
+    ):
+        for case, result in ((original, "completed"), (mutant, "safetyViolation")):
+            yield (f"BehavioralMutationTests/{method}", f"Semantic probe · {case} · TLC={result}")
+    for probe, result in (
+        ("ordered", "completed with five commits and an ordered failure"),
+        ("equal-binder", "equal value; both physical reads reject the stale writer"),
+        ("distinct-binder", "stale writer violates authored state"),
+        ("initial-success", "one initialized state"),
+        ("initial-overflow", "first failure, before bindings and no start"),
+    ):
+        method = "configuredInitialization" if probe.startswith("initial-") else "configuredAssignments"
+        yield (f"AssignmentFamilyTests/{method}", f"Semantic probe · assignment-family-{probe} · TLC={result}")
     yield ("GraphMutationTests/waterJugMutationsPreserveAllOtherGraphFacts",
            "Semantic probe · jug-graph · mutations=rejected")
     for receiver in ("protocol", "enum"):
@@ -19,6 +68,11 @@ def cases():
                f"Semantic probe · loan-wire-{wire} · TLC={outcome}")
     for probe, result in (("original-writer", "completed"), ("wrong-writer", "safetyViolation")):
         yield ("AuthoredReadIdentityTests/emittedActionAndReadSubstitutionAreDistinguishedByTLC",
+               f"Semantic probe · {probe} · TLC={result}")
+    yield ("ProcessTurnContractTests/formalTransferAfterPending",
+           "Semantic probe · process-transfer-after-pending · TLC=completed")
+    for probe, result in (("exact-withdrawal", "completed"), ("short-withdrawal", "safetyViolation")):
+        yield ("WithdrawalActionExpectationTests/configuredWithdrawal",
                f"Semantic probe · {probe} · TLC={result}")
     for probe in ("success", "overflow"):
         yield ("SupersededAssignmentTests/emittedSupersededAssignmentOutcome",
@@ -100,8 +154,11 @@ def check(log):
     passed = re.compile(prefix + r"Test run with [1-9][0-9]* tests? "
                         r"(?:in [1-9][0-9]* suites? )?passed after [0-9]+(?:[.,][0-9]+)? seconds?\.")
     completed = [line for line in lines if summary.fullmatch(line)]
+    # A test name can describe skipped evaluation. Ignore only the quoted
+    # name on start/pass events, never a skip result or its reason.
+    event_name = re.compile(r'^\S*\s*Test "[^"]+" (?=started\.|passed after )')
     if (len(completed) != 1 or not passed.fullmatch(completed[0])
-            or re.search(r"\bskipped\b", log, re.IGNORECASE)):
+            or any(re.search(r"\bskipped\b", event_name.sub("", line), re.IGNORECASE) for line in lines)):
         print("\nMissing clean Swift Testing completion or a required test skipped.")
         return False
     print(f"\n{completed[0]}")

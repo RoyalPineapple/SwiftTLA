@@ -49,6 +49,21 @@ extension AuthoredStateExpansion {
         ]
         members += IdentityMembers.record(fields: fields.map(\.name),
             formalFields: IdentityMembers.fields(in: node))
+        if let argument = arguments?.first(where: { $0.label?.text == "fieldProjections" }),
+           !argument.expression.is(NilLiteralExprSyntax.self) {
+            guard let mapping = argument.expression.as(DictionaryExprSyntax.self), case .elements(let entries) = mapping.content else {
+                throw SourceParseDiagnostic(message: "Expected the registered State projection fields.", source: argument)
+            }
+            let expected = entries.compactMap { entry -> (name: String, type: String)? in
+                guard let name = entry.key.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                      let type = entry.value.as(StringLiteralExprSyntax.self)?.representedLiteralValue else { return nil }
+                return (name, type)
+            }
+            guard expected.count == entries.count else {
+                throw SourceParseDiagnostic(message: "Expected a name and a type for each State projection field.", source: argument)
+            }
+            members += try FieldIdentityProjection.members(state: state, fields: fields, expected: expected)
+        }
         return members + defaultMembers
     }
 

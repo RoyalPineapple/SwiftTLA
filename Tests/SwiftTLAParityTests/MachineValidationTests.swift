@@ -246,8 +246,10 @@ struct MachineValidationTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let report = try NativeValidationRunner.run(
-            scenario: scenario, caseID: "die-hardest-0", maximumStates: 100_000, to: directory)
+            scenario: scenario, caseID: "die-hardest-0", maximumStates: 100_000, stateComparison: .exact, to: directory)
         #expect(!report.graphComplete)
+        #expect(report.search?.identity == .fullSnapshot)
+        #expect(report.search?.comparison == .exact)
         #expect(report.properties["NotSolved"] == .violated)
         #expect(report.deadlock?.rawValue == "unavailable")
     }

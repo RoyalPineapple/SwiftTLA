@@ -88,10 +88,14 @@ extension SwiftEmitter {
         let support = runToCompletionSupport()
         let actions = program.behavior.actions.map { action -> MachineExecutionReport.Action in
             let path: MachineExecutionReport.StepPath
-            switch stepPath(for: action) {
-            case .inPlace: path = .inPlace
-            case .straightLine(_, let commits): path = .straightLine(commitsInPlace: commits)
-            case .tree(let reason): path = .tree(reason)
+            if let plan = model.fieldIdentityPlans[action.id] {
+                path = plan.deferredCollectionWrites.isEmpty ? .straightLine(commitsInPlace: true) : .inPlace
+            } else {
+                switch stepPath(for: action) {
+                case .inPlace: path = .inPlace
+                case .straightLine(_, let commits): path = .straightLine(commitsInPlace: commits)
+                case .tree(let reason): path = .tree(reason)
+                }
             }
             var run: MachineExecutionReport.RunStep?
             if case .plan(let plan) = support, plan.steps.values.contains(where: { $0.compiledAction == action.id }) {

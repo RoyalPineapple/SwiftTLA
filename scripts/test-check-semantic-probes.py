@@ -34,6 +34,12 @@ class SemanticProbeTests(unittest.TestCase):
     def test_complete_reordered_log(self):
         self.assertTrue(accepted([*reversed(receipts), success]))
 
+    def test_skipped_operand_is_not_a_skipped_test(self):
+        name = 'Test "Pinned TLC checks skipped division"'
+        events = [f"◇ {name} started.", f"✔ {name} passed after 1.0 seconds."]
+        self.assertTrue(accepted([*events, *receipts, success]))
+        self.assertFalse(accepted([*events, f"↷ {name} skipped.", *receipts, success]))
+
     def test_every_observation_required_once(self):
         self.assertFalse(accepted([success]))
         for i, observation in enumerate(receipts):

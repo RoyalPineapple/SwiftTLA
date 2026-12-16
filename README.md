@@ -1,12 +1,10 @@
 # SwiftTLA
 
-### Formal design in Swift
+**Write your state machine in Swift. Check it. Ship it.**
 
-**Run the design you checked.**
+SwiftTLA uses a [defined subset of Swift](Documentation/ModelAuthoring.md#language-design-rules) for executable, model-checkable state machines. Write a struct, give it actions, and say what must always be true.
 
-SwiftTLA is a Swift library for modeling algorithms, application workflows and concurrent systems. Its compiler generates executable Swift and a TLA+ model from a single specification.
-
-Explore reachable states, discover counterexamples and replay them through the same Swift API your app uses.
+The native checker explores the same generated machine your app runs. When a rule breaks, inspect the sequence of actions that led there. You can also export the model to TLA+ and check it independently with TLC.
 
 [Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Validation](#from-five-states-to-33-million)
 
@@ -137,4 +135,4 @@ In Xcode, select your local SwiftTLA checkout and add both products. [Complete s
 
 ## Documentation
 
-[Swift Testing walkthrough](Documentation/GettingStarted.md) · [Language guide](Documentation/DSLDesign.md) · [Generated machines](Documentation/GeneratedMachines.md) · [SwiftTLA in practice](Documentation/SwiftTLAInPractice.md) · [How the compiler works](Documentation/Compiler.md)
+[Swift Testing walkthrough](Documentation/GettingStarted.md) · [Language guide](Documentation/ModelAuthoring.md) · [Generated machines](Documentation/GeneratedMachines.md) · [SwiftTLA in practice](Documentation/SwiftTLAInPractice.md) · [How the compiler works](Documentation/Compiler.md)

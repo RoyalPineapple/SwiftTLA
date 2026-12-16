@@ -125,7 +125,7 @@ func benchmarkSeed() -> Int {
 /// Compiles the files as one module, in the given order. The driver type-checks each file in its own job,
 /// so a declaration from one file is first seen from inside another.
 func runExternalGeneratedConsumer(files: [(name: String, source: String)], packageInternal: Bool = false,
-                                  usingCompiler: Bool = false,
+                                  usingCompiler: Bool = false, run: Bool = true,
                                   linkedLibrary: (module: String, plugin: String)? = nil,
                                   benchmark: ExternalConsumerBenchmark? = nil,
                                   recordBuild: ((ExternalConsumerBuildMeasurement) -> Void)? = nil) throws -> (status: Int32, output: String) {
@@ -144,7 +144,7 @@ func runExternalGeneratedConsumer(files: [(name: String, source: String)], packa
     }
     return try compileAgainstTestProducts(
         inputs: inputs, moduleName: "GeneratedConsumer", parseAsLibrary: true, strict: true,
-        usingCompiler: usingCompiler, packageInternal: packageInternal, run: true, linkedLibrary: linkedLibrary,
+        usingCompiler: usingCompiler, packageInternal: packageInternal, run: run, linkedLibrary: linkedLibrary,
         benchmark: benchmark, recordBuild: recordBuild)
 }
 

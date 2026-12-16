@@ -116,7 +116,7 @@ private enum AlgorithmSourceConstruct: Equatable {
         case "StateConstraint": self = .stateConstraint
         case "ActionConstraint": self = .actionConstraint
         case "When": self = .choiceArm
-        case "Guard", "require": self = .whenCondition
+        case "Guard": self = .whenCondition
         case "Assert": self = .assert
         case "Assign": self = .assign
         case "Goto": self = .goto
@@ -1472,6 +1472,7 @@ extension ParserSession {
     struct StructActionHelpers {
         let scope: TypedFacadeScope
         let methods: [String: [FunctionDeclSyntax]]
+        let primitives: ModelPrimitiveBindings
     }
 
     private struct AlgorithmParseBlock {
@@ -1577,12 +1578,17 @@ extension ParserSession {
                     return fail(block)
                 }
                 let saved = structuralBinderName(.statement, of: variable)
-                if let choice = parseChoiceLet(variable, scope: block.scope) {
-                    block.bindings.append((block.parsed, saved, choice.source, true))
-                    block.parsed = []
-                    block.scope = block.scope.extending(binding: choice.name, to: .variable(saved), shape: choice.shape,
-                        dependsOnChoice: true)
-                    continue
+                do {
+                    if let choice = try parseChoiceLet(variable, scope: block.scope, primitives: helpers?.primitives) {
+                        block.bindings.append((block.parsed, saved, choice.source, true))
+                        block.parsed = []
+                        block.scope = block.scope.extending(binding: choice.name, to: .variable(saved), shape: choice.shape,
+                            dependsOnChoice: true)
+                        continue
+                    }
+                } catch {
+                    algorithmSourceDiagnostic = error
+                    return fail(block)
                 }
                 guard let binding = parseFormalLet(variable, scope: block.scope) else { return fail(block) }
                 block.bindings.append((block.parsed, saved, binding.value, false))
@@ -1607,19 +1613,8 @@ extension ParserSession {
             default: return fail(block)
             }
             if let choice = expression.as(IfExprSyntax.self) {
-                // `if oneOf(s) { ... }`: choose first, as `let c = oneOf(s); if c { ... }` does.
-                var chosen: [SyntaxIdentifier: StateExpr] = [:]
-                for element in choice.conditions {
-                    guard case .expression(let syntax) = element.condition, let call = syntax.as(FunctionCallExprSyntax.self),
-                          call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "oneOf" else { continue }
-                    guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-                          let domain = choiceDomain(argument.expression, scope: block.scope) else { return fail(block) }
-                    let saved = structuralBinderName(.expression, of: call)
-                    block.bindings.append((block.parsed, saved, domain.domain, true))
-                    block.parsed = []
-                    chosen[syntax.id] = .variable(saved)
-                }
-                guard let parsed = planIfStatement(choice, scope: block.scope, chosen: chosen) else { return fail(block) }
+                guard let parsed = planIfStatement(choice, scope: block.scope, primitives: helpers?.primitives)
+                else { return fail(block) }
                 next = parsed
                 continue
             }
@@ -1677,9 +1672,24 @@ extension ParserSession {
                 block.parsed += expanded
                 continue
             }
-            let nativeAssertion = authoredState.namesFieldsBare
-                && call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "assert"
-            guard let construct = nativeAssertion ? AlgorithmSourceConstruct.assert : AlgorithmSourceConstruct(call.calledExpression) else {
+            let construct: AlgorithmSourceConstruct
+            if let helpers, let reference = ModelPrimitive.require.call(in: call.calledExpression)
+                ?? ModelPrimitive.assert.call(in: call.calledExpression) {
+                do {
+                    try helpers.primitives.validate(reference, at: call.calledExpression,
+                        lexical: block.scope.containsBinding(named: reference.lookupName))
+                } catch {
+                    algorithmSourceDiagnostic = error
+                    return fail(block)
+                }
+                construct = reference.primitive == .require ? .whenCondition : .assert
+                if reference.primitive == .require, let argument = call.arguments.first,
+                   let field = swiftAssumptionField(argument.expression, scope: block.scope), field.type == .bool {
+                    recordSwiftOperation(.guardField(field.field.name), at: argument.expression)
+                }
+            } else if let parsed = AlgorithmSourceConstruct(call.calledExpression) {
+                construct = parsed
+            } else {
                 if let callee = Self.instanceMethodName(call.calledExpression), callee.first?.isLowercase == true {
                     rejectActionStatement(call, "A step cannot call '\(callee)': each action is its own step. "
                         + "Write the shared statements in this step, or move a shared value into a helper function.")
@@ -1727,6 +1737,10 @@ extension ParserSession {
         if case .array = typedFacadeValueType(lhs, scope: scope) {
             return .set(target: target, value: .tupleConcatenate(target.expression, amount))
         }
+        if let field = swiftAssumptionField(lhs, scope: scope), field.type == .int,
+           rhs.count == 1, let syntax = rhs.first, let operand = swiftAssumptionInteger(syntax, scope: scope) {
+            recordSwiftOperation(.addition(target: field.field.name, operand: operand), at: expression)
+        }
         return .set(target: target, value: .add(target.expression, amount))
     }
 
@@ -1749,6 +1763,11 @@ extension ParserSession {
               case .variable(let target)? = decodeTypedFacadeValue(targetSyntax, scope: scope),
               case .variable(let read)? = decodeTypedFacadeValue(readSyntax, scope: scope) else { return nil }
         observeCopy?((target: targetReference, read: readReference))
+        if let written = swiftAssumptionField(targetSyntax, scope: scope),
+           let loaded = swiftAssumptionField(readSyntax, scope: scope),
+           written.type == loaded.type, written.type == .int || written.type == .bool {
+            recordSwiftOperation(.copy(target: written.field.name, source: loaded.field.name), at: readSyntax)
+        }
         return .set(target: .root(target), value: .variable(read))
     }
 
@@ -1759,26 +1778,36 @@ extension ParserSession {
               let value = decodeTypedFacadeValue(valueSyntax, scope: scope,
                 expectedType: typedFacadeValueType(targetSyntax, scope: scope))
         else { return nil }
+        switch value {
+        case .lessThan, .add:
+            recordSwiftBinaryAssignment(value, target: targetSyntax, value: valueSyntax, scope: scope)
+        default:
+            break
+        }
         return .set(target: target, value: value)
     }
 
     /// For `let x = oneOf(s)`, evaluate the rest of the block once for every member of `s`.
     private func parseChoiceLet(
-        _ declaration: VariableDeclSyntax, scope: TypedFacadeScope
-    ) -> (name: String, source: StateExpr, shape: CompiledValueType?)? {
+        _ declaration: VariableDeclSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
+    ) throws(SourceParseDiagnostic) -> (name: String, source: StateExpr, shape: CompiledValueType?)? {
         guard declaration.bindings.count == 1, let binding = declaration.bindings.first,
               let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
-              let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
-              call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "oneOf",
-              call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil,
-              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty
+              let initial = binding.initializer?.value,
+              let argument = try parseChoiceArgument(initial, scope: scope, primitives: primitives)
         else { return nil }
         if decodesHelperBody {
-            guard let choice = choiceDomain(argument.expression, scope: scope) else { return nil }
+            guard let choice = choiceDomain(argument, scope: scope) else { return nil }
             return (name, choice.domain, choice.element)
         }
-        guard let source = algorithmWithSource(argument.expression, scope: scope) else { return nil }
-        return (name, source, typedFacadeValueType(argument.expression, scope: scope)?.selectedElement)
+        guard let source = algorithmWithSource(argument, scope: scope) else { return nil }
+        return (name, source, typedFacadeValueType(argument, scope: scope)?.selectedElement)
+    }
+
+    private func parseChoiceArgument(
+        _ expression: ExprSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
+    ) throws(SourceParseDiagnostic) -> ExprSyntax? {
+        try (primitives ?? .init(model: nil)).oneOfArgument(in: expression) { scope.containsBinding(named: $0) }
     }
 
     /// The members `oneOf(s)` chooses among, for any Swift collection `s`: a set as it is, a range of integers as
@@ -1969,6 +1998,12 @@ extension ParserSession {
                           let valueSyntax, let value = decodeCollectionUpdate(name, base: target.expression,
                             operand: valueSyntax, type: typedFacadeValueType(receiver, scope: scope), scope: scope)
                     else { return nil }
+                    if member.declName.baseName.sourceIdentifierName == "insert",
+                       let field = swiftAssumptionField(receiver, scope: scope), case .swiftSet = field.authored,
+                       case .set(let elementType) = field.type,
+                       let element = swiftAssumptionField(valueSyntax, scope: scope), element.type == elementType {
+                        recordSwiftOperation(.setInsertion(target: field.field.name, element: element.field.name), at: call)
+                    }
                     return .set(target: target, value: value)
                 }
             } else {
@@ -2147,11 +2182,64 @@ extension ParserSession {
         return nextArm(0)
     }
 
-    /// `if c { ... } else if d { ... } else { ... }`: the same conditional as `If(c) { ... }.ElseIf(d) { ... } else: { ... }`.
+    private struct SwiftIfConditions {
+        let predicate: StateExpr
+        let choices: [(variable: String, source: StateExpr)]
+        let observesChoice: Bool
+
+        func branch(_ body: [AlgorithmStatementModel], otherwise fallback: [AlgorithmStatementModel]) -> AlgorithmStatementModel {
+            choices.reversed().reduce(.ifElse(predicate, body, fallback)) { branch, choice in
+                .with(variable: choice.variable, source: choice.source, [branch])
+            }
+        }
+    }
+
+    private func parseSwiftIfConditions(
+        _ elements: ConditionElementListSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
+    ) -> SwiftIfConditions? {
+        var prefix: StateExpr?
+        var choices: [(variable: String, source: StateExpr)] = []
+        var observesChoice = false
+        for element in elements {
+            guard case .expression(let syntax) = element.condition else {
+                rejectActionStatement(element, "An `if` in a step tests Boolean conditions; it binds no value.")
+                return nil
+            }
+            do {
+                if let argument = try parseChoiceArgument(syntax, scope: scope, primitives: primitives) {
+                    guard let choice = choiceDomain(argument, scope: scope), choice.element == .bool else {
+                        rejectActionStatement(syntax, "An `if` condition must choose from a collection of Boolean values.")
+                        return nil
+                    }
+                    // A false prefix reaches the else arm once. A reached empty domain has no successor.
+                    let source = prefix.map { StateExpr.ifThenElse($0, choice.domain, .setLiteral([.bool(false)])) }
+                        ?? choice.domain
+                    let variable = structuralBinderName(.expression, of: syntax)
+                    choices.append((variable, source))
+                    prefix = .variable(variable)
+                    observesChoice = true
+                    continue
+                }
+            } catch {
+                algorithmSourceDiagnostic = error
+                return nil
+            }
+            guard let predicate = decodeAlgorithmStateExpression(syntax, scope: scope) else {
+                rejectActionStatement(element, "An `if` in a step tests Boolean conditions; it binds no value.")
+                return nil
+            }
+            prefix = prefix.map { .and($0, predicate) } ?? predicate
+            observesChoice = observesChoice || scope.dependsOnChoice(predicate)
+        }
+        guard let prefix else { return nil }
+        return .init(predicate: prefix, choices: choices, observesChoice: observesChoice)
+    }
+
+    /// Keep a later arm's choices inside the preceding arm's fallback.
     private func planIfStatement(
-        _ statement: IfExprSyntax, scope: TypedFacadeScope, chosen: [SyntaxIdentifier: StateExpr] = [:]
+        _ statement: IfExprSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
     ) -> AlgorithmStatementParse? {
-        var arms: [(StateExpr, [AlgorithmStatementModel])] = []
+        var arms: [(SwiftIfConditions, [AlgorithmStatementModel])] = []
 
         // Record which arm a choice reached without evaluating its condition again.
         func marked(_ statements: [AlgorithmStatementModel], at site: TokenSyntax,
@@ -2160,23 +2248,20 @@ extension ParserSession {
             return [.when(.bool(true), armOffset: offset)] + statements
         }
 
-        func nextArm(_ arm: IfExprSyntax, followsChoice: Bool = false) -> AlgorithmStatementParse? {
-            var condition: StateExpr?
-            var hasChoice = followsChoice
-            for element in arm.conditions {
-                guard case .expression(let syntax) = element.condition,
-                      let decoded = chosen[syntax.id] ?? decodeAlgorithmStateExpression(syntax, scope: scope) else {
-                    rejectActionStatement(element, "An `if` in a step tests Boolean conditions; it binds no value.")
-                    return nil
-                }
-                condition = condition.map { .and($0, decoded) } ?? decoded
-                hasChoice = hasChoice || chosen[syntax.id] != nil || scope.dependsOnChoice(decoded)
+        func complete(otherwise fallback: [AlgorithmStatementModel]) -> AlgorithmStatementParse {
+            let nested = arms.reversed().reduce(fallback) { tail, arm in
+                [arm.0.branch(arm.1, otherwise: tail)]
             }
-            guard let condition else { return nil }
-            let observesChoice = hasChoice
+            return .inlineStatements(nested)
+        }
+
+        func nextArm(_ arm: IfExprSyntax, followsChoice: Bool = false) -> AlgorithmStatementParse? {
+            guard let conditions = parseSwiftIfConditions(arm.conditions, scope: scope, primitives: primitives)
+            else { return nil }
+            let observesChoice = followsChoice || conditions.observesChoice
             return .body(arm.body.statements, scope) { statements in
                 let selected = observesChoice ? marked(statements, at: arm.ifKeyword, through: arm.conditions) : statements
-                arms.append((condition, selected))
+                arms.append((conditions, selected))
                 switch arm.elseBody {
                 case .ifExpr(let next)?: return nextArm(next, followsChoice: observesChoice)
                 case .codeBlock(let fallback)?:
@@ -2184,9 +2269,9 @@ extension ParserSession {
                         let branch = observesChoice
                             ? arm.elseKeyword.map { marked(statements, at: $0, through: $0) } ?? statements
                             : statements
-                        return .complete(.conditional(arms, otherwise: branch))
+                        return complete(otherwise: branch)
                     }
-                case nil: return .complete(.conditional(arms, otherwise: []))
+                case nil: return complete(otherwise: [])
                 }
             }
         }

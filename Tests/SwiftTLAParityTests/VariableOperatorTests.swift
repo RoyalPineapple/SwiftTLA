@@ -75,7 +75,7 @@ import UpstreamParity
       ("inSet", "(1 \\in {1, 2})"),
       ("tupleLiteral", "<<1, 2>>"),
       ("ifThen", "(IF TRUE THEN 1 ELSE 2)"),
-      ("enabled", "ENABLED Tick")
+      ("enabled", "(ENABLED Tick)")
     ] as [(String, String)])
   func stateExprMatrix(_ caseName: String, _ expected: String) throws {
     let e: StateExpr

@@ -3,20 +3,27 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 extension ParserSession {
-    static func isProcessFairness(_ property: StructModelSyntax.CheckingProperty) -> Bool {
+    static func processFairnessOperation(
+        _ property: StructModelSyntax.CheckingProperty, primitives: ModelPrimitiveBindings
+    ) throws(SourceParseDiagnostic) -> (FunctionCallExprSyntax, String)? {
         guard property.role == .fairness,
               let call = singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self),
-              let member = call.calledExpression.as(MemberAccessExprSyntax.self) else { return false }
-        return member.base == nil && ["weakForEachProcess", "strongForEachProcess"].contains(member.declName.baseName.text)
+              let operation = try primitives.fairnessOperation(in: call)?.baseName.text,
+              ["weakForEachProcess", "strongForEachProcess"].contains(operation) else { return nil }
+        return (call, operation)
     }
 
     func processFairness(_ model: StructModelSyntax)
         throws(SourceParseDiagnostic) -> (AlgorithmFairness, [AlgorithmLabelModel]) {
-        let declarations = model.properties.filter(Self.isProcessFairness)
-        guard let property = declarations.first else { return (.none, []) }
+        let primitives = ModelPrimitiveBindings(model: model.model)
+        var declarations: [(property: StructModelSyntax.CheckingProperty, call: FunctionCallExprSyntax, rule: String)] = []
+        for property in model.properties {
+            if let (call, rule) = try Self.processFairnessOperation(property, primitives: primitives) {
+                declarations.append((property, call, rule))
+            }
+        }
+        guard let (property, call, rule) = declarations.first else { return (.none, []) }
         guard declarations.count == 1, property.parameters.isEmpty,
-              let call = Self.singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self),
-              let rule = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text,
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               call.arguments.count == 1, let argument = call.arguments.first,
               argument.label?.text == "excluding", let array = argument.expression.as(ArrayExprSyntax.self) else {

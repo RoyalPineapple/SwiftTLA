@@ -322,7 +322,7 @@ public enum MachineSimulator {
             checking: .init(properties: Set(selected.keys), checkDeadlock: false), behavior: behavior,
             fairness: fairness, enabledness: enabledness.map { values in
                 fairness.indices.map { scope in states.map { values[scope]![$0]! } }
-            })
+            }, stateComparison: .exact, searchIdentity: .fullSnapshot)
         let results = graph.temporalResults
         for property in selected.keys.sorted(by: {
             (Machine.formalPropertyNames[$0] ?? String(reflecting: $0))

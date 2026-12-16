@@ -15,7 +15,7 @@ struct StateProjectionPerEvaluationTests {
         #expect(!functions.isEmpty)
         for (name, body) in functions {
             #expect(!body.contains("_projected"), "\(name) declares no projection")
-            #expect(!body.contains("checkedProjection("), "\(name) converts nothing")
+            #expect(!body.contains("checkedProjection(") && !body.contains("_nativeCheckedProjection("), "\(name) converts nothing")
             #expect(!body.contains("_NativeString"), "\(name) uses Swift strings")
         }
     }

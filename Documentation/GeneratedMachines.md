@@ -4,6 +4,9 @@
 The machine owns its execution state and exposes the declared fields through
 the model’s `State` value. Sending a typed action updates the machine in place.
 
+See [What a check establishes](CheckingEvidence.md) for the difference between
+a property outcome, an expected outcome and the scope of a search.
+
 ```swift
 var machine = try BoundedCounter.Machine.makeMachine()
 try machine.send(.advance)
@@ -54,6 +57,13 @@ after completion.
   starting at zero with `require(value < 5)` can advance five times.
   See the [first counter](CounterAndClock.md#write-and-run-your-first-action).
 
+A method marked `@Process` is unavailable to Swift callers. Its `async` body
+expresses the sequence of modeled turns. Replace a direct call such as
+`await model.count()` with calls to the generated `Machine`'s `send(_:)`.
+On a sequential machine that provides `runToCompletion(maximumSteps:)`,
+you can use it to run uniquely enabled turns to completion. Other authored
+async methods retain their Swift availability.
+
 ## State, actions, and transitions
 
 A caller uses three value types.
@@ -71,19 +81,34 @@ the published TLC label.
 | `try machine.send(.enqueueReadRequest(actor: 1))` | `TryRead(1)` |
 
 Authored collection fields keep the declared Swift type, including type
-aliases. See [authored collection types](DSLDesign.md#authored-collection-types)
+aliases. See [authored collection types](ModelAuthoring.md#authored-collection-types)
 for collection spelling and key conversion. Tuples and structural records use
 generated immutable structs. Named Swift records keep their declared types.
 Both record forms expose typed fields. Finite unions become generated enums
 containing exactly their declared values. These mappings apply recursively to
 nested values.
 
-Use `try machine.send(action)` to apply an action with exactly one successor.
-It returns `Void`. Read `machine.state` after success. Save any fields you need
-before sending. A rejected action preserves the complete snapshot and throws
-the first reached evaluation error, or the selection error for a disabled or
-ambiguous action. Use `try await actor.send(action)` for an actor-owned machine.
-`isEnabled(_:)` reports whether an action is currently permitted.
+Use `try machine.send(action)` to commit the only distinct successor of an
+invocation. It returns `Void`. Read `machine.state` after success and save any
+fields you need before sending. Use `try await actor.send(action)` for an
+actor-owned machine.
+
+Distinctness is equality of complete snapshots. Pending effect requests, queued
+messages, and process control can distinguish successors with equal public
+`State` values. If two authored branches yield equal complete snapshots, public
+send commits once. A connected session delivers the committed requests in
+order. The checker can retain both authored occurrences.
+
+| Result of evaluating the invocation | Public send |
+| --- | --- |
+| Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor`. |
+| One distinct successor | Commits that complete snapshot. |
+| Several distinct successors | Throws `GeneratedMachineError.ambiguousAction`. |
+| A reached evaluation error | Throws the first reached error, including when another alternative offered a successor. |
+
+A throw preserves the starting snapshot. `isEnabled(_:)` on a generated machine
+can return `true` for several distinct successors. It can also throw when
+invocation evaluation fails.
 
 Generated model expressions evaluate `ENABLED` only when expression evaluation reaches that operand.
 A false guard or a satisfied alternative can skip the reference and its dependencies.
@@ -94,10 +119,12 @@ The compiler rejects cyclic enabledness dependencies.
 
 `initialMachines()` returns every permitted initial machine. `successors(for:)`
 returns every distinct successor machine for an action without changing the
-receiver. These values retain process control state and application collection
-bindings, so each branch can continue independently. A disabled action returns
-an empty array. `send(_:)` requires exactly one successor and rejects ambiguous
-actions. A computed `static var initial: State` on the model gives
+receiver. A disabled action has an empty list. These values retain process
+control, so each branch can continue independently. When a path already supplies
+an exact destination, `successor(for:matching:)` returns the machine for that
+snapshot if the action can reach it.
+
+A computed `static var initial: State` on the model gives
 `makeMachine()` its default. When fields have explicit initial domains, the
 default must identify one legal snapshot, including its hidden control state.
 Validation explores every legal start in those domains. Without a default,
@@ -129,8 +156,8 @@ typed start when the model declares both.
 | Dictionary literals and collection spelling | The compiler rejects duplicate literal keys in modeled function bindings. Use one spelling of a collection type throughout the model. |
 | Sequence folds | `reduce` takes the accumulator first and visits elements from first to last. `foldRight` takes the element first and visits them from last to first. Use an explicit sequence when the order affects the result or the first failure. |
 
-See [authored collection types](DSLDesign.md#authored-collection-types) and
-[folding sequences](DSLDesign.md#folding-sequences) for examples. To reuse a
+See [authored collection types](ModelAuthoring.md#authored-collection-types) and
+[folding sequences](ModelAuthoring.md#folding-sequences) for examples. To reuse a
 modeled helper across files, follow the external [shared-library client](../Tests/Fixtures/SharedLibraryClient/README.md).
 It defines `AdmissionPolicy` in one library source and calls it from `PolicyGate`
 in the model source. The plugin links the library once. The client exercises
@@ -156,8 +183,8 @@ func runDirectAction() throws {
 }
 ```
 
-Use `isEnabled(_:)` to control user actions. Handle each error from
-`send(_:)` because application events can arrive after the view changes.
+Use `isEnabled(_:)` to advertise available actions. Handle errors from
+`send(_:)`, including ambiguity and changes since the view checked availability.
 
 A machine generated from one sequential algorithm also has
 `runToCompletion(maximumSteps:)`. It takes the algorithm's one possible step
@@ -320,10 +347,13 @@ try pair.send(.meter(.tick))              // previous = 11, last = 12
 try pair.send(.log(.record(value: 5)))    // previous = 12, last = 5
 ```
 
-A successful `Machine.send` settles the wired queues before returning.
-Checking and replay via `Interleaving` can observe each queued delivery
-as a separate step. In a connected session, unwired effects still go to
-the app's receivers. [Paired dispatch tests](../Tests/SwiftTLATests/Checker/PairedMachineCheckingTests.swift)
+A successful paired `Machine.send` settles both wired queues before returning.
+`isEnabled(_:)` only tests the participant's first step. A later delivery can
+still refuse the transaction. If that happens, the complete pair snapshot is
+unchanged. A connected session releases unwired
+requests to the application receivers only after all deliveries succeed.
+Checking and replay via `Interleaving` can observe each queued delivery as a
+separate step. [Paired dispatch tests](../Tests/SwiftTLATests/Checker/PairedMachineCheckingTests.swift)
 
 The wire checks payload types in their declared order. The receiver writes
 `previous = last` before `last = value`. The client checks both fields
@@ -473,6 +503,19 @@ control. Read `report.publicActions` beside the exploration outcome, or call
 
 For a successful send or `.noMatchingSuccessor`, `compiledModel.render(validation: scenario).publicActionChecks` exposes a companion TLA+ module and CFG per selected expectation. Each checks the configured model’s initial state and named action in a one-step run. The ordinary exploration keeps its own check selections. Export reports unsupported evaluation errors, ambiguous-action expectations, and initializers with formal failure predicates. Full-width Swift overflow needs an integer representation the pinned TLC can evaluate. Use `checkPublicActions()` for the native result in those cases.
 
+### Check the exact result of a send
+
+`Machine.Expect` can check the amount of a withdrawal. From a balance of 20,
+a request to withdraw 10 should produce a balance of 10. An implementation that
+subtracts 9 can satisfy a `nonNegativeBalance` invariant and still fail that
+interaction. The example uses the same typed call and expected state with
+both implementations. `checkPublicActions()` checks the named start and
+argument. The selected exploration reports the balance invariant separately.
+An action constraint filters the checker’s admitted transitions. Public send
+uses the generated action behavior before that filtering.
+[Withdrawal model](../Tests/SwiftTLATests/Semantics/WithdrawalActionExpectationFixtures.swift) ·
+[Native and configured TLC tests](../Tests/SwiftTLATests/Semantics/WithdrawalActionExpectationTests.swift)
+
 ### Understand a failure
 
 Print `machine.checkReport(properties:checkDeadlock:maximumStates:)` to inspect one
@@ -515,10 +558,11 @@ value are one state; the graph keeps the first complete state found for each.
 
 `start.replay(witness)` returns the generated machine at the last recorded
 snapshot. Step zero checks the starting snapshot and configuration. Each later
-step follows the recorded action to its recorded snapshot. A mismatch throws
-`ExplorationError.replayMismatch(step:)` with the first differing index.
-Errors evaluating an action propagate. Replay checks that the machine can
-follow the path. The original check supplies the property verdict.
+step selects the successor matching the recorded action and complete destination.
+A mismatch throws `ExplorationError.replayMismatch(step:)` with the first
+differing index. Errors evaluating an action propagate. This establishes that
+the generated machine can follow the recorded path. The original check supplies
+the property verdict.
 
 For a generated `Machine` with actions, start at the recorded configuration
 and complete initial snapshot. `try witness.replay(from: start)` calls the
@@ -529,10 +573,16 @@ reports the first ambiguous step even when a graph path exists.
 
 `replay(from:sending:)` runs a supplied callback and reports
 `dispatch == .callerSupplied` when the snapshots and configuration match.
-This form also works with a model exposed as a flat struct.
 For a pair, public replay on `Interleaving` sends the recorded delivery actions
 individually. The application's paired `Machine.send` settles deliveries as
 part of its own call.
+
+Search-dependent checks can use information from outside the reported path.
+For example, global freeze restricts future moves on every branch once the
+search first finds a solution for a selected component. Replaying a path can
+confirm its generated moves. Checking that a candidate path obeys global freeze
+requires reproducing the configured search, including discoveries on other
+branches. [Global-freeze replay test](../Tests/SwiftTLAParityTests/DieHardestCorpusCheckingTests.swift)
 
 The replay result's `yields(at:)` describes what the checker observed. Equal
 destinations can have distinct authored origins even though public dispatch
@@ -542,7 +592,7 @@ A check can stop at the first violating candidate before all arms have run.
 | What happened? | What can the caller conclude? |
 |---|---|
 | Sending an action found zero successors | The action was disabled at this snapshot. The machine kept its previous state. |
-| Sending an action found several distinct successors | The action was ambiguous. Use `start.replay(witness)` to follow the recorded action and full snapshot at each step, including hidden control. |
+| Sending an action found several distinct successors | Public send could not choose a destination. Use the complete destination from the witness for recorded-path replay. |
 | Evaluating an action threw a model error | Report the operation and its available error detail. A partial assignment inside the action is not a committed transition. |
 | A selected invariant failed | The witness includes a reached snapshot that violates that property. An initial violation can have zero actions. |
 | The search exhausted its frontier | The safety check covered the reachable graph for its supplied starts, configuration, constraints and selection. |

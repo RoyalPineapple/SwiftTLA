@@ -5,6 +5,7 @@ import UpstreamParity
 
 private enum NativeCommandError: Error, CustomStringConvertible {
     case usage
+    case invalidComparison
     case unknownScenario(String)
     case outputExists(String)
     case noStateSearch(String)
@@ -13,9 +14,10 @@ private enum NativeCommandError: Error, CustomStringConvertible {
         switch self {
         case .usage:
             return "Usage: tlc-validate native list"
-                + " | native run --case <id-or-all> --output <directory> --maximum-states <positive-integer>"
-                + " | native check --case <id-or-all> --maximum-states <positive-integer>"
-                + " | native report --case <id-or-all> --maximum-states <positive-integer> [--all-starts]"
+                + " | native run --case <id-or-all> --output <directory> --maximum-states <positive-integer> [--comparison exact|fingerprint64]"
+                + " | native check --case <id-or-all> --maximum-states <positive-integer> [--comparison exact|fingerprint64]"
+                + " | native report --case <id-or-all> --maximum-states <positive-integer> [--comparison exact|fingerprint64] [--all-starts]"
+        case .invalidComparison: return "expected --comparison exact|fingerprint64"
         case .unknownScenario(let id): return "unknown scenario: \(id)"
         case .outputExists(let path): return "output already exists: \(path)"
         case .noStateSearch(let id): return "\(id) checks assumptions only; it has no state search to check"
@@ -35,11 +37,12 @@ func runNative(arguments: [String]) -> Never {
         if arguments.first == "report" {
             exit(runNativeReport(arguments: arguments, output: { print($0) }, diagnostic: writeDiagnostic))
         }
-        guard arguments.count == 7, arguments[0] == "run", arguments[1] == "--case",
+        guard arguments.count >= 7, arguments[0] == "run", arguments[1] == "--case",
               arguments[3] == "--output", arguments[5] == "--maximum-states",
               let maximumStates = Int(arguments[6]), maximumStates > 0 else {
             throw NativeCommandError.usage
         }
+        let comparison = try requestedNativeComparison(arguments.dropFirst(7))
         let caseID = arguments[2] == "all" ? nil : arguments[2]
         let selected = try modelValidationScenarios(caseID: caseID)
         let selectedAssumptions = try assumptionValidationScenarios(caseID: caseID)
@@ -56,16 +59,17 @@ func runNative(arguments: [String]) -> Never {
         for (id, scenario) in selected {
             do {
                 let result = try NativeValidationRunner.run(scenario: scenario, caseID: id,
-                    rendered: batch.render(scenario), maximumStates: maximumStates, to: output.appendingPathComponent(id))
+                    rendered: batch.render(scenario), maximumStates: maximumStates,
+                    stateComparison: comparison, to: output.appendingPathComponent(id))
                 let summary: String
                 switch scenario.checkingMode {
-                case .exhaustive: summary = "complete graph"
+                case .exhaustive: summary = "search exhausted"
                 case .decisiveCounterexample: summary = "decisive result"
                 case .simulation:
                     summary = result.properties.values.contains(.violated)
                         ? "sampled counterexample" : "inconclusive simulation"
                 }
-                print("native \(id): \(summary)")
+                print("native \(id): \(summary); \(nativeComparisonDescription(result))")
             } catch {
                 failures += 1
                 writeDiagnostic("native \(id): \(error)\n")
@@ -88,16 +92,46 @@ func runNative(arguments: [String]) -> Never {
     }
 }
 
+private struct NativeSearchOptions {
+    let scenario: String
+    let maximumStates: Int
+    let comparison: NativeStateComparison?
+    let allStarts: Bool
+
+    init(_ arguments: [String]) throws {
+        guard arguments.count >= 5, arguments[1] == "--case", arguments[3] == "--maximum-states",
+              let limit = Int(arguments[4]), limit > 0 else {
+            throw NativeCommandError.usage
+        }
+        scenario = arguments[2]
+        maximumStates = limit
+        var options = arguments.dropFirst(5).makeIterator()
+        var requested: NativeStateComparison?
+        var listStarts = false
+        while let option = options.next() {
+            switch option {
+            case "--comparison" where requested == nil:
+                guard let value = options.next(), let comparison = NativeStateComparison(rawValue: value) else {
+                    throw NativeCommandError.usage
+                }
+                requested = comparison
+            case "--all-starts" where arguments[0] == "report" && !listStarts:
+                listStarts = true
+            default: throw NativeCommandError.usage
+            }
+        }
+        comparison = requested
+        allStarts = listStarts
+    }
+}
+
 /// The exhaustive search without evidence: one line per case with the verdicts, the counts and the
 /// search's own wall time. Scenario construction and rendering are reported separately.
 private func runNativeCheck(arguments: [String]) -> Never {
     do {
-        guard arguments.count == 5, arguments[1] == "--case", arguments[3] == "--maximum-states",
-              let maximumStates = Int(arguments[4]), maximumStates > 0 else {
-            throw NativeCommandError.usage
-        }
+        let options = try NativeSearchOptions(arguments)
         let loadStartedAt = DispatchTime.now().uptimeNanoseconds
-        let selected = try nativeSearchScenarios(arguments[2])
+        let selected = try nativeSearchScenarios(options.scenario)
         let loadNanoseconds = DispatchTime.now().uptimeNanoseconds - loadStartedAt
         print("native check: scenarios loaded in \(seconds(loadNanoseconds)) s")
         var batch = CorpusRenderBatch()
@@ -108,12 +142,10 @@ private func runNativeCheck(arguments: [String]) -> Never {
                 let rendered = try batch.render(scenario)
                 let renderNanoseconds = DispatchTime.now().uptimeNanoseconds - renderStartedAt
                 let measured = try NativeValidationRunner.check(scenario: scenario, rendered: rendered,
-                    maximumStates: maximumStates)
+                    maximumStates: options.maximumStates, stateComparison: options.comparison)
                 print("native check \(id): \(nativeCheckVerdicts(measured.report)); "
                     + "states=\(measured.report.states) edges=\(measured.report.edges) "
-                    + (scenario.usesView ? "identity=exact-view; " :
-                        "fingerprint-collision-estimate=\(fingerprintCollisionEstimate(states: measured.report.states)) "
-                            + "(uniform independent 64-bit hashes); ")
+                    + nativeComparisonDescription(measured.report) + "; search exhausted; "
                     + "search=\(seconds(measured.searchNanoseconds)) s "
                     + "prepare=\(seconds(renderNanoseconds + measured.preparationNanoseconds)) s")
             } catch {
@@ -130,21 +162,17 @@ private func runNativeCheck(arguments: [String]) -> Never {
 
 package func runNativeReport(arguments: [String], output: (String) -> Void, diagnostic: (String) -> Void) -> Int32 {
     do {
-        let allStarts = arguments.count == 6 && arguments[5] == "--all-starts"
-        guard arguments.count == 5 || allStarts, arguments[1] == "--case", arguments[3] == "--maximum-states",
-              let maximumStates = Int(arguments[4]), maximumStates > 0 else {
-            throw NativeCommandError.usage
-        }
+        let options = try NativeSearchOptions(arguments)
         func present(_ scenario: some ModelValidationScenario, id: String) throws {
-            let report = try scenario.checkReport(maximumStates: maximumStates)
+            let report = try scenario.checkReport(maximumStates: options.maximumStates, stateComparison: options.comparison)
             output("native report \(id)\n\(report.coverage.oneLineSummary)\n\(report)")
-            if allStarts {
+            if options.allStarts {
                 output("All starting candidates")
                 for snapshot in try report.startingSnapshotDescriptions() { output(snapshot) }
             }
         }
         var failures = 0
-        for (id, scenario) in try nativeSearchScenarios(arguments[2]) {
+        for (id, scenario) in try nativeSearchScenarios(options.scenario) {
             do {
                 try present(scenario, id: id)
             } catch {
@@ -182,9 +210,26 @@ private func nativeCheckVerdicts(_ report: NativeValidationReport) -> String {
     return parts.isEmpty ? "no checks selected" : parts.joined(separator: " ")
 }
 
-/// Birthday approximation for a sample this size under uniform independent hashing.
-/// Retained state counts cannot establish a bound on missed states.
-func fingerprintCollisionEstimate(states: Int) -> String {
-    let n = Double(states)
-    return String(format: "%.1e", -expm1(-n * (n - 1) / 0x1p65))
+func requestedNativeComparison(_ options: ArraySlice<String>) throws -> NativeStateComparison? {
+    guard !options.isEmpty else { return nil }
+    guard options.count == 2, options.first == "--comparison", let value = options.last,
+          let comparison = NativeStateComparison(rawValue: value) else {
+        throw NativeCommandError.invalidComparison
+    }
+    return comparison
+}
+
+package func nativeComparisonDescription(_ report: NativeValidationReport) -> String {
+    guard let search = report.search else { return "scope=simulation" }
+    let identity = search.identity == .view ? "view" : "full-snapshot"
+    switch search.comparison {
+    case .exact: return "identity=\(identity) comparison=exact"
+    case .fingerprint64:
+        // The retained count is an illustration, not a bound on how many states were missed.
+        let count = report.states
+        let n = Double(count)
+        let estimate = String(format: "%.1e", -expm1(-n * (n - 1) / 0x1p65))
+        return "identity=\(identity) comparison=fingerprint64 fingerprint-collision-estimate=\(estimate) "
+            + "(sample=\(count) retained identities, assuming uniform independent 64-bit hashes)"
+    }
 }

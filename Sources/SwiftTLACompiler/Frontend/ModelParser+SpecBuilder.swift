@@ -826,7 +826,7 @@ extension ParserSession {
         // A Swift Set<Int> literal in a legacy fixture denotes one closed value.
         if resolvedElement == .int,
            let constructor = expression.as(FunctionCallExprSyntax.self),
-           isCollectionConstructor(constructor, named: "Set"),
+           isCollectionConstructor(constructor, named: "Set", scope: scope),
            constructor.arguments.count == 1, let argument = constructor.arguments.first,
            argument.expression.is(ArrayExprSyntax.self),
            let members = finiteDomain(argument.expression), !members.isEmpty,

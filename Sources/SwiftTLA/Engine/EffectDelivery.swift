@@ -352,6 +352,43 @@ struct EffectDelivery {
         Swift.preconditionFailure("Evaluate isEnabled(_:) through the generated machine.")
     }
 
+    private static func _swiftTLACheckStorage() {
+        SwiftTLA._checkModelFieldTypes(\Self.phase, \State.phase)
+        SwiftTLA._checkModelFieldTypes(\Self.outcome, \State.outcome)
+        SwiftTLA._checkModelFieldTypes(\Self.issued, \State.issued)
+        SwiftTLA._checkModelWritableFieldType(\Self.issued, SwiftTLA.TLAValue.IntegerLiteralType.self)
+        SwiftTLA._checkModelFieldTypes(\Self.delivered, \State.delivered)
+        SwiftTLA._checkModelWritableFieldType(\Self.delivered, SwiftTLA.TLAValue.IntegerLiteralType.self)
+        SwiftTLA._checkModelFieldTypes(\Self.lastIssued, \State.lastIssued)
+        SwiftTLA._checkModelWritableFieldType(\Self.lastIssued, SwiftTLA.TLAValue.IntegerLiteralType.self)
+        SwiftTLA._checkModelFieldTypes(\Self.lastDelivered, \State.lastDelivered)
+        SwiftTLA._checkModelWritableFieldType(\Self.lastDelivered, SwiftTLA.TLAValue.IntegerLiteralType.self)
+        SwiftTLA._checkModelFieldTypes(\Self.outerIssued, \State.outerIssued)
+        SwiftTLA._checkModelFieldTypes(\Self.outerDelivered, \State.outerDelivered)
+        SwiftTLA._checkModelReadTypes(\Self.maximumRequests, \Configuration.maximumRequests)
+        SwiftTLA._checkModelReadType(\Self.maximumRequests, SwiftTLA.TLAValue.IntegerLiteralType.self)
+        SwiftTLA._checkModelReadTypes(\Self.maximumNesting, \Configuration.maximumNesting)
+        SwiftTLA._checkModelReadType(\Self.maximumNesting, SwiftTLA.TLAValue.IntegerLiteralType.self)
+    }
+
+    private static func _swiftTLACheckAction1() {
+        SwiftTLA._checkModelIntegerAddition(\Self.issued, 1)
+    }
+
+    private static func _swiftTLACheckAction2() {
+        SwiftTLA._checkModelCopy(\Self.lastIssued, \Self.issued)
+        SwiftTLA._checkModelCopy(\Self.lastDelivered, \Self.delivered)
+    }
+
+    private static func _swiftTLACheckAction4() {
+        SwiftTLA._checkModelIntegerAddition(\Self.delivered, 1)
+    }
+
+    private static func _swiftTLACheckAction5() {
+        SwiftTLA._checkModelCopy(\Self.lastIssued, \Self.issued)
+        SwiftTLA._checkModelCopy(\Self.lastDelivered, \Self.delivered)
+    }
+
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
         public typealias State = EffectDelivery.State
         public typealias Action = EffectDelivery.Action
@@ -486,6 +523,9 @@ struct EffectDelivery {
             }
             public var usesView: SwiftTLA.TLAValue.BooleanLiteralType {
                 selectedView != nil
+            }
+            public var enumeratesAllInitialStates: SwiftTLA.TLAValue.BooleanLiteralType {
+                !usesSampledInitialStates
             }
 
             public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
@@ -662,28 +702,28 @@ struct EffectDelivery {
 
             func merging(_ other: Self) -> Self? {
                 var result = self
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_phase_0, other._value_phase_0) else {
+                guard SwiftTLA._nativeMergeUpdate(&result._value_phase_0, other._value_phase_0) else {
                     return nil
                 }
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_outcome_1, other._value_outcome_1) else {
+                guard SwiftTLA._nativeMergeUpdate(&result._value_outcome_1, other._value_outcome_1) else {
                     return nil
                 }
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_issued_2, other._value_issued_2) else {
+                guard SwiftTLA._nativeMergeUpdate(&result._value_issued_2, other._value_issued_2) else {
                     return nil
                 }
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_delivered_3, other._value_delivered_3) else {
+                guard SwiftTLA._nativeMergeUpdate(&result._value_delivered_3, other._value_delivered_3) else {
                     return nil
                 }
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_lastIssued_4, other._value_lastIssued_4) else {
+                guard SwiftTLA._nativeMergeUpdate(&result._value_lastIssued_4, other._value_lastIssued_4) else {
                     return nil
                 }
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_lastDelivered_5, other._value_lastDelivered_5) else {
+                guard SwiftTLA._nativeMergeUpdate(&result._value_lastDelivered_5, other._value_lastDelivered_5) else {
                     return nil
                 }
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_outerIssued_6, other._value_outerIssued_6) else {
+                guard SwiftTLA._nativeMergeUpdate(&result._value_outerIssued_6, other._value_outerIssued_6) else {
                     return nil
                 }
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_outerDelivered_7, other._value_outerDelivered_7) else {
+                guard SwiftTLA._nativeMergeUpdate(&result._value_outerDelivered_7, other._value_outerDelivered_7) else {
                     return nil
                 }
 
@@ -845,7 +885,7 @@ struct EffectDelivery {
                             return try _predicate3() && _predicate4()
                         }
                         func _predicate3() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                            return ((_value_outerIssued_6.count) < configuration.`maximumNesting`)
+                            return SwiftTLA._nativeLess(SwiftTLA._nativeCount(_value_outerIssued_6), configuration.`maximumNesting`)
                         }
                         func _predicate4() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                             return try _predicate5() || _predicate6()
@@ -874,7 +914,7 @@ struct EffectDelivery {
                                 }())
                         }
                         func _predicate8() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                            return (_value_delivered_3 > 0)
+                            return SwiftTLA._nativeGreater(_value_delivered_3, 0)
                         }
                         return try _predicate2()
                     }()) else {
@@ -922,11 +962,11 @@ struct EffectDelivery {
             }
             if let _pending = _pending0 {
                 let _element0 = _pending
-                _value_outerDelivered_7.append(_element0)
+                SwiftTLA._nativeSequenceAppendInPlace(&_value_outerDelivered_7, _element0)
             }
             if let _pending = _pending1 {
                 let _element1 = _pending
-                _value_outerIssued_6.append(_element1)
+                SwiftTLA._nativeSequenceAppendInPlace(&_value_outerIssued_6, _element1)
             }
             return true
         }
@@ -949,7 +989,7 @@ struct EffectDelivery {
                                 }())
                         }
                         func _predicate10() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                            return (_value_issued_2 < configuration.`maximumRequests`)
+                            return SwiftTLA._nativeLess(_value_issued_2, configuration.`maximumRequests`)
                         }
                         return try _predicate11()
                     }()) else {
@@ -995,7 +1035,7 @@ struct EffectDelivery {
                 let ___atomic_0_11 = Outcome.`rejected`
                 let ___atomic_1_12 = _value_issued_2
                 let ___atomic_2_13 = _value_delivered_3
-                if ((_value_outerIssued_6.count) == 0) {
+                if (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(_value_outerIssued_6), 0)) {
                     let ___atomic_3_14 = Phase.`idle`
                     let ___atomic_4_15 = 0
                     let ___atomic_5_16 = 0
@@ -1007,9 +1047,9 @@ struct EffectDelivery {
                     _next0 = ___atomic_3_14
                 } else {
                     let ___atomic_6_17 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (_value_outerIssued_6.count)
+                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(_value_outerIssued_6)
                             let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
+                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
                         return _arithmetic2
                         }())
                     let ___atomic_7_18 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1020,12 +1060,12 @@ struct EffectDelivery {
                                     let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                         return _arithmetic2
                                 }())
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                         }())
                     let ___atomic_8_19 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (_value_outerDelivered_7.count)
+                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(_value_outerDelivered_7)
                             let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
+                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
                         return _arithmetic2
                         }())
                     let ___atomic_9_20 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1036,9 +1076,9 @@ struct EffectDelivery {
                                     let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                         return _arithmetic2
                                 }())
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                         }())
-                    if (___atomic_9_20 > 0) {
+                    if SwiftTLA._nativeGreater(___atomic_9_20, 0) {
                         let ___atomic_10_21 = Phase.`delivering`
                         let ___atomic_11_22 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             let _sequenceValue = _value_outerIssued_6
@@ -1048,7 +1088,7 @@ struct EffectDelivery {
                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                             return _arithmetic2
                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceRemoving(_sequenceValue, at: _sequenceIndex)
+                            return try SwiftTLA._nativeSequenceRemoving(_sequenceValue, at: _sequenceIndex)
                             }())
                         let ___atomic_12_23 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             let _sequenceValue = _value_outerDelivered_7
@@ -1058,7 +1098,7 @@ struct EffectDelivery {
                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                             return _arithmetic2
                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceRemoving(_sequenceValue, at: _sequenceIndex)
+                            return try SwiftTLA._nativeSequenceRemoving(_sequenceValue, at: _sequenceIndex)
                             }())
                         _next3 = ___atomic_9_20
                         _next2 = ___atomic_7_18
@@ -1077,7 +1117,7 @@ struct EffectDelivery {
                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                             return _arithmetic2
                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceRemoving(_sequenceValue, at: _sequenceIndex)
+                            return try SwiftTLA._nativeSequenceRemoving(_sequenceValue, at: _sequenceIndex)
                             }())
                         let ___atomic_14_25 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             let _sequenceValue = _value_outerDelivered_7
@@ -1087,7 +1127,7 @@ struct EffectDelivery {
                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                             return _arithmetic2
                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceRemoving(_sequenceValue, at: _sequenceIndex)
+                            return try SwiftTLA._nativeSequenceRemoving(_sequenceValue, at: _sequenceIndex)
                             }())
                         _next3 = ___atomic_9_20
                         _next2 = ___atomic_7_18
@@ -1172,7 +1212,7 @@ struct EffectDelivery {
                                 }())
                         }
                         func _predicate13() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                            return (_value_delivered_3 < _value_issued_2)
+                            return SwiftTLA._nativeLess(_value_delivered_3, _value_issued_2)
                         }
                         return try _predicate14()
                     }()) else {
@@ -1220,7 +1260,7 @@ struct EffectDelivery {
                                 }())
                         }
                         func _predicate16() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                            return (_value_delivered_3 == _value_issued_2)
+                            return (SwiftTLA._nativeEqual(_value_delivered_3, _value_issued_2))
                         }
                         return try _predicate17()
                     }()) else {
@@ -1229,7 +1269,7 @@ struct EffectDelivery {
                 let ___atomic_0_28 = Outcome.`delivered`
                 let ___atomic_1_29 = _value_issued_2
                 let ___atomic_2_30 = _value_delivered_3
-                if ((_value_outerIssued_6.count) == 0) {
+                if (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(_value_outerIssued_6), 0)) {
                     let ___atomic_3_31 = Phase.`idle`
                     let ___atomic_4_32 = 0
                     let ___atomic_5_33 = 0
@@ -1241,9 +1281,9 @@ struct EffectDelivery {
                     _next0 = ___atomic_3_31
                 } else {
                     let ___atomic_6_34 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (_value_outerIssued_6.count)
+                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(_value_outerIssued_6)
                             let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
+                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
                         return _arithmetic2
                         }())
                     let ___atomic_7_35 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1254,12 +1294,12 @@ struct EffectDelivery {
                                     let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                         return _arithmetic2
                                 }())
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                         }())
                     let ___atomic_8_36 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (_value_outerDelivered_7.count)
+                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(_value_outerDelivered_7)
                             let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._NativeMachineOperations.subtract(_arithmetic0, _arithmetic1)
+                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
                         return _arithmetic2
                         }())
                     let ___atomic_9_37 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1270,9 +1310,9 @@ struct EffectDelivery {
                                     let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                         return _arithmetic2
                                 }())
-                        return try SwiftTLA._NativeMachineOperations.sequenceElement(_sequenceValue, at: _sequenceIndex)
+                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                         }())
-                    if (___atomic_9_37 == 0) {
+                    if (SwiftTLA._nativeEqual(___atomic_9_37, 0)) {
                         let ___atomic_10_38 = Phase.`stepping`
                         let ___atomic_11_39 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             let _sequenceValue = _value_outerIssued_6
@@ -1282,7 +1322,7 @@ struct EffectDelivery {
                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                             return _arithmetic2
                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceRemoving(_sequenceValue, at: _sequenceIndex)
+                            return try SwiftTLA._nativeSequenceRemoving(_sequenceValue, at: _sequenceIndex)
                             }())
                         let ___atomic_12_40 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             let _sequenceValue = _value_outerDelivered_7
@@ -1292,7 +1332,7 @@ struct EffectDelivery {
                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                             return _arithmetic2
                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceRemoving(_sequenceValue, at: _sequenceIndex)
+                            return try SwiftTLA._nativeSequenceRemoving(_sequenceValue, at: _sequenceIndex)
                             }())
                         _next3 = ___atomic_9_37
                         _next2 = ___atomic_7_35
@@ -1311,7 +1351,7 @@ struct EffectDelivery {
                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                             return _arithmetic2
                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceRemoving(_sequenceValue, at: _sequenceIndex)
+                            return try SwiftTLA._nativeSequenceRemoving(_sequenceValue, at: _sequenceIndex)
                             }())
                         let ___atomic_14_42 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             let _sequenceValue = _value_outerDelivered_7
@@ -1321,7 +1361,7 @@ struct EffectDelivery {
                                         let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                             return _arithmetic2
                                     }())
-                            return try SwiftTLA._NativeMachineOperations.sequenceRemoving(_sequenceValue, at: _sequenceIndex)
+                            return try SwiftTLA._nativeSequenceRemoving(_sequenceValue, at: _sequenceIndex)
                             }())
                         _next3 = ___atomic_9_37
                         _next2 = ___atomic_7_35
@@ -1418,13 +1458,11 @@ struct EffectDelivery {
                 guard try Self._step0(&_value_phase_0, &_value_issued_2, &_value_delivered_3, &_value_outerIssued_6, &_value_outerDelivered_7, configuration: configuration) else {
                 return []
             }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                 return [failure]
             }
             defer {
-                if context?._recordsBranchYields == true {
-                    context?._appendBranchYields([.init(arm: nil, retained: true)])
-                }
+                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
             }
             try visit(Snapshot(state: State(phase: _value_phase_0, outcome: state.state.outcome, issued: _value_issued_2, delivered: _value_delivered_3, lastIssued: state.state.lastIssued, lastDelivered: state.state.lastDelivered, outerIssued: _value_outerIssued_6, outerDelivered: _value_outerDelivered_7)))
             return []
@@ -1436,13 +1474,11 @@ struct EffectDelivery {
                 guard try Self._step1(state.state.phase, &_value_issued_2, configuration: configuration) else {
                 return []
             }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                 return [failure]
             }
             defer {
-                if context?._recordsBranchYields == true {
-                    context?._appendBranchYields([.init(arm: nil, retained: true)])
-                }
+                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
             }
             try visit(Snapshot(state: State(phase: state.state.phase, outcome: state.state.outcome, issued: _value_issued_2, delivered: state.state.delivered, lastIssued: state.state.lastIssued, lastDelivered: state.state.lastDelivered, outerIssued: state.state.outerIssued, outerDelivered: state.state.outerDelivered)))
             return []
@@ -1461,13 +1497,11 @@ struct EffectDelivery {
                 guard try Self._step2(&_value_phase_0, &_value_outcome_1, &_value_issued_2, &_value_delivered_3, &_value_lastIssued_4, &_value_lastDelivered_5, &_value_outerIssued_6, &_value_outerDelivered_7, configuration: configuration) else {
                 return []
             }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                 return [failure]
             }
             defer {
-                if context?._recordsBranchYields == true {
-                    context?._appendBranchYields([.init(arm: nil, retained: true)])
-                }
+                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
             }
             try visit(Snapshot(state: State(phase: _value_phase_0, outcome: _value_outcome_1, issued: _value_issued_2, delivered: _value_delivered_3, lastIssued: _value_lastIssued_4, lastDelivered: _value_lastDelivered_5, outerIssued: _value_outerIssued_6, outerDelivered: _value_outerDelivered_7)))
             return []
@@ -1479,13 +1513,11 @@ struct EffectDelivery {
                 guard try Self._step3(&_value_phase_0, configuration: configuration) else {
                 return []
             }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                 return [failure]
             }
             defer {
-                if context?._recordsBranchYields == true {
-                    context?._appendBranchYields([.init(arm: nil, retained: true)])
-                }
+                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
             }
             try visit(Snapshot(state: State(phase: _value_phase_0, outcome: state.state.outcome, issued: state.state.issued, delivered: state.state.delivered, lastIssued: state.state.lastIssued, lastDelivered: state.state.lastDelivered, outerIssued: state.state.outerIssued, outerDelivered: state.state.outerDelivered)))
             return []
@@ -1497,13 +1529,11 @@ struct EffectDelivery {
                 guard try Self._step4(state.state.phase, state.state.issued, &_value_delivered_3, configuration: configuration) else {
                 return []
             }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                 return [failure]
             }
             defer {
-                if context?._recordsBranchYields == true {
-                    context?._appendBranchYields([.init(arm: nil, retained: true)])
-                }
+                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
             }
             try visit(Snapshot(state: State(phase: state.state.phase, outcome: state.state.outcome, issued: state.state.issued, delivered: _value_delivered_3, lastIssued: state.state.lastIssued, lastDelivered: state.state.lastDelivered, outerIssued: state.state.outerIssued, outerDelivered: state.state.outerDelivered)))
             return []
@@ -1522,13 +1552,11 @@ struct EffectDelivery {
                 guard try Self._step5(&_value_phase_0, &_value_outcome_1, &_value_issued_2, &_value_delivered_3, &_value_lastIssued_4, &_value_lastDelivered_5, &_value_outerIssued_6, &_value_outerDelivered_7, configuration: configuration) else {
                 return []
             }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                 return [failure]
             }
             defer {
-                if context?._recordsBranchYields == true {
-                    context?._appendBranchYields([.init(arm: nil, retained: true)])
-                }
+                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
             }
             try visit(Snapshot(state: State(phase: _value_phase_0, outcome: _value_outcome_1, issued: _value_issued_2, delivered: _value_delivered_3, lastIssued: _value_lastIssued_4, lastDelivered: _value_lastDelivered_5, outerIssued: _value_outerIssued_6, outerDelivered: _value_outerDelivered_7)))
             return []
@@ -1542,13 +1570,11 @@ struct EffectDelivery {
                 guard try Self._step6(&_value_outcome_1, &_value_lastIssued_4, &_value_lastDelivered_5, configuration: configuration) else {
                 return []
             }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                 return [failure]
             }
             defer {
-                if context?._recordsBranchYields == true {
-                    context?._appendBranchYields([.init(arm: nil, retained: true)])
-                }
+                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
             }
             try visit(Snapshot(state: State(phase: state.state.phase, outcome: _value_outcome_1, issued: state.state.issued, delivered: state.state.delivered, lastIssued: _value_lastIssued_4, lastDelivered: _value_lastDelivered_5, outerIssued: state.state.outerIssued, outerDelivered: state.state.outerDelivered)))
             return []
@@ -1560,13 +1586,11 @@ struct EffectDelivery {
                 guard try Self._step7(&_value_phase_0, configuration: configuration) else {
                 return []
             }
-            } catch let failure as NativeMachineEvaluationError where failure.isModelEvaluationFailure {
+            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                 return [failure]
             }
             defer {
-                if context?._recordsBranchYields == true {
-                    context?._appendBranchYields([.init(arm: nil, retained: true)])
-                }
+                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
             }
             try visit(Snapshot(state: State(phase: _value_phase_0, outcome: state.state.outcome, issued: state.state.issued, delivered: state.state.delivered, lastIssued: state.state.lastIssued, lastDelivered: state.state.lastDelivered, outerIssued: state.state.outerIssued, outerDelivered: state.state.outerDelivered)))
             return []
@@ -1659,10 +1683,10 @@ struct EffectDelivery {
             }
         }
         public func isEnabled(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _sendOutcome(for: action).isEnabled
+            try SwiftTLA._nativeSendIsEnabled(_sendOutcome(for: action))
         }
         public func successors(for action: Action) throws -> [Self] {
-            try _successors(for: action).map { execution in
+            try SwiftTLA._nativeMap(_successors(for: action)) { execution in
                 return Self(execution: execution, configuration: configuration)
             }
         }
@@ -1671,7 +1695,7 @@ struct EffectDelivery {
             var match: Self?
             do {
                 let failures = try _visitSuccessors(for: action, checking: &context) { execution in
-                    if execution == target {
+                    if SwiftTLA._nativeEqual(execution, target) {
                         match = Self(execution: execution, configuration: configuration)
                         throw _StopSuccessorTraversal()
                     }
@@ -1721,7 +1745,7 @@ struct EffectDelivery {
         public func actionCandidates() throws -> [Action] {
             var result: [Action] = []
             try _visitActionCandidates {
-                result.append($0)
+                SwiftTLA._appendNativeOutcome(&result, $0)
             }
             return result
         }
@@ -1729,7 +1753,7 @@ struct EffectDelivery {
             var context: CheckingContext<CheckingRegisters>?
             var result: [(action: Action, machine: Self)] = []
             _ = try _visitSuccessors(checking: &context) { action, machine in
-                result.append((action, machine))
+                SwiftTLA._appendNativeOutcome(&result, (action, machine))
                 return true
             }
             return result
@@ -1761,12 +1785,12 @@ struct EffectDelivery {
                                 throw error
                             }
                         }
-                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && reason.isModelEvaluationFailure {
-                        failures.append(reason)
+                    } catch let reason as NativeMachineEvaluationError where !callbackFailed && SwiftTLA._nativeIsModelEvaluationFailure(reason) {
+                        SwiftTLA._appendNativeOutcome(&failures, reason)
                     } catch {
                         throw error
                     }
-                    if !failures.isEmpty, let arrival = context?._arrivalEvaluationFailure(action: action, failures: failures) {
+                    if !SwiftTLA._nativeIsEmpty(failures), let arrival = context?._arrivalEvaluationFailure(action: action, failures: failures) {
             throw arrival
                     }
                     for reason in failures {
@@ -1781,18 +1805,18 @@ struct EffectDelivery {
             return found
         }
         public func enabledActions() throws -> [Action] {
-            try actionCandidates().filter {
+            try SwiftTLA._nativeFilter(actionCandidates()) {
                 try isEnabled($0)
             }
         }
         private func _sendOutcome(for action: Action) throws -> SwiftTLA._NativeSendOutcome<Snapshot> {
             var context: CheckingContext<CheckingRegisters>?
-            return try SwiftTLA._NativeSendOutcome<Snapshot>.collect { visit in
+            return try SwiftTLA._nativeCollectSendOutcome { visit in
                 try _visitSuccessors(for: action, checking: &context, visit)
             }
         }
         private mutating func _applySelected(_ action: Action) throws {
-            let next = try _sendOutcome(for: action).selected(missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
+            let next = try SwiftTLA._nativeSelectedSendOutcome(_sendOutcome(for: action), missing: .noMatchingSuccessor, ambiguous: .ambiguousAction)
             _execution = next
         }
         private mutating func _commitSelected(_ action: Action) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1921,18 +1945,18 @@ struct EffectDelivery {
                 return try _predicate21() && _predicate22()
             }
             func _predicate21() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.issued <= configuration.`maximumRequests`)
+                return SwiftTLA._nativeLessOrEqual(state.state.issued, configuration.`maximumRequests`)
             }
             func _predicate22() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return ((state.state.outerIssued.count) <= configuration.`maximumNesting`)
+                return SwiftTLA._nativeLessOrEqual(SwiftTLA._nativeCount(state.state.outerIssued), configuration.`maximumNesting`)
             }
             func _predicate19() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return ((state.state.outerIssued.count) == (state.state.outerDelivered.count))
+                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.outerIssued), SwiftTLA._nativeCount(state.state.outerDelivered)))
             }
             return try _predicate20()
         }
         private static func _invariant1(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            (state.state.delivered <= state.state.issued)
+            SwiftTLA._nativeLessOrEqual(state.state.delivered, state.state.issued)
         }
         private static func _invariant2(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             func _predicate25() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1949,7 +1973,7 @@ struct EffectDelivery {
                     }())
             }
             func _predicate24() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.delivered == 0)
+                return (SwiftTLA._nativeEqual(state.state.delivered, 0))
             }
             return try _predicate25()
         }
@@ -1987,13 +2011,13 @@ struct EffectDelivery {
                 return try _predicate33() && _predicate34()
             }
             func _predicate33() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.issued == 0)
+                return (SwiftTLA._nativeEqual(state.state.issued, 0))
             }
             func _predicate34() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.delivered == 0)
+                return (SwiftTLA._nativeEqual(state.state.delivered, 0))
             }
             func _predicate32() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return ((state.state.outerIssued.count) == 0)
+                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.outerIssued), 0))
             }
             return try _predicate28()
         }
@@ -2012,7 +2036,7 @@ struct EffectDelivery {
                     }())
             }
             func _predicate36() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.lastDelivered == 0)
+                return (SwiftTLA._nativeEqual(state.state.lastDelivered, 0))
             }
             return try _predicate37()
         }
@@ -2031,7 +2055,7 @@ struct EffectDelivery {
                     }())
             }
             func _predicate39() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.lastDelivered == state.state.lastIssued)
+                return (SwiftTLA._nativeEqual(state.state.lastDelivered, state.state.lastIssued))
             }
             return try _predicate40()
         }
@@ -2053,10 +2077,10 @@ struct EffectDelivery {
                 return try _predicate44() && _predicate45()
             }
             func _predicate44() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.lastIssued == 0)
+                return (SwiftTLA._nativeEqual(state.state.lastIssued, 0))
             }
             func _predicate45() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.lastDelivered == 0)
+                return (SwiftTLA._nativeEqual(state.state.lastDelivered, 0))
             }
             return try _predicate43()
         }
@@ -2078,10 +2102,10 @@ struct EffectDelivery {
                 return try _predicate49() && _predicate50()
             }
             func _predicate49() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.lastIssued == 0)
+                return (SwiftTLA._nativeEqual(state.state.lastIssued, 0))
             }
             func _predicate50() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (state.state.lastDelivered == 0)
+                return (SwiftTLA._nativeEqual(state.state.lastDelivered, 0))
             }
             return try _predicate48()
         }
@@ -2090,29 +2114,29 @@ struct EffectDelivery {
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
-            if checking.contains(.bounded), try !Self._invariant0(in: _execution, atLevel: level, configuration: configuration) {
-                result.append(.bounded)
+            if SwiftTLA._nativeSetContains(checking, .bounded), try !Self._invariant0(in: _execution, atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .bounded)
             }
-            if checking.contains(.deliveredInIssueOrder), try !Self._invariant1(in: _execution, atLevel: level, configuration: configuration) {
-                result.append(.deliveredInIssueOrder)
+            if SwiftTLA._nativeSetContains(checking, .deliveredInIssueOrder), try !Self._invariant1(in: _execution, atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .deliveredInIssueOrder)
             }
-            if checking.contains(.nothingIsDeliveredBeforeTheCommit), try !Self._invariant2(in: _execution, atLevel: level, configuration: configuration) {
-                result.append(.nothingIsDeliveredBeforeTheCommit)
+            if SwiftTLA._nativeSetContains(checking, .nothingIsDeliveredBeforeTheCommit), try !Self._invariant2(in: _execution, atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .nothingIsDeliveredBeforeTheCommit)
             }
-            if checking.contains(.noSendInFlightOwesNothing), try !Self._invariant3(in: _execution, atLevel: level, configuration: configuration) {
-                result.append(.noSendInFlightOwesNothing)
+            if SwiftTLA._nativeSetContains(checking, .noSendInFlightOwesNothing), try !Self._invariant3(in: _execution, atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .noSendInFlightOwesNothing)
             }
-            if checking.contains(.rejectedStepDeliveredNothing), try !Self._invariant4(in: _execution, atLevel: level, configuration: configuration) {
-                result.append(.rejectedStepDeliveredNothing)
+            if SwiftTLA._nativeSetContains(checking, .rejectedStepDeliveredNothing), try !Self._invariant4(in: _execution, atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .rejectedStepDeliveredNothing)
             }
-            if checking.contains(.returnedSendDeliveredEveryRequest), try !Self._invariant5(in: _execution, atLevel: level, configuration: configuration) {
-                result.append(.returnedSendDeliveredEveryRequest)
+            if SwiftTLA._nativeSetContains(checking, .returnedSendDeliveredEveryRequest), try !Self._invariant5(in: _execution, atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .returnedSendDeliveredEveryRequest)
             }
-            if checking.contains(.refusedSendIssuedNothing), try !Self._invariant6(in: _execution, atLevel: level, configuration: configuration) {
-                result.append(.refusedSendIssuedNothing)
+            if SwiftTLA._nativeSetContains(checking, .refusedSendIssuedNothing), try !Self._invariant6(in: _execution, atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .refusedSendIssuedNothing)
             }
-            if checking.contains(.nothingEndedMeansNothingRecorded), try !Self._invariant7(in: _execution, atLevel: level, configuration: configuration) {
-                result.append(.nothingEndedMeansNothingRecorded)
+            if SwiftTLA._nativeSetContains(checking, .nothingEndedMeansNothingRecorded), try !Self._invariant7(in: _execution, atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .nothingEndedMeansNothingRecorded)
             }
             return result
         }
@@ -2139,10 +2163,10 @@ struct EffectDelivery {
                         return try _predicate51() && _predicate52()
                     }
                     func _predicate51() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (configuration.`maximumRequests` > 0)
+                        return SwiftTLA._nativeGreater(configuration.`maximumRequests`, 0)
                     }
                     func _predicate52() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (configuration.`maximumNesting` >= 0)
+                        return SwiftTLA._nativeGreaterOrEqual(configuration.`maximumNesting`, 0)
                     }
                     return try _predicate53()
                 }())

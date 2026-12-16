@@ -55,6 +55,12 @@ package struct CompiledEnums: Sendable {
                 switch node.operation {
                 case .add where node.resultType == .int && node.children.count == 2:
                     pending.append(contentsOf: node.children)
+                case .subtract, .multiply, .swiftQuotient, .swiftRemainder, .negate:
+                    // A later operand can fail without changing the types of earlier captures.
+                    // The separate numeric-enum projection contract still only admits addition.
+                    guard !requiresProjection, node.resultType == .int,
+                          node.children.count == (node.operation == .negate ? 1 : 2) else { return nil }
+                    pending.append(contentsOf: node.children)
                 case .convert where integerProjectionInput(node) != nil:
                     usesRepresentation = true
                 case .value(.integer), .stateVariable, .boundValue:
@@ -70,6 +76,11 @@ package struct CompiledEnums: Sendable {
             body = continuation
         }
         guard !requiresProjection || usesRepresentation else { return nil }
+        // A rejecting frame still evaluates its preceding definitions. A failure there
+        // observes the ordered prefix even though no state assignment can commit.
+        if !requiresProjection, !binders.isEmpty, case .guard_(let test) = body, test.booleanConstant == false {
+            return binders
+        }
         let captured = Set(binders)
         var frame = [body]
         var writesCapture = false

@@ -112,6 +112,10 @@ and duplicate observations fail the job.
 - **Ordinary.** Run each selected test from `scripts/check-semantic-probes.py`
   with pinned tools. For suites sharing ordinary and train tests, the selected
   function names in that registry define the ordinary subset.
+  `GuardFieldIdentityTests`, `ExtendedFieldIdentityFormalTests` and `PayloadFieldIdentityTests` extend
+  `ExecutableFieldIdentityTests`. The registry requires their TLC results for
+  nested arithmetic, lazy evaluation, rollback after collection writes and
+  payload membership with and without the selected invariant.
 - **Train.** Run the remaining pinned-tool unit cases on the integrated
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. The suites below

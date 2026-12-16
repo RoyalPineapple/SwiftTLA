@@ -1,6 +1,6 @@
 # Example architecture
 
-Examples follow the [language design rules](../Documentation/DSLDesign.md#language-design-rules).
+Examples follow the [language design rules](../Documentation/ModelAuthoring.md#language-design-rules).
 
 - Declare formal state and properties on a `@TLAModel` struct. Use `@Action`
   for independent transitions and `@Process` for ordered turns. Let the compiler

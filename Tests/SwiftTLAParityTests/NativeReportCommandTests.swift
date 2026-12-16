@@ -1,8 +1,98 @@
+import Foundation
 import SwiftTLAPortChecker
+import SwiftTLA
+import SwiftTLACompiler
 import Testing
 import UpstreamParity
 
 struct NativeReportCommandTests {
+    @Test("The detailed command distinguishes the requested comparison from the effective one")
+    func reportComparison() throws {
+        let id = "diagnostic-report-history-full"
+        let exact = try report(id, limit: 3, allStarts: true, comparison: "exact")
+        #expect(exact.contains("State comparison · exact equality\n"))
+        #expect(exact.contains("historyBelowTwo  VIOLATED · expected to hold"))
+        #expect(exact.contains("All starting candidates\n"))
+        let hashed = try report(id, limit: 1, comparison: "fingerprint64")
+        #expect(hashed.contains("State comparison · 64-bit fingerprints\n"))
+        #expect(hashed.contains("historyBelowTwo  UNDETERMINED · state limit"))
+        let view = try report("diagnostic-report-history-byphase", limit: 3, comparison: "fingerprint64")
+        #expect(view.contains("Search identity · VIEW\n"))
+        #expect(view.contains("State comparison · exact equality\n"))
+    }
+
+    @Test("Invalid comparison options cannot silently select the default search")
+    func invalidComparison() {
+        for options in [["--comparison"], ["--comparison", "unknown"], ["--comparison", "exact", "--comparison", "fingerprint64"]] {
+            let arguments = ["report", "--case", "diagnostic-report-history-full", "--maximum-states", "3"] + options
+            var diagnostics = ""
+            let status = runNativeReport(arguments: arguments, output: { Issue.record("Unexpected search result \($0)") },
+                                         diagnostic: { diagnostics += $0 })
+            #expect(status == 2)
+            #expect(diagnostics.contains("--comparison exact|fingerprint64"))
+        }
+    }
+
+    @Test("The plain check describes the comparison actually used by the search")
+    func reportsMeasuredComparison() throws {
+        let compiled = try compiledFixture(ReportCommandHistory.self, in: "NativeReportCommandFixtures.swift")
+        func measure(_ id: String, _ comparison: NativeStateComparison) throws -> NativeCheckMeasurement {
+            try PortCatalog.$current.withValue(nativeReportCommandCatalog) {
+                let selected = try modelValidationScenarios(caseID: id)
+                let scenario = try #require(selected.first).scenario
+                let rendered = try compiled.render(validation: scenario)
+                return try NativeValidationRunner.check(scenario: scenario, rendered: rendered,
+                    maximumStates: 3, stateComparison: comparison)
+            }
+        }
+        let exact = try measure("diagnostic-report-history-full", .exact)
+        let hashed = try measure("diagnostic-report-history-full", .fingerprint64)
+        let projected = try measure("diagnostic-report-history-byphase", .fingerprint64)
+        #expect(exact.report.states == 3)
+        #expect(hashed.report.states == exact.report.states)
+        #expect(hashed.report.properties == exact.report.properties)
+        #expect(projected.report.states == 2)
+        #expect(nativeComparisonDescription(exact.report) == "identity=full-snapshot comparison=exact")
+        #expect(nativeComparisonDescription(projected.report) == "identity=view comparison=exact")
+        let description = nativeComparisonDescription(hashed.report)
+        #expect(description.contains("identity=full-snapshot comparison=fingerprint64"))
+        #expect(description.contains("sample=3 retained identities, assuming uniform independent 64-bit hashes"))
+    }
+
+    @Test("The plain and retained searches honor the scenario policy and an explicit override")
+    func scenarioComparisonPolicy() throws {
+        let scenario = ExactReportCommandScenario(base: .run("exact", checking: [.historyBelowTwo], deadlock: nil))
+        try expectReportedSearch(scenario, identity: .fullSnapshot, comparison: .exact)
+        try expectReportedSearch(scenario, override: .fingerprint64, identity: .fullSnapshot, comparison: .fingerprint64)
+    }
+
+    @Test("The retained VIEW search reports exact equality after a fingerprint request")
+    func viewComparisonPolicy() throws {
+        let scenario = ReportCommandHistory.Machine.ValidationScenario.run(
+            "view", checking: [.historyBelowTwo], deadlock: nil, view: .phaseKey)
+        try expectReportedSearch(scenario, override: .fingerprint64, identity: .view, comparison: .exact)
+    }
+
+    private func expectReportedSearch(_ scenario: some ModelValidationScenario, override: NativeStateComparison? = nil,
+                                      identity: NativeSearchIdentity, comparison: NativeStateComparison) throws {
+        let compiled = try compiledFixture(ReportCommandHistory.self, in: "NativeReportCommandFixtures.swift")
+        let rendered = try compiled.render(validation: scenario)
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: output) }
+        let measured = try NativeValidationRunner.check(scenario: scenario, rendered: rendered,
+            maximumStates: 3, stateComparison: override)
+        let report = try NativeValidationRunner.run(scenario: scenario, caseID: scenario.name, rendered: rendered,
+            maximumStates: 3, stateComparison: override, to: output)
+        let retained = try JSONDecoder().decode(NativeValidationReport.self,
+            from: Data(contentsOf: output.appendingPathComponent("report.json")))
+        #expect(retained.search?.identity == identity)
+        #expect(retained.search?.comparison == comparison)
+        #expect(retained.search == report.search)
+        #expect(retained.search == measured.report.search)
+        #expect(retained.graphComplete)
+        #expect(retained.states == measured.report.states)
+    }
+
     @Test("The native report command discloses VIEW coverage and distinguishes an expected full-state violation")
     func hiddenHistory() throws {
         let reduced = try report("diagnostic-report-history-byphase", limit: 3, allStarts: true)
@@ -10,7 +100,7 @@ struct NativeReportCommandTests {
         let summary = try #require(reduced.split(separator: "\n").dropFirst().first)
         #expect(summary.contains("VIEW phaseKey"))
         #expect(summary.contains("VIEW omitted snapshots"))
-        #expect(summary.contains("1 starting candidate (configured candidates)"))
+        #expect(summary.contains("1 starting candidate (all legal starts)"))
         #expect(summary.contains("search exhausted within 3-state limit"))
         #expect(reduced.contains("Search identity · VIEW\n"))
         #expect(reduced.contains("VIEW name · phaseKey\n"))
@@ -18,7 +108,7 @@ struct NativeReportCommandTests {
         #expect(reduced.contains("Search exhausted\n"))
         #expect(reduced.contains("historyBelowTwo  HELD in every checked state within VIEW scope · expected to hold"))
         #expect(reduced.contains("Checks omitted · historyAtZero"))
-        #expect(reduced.contains("Starting candidates · 1 · configured candidates\n"))
+        #expect(reduced.contains("Starting candidates · 1 · all legal starts\n"))
         #expect(reduced.contains("Scope: 3-state limit · deadlock checking off\n"))
         #expect(reduced.contains("Traversal counts · 1 initial identities · 2 distinct states · 2 retained transitions\n"))
         #expect(reduced.contains("Traversal fairness · none\n"))
@@ -70,10 +160,12 @@ struct NativeReportCommandTests {
         }
     }
 
-    private func report(_ id: String, limit: Int, allStarts: Bool = false) throws -> String {
+    private func report(_ id: String, limit: Int, allStarts: Bool = false, comparison: String? = nil) throws -> String {
         var output: [String] = []
         var diagnostics: [String] = []
-        let arguments = ["report", "--case", id, "--maximum-states", String(limit)] + (allStarts ? ["--all-starts"] : [])
+        var arguments = ["report", "--case", id, "--maximum-states", String(limit)]
+        if allStarts { arguments.append("--all-starts") }
+        if let comparison { arguments += ["--comparison", comparison] }
         let status = PortCatalog.$current.withValue(nativeReportCommandCatalog) {
             runNativeReport(arguments: arguments, output: { output.append($0) }, diagnostic: { diagnostics.append($0) })
         }

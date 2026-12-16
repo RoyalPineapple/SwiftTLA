@@ -13,7 +13,7 @@ extension IRProgram {
                       return type == .controlLocation && variable.id == layout.programCounterID()
                   }
                   return variable.declaration.origin == .source && type != .controlLocation
-                      && isConfiguredScalar(type)
+                      && isConfiguredStorage(type)
                       && (variable.resolvedValueType == nil || variable.resolvedValueType == type)
               }),
               layout.checkingRegisters.isEmpty,
@@ -41,20 +41,17 @@ extension IRProgram {
 
         var extendedArithmetic: Set<CompiledOperation> = []
         var needsWide = behavior.parameterDomains.values.contains { domain in
-            if case .value(.set(let members)) = domain.operation {
-                return members.contains { member in
-                    guard case .integer(let value) = member else { return false }
-                    return Int32(exactly: value) == nil
-                }
-            }
-            return domain.children.contains(where: Self.isWideLiteral)
+            Self.isWideLiteral(domain) || domain.children.contains(where: Self.isWideLiteral)
         }
         for (variable, initialization) in behavior.initializations {
             guard let type = variableTypes[variable] else { return nil }
             switch initialization {
             case .value(let value):
-                guard hasConfiguredLiteral(value, type: type) else { return nil }
-                if Self.isWideLiteral(value) { needsWide = true }
+                // A configured branch or dependent initializer can require a wide integer
+                // before the first action runs. Check its operands as we do for assignments.
+                guard value.resultType == type,
+                      supportsConfiguredExpression(value, allowsArithmetic: true, needsWide: &needsWide,
+                          extendedArithmetic: &extendedArithmetic) else { return nil }
             case .memberOf(let set):
                 guard isConfiguredLiteralSet(set, element: type) else { return nil }
                 if set.children.contains(where: Self.isWideLiteral) { needsWide = true }
@@ -80,6 +77,15 @@ extension IRProgram {
         return needsWide ? extendedArithmetic : nil
     }
 
+    // Set algebra and sequence append preserve the member representation. Keep
+    // indexes, cardinalities and other operations outside this storage rule.
+    private func isConfiguredStorage(_ type: CompiledValueType?) -> Bool {
+        switch type {
+        case .set(.int)?, .set(.bool)?, .array(.int)?, .array(.bool)?: true
+        default: isConfiguredScalar(type)
+        }
+    }
+
     private func isConfiguredScalar(_ type: CompiledValueType?) -> Bool {
         switch type {
         case .int?, .bool?: return true
@@ -97,6 +103,10 @@ extension IRProgram {
         guard expression.resultType == type, expression.children.isEmpty else { return false }
         switch (type, expression.operation) {
         case (.int, .value(.integer)), (.bool, .value(.boolean)): return true
+        case (.set(let element), .value(.set(let members))):
+            return hasConfiguredCollectionMembers(members, of: element)
+        case (.array(let element), .value(.tuple(let members))):
+            return hasConfiguredCollectionMembers(members, of: element)
         case (.controlLocation, .controlLocation(let id)):
             guard layout.programCounterID() != nil, let location = layout.controlLocation(id) else { return false }
             switch location.owner {
@@ -112,6 +122,14 @@ extension IRProgram {
         case (.named(let name), .value(.integer(let value))):
             return isConfiguredScalar(type) && enums.domains[name]?.contains(.integer(value)) == true
         default: return false
+        }
+    }
+
+    private func hasConfiguredCollectionMembers(_ members: some Sequence<CompiledValue>, of type: CompiledValueType) -> Bool {
+        switch type {
+        case .int: members.allSatisfy { if case .integer = $0 { true } else { false } }
+        case .bool: members.allSatisfy { if case .boolean = $0 { true } else { false } }
+        default: false
         }
     }
 
@@ -134,8 +152,17 @@ extension IRProgram {
     }
 
     private static func isWideLiteral(_ expression: IRExpr) -> Bool {
-        guard case .value(.integer(let value)) = expression.operation else { return false }
-        return Int32(exactly: value) == nil
+        guard case .value(let value) = expression.operation else { return false }
+        return containsWideInteger(value)
+    }
+
+    private static func containsWideInteger(_ value: CompiledValue) -> Bool {
+        switch value {
+        case .integer(let integer): Int32(exactly: integer) == nil
+        case .set(let members): members.contains(where: containsWideInteger)
+        case .tuple(let members): members.contains(where: containsWideInteger)
+        default: false
+        }
     }
 
     private func supportsConfiguredAction(_ root: IRAction, needsWide: inout Bool,
@@ -148,11 +175,11 @@ extension IRProgram {
                       supportsConfiguredExpression(rhs, allowsArithmetic: true, needsWide: &needsWide,
                           extendedArithmetic: &extendedArithmetic) else { return false }
             case .unchanged(let target):
-                guard isConfiguredScalar(variableTypes[target])
+                guard isConfiguredStorage(variableTypes[target])
                       || (target == layout.programCounterID() && variableTypes[target] == .controlLocation)
                 else { return false }
             case .define(let binder, let value, let body):
-                guard isConfiguredScalar(value.resultType), bindingTypes[binder] == value.resultType,
+                guard isConfiguredStorage(value.resultType), bindingTypes[binder] == value.resultType,
                       supportsConfiguredExpression(value, allowsArithmetic: true, needsWide: &needsWide,
                           extendedArithmetic: &extendedArithmetic) else { return false }
                 pending.append(body)
@@ -196,8 +223,16 @@ extension IRProgram {
                 }
                 continue
             }
-            guard isConfiguredScalar(type) else { return false }
+            guard isConfiguredStorage(type) else { return false }
             switch node.operation {
+            case .setLiteral:
+                guard case .set(let member) = type, children.allSatisfy({ $0.resultType == member }) else { return false }
+            case .tupleLiteral:
+                guard case .array(let member) = type, children.allSatisfy({ $0.resultType == member }) else { return false }
+            case .union, .intersection, .setDifference:
+                guard case .set = type, children.map(\.resultType) == [type, type] else { return false }
+            case .tupleAppend:
+                guard case .array(let member) = type, children.map(\.resultType) == [type, member] else { return false }
             case .value:
                 guard hasConfiguredLiteral(node, type: type) else { return false }
                 if Self.isWideLiteral(node) { needsWide = true }

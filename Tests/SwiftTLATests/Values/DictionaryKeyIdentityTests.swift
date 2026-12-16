@@ -117,7 +117,7 @@ struct DictionaryKeyIdentityTests {
         typealias Model = AuthoredStringDictionaryModel
         let members = try generatedMemberSources(of: "AuthoredStringDictionaryModel", in: "DictionaryKeyIdentityFixtures.swift")
         let generated = members.values.joined(separator: "\n")
-        #expect(!generated.contains("checkedProjection("))
+        #expect(!generated.contains("checkedProjection(") && !generated.contains("_nativeCheckedProjection("))
         #expect(!generated.contains("_NativeString"))
         #expect(!generated.contains("\\u{301}"))
 
