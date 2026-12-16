@@ -967,6 +967,8 @@ extension ReachabilityGraph where Machine: PublicDispatchMachine {
     package func replayConcreteLasso(
         _ witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>, from start: Machine
     ) throws -> Machine {
+        // A0 → B1 → terminal A2 looks cyclic under VIEW. Require the complete closing snapshot and replay the closing edge.
+        // [Counterexample](../../../Documentation/CompilerSafeguards.md#the-graph-contains-a-cycle-tell-the-user-to-repeat-it-forever)
         guard let initial = witness.prefix.first, let cycleStart = witness.cycle.first,
               witness.prefixActions.count == witness.prefix.count - 1,
               !witness.cycleActions.isEmpty, witness.cycleActions.count == witness.cycle.count - 1,

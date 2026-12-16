@@ -2954,7 +2954,8 @@ struct TLAEmitter {
                     tasks.append(.expression(value))
                 case .caseExpr(let selection):
                     try expression.validateOperandArity()
-                    // A TLA+ CASE with multiple matching guards does not choose the first one.
+                    // Two true guards returning 7 and 19 must select 7. A single TLA+ CASE permits either answer.
+                    // [Counterexample](../../../../Documentation/CompilerSafeguards.md#all-expressions-are-just-lists-of-children)
                     let prefixCount = selection.branchCount - 1
                     var template: [TLAExpressionPart] = []
                     var operands: [IRExpr] = []

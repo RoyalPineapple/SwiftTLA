@@ -80,6 +80,8 @@ extension SwiftBackend {
     /// A macro emits these beside the machine, in the authored type's scope. Their bodies are never called.
     static func assumptionWitnessMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var members: [DeclSyntax] = []
+        // Swift checks these bodies in the author’s scope. Deleting an uncalled witness can let a wrong field type compile.
+        // [Counterexample](../../../Documentation/CompilerSafeguards.md#these-generated-functions-have-no-callers)
         let assumptions = compilation.swiftAssumptions
         let prefix = compilation.surface.swiftAssumptionPrefix
         var storage = [String]()

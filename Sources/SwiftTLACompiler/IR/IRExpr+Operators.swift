@@ -13,6 +13,8 @@ package struct CompiledCaseBranch: Hashable, Sendable {
 package struct CompiledCase: Hashable, Sendable {
     enum OperandRole { case condition, value, otherwise }
 
+    // Keep one complete arm through every rewrite. OTHER alone cannot supply the final condition and value.
+    // [Counterexample](../../../Documentation/CompilerSafeguards.md#all-expressions-are-just-lists-of-children)
     private let first: CompiledCaseBranch
     private let remaining: [CompiledCaseBranch]
     package let otherwise: IRExpr?

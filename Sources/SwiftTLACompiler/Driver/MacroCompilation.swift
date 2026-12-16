@@ -391,6 +391,8 @@ package enum SwiftBackend {
         var members = try emitter.machineMembers()
         try NativeStateConstruction.validate(members, using: emitter)
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
+        // A preferred start can hide a wrong initializer read. Check the generated source slot even when both fields are Int.
+        // [Counterexample](../../../Documentation/CompilerSafeguards.md#there-is-only-one-initial-state-in-the-app)
         try NativeInitializerReads.validate(members, for: compilation)
         var declarations: [DeclSyntax] = []
         guard compilation.namespace else { return members + declarations }
@@ -428,6 +430,8 @@ package enum SwiftBackend {
             for alias in aliases { alias }
             for member in members { member }
         }
+        // Swapping two Int fields still type-checks. Check the emitted projection against the authored declaration.
+        // [Counterexample](../../../Documentation/CompilerSafeguards.md#these-generated-functions-have-no-callers)
         try FieldIdentityProjection.validateMachine(machine, for: compilation)
         try ProcessTransitionValidation.validateMachine(machine, for: compilation)
         if compilation.hasPublicActionDeclarations {

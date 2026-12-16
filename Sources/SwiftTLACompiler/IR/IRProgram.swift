@@ -61,6 +61,8 @@ package struct IRProgram: Sendable {
 
     init(sealing storage: Storage) throws {
         self.storage = storage
+        // A checked call can still have no specialized target. Validate the graph that both emitters will actually see.
+        // [Counterexample](../../../Documentation/CompilerSafeguards.md#the-type-checker-already-checked-this-program)
         try validateResolution()
         try validateInitializationDependencies()
         try validateDomains()

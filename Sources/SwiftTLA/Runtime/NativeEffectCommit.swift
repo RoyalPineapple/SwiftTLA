@@ -13,6 +13,8 @@ struct NativePreparedEffectCommit<Machine: Sendable, Effects: TransitionEffects>
     consuming func publish<Action: Sendable>(
         on session: TransitionEffectSession<Machine, Action, Effects>
     ) -> NativeCommittedEffectDelivery<Effects.Receiver> {
+        // The first callback may reenter the session. Publish before releasing the capability to deliver it.
+        // [Counterexample](../../../Documentation/CompilerSafeguards.md#we-can-publish-the-first-participant-while-we-prepare-the-second)
         session.publishEffectMachine(next)
         return .init(requests: requests)
     }
