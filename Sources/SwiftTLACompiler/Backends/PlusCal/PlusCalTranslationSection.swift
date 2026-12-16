@@ -155,7 +155,7 @@ enum PlusCalTranslationSection {
             if signatures.count == recursive.items.count { return declaration }
             guard let last = signatures.indices.last else { return nil }
             signatures[last].trailingComma = nil
-            recursive.items = ConstantItemListSyntax(signatures)
+            recursive.items = signatures
             return try InspectedSection(.syntax([DeclSyntax(recursive)]))
         }
     }
