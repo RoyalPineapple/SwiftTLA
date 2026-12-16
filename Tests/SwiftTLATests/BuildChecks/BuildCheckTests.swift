@@ -1,0 +1,98 @@
+#if os(macOS) || os(Linux)
+import Foundation
+import SwiftTLA
+import Testing
+@testable import SwiftTLABuildChecks
+
+struct BuildCheckTests {
+    private typealias Scenario = BuildCheckCounter.Machine.ValidationScenario
+    private let origin = BuildCheckOrigin(runID: "fresh-test", toolVersions: ["swift": "test-toolchain"],
+        startedAt: Date(timeIntervalSinceReferenceDate: 1))
+
+    @Test("Exact evidence authorizes successful reuse and remains bound to its request")
+    func exactCompletion() throws {
+        let scenario = Scenario.run("safe", configuration: .init(violate: false), checking: [.bounded], deadlock: nil)
+        let request = try request(for: scenario)
+        let run = try BuildCheck.run(request: request, scenario: scenario, origin: origin)
+        #expect(run.receipt.properties["bounded"]?.observed == .satisfied)
+        #expect(run.receipt.properties["bounded"]?.expected == .satisfied)
+        #expect(run.receipt.scope.stop == .exhausted)
+        #expect(run.receipt.scope.comparison == .exact)
+        #expect(run.receipt.scope.traversal?.distinctStates == 3)
+        #expect(run.receipt.decision(policy: .strict).severity == .success)
+        #expect(run.cacheableReceipt == run.receipt)
+
+        let changed = Scenario.run("safe", configuration: .init(violate: true), checking: [.bounded], deadlock: nil)
+        #expect(throws: BuildCheckError.requestMismatch) {
+            try BuildCheck.run(request: request, scenario: changed, origin: origin)
+        }
+        let receipt = try JSONDecoder().decode(BuildCheckReceipt.self, from: JSONEncoder().encode(run.receipt))
+        #expect(receipt == run.receipt)
+        #expect(receipt.matchesCache(request: request, toolVersions: origin.toolVersions))
+        #expect(!receipt.matchesCache(request: request, toolVersions: ["swift": "stale"]))
+    }
+
+    @Test("An observed violation retains its expectation, authored diagnostic and actual public trace")
+    func counterexamplePresentation() throws {
+        let broken = Scenario.run("broken", configuration: .init(violate: true), checking: [.bounded], deadlock: nil)
+        let run = try BuildCheck.run(request: request(for: broken), scenario: broken, origin: origin)
+        let detail = try #require(run.receipt.counterexample)
+        #expect(detail.steps.compactMap(\.action) == ["tick", "tick"])
+        #expect(detail.publicSendReplay)
+        #expect(run.receipt.properties["bounded"]?.observed == .violated)
+        #expect(run.receipt.properties["bounded"]?.expected == .satisfied)
+        #expect(run.receipt.decision(policy: .warn).severity == .error)
+        let diagnostic = try #require(run.receipt.decision(policy: .strict).diagnostics.first)
+        #expect(diagnostic.location?.fileID.hasSuffix("BuildCheckFixtures.swift") == true)
+        #expect(diagnostic.xcodeDescription.contains(": error:"))
+        #expect(diagnostic.message.contains("tick → tick"))
+        #expect(run.cacheableReceipt == nil)
+
+        let expected = Scenario.run("expected", configuration: .init(violate: true), checking: [],
+            expectingViolations: [.bounded], deadlock: nil)
+        let anticipated = try BuildCheck.run(request: request(for: expected), scenario: expected, origin: origin)
+        #expect(anticipated.receipt.properties["bounded"]?.observed == .violated)
+        #expect(anticipated.receipt.properties["bounded"]?.expected == .violated)
+        #expect(anticipated.receipt.scope.stop == .counterexample)
+        #expect(anticipated.receipt.decision(policy: .warn).severity == .warning)
+        #expect(anticipated.receipt.decision(policy: .strict).severity == .error)
+        #expect(anticipated.cacheableReceipt == nil)
+    }
+
+    @Test("State limits and projected exploration cannot issue proof of exact completion")
+    func limitedEvidence() throws {
+        let full = Scenario.run("capped", configuration: .init(violate: false), checking: [.bounded], deadlock: nil)
+        let capped = try BuildCheck.run(request: request(for: full, limit: 1), scenario: full, origin: origin)
+        #expect(capped.receipt.scope.stop == .stateLimit)
+        #expect(capped.receipt.exactIssues.contains(.searchStopped(.stateLimit)))
+        #expect(capped.receipt.decision(policy: .warn).severity == .warning)
+        #expect(capped.receipt.decision(policy: .strict).severity == .error)
+        #expect(capped.cacheableReceipt == nil)
+
+        let projected = Scenario.run("viewed", configuration: .init(violate: true), checking: [.bounded],
+            deadlock: nil, view: .collapse)
+        let viewed = try BuildCheck.run(request: request(for: projected), scenario: projected, origin: origin)
+        #expect(viewed.receipt.scope.identity == .view)
+        #expect(viewed.receipt.exactIssues.contains(.projectedSearch))
+        #expect(viewed.receipt.decision(policy: .warn).severity == .warning)
+        #expect(viewed.receipt.decision(policy: .strict).severity == .error)
+        #expect(viewed.cacheableReceipt == nil)
+    }
+
+    @Test("The request rejects missing selections and invalid resource limits")
+    func invalidRequest() throws {
+        let empty = Scenario.run("nothing", configuration: .init(violate: false), checking: [], deadlock: nil)
+        #expect(throws: BuildCheckError.noRequirements) { try request(for: empty) }
+
+        let full = Scenario.run("full", configuration: .init(violate: false), checking: [.bounded], deadlock: nil)
+        #expect(throws: BuildCheckError.invalidBudget) { try request(for: full, limit: 0) }
+        #expect(throws: BuildCheckError.invalidBudget) {
+            try BuildCheckRequest(name: "check", scenario: full, maximumStates: 8, timeoutSeconds: .infinity)
+        }
+    }
+
+    private func request(for scenario: Scenario, limit: Int = 8) throws -> BuildCheckRequest {
+        try .init(name: "counter-check", scenario: scenario, maximumStates: limit, timeoutSeconds: 30)
+    }
+}
+#endif

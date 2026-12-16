@@ -18,6 +18,7 @@ let package = Package(
         .library(name: "SwiftTLADeclarations", targets: ["SwiftTLADeclarations"]),
         .library(name: "SwiftTLAStandardLibraries", targets: ["SwiftTLAStandardLibraries"]),
         .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),
+        .library(name: "SwiftTLABuildChecks", targets: ["SwiftTLABuildChecks"]),
         .library(name: "SwiftTLAModelExpansion", targets: ["SwiftTLAModelExpansion"]),
         .library(name: "SwiftTLACompiler", targets: ["SwiftTLACompiler"])
     ],
@@ -130,7 +131,8 @@ let package = Package(
             ],
             swiftSettings: settings
         ),
-        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"], path: "Sources/SwiftTLAPortChecker")
+        .target(name: "SwiftTLAPortChecker", dependencies: ["SwiftTLA", "SwiftTLACompiler", "UpstreamParity"], path: "Sources/SwiftTLAPortChecker"),
+        .target(name: "SwiftTLABuildChecks", dependencies: ["SwiftTLA", crypto], swiftSettings: settings)
     ]
 )
 
@@ -209,6 +211,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
         .testTarget(name: "SwiftTLATests", dependencies: [
             "CompilerFixtures",
             "SwiftTLA",
+            "SwiftTLABuildChecks",
             "SwiftTLAMacros",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",
             "SharedTypeFixtures", "LibraryFixturePlugin", "AccessoryPolicy", "AccessoryModelPlugin",
