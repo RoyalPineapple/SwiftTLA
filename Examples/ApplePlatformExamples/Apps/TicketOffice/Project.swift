@@ -1,10 +1,6 @@
 import ProjectDescription
 import ProjectDescriptionHelpers
 
-let app = Project.exampleApp(
-    "TicketOffice", displayName: "Ticket Office", identifier: "ticket-office",
-    sources: "TicketOfficeExample", library: "TicketBooking")
-
 let buildCheck = Target.target(
     name: "TicketOfficeBuildCheck",
     destinations: .macOS,
@@ -42,13 +38,10 @@ let buildCheck = Target.target(
     ])
 )
 
-let project = Project(
-    name: app.name,
-    packages: [
-        .init(kind: .fileSystem(path: "../..")),
-        .init(kind: .fileSystem(path: "../../../.."))
-    ],
-    targets: app.targets + [buildCheck],
+let project = Project.exampleApp(
+    "TicketOffice", displayName: "Ticket Office", identifier: "ticket-office",
+    sources: "TicketOfficeExample", library: "TicketBooking",
+    extraPackages: [.package(path: "../../../..")], extraTargets: [buildCheck],
     schemes: [
         .scheme(name: "TicketOffice", buildAction: .buildAction(targets: ["TicketOffice"]),
             runAction: .runAction(executable: .executable("TicketOffice"))),

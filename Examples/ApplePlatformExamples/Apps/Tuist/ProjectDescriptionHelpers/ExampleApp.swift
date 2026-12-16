@@ -15,12 +15,13 @@ extension Project {
     ///   - permissions: The sentences macOS shows when the app asks for a device.
     public static func exampleApp(
         _ name: String, displayName: String, identifier: String, sources: String, library: String,
-        permissions: [String: Plist.Value] = [:]
+        permissions: [String: Plist.Value] = [:],
+        extraPackages: [Package] = [], extraTargets: [Target] = [], schemes: [Scheme] = []
     ) -> Project {
         let names: [String: Plist.Value] = ["CFBundleDisplayName": .string(displayName), "CFBundleName": .string(displayName)]
         return Project(
             name: name,
-            packages: [.package(path: "../..")],
+            packages: [.package(path: "../..")] + extraPackages,
             targets: [
                 .target(
                     name: name,
@@ -38,7 +39,8 @@ extension Project {
                         "ENABLE_HARDENED_RUNTIME": "NO"
                     ])
                 )
-            ]
+            ] + extraTargets,
+            schemes: schemes
         )
     }
 }
