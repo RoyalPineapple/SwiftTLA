@@ -8,6 +8,10 @@ import sys
 
 
 def cases():
+    yield ("ExecutableFieldIdentityTests/configuredNestedOperands",
+           "Semantic probe · field-identity-nested · TLC=two starts, six labeled outcomes, inner overflow without a successor")
+    yield ("ExecutableFieldIdentityTests/configuredRemovalAndAppend",
+           "Semantic probe · field-identity-remove-append · TLC=two starts, four labeled outcomes, two failing actions without successors")
     for model in ("counter", "reordered", "flag-set"):
         yield ("ExecutableFieldIdentityTests/configuredCollectionIdentity",
                f"Semantic probe · field-identity-{model} · TLC=one start and one labeled insertion")

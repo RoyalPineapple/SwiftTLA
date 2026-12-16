@@ -18,7 +18,7 @@ struct FieldIdentitySourceTests {
         let seen = VariableID(ordinal: 2)
         let result = VariableID(ordinal: 3)
         #expect(plan.entryReads == [count, ready])
-        #expect(plan.deferredSetWrites == [1])
+        #expect(plan.deferredCollectionWrites == [1: .insert])
         #expect(plan.terminal == [count: 0, seen: 1, result: 2, ready: 3])
         #expect(plan.markers[count] == "_SwiftTLAField0")
         #expect(plan.markers[result] == "_SwiftTLAField3")

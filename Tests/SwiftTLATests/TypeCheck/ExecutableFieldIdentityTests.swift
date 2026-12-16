@@ -162,9 +162,9 @@ struct ExecutableFieldIdentityTests {
     @Test("The generated insertion, guard and overflowing arithmetic reject same-type operands with wrong origins")
     func operationTokenMutations() throws {
         let cases = [
-            (Source.counter, "FieldIdentityCounter", "tick", "_nativeStageFieldInsert", "_write0", "spare"),
-            (Source.reordered, "FieldIdentityReordered", "tick", "_nativeStageFieldInsert", "count", "spare"),
-            (Source.flagSet, "FieldIdentityFlagSet", "tick", "_nativeStageFieldInsert", "ready", "decoy"),
+            (Source.counter, "FieldIdentityCounter", "tick", "_nativeStageFieldMutation", "_write0", "spare"),
+            (Source.reordered, "FieldIdentityReordered", "tick", "_nativeStageFieldMutation", "count", "spare"),
+            (Source.flagSet, "FieldIdentityFlagSet", "tick", "_nativeStageFieldMutation", "ready", "decoy"),
             (Source.flagSet, "FieldIdentityFlagSet", "tick", "_nativeFieldPredicate", "ready", "decoy"),
             (Source.model, Source.modelName, "failure", "_nativeFieldAdd", "_write1", "_write0")
         ]
@@ -251,7 +251,7 @@ struct ExecutableFieldIdentityTests {
         #expect(result.output.contains("error:") && result.output.contains("_nativeFieldAdd"), "\(result.output)")
     }
 
-    private func token(_ field: String, in model: CompiledModel) throws -> String {
+    func token(_ field: String, in model: CompiledModel) throws -> String {
         if field.hasPrefix("_write") { return field }
         let variable = try #require(model.program.layout.variables.first { $0.declaration.name == field })
         return "_entry\(variable.id.ordinal)"
@@ -276,7 +276,7 @@ struct ExecutableFieldIdentityTests {
             "\(result.output)")
     }
 
-    private func stepUses(named name: String, in source: String, modelName: String) throws -> IdentityStepSites {
+    func stepUses(named name: String, in source: String, modelName: String) throws -> IdentityStepSites {
         let owner = try modelDeclaration(in: source, name: modelName)
         let machine = try #require(owner.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .first { $0.name.text == "Machine" })
@@ -292,7 +292,7 @@ struct ExecutableFieldIdentityTests {
             .first { $0.name.text == name })
     }
 
-    private func expandedModel(_ text: String) throws -> String {
+    func expandedModel(_ text: String) throws -> String {
         let file = Parser.parse(source: text)
         let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_", sourceFiles: [
             file: .init(moduleName: "GeneratedConsumer", fullFilePath: "Model.swift")
@@ -302,13 +302,13 @@ struct ExecutableFieldIdentityTests {
         return source
     }
 
-    private func compileExpansion(_ source: String) throws -> (status: Int32, output: String) {
+    func compileExpansion(_ source: String) throws -> (status: Int32, output: String) {
         try runExternalGeneratedConsumer(files: [
             ("Model.swift", source), ("Client.swift", "@main struct Client { static func main() {} }")
         ], run: false)
     }
 
-    private func replacing(_ expression: some SyntaxProtocol, with replacement: String, in source: String) -> String {
+    func replacing(_ expression: some SyntaxProtocol, with replacement: String, in source: String) -> String {
         var bytes = Array(source.utf8)
         let start = expression.positionAfterSkippingLeadingTrivia.utf8Offset
         let end = expression.endPositionBeforeTrailingTrivia.utf8Offset
@@ -417,7 +417,7 @@ struct ExecutableFieldIdentityTests {
         }
     }
 
-    private func action(_ name: String, in rendered: RenderedSpecification) throws -> RenderedAction {
+    func action(_ name: String, in rendered: RenderedSpecification) throws -> RenderedAction {
         try #require(rendered.actions.first { $0.sourceName == name && $0.arguments.isEmpty })
     }
 
@@ -495,7 +495,7 @@ struct ExecutableFieldIdentityTests {
         return try runProbe(bundle: bundle, root: root, name: name, probe: probe, cfg: cfg, id: id)
     }
 
-    private func runProbe(
+    func runProbe(
         bundle: TLAModuleBundle, root: String, name: String, probe: String, cfg: String, id: String
     ) throws -> (outcome: TLCExecutionOutcome, output: String) {
         guard case .compiled(_, _, let dependencies) = bundle.provenance else {
@@ -510,7 +510,7 @@ struct ExecutableFieldIdentityTests {
 }
 
 
-private final class IdentityStepSites: SyntaxVisitor {
+final class IdentityStepSites: SyntaxVisitor {
     var initializers: [String: ExprSyntax] = [:]
     var snapshotPublications: [ExprSyntax] = []
     var calls: [String: [FunctionCallExprSyntax]] = [:]

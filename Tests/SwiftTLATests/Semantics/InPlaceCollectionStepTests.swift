@@ -247,21 +247,20 @@ struct InPlaceCollectionStepTests {
             .first { $0.name.text == "Machine" })
         let methods = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
         let dispatch = try #require(methods.first { $0.name.text == "_commitSelected" }).trimmedDescription
-        for name in ["insert", "insertSum"] {
+        for name in ["insert", "insertSum", "remove"] {
             let commit = try #require(commits[name])
             let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == name }).id.ordinal
             let visit = try #require(methods.first { $0.name.text == "_visitSuccessors\(ordinal)" }).trimmedDescription
-            #expect(commit.contains("SwiftTLA._nativeStageFieldInsert("), "\(name)")
-            #expect(commit.contains("SwiftTLA._nativePublishFieldInsertion("), "\(name)")
+            #expect(commit.contains("SwiftTLA._nativeStageFieldMutation("), "\(name)")
+            #expect(commit.contains("SwiftTLA._nativePublishFieldMutation("), "\(name)")
             #expect(!commit.contains("SwiftTLA._nativeFieldInsert("), "\(name)")
+            #expect(!commit.contains("SwiftTLA._nativeFieldRemove("), "\(name)")
             #expect(!commit.contains("_nativeCaptureField(state, State._SwiftTLAField0.self)"), "\(name)")
             #expect(dispatch.contains("Self._step\(ordinal)(&_execution._state"), "\(name)")
             #expect(visit.contains("Self._step\(ordinal)(&_typedState"), "\(name)")
         }
-        for name in ["remove", "removePresent"] {
-            let commit = try #require(commits[name])
-            #expect(commit.contains("SwiftTLA._nativeSetRemove(&"), "\(name)")
-        }
+        let removePresent = try #require(commits["removePresent"])
+        #expect(removePresent.contains("SwiftTLA._nativeSetRemove(&"))
     }
 
     @Test("a key update on a dictionary without Int keys or values steps like plain Swift")
