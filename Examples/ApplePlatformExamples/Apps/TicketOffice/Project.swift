@@ -24,7 +24,7 @@ let buildCheck = Target.target(
         if [ "${TICKET_CHECK_FRESH:-NO}" = YES ]; then set -- "$@" --fresh; fi
         exec /usr/bin/env python3 "$SRCROOT/../../Tools/run-ticket-office-build-check.py" "$@"
         """#, name: "Check Ticket Office", basedOnDependencyAnalysis: false)],
-    dependencies: [.package(product: "TicketBooking"), .package(product: "SwiftTLA"), .package(product: "SwiftTLABuildChecks")],
+    dependencies: [.package(product: "TicketOfficeCheckCommand")],
     settings: .settings(base: [
         "SWIFT_VERSION": "5.0",
         "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
@@ -41,7 +41,7 @@ let buildCheck = Target.target(
 let project = Project.exampleApp(
     "TicketOffice", displayName: "Ticket Office", identifier: "ticket-office",
     sources: "TicketOfficeExample", library: "TicketBooking",
-    extraPackages: [.package(path: "../../../..")], extraTargets: [buildCheck],
+    extraTargets: [buildCheck],
     schemes: [
         .scheme(name: "TicketOffice", buildAction: .buildAction(targets: ["TicketOffice"]),
             runAction: .runAction(executable: .executable("TicketOffice"))),

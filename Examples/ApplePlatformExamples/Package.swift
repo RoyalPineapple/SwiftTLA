@@ -19,6 +19,7 @@ let package = Package(
         .library(name: "AccessoryReset", targets: ["AccessoryReset"]),
         .library(name: "Bluetooth", targets: ["Bluetooth"]),
         .library(name: "AVPipeline", targets: ["AVPipeline"]),
+        .library(name: "TicketOfficeCheckCommand", targets: ["TicketOfficeCheckCommand"]),
         .library(name: "TicketBooking", targets: ["TicketBooking"]),
         .library(name: "MergeAlgorithm", targets: ["MergeAlgorithm"]),
         .library(name: "SortAlgorithms", targets: ["SortAlgorithms"]),
@@ -122,7 +123,10 @@ let package = Package(
             dependencies: ["TicketBooking"]
         ),
         .executableTarget(
-            name: "TicketOfficeBuildCheck",
+            name: "TicketOfficeBuildCheck", dependencies: ["TicketOfficeCheckCommand"]
+        ),
+        .target(
+            name: "TicketOfficeCheckCommand",
             dependencies: [
                 "TicketBooking", .product(name: "SwiftTLA", package: "SwiftTLA"),
                 .product(name: "SwiftTLABuildChecks", package: "SwiftTLA")

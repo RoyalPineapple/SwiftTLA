@@ -16,12 +16,12 @@ extension Project {
     public static func exampleApp(
         _ name: String, displayName: String, identifier: String, sources: String, library: String,
         permissions: [String: Plist.Value] = [:],
-        extraPackages: [Package] = [], extraTargets: [Target] = [], schemes: [Scheme] = []
+        extraTargets: [Target] = [], schemes: [Scheme] = []
     ) -> Project {
         let names: [String: Plist.Value] = ["CFBundleDisplayName": .string(displayName), "CFBundleName": .string(displayName)]
         return Project(
             name: name,
-            packages: [.package(path: "../..")] + extraPackages,
+            packages: [.package(path: "../..")],
             targets: [
                 .target(
                     name: name,
