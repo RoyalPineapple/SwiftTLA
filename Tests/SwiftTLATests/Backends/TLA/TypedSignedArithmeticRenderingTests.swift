@@ -9,7 +9,7 @@ struct TypedSignedArithmeticRenderingTests {
     func nestedSignedDivision(operation: CompiledOperation) throws {
         let compiled = try TLASpec(name: "Signed", variables: [], actions: [], invariants: []).compile()
         let renderer = TLAEmitter(moduleName: "Signed", reservedNames: ["__Signed_dividend0"],
-            layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
+            layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         let three = IRExpr.value(.integer(3))
         let dividend = IRExpr(operation: .add, resultType: .int, children: [three, .value(.integer(2))])
         let division = IRExpr(operation: operation, resultType: .int, children: [dividend, .value(.integer(-2))])
@@ -36,7 +36,7 @@ struct TypedSignedArithmeticRenderingTests {
             actions: [], invariants: []).compile()
         let target = try #require(compiled.layout.variables.first?.id)
         let renderer = TLAEmitter(moduleName: "Signed", reservedNames: [],
-            layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
+            layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         let overflow = IRExpr(operation: .add, resultType: .int,
             children: [.value(.integer(.max)), .value(.integer(1))])
         let divisor = IRExpr(operation: .modulo, resultType: .int,
@@ -74,7 +74,7 @@ struct TypedSignedArithmeticRenderingTests {
             actions: [], invariants: []).compile()
         let id = try #require(compiled.layout.variables.first?.id)
         let renderer = TLAEmitter(moduleName: "Signed", reservedNames: [],
-            layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
+            layout: compiled.layout, bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         let expression = IRExpr(operation: .integerDivide, resultType: .int,
             children: [.stateVariable(id), .value(.integer(-2))])
         let source = try renderer.stateSource(expression, stateNames: [id: "Numbers!Dividend"])

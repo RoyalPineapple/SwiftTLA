@@ -10,7 +10,7 @@ import SwiftSyntax
 struct IntegerRangeDomainEqualityTests {
     private func query(named name: String, program: IRProgram) throws -> IRExpr {
         let action = try #require(program.behavior.actions.first {
-            program.layout.actions[$0.id.ordinal].declaration.name == name
+            $0.declaration.name == name
         })
         var queries: [IRExpr] = []
         _ = action.body.map { value in

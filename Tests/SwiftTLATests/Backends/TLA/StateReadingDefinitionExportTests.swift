@@ -97,7 +97,7 @@ struct StateReadingDefinitionExportTests {
         let first = IRExpr(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
         let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
         var renderer = TLAEmitter(moduleName: "Mixed", reservedNames: [],
-            layout: compilation.layout, bindings: .init(), operators: .init(), actions: [], functions: [
+            layout: compilation.layout, bindings: .init(), operators: .init(), actions: compilation.semantics.behavior.actions, functions: [
                 .init(parameters: [], resultType: .int, body: second, domainGuard: nil),
                 .init(parameters: [], resultType: .int,
                     body: .init(operation: .add, resultType: .int, children: [countRead, first]),

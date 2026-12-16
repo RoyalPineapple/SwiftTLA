@@ -27,7 +27,7 @@ struct CheckedViewInvariantTests {
         let predicate = property.predicate.expression
         let renderer = TLAEmitter(moduleName: "CheckedViewInvariantMachine", reservedNames: [],
             layout: compiled.layout, bindings: compiled.bindings, operators: compiled.semantics.operators,
-            actions: [], functions: [])
+            actions: compiled.semantics.behavior.actions, functions: [])
         // On the replaced state the left arm succeeds without checking the record.
         let skipped = IRExpr(operation: .or, resultType: .bool,
             children: [.value(.boolean(true)), predicate.children[0]])

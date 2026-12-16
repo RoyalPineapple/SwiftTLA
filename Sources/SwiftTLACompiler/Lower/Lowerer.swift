@@ -56,6 +56,8 @@ private struct FormalArgumentBindingPlan {
 struct Lowerer {
     let closure: ModuleLinker
     let layout: DeclTable
+    private let spec: TLASpec
+    private let actionDeclarations: SourceActionDeclarations
     private let constants: [ConstantDecl]
     private let formalParameters: Set<String>
     private let incomingModuleParameters: [FormalModuleReplacement]
@@ -86,6 +88,8 @@ struct Lowerer {
     ) {
         self.closure = closure
         self.layout = layout
+        self.spec = spec
+        actionDeclarations = SourceActionDeclarations(spec.actions, controlLocations: layout.controlLocations)
         nextBinderOrdinal = layout.parameters.count
         binderNames = Dictionary(uniqueKeysWithValues: layout.parameters.map { ($0.binder, $0.reference.tlaName ?? $0.reference.name) })
         knownBinderNames = Set(layout.parameters.map { $0.reference.name })
@@ -156,7 +160,7 @@ struct Lowerer {
         .init(operators: rootOperators)
     }
 
-    mutating func lower(spec: TLASpec) throws -> CompiledSemantics {
+    mutating func lower() throws -> CompiledSemantics {
         guard spec.checkingRegisters.allSatisfy({ !$0.reference.name.isEmpty }),
               Set(spec.checkingRegisters.map(\.reference)).count == spec.checkingRegisters.count,
               Set(spec.checkingRegisters.map { $0.reference.name }).count == spec.checkingRegisters.count else {
@@ -190,7 +194,6 @@ struct Lowerer {
             try validateValue(constant.value, at: "constants.\(constant.name)")
         }
         guard spec.variables.count == layout.variables.count,
-              spec.actions.count == layout.actions.count,
               spec.invariants.count + spec.reachabilityProperties.count == layout.stateProperties.count,
               spec.temporalProperties.count == layout.temporalProperties.count
         else {
@@ -198,8 +201,12 @@ struct Lowerer {
                 code: .compilationIdentityMismatch,
                 stage: .lowering,
                 path: "layout.declarations",
-                expected: "layout counts matching variables \(spec.variables.count), actions \(spec.actions.count), state properties \(spec.invariants.count + spec.reachabilityProperties.count), and temporal properties \(spec.temporalProperties.count)",
-                actual: "variables \(layout.variables.count), actions \(layout.actions.count), state properties \(layout.stateProperties.count), and temporal properties \(layout.temporalProperties.count)",
+                expected: "layout counts matching variables \(spec.variables.count),"
+                    + " state properties \(spec.invariants.count + spec.reachabilityProperties.count),"
+                    + " and temporal properties \(spec.temporalProperties.count)",
+                actual: "variables \(layout.variables.count),"
+                    + " state properties \(layout.stateProperties.count),"
+                    + " and temporal properties \(layout.temporalProperties.count)",
                 nextSafeAction: "Compile the model again from its current source."
             )
         }
@@ -222,10 +229,8 @@ struct Lowerer {
             )
             initializations[variableLayout.id] = lowered
         }
-        let actions: [CompiledAction] = try zip(spec.actions, layout.actions).map {
-            try lower($0.0, id: $0.1.id)
-        }
-        let actionsByID = Dictionary(uniqueKeysWithValues: actions.map { ($0.id, $0) })
+        let definitions = try actionDeclarations.entries.map { try lower($0) }
+        let actions = try actionDeclarations.resolve(definitions)
         let statePropertyBodies = try zip(spec.invariants + spec.reachabilityProperties, layout.stateProperties).map {
             (
                 id: $0.1.id,
@@ -260,7 +265,7 @@ struct Lowerer {
                 expression: try lower(property.expr, at: path, scope: scope), bindings: bindings)
         }
         let fairness = try spec.fairness.enumerated().map { offset, condition in
-            try lower(condition, actions: actionsByID, sourceActions: spec.actions, at: "fairness[\(offset)]")
+            try lower(condition, actions: actions, at: "fairness[\(offset)]")
         }
         let formalOperators = try lowerFormalDefinitions(spec.formalOperatorDefinitions, scope: rootScope)
         let recursiveFunctions: [CompiledOperatorDefinition] = try spec.recursiveFuncs.map { function in
@@ -671,7 +676,7 @@ struct Lowerer {
                     actual: "duplicate exclusions", nextSafeAction: "List each excluded step once.")
             }
             let excluded = try Set(names.map { name in
-                guard let id = layout.actions.first(where: { $0.declaration.name == name })?.id,
+                guard let id = actionDeclarations.entry(named: name)?.id,
                       grouped.contains(id) else {
                     throw CompilationDiagnostic(code: .unsupportedFairnessProfile, stage: .binding,
                         path: "fairnessProfiles.\(profile.name)", expected: "a step in a compiled process fairness group",
@@ -1101,7 +1106,7 @@ struct Lowerer {
     }
 
     private func orderedEnabledActions(
-        _ actions: [CompiledAction],
+        _ actions: CompiledActionCatalog,
         operators: CompiledOperators
     ) throws -> (indices: [Int], dependencies: [ActionID: Set<ActionID>]) {
         // Actions are numbered from one in declaration order. The generated machines order the numbers so
@@ -1115,7 +1120,7 @@ struct Lowerer {
         let order = try DependencyOrder.run(.init(dependencies: dependencies))
         guard order.cycle.isEmpty else {
             let unresolved = Set(actions.indices.filter { order.rank[$0] == 0 }.map { actions[$0].id })
-            let names = layout.actions.filter { unresolved.contains($0.id) }.map(\.declaration.name)
+            let names = actions.filter { unresolved.contains($0.id) }.map(\.declaration.name)
             throw CompilationDiagnostic(
                 code: .cyclicActionEnabledness,
                 stage: .lowering,
@@ -1187,15 +1192,14 @@ struct Lowerer {
 
     private mutating func lower(
         _ condition: FairnessCondition,
-        actions: [ActionID: CompiledAction],
-        sourceActions: [NamedAction],
+        actions: CompiledActionCatalog,
         at path: String
     ) throws -> CompiledFairnessCondition {
         let action: ActionID
         let arguments: [CompiledValue]?
         switch condition {
         case .projected(let condition, let projection):
-            let base = try lower(condition, actions: actions, sourceActions: sourceActions, at: path)
+            let base = try lower(condition, actions: actions, at: path)
             let value = try lower(projection, at: "\(path).projection", scope: rootScope)
             return .init(scope: base.scope, isStrong: base.isStrong, projection: value, preserved: base.preserved)
         case .weakFairnessNextPreserving(let value):
@@ -1214,7 +1218,7 @@ struct Lowerer {
             return .init(scope: .actionGroup(ids), isStrong: condition.isStrong)
         case .weakFairnessEachAction(let name), .strongFairnessEachAction(let name):
             let id = try self.action(named: name, at: "\(path).action")
-            guard let compiled = actions[id] else { throw diagnostic(path: path) }
+            let compiled = actions[id.ordinal]
             for binding in compiled.bindings {
                 let requirements = binding.domain.stateRequirements(operators: operators)
                 guard requirements.variables.isEmpty, !requirements.requiresCompleteState else {
@@ -1232,7 +1236,7 @@ struct Lowerer {
                     nextSafeAction: "Name each eligible process step once.")
             }
             let sourceBindings = names.compactMap { name in
-                sourceActions.first(where: { $0.name == name })?.bindings.first
+                actionDeclarations.entry(named: name)?.source.bindings.first
             }
             guard sourceBindings.count == names.count,
                   let firstBinding = sourceBindings.first,
@@ -1244,7 +1248,8 @@ struct Lowerer {
             }
             let ids = try names.map { try self.action(named: $0, at: "\(path).action") }
             for id in ids {
-                guard let action = actions[id], !action.bindings.isEmpty else { throw diagnostic(path: path) }
+                let action = actions[id.ordinal]
+                guard !action.bindings.isEmpty else { throw diagnostic(path: path) }
                 for binding in action.bindings {
                     let requirements = binding.domain.stateRequirements(operators: operators)
                     guard requirements.variables.isEmpty, !requirements.requiresCompleteState else {
@@ -1269,9 +1274,7 @@ struct Lowerer {
                 try validateValue(argument, at: "\(path).arguments[\(index)]")
             }
         }
-        guard let declaration = layout.actions.first(where: { $0.id == action }),
-              let compiled = actions[action]
-        else { throw diagnostic(path: path) }
+        let compiled = actions[action.ordinal]
         if let arguments, accepts(arguments, for: compiled) == false {
             let renderedArguments = try arguments.map { try $0.rendered(using: layout) }
             throw CompilationDiagnostic(
@@ -1279,7 +1282,7 @@ struct Lowerer {
                 stage: .lowering,
                 path: path,
                 expected: "a declared finite action call",
-                actual: "fairness references '\(formalActionCall(named: declaration.declaration.name, arguments: renderedArguments))'",
+                actual: "fairness references '\(formalActionCall(named: compiled.declaration.name, arguments: renderedArguments))'",
                 nextSafeAction: "Use an action call declared by the source model."
             )
         }
@@ -1292,7 +1295,8 @@ struct Lowerer {
         return .init(scope: scope, isStrong: condition.isStrong)
     }
 
-    private mutating func lower(_ action: NamedAction, id: ActionID) throws -> CompiledAction {
+    private mutating func lower(_ declaration: SourceActionDeclarations.Entry) throws -> SourceActionDeclarations.Definition {
+        let action = declaration.source
         if let issue = action.sourceIssue {
             throw issue.compilationDiagnostic(stage: .binding, path: "actions.\(action.name).bindings")
         }
@@ -1301,11 +1305,7 @@ struct Lowerer {
         let body = try lower(action.body, at: "actions.\(action.name).body", scope: scope,
             displacedAssignmentTargets: action.displacedAssignmentTargets)
         try body.verifyBranchwiseContinuation(at: "actions.\(action.name).body")
-        return CompiledAction(
-            id: id,
-            bindings: bindings,
-            body: body
-        )
+        return declaration.definition(bindings: bindings, body: body)
     }
 
     private mutating func lowerBindings(_ bindings: [ActionBinding], at path: String,
@@ -2569,7 +2569,7 @@ struct Lowerer {
     }
 
     private func action(named name: String, at path: String) throws -> ActionID {
-        guard let action = layout.actions.first(where: { $0.declaration.name == name })?.id else {
+        guard let action = actionDeclarations.entry(named: name)?.id else {
             throw diagnostic(path: path, actual: "unresolved action '\(name)'")
         }
         return action

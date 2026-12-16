@@ -428,9 +428,10 @@ struct CompilerPipelineCanonicalizationTests {
 
         #expect(compilation.layout.testVariableID(named: "first") == .init(ordinal: 0))
         #expect(compilation.layout.testVariableID(named: "second") == .init(ordinal: 1))
-        #expect(compilation.layout.testActionID(named: "advance") == .init(ordinal: 0))
-        #expect(compilation.layout.testActionID(named: "hold") == .init(ordinal: 1))
-        #expect(compilation.layout.declarations.map(\.name) == ["first", "second", "advance", "hold", "Safe"])
+        #expect(compilation.semantics.behavior.actions.testActionID(named: "advance") == .init(ordinal: 0))
+        #expect(compilation.semantics.behavior.actions.testActionID(named: "hold") == .init(ordinal: 1))
+        let actions = compilation.semantics.behavior.actions.map(\.declaration)
+        #expect(compilation.layout.declarations(including: actions).map(\.name) == ["first", "second", "advance", "hold", "Safe"])
     }
 
     @Test("lowering rejects a layout from different declaration counts")
@@ -444,13 +445,13 @@ struct CompilerPipelineCanonicalizationTests {
         let loweredSource = TLASpec(name: "LoweredSource", variables: [], actions: [], invariants: [])
         let closure = try ModuleLinker.resolve(root: layoutSource)
         var lowerer = Lowerer(
-            spec: layoutSource,
+            spec: loweredSource,
             closure: closure,
             layout: DeclTable(source: layoutSource)
         )
 
         do {
-            _ = try lowerer.lower(spec: loweredSource)
+            _ = try lowerer.lower()
             Issue.record("Expected a compilation identity mismatch")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .compilationIdentityMismatch)

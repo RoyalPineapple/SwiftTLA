@@ -11,7 +11,7 @@ struct FieldIdentitySourceTests {
         let file = Parser.parse(source: text)
         let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
         let compilation = try ModelSourceCompiler.parseAndVerify(model)
-        let action = try #require(compilation.program.layout.actions.first { $0.declaration.name == "tick" })
+        let action = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "tick" })
         let plan = try #require(compilation.fieldIdentityPlans[action.id])
         let count = VariableID(ordinal: 0)
         let ready = VariableID(ordinal: 1)

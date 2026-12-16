@@ -46,7 +46,7 @@ struct IntegerRangeMembershipTests {
         let compilation = try syntaxSpecification(IntegerRangeMembershipModel.self, in: "IntegerRangeMembershipFixtures.swift")
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let action = try #require(program.behavior.actions.first {
-            program.layout.actions[$0.id.ordinal].declaration.name == "large"
+            $0.declaration.name == "large"
         })
         guard case .define(_, let query, _) = action.body else {
             Issue.record("The wide membership query lost its compiled value binding")
@@ -122,7 +122,7 @@ struct IntegerRangeMembershipTests {
         #expect(output.configuration.intrinsicInvariants.contains("__SwiftTLAEvaluationOK"))
         for name in ["overflow", "candidateFailure", "lowerFailure", "upperFailure", "unionFailure"] {
             let action = try #require(program.behavior.actions.first {
-                program.layout.actions[$0.id.ordinal].declaration.name == name
+                $0.declaration.name == name
             })
             guard case .define(_, let query, _) = action.body else {
                 Issue.record("The compiled \(name) membership lost its value binding")

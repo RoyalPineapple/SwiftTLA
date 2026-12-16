@@ -56,7 +56,7 @@ struct ResolvedSwiftAssumptions: Sendable {
         }
         let uses = Dictionary(grouping: surface.swiftOperationAssumptions, by: \.action)
         var retained: [Step] = []
-        for action in program.layout.actions {
+        for action in program.behavior.actions {
             guard let actionUses = uses[action.declaration.name] else { continue }
             retained.append(.init(id: action.id, uses: actionUses))
         }

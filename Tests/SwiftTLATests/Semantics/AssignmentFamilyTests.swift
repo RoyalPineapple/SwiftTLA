@@ -26,7 +26,7 @@ struct AssignmentFamilyTests {
     ]
 
     private func actionOrdinal(_ action: String, in model: CompiledModel) throws -> Int {
-        try #require(model.program.layout.actions.first { $0.declaration.name == action }).id.ordinal
+        try #require(model.program.behavior.actions.first { $0.declaration.name == action }).id.ordinal
     }
 
     private func actionName(_ action: String, in rendered: RenderedSpecification) throws -> String {

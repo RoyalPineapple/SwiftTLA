@@ -26,7 +26,7 @@ struct ContinuationFamilyMutationTests {
         let generatedModel = try modelDeclaration(source, named: input.modelName)
         let machine = try #require(generatedModel.memberBlock.members
             .compactMap { $0.decl.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        let accept = try #require(compiled.program.layout.actions.first { $0.declaration.name == "accept" }).id.ordinal
+        let accept = try #require(compiled.program.behavior.actions.first { $0.declaration.name == "accept" }).id.ordinal
         let finish = try #require(compiled.program.layout.controlLocations.first { $0.sourceName == "finish" }).id.ordinal
         let done = try #require(compiled.program.layout.controlLocations.first { $0.sourceName == "Done" }).id.ordinal
         let body = try #require(machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }

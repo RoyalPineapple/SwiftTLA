@@ -376,7 +376,6 @@ package struct TypeChecker: Sendable {
                 }, postconditionName: scenario.postconditionName,
                 postconditionExpectation: scenario.postconditionExpectation)
         }
-        var actions: [CompiledAction] = []
         var invariants: [CompiledStatePredicate] = []
         var reachabilityProperties: [CompiledStatePredicate] = []
         var temporalProperties: [CompiledTemporal<CompiledStateQuery>] = []
@@ -414,7 +413,7 @@ package struct TypeChecker: Sendable {
                     nextSafeAction: "Add a concrete type to the variable declaration or use a typed initializer; other declarations and later assignments do not infer its type.")
             }
         }
-        for action in inputs.semantics.behavior.actions {
+        let actions = try inputs.semantics.behavior.actions.checkingOperands { action in
             do {
                 let actionBindings = try action.bindings.map { binding in
                     try binding.map { try checkOperand($0, expected: .set(bindings[binding.binder] ?? .unknown)) }
@@ -424,12 +423,10 @@ package struct TypeChecker: Sendable {
                     try Self.requireResolvedTypes(in: expression)
                     return expression
                 }
-                actions.append(.init(id: action.id, bindings: actionBindings,
-                    body: body))
+                return (actionBindings, body)
             }
             catch let diagnostic as CompilationDiagnostic {
-                let name = inputs.layout.actions.first { $0.id == action.id }?.declaration.name ?? String(action.id.ordinal)
-                throw Self.contextualDiagnostic("actions.\(name)", causedBy: diagnostic)
+                throw Self.contextualDiagnostic("actions.\(action.declaration.name)", causedBy: diagnostic)
             }
         }
         for invariant in inputs.semantics.behavior.invariants {

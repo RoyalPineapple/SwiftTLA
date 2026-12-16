@@ -121,7 +121,7 @@ extension TLASpec {
             unavailable.formUnion(compiled.bindings.operatorNames.values)
             unavailable.formUnion(compiled.bindings.binders.values)
             unavailable.formUnion(compiled.layout.variables.map(\.formalName))
-            unavailable.formUnion(compiled.layout.actions.map(\.renderedName))
+            unavailable.formUnion(compiled.semantics.behavior.actions.map(\.renderedName))
             unavailable.formUnion(compiled.layout.properties.map(\.formalName))
             unavailable.formUnion((compiled.metadata.extendsModules + [.finiteSets, .sequences]
                 + (compiled.metadata.symmetrySets.isEmpty ? [] : [.tlc])).flatMap(\.exportedDeclarationNames))
@@ -185,7 +185,7 @@ extension TLASpec {
                 .init(name: $0.declaration.name, displayName: $0.displayLabel ?? $0.declaration.name,
                     sourceOffset: $0.declaration.sourceOffset)
             },
-            actions: layout.actions.map {
+            actions: semantics.behavior.actions.map {
                 .init(
                     name: $0.declaration.name,
                     renderedName: $0.renderedName,
@@ -277,7 +277,7 @@ extension TLASpec {
             spec: self, closure: closure, layout: layout,
             incomingModuleParameters: incomingModuleParameters, importedOperatorNames: importedOperatorNames
         )
-        var semantics = try lowerer.lower(spec: self)
+        var semantics = try lowerer.lower()
         let preferredStart = try self.preferredStart?.map { start in
             (field: start.field, value: CompiledValue(formal:
                 try lowerer.closedValue(start.value, at: "variables.\(start.field).preferredStart")))
@@ -344,7 +344,8 @@ extension TLASpec {
         if semantics.behavior.actionConstraint != nil { occupied.insert("ActionConstraint") }
         var propertyReservations = occupied
         if authoredAlgorithm != nil { propertyReservations.insert("Terminating") }
-        layout.resolvePropertyNames(reserving: propertyReservations, directBehavior: sourceAlgorithms.isEmpty)
+        layout.resolvePropertyNames(reserving: propertyReservations,
+            actionDeclarations: semantics.behavior.actions.map(\.declaration), directBehavior: sourceAlgorithms.isEmpty)
         occupied.insert(layout.specificationName)
         let propertyNames = Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) })
         semantics.behavior.resolvePropertyNames(propertyNames)
@@ -391,21 +392,21 @@ extension TLASpec {
             binders: bindings.binders.merging(parameterNames) { _, name in name },
             sourceOperators: bindings.sourceOperators)
         occupied.formUnion(layout.variables.map(\.formalName))
-        let directNext = layout.actions.count == 1 && layout.actions[0].renderedName == "Next"
-            && semantics.behavior.actions.count == 1
-            && semantics.behavior.actions[0].bindings.isEmpty && !occupied.contains("Next")
+        let actions = semantics.behavior.actions
+        let directNext = actions.count == 1 && actions[0].renderedName == "Next"
+            && actions[0].bindings.isEmpty && !occupied.contains("Next")
         // Model values and generated operator/binder names are complete only after lowering.
         var actionReservations = occupied
-        if authoredAlgorithm != nil, !layout.actions.contains(where: \.isTermination) {
+        if authoredAlgorithm != nil, !actions.contains(where: \.isTermination) {
             actionReservations.insert("Terminating")
         }
-        layout.resolveActionNames(reserving: actionReservations, preservingDirectNext: directNext)
+        semantics.behavior.resolveActionNames(reserving: actionReservations, preservingDirectNext: directNext)
         try validateAuthoredProperties(algorithm: authoredAlgorithm?.plan, layout: layout)
         let constantReservations = occupied.subtracting(constants.map(\.name))
             .union(importedNames).union(tlaPredefinedIdentifierNames)
             .union(lowerer.modelValueNames).union(knownModelValues)
             .union(formalParameters.map(\.name)).union(resolvedBindings.binders.values)
-            .union(resolvedBindings.operatorNames.values).union(layout.actions.map(\.renderedName))
+            .union(resolvedBindings.operatorNames.values).union(semantics.behavior.actions.map(\.renderedName))
             .union(layout.properties.map(\.formalName)).union(layout.variables.map(\.formalName))
             .union(["Init", "Next", "Spec", "vars"])
             .union(authoredAlgorithm == nil ? [] : ["Terminating"])
@@ -828,28 +829,17 @@ extension TLASpec {
 }
 
 func directActionCalls(
-    _ actions: [CompiledAction],
-    emittedActionNames: [ActionID: String]
-) throws -> [(call: CompiledActionCall, renderedName: String)] {
+    _ actions: CompiledActionCatalog
+) -> [(call: CompiledActionCall, renderedName: String)] {
     var calls: [(call: CompiledActionCall, renderedName: String)] = []
     for action in actions where action.bindings.allSatisfy({ $0.literalMembers != nil }) {
-        guard let emittedName = emittedActionNames[action.id] else {
-            throw CompilationDiagnostic(
-                code: .compilationIdentityMismatch,
-                stage: .rendering,
-                path: "actions[\(action.id.ordinal)]",
-                expected: "a rendered action name",
-                actual: "no rendered name",
-                nextSafeAction: "Compile the source model again."
-            )
-        }
         let domains = action.bindings.compactMap(\.literalMembers)
         func addCalls(_ position: Int, arguments: [CompiledValue], indices: [Int]) {
             guard position < action.bindings.count else {
                 let suffix = indices.isEmpty ? "" : "__\(indices.map(String.init).joined(separator: "_"))"
                 calls.append((
                     call: .init(action: action.id, arguments: arguments),
-                    renderedName: "\(emittedName)\(suffix)"
+                    renderedName: "\(action.renderedName)\(suffix)"
                 ))
                 return
             }

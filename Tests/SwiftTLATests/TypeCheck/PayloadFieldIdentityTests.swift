@@ -60,7 +60,7 @@ extension ExecutableFieldIdentityTests {
         let model = try compiledFixture(EnablednessCounter.self, in: "StructEnablednessFixtures.swift")
         let rendered = try model.render()
         let exported = rendered.tlaBundle
-        let raise = try #require(model.program.layout.actions.first { $0.declaration.name == "Raise" }).renderedName
+        let raise = try #require(model.program.behavior.actions.first { $0.declaration.name == "Raise" }).renderedName
         let finish = try action("Finish", in: rendered)
 
         func n(_ value: Int) -> String { exported.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value) }
@@ -108,7 +108,7 @@ extension ExecutableFieldIdentityTests {
         let authored = PayloadIdentityFixture.source
         let name = PayloadIdentityFixture.name
         let model = try CompiledModel(source: authored, declarationNamed: name)
-        let selected = try #require(model.program.layout.actions.first { $0.declaration.name == "Raise" })
+        let selected = try #require(model.program.behavior.actions.first { $0.declaration.name == "Raise" })
         let source = try expandedModel(authored)
         let baseline = try compileExpansion(source)
         try #require(baseline.status == 0, "\(baseline.output)")
@@ -171,7 +171,7 @@ extension ExecutableFieldIdentityTests {
         let source = try String(contentsOf: testSourceFile("StructEnablednessFixtures.swift"), encoding: .utf8)
         let authored = try payloadDeclaration(source, name: name)
         let compilation = try ModelSourceCompiler.parseAndVerify(authored)
-        let ordinal = try #require(compilation.program.layout.actions.first { $0.declaration.name == "Raise" }).id.ordinal
+        let ordinal = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "Raise" }).id.ordinal
         // The shared fixture contains multiple models. The expansion host accepts one declaration.
         let expanded = try expandedModel("import SwiftTLA\nimport SwiftTLAMacros\n" + authored.trimmedDescription)
         let original = try payloadDeclaration(expanded, name: name)

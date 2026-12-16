@@ -249,7 +249,7 @@ struct OneStepBodyTests {
             let send = try #require(machine.functions["send"])
             let run = try #require(machine.functions["runToCompletion"])
             #expect(machine.secondCopies().isEmpty)
-            let actions = model.program.behavior.actions.filter { !model.program.layout.actions[$0.id.ordinal].isTermination }
+            let actions = model.program.behavior.actions.filter { !$0.isTermination }
             try #require(actions.count == count)
             let report = model.executionReport
             if recordsOverflow {
@@ -268,7 +268,7 @@ struct OneStepBodyTests {
                 let ordinal = action.id.ordinal
                 let step = "_step\(ordinal)"
                 let visitor = try #require(machine.functions["_visitSuccessors\(ordinal)"])
-                let name = model.program.layout.actions[ordinal].declaration.name
+                let name = model.program.behavior.actions[ordinal].declaration.name
                 let route = try #require(report.actions.first { $0.name == name })
                 if recordsOverflow {
                     #expect(route.path == .tree(.recordsAssignmentFailure))
@@ -360,7 +360,7 @@ struct OneStepBodyTests {
             let machine = MachineFunctions(generated.memberBlock.members.map(\.decl))
             #expect(machine.secondCopies() == [], "\(model)")
             for action in compiled.program.behavior.actions {
-                let name = compiled.program.layout.actions[action.id.ordinal].declaration.name
+                let name = action.declaration.name
                 let route = try #require(compiled.executionReport.actions.first { $0.name == name })
                 let hasBody = machine.functions["_step\(action.id.ordinal)"] != nil
                 #expect(hasBody == (route.path == .inPlace || route.path == .straightLine(commitsInPlace: true)),
@@ -385,7 +385,7 @@ struct OneStepBodyTests {
         let surface = GeneratedSurface(typeName: "ConditionalCapturedCollection")
         var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: surface))
         let machine = MachineFunctions(try emitter.machineMembers())
-        let action = try #require(program.layout.actions.first { $0.renderedName == "advance" })
+        let action = try #require(program.behavior.actions.first { $0.renderedName == "advance" })
         let step = "_step\(action.id.ordinal)"
         let body = try #require(machine.functions[step])
         let evaluate = try #require(body.body?.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }

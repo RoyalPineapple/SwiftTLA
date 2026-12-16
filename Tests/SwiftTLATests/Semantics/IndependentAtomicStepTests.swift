@@ -288,7 +288,7 @@ struct IndependentAtomicStepTests {
         #expect(source.sourceAtomicSteps.count == 5)
         let compilation = try source.compile()
         #expect(compilation.layout.variables.map(\.declaration.name) == ["value", "copied"])
-        #expect(compilation.layout.actions.map(\.declaration.name) == ["advance", "reset", "choose", "blocked", "rollback"])
+        #expect(compilation.semantics.behavior.actions.map(\.declaration.name) == ["advance", "reset", "choose", "blocked", "rollback"])
         var machine = try IndependentAtomicSteps.Machine.makeMachine()
         #expect(try !machine.isEnabled(.reset))
         #expect(try !machine.isEnabled(.blocked))

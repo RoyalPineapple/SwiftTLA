@@ -179,10 +179,10 @@ extension IRProgram {
         }
         var actions = module.renderedActions
         for id in module.symbolicActions {
-            let declaration = layout.actions[id.ordinal]
-            let name = declaration.renderedName
-            try visit(self[id].bindings[...], bindings, []) { values in
-                actions.append(RenderedAction(sourceName: declaration.declaration.name, emittedBaseName: name, arguments: values,
+            let action = self[id]
+            let name = action.renderedName
+            try visit(action.bindings[...], bindings, []) { values in
+                actions.append(RenderedAction(sourceName: action.declaration.name, emittedBaseName: name, arguments: values,
                     renderedName: FormalActionCall(name: name, arguments: values).description))
             }
         }

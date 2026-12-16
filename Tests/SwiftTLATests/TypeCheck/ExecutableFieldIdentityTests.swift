@@ -45,7 +45,7 @@ struct ExecutableFieldIdentityTests {
         let wrongDestination = try destination(in: markers[1])
         try #require(wrongDestination.trimmedDescription == "state.second")
 
-        let copy = try #require(compilation.program.layout.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
+        let copy = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
         let uses = try stepUses(named: "_step\(copy)", in: source, modelName: Source.modelName)
         let marker = try #require(uses.argument(in: "_nativeCaptureField", spelling: "State.\(markers[0].name.text).self"))
         let publisher = try #require(uses.publication("_write2"))
@@ -77,7 +77,7 @@ struct ExecutableFieldIdentityTests {
         let name = "FieldIdentityCounter"
         let authored = try modelDeclaration(in: Source.counter, name: name)
         let compilation = try ModelSourceCompiler.parseAndVerify(authored)
-        let id = try #require(compilation.program.layout.actions.first { $0.declaration.name == "tick" }).id
+        let id = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "tick" }).id
         let count = try #require(compilation.program.layout.variables.first { $0.declaration.name == "count" }).id
         let spare = try #require(compilation.program.layout.variables.first { $0.declaration.name == "spare" }).id
         let plan = try #require(compilation.fieldIdentityPlans[id])
@@ -125,7 +125,7 @@ struct ExecutableFieldIdentityTests {
         let state = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .first { $0.name.text == "State" })
         let count = try #require(compilation.program.layout.variables.first { $0.declaration.name == "count" }).id
-        let tick = try #require(compilation.program.layout.actions.first { $0.declaration.name == "tick" }).id
+        let tick = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "tick" }).id
         let plan = try #require(compilation.fieldIdentityPlans[tick])
         let markerName = try #require(plan.markers[count])
         let marker = try #require(state.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
@@ -156,7 +156,7 @@ struct ExecutableFieldIdentityTests {
         let compilation = try ModelSourceCompiler.parseAndVerify(authored)
         let source = try expandedModel(Source.model)
         try FieldIdentityProjection.validate(in: modelDeclaration(in: source, name: Source.modelName), for: compilation)
-        let ordinal = try #require(compilation.program.layout.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
+        let ordinal = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
         let paths = [
             ("_commitSelected", "_execution.state", "typed dispatch must publish"),
             ("_visitSuccessors\(ordinal)", "state.state", "typed visitor must publish")
@@ -212,8 +212,8 @@ struct ExecutableFieldIdentityTests {
         let compilation = try ModelSourceCompiler.parseAndVerify(authored)
         let source = try expandedModel(Source.model)
         try FieldIdentityProjection.validate(in: modelDeclaration(in: source, name: Source.modelName), for: compilation)
-        let selected = try #require(compilation.program.layout.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
-        let alternate = try #require(compilation.program.layout.actions.first { $0.declaration.name == "failure" }).id.ordinal
+        let selected = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
+        let alternate = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "failure" }).id.ordinal
         for (router, prefix, diagnostic) in [
             ("_commitSelected", "_step", "typed dispatch must publish the State returned by '_step\(selected)'"),
             ("_visitSuccessors", "_visitSuccessors", "typed visitor must forward the selected action to '_visitSuccessors\(selected)'")
@@ -283,7 +283,7 @@ struct ExecutableFieldIdentityTests {
     func executableTokenMutations() throws {
         let model = try CompiledModel(source: Source.model, declarationNamed: Source.modelName)
         let source = try expandedModel(Source.model)
-        let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
+        let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
         let uses = try stepUses(named: "_step\(ordinal)", in: source, modelName: Source.modelName)
         let read = try #require(uses.operand(reading: "_write1", toProduce: "_write2"))
         let second = try #require(model.program.layout.variables.first { $0.declaration.name == "second" }).id.ordinal
@@ -340,7 +340,7 @@ struct ExecutableFieldIdentityTests {
         ]
         for (authored, name, action, operation, originalField, substitutedField) in cases {
             let model = try CompiledModel(source: authored, declarationNamed: name)
-            let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == action }).id.ordinal
+            let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == action }).id.ordinal
             let source = try expandedModel(authored)
             let uses = try stepUses(named: "_step\(ordinal)", in: source, modelName: name)
             let original = try token(originalField, in: model)
@@ -358,7 +358,7 @@ struct ExecutableFieldIdentityTests {
     func wrongEarlierAssignment() throws {
         let authored = try modelDeclaration(in: Source.model, name: Source.modelName)
         let compilation = try ModelSourceCompiler.parseAndVerify(authored)
-        let id = try #require(compilation.program.layout.actions.first { $0.declaration.name == "failure" }).id
+        let id = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "failure" }).id
         let actual = compilation.program[id]
         let expectation = try #require(compilation.fieldIdentityPlans[id])
         let emitter = SwiftEmitter(model: compilation)
@@ -384,7 +384,7 @@ struct ExecutableFieldIdentityTests {
     func pairedGuardOperandMutation() throws {
         let modelName = "FieldIdentityFlagSet"
         let model = try CompiledModel(source: Source.flagSet, declarationNamed: modelName)
-        let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == "tick" }).id.ordinal
+        let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == "tick" }).id.ordinal
         let source = try expandedModel(Source.flagSet)
         let uses = try stepUses(named: "_step\(ordinal)", in: source, modelName: modelName)
         let predicate = try #require(uses.calls["_nativeFieldPredicate"]?.first)
@@ -406,7 +406,7 @@ struct ExecutableFieldIdentityTests {
     @Test("Retagging the wrong overflow operand still conflicts with the original operation")
     func pairedOverflowOperandMutation() throws {
         let model = try CompiledModel(source: Source.model, declarationNamed: Source.modelName)
-        let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == "failure" }).id.ordinal
+        let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == "failure" }).id.ordinal
         let source = try expandedModel(Source.model)
         let uses = try stepUses(named: "_step\(ordinal)", in: source, modelName: Source.modelName)
         let addition = try #require(uses.calls["_nativeFieldAdd"]?.first)
@@ -646,7 +646,7 @@ struct ExecutableFieldIdentityTests {
         let bundle = rendered.tlaBundle
         let copy = try action("copyTwin", in: rendered).emittedInvocationName
         let failure = try action("failure", in: rendered).emittedInvocationName
-        let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == "failure" }).id.ordinal
+        let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == "failure" }).id.ordinal
         let name = "ExecutableTwinsProbe"
 
         func number(_ integer: Int) -> String {

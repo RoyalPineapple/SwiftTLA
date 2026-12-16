@@ -26,7 +26,9 @@ extension SwiftEmitter {
         let owner = model.typeName
         let checked = PairedModelSurface.interleavingName
         let requests = PairedModelSurface.requestsName
-        let actions = Dictionary(uniqueKeysWithValues: zip(program.layout.actions.map(\.declaration.name), model.api.actions))
+        let actions = Dictionary(uniqueKeysWithValues: model.api.actions.map { action in
+            (program[action.compiledAction].declaration.name, action)
+        })
         func action(_ step: String) throws -> GeneratedMachineAPI.Action {
             guard let action = actions[step] else { throw unsupported("missing step \(step) of a pair") }
             return action

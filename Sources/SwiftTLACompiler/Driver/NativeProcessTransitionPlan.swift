@@ -28,8 +28,8 @@ enum NativeProcessTransitionPlan {
         }
         let done = CompilerControlSymbol.done.rawValue
         let terminal = try location(program, owner: .generated(algorithm: source.owner, purpose: done), name: done)
-        guard program.layout.actions.count == source.calls.count + 1,
-              program.layout.actions.last?.isTermination == true,
+        guard program.behavior.actions.count == source.calls.count + 1,
+              program.behavior.actions.last?.isTermination == true,
               let entry = program.behavior.initializations.first(where: { $0.variable == counter }),
               case .value(let value) = entry.initialization, let first = locations.first, matches(value, location: first) else {
             throw mismatch(source.owner, "the registered process does not start at its first authored call or stop at its own exit")
@@ -39,14 +39,14 @@ enum NativeProcessTransitionPlan {
         for (index, call) in source.calls.enumerated() {
             let from = locations[index]
             let to = locations.indices.contains(index + 1) ? locations[index + 1] : terminal
-            let action = program.layout.actions[index]
-            guard action.id.ordinal == index, !action.isTermination,
+            let action = program.behavior.actions[index]
+            guard !action.isTermination,
                   action.declaration.name.utf8.elementsEqual(call.formalName.utf8),
                   let exposed = api.actions.first(where: { $0.compiledAction == action.id }), exposed.bindings.isEmpty,
                   exposed.swiftIdentifier.filter({ $0 != "`" }).utf8.elementsEqual(call.swiftName.utf8) else {
                 throw mismatch(call.formalName, "the authored call occurrence has a different returned action")
             }
-            guard let written = try straightLineWrites(program[action.id], counter: counter, from: from, to: to, call: call)
+            guard let written = try straightLineWrites(action, counter: counter, from: from, to: to, call: call)
             else { return [:] }
             edges[action.id] = Edge(call: call, counter: counter, from: from, to: to, writtenFields: written)
         }

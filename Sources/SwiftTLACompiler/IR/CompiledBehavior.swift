@@ -23,7 +23,7 @@ package struct CompiledBehavior: Sendable {
     package let validationScenarios: [CompiledValidationScenario]
     package let initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)]
     package let initialInvariant: PropertyID?
-    package private(set) var actions: [CompiledAction]
+    package private(set) var actions: CompiledActionCatalog
     /// Indices into actions, with ENABLED dependencies before their users.
     package let enabledActionIndices: [Int]
     /// Transitive ENABLED dependencies, excluding the action itself.
@@ -38,9 +38,11 @@ package struct CompiledBehavior: Sendable {
     package let assume: CompiledStateQuery?
 
     mutating func outlineGuards() {
-        for index in actions.indices where actions[index].guardOutlining == nil {
-            actions[index].guardOutlining = GuardOutlining(actions[index], checkingRegisters: !checkingRegisterInitializations.isEmpty)
-        }
+        actions.outlineGuards(checkingRegisters: !checkingRegisterInitializations.isEmpty)
+    }
+
+    mutating func resolveActionNames(reserving names: Set<String>, preservingDirectNext: Bool) {
+        actions.resolveNames(reserving: names, preservingDirectNext: preservingDirectNext)
     }
 
     mutating func resolvePropertyNames(_ names: [PropertyID: String]) {
@@ -96,7 +98,7 @@ package struct CompiledBehavior: Sendable {
             let initialization = try entry.initialization.map { try expression($0, root, .initializer) }
             return (variable: entry.variable, initialization: initialization)
         }
-        let actions = try mode.map(actions) { try $0.traverse(mode: mode, observe: observe, expression: expression) }
+        let actions = try actions.traverse(mode: mode, observe: observe, expression: expression)
         let invariants = try mode.map(invariants) { predicate in
             try predicate.map { try expression($0, .init(.property(predicate.id)), .condition) }
         }

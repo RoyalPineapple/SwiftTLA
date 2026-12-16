@@ -85,7 +85,7 @@ struct SequentialLoopControlTests {
             let operands = module.evaluationFailureDeclarations.filter { $0.hasPrefix("__SwiftTLAOverflowOperands") }
             #expect(operands.count == (captureFirst ? 1 : 0))
             let counter = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
-            let advance = try #require(program.layout.actions.first { $0.declaration.name == "advance" })
+            let advance = try #require(program.behavior.actions.first { $0.declaration.name == "advance" })
             let regions = program[advance.id].body.orderedAlternativeFailureRegions(afterControlGuardOf: counter.id)
             let histories = module.renderedModuleSource.split(separator: "\n").filter {
                 $0.hasPrefix("__SwiftTLAActionFailureHistory\(advance.id.ordinal) == ")

@@ -1,8 +1,8 @@
 import SwiftTLA
 extension CompiledAuthoredPlusCalAlgorithmPlan {
-    func selecting(_ profile: CompiledFairnessProfile, layout: DeclTable) -> Self {
-        let excludedNames = Set(profile.excludedActions.map { layout.actions[$0.ordinal].declaration.name })
-        let locationNames = Dictionary(uniqueKeysWithValues: layout.controlLocations.map { ($0.id, $0.sourceName) })
+    func selecting(_ profile: CompiledFairnessProfile, program: IRProgram) -> Self {
+        let excludedNames = Set(profile.excludedActions.map { program[$0].declaration.name })
+        let locationNames = Dictionary(uniqueKeysWithValues: program.layout.controlLocations.map { ($0.id, $0.sourceName) })
         return .init(algorithmName: algorithmName, name: name, sequentialFairness: sequentialFairness, shared: shared,
             procedures: procedures, processes: processes.map { process in
                 let excluded = Set(process.steps.compactMap { step -> ControlLocationID? in

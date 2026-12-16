@@ -220,7 +220,7 @@ package struct IRProgram: Sendable {
 
     /// Whether the action's additions report an overflow at the failing assignment.
     package func requiresOrderedIntOutput(_ action: ActionID) -> Bool {
-        moduleMetadata.orderedIntActionNames.contains(layout.actions[action.ordinal].declaration.name)
+        moduleMetadata.orderedIntActionNames.contains(self[action].declaration.name)
     }
 
     package func requireImmutableDomain(_ domain: IRExpr, path: String) throws {
@@ -260,7 +260,7 @@ package struct IRProgram: Sendable {
         for action in behavior.actions {
             for binding in action.bindings {
                 try requireImmutableDomain(binding.domain,
-                    path: "actions.\(layout.actions[action.id.ordinal].declaration.name).bindings.\(binding.sourceName).domain")
+                    path: "actions.\(action.declaration.name).bindings.\(binding.sourceName).domain")
             }
         }
         for refinement in generatedRefinements {
@@ -326,12 +326,6 @@ extension IRProgram {
     }
 
     private func validateCatalogs() throws {
-        guard layout.actions.count == behavior.actions.count,
-              zip(layout.actions, behavior.actions).enumerated().allSatisfy({ index, pair in
-                  pair.0.id == pair.1.id && pair.1.id.ordinal == index
-              }) else {
-            throw Self.incompleteResolution("actions", "action catalog and definitions have different identities or order")
-        }
         guard behavior.enabledActionIndices.allSatisfy(behavior.actions.indices.contains),
               behavior.enabledActionDependencies.allSatisfy({ dependency in
                   behavior.actions.indices.contains(dependency.key.ordinal)
@@ -428,7 +422,7 @@ extension IRProgram {
     }
 
     private func actionBodyPath(_ id: ActionID) -> String {
-        "actions.\(layout.actions[id.ordinal].declaration.name).body"
+        "actions.\(self[id].declaration.name).body"
     }
 
     private func actionBodyPath(_ scope: IRStructuralScope) -> String {

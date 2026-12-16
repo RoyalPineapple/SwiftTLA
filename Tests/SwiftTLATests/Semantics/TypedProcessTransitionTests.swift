@@ -95,7 +95,7 @@ struct TypedProcessTransitionTests {
         let original = try modelDeclaration(source)
         try ProcessTransitionValidation.validate(in: original, for: compilation)
         let machine = try machineDeclaration(in: original)
-        let collect = try #require(compilation.program.layout.actions.first { $0.declaration.name == "collect" }).id.ordinal
+        let collect = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "collect" }).id.ordinal
         let entry = try #require(compilation.program.layout.controlLocations.first { $0.sourceName == "collect" }).id.ordinal
         let finish = try #require(compilation.program.layout.controlLocations.first { $0.sourceName == "finish" }).id.ordinal
         let done = try #require(compilation.program.layout.controlLocations.first { $0.sourceName == "Done" }).id.ordinal
@@ -264,7 +264,7 @@ struct TypedProcessTransitionTests {
     func preparedTurnFreshness() throws {
         let authored = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
         let compilation = try ModelSourceCompiler.parseAndVerify(modelDeclaration(authored))
-        let ordinal = try #require(compilation.program.layout.actions.first { $0.declaration.name == "collect" }).id.ordinal
+        let ordinal = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "collect" }).id.ordinal
         let source = try expandedModel(authored)
         let machine = try machineDeclaration(in: modelDeclaration(source))
         let augmented = replacing(machine.memberBlock.rightBrace, with: """

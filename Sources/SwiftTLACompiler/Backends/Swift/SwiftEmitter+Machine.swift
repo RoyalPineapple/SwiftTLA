@@ -1327,7 +1327,7 @@ extension SwiftEmitter {
         checkingContextName = "context"
         defer { checkingContextName = previous }
         let name = model.api.actions.first { $0.compiledAction == action.id }?.swiftIdentifier
-            ?? program.layout.actions[action.id.ordinal].declaration.name
+            ?? action.declaration.name
         if let plan = model.fieldIdentityPlans[action.id] {
             return try fieldIdentityStep(action, plan: plan, name: name.filter { $0 != "`" })
         }
@@ -1655,7 +1655,7 @@ extension SwiftEmitter {
                 domainParameters.append("\(name): \(try swiftType(type))")
             }
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
-            let formalName = program.layout.actions[action.id.ordinal].renderedName
+            let formalName = action.renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
             let fieldArgument = fieldIdentityArgument(action.id)
             let visitorSetup = visitorValidations + (fieldArgument.map { [$0.capture] } ?? [])
@@ -2105,10 +2105,10 @@ extension SwiftEmitter {
                 matcher = "{ _ in true }"
             case .action(let id):
                 let action = model.api.actions.first { $0.compiledAction == id }!
-                name = program.layout.actions[id.ordinal].renderedName
+                name = program[id].renderedName
                 matcher = "{ action in if case .\(action.swiftIdentifier) = action { return true }; return false }"
             case .actionGroup(let ids):
-                name = ids.map { program.layout.actions[$0.ordinal].renderedName }.joined(separator: " or ")
+                name = ids.map { program[$0].renderedName }.joined(separator: " or ")
                 let cases = ids.map { id -> String in
                     let action = model.api.actions.first { $0.compiledAction == id }!
                     return "if case .\(action.swiftIdentifier) = action { return true }"
@@ -2123,7 +2123,7 @@ extension SwiftEmitter {
                 }
                 let value = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
                 name = FormalActionCall(
-                    name: program.layout.actions[call.action.ordinal].renderedName,
+                    name: program[call.action].renderedName,
                     arguments: try call.arguments.map { try $0.rendered(using: program.layout) }
                 ).description
                 matcher = "{ \(captureList)action in action == \(value) }"

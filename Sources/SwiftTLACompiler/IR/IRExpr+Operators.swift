@@ -504,22 +504,6 @@ extension IRAction {
     }
 }
 
-package struct CompiledAction: Sendable {
-    package let id: ActionID
-    package let bindings: [CompiledActionBinding]
-    package let body: IRAction
-
-    package var guardOutlining: GuardOutlining?
-
-    package func map(
-        _ transform: (IRExpr) throws -> IRExpr
-    ) rethrows -> CompiledAction {
-        try traverse(mode: .rewrite, observe: { _, _ in }) { expression, _, _ in
-            try transform(expression)
-        }
-    }
-}
-
 package struct CompiledActionBinding: Sendable {
     package let binder: BinderID
     package let sourceName: String

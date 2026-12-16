@@ -199,7 +199,7 @@ private struct LoweredGrowth: Sendable {
     var definitions = 0
     var conditionals = 0
 
-    init(_ actions: [CompiledAction]) {
+    init(_ actions: CompiledActionCatalog) {
         var pendingActions = actions.map(\.body)
         var pendingExpressions: [IRExpr] = []
         while let action = pendingActions.popLast() {

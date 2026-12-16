@@ -74,6 +74,6 @@ struct LivenessConformanceTests {
             Issue.record("Expected fairness to bind an action identity")
             return
         }
-        #expect(action == compilation.layout.actions[0].id)
+        #expect(action == compilation.semantics.behavior.actions[0].id)
     }
 }

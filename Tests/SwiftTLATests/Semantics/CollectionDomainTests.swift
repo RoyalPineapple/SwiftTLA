@@ -66,9 +66,9 @@ struct CollectionDomainTests {
         }
         """#
         let model = try CompiledModel(source: source, declarationNamed: "SlotTest")
-        let start = try #require(model.program.layout.actions.first { $0.declaration.name == "start" })
+        let start = try #require(model.program.behavior.actions.first { $0.declaration.name == "start" })
         var domainTypes: [CompiledValueType] = []
-        _ = model.program[start.id].body.map { expression in
+        _ = start.body.map { expression in
             switch expression.operation {
             case .setFilter where filtered, .powerSet where !filtered:
                 domainTypes.append(expression.resultType)

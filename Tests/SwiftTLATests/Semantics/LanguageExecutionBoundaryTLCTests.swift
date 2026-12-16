@@ -23,7 +23,7 @@ struct LanguageExecutionBoundaryTLCTests {
         let pickFailure = module.actionFailureOperators[pick.emittedBaseName] ?? "FALSE"
         let readFailure = try #require(module.actionFailureOperators[read.emittedBaseName])
         let guardedFailure = module.actionFailureOperators[guarded.emittedBaseName] ?? "FALSE"
-        let readIndex = try #require(model.program.layout.actions.first { $0.declaration.name == "read" }).id.ordinal
+        let readIndex = try #require(model.program.behavior.actions.first { $0.declaration.name == "read" }).id.ordinal
         let domainFailure = "__SwiftTLAFunctionArgumentOutsideDomainFailure\(readIndex)"
         try #require(module.evaluationFailureDeclarations.contains { $0.hasPrefix(domainFailure + " == ") })
         let evaluationOK = try #require(rendered.intrinsicInvariantNames.first { $0.hasPrefix("__SwiftTLAEvaluationOK") })

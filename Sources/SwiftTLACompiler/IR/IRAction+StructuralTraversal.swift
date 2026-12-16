@@ -39,7 +39,7 @@ extension CompiledAction {
     func traverse(
         mode: IRStructuralMode, observe: IRStructuralObserver,
         expression: IRStructuralExpression
-    ) rethrows -> Self {
+    ) rethrows -> (bindings: [CompiledActionBinding], body: IRAction) {
         var scope = IRStructuralScope(.action(id))
         try observe(.action(self), scope)
         let bindings = try mode.map(bindings) { binding in
@@ -51,6 +51,6 @@ extension CompiledAction {
             }
         }
         let body = try body.traverse(scope: scope, mode: mode, observe: observe, expression: expression)
-        return mode.assemble(self) { .init(id: id, bindings: bindings, body: body) }
+        return (bindings, body)
     }
 }

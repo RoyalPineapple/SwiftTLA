@@ -15,9 +15,11 @@ extension DeclTable {
     func testVariableID(named name: String) -> VariableID? {
         variables.first { $0.declaration.name == name }?.id
     }
+}
 
+extension CompiledActionCatalog {
     func testActionID(named name: String) -> ActionID? {
-        actions.first { $0.declaration.name == name }?.id
+        first { $0.declaration.name == name }?.id
     }
 }
 

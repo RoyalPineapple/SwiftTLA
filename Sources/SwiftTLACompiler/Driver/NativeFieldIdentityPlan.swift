@@ -272,11 +272,11 @@ extension NativeFieldIdentityPlan {
         for action in surface.fieldIdentitySourceActions {
             // The one-parameter slice needs an unambiguous source read root.
             if let parameter = action.parameter, fields[parameter.name] != nil { continue }
-            guard program.layout.actions.indices.contains(action.ordinal) else {
+            guard program.behavior.actions.indices.contains(action.ordinal) else {
                 throw ResolvedSwiftAssumptions.missing(action.action, offset: action.offset)
             }
-            let resolved = program.layout.actions[action.ordinal]
-            guard resolved.id.ordinal == action.ordinal, !resolved.isTermination,
+            let resolved = program.behavior.actions[action.ordinal]
+            guard !resolved.isTermination,
                   resolved.declaration.name.utf8.elementsEqual(action.action.utf8) else {
                 throw ResolvedSwiftAssumptions.missing(action.action, offset: action.offset)
             }

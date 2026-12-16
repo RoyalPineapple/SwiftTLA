@@ -346,7 +346,7 @@ struct PlusCalEmitterTests {
         let closure = try ModuleLinker.resolve(root: lowered)
         let layout = DeclTable(source: lowered)
         var lowerer = Lowerer(spec: lowered, closure: closure, layout: layout)
-        let semantics = try lowerer.lower(spec: lowered)
+        let semantics = try lowerer.lower()
         let sourcePlan = try #require(lowered.authoredPlusCalAlgorithmPlan)
         let plan = try lowerer.authoredPlusCalPlan(sourcePlan)
 

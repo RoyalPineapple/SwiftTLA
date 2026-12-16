@@ -87,7 +87,7 @@ func inPlaceCommits<Model>(_ model: Model.Type, in fixtures: String) throws -> [
     let functions = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
     var commits: [String: String] = [:]
     for action in compilation.executionReport.actions where action.path == .inPlace {
-        let ordinal = try #require(compilation.program.layout.actions.first { $0.declaration.name == action.name }).id.ordinal
+        let ordinal = try #require(compilation.program.behavior.actions.first { $0.declaration.name == action.name }).id.ordinal
         let function = try #require(functions.first { $0.name.text == "_step\(ordinal)" })
         commits[action.name] = function.description
     }

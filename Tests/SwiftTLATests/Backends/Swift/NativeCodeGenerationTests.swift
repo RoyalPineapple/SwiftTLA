@@ -343,7 +343,6 @@ struct NativeCodeGenerationTests {
             Issue.record("The resolved assignment action lost its control guard")
             return
         }
-        _ = try #require(program.layout.actions.first { $0.id == action.id })
         _ = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
         _ = try #require(program.layout.controlLocations.first { $0.sourceName == "Done" })
 
@@ -442,8 +441,8 @@ struct NativeCodeGenerationTests {
             temporalProperties: [.init(name: "AlwaysCanAdvance", expr: .always(.enabledAction("advance")))],
             constraints: [.init(.or(.equal(.variable("count"), .value(.int(0))), .not(.enabledAction("ready"))))])
         let compilation = try specification.compile()
-        let ready = try #require(compilation.layout.testActionID(named: "ready"))
-        let advance = try #require(compilation.layout.testActionID(named: "advance"))
+        let ready = try #require(compilation.semantics.behavior.actions.testActionID(named: "ready"))
+        let advance = try #require(compilation.semantics.behavior.actions.testActionID(named: "advance"))
         let invariant = try #require(compilation.semantics.behavior.invariants.first)
         #expect(invariant.predicate.enabledActions == [ready, advance])
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
@@ -664,10 +663,10 @@ struct NativeCodeGenerationTests {
         #expect(generated.contains("guard"))
         #expect(!generated.contains("func _enabledActions"))
         #expect(!generated.contains("func _isEnabled"))
-        #expect(!model.program.layout.actions.contains {
+        #expect(!model.program.behavior.actions.contains {
             $0.declaration.name == CompilerControlSymbol.terminatingAction.rawValue
         })
-        let advance = try #require(model.program.layout.actions.first {
+        let advance = try #require(model.program.behavior.actions.first {
             $0.declaration.name == "advance"
         })
         #expect(!generated.contains("func isTerminated()"))

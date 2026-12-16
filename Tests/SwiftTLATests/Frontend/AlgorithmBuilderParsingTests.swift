@@ -1009,7 +1009,7 @@ import SwiftTLAMacros
                     for: MacroCompilation(program: program, surface: GeneratedSurface(typeName: "FilteredBuilder")))
                 let module = try program.renderModule()
                 #expect(program.identity == builtCompilation.identity)
-                #expect(program.layout.actions.filter { !$0.isTermination }.map(\.declaration.name) == expected)
+                #expect(program.behavior.actions.filter { !$0.isTermination }.map(\.declaration.name) == expected)
                 let expectedActionNames = Set(expected)
                 let possibleActions = Set((0...3).map { "step\($0)" } + ["tail"])
                 let formalDeclarations = module.renderedModuleSource.split(separator: "\n").compactMap { line in
@@ -1050,7 +1050,7 @@ import SwiftTLAMacros
             """)
             let declaration = try #require(syntax.statements.first?.item.as(StructDeclSyntax.self))
             let verified = try ModelSourceCompiler.parseAndVerify(declaration)
-            #expect(verified.program.layout.actions.map { $0.declaration.name } == expected)
+            #expect(verified.program.behavior.actions.map { $0.declaration.name } == expected)
             #expect(verified.api.actions.map(\.swiftIdentifier) == expected)
         }
         let source = """
@@ -1192,7 +1192,7 @@ import SwiftTLAMacros
         let specification = try loweredSource(parsed, named: "ScopedFormalLambda")
         #expect(specification.actions.map(\.name) == ["advance", "Terminating"])
         // How a LAMBDA is exported (as written at the call) belongs to the typed renderer's fold support.
-        #expect(try specification.compile().layout.actions.count == 2)
+        #expect(try specification.compile().semantics.behavior.actions.count == 2)
     }
 
     @Test("formal operator parsing failure retains all six diagnostic fields")

@@ -27,7 +27,8 @@ struct CanonicalSpecificationEncoder {
         preservesActionEvaluation = !spec.checkingRegisters.isEmpty
         field("spec.name", spec.name)
         let layout = DeclTable(source: spec)
-        field("declarationLayout", layout.canonicalEncoding)
+        field("declarationLayout", layout.canonicalEncoding(
+            actions: SourceActionDeclarations(spec.actions, controlLocations: layout.controlLocations)))
         list("variables", spec.variables, canonicalVariable)
         let controlFields = spec.variables.filter(\.isControl).map(\.name)
         if !controlFields.isEmpty { list("controlFields", controlFields) { $0 } }

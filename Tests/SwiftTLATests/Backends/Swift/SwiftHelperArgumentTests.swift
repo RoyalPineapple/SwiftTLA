@@ -31,7 +31,7 @@ struct SwiftHelperArgumentTests {
         let renderer = TLAEmitter(moduleName: program.moduleName, reservedNames: [], layout: program.layout,
             bindings: .init(binders: program.binderNames), operators: .init(), actions: program.behavior.actions,
             functions: program.functions)
-        let action = try #require(program.layout.actions.first { $0.declaration.name == "competingFailures" })
+        let action = try #require(program.behavior.actions.first { $0.declaration.name == "competingFailures" })
         let failures = try renderer.evaluationFailures(program[action.id].body)
         try #require(failures.count >= 2)
         guard case .overflow(.addition) = failures[0].kind, case .divisionByZero = failures[1].kind else {

@@ -46,12 +46,12 @@ struct NestedStatementLoweringTests {
         let model = try CompiledModel(fixtureSource: Self.source.replacingOccurrences(of: "OUTSIDE", with: "301"),
             declarationNamed: "NestedBranches")
         let program = model.program
-        let declaration = try #require(program.layout.actions.first { $0.declaration.name == "advance" })
+        let declaration = try #require(program.behavior.actions.first { $0.declaration.name == "advance" })
         let variables = Dictionary(uniqueKeysWithValues: program.layout.variables.map { ($0.id, $0.declaration.name) })
         let flag = try #require(variables.first { $0.value == "flag" }?.key)
         let input = try #require(variables.first { $0.value == "input" }?.key)
         guard case .ifElse(let condition, .define(let saved, let initializer, .or(let first, let second)), let fallback)
-            = program[declaration.id].body else {
+            = declaration.body else {
             Issue.record("Expected the nested Either inside its Let inside the first If arm.")
             return
         }

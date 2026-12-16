@@ -198,7 +198,7 @@ extension IRProgram {
     /// the PlusCal module write the same names.
     func typeOK(configuredIntegers: Bool) throws -> (name: String, definition: String, modules: Set<StandardModule>)? {
         let reserved = declaredNames.union(exportedModelValueNames).union(moduleMetadata.modelValueSymbols.values)
-            .union(binderNames.values).union(layout.actions.map(\.renderedName)).union(exportedFunctions.names.values)
+            .union(binderNames.values).union(behavior.actions.map(\.renderedName)).union(exportedFunctions.names.values)
         var name = "TypeOK"
         while reserved.contains(name) { name += "_" }
         var prefix = "__SwiftTLATypeOK"

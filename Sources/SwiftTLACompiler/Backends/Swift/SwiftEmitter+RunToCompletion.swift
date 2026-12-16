@@ -129,7 +129,7 @@ extension SwiftEmitter {
         }?.sites ?? []
     }
 
-    private func actionName(_ id: ActionID) -> String { program.layout.actions[id.ordinal].declaration.name }
+    private func actionName(_ id: ActionID) -> String { program[id].declaration.name }
 
     /// Each step must start with a test of exactly one location. The terminating
     /// step may only frame state after that test, since the runner returns there.
@@ -187,7 +187,7 @@ extension SwiftEmitter {
         var owners: [CompiledValue: String] = [:]
         for action in program.behavior.actions {
             let name = actionName(action.id)
-            let terminal = program.layout.actions[action.id.ordinal].isTermination
+            let terminal = action.isTermination
                 || (counters.isEmpty && name == CompilerControlSymbol.terminatingAction.rawValue)
             guard let location = controlEntry(of: action, counter: counter, terminal: terminal && counters.isEmpty),
                   let entry = locations.first(where: { $0.value == location }),

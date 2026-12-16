@@ -475,8 +475,7 @@ struct ChoiceEvaluationFailureTests {
         ])
         let program = compilation.program
         let rendered = try program.renderModule()
-        let pick = try #require(program.layout.actions.first { $0.declaration.name == "pick" })
-        let action = program[pick.id]
+        let action = try #require(program.behavior.actions.first { $0.declaration.name == "pick" })
         guard case .define(let prefix, let value, let continuation) = action.body,
               case .value(.integer(4)) = value.operation, case .or = continuation else {
             Issue.record("The compiler lost the single shared assignment before the alternative")

@@ -410,17 +410,15 @@ private enum ReachableInvariantFailure {
         let pc = try #require(compiled.layout.variables.first { $0.declaration.name == "pc" })
         let advance = try #require(compiled.layout.controlLocations.first { $0.renderedName == "advance" })
         let done = try #require(compiled.layout.controlLocations.first { $0.renderedName == "Done" })
-        let actionLayout = try #require(compiled.layout.actions.first { $0.renderedName == "advance" })
-        let termination = try #require(compiled.layout.actions.first { $0.isTermination })
-        let compiledAction = try #require(compiled.semantics.behavior.actions.first)
+        let actions = compiled.semantics.behavior.actions
+        let compiledAction = try #require(actions.first)
         #expect(compiled.layout.variables.count == 2)
         #expect(compiled.layout.controlLocations.count == 2)
-        #expect(compiled.layout.actions.count == 2)
-        #expect(compiled.semantics.behavior.actions.count == 2)
-        #expect(!actionLayout.isTermination)
-        #expect(compiledAction.id == actionLayout.id)
+        try #require(actions.count == 2)
+        #expect(compiledAction.renderedName == "advance")
+        #expect(!compiledAction.isTermination)
         #expect(compiledAction.bindings.isEmpty)
-        #expect(compiled.semantics.behavior.actions[1].id == termination.id)
+        #expect(actions[1].isTermination)
         guard case .and(.guard_(let controlGuard), let body) = compiledAction.body,
               case .equal = controlGuard.operation, controlGuard.children.count == 2,
               case .stateVariable(let controlRead) = controlGuard.children[0].operation,

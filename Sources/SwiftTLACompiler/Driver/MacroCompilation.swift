@@ -344,7 +344,7 @@ package final class MacroCompilation: Sendable {
     }
 
     package var terminalActionName: String? {
-        api.actions.first { program.layout.actions[$0.compiledAction.ordinal].isTermination }?.swiftIdentifier
+        api.actions.first { program[$0.compiledAction].isTermination }?.swiftIdentifier
     }
 
     package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {

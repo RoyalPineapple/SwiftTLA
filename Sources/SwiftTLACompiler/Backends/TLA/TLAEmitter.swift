@@ -319,7 +319,8 @@ struct TLAEmitter {
     let layout: DeclTable
     let bindings: CompiledBindingTable
     let operators: CompiledOperators
-    let actions: [CompiledAction]
+    let actions: CompiledActionCatalog
+    private let declaredNames: Set<String>
     let functions: [ResolvedFunction]
     var enums: CompiledEnums = .init()
     var moduleNames: [String: String] = [:]
@@ -355,7 +356,7 @@ struct TLAEmitter {
 
     // Keep private rendering state out of the initializer across Swift compiler versions.
     init(moduleName: String, reservedNames: Set<String>, layout: DeclTable, bindings: CompiledBindingTable,
-         operators: CompiledOperators, actions: [CompiledAction], functions: [ResolvedFunction],
+         operators: CompiledOperators, actions: CompiledActionCatalog, functions: [ResolvedFunction],
          enums: CompiledEnums = .init(), moduleNames: [String: String] = [:],
          parameterDomains: [BinderID: IRExpr] = [:], modelValueSymbols: [String: String] = [:],
          groupTotalRecordFields: Bool = false) {
@@ -365,6 +366,7 @@ struct TLAEmitter {
         self.bindings = bindings
         self.operators = operators
         self.actions = actions
+        declaredNames = Set(layout.declarations(including: actions.map(\.declaration)).map(\.name))
         self.functions = functions
         self.enums = enums
         self.moduleNames = moduleNames
@@ -402,8 +404,8 @@ struct TLAEmitter {
     mutating func outlineGuards(for action: CompiledAction) throws -> [String] {
         guard let plan = action.guardOutlining else { return [] }
         var names = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
-            .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
+            .union(declaredNames).union(layout.variables.map(\.formalName))
+            .union(layout.properties.map(\.formalName)).union(actions.map(\.renderedName))
         var operators: [Int: String] = [:]
         var declarations: [String] = []
         func application(_ name: String, _ arguments: [BinderID]) throws -> String {
@@ -704,9 +706,9 @@ struct TLAEmitter {
 
     private func stateCaptureName(_ variable: VariableID) throws -> String {
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
+            .union(declaredNames).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName))
-            .union(layout.actions.map(\.renderedName))
+            .union(actions.map(\.renderedName))
         var name = "__\(moduleName)_state\(variable.ordinal)"
         while occupied.contains(name) { name += "_" }
         return name
@@ -716,9 +718,9 @@ struct TLAEmitter {
         guard functions.indices.contains(id.ordinal) else { throw missing("resolved function", id.ordinal) }
         if let name = functionNames[id] { return name }
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
+            .union(declaredNames).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName))
-            .union(layout.actions.map(\.renderedName))
+            .union(actions.map(\.renderedName))
         var name = "__\(moduleName)_resolvedFunction\(id.ordinal)"
         while occupied.contains(name) { name += "_" }
         return name
@@ -1381,8 +1383,8 @@ struct TLAEmitter {
 
     private var stringOrderName: String {
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
-            .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
+            .union(declaredNames).union(layout.variables.map(\.formalName))
+            .union(layout.properties.map(\.formalName)).union(actions.map(\.renderedName))
             .union(moduleNames.values)
         var name = "__SwiftTLAStringLE"
         while occupied.contains(where: { $0.hasPrefix(name) }) { name += "_" }
@@ -1392,8 +1394,8 @@ struct TLAEmitter {
     /// The names in the module's FoldRight definition, each one that the module does not declare.
     private var foldRightNames: [String: String] {
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
-            .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
+            .union(declaredNames).union(layout.variables.map(\.formalName))
+            .union(layout.properties.map(\.formalName)).union(actions.map(\.renderedName))
             .union(moduleNames.values)
         var names: [String: String] = [:]
         for name in ["FoldRight", "op", "seq", "base", "iter", "s", "x", "m", "n"] {
@@ -1553,9 +1555,9 @@ struct TLAEmitter {
                 nextSafeAction: "Report the missing compiled failure predicate for this choice branch.")
         }
         var occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
+            .union(declaredNames).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName))
-            .union(layout.actions.map(\.renderedName))
+            .union(actions.map(\.renderedName))
         func fresh(_ stem: String) -> String {
             var name = "__SwiftTLA\(stem)\(binder.ordinal)"
             while !occupied.insert(name).inserted { name += "_" }
@@ -1758,8 +1760,8 @@ struct TLAEmitter {
     /// reads: IF and strict primitive operations force cells only at their original evaluation points.
     private func checkedCallDefinition(_ entry: ResolvedFunctionID) throws -> CheckedCallDefinition? {
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
-            .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
+            .union(declaredNames).union(layout.variables.map(\.formalName))
+            .union(layout.properties.map(\.formalName)).union(actions.map(\.renderedName))
             .union(functionNames.values)
         var prefix = "__SwiftTLACheckedCall"
         while occupied.contains(where: { $0.hasPrefix(prefix) }) { prefix += "_" }
@@ -2201,8 +2203,8 @@ struct TLAEmitter {
         stateNames: [VariableID: String], bindingRole: String = "cell"
     ) throws -> (value: String, binding: String) {
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
-            .union(layout.properties.map(\.formalName)).union(layout.actions.map(\.renderedName))
+            .union(declaredNames).union(layout.variables.map(\.formalName))
+            .union(layout.properties.map(\.formalName)).union(actions.map(\.renderedName))
             .union(stateNames.values)
         func name(_ role: String) -> String {
             var candidate = "__\(moduleName)_foldObservation_\(role)\(ordinal)"
@@ -2242,9 +2244,9 @@ struct TLAEmitter {
         let function = try state(expression.children[0], stateNames: stateNames)
         let domain = try state(expression.children[1], stateNames: stateNames)
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
+            .union(declaredNames).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName))
-            .union(layout.actions.map(\.renderedName))
+            .union(actions.map(\.renderedName))
             .union(stateNames.values)
         var names: [String] = []
         for role in ["index", "candidate", "member"] {
@@ -2573,7 +2575,7 @@ struct TLAEmitter {
         case .eachAction(let id):
             let bindings = actions[id.ordinal].bindings
             let parameters = try bindings.map { try binderName($0.binder) }
-            let callee = TLAExpressionSource.reference(layout.actions[id.ordinal].renderedName)
+            let callee = TLAExpressionSource.reference(actions[id.ordinal].renderedName)
             var result = try fair(callee.applying(parameters.map(TLAExpressionSource.reference)))
             for (parameter, binding) in zip(parameters, bindings).reversed() {
                 result = try result.quantified(.universal, name: parameter, in: stateSource(binding.domain), spacedColon: false)
@@ -2593,7 +2595,7 @@ struct TLAEmitter {
             let calls = try ids.map { id in
                 let arguments = actions[id.ordinal].bindings
                 let names = try arguments.map { try binderName($0.binder) }
-                let callee = TLAExpressionSource.reference(layout.actions[id.ordinal].renderedName)
+                let callee = TLAExpressionSource.reference(actions[id.ordinal].renderedName)
                 var call = try callee.applying(([outer] + names.dropFirst()).map(TLAExpressionSource.reference))
                 for (name, binding) in zip(names, arguments).dropFirst().reversed() {
                     call = try call.quantified(.existential, name: name, in: stateSource(binding.domain), spacedColon: false)
@@ -2745,9 +2747,9 @@ struct TLAEmitter {
         var tasks = [StateRenderingTask.expression(expression)]
         var parts: [TLAExpressionSource] = []
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
+            .union(declaredNames).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName))
-            .union(layout.actions.map(\.renderedName))
+            .union(actions.map(\.renderedName))
             .union(stateNames.values)
         var nextDivisionName = 0
         var nextLocalName = 0
@@ -3044,7 +3046,7 @@ struct TLAEmitter {
                 case .enabledAction(let id):
                     if let argument = expression.children.first {
                         guard actions[id.ordinal].bindings.count == 1, let binding = actions[id.ordinal].bindings.first else { throw missing("unary action", id.ordinal) }
-                        let name = layout.actions[id.ordinal].renderedName
+                        let name = actions[id.ordinal].renderedName
                         schedule([.text("(IF "), .expression(argument), .text(" \\in "), .expression(binding.domain),
                             .text(" THEN ENABLED \(name)("), .expression(argument), .text(") ELSE FALSE)")])
                     } else {
@@ -3416,10 +3418,9 @@ struct TLAEmitter {
     }
 
     func actionReferenceSource(_ id: ActionID, named operatorName: String? = nil) throws -> TLAExpressionSource {
-        guard layout.actions.indices.contains(id.ordinal),
-              actions.indices.contains(id.ordinal) else { throw missing("action", id.ordinal) }
-        let callee = TLAExpressionSource.reference(operatorName ?? layout.actions[id.ordinal].renderedName)
+        guard actions.indices.contains(id.ordinal) else { throw missing("action", id.ordinal) }
         let action = actions[id.ordinal]
+        let callee = TLAExpressionSource.reference(operatorName ?? action.renderedName)
         guard !action.bindings.isEmpty else { return callee }
         let parameters = try action.bindings.map { try binderName($0.binder) }
         let domains = try action.bindings.map { binding in

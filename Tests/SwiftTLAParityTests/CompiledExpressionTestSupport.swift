@@ -7,9 +7,6 @@ extension DeclTable {
     variables.first { $0.declaration.name == name }?.id
   }
 
-  func testActionID(named name: String) -> ActionID? {
-    actions.first { $0.declaration.name == name }?.id
-  }
 }
 
 func compiledValue(

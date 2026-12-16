@@ -49,7 +49,7 @@ extension IRProgram {
         let define = try defineSection.filter {
             !exported.withoutDefinition.contains($0) && renderer.localDefinitions.captures[$0] == nil
         }.map(renderer.resolvedFunctionDefinition)
-        let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, layout: layout) }
+        let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, program: self) }
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
         let typeInvariant = try typeOK(configuredIntegers: false)
@@ -133,7 +133,7 @@ extension IRProgram {
 
     /// The names that the module declares at its top level before any resolved function is named.
     var declaredNames: Set<String> {
-        var reserved = Set(layout.declarations.filter { $0.kind != .variable }.map(\.name))
+        var reserved = Set(layout.properties.map(\.declaration.name) + behavior.actions.map(\.declaration.name))
             .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
         reserved.formUnion(moduleMetadata.constants.map(\.name))
         reserved.formUnion(layout.parameters.map { $0.reference.name })
@@ -152,7 +152,7 @@ extension IRProgram {
     private var occupiedNames: Set<String> {
         let modules = moduleImports.names(for: moduleMetadata.imports, rootName: moduleName, namespace: false,
             configured: !formalModuleReplacements.isEmpty, reserving: [])
-        return declaredNames.union(binderNames.values).union(layout.actions.map(\.renderedName))
+        return declaredNames.union(binderNames.values).union(behavior.actions.map(\.renderedName))
             .union(exportedModelValueNames).union(moduleMetadata.modelValueSymbols.values)
             .union(behavior.fairnessProfiles.map(\.operatorName))
             .union(moduleMetadata.symmetrySets.map { "Symm\($0.variableName)" })
@@ -436,18 +436,18 @@ extension IRProgram {
         }
         if structuralPath.isEmpty, allowConfiguredIntegers, let arithmetic = configuredInt64Arithmetic {
             let occupied = reserved.union(binderNames.values).union(modelValues)
-                .union(layout.actions.map(\.renderedName)).union(moduleNames.values)
+                .union(behavior.actions.map(\.renderedName)).union(moduleNames.values)
             var prefix = "__\(renderedName)_Int64"
             while occupied.contains(where: { $0.hasPrefix(prefix) }) { prefix += "_" }
             renderer.configuredInt64 = ConfiguredInt64(prefix: prefix, extendedArithmetic: arithmetic)
         }
         try renderer.install(expressionOutlining, reserving: reserved.union(modelValues)
             .union(metadata.modelValueSymbols.values).union(binderNames.values)
-            .union(layout.actions.map(\.renderedName)).union(moduleNames.values))
+            .union(behavior.actions.map(\.renderedName)).union(moduleNames.values))
         if directImports.isEmpty && formalModuleReplacements.isEmpty && renderer.configuredInt64 == nil {
             renderer.shapeOperators = ShapeOperators(reserving: reserved.union(modelValues)
                 .union(metadata.modelValueSymbols.values).union(binderNames.values)
-                .union(layout.actions.map(\.renderedName)).union(moduleNames.values))
+                .union(behavior.actions.map(\.renderedName)).union(moduleNames.values))
         }
         var imports: [TLAModuleFile] = []
         var ownership: [TLAModuleBundle.OwnershipEntry] = []
@@ -725,43 +725,25 @@ extension CompiledModuleMetadata {
         let actionConstraint = try behavior.actionConstraint.map {
             try Section.definition("ActionConstraint", body: renderer.stateSource($0.expression))
         }
-        let emittedActionNamesByID = Dictionary(
-            uniqueKeysWithValues: layout.actions.map { ($0.id, $0.renderedName) }
-        )
-        let emittedActionCalls = try directActionCalls(
-            behavior.actions,
-            emittedActionNames: emittedActionNamesByID
-        )
+        let emittedActionCalls = directActionCalls(behavior.actions)
         let emittedActionCallNames = Dictionary(
             uniqueKeysWithValues: emittedActionCalls.map { ($0.call, $0.renderedName) }
         )
         let callsByAction = Dictionary(grouping: emittedActionCalls, by: { $0.call.action })
-        let directModuleActions: [DirectModuleAction] = try layout.actions.enumerated().map { index, declaration in
-            let compiled = behavior.actions[index]
-            guard let renderedName = emittedActionNamesByID[compiled.id] else {
-                throw CompilationDiagnostic(
-                    code: .compilationIdentityMismatch,
-                    stage: .rendering,
-                    path: "actions[\(compiled.id.ordinal)]",
-                    expected: "a rendered action name",
-                    actual: "the compiled action identity is outside the compiled layout",
-                    nextSafeAction: "Compile the source model again."
-                )
-            }
+        let directModuleActions = try behavior.actions.map { compiled in
             var renderer = renderer
             let guardDefinitions = try renderer.outlineGuards(for: compiled)
             let body = try renderer.actionSource(compiled.body)
             let renderedBody = globalFreeze?.appending(to: body) ?? body
             return DirectModuleAction(
                 guardDefinitions: guardDefinitions,
-                sourceName: declaration.declaration.name,
-                renderedName: renderedName,
+                compiled: compiled,
                 renderedParameters: try compiled.bindings.map { try renderer.binderName($0.binder) },
                 renderedBody: renderedBody,
                 calls: try callsByAction[compiled.id, default: []].map { emitted in
                     RenderedAction(
-                        sourceName: declaration.declaration.name,
-                        emittedBaseName: declaration.renderedName,
+                        sourceName: compiled.declaration.name,
+                        emittedBaseName: compiled.renderedName,
                         arguments: try emitted.call.arguments.map { try $0.rendered(using: layout) },
                         renderedName: emitted.renderedName
                     )
@@ -905,9 +887,9 @@ extension CompiledModuleMetadata {
 
         var occupied = renderer.reservedNames.union(renderer.bindings.binders.values)
             .union(renderer.bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.properties.map(\.formalName))
+            .union(layout.declarations(including: behavior.actions.map(\.declaration)).map(\.name)).union(layout.properties.map(\.formalName))
             .union(layout.variables.map(\.formalName))
-            .union(layout.actions.map(\.renderedName))
+            .union(behavior.actions.map(\.renderedName))
             .union(renderedActions.flatMap(\.calls).map(\.renderedName))
         if !isLibraryModule, varNames.count > 1, !occupied.contains("vars") {
             lines.append(try .definition("vars", body: .tuple(varNames.map(TLAExpressionSource.reference))))
@@ -920,13 +902,14 @@ extension CompiledModuleMetadata {
         var actionFailureReferences: [String] = []
         for index in behavior.enabledActionIndices {
             let renderedAction = renderedActions[index]
+            let action = renderedAction.compiled
             guard !renderedAction.sourceName.isEmpty else { continue }
             let detailedFailureStart = evaluationFailureDeclarations.count
             let parameters = renderedAction.renderedParameters.joined(separator: ", ")
             let emittedName = renderedAction.renderedName
             lines += renderedAction.guardDefinitions.map(Section.rendered)
             lines.append(try .definition(emittedName, parameters: renderedAction.renderedParameters, body: renderedAction.renderedBody))
-            let choiceFailure = try renderer.choiceFailure(behavior.actions[index].body)
+            let choiceFailure = try renderer.choiceFailure(action.body)
             if let failure = choiceFailure {
                 var failureName = "__SwiftTLAChoiceFailure\(index)"
                 while occupied.contains(failureName) { failureName += "_" }
@@ -944,7 +927,7 @@ extension CompiledModuleMetadata {
             var emptySequenceOccurrence = 0
             var noMatchingCaseOccurrence = 0
             var nextGuard = 0
-            let scope = CandidateFailureScope(action: behavior.actions[index]) { bindings, predicate in
+            let scope = CandidateFailureScope(action: action) { bindings, predicate in
                 var name = "__SwiftTLACandidateFails\(index)_\(nextGuard)"
                 nextGuard += 1
                 while !occupied.insert(name).inserted { name += "_" }
@@ -956,10 +939,10 @@ extension CompiledModuleMetadata {
                 lines.append(.rendered(declaration))
                 return call
             }
-            let failures = try renderer.evaluationFailures(behavior.actions[index].body,
+            let failures = try renderer.evaluationFailures(action.body,
                 retainingRHSBindings: orderedIntActionNames.contains(renderedAction.sourceName)
-                    || (behavior.actions[index].bindings.isEmpty
-                        && renderer.enums.integerAssignmentBinders(in: behavior.actions[index].body, requiresProjection: false) != nil),
+                    || (action.bindings.isEmpty
+                        && renderer.enums.integerAssignmentBinders(in: action.body, requiresProjection: false) != nil),
                 sharing: scope)
             var orderedSites: [RenderedActionFailureSite] = []
             for failure in failures {
@@ -1054,9 +1037,9 @@ extension CompiledModuleMetadata {
                     occupied.insert(beforeName)
                 }
             }
-            if behavior.actions[index].bindings.isEmpty,
+            if action.bindings.isEmpty,
                let history = renderer.fullAlternativeFailureHistory(
-                   behavior.actions[index].body, ordinal: behavior.actions[index].id.ordinal) {
+                   action.body, ordinal: action.id.ordinal) {
                 var historyName = "__SwiftTLAActionFailureHistory\(index)"
                 while occupied.contains(historyName) { historyName += "_" }
                 let historyHeader = parameters.isEmpty ? historyName : "\(historyName)(\(parameters))"
@@ -1064,21 +1047,21 @@ extension CompiledModuleMetadata {
                 occupied.insert(historyName)
             }
             // Preserve callback precedence without imposing a traversal order on independent alternatives.
-            if behavior.actions[index].body.emitsAtMostOneCandidate,
+            if action.body.emitsAtMostOneCandidate,
                orderedSites.contains(where: { $0.operation != nil }),
-               try choiceFailure == nil || renderer.choiceIsOrderedByCheckedCall(behavior.actions[index].body) {
+               try choiceFailure == nil || renderer.choiceIsOrderedByCheckedCall(action.body) {
                 orderedActionFailures[emittedName] = orderedSites
             }
             for call in renderedAction.calls where call.arguments.isEmpty == false {
                 lines.append(.rendered("\(call.renderedName) == \(formalActionCall(named: emittedName, arguments: call.arguments))"))
             }
-            let aggregate = try renderer.anyFailurePredicate(behavior.actions[index].body, sharing: scope)
+            let aggregate = try renderer.anyFailurePredicate(action.body, sharing: scope)
             guard aggregate != nil || evaluationFailureDeclarations.count == detailedFailureStart else {
                 throw CompiledValueType.diagnostic("rendering.anyEvaluationFailure",
                     "an action failure has no aggregate predicate")
             }
             // An empty row records a checked frame. An absent row means the exporter has no such evidence.
-            if aggregate == nil, behavior.actions[index].body.hasOnlyTotalFrameOperations() {
+            if aggregate == nil, action.body.hasOnlyTotalFrameOperations() {
                 orderedActionFailures[emittedName] = []
             }
             if let aggregate {
@@ -1089,7 +1072,7 @@ extension CompiledModuleMetadata {
                 lines.append(.rendered(declaration))
                 evaluationFailureDeclarations.append(declaration)
                 actionFailures[emittedName] = name
-                actionFailureReferences.append(try renderer.actionReference(behavior.actions[index].id, named: name))
+                actionFailureReferences.append(try renderer.actionReference(action.id, named: name))
                 occupied.insert(name)
             }
         }

@@ -11,7 +11,7 @@ struct TLAEmitterTests {
         let compiled = try TLASpec(name: "SignedDivision", variables: [], actions: [], invariants: []).compile()
         let renderer = TLAEmitter(moduleName: "SignedDivision", reservedNames: [], layout: compiled.layout,
             bindings: .init(),
-            operators: compiled.semantics.operators, actions: [], functions: [])
+            operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         for operation in [CompiledOperation.divide, .integerDivide] {
             let expression = IRExpr(operation: operation, resultType: .int,
                 children: [.value(.integer(5)), .value(.integer(-2))])
@@ -25,7 +25,7 @@ struct TLAEmitterTests {
     func groupsPowersetRangeOperand() throws {
         let compiled = try TLASpec(name: "PowersetDomain", variables: [], actions: [], invariants: []).compile()
         let renderer = TLAEmitter(moduleName: "PowersetDomain", reservedNames: [], layout: compiled.layout,
-            bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
+            bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         let interval = IRExpr(operation: .integerRange,
             children: [.value(.integer(1)), .value(.integer(2))])
         let domain = IRExpr(operation: .functionSet, children: [interval,
@@ -40,7 +40,7 @@ struct TLAEmitterTests {
     func expressionArguments() throws {
         let compiled = try TLASpec(name: "Arguments", variables: [], actions: [], invariants: []).compile()
         let renderer = TLAEmitter(moduleName: "Arguments", reservedNames: [], layout: compiled.layout,
-            bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
+            bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         let one = IRExpr.value(.integer(1))
         let two = IRExpr.value(.integer(2))
         let sum = IRExpr(operation: .add, children: [one, two])
@@ -74,7 +74,7 @@ struct TLAEmitterTests {
         let renderer = TLAEmitter(moduleName: "RecordDomains", reservedNames: [], layout: compiled.layout,
             bindings: .init(operatorNames: [captured: "Captured"],
                 binders: [first: "first", second: "second", maximum: "maximum"]),
-            operators: compiled.semantics.operators, actions: [], functions: [])
+            operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         let domain = IRExpr(operation: .integerRange,
             children: [.value(.integer(0)), .boundValue(maximum)])
         let record = IRExpr(operation: .recordLiteral(["right", "left"]),
@@ -117,7 +117,7 @@ struct TLAEmitterTests {
     func canonicalSetSerialization() throws {
         let compilation = try TLASpec(name: "Sets", variables: [], actions: [], invariants: []).compile()
         let renderer = TLAEmitter(moduleName: "Sets", reservedNames: [], layout: compilation.layout,
-            bindings: .init(), operators: compilation.semantics.operators, actions: [], functions: [])
+            bindings: .init(), operators: compilation.semantics.operators, actions: compilation.semantics.behavior.actions, functions: [])
         let one = IRExpr.value(.integer(1))
         let two = IRExpr.value(.integer(2))
         let empty = IRExpr(operation: .setLiteral, children: [])
@@ -157,14 +157,14 @@ struct TLAEmitterTests {
             ], constants: [.init("Spec__2", .constant("Spec__2"))],
                 actions: names.map { .init(name: $0, body: .unchanged(.named("count"))) },
                 invariants: [.init(name: "CanAdvance", body: .enabledAction(names[0]))]).compile()
-            let formalNames = Set(varied.layout.actions.map(\.renderedName))
+            let formalNames = Set(varied.semantics.behavior.actions.map(\.renderedName))
             #expect(formalNames.isDisjoint(with: ["Init", "Spec", "count", "Spec__2", "WF_count", "SF_count", "_1",
                                                  "TRUE", "FALSE", "BOOLEAN", "STRING"]))
-            #expect(varied.layout.actions.map(\.declaration.name) == names)
+            #expect(varied.semantics.behavior.actions.map(\.declaration.name) == names)
             if names.count > 1 { #expect(!formalNames.contains("Next")) }
             do {
                 let output = try varied.productExport().tlaBundle.tla
-                let actionName = try #require(varied.layout.actions.first?.renderedName)
+                let actionName = try #require(varied.semantics.behavior.actions.first?.renderedName)
                 #expect(output.contains("CanAdvance == (ENABLED \(actionName))\n"))
             } catch {
                 Issue.record("Valid action names \(names) failed their TLA export: \(error)")
@@ -314,7 +314,7 @@ struct TLAEmitterTests {
         let names = Dictionary(uniqueKeysWithValues: zip(identifiers, ["condition", "guard", "yes", "no", "fallback", "members"]))
         let renderer = TLAEmitter(moduleName: "BooleanComposition", reservedNames: [],
             layout: compilation.layout, bindings: .init(binders: names),
-            operators: compilation.semantics.operators, actions: [], functions: [])
+            operators: compilation.semantics.operators, actions: compilation.semantics.behavior.actions, functions: [])
         let leaves = identifiers.map { IRExpr.boundValue($0) }
         let nested = IRExpr(operation: .ifThenElse, children: [
             .init(operation: .and, children: [leaves[0], .init(operation: .not, children: [leaves[1]])]),
@@ -336,7 +336,7 @@ struct TLAEmitterTests {
         let bindings = Dictionary(uniqueKeysWithValues: zip(identifiers, names))
         let leaves = identifiers.map(IRExpr.boundValue)
         let renderer = TLAEmitter(moduleName: "OrderedCases", reservedNames: [], layout: compilation.layout,
-            bindings: .init(binders: bindings), operators: compilation.semantics.operators, actions: [], functions: [])
+            bindings: .init(binders: bindings), operators: compilation.semantics.operators, actions: compilation.semantics.behavior.actions, functions: [])
         let first = CompiledCaseBranch(condition: leaves[0], value: leaves[1])
         let second = CompiledCaseBranch(condition: leaves[2], value: leaves[3])
         let third = CompiledCaseBranch(condition: leaves[4], value: leaves[5])
@@ -361,7 +361,7 @@ struct TLAEmitterTests {
         let divisorID = BinderID(ordinal: 1)
         let renderer = TLAEmitter(moduleName: "BooleanFailures", reservedNames: [],
             layout: compilation.layout, bindings: .init(binders: [enabledID: "enabled", divisorID: "divisor"]),
-            operators: compilation.semantics.operators, actions: [], functions: [])
+            operators: compilation.semantics.operators, actions: compilation.semantics.behavior.actions, functions: [])
         let enabled = IRExpr(operation: .boundValue(enabledID), resultType: .bool, children: [])
         let divisor = IRExpr(operation: .boundValue(divisorID), resultType: .int, children: [])
         let remainder = IRExpr(operation: .modulo, resultType: .int,
@@ -444,7 +444,7 @@ struct TLAEmitterTests {
         let binder = BinderID(ordinal: 0)
         let renderer = TLAEmitter(moduleName: "DirectAssignment", reservedNames: [],
             layout: compilation.layout, bindings: .init(binders: [binder: "candidate"]),
-            operators: compilation.semantics.operators, actions: [], functions: [])
+            operators: compilation.semantics.operators, actions: compilation.semantics.behavior.actions, functions: [])
         let empty = IRExpr(operation: .value(.set([])), resultType: .set(.int), children: [])
         let yes = IRExpr(operation: .value(.boolean(true)), resultType: .bool, children: [])
         let choice = IRExpr(operation: .choose(binder), resultType: .int, children: [empty, yes])
@@ -524,7 +524,7 @@ struct TLAEmitterTests {
         let renderer = TLAEmitter(moduleName: "ConjunctiveFailure", reservedNames: [],
             layout: compilation.layout, bindings: .init(binders: [BinderID(ordinal: 0): "candidate"]),
             operators: compilation.semantics.operators,
-            actions: [], functions: [])
+            actions: compilation.semantics.behavior.actions, functions: [])
         let one = IRExpr.value(.integer(1))
         let zero = IRExpr.value(.integer(0))
         let quotient = IRExpr(operation: .divide, resultType: .int, children: [one, zero])
@@ -555,7 +555,7 @@ struct TLAEmitterTests {
         let binder = BinderID(ordinal: 0)
         let renderer = TLAEmitter(moduleName: "UndefinedChoiceDomain", reservedNames: [],
             layout: compilation.layout, bindings: .init(binders: [binder: "candidate"]),
-            operators: compilation.semantics.operators, actions: [], functions: [])
+            operators: compilation.semantics.operators, actions: compilation.semantics.behavior.actions, functions: [])
         let quotient = IRExpr(operation: .divide, resultType: .int,
             children: [.value(.integer(1)), .value(.integer(0))])
         let domain = IRExpr(operation: .setLiteral, resultType: .set(.int), children: [quotient])
@@ -577,7 +577,7 @@ struct TLAEmitterTests {
         let binder = BinderID(ordinal: 0)
         let renderer = TLAEmitter(moduleName: "LexicalScopes", reservedNames: [], layout: compiled.layout,
             bindings: .init(binders: [binder: "item"]), operators: compiled.semantics.operators,
-            actions: [], functions: [])
+            actions: compiled.semantics.behavior.actions, functions: [])
         let domain = IRExpr.value(.set([.integer(1)]))
         let yes = IRExpr.value(.boolean(true))
         let candidates = try Regex(#"__LexicalScopes_choiceCandidates[0-9]+"#)

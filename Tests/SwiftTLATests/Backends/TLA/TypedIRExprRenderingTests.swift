@@ -9,7 +9,7 @@ struct TypedIRExprRenderingTests {
         let compiled = try TLASpec(name: "Operands", variables: [], actions: [], invariants: []).compile()
         let item = BinderID(ordinal: 0)
         let renderer = TLAEmitter(moduleName: "Operands", reservedNames: [], layout: compiled.layout,
-            bindings: .init(binders: [item: "item"]), operators: compiled.semantics.operators, actions: [], functions: [])
+            bindings: .init(binders: [item: "item"]), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         let one = IRExpr.value(.integer(1))
         let two = IRExpr.value(.integer(2))
         let three = IRExpr.value(.integer(3))
@@ -38,7 +38,7 @@ struct TypedIRExprRenderingTests {
     func configuredWords() throws {
         let compiled = try TLASpec(name: "Wire", variables: [], actions: [], invariants: []).compile()
         var renderer = TLAEmitter(moduleName: "Wire", reservedNames: [], layout: compiled.layout,
-            bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
+            bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         renderer.configuredInt64 = .init(prefix: "Wire")
         let ten = IRExpr.value(.integer(10))
         let two = IRExpr.value(.integer(2))
@@ -66,7 +66,7 @@ struct TypedIRExprRenderingTests {
             actions: [], invariants: []).compile()
         let id = try #require(compiled.layout.variables.first?.id)
         let renderer = TLAEmitter(moduleName: "Frame", reservedNames: [], layout: compiled.layout,
-            bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
+            bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         let assignment = try #require(try renderer.actionSource(.assign(id, .value(.boolean(true)))).expression)
         #expect(assignment.operatorText == "=")
         #expect(assignment.operands.first?.operatorText == "'")
@@ -89,7 +89,7 @@ struct TypedIRExprRenderingTests {
         let saved = BinderID(ordinal: 1)
         let renderer = TLAEmitter(moduleName: "Compound", reservedNames: [], layout: compiled.layout,
             bindings: .init(binders: [choice: "choice", saved: "saved"]),
-            operators: compiled.semantics.operators, actions: [], functions: [])
+            operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         let yes = IRExpr.value(.boolean(true))
         let domain = IRExpr.value(.set([.boolean(false), .boolean(true)]))
         let action: IRAction = .existsAction(choice, domain,
@@ -113,7 +113,7 @@ struct TypedIRExprRenderingTests {
             actions: [], invariants: []).compile()
         let count = try #require(compiled.layout.variables.first?.id)
         let renderer = TLAEmitter(moduleName: "Checked", reservedNames: [], layout: compiled.layout,
-            bindings: .init(), operators: compiled.semantics.operators, actions: [], functions: [])
+            bindings: .init(), operators: compiled.semantics.operators, actions: compiled.semantics.behavior.actions, functions: [])
         let zero = IRExpr.value(.integer(0))
         let division = IRExpr(operation: .integerDivide, resultType: .int, children: [.value(.integer(1)), zero])
         let assignment = IRAction.assign(count, division)

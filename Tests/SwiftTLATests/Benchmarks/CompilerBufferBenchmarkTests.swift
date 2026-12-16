@@ -156,7 +156,7 @@ struct CompilerBufferBenchmarkTests {
             Result {
                 let model = try CompiledModel(source: source, declarationNamed: "BufferMachine")
                 let path = model.executionReport.actions.first { $0.name == "write" }?.path
-                let action = model.program.layout.actions.first { $0.declaration.name == "write" }
+                let action = model.program.behavior.actions.first { $0.declaration.name == "write" }
                 let machine = try model.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }
                     .first { $0.name.text == "Machine" }
                 let step = machine?.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
