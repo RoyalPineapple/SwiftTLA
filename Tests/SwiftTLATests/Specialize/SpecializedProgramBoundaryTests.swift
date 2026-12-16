@@ -65,6 +65,37 @@ struct SpecializedProgramBoundaryTests {
         }
     }
 
+    @Test("The publication boundary rejects a capture count outside a specialized LET signature",
+          arguments: [false, true])
+    func rejectsInvalidLocalCaptureCount(excessive: Bool) throws {
+        let definition = FormalOperatorDefinition(name: "AtLeast", parameters: [.value("minimum", typeName: "Int")],
+            body: .letIn([
+                LocalOperator("Raise", parameters: ["n"], body: .ifThenElse(
+                    .lessThan(.variable("n"), .variable("minimum")), .variable("minimum"), .variable("n")))
+            ], .operatorApplication(.reference("Raise", arity: 1), [.value(.int(2))])))
+        let call = StateExpr.operatorApplication(.reference("AtLeast", arity: 1), [.value(.variable("count"))])
+        let model = TLASpec(name: "SealedCapture", variables: [.init(name: "count", initial: .int(0))],
+            actions: [.init(name: "advance", body: .assign(.named("count"), call))],
+            invariants: [], formalOperatorDefinitions: [definition])
+        var storage = try specialized(try model.compile())
+        let original = try IRProgram(sealing: storage)
+        #expect(try original.renderModule().renderedModuleSource.contains("AtLeast(minimum) == (LET Raise(n) =="))
+        let local = try #require(storage.localFunctionNames.first(where: { $0.value == "Raise" })?.key)
+        let scope = try #require(storage.localFunctionScopes[local])
+        #expect(scope.capturedParameterCount == 1)
+        let parameterCount = original[local].parameters.count
+        let captureCount = excessive ? parameterCount + 1 : -1
+        storage.localFunctionScopes[local] = .init(declaringFunctions: scope.declaringFunctions,
+            capturedParameterCount: captureCount)
+        do {
+            _ = try IRProgram(sealing: storage)
+            Issue.record("Published a LET scope with an invalid capture count")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path == "function[\(local.ordinal)].localScope")
+            #expect(diagnostic.actual == "capture count \(captureCount) is outside 0...\(parameterCount)")
+        }
+    }
+
     @Test("A linked untyped operator can specialize for both integer and Boolean operands before publication")
     func permitsLinkedPolymorphism() throws {
         let library = TLASpec("BoundaryLibrary") {

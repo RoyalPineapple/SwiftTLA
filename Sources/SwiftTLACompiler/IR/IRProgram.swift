@@ -296,6 +296,17 @@ extension IRProgram {
                 throw CompiledValueType.unresolvedDiagnostic(type, at: "variables.\(variable.declaration.name)")
             }
         }
+        for (id, scope) in localFunctionScopes.sorted(by: { $0.key.ordinal < $1.key.ordinal }) {
+            let path = "function[\(id.ordinal)].localScope"
+            guard functions.indices.contains(id.ordinal) else {
+                throw Self.incompleteResolution(path, "no resolved declaration for the local scope")
+            }
+            let parameterCount = self[id].parameters.count
+            guard (0...parameterCount).contains(scope.capturedParameterCount) else {
+                throw Self.incompleteResolution(path,
+                    "capture count \(scope.capturedParameterCount) is outside 0...\(parameterCount)")
+            }
+        }
     }
 
     private func resolvedExpressionRoots() -> [IRExpr] {
