@@ -487,10 +487,8 @@ struct ValidationEvidenceComparisonTests {
         let root = try fixture(graphComplete: false, tlcExitStatus: 12)
         defer { try? FileManager.default.removeItem(at: root) }
         let trace = root.appendingPathComponent("oracle/tlc-graph/counterexample.json")
-        let corrupted = try String(contentsOf: trace, encoding: .utf8)
-            .replacingOccurrences(of: #""value":1"#, with: #""value":2"#)
-        try Data(corrupted.utf8).write(to: trace)
-        #expect(throws: TLCTraceError.self) { _ = try compare(root) }
+        try counterexample(reaching: 2).write(to: trace)
+        #expect(throws: TLCTraceError.invalidState(1)) { _ = try compare(root) }
     }
 
     @Test("a complete graph does not excuse an impossible retained TLC counterexample")
@@ -498,9 +496,8 @@ struct ValidationEvidenceComparisonTests {
         let root = try fixture(scenarioName: "All")
         defer { try? FileManager.default.removeItem(at: root) }
         let checked = root.appendingPathComponent("oracle/tlc-check")
-        try Data(#"{"vars":["value","pc"],"counterexample":{"state":[[1,{"value":0,"pc":"advance"}],[2,{"value":2,"pc":"advance"}]],"action":[[[1,{"value":0,"pc":"advance"}],{"name":"advance"},[2,{"value":2,"pc":"advance"}]]]}}"#.utf8)
-            .write(to: checked.appendingPathComponent("counterexample.json"))
-        #expect(throws: TLCTraceError.self) { _ = try compare(root) }
+        try counterexample(reaching: 2).write(to: checked.appendingPathComponent("counterexample.json"))
+        #expect(throws: TLCTraceError.invalidState(1)) { _ = try compare(root) }
     }
 
     @Test("early reachability and deadlock witnesses replay against generated transitions")
@@ -986,16 +983,14 @@ struct ValidationEvidenceComparisonTests {
             let violated = name == "All" ? "InitiallyZero" : "Reached"
             try Data("Error: Invariant \(violated) is violated.\n".utf8)
                 .write(to: checked.appendingPathComponent("logs/tlc.stdout.log"))
-            try Data(#"{"vars":["value","pc"],"counterexample":{"state":[[1,{"value":0,"pc":"advance"}],[2,{"value":1,"pc":"advance"}]],"action":[[[1,{"value":0,"pc":"advance"}],{"name":"advance"},[2,{"value":1,"pc":"advance"}]]]}}"#.utf8)
-                .write(to: checked.appendingPathComponent("counterexample.json"))
+            try counterexample(reaching: 1).write(to: checked.appendingPathComponent("counterexample.json"))
         }
         if !graphComplete {
             try FileManager.default.createDirectory(at: tlc.appendingPathComponent("logs"),
                 withIntermediateDirectories: false)
             try Data("Error: Invariant InitiallyZero is violated.\n".utf8)
                 .write(to: tlc.appendingPathComponent("logs/tlc.stdout.log"))
-            try Data(#"{"vars":["value","pc"],"counterexample":{"state":[[1,{"value":0,"pc":"advance"}],[2,{"value":1,"pc":"advance"}]],"action":[[[1,{"value":0,"pc":"advance"}],{"name":"advance"},[2,{"value":1,"pc":"advance"}]]]}}"#.utf8)
-                .write(to: tlc.appendingPathComponent("counterexample.json"))
+            try counterexample(reaching: 1).write(to: tlc.appendingPathComponent("counterexample.json"))
         }
         var writer = try BinaryGraphEvidenceWriter(to: native.appendingPathComponent("machine.bin.gz"),
             caseID: "fixture")
@@ -1025,6 +1020,19 @@ struct ValidationEvidenceComparisonTests {
             reverseEdge: reverseEdge, stateCount: stateCount),
             to: tlc.appendingPathComponent("graph-events.bin.gz"))
         return root
+    }
+
+    private func counterexample(reaching target: Int) -> Data {
+        // SelectedChecksModel's endless one-turn process needs no stored control.
+        Data(#"""
+            {
+              "vars": ["value"],
+              "counterexample": {
+                "state": [[1, {"value": 0}], [2, {"value": \#(target)}]],
+                "action": [[[1, {"value": 0}], {"name": "advance"}, [2, {"value": \#(target)}]]]
+              }
+            }
+            """#.utf8)
     }
 
     private func writeGzip(_ bytes: Data, to url: URL) throws {

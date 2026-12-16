@@ -59,6 +59,7 @@ struct RetryFairnessTests {
         if !perMember {
             let starvation = try #require(pulse.witness)
             let cycle = try replay(starvation, from: start) { try $0.successor(for: $1, matching: $2) }
+            #expect(starvation.prefix.allSatisfy { !$0.state.pulsing.contains(2) })
             #expect(cycle.allSatisfy { !$0.state.pulsing.contains(2) })
             #expect(starvation.cycleActions.contains(left))
             #expect(starvation.cycleActions.allSatisfy { $0 != right })
