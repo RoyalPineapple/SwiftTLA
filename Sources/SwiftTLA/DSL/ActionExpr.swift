@@ -21,7 +21,9 @@ package indirect enum ActionExpr: Hashable, Sendable {
 }
 
 extension NamedAction {
-    package func completingFrame(variables: [NamedVar], preservingOuterDomain: Bool = true) throws -> NamedAction {
+    package func completingFrame(
+        variables: [NamedVar], preservingOuterDomain: Bool = true, preservingStraightLineDisplacements: Bool = false
+    ) throws -> NamedAction {
         var displaced = displacedAssignmentTargets
         func complete(_ action: ActionExpr) throws -> ActionExpr {
             try ActionNormalization.checkedComplete(action, variables: variables,
@@ -35,7 +37,10 @@ extension NamedAction {
         } else {
             completed = try complete(body)
         }
-        if !displaced.isEmpty {
+        if !displaced.isEmpty, preservingStraightLineDisplacements, bindings.isEmpty,
+           let reached = completed.straightLineDefinitions {
+            displaced = displaced.filter { reached.contains($0.key) }
+        } else if !displaced.isEmpty {
             var choice = completed
             if case .and(.guard_(.equal(.programCounter, .controlLocation)), let selected) = choice,
                case .ifElse = selected {
@@ -82,6 +87,27 @@ extension NamedAction {
 }
 
 extension ActionExpr {
+    /// The actual completed body has already dropped any suffix after a literal false guard.
+    fileprivate var straightLineDefinitions: Set<String>? {
+        var pending = [self]
+        var definitions: Set<String> = []
+        while let action = pending.popLast() {
+            switch action {
+            case .define(let name, _, let body):
+                definitions.insert(name)
+                pending.append(body)
+            case .and(let left, let right):
+                pending.append(right)
+                pending.append(left)
+            case .assign, .guard_, .unchanged:
+                continue
+            case .authoredGuard, .queueCapacityGuard, .existsAction, .ifElse, .or:
+                return nil
+            }
+        }
+        return definitions
+    }
+
     package var isDisabledGuard: Bool {
         switch self {
         case .guard_(.value(.bool(false))), .authoredGuard(.value(.bool(false)), _), .queueCapacityGuard(.value(.bool(false))): true
