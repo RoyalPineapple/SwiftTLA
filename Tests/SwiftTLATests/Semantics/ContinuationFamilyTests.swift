@@ -157,19 +157,19 @@ enum ContinuationFamilyProbe {
                           case .int(let receipt)? = try value("receipt"), case .bool(let finished)? = try value("finished"),
                           case .int(let saved)? = try value("saved") else { throw Unexpected.missingProjection }
                     if let values, (count, receipt, finished) != values { throw Unexpected.publicProjectionMismatch }
-                    return "\#(position),\#(count),\#(receipt),\#(finished),\#(saved)"
+                    return "\(position),\(count),\(receipt),\(finished),\(saved)"
                 }
 
                 let graph = try ReachabilityGraph(initialMachines: starts, maximumStates: 16,
                     checking: .init(properties: [], checkDeadlock: false, stateComparison: .exact))
-                for start in graph.initialStates { print("\#(id)|start|\#(try row(start))") }
+                for start in graph.initialStates { print("\(id)|start|\(try row(start))") }
                 let names = Dictionary(uniqueKeysWithValues: actions.map { ($0.1, $0.0) })
                 for (source, edges) in graph.transitions {
                     let before = try row(source)
-                    print("\#(id)|state|\#(before)")
+                    print("\(id)|state|\(before)")
                     for edge in edges {
                         guard let name = names[edge.action] else { throw Unexpected.unknownAction }
-                        print("\#(id)|edge|\#(before)|\#(name)|\#(try row(edge.target))")
+                        print("\(id)|edge|\(before)|\(name)|\(try row(edge.target))")
                     }
                 }
 
@@ -188,7 +188,7 @@ enum ContinuationFamilyProbe {
                     guard accepted.count == 1, let (label, next) = accepted.first else { throw Unexpected.invalidPublicStep }
                     let before = try row(current.snapshot, agreeingWith: publicValues(current))
                     let after = try row(next.snapshot, agreeingWith: publicValues(next))
-                    print("\#(id)|public|\#(step)|\#(before)|\#(label)|\#(after)")
+                    print("\(id)|public|\(step)|\(before)|\(label)|\(after)")
                     if next.snapshot == current.snapshot { return }
                     current = next
                 }
