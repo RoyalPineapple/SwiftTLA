@@ -108,7 +108,11 @@ straight-line actions, the compiler records the source of each read before
 processing its assignment. It checks the resolved operands against that order
 and carries field and write identities through the generated step. The compiler
 also checks that each field marker reads the declared storage directly.
-Public dispatch and native exploration call the same step.
+The compiler checks both routes to the step. Public `send` must forward the
+action it received to the commit switch. Native exploration must route each
+case to its own visitor. Redirecting a case to another visitor can change
+which transition the checker explores even when both functions have the
+same Swift signature.
 
 This additional check targets straight-line actions on unconfigured models
 with `Int` and `Bool` fields and Swift sets and arrays of those types.

@@ -41,7 +41,51 @@ extension FieldIdentityProjection {
               validVisitor(Array(body.statements), step: stepName, checking: checking, parameter: parameter) else {
             throw invalid("typed visitor must publish the State returned by '\(stepName)'", at: machine)
         }
-        try parameter?.validateVisitorDispatch(functions, actionName: action, visitorName: visitorName, in: machine)
+        try validateVisitorDispatch(functions, action: action, visitorName: visitorName, in: machine, parameter: parameter)
+    }
+
+    private static func validateVisitorDispatch(
+        _ functions: [FunctionDeclSyntax], action: String, visitorName: String, in machine: StructDeclSyntax,
+        parameter: FieldIdentityParameterSyntax?
+    ) throws {
+        let routers = functions.filter { declaration in
+            let parameters = declaration.signature.parameterClause.parameters
+            return declaration.name.text == "_visitSuccessors" && parameters.count == 3 && parameters.first?.firstName.text == "for"
+        }
+        guard routers.count == 1, let router = routers.first, router.modifiers.map(\.name.text) == ["private"],
+              router.signature.parameterClause.parameters.map(\.firstName.text) == ["for", "checking", "_"],
+              router.signature.parameterClause.parameters.compactMap({ $0.secondName?.text }) == ["action", "context", "visit"],
+              router.signature.parameterClause.parameters.first?.type.trimmedDescription == "Action",
+              let body = router.body, body.statements.count == 1,
+              let dispatch = body.statements.first.flatMap(expression)?.as(SwitchExprSyntax.self),
+              directName(dispatch.subject, "action") else {
+            throw invalid("typed visitor must select its authored public action", at: machine)
+        }
+        let branches = dispatch.cases.compactMap { $0.as(SwitchCaseSyntax.self) }
+            .filter { matches($0, action: action, parameter: parameter) }
+        let setupCount = parameter == nil ? 0 : 2
+        guard branches.count == 1, let branch = branches.first, branch.statements.count == setupCount + 1 else {
+            throw invalid("typed visitor must bind its authored case and argument label", at: router)
+        }
+        let statements = Array(branch.statements)
+        if let parameter, !parameter.selectedSetup(statements.prefix(setupCount), rejecting: .empty) {
+            throw invalid("typed visitor must check membership before capturing the selected action argument", at: branch)
+        }
+        let labels: [String?] = parameter.map { ["from", $0.raw, "checking", nil] } ?? ["from", "checking", nil]
+        guard let returned = statements.last?.item.as(ReturnStmtSyntax.self)?.expression,
+              let checked = returned.as(TryExprSyntax.self), checked.questionOrExclamationMark == nil,
+              let call = checked.expression.as(FunctionCallExprSyntax.self), qualified(call.calledExpression, root: "Self", member: visitorName),
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, call.arguments.map({ $0.label?.text }) == labels else {
+            throw invalid("typed visitor must forward the selected action to '\(visitorName)'", at: branch)
+        }
+        let arguments = Array(call.arguments)
+        guard directName(arguments[0].expression, "_execution"),
+              let context = arguments.suffix(2).first?.expression.as(InOutExprSyntax.self),
+              directName(context.expression, "context"),
+              arguments.last.map({ directName($0.expression, "visit") }) == true,
+              parameter.map({ directName(arguments[1].expression, $0.captured) }) ?? true else {
+            throw invalid("typed visitor must forward the original snapshot, argument, checking context and callback", at: branch)
+        }
     }
 
     private static func validCommit(

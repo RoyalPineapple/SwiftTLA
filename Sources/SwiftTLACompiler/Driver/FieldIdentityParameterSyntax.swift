@@ -46,43 +46,6 @@ struct FieldIdentityParameterSyntax {
         return membershipGuard(first, rejection: rejection) && capture(second)
     }
 
-    func validateVisitorDispatch(
-        _ functions: [FunctionDeclSyntax], actionName: String, visitorName: String, in machine: StructDeclSyntax
-    ) throws {
-        let routers = functions.filter { declaration in
-            let parameters = declaration.signature.parameterClause.parameters
-            return declaration.name.text == "_visitSuccessors" && parameters.count == 3 && parameters.first?.firstName.text == "for"
-        }
-        guard routers.count == 1, let router = routers.first, router.modifiers.map(\.name.text) == ["private"],
-              let first = router.signature.parameterClause.parameters.first, first.secondName?.text == "action",
-              tokens(first.type) == ["Action"], let body = router.body, body.statements.count == 1,
-              let dispatch = body.statements.first.flatMap(FieldIdentityProjection.expression)?.as(SwitchExprSyntax.self),
-              FieldIdentityProjection.directName(dispatch.subject, "action") else {
-            throw FieldIdentityProjection.invalid("typed visitor must select its authored public argument", at: machine)
-        }
-        let branches = dispatch.cases.compactMap { $0.as(SwitchCaseSyntax.self) }
-            .filter { FieldIdentityProjection.matches($0, action: actionName, parameter: self) }
-        guard branches.count == 1, let branch = branches.first, branch.statements.count == 3 else {
-            throw FieldIdentityProjection.invalid("typed visitor must bind its authored case and payload label", at: router)
-        }
-        let statements = Array(branch.statements)
-        guard selectedSetup(statements.prefix(2), rejecting: .empty),
-              let returned = statements[2].item.as(ReturnStmtSyntax.self)?.expression,
-              let invocation = checkedCall(returned),
-              FieldIdentityProjection.qualified(invocation.calledExpression, root: "Self", member: visitorName),
-              invocation.arguments.map({ $0.label?.text }) == ["from", raw, "checking", nil] else {
-            throw FieldIdentityProjection.invalid("typed visitor must forward the selected action argument after membership", at: branch)
-        }
-        let arguments = Array(invocation.arguments)
-        guard FieldIdentityProjection.directName(arguments[0].expression, "_execution"),
-              FieldIdentityProjection.directName(arguments[1].expression, captured),
-              let context = arguments[2].expression.as(InOutExprSyntax.self),
-              FieldIdentityProjection.directName(context.expression, "context"),
-              FieldIdentityProjection.directName(arguments[3].expression, "visit") else {
-            throw FieldIdentityProjection.invalid("typed visitor must forward its checked argument to the selected step", at: branch)
-        }
-    }
-
     enum Rejection {
         case noSuccessor
         case empty

@@ -97,6 +97,98 @@ struct ExecutableFieldIdentityTests {
         }
     }
 
+    @Test("Scalar publication cannot relabel a field in an explicit Snapshot initializer")
+    func scalarSnapshotInitializerMutation() throws {
+        let authored = try modelDeclaration(in: Source.model, name: Source.modelName)
+        let compilation = try ModelSourceCompiler.parseAndVerify(authored)
+        let source = try expandedModel(Source.model)
+        let original = try modelDeclaration(in: source, name: Source.modelName)
+        try FieldIdentityProjection.validate(in: original, for: compilation)
+        let machine = try #require(original.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "Machine" })
+        let snapshot = try #require(machine.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "Snapshot" })
+        try #require(!snapshot.memberBlock.members.contains { $0.decl.is(InitializerDeclSyntax.self) })
+        let changed = replacing(snapshot.memberBlock.rightBrace, with: """
+            fileprivate init(state: State) {
+                var wrong = state
+                wrong.result = state.first
+                self.state = wrong
+            }
+            }
+            """, in: source)
+        let typeChecked = try compileExpansion(changed)
+        try #require(typeChecked.status == 0, "\(typeChecked.output)")
+        let mutant = try modelDeclaration(in: changed, name: Source.modelName)
+        do {
+            try FieldIdentityProjection.validate(in: mutant, for: compilation)
+            Issue.record("Accepted a Snapshot initializer that replaces result with first")
+        } catch let error as SourceParseDiagnostic {
+            #expect(error.message.contains("typed dispatch requires direct stored Snapshot state"), "\(error)")
+        }
+    }
+
+    @Test("The selected send and visitor cases cannot call another action's type-correct body")
+    func actionRouterMutations() throws {
+        let authored = try modelDeclaration(in: Source.model, name: Source.modelName)
+        let compilation = try ModelSourceCompiler.parseAndVerify(authored)
+        let source = try expandedModel(Source.model)
+        try FieldIdentityProjection.validate(in: modelDeclaration(in: source, name: Source.modelName), for: compilation)
+        let selected = try #require(compilation.program.layout.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
+        let alternate = try #require(compilation.program.layout.actions.first { $0.declaration.name == "failure" }).id.ordinal
+        for (router, prefix, diagnostic) in [
+            ("_commitSelected", "_step", "typed dispatch must publish the State returned by '_step\(selected)'"),
+            ("_visitSuccessors", "_visitSuccessors", "typed visitor must forward the selected action to '_visitSuccessors\(selected)'")
+        ] {
+            let function = try machineMethod(named: router, in: source, modelName: Source.modelName)
+            let statement = try #require(function.body?.statements.first)
+            let expression = statement.item.as(ExprSyntax.self) ?? statement.item.as(ExpressionStmtSyntax.self)?.expression
+            let selection = try #require(expression?.as(SwitchExprSyntax.self))
+            let arm = try #require(selection.cases.compactMap { $0.as(SwitchCaseSyntax.self) }.first { branch in
+                branch.label.as(SwitchCaseLabelSyntax.self)?.caseItems.first?.pattern
+                    .as(ExpressionPatternSyntax.self)?.expression.trimmedDescription == ".copyTwin"
+            })
+            let sites = IdentityStepSites(viewMode: .sourceAccurate)
+            sites.walk(arm)
+            let calls = sites.selfCalls[prefix + String(selected), default: []]
+            try #require(calls.count == 1)
+            let member = try #require(calls[0].calledExpression.as(MemberAccessExprSyntax.self))
+            let changed = replacing(member.declName.baseName, with: prefix + String(alternate), in: source)
+            let typeChecked = try compileExpansion(changed)
+            try #require(typeChecked.status == 0, "\(typeChecked.output)")
+            let mutant = try modelDeclaration(in: changed, name: Source.modelName)
+            do {
+                try FieldIdentityProjection.validate(in: mutant, for: compilation)
+                Issue.record("Accepted a .copyTwin branch routing into the failure action in \(router)")
+            } catch let error as SourceParseDiagnostic {
+                #expect(error.message.contains(diagnostic), "\(error)")
+            }
+        }
+    }
+
+    @Test("Public send must pass its action unchanged to checked dispatch")
+    func publicSendRouteMutation() throws {
+        let authored = try modelDeclaration(in: Source.model, name: Source.modelName)
+        let compilation = try ModelSourceCompiler.parseAndVerify(authored)
+        let source = try expandedModel(Source.model)
+        try FieldIdentityProjection.validate(in: modelDeclaration(in: source, name: Source.modelName), for: compilation)
+        let sites = try stepUses(named: "send", in: source, modelName: Source.modelName)
+        let calls = sites.localCalls["_commitSelected", default: []]
+        try #require(calls.count == 1)
+        let argument = try #require(calls[0].arguments.first?.expression)
+        try #require(argument.trimmedDescription == "action")
+        let changed = replacing(argument, with: ".copyTwin", in: source)
+        let typeChecked = try compileExpansion(changed)
+        try #require(typeChecked.status == 0, "\(typeChecked.output)")
+        let mutant = try modelDeclaration(in: changed, name: Source.modelName)
+        do {
+            try FieldIdentityProjection.validate(in: mutant, for: compilation)
+            Issue.record("Accepted public send forwarding a fixed action to typed dispatch")
+        } catch let error as SourceParseDiagnostic {
+            #expect(error.message.contains("public send must forward the original action to typed dispatch and fallback"), "\(error)")
+        }
+    }
+
     private func projection(in marker: EnumDeclSyntax) throws -> ExprSyntax {
         let method = try #require(marker.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
             .first { $0.name.text == "_project" })
@@ -277,15 +369,21 @@ struct ExecutableFieldIdentityTests {
             "\(result.output)")
     }
 
-    func stepUses(named name: String, in source: String, modelName: String) throws -> IdentityStepSites {
+    func stepUses(named name: String, in source: String, modelName: String, parameterCount: Int? = nil) throws -> IdentityStepSites {
+        let method = try machineMethod(named: name, in: source, modelName: modelName, parameterCount: parameterCount)
+        let uses = IdentityStepSites(viewMode: .sourceAccurate)
+        uses.walk(method)
+        return uses
+    }
+
+    private func machineMethod(
+        named name: String, in source: String, modelName: String, parameterCount: Int? = nil
+    ) throws -> FunctionDeclSyntax {
         let owner = try modelDeclaration(in: source, name: modelName)
         let machine = try #require(owner.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .first { $0.name.text == "Machine" })
-        let step = try #require(machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-            .first { $0.name.text == name })
-        let uses = IdentityStepSites(viewMode: .sourceAccurate)
-        uses.walk(step)
-        return uses
+        return try #require(machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+            .first { $0.name.text == name && (parameterCount == nil || $0.signature.parameterClause.parameters.count == parameterCount) })
     }
 
     private func modelDeclaration(in text: String, name: String) throws -> StructDeclSyntax {
@@ -515,6 +613,8 @@ final class IdentityStepSites: SyntaxVisitor {
     var initializers: [String: ExprSyntax] = [:]
     var snapshotPublications: [ExprSyntax] = []
     var calls: [String: [FunctionCallExprSyntax]] = [:]
+    var selfCalls: [String: [FunctionCallExprSyntax]] = [:]
+    var localCalls: [String: [FunctionCallExprSyntax]] = [:]
 
     override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
         if let name = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
@@ -525,9 +625,14 @@ final class IdentityStepSites: SyntaxVisitor {
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-           member.base?.trimmedDescription == "SwiftTLA" {
-            calls[member.declName.baseName.text, default: []].append(node)
+        if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
+            if member.base?.trimmedDescription == "SwiftTLA" {
+                calls[member.declName.baseName.text, default: []].append(node)
+            } else if member.base?.trimmedDescription == "Self" {
+                selfCalls[member.declName.baseName.text, default: []].append(node)
+            }
+        } else if let local = node.calledExpression.as(DeclReferenceExprSyntax.self) {
+            localCalls[local.baseName.text, default: []].append(node)
         }
         if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Snapshot",
            node.arguments.count == 1, let argument = node.arguments.first, argument.label?.text == "state",

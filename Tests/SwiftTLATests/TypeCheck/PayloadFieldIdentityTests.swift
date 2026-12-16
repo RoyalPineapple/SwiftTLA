@@ -1,3 +1,4 @@
+import Foundation
 import SwiftParser
 import SwiftSyntax
 import SwiftTLA
@@ -160,6 +161,36 @@ extension ExecutableFieldIdentityTests {
                     #expect(diagnostic.message.contains("argument") || diagnostic.message.contains("membership"),
                             "\(diagnostic.message)")
                 }
+            }
+        }
+    }
+
+    @Test("The selected and enumerated enabledness paths cannot widen the authored argument domain")
+    func enablednessPayloadMutations() throws {
+        let name = "EnablednessCounter"
+        let source = try String(contentsOf: testSourceFile("StructEnablednessFixtures.swift"), encoding: .utf8)
+        let authored = try payloadDeclaration(source, name: name)
+        let compilation = try ModelSourceCompiler.parseAndVerify(authored)
+        let ordinal = try #require(compilation.program.layout.actions.first { $0.declaration.name == "Raise" }).id.ordinal
+        let expanded = try expandedModel(source)
+        let original = try payloadDeclaration(expanded, name: name)
+        try FieldIdentityProjection.validate(in: original, for: compilation)
+        let uses = try stepUses(named: "_isEnabled\(ordinal)", in: expanded, modelName: name, parameterCount: 3)
+        for helper in ["_nativeIntegerRangeBounds", "_nativeIntegerRange"] {
+            let calls = uses.calls[helper, default: []]
+            try #require(calls.count == 1, "\(helper)")
+            let limit = try #require(calls[0].arguments.last?.expression)
+            try #require(limit.trimmedDescription == "2")
+            let changed = replacing(limit, with: "3", in: expanded)
+            let typeChecked = try compileExpansion(changed)
+            try #require(typeChecked.status == 0, "\(typeChecked.output)")
+            let mutant = try payloadDeclaration(changed, name: name)
+            do {
+                try FieldIdentityProjection.validate(in: mutant, for: compilation)
+                Issue.record("Accepted a widened domain in the enabledness call to \(helper)")
+            } catch let error as SourceParseDiagnostic {
+                #expect(error.message.contains("typed enabledness must check membership and forward the selected action argument"),
+                        "\(error)")
             }
         }
     }

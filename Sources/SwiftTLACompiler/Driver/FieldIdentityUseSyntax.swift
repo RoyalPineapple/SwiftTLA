@@ -13,8 +13,11 @@ extension FieldIdentityProjection {
             throw invalid("typed actions must use the model's original State type", at: machine)
         }
         let functions = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        try validatePublicSend(in: functions, machine: machine)
         if compilation.fieldIdentityPlans.values.contains(where: { !$0.deferredCollectionWrites.isEmpty }) {
             try validateSnapshotBacking(in: machine)
+        } else {
+            try validateStoredSnapshot(in: machine)
         }
         for (id, plan) in compilation.fieldIdentityPlans.sorted(by: { $0.key.ordinal < $1.key.ordinal }) {
             let name = "_step\(id.ordinal)"
