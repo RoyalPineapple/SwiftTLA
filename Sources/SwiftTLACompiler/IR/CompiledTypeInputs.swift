@@ -55,6 +55,12 @@ package struct CompiledEnums: Sendable {
                 switch node.operation {
                 case .add where node.resultType == .int && node.children.count == 2:
                     pending.append(contentsOf: node.children)
+                case .subtract, .multiply, .swiftQuotient, .swiftRemainder, .negate:
+                    // A later operand can fail without changing the types of earlier captures.
+                    // The separate numeric-enum projection contract still only admits addition.
+                    guard !requiresProjection, node.resultType == .int,
+                          node.children.count == (node.operation == .negate ? 1 : 2) else { return nil }
+                    pending.append(contentsOf: node.children)
                 case .convert where integerProjectionInput(node) != nil:
                     usesRepresentation = true
                 case .value(.integer), .stateVariable, .boundValue:
