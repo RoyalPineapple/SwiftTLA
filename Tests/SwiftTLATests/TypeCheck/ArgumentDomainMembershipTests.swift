@@ -1,4 +1,5 @@
 import Foundation
+import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -65,6 +66,72 @@ struct ArgumentDomainMembershipTests {
         #expect(try machine.isEnabled(.complete(report: .init(attempt: 1, verdict: .rejected))))
         #expect(try !machine.isEnabled(.complete(report: .init(attempt: 0, verdict: .rejected))))
         #expect(try !machine.isEnabled(.complete(report: .init(attempt: 2, verdict: .rejected))))
+    }
+
+    @Test("a selected record alternative uses range bounds instead of building the completion domain")
+    func decidesRecordAlternativesOverHugeRanges() throws {
+        typealias Alternatives = RecordAlternativesOverConfiguredRange
+        let model = try compiledFixture(Alternatives.self, in: "ArgumentDomainMembershipFixtures.swift")
+        let report = try #require(model.executionReport.actions.first { $0.name == "complete" })
+        try #require(report.argumentChecksEnumeratingDomain.isEmpty)
+
+        // Fail before dispatch if either generated entry point would construct the huge domain.
+        let members = try model.nativeMembers()
+        let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "Machine" })
+        let functions = declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        for name in ["_visitSuccessors", "_commitSelected"] {
+            let function = try #require(functions.first { $0.name.text == name })
+            let tokens = function.tokens(viewMode: .sourceAccurate).map(\.text)
+            try #require(tokens.contains("integerRangeBounds"), "\(name)")
+            try #require(!tokens.contains("integerRange"), "\(name)")
+            try #require(!tokens.contains { $0.hasPrefix("_actionDomain") || $0 == "_visitActionCandidates" }, "\(name)")
+        }
+
+        for limit in [Int.max - 1, Int.max] {
+            let initial = try Alternatives.Machine.makeMachine(configuration: .init(limit: limit))
+            for attempt in Set([Int.min, 0, 1, limit, Int.max]) {
+                for verdict in Alternatives.Verdict.allCases {
+                    let report = Alternatives.Report(attempt: attempt, verdict: verdict)
+                    let action = Alternatives.Action.complete(report: report)
+                    let legal = 1 <= attempt && attempt <= limit && (verdict == .accepted || verdict == .rejected)
+                    #expect(try initial.isEnabled(action) == legal, "\(action), limit \(limit)")
+                    var sent = initial
+                    if legal {
+                        try sent.send(action)
+                        #expect(sent.state.last == report)
+                    } else {
+                        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(action) }
+                        #expect(sent.snapshot == initial.snapshot)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test("enumeration and direct dispatch agree on every record alternative of a small range")
+    func enumeratesRecordAlternatives() throws {
+        typealias Alternatives = RecordAlternativesOverConfiguredRange
+        let initial = try Alternatives.Machine.makeMachine(configuration: .init(limit: 3))
+        let expected = Set((1...3).flatMap { attempt -> [Alternatives.Action] in
+            [
+                .complete(report: .init(attempt: attempt, verdict: .accepted)),
+                .complete(report: .init(attempt: attempt, verdict: .rejected))
+            ]
+        })
+        let candidates = try initial.actionCandidates()
+        #expect(candidates.count == expected.count)
+        #expect(Set(candidates) == expected)
+        let successors = try initial.successors()
+        #expect(successors.count == expected.count)
+        #expect(Set(successors.map(\.action)) == expected)
+        for (action, successor) in successors {
+            #expect(action == .complete(report: successor.state.last))
+            #expect(try initial.isEnabled(action))
+            var sent = initial
+            try sent.send(action)
+            #expect(sent.snapshot == successor.snapshot)
+        }
     }
 
     @Test("each domain shape accepts exactly the members of the domain the checker enumerates",

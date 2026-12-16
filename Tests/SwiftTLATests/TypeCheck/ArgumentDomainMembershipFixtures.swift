@@ -48,6 +48,37 @@ enum RecordArgumentOverConfiguredRange {
     }
 }
 
+/// The finite record alternatives inside CameraWorkflow's mapped completion domain.
+@TLAModel
+struct RecordAlternativesOverConfiguredRange {
+    enum Verdict: String, CaseIterable, Sendable {
+        case accepted, rejected, notOffered
+    }
+
+    struct Report: Hashable, Sendable {
+        let attempt: Int
+        let verdict: Verdict
+    }
+
+    let limit: Int
+    var last: Report = Report(attempt: 0, verdict: Verdict.notOffered)
+
+    var attempts: ClosedRange<Int> { 1...limit }
+
+    var reports: Set<Report> {
+        Set(attempts.flatMap { attempt in
+            [
+                RecordAlternativesOverConfiguredRange.Report(attempt: attempt, verdict: Verdict.accepted),
+                RecordAlternativesOverConfiguredRange.Report(attempt: attempt, verdict: Verdict.rejected)
+            ]
+        })
+    }
+
+    @Action("complete") mutating func complete(@In(\Self.reports) report: Report) {
+        last = report
+    }
+}
+
 /// One action for each shape of domain that holds an integer range. Each action records its own number.
 @TLAModel(.fixture)
 enum ArgumentDomainShapes {
