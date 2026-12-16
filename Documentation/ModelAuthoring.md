@@ -237,8 +237,6 @@ program counter when it only identifies the next instruction. Check the
 complete set of starts, labeled edges, failure behavior and fairness scope
 against the existing model before accepting a migration.
 
-## 3. Behavior and atomic action semantics
-
 #### Sending process actions
 
 The [customer model](../Tests/SwiftTLATests/Semantics/TypedProcessTransitionFixtures.swift)
@@ -267,6 +265,22 @@ a different failure. The first turn assigns 19 to `trail` before adding 1
 to the ticket. The addition overflows, so the machine commits neither the
 write nor the move to `finish`. The [client and formal checks](../Tests/SwiftTLATests/Semantics/TypedProcessTransitionTests.swift)
 exercise both starting values.
+
+For this straight-line process the compiler derives the next location from
+the order of the calls. It generates a private, single-use value carrying the
+prepared state. Committing it takes the destination from the location type.
+Swift checks the edge types and prevents consuming the same value twice.
+
+The location mapping itself still matters. When a test changed the generated
+commit to store the starting location, the edited Swift compiled. The client
+observed the wrong location after `.collect`, and SwiftTLA rejected the edit
+with `Invalid generated process transition: the consuming commit must store the prepared state at its typed destination`.
+
+This extra check covers a single parameterless process with distinct,
+straight-line scalar turns returning `Void`. It does not cover loops,
+`Progress`, process families or data passed between turns.
+
+## 3. Behavior and atomic action semantics
 
 ### Independent atomic steps
 

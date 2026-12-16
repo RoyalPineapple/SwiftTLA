@@ -8,6 +8,8 @@ import sys
 
 
 def cases():
+    yield ("TypedProcessTransitionTests/configuredCustomerTurns",
+           "Semantic probe · typed-customer-turn · TLC=two starts, two advancing turns, terminal self-loop and ordered overflow")
     yield ("ExecutableFieldIdentityTests/configuredRejectingGuards",
            "Semantic probe · field-identity-constant-guard · TLC=one commit, one disabled guard, one reached overflow before rejection")
     for selection in ("available", "unselected"):
