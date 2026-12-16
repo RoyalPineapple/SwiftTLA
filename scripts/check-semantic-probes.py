@@ -75,6 +75,12 @@ def cases():
                f"Semantic probe · {probe} · TLC={result}")
     yield ("ProcessTurnContractTests/formalTransferAfterPending",
            "Semantic probe · process-transfer-after-pending · TLC=completed")
+    yield ("ContinuationFamilyTests/configuredContinuations",
+           "Semantic probe · continuation-family · seed=0x1107c011 · TLC=all six exact labelled step relations")
+    yield ("ContinuationFamilyMutationTests/wrongNativeContinuation",
+           "Semantic probe · continuation-wrong-native · seed=0x1107c011 · accept stored Done instead of finish")
+    yield ("ContinuationFamilyMutationTests/wrongConfiguredContinuation",
+           "Semantic probe · continuation-wrong-configured · seed=0x1107c011 · AuthoredContinuation rejects accept")
     for probe, result in (("exact-withdrawal", "completed"), ("short-withdrawal", "safetyViolation")):
         yield ("WithdrawalActionExpectationTests/configuredWithdrawal",
                f"Semantic probe · {probe} · TLC={result}")
