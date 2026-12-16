@@ -29,7 +29,8 @@ struct AssignmentFamilyBindings {
 
     static func swift(_ text: String, actionOrdinal: (String) throws -> Int) throws -> Self {
         let parsed = try AuthoredSwiftSource.parse(text)
-        let machine = try #require(parsed.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+        let model = try #require(parsed.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+        let machine = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .first { $0.name.text == "Machine" })
         let functions = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
 

@@ -1,7 +1,9 @@
 import Foundation
-import SwiftBasicFormat
+import SwiftParser
 import SwiftSyntax
+import SwiftSyntaxMacroExpansion
 import SwiftTLA
+import SwiftTLAModelExpansion
 import Testing
 import UpstreamParity
 @testable import SwiftTLACompiler
@@ -47,8 +49,8 @@ struct AssignmentFamilyTests {
     @Test("The generated client observes authored assignments, initializer prefixes and a paired stale read")
     func generatedClient() throws {
         let turns = try Self.turns.get()
-        let initialization = try Self.initialization.get()
-        let decoder = try AssignmentFamilyBindings.swift(memberSource(turns)) { try actionOrdinal($0, in: turns) }
+        let expanded = try expand(AssignmentFamilyFixtures.turns, fileName: "Turns.swift")
+        let decoder = try AssignmentFamilyBindings.swift(expanded) { try actionOrdinal($0, in: turns) }
         let mutant = try AssignmentFamilyBindings.swift(decoder.replacingReadWithFirstWrite()) {
             try actionOrdinal($0, in: turns)
         }
@@ -58,21 +60,10 @@ struct AssignmentFamilyTests {
         let originalName = "AssignmentFamilyModel"
         let mutantName = "WrongAssignmentFamilyModel"
         let renamedMutant = mutant.text.replacingOccurrences(of: originalName, with: mutantName)
-        let generated = """
-            import SwiftTLA
-
-            enum \(originalName) {
-                \(decoder.text)
-            }
-            enum \(mutantName) {
-                \(renamedMutant)
-            }
-            enum AssignmentFamilyInitialization {
-                \(try memberSource(initialization))
-            }
-            """
+        let initialization = try expand(AssignmentFamilyFixtures.initialization, fileName: "Initialization.swift")
         let output = try runExternalGeneratedConsumer(files: [
-            ("GeneratedModels.swift", generated), ("Client.swift", Self.client)
+            ("Turns.swift", decoder.text), ("WrongTurns.swift", renamedMutant),
+            ("Initialization.swift", initialization), ("Client.swift", Self.client)
         ])
         try #require(output.status == 0, "\(output.output)")
         var expected = try Self.successfulTurns.map { name, turn in
@@ -186,8 +177,14 @@ struct AssignmentFamilyTests {
 }
 
 private extension AssignmentFamilyTests {
-    func memberSource(_ model: CompiledModel) throws -> String {
-        try model.nativeMembers().map { $0.formatted().description }.joined(separator: "\n")
+    func expand(_ source: String, fileName: String) throws -> String {
+        let file = Parser.parse(source: source)
+        let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_", sourceFiles: [
+            file: .init(moduleName: "GeneratedConsumer", fullFilePath: fileName)
+        ])
+        let expanded = try MacroExpansionHost.expandEngineModel(file, in: context)
+        try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        return expanded
     }
 
     func committed(_ turn: Expected.Turn) throws -> Expected.State {
