@@ -46,6 +46,8 @@ package enum NativeValidationRunnerError: Error, Equatable {
 /// One plain check: the report and the wall time of the search alone.
 package struct NativeCheckMeasurement: Sendable {
     package let report: NativeValidationReport
+    package let searchIdentity: NativeSearchIdentity
+    package let stateComparison: NativeStateComparison
     /// Rendering, initial states and fairness scopes, before the search starts.
     package let preparationNanoseconds: UInt64
     /// The search, measured around the call that explores the machine.
@@ -163,7 +165,7 @@ package enum NativeValidationRunner {
             guard let enabledness = batch.fairnessEnabledness else {
                 throw NativeValidationRunnerError.unavailable("fairness enabledness")
             }
-            guard !scenario.usesView || batch.viewEvidence != nil else {
+            guard batch.searchIdentity != .view || batch.viewEvidence != nil else {
                 throw NativeValidationRunnerError.unavailable("concrete VIEW edges")
             }
             // The properties that need the whole graph: the selected ones that are neither invariants nor goals.
@@ -171,7 +173,9 @@ package enum NativeValidationRunner {
                 checking: .init(properties: scenario.checking.properties.subtracting(preparation.safety),
                     checkDeadlock: false, globalFreeze: scenario.checking.globalFreeze),
                 behavior: scenario.behavior, fairness: preparation.fairness, enabledness: enabledness,
-                fairnessFailure: preparation.fairnessFailure, viewEvidence: batch.viewEvidence, checkingContextAccess: batch.checkingContextAccess)
+                fairnessFailure: preparation.fairnessFailure, viewEvidence: batch.viewEvidence,
+                checkingContextAccess: batch.checkingContextAccess, stateComparison: batch.stateComparison,
+                searchIdentity: batch.searchIdentity)
         } else {
             graph = nil
         }
@@ -285,7 +289,8 @@ package enum NativeValidationRunner {
     /// evidence: no file, no canonical encoding, no identity projection. A graph is retained only when
     /// a selected temporal or refinement check needs one, as in `run`.
     package static func check<Scenario: ModelValidationScenario>(
-        scenario: Scenario, rendered supplied: RenderedSpecification? = nil, maximumStates: Int
+        scenario: Scenario, rendered supplied: RenderedSpecification? = nil, maximumStates: Int,
+        stateComparison: NativeStateComparison? = nil
     ) throws -> NativeCheckMeasurement {
         let preparationStartedAt = DispatchTime.now().uptimeNanoseconds
         let rendered = try validatedRendering(scenario, rendered: supplied)
@@ -299,7 +304,7 @@ package enum NativeValidationRunner {
         var capture = ReachabilityGraphCapture<Scenario.Machine>()
         let needsGraph = preparation.needsGraph
         var checking = ModelChecks(properties: preparation.safety, checkDeadlock: scenario.checking.checkDeadlock,
-            globalFreeze: scenario.checking.globalFreeze)
+            globalFreeze: scenario.checking.globalFreeze, stateComparison: stateComparison)
         checking.capturesViewEvidence = preparation.capturesViewEvidence
         checking.capturesCheckingContextAccess = true
         checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(preparation.safety).subtracting(preparation.refinement)
@@ -313,7 +318,8 @@ package enum NativeValidationRunner {
         let searchFinishedAt = DispatchTime.now().uptimeNanoseconds
         let report = try report(scenario: scenario, preparation: preparation, batch: batch,
             capture: capture, maximumStates: maximumStates)
-        return .init(report: report, preparationNanoseconds: searchStartedAt - preparationStartedAt,
+        return .init(report: report, searchIdentity: batch.searchIdentity, stateComparison: batch.stateComparison,
+            preparationNanoseconds: searchStartedAt - preparationStartedAt,
             searchNanoseconds: searchFinishedAt - searchStartedAt)
     }
 

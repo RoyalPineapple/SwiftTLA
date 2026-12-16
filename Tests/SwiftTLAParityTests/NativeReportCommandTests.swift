@@ -1,8 +1,27 @@
 import SwiftTLAPortChecker
+import SwiftTLA
 import Testing
 import UpstreamParity
 
 struct NativeReportCommandTests {
+    @Test("The plain check describes the comparison actually used by the search")
+    func reportsMeasuredComparison() throws {
+        let full = try #require(modelValidationScenarios(caseID: "diagnostic-report-history-full").first)
+        let reduced = try #require(modelValidationScenarios(caseID: "diagnostic-report-history-byphase").first)
+        let exact = try NativeValidationRunner.check(scenario: full.scenario, maximumStates: 3, stateComparison: .exact)
+        let hashed = try NativeValidationRunner.check(scenario: full.scenario, maximumStates: 3, stateComparison: .fingerprint64)
+        let projected = try NativeValidationRunner.check(scenario: reduced.scenario, maximumStates: 3, stateComparison: .fingerprint64)
+        #expect(exact.report.states == 3)
+        #expect(hashed.report.states == exact.report.states)
+        #expect(hashed.report.properties == exact.report.properties)
+        #expect(projected.report.states == 2)
+        #expect(nativeComparisonDescription(exact) == "identity=full-snapshot comparison=exact")
+        #expect(nativeComparisonDescription(projected) == "identity=view comparison=exact")
+        let description = nativeComparisonDescription(hashed)
+        #expect(description.contains("identity=full-snapshot comparison=fingerprint64"))
+        #expect(description.contains("sample=3 retained identities, assuming uniform independent 64-bit hashes"))
+    }
+
     @Test("The native report command discloses VIEW coverage and distinguishes an expected full-state violation")
     func hiddenHistory() throws {
         let reduced = try report("diagnostic-report-history-byphase", limit: 3, allStarts: true)

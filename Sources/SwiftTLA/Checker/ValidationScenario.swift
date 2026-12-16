@@ -69,11 +69,21 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package var boundaryTemporalProperties: Set<Property> = []
 
     public let globalFreeze: GlobalFreeze?
+    /// A requested comparison for generated full-snapshot traversal. Nil uses the existing machine default.
+    public private(set) var stateComparison: NativeStateComparison?
 
-    public init(properties: Set<Property>, checkDeadlock: Bool = true, globalFreeze: GlobalFreeze? = nil) {
+    public init(properties: Set<Property>, checkDeadlock: Bool = true, globalFreeze: GlobalFreeze? = nil,
+                stateComparison: NativeStateComparison? = nil) {
         self.globalFreeze = globalFreeze
+        self.stateComparison = stateComparison
         self.properties = properties
         self.checkDeadlock = checkDeadlock
+    }
+
+    fileprivate func comparingStates(using comparison: NativeStateComparison?) -> Self {
+        var checks = self
+        checks.stateComparison = comparison ?? stateComparison
+        return checks
     }
 
     package var retainingGraph: Self {
@@ -109,6 +119,8 @@ public protocol ModelValidationScenario: Sendable {
     var selectedViewOperator: String? { get }
     var selectedViewName: String? { get }
     var usesSampledInitialStates: Bool { get }
+    /// Whether `initialMachines()` enumerates every legal start for this scenario's configuration.
+    var enumeratesAllInitialStates: Bool { get }
     var selectedSymmetry: String? { get }
     var selectedFairnessProfileName: String? { get }
     static var modelDeclarationName: String { get }
@@ -191,6 +203,7 @@ extension ModelValidationScenario {
     public var selectedViewOperator: String? { nil }
     public var selectedViewName: String? { nil }
     public var usesSampledInitialStates: Bool { false }
+    public var enumeratesAllInitialStates: Bool { false }
     public var selectedSymmetry: String? { nil }
     public var selectedFairnessProfileName: String? { nil }
     public func formalInteractions() throws -> [FormalPublicActionContract] { [] }
@@ -298,7 +311,7 @@ extension ModelValidationScenario {
             search: search(initial, maximumStates: maximumStates))
     }
 
-    public func checkReport(maximumStates: Int) throws -> CheckReport<Machine> {
+    public func checkReport(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Machine> {
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         let initial = try initialMachines()
         let postcondition = postconditionName.map {
@@ -306,8 +319,9 @@ extension ModelValidationScenario {
         }
         let scenario = CheckReport<Machine>.Context.Scenario(displayName: displayName, configuredCheckingMode: checkingMode,
             formalSymmetry: selectedSymmetry, selectedFairnessProfile: selectedFairnessProfileName,
-            startingSelection: startingSelection, selectedViewName: selectedViewName)
-        return try CheckReport(initial: initial, checking: checking, maximumStates: maximumStates,
+            startingSelection: startingSelection, enumeratesAllInitialStates: enumeratesAllInitialStates && !usesSampledInitialStates,
+            selectedViewName: selectedViewName)
+        return try CheckReport(initial: initial, checking: checking.comparingStates(using: stateComparison), maximumStates: maximumStates,
                                      behavior: behavior, fairness: fairnessConditions(on:), scenario: scenario,
                                      requirements: .init(properties: expectations, deadlock: deadlockExpectation,
                                                          postcondition: postcondition, publicActions: checkPublicActions()),
@@ -315,10 +329,10 @@ extension ModelValidationScenario {
                                               run: search(initial, maximumStates: maximumStates)))
     }
 
-    public func explore(maximumStates: Int) throws -> ReachabilityGraph<Machine> {
+    public func explore(maximumStates: Int, stateComparison: NativeStateComparison? = nil) throws -> ReachabilityGraph<Machine> {
         let (initial, fairness) = try nativeCheckInputs()
         return try ReachabilityGraph(initialMachines: initial, maximumStates: maximumStates,
-            checking: checking, behavior: behavior, fairness: fairness,
+            checking: checking.comparingStates(using: stateComparison), behavior: behavior, fairness: fairness,
             search: search(initial, maximumStates: maximumStates))
     }
 

@@ -379,6 +379,7 @@ extension SwiftEmitter {
             \(viewDeclarations.joined(separator: "\n"))
             public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
             public var usesView: \(nativeBoolType) { selectedView != nil }\(reportDeclarations)
+            public var enumeratesAllInitialStates: \(nativeBoolType) { !usesSampledInitialStates }
 
             public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
                 guard case .exhausted = summary.completion else { return nil }

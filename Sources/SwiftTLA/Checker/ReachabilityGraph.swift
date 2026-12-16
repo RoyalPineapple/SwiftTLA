@@ -587,6 +587,7 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     public let behavior: ModelBehavior
     /// State identity used by the search that produced this graph.
     public let searchIdentity: NativeSearchIdentity
+    public let stateComparison: NativeStateComparison
     /// Observed successor and action-constraint context access, when captured by this traversal.
     public let checkingContextAccess: NativeCheckingContextAccess?
     private let viewOmittedSnapshots: Bool
@@ -754,7 +755,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
             return .exhausted(try Self(machine: initialMachine, capture: capture, checking: checking,
                 behavior: behavior, fairness: scopes, enabledness: summary.fairnessEnabledness,
                 fairnessFailure: fairnessFailure ?? summary.fairnessFailure, viewEvidence: summary.viewEvidence,
-                checkingContextAccess: summary.checkingContextAccess))
+                checkingContextAccess: summary.checkingContextAccess, stateComparison: summary.stateComparison,
+                searchIdentity: summary.searchIdentity))
         case .evaluationFailure(let reason):
             // A failing step ends the run; the error names the action, as the step itself throws it.
             if let failure = capture.firstEvaluationFailure { throw failure }
@@ -791,7 +793,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         checking: ModelChecks<Machine.Property>, behavior: ModelBehavior,
         fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
         enabledness: [[Bool]]?, fairnessFailure: (any Error)? = nil,
-        viewEvidence: ValidationViewEvidence? = nil, checkingContextAccess: NativeCheckingContextAccess? = nil) throws {
+        viewEvidence: ValidationViewEvidence? = nil, checkingContextAccess: NativeCheckingContextAccess? = nil,
+        stateComparison: NativeStateComparison, searchIdentity: NativeSearchIdentity) throws {
         guard !capture.initialIDs.isEmpty else { throw ExplorationError.noInitialStates }
         if let enabledness {
             guard enabledness.count == fairness.count,
@@ -807,7 +810,8 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
         targets = capture.targets
         actions = capture.actions
         witnessEdges = capture.witnessTopology(excluding: viewEvidence?.redirectedEdges ?? [])
-        searchIdentity = viewEvidence == nil ? .fullSnapshot : .view
+        self.searchIdentity = searchIdentity
+        self.stateComparison = stateComparison
         viewOmittedSnapshots = viewEvidence?.omittedSnapshots == true
         self.checkingContextAccess = checkingContextAccess
         arrivals = capture.arrivals

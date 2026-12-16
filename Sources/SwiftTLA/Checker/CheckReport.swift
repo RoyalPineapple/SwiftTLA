@@ -3,8 +3,10 @@ extension StateMachine {
     public static var hasStateConstraintForReport: Bool? { nil }
     public func describeForReport(_ snapshot: Snapshot) throws -> String { String(describing: snapshot) }
 
-    public func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int) throws -> CheckReport<Self> {
-        try CheckReport(initial: [self], checking: .init(properties: properties, checkDeadlock: checkDeadlock),
+    public func checkReport(properties: Set<Property>, checkDeadlock: Bool, maximumStates: Int,
+                            stateComparison: NativeStateComparison? = nil) throws -> CheckReport<Self> {
+        try CheckReport(initial: [self], checking: .init(properties: properties, checkDeadlock: checkDeadlock,
+                                                       stateComparison: stateComparison),
                               maximumStates: maximumStates, behavior: .specification, fairness: nil,
                               search: (identity: .fullSnapshot, viewOperator: nil,
                                        run: ReachabilityGraph.search([self], maximumStates: maximumStates)))
@@ -22,11 +24,26 @@ extension GeneratedModelFields {
 
 /// How a native check identifies states during search.
 public enum NativeSearchIdentity: Equatable, Sendable {
-    /// States compare by their complete execution snapshots.
+    /// The complete execution snapshot supplies the visited-state identity.
     case fullSnapshot
     /// Different complete snapshots can share a VIEW identity. A verdict applies to the
     /// retained representatives and any constraint boundaries evaluated by the check.
     case view
+}
+
+/// How the visited-state table resolves a hash match.
+public enum NativeStateComparison: Equatable, Sendable {
+    /// A hash match is followed by equality of the search identities.
+    case exact
+    /// A matching 64-bit fingerprint counts as the same state without an equality check.
+    case fingerprint64
+
+    fileprivate var description: String {
+        switch self {
+        case .exact: "exact equality"
+        case .fingerprint64: "64-bit fingerprints"
+        }
+    }
 }
 
 /// Where the invocation obtained its candidate starts.
@@ -68,6 +85,7 @@ public struct NativeConstraintExclusions: Equatable, Sendable {
 /// Counts from the actual traversal up to the report's stopping point.
 public struct NativeTraversalCoverage: Equatable, Sendable {
     public let identity: NativeSearchIdentity
+    public let stateComparison: NativeStateComparison
     public let initialIdentities: Int
     public let distinctStates: Int
     public let retainedTransitions: Int
@@ -95,12 +113,29 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         case stateLimit
     }
 
+    /// A reason this report cannot substantiate exact, complete exploration from all legal starts.
+    public enum ExactExplorationUnmetReason: Equatable, Sendable {
+        case projectedSearch
+        case fingerprintComparison
+        case startsNotExhaustive(NativeStartingSelection)
+        case searchStopped(StopReason)
+        case traversalUnavailable
+        case excludedCandidates(NativeConstraintExclusions)
+        case traversalDependentBehavior
+        case propertiesNotSelected(Set<Machine.Property>)
+        case propertiesUndetermined(Set<Machine.Property>)
+        case deadlockNotSelected
+        case deadlockUndetermined
+    }
+
     /// The scope and findings of this invocation, without the graph or witness payloads.
     public struct Coverage: Sendable {
         public let stopReason: StopReason
         /// Nil unless traversal stopped on a decisive safety finding.
         public let counterexampleAdmission: NativeCounterexampleAdmission?
         public let searchIdentity: NativeSearchIdentity
+        /// The actual comparison. Nil when the traversal did not return this evidence.
+        public let stateComparison: NativeStateComparison?
         public let selectedViewOperator: String?
         public let selectedViewName: String?
         /// Candidate starts supplied to the traversal, before constraints or VIEW deduplication.
@@ -115,6 +150,35 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         public let publicActions: [PublicActionResult]
         public let effectiveFairness: [FairnessScope]?
         public let selectionSummary: SelectionSummary
+
+        /// Checks the scope and definiteness of the evidence for the requested checks.
+        /// Use the selection results to compare observed and expected outcomes separately.
+        public func exactExplorationUnmetReasons(requiring properties: Set<Machine.Property>,
+                                                 checkDeadlock: Bool = false) -> [ExactExplorationUnmetReason] {
+            var reasons: [ExactExplorationUnmetReason] = []
+            if searchIdentity == .view { reasons.append(.projectedSearch) }
+            if stateComparison == .fingerprint64 { reasons.append(.fingerprintComparison) }
+            if !context.enumeratesAllInitialStates { reasons.append(.startsNotExhaustive(context.startingSelection)) }
+            if stopReason != .exhausted { reasons.append(.searchStopped(stopReason)) }
+            if let traversal = context.traversal {
+                if traversal.exclusions != NativeConstraintExclusions() { reasons.append(.excludedCandidates(traversal.exclusions)) }
+                if traversal.checkingContextAccess.mayDependOnTraversal { reasons.append(.traversalDependentBehavior) }
+            } else {
+                reasons.append(.traversalUnavailable)
+            }
+            let missing = properties.subtracting(propertyResults.keys)
+            if !missing.isEmpty { reasons.append(.propertiesNotSelected(missing)) }
+            let undetermined = properties.subtracting(missing).filter { propertyResults[$0]?.observed == nil }
+            if !undetermined.isEmpty { reasons.append(.propertiesUndetermined(undetermined)) }
+            if checkDeadlock {
+                if let deadlockResult {
+                    if deadlockResult.observed == nil { reasons.append(.deadlockUndetermined) }
+                } else {
+                    reasons.append(.deadlockNotSelected)
+                }
+            }
+            return reasons
+        }
 
         /// A single line that leads with observations and carries the search scope and stopping reason.
         public var oneLineSummary: String {
@@ -166,6 +230,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             } else {
                 scope.append("full snapshot identity")
             }
+            scope.append(stateComparison?.description ?? "state comparison unavailable")
             if context.traversal?.checkingContextAccess.mayDependOnTraversal == true { scope.append("checking traversal scope") }
             if let capacity = context.pairQueueCapacity {
                 var bound = "queue capacity \(capacity) per sender"
@@ -186,7 +251,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                 deadlock: deadlockResult, postcondition: postconditionResult, publicActions: publicActions)
             if !omitted.isEmpty { scope.append("omitted " + omitted.joined(separator: ", ")) }
             let candidates = startingCandidates == 1 ? "1 starting candidate" : "\(startingCandidates) starting candidates"
-            scope.append(candidates + " (\(context.startingSelection.description))")
+            let sources = context.enumeratesAllInitialStates ? "all legal starts" : context.startingSelection.description
+            scope.append(candidates + " (\(sources))")
 
             let stop = switch stopReason {
             case .exhausted: "search exhausted within \(maximumStates)-state limit"
@@ -312,6 +378,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             /// The requested profile. Actual fairness scopes are reported separately.
             public let selectedFairnessProfile: String?
             public let startingSelection: NativeStartingSelection
+            public let enumeratesAllInitialStates: Bool
             /// An authored VIEW name when a named view was selected.
             public let selectedViewName: String?
         }
@@ -325,6 +392,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         /// Nil when the machine provides no declaration metadata.
         public let hasStateConstraint: Bool?
         public let startingSelection: NativeStartingSelection
+        /// The supplied candidates include every legal start for the configuration, before constraints.
+        public let enumeratesAllInitialStates: Bool
         /// Nil when the search did not expose traversal counts.
         public let traversal: NativeTraversalCoverage?
         /// The machine's configuration description, if provided by the machine.
@@ -354,6 +423,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let maximumStates: Int
     public let checking: ModelChecks<Machine.Property>
     public let searchIdentity: NativeSearchIdentity
+    /// The actual comparison. Nil when the traversal did not return this evidence.
+    public let stateComparison: NativeStateComparison?
     /// The selected formal VIEW operator, when the scenario provides its name.
     public let selectedViewOperator: String?
     /// The source name of the selected VIEW, when separately declared.
@@ -383,7 +454,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             nil
         }
         return .init(stopReason: stopReason, counterexampleAdmission: counterexampleAdmission, searchIdentity: searchIdentity,
-            selectedViewOperator: selectedViewOperator, selectedViewName: selectedViewName,
+            stateComparison: stateComparison, selectedViewOperator: selectedViewOperator, selectedViewName: selectedViewName,
             startingCandidates: startingSnapshots.count, maximumStates: maximumStates, context: context,
             propertyResults: propertyResults, goals: goals.mapValues(\.observation),
             omittedProperties: Self.omittedProperties(checking),
@@ -445,7 +516,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             outcome = .incomplete
             traversal = limit.traversal
         }
-        searchIdentity = traversal?.identity ?? search.identity
+        searchIdentity = traversal?.identity ?? traversalSummary?.searchIdentity ?? search.identity
+        stateComparison = traversal?.stateComparison ?? traversalSummary?.stateComparison
         selectedViewOperator = searchIdentity == .view ? search.viewOperator : nil
         selectedViewName = searchIdentity == .view ? scenario?.selectedViewName : nil
 
@@ -472,7 +544,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                 "\($0.isStrong ? "strong" : "weak") \($0.name)" + ($0.usesProjection ? " (projected progress)" : "")
             }.joined(separator: ", ")
         }
-        var lines = ["Search identity · \(searchIdentity == .view ? "VIEW" : "full snapshot")"]
+        var lines = ["Search identity · \(searchIdentity == .view ? "VIEW" : "full snapshot")",
+                     "State comparison · \(stateComparison?.description ?? "unavailable")"]
         if let freeze = checking.globalFreeze {
             let names = freeze.fields.map(\.swiftName).joined(separator: ", ")
             lines.append("Global freeze · \(names) stop changing after the first layer containing \(freeze.goal) in each field")
@@ -674,7 +747,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         if let scenario { lines.insert("Scenario \(scenario.displayName)", at: 0) }
         let startingSelection = scenario?.startingSelection ?? .currentSnapshot
-        let source = startingSelection.description
+        let allLegalStarts = scenario?.enumeratesAllInitialStates == true
+        let source = allLegalStarts ? "all legal starts" : startingSelection.description
         let preview = try startingSnapshots.prefix(3).map(machine.describeForReport)
         lines.append("Starting candidates · \(startingSnapshots.count) · \(source)")
         let omittedStarts = startingSnapshots.count - preview.count
@@ -687,7 +761,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         }
         context = Context(behavior: behavior, scenario: scenario, hasActionConstraint: Machine.hasActionConstraint,
             pairQueueCapacity: Machine.pairQueueCapacity, hasStateConstraint: Machine.hasStateConstraintForReport,
-            startingSelection: startingSelection, traversal: traversal,
+            startingSelection: startingSelection, enumeratesAllInitialStates: allLegalStarts, traversal: traversal,
             configurationDescription: machine.configurationForReport,
             suppliedFairness: suppliedFairness, traversalFairness: traversalFairness, fairnessResolution: fairnessResolution)
         if let configuration = context.configurationDescription { lines.append("Configuration: " + configuration) }

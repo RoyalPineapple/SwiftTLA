@@ -14,7 +14,7 @@ private enum NativeCommandError: Error, CustomStringConvertible {
         case .usage:
             return "Usage: tlc-validate native list"
                 + " | native run --case <id-or-all> --output <directory> --maximum-states <positive-integer>"
-                + " | native check --case <id-or-all> --maximum-states <positive-integer>"
+                + " | native check --case <id-or-all> --maximum-states <positive-integer> [--comparison exact|fingerprint64]"
                 + " | native report --case <id-or-all> --maximum-states <positive-integer> [--all-starts]"
         case .unknownScenario(let id): return "unknown scenario: \(id)"
         case .outputExists(let path): return "output already exists: \(path)"
@@ -92,9 +92,16 @@ func runNative(arguments: [String]) -> Never {
 /// search's own wall time. Scenario construction and rendering are reported separately.
 private func runNativeCheck(arguments: [String]) -> Never {
     do {
-        guard arguments.count == 5, arguments[1] == "--case", arguments[3] == "--maximum-states",
+        guard arguments.count >= 5, arguments[1] == "--case", arguments[3] == "--maximum-states",
               let maximumStates = Int(arguments[4]), maximumStates > 0 else {
             throw NativeCommandError.usage
+        }
+        let comparison: NativeStateComparison?
+        switch Array(arguments.dropFirst(5)) {
+        case []: comparison = nil
+        case ["--comparison", "exact"]: comparison = .exact
+        case ["--comparison", "fingerprint64"]: comparison = .fingerprint64
+        default: throw NativeCommandError.usage
         }
         let loadStartedAt = DispatchTime.now().uptimeNanoseconds
         let selected = try nativeSearchScenarios(arguments[2])
@@ -108,12 +115,10 @@ private func runNativeCheck(arguments: [String]) -> Never {
                 let rendered = try batch.render(scenario)
                 let renderNanoseconds = DispatchTime.now().uptimeNanoseconds - renderStartedAt
                 let measured = try NativeValidationRunner.check(scenario: scenario, rendered: rendered,
-                    maximumStates: maximumStates)
+                    maximumStates: maximumStates, stateComparison: comparison)
                 print("native check \(id): \(nativeCheckVerdicts(measured.report)); "
                     + "states=\(measured.report.states) edges=\(measured.report.edges) "
-                    + (scenario.usesView ? "identity=exact-view; " :
-                        "fingerprint-collision-estimate=\(fingerprintCollisionEstimate(states: measured.report.states)) "
-                            + "(uniform independent 64-bit hashes); ")
+                    + nativeComparisonDescription(measured) + "; "
                     + "search=\(seconds(measured.searchNanoseconds)) s "
                     + "prepare=\(seconds(renderNanoseconds + measured.preparationNanoseconds)) s")
             } catch {
@@ -182,9 +187,16 @@ private func nativeCheckVerdicts(_ report: NativeValidationReport) -> String {
     return parts.isEmpty ? "no checks selected" : parts.joined(separator: " ")
 }
 
-/// Birthday approximation for a sample this size under uniform independent hashing.
-/// Retained state counts cannot establish a bound on missed states.
-func fingerprintCollisionEstimate(states: Int) -> String {
-    let n = Double(states)
-    return String(format: "%.1e", -expm1(-n * (n - 1) / 0x1p65))
+package func nativeComparisonDescription(_ measurement: NativeCheckMeasurement) -> String {
+    let identity = measurement.searchIdentity == .view ? "view" : "full-snapshot"
+    switch measurement.stateComparison {
+    case .exact: return "identity=\(identity) comparison=exact"
+    case .fingerprint64:
+        // The retained count is an illustration, not a bound on how many states were missed.
+        let count = measurement.report.states
+        let n = Double(count)
+        let estimate = String(format: "%.1e", -expm1(-n * (n - 1) / 0x1p65))
+        return "identity=\(identity) comparison=fingerprint64 fingerprint-collision-estimate=\(estimate) "
+            + "(sample=\(count) retained identities, assuming uniform independent 64-bit hashes)"
+    }
 }

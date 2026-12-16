@@ -20,8 +20,8 @@ struct SearchAgreementTests {
         var failure: Int?
         let result = try MachineValidator.run(
             initialMachines: [start, start], maximumStates: 3,
-            checking: .init(properties: [.BelowTwo], checkDeadlock: false), stopOnViolation: true,
-            identity: { CollidingIdentity(value: $0.state.value) }
+            checking: .init(properties: [.BelowTwo], checkDeadlock: false, stateComparison: .fingerprint64),
+            stopOnViolation: true, identity: { CollidingIdentity(value: $0.state.value) }
         ) { event in
             switch event {
             case .state(_, let snapshot, _, _, _): values.append(snapshot.state.value)
@@ -29,6 +29,8 @@ struct SearchAgreementTests {
             default: break
             }
         }
+        #expect(result.searchIdentity == .view)
+        #expect(result.stateComparison == .exact)
         #expect(values == [0, 1])
         #expect(failure == 2)
         #expect(result.violatedInvariants == [.BelowTwo])

@@ -86,6 +86,7 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
     private let maximumStates: Int
     private var control: ExplorationControl.Machine
     private var seen: SeenIdentities<Identity>
+    let stateComparison: NativeStateComparison
     // Admission and identity insertion share one order. The frontier index plus
     // `released` is therefore the state ID assigned by `seen`.
     private var pending: [Machine?] = []
@@ -93,8 +94,13 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
 
     var state: ExplorationControl.State { control.state }
 
-    init(maximumStates: Int, usesView: Bool = false) throws {
-        seen = SeenIdentities(compareValues: usesView || !(Machine.self is any GeneratedModelMachine.Type))
+    init(maximumStates: Int, usesView: Bool = false, stateComparison requested: NativeStateComparison? = nil) throws {
+        if !usesView && Machine.self is any GeneratedModelMachine.Type && Int.bitWidth == 64 {
+            stateComparison = requested ?? .fingerprint64
+        } else {
+            stateComparison = .exact
+        }
+        seen = SeenIdentities(compareValues: stateComparison == .exact)
         self.maximumStates = maximumStates
         control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
     }
@@ -342,6 +348,8 @@ public struct MachineValidationSummary<Property: Hashable & Sendable>: Sendable 
     }
 
     public let completion: Completion
+    public let searchIdentity: NativeSearchIdentity
+    public let stateComparison: NativeStateComparison
     /// The first model evaluation failure, even when another checking outcome stops exploration.
     public let firstEvaluationFailure: NativeMachineEvaluationError?
     public let initialStates: Int
@@ -543,7 +551,10 @@ public enum MachineValidator {
             throw ExplorationError.unsupportedValidationProperty(unsupported)
         }
 
-        var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates, usesView: usesView)
+        var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates, usesView: usesView,
+            stateComparison: checking.stateComparison)
+        let searchIdentity: NativeSearchIdentity = usesView ? .view : .fullSnapshot
+        let stateComparison = frontier.stateComparison
         if initialFailure != nil { try frontier.send(.recordEvaluationFailure) }
         var initialCount = 0
         var edgeCount = 0
@@ -579,7 +590,8 @@ public enum MachineValidator {
 
         func traversalCoverage() -> NativeTraversalCoverage? {
             exclusions.map { exclusions in
-                .init(identity: usesView ? .view : .fullSnapshot, initialIdentities: initialCount, distinctStates: frontier.state.discovered,
+                .init(identity: searchIdentity, stateComparison: stateComparison, initialIdentities: initialCount,
+                      distinctStates: frontier.state.discovered,
                       retainedTransitions: edgeCount, viewOmittedSnapshots: viewEvidence?.omittedSnapshots,
                       checkingContextAccess: observations?.observed ?? .init(), exclusions: exclusions,
                       queueCapacityRejections: Machine.pairQueueCapacity.flatMap { _ in observations?.queueCapacityRejections })
@@ -603,7 +615,8 @@ public enum MachineValidator {
 
         func summary(_ completion: MachineValidationSummary<Machine.Property>.Completion)
             -> MachineValidationSummary<Machine.Property> {
-            .init(completion: completion, firstEvaluationFailure: firstEvaluationFailure,
+            .init(completion: completion, searchIdentity: searchIdentity, stateComparison: stateComparison,
+                  firstEvaluationFailure: firstEvaluationFailure,
                   initialStates: initialCount, states: frontier.state.discovered,
                   edges: edgeCount, maximumLevel: maximumLevel, violatedInvariants: violated,
                   reachedProperties: reached, deadlockFound: deadlockFound,
