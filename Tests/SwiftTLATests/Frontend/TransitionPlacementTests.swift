@@ -70,9 +70,13 @@ struct TransitionPlacementTests {
 
     @Test("The model macro diagnoses a foreign qualified checking role at its authored attribute")
     func externalForeignCheckingRole() throws {
+        let foreign = [("ForeignRole.swift", Self.foreignRole)]
+        let accepted = try runExternalGeneratedConsumer(files: foreign + [("Client.swift", Self.foreignClient)])
+        try #require(accepted.status == 0, "\(accepted.output)")
+
         let marker = "@GeneratedConsumer.Invariant(\"Safe\")"
         try requireExternalDiagnostic(in: processModel(invariant: marker), marker: marker,
-            message: "Use @Invariant or @SwiftTLAMacros.Invariant.")
+            message: "Use @Invariant or @SwiftTLAMacros.Invariant.", additionalFiles: foreign)
     }
 
     private enum ProcessMarker: String, CaseIterable {
@@ -118,10 +122,12 @@ struct TransitionPlacementTests {
             """
     }
 
-    private func requireExternalDiagnostic(in source: String, marker: String, message: String) throws {
+    private func requireExternalDiagnostic(
+        in source: String, marker: String, message: String, additionalFiles: [(name: String, source: String)] = []
+    ) throws {
         let line = try #require(source.split(separator: "\n", omittingEmptySubsequences: false)
             .firstIndex { $0.contains(marker) }) + 1
-        let result = try runExternalGeneratedConsumer(files: externalFiles(model: source), run: false)
+        let result = try runExternalGeneratedConsumer(files: additionalFiles + externalFiles(model: source), run: false)
         #expect(result.status != 0, "\(result.output)")
         #expect(result.output.split(whereSeparator: \.isNewline).contains {
             $0.contains("PlacementModel.swift:\(line):") && $0.contains("error:") && $0.contains(message)
@@ -130,7 +136,7 @@ struct TransitionPlacementTests {
     }
 
     private func externalFiles(model: String) -> [(name: String, source: String)] {
-        [("ForeignRole.swift", Self.foreignRole), ("PlacementModel.swift", model), ("Client.swift", Self.client)]
+        [("PlacementModel.swift", model), ("Client.swift", Self.client)]
     }
 
     private static let foreignRole = #"""
@@ -138,16 +144,25 @@ struct TransitionPlacementTests {
         macro Invariant(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
         struct OrdinarySwift {
-            @GeneratedConsumer.Invariant("Ordinary") var value: Bool { true }
+            struct State {
+                @GeneratedConsumer.Invariant("Ordinary") var value: Bool { true }
+            }
         }
         """#
+
+    private static let foreignClient = """
+        @main struct Client {
+            static func main() {
+                precondition(OrdinarySwift.State().value)
+            }
+        }
+        """
 
     private static let client = #"""
         import SwiftTLA
 
         @main struct Client {
             static func main() throws {
-                precondition(OrdinarySwift().value)
                 precondition(Set(PlacementModel.Machine.formalPropertyNames.values) == ["Safe"])
                 let pc = TLAStateProjection.Token(validating: "pc")!
                 let stack = TLAStateProjection.Token(validating: "stack")!
