@@ -1387,7 +1387,9 @@ extension SwiftEmitter {
                 loops += "for \(name) in \(domain) {\n"
                 if unary {
                     let type = program.bindingTypes[binding.binder]!
-                    let mismatch = typeDeclarations.identityElements.firstIndex(of: type).map {
+                    // A checked scalar argument keeps its own equality even if another collection registers this type.
+                    let identity = fieldIdentityArgument(action.id) == nil ? typeDeclarations.identityElements.firstIndex(of: type) : nil
+                    let mismatch = identity.map {
                         "!_SetIdentity\($0).equal(selected, \(name))"
                     } ?? "!SwiftTLA._nativeEqual(selected, \(name))"
                     loops += "if let selected, \(mismatch) { continue }\n"
