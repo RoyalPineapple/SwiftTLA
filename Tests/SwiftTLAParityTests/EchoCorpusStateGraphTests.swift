@@ -12,7 +12,9 @@ struct EchoCorpusStateGraphTests {
         let scenario = try EchoChecks.mcEcho
         let exported = try compiledFixture(EchoModel.self, in: "../../Ports/Sources/UpstreamPorts/echo/Echo.swift").render(configuration: scenario.configuration).plusCalBundle()
         let assumptions = try #require(exported.root.tla.components(separatedBy: "(*--algorithm").first)
-        #expect(assumptions.contains("RECURSIVE reachable("))
+        let recursive = assumptions.split(separator: "\n").filter { $0.hasPrefix("RECURSIVE ") }
+        #expect(recursive.contains { $0.contains(" reachable(_, _, _, _)") })
+        #expect(assumptions.contains("reachable(reached, nodes, edges, remaining) =="))
         let lastAssumption = try #require(assumptions.components(separatedBy: "ASSUME").last)
         #expect(lastAssumption.contains("reachable("))
         #expect(lastAssumption.contains("\\in Node"))

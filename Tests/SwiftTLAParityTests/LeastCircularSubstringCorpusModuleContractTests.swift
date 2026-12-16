@@ -20,7 +20,15 @@ struct LeastCircularSubstringCorpusModuleContractTests {
     #expect(Set(bundle.imports.map(\.name)) == ["ZSequences", "ZeroBasedSequenceOperators"])
     #expect(bundle.root.tla.contains("EXTENDS Integers, FiniteSets, Sequences, ZSequences"))
     #expect(bundle.root.tla.contains("ZSequencesNat == 0..MaxStringLength"))
-    #expect(bundle.root.tla.contains("ZSeq("))
+    // The local bounded operator can be renamed to avoid the import's ZSeq.
+    let lines = bundle.root.tla.split(separator: "\n")
+    let bounded = try #require(lines.first { $0.hasPrefix("ZSeq") && $0.contains("(elements) == UNION {") })
+    let name = try #require(bounded.split(separator: "(").first)
+    #expect(bounded.contains("\\in 0..MaxStringLength}"))
+    let membership = "b \\in \(name)("
+    let initial = try #require(lines.firstIndex(of: "Init =="))
+    #expect(lines[initial...].dropFirst().prefix(while: { $0.hasPrefix("  ") }).contains { $0.contains(membership) && $0.contains("CharSetSize") })
+    #expect(lines.contains { $0.hasPrefix("TypeInvariant ==") && $0.contains(membership) })
     #expect(config.contains("CONSTANT Nat <- [ZSequences]ZSequencesNat"))
     #expect(config.contains("INVARIANT TypeInvariant"))
     #expect(config.contains("INVARIANT Correctness"))
