@@ -114,6 +114,37 @@ extension ExecutableFieldIdentityFixtures {
         }
         """#
 
+    static let counterFrameClient = #"""
+        import SwiftTLA
+
+        @main struct Client {
+            static func main() throws {
+                typealias Counter = FieldIdentityCounter
+                let entry = try Counter.Machine.makeMachine()
+                let before = entry.snapshot
+                precondition(entry.state == .init(count: 0, spare: 47, previous: 0, seen: [0], ready: true))
+                let expected = Counter.State(count: 1, spare: 47, previous: 47, seen: [0, 1], ready: false)
+                var visited: [Counter.Machine.Snapshot] = []
+                var context = CheckingContext(registers: try entry.initialCheckingRegisters())
+                let found = try entry.visitValidationOutcomes(checking: &context) { label, next in
+                    precondition(label == .tick)
+                    visited.append(next.snapshot)
+                    return true
+                } onEvaluationFailure: { _, reason in throw reason }
+                precondition(found && entry.snapshot == before)
+                var sent = entry
+                try sent.send(.tick)
+                precondition(visited == [sent.snapshot])
+                if sent.state == expected {
+                    print("counter frame preserved")
+                } else {
+                    let state = sent.state
+                    print("counter frame changed: count=\(state.count) spare=\(state.spare) previous=\(state.previous) members=\(state.seen.sorted()) ready=\(state.ready)")
+                }
+            }
+        }
+        """#
+
     static let reordered = #"""
         import SwiftTLA
         import SwiftTLAMacros

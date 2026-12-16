@@ -8,6 +8,8 @@ import sys
 
 
 def cases():
+    yield ("ExecutableFieldIdentityTests/configuredCollectionIdentity",
+           "Semantic probe · field-identity-read-only-write · TLC=changing the preserved input violates the authored frame")
     yield ("TypedProcessTransitionTests/configuredCustomerTurns",
            "Semantic probe · typed-customer-turn · TLC=two starts, two advancing turns, terminal self-loop and ordered overflow")
     yield ("ExecutableFieldIdentityTests/configuredRejectingGuards",
