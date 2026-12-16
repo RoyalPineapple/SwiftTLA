@@ -45,6 +45,8 @@ def cases():
             yield ("RetryFairnessTests/configuredTLC", f"Semantic probe · retry-family-{member}-{prop} · TLC={result}")
     for strong, result in ((0, "livenessViolation"), (1, "completed")):
         yield ("RetryFairnessTests/configuredTLC", f"Semantic probe · retry-toggle-{strong} · TLC={result}")
+    for model, result in (("terminal", "completed"), ("cycle", "livenessViolation")):
+        yield ("ViewWitnessReplayTests/configuredConcreteCycles", f"Semantic probe · view-lasso-{model} · TLC={result}")
     for method, original, mutant in (
         ("configuredHourClockWrapMutation", "hour-wrap-to-one", "hour-wrap-to-two"),
         ("configuredOmittedOverflowMutation", "retained-overflow", "dropped-overflow"),

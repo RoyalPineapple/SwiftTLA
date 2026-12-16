@@ -75,6 +75,14 @@ struct RetryFairnessTests {
         let reportedCycle = try replay(incomplete, from: start) { try $0.successor(for: $1, matching: $2) }
         #expect(reportedCycle.allSatisfy { $0.state.finished.count < 2 })
         #expect(try unmetScopes(scopes, loop: reportedCycle, actions: incomplete.cycleActions).isEmpty)
+        let reportedActions = incomplete.prefixActions + incomplete.cycleActions
+        let firstSend = try #require(reportedActions.firstIndex { $0 != nil }) + 1
+        do {
+            _ = try graph.replayFairCycle(for: .AllFinish, from: start)
+            Issue.record("Public send cannot choose the checked pending successor of an ambiguous attempt")
+        } catch CounterexampleReplayError.ambiguousAction(let step) {
+            #expect(step == firstSend)
+        }
 
         // Choose a hand-derived counterexample with both members scheduled and always pending.
         let alternatingKeys: [FamilyState] = [
@@ -142,19 +150,33 @@ struct RetryFairnessTests {
     @Test("strong completion fairness rejects the same replayable retry cycle that weak fairness permits")
     func intermittentCompletion() throws {
         var weakWitness: FairLassoWitness<Toggle.Snapshot, Toggle.Action?>?
+        var weakGraph: ReachabilityGraph<Toggle>?
         for strong in [0, 1] {
             let configuration = try IntermittentRetryFairness.Configuration(strong: strong)
             let run = Toggle.ValidationScenario.run("intermittentRetry", configuration: configuration,
                 checking: [.Finishes], deadlock: nil)
             let graph = try run.explore(maximumStates: 5, stateComparison: .exact)
             let start = try #require(try run.initialMachines().first)
+            let scopes = try run.fairnessConditions(on: start)
             try toggleGraph(graph, machine: start, finish: strong == 0 ? .finishWeak : .finishStrong)
             let result = try #require(graph.temporalResults[.Finishes])
             #expect(result.status == (strong == 0 ? .violated : .satisfied))
             if strong == 0 {
                 weakWitness = result.witness
+                weakGraph = graph
+                let replay = try #require(try graph.replayFairCycle(for: .Finishes, from: start))
+                #expect(replay.witness == weakWitness)
+                #expect(replay.machine.snapshot == weakWitness?.cycle.first)
+                #expect(replay.fairness.map(\.name) == scopes.map(\.name))
+                #expect(replay.fairness.map(\.isStrong) == scopes.map(\.isStrong))
             } else {
                 #expect(result.witness == nil)
+                #expect(try graph.replayFairCycle(for: .Finishes, from: start) == nil)
+                let checkedUnderWeakFairness = try #require(weakGraph)
+                do {
+                    _ = try checkedUnderWeakFairness.replayFairCycle(for: .Finishes, from: start)
+                    Issue.record("Issued replay evidence using a configuration outside the original fairness check")
+                } catch CounterexampleReplayError.configurationMismatch(step: 0) {}
             }
 
             let witness = try #require(weakWitness)
@@ -166,7 +188,6 @@ struct RetryFairnessTests {
             #expect(Set(cycle.map(\.state.eligible)) == [false, true])
             #expect(cycle.allSatisfy { !$0.state.completed })
             #expect(witness.cycleActions.allSatisfy { $0 == .retry })
-            let scopes = try run.fairnessConditions(on: start)
             let finish: Toggle.Action = strong == 0 ? .finishWeak : .finishStrong
             let active = try #require(scopes.first { $0.matches(finish) })
             #expect(active.isStrong == (strong == 1))

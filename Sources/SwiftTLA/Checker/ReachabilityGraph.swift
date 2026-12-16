@@ -959,6 +959,14 @@ extension ReachabilityGraph where Machine: PublicDispatchMachine {
         guard let analysis = temporalResults[property], analysis.status == .violated,
               analysis.reason == .violatingFairLasso, let witness = analysis.witness, fairnessFailure == nil,
               selectedFairness.isEmpty || fairnessEnabledness != nil else { return nil }
+        let current = try replayConcreteLasso(witness, from: start)
+        return .init(machine: current, witness: witness, fairness: selectedFairness.map(CheckReport<Machine>.FairnessScope.init))
+    }
+
+    /// Validates complete snapshots and action labels for a prefix and one closed traversal.
+    package func replayConcreteLasso(
+        _ witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>, from start: Machine
+    ) throws -> Machine {
         guard let initial = witness.prefix.first, let cycleStart = witness.cycle.first,
               witness.prefixActions.count == witness.prefix.count - 1,
               !witness.cycleActions.isEmpty, witness.cycleActions.count == witness.cycle.count - 1,
@@ -983,7 +991,7 @@ extension ReachabilityGraph where Machine: PublicDispatchMachine {
         }
         try replay(witness.prefixActions, arrivingAt: witness.prefix.dropFirst())
         try replay(witness.cycleActions, arrivingAt: witness.cycle.dropFirst())
-        return .init(machine: current, witness: witness, fairness: selectedFairness.map(CheckReport<Machine>.FairnessScope.init))
+        return current
     }
 }
 

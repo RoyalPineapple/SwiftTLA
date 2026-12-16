@@ -37,11 +37,37 @@ struct ViewWitnessReplayTests {
         #expect(temporal.witness == nil)
         let start = try ViewLassoCounter.Machine.makeMachine()
         #expect(try graph.replayFairCycle(for: .reachesEnd, from: start) == nil)
+        typealias Machine = ViewLassoCounter.Machine
+        let projectedCycle = FairLassoWitness<Machine.Snapshot, Machine.Action?>(
+            prefix: [first], cycle: [first, middle, projectedClosingEdge.target], prefixActions: [],
+            cycleActions: [.advance, projectedClosingEdge.action])
+        #expect(projectedCycle.cycle.first == projectedCycle.cycle.last)
+        do {
+            _ = try graph.replayConcreteLasso(projectedCycle, from: start)
+            Issue.record("Public replay accepted a redirected closing edge")
+        } catch CounterexampleReplayError.snapshotMismatch(step: 2) {}
         #expect(report.searchIdentity == .view)
         #expect(report.propertyResults[.reachesEnd]?.observed == nil)
         #expect(report.propertyResults[.reachesEnd]?.expected == .satisfied)
         #expect(report.selectionSummary == .undetermined)
         #expect(!report.description.contains("Checked fair cycle"))
+    }
+
+    @Test("configured TLC distinguishes terminal progress from a concrete repeating cycle",
+          .enabled(if: pinnedTLCIsInstalled))
+    func configuredConcreteCycles() throws {
+        let fixture = "ViewWitnessReplayFixtures.swift"
+        let terminal = try compiledFixture(ViewLassoCounter.self, in: fixture)
+        let terminalRun = Run.run("terminal", checking: [.reachesEnd], deadlock: nil)
+        let terminalResult = try pinnedTLCRun(bundle: terminal.render(validation: terminalRun).tlaBundle, id: "view-lasso-terminal")
+        try #require(terminalResult.outcome == .completed, "\(terminalResult.output)")
+        print("Semantic probe · view-lasso-terminal · TLC=\(terminalResult.outcome)")
+
+        let cycling = try compiledFixture(RepeatableViewedCycle.self, in: fixture)
+        let cyclingRun = RepeatableViewedCycle.Machine.ValidationScenario.run("cycle", checking: [.reachesEnd], deadlock: nil)
+        let cycleResult = try pinnedTLCRun(bundle: cycling.render(validation: cyclingRun).tlaBundle, id: "view-lasso-cycle")
+        try #require(cycleResult.outcome == .livenessViolation, "\(cycleResult.output)")
+        print("Semantic probe · view-lasso-cycle · TLC=\(cycleResult.outcome)")
     }
 
     @Test("complete and injective VIEW searches still establish progress")

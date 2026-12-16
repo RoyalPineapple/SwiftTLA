@@ -23,10 +23,39 @@ matches every recorded snapshot, its result provides `publicSendEvidence`.
 A caller-supplied replay callback can reproduce the same snapshots and
 still returns no public-send evidence.
 
+For a temporal result, `graph.replayFairCycle(for:from:)` runs the recorded
+prefix and one closed traversal through public send. It checks every complete
+snapshot, including the closing edge, under the configuration of the original
+check. An implicit stutter keeps the snapshot and performs no send. A checked
+cycle can be available even when a public action has distinct successors and
+send refuses to pick one. The report's checked cycle describes the checking
+result. Public replay evidence requires a separate successful replay.
+
 A separate TLC comparison checks the exported model under its configured
 starts, action relation, properties, constraints and fairness. Matching one
 configuration says nothing about an untested population or the external
 effects delivered by an application.
+
+## Fairness and scheduling
+
+Weak fairness requires progress in a scope that remains continuously enabled.
+Strong fairness also requires progress when the scope becomes enabled
+repeatedly. For a retry that toggles eligibility, weak fairness can allow the
+retry to run forever while a completion action is enabled on alternate turns.
+Strong fairness of completion excludes that cycle. In the finite retry model,
+the pending action changes `eligible` at the same process location. Completion
+changes `completed` and a subsequent retry advances the location to `Done`.
+The model applies weak fairness to `retry` and selects weak or strong fairness
+for the enabled completion action. These scopes use complete snapshots to
+identify nonstuttering steps.
+
+With two retrying workers, weak fairness of `Next` permits one worker to take
+every step. The per-process scopes require both continuously enabled workers
+to take steps. A pending attempt toggles a worker's membership in `pulsing`
+without moving its process location, so both can take turns forever without
+adding either worker to `finished`. Completion requires a separate assumption
+about which outcomes occur. The scheduler used by an application must provide
+any scheduling and outcome assumptions on which the application relies.
 
 ## Three questions for a report
 
