@@ -4,6 +4,8 @@ The compiler resolves a Swift model into one program for native execution and fo
 
 ## Validation policy
 
+**Never discard a semantic decision a later pass will need to make again.** Preserve the selected declaration, operation, conversion or failure payload in the resolved program. A consumer chooses how to emit it. When an independent check recomputes an expected result, keep its inputs independent of the decision under test.
+
 For every proposed check, ask whether a different representation could make the invalid combination impossible. Prefer required fields, scoped references and restricted constructors when all producers can use them. Validate external input where it enters the compiler. Check properties that depend on the complete program after specialization and properties that depend on live state at execution.
 
 When changing a representation, migrate every consumer and remove redundant decisions in the same change. Preserve diagnostics for malformed source. Keep an independent check when it can detect a mistake shared by the producers. Record the valid case and the smallest change that must be rejected. The tests linked below are starting points for that review. The examples describe required behavior, including cases where coverage varies by model form.

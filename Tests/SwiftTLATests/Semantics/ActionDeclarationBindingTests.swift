@@ -25,7 +25,7 @@ struct ActionDeclarationBindingTests {
                 continue
             }
             #expect(target == variable)
-            #expect(value == .value(.integer(index + 1)))
+            #expect(value.operation == .value(.integer(index + 1)))
         }
         for (invalid, detail) in [
             ([definitions[0], definitions[2]], "no definition"),

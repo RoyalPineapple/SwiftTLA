@@ -3,7 +3,7 @@ extension IRProgram {
     /// Calls supply argument children; following a callee is a separate dependency policy.
     func visitExpressionRoots(
         includingFunctions: Bool = true,
-        observe: IRStructuralObserver = { _, _ in },
+        observe: IRStructuralObserver,
         _ visit: (IRExpr, IRStructuralScope, IRStructuralRole) throws -> Void
     ) rethrows {
         _ = try behavior.traverse(mode: .read, observe: observe) { expression, scope, role in

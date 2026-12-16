@@ -107,7 +107,7 @@ extension IRProgram {
     /// Every expression of the program outside the resolved functions.
     private var rootExpressions: [IRExpr] {
         var roots: [IRExpr] = []
-        visitExpressionRoots(includingFunctions: false) { expression, _, _ in roots.append(expression) }
+        visitExpressionRoots(includingFunctions: false, observe: { _, _ in }) { expression, _, _ in roots.append(expression) }
         return roots
     }
 
