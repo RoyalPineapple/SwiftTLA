@@ -11,18 +11,25 @@ let buildCheck = Target.target(
     sources: ["../../Sources/TicketOfficeBuildCheck/**"],
     scripts: [.post(script: #"""
         set -eu
-        set -- --host "$TARGET_BUILD_DIR/$EXECUTABLE_PATH" \
+        # Xcode signs the linked command after this phase. Run an ad-hoc signed
+        # copy so the normal signing step still owns the original product.
+        stage=$(mktemp -d "$TARGET_TEMP_DIR/check.XXXXXXXX")
+        trap 'rm -rf "$stage"' EXIT
+        host="$stage/$EXECUTABLE_NAME"
+        cp "$TARGET_BUILD_DIR/$EXECUTABLE_PATH" "$host"
+        /usr/bin/codesign --sign - --force "$host"
+        set -- --host "$host" \
             --reserve-first "$TICKET_CHECK_RESERVE_FIRST" --property "$TICKET_CHECK_PROPERTY" \
             --expect "$TICKET_CHECK_EXPECT" --maximum-states "$TICKET_CHECK_MAXIMUM_STATES" \
             --timeout "$TICKET_CHECK_TIMEOUT" --comparison "$TICKET_CHECK_COMPARISON" \
             --policy "$TICKET_CHECK_POLICY" --tool-version "xcode=$XCODE_VERSION_ACTUAL" \
-            --tool-version "swift=$(xcrun swift --version)" --tool-version "sdk=$SDK_VERSION"
+            --tool-version "swift=$(xcrun swift --version 2>&1)" --tool-version "sdk=$SDK_VERSION"
         if [ -n "${TICKET_CHECK_MANIFEST:-}${TICKET_CHECK_CACHE:-}" ]; then
             set -- "$@" --manifest "${TICKET_CHECK_MANIFEST:?Missing input manifest}" \
                 --cache "${TICKET_CHECK_CACHE:?Missing cache directory}"
         fi
         if [ "${TICKET_CHECK_FRESH:-NO}" = YES ]; then set -- "$@" --fresh; fi
-        exec /usr/bin/env python3 "$SRCROOT/../../Tools/run-ticket-office-build-check.py" "$@"
+        /usr/bin/env python3 "$SRCROOT/../../Tools/run-ticket-office-build-check.py" "$@"
         """#, name: "Check Ticket Office", basedOnDependencyAnalysis: false)],
     dependencies: [.package(product: "TicketOfficeCheckCommand")],
     settings: .settings(base: [
