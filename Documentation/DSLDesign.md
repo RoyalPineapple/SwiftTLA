@@ -8,12 +8,15 @@ order of atomic turns is part of the model.
 
 ## 1. Purpose
 
-SwiftTLA is a Swift-native DSL for describing state machines, generating native
-Swift implementations, and model checking those same implementations. Equivalent
-TLA+ output lets TLC validate the implementation independently.
+SwiftTLA defines a subset of Swift for authoring executable, model-checkable
+state machines. The native checker explores the generated machine your app runs.
+The compiler also exports a TLA+ model for independent checking with TLC.
 
-We are not building a Swift spelling of arbitrary raw TLA+. We do require enough
-expressiveness for the full pinned, TLC-marked Validated Examples corpus described
+**Our language contract is that every accepted construct has defined semantics
+and every unsupported construct receives a diagnostic.** If the compiler silently
+ignores a statement or guesses what a call means, treat that as a compiler bug.
+
+The language must express the full pinned, TLC-marked Validated Examples corpus described
 in [Compiler design](Design.md#corpus-membership), including applicable variants
 and configurations. Unsupported required features remain implementation work.
 
@@ -39,6 +42,29 @@ every reachable state. A guard determines whether an action can run. A false
 guard disables that action. A broken invariant reports a failure.
 
 ### Language design rules
+
+Finish supporting the Swift we already accept before adding more. An extension
+needs a concrete application or model that the existing language cannot express
+adequately. Record that use case, the rule, a working example and a failing
+or boundary example in the [construct ledger](../Verification/Ledger/README.md).
+Link the results from the generated machine and applicable independent checks.
+A test declaration alone does not establish that the check passed.
+
+Ask three questions before accepting a language feature or a new spelling.
+
+- **Does it feel like ordinary Swift?** Show the smallest useful example. Prefer the
+  Swift spelling a reader already knows when it carries the same meaning.
+- **Can we define its semantics precisely?** Specify evaluation order, state changes
+  and failure behavior. Give an unsupported example and a diagnostic that points
+  to the authored code and explains the supported alternative.
+- **Can we check the same behavior the application executes?** Exercise the generated
+  machine through the checker and public API. Compare the complete result with an
+  independently derived expectation. Identify choices that only the checker can make.
+
+For example, Swift's `guard ready else { return }` returns from a function.
+SwiftTLA's `require(ready)` disables a transition when `ready` is false. An
+enabled action that leaves the state unchanged and a disabled action can look
+identical in a snapshot. They differ when checking whether the system is stuck.
 
 Apply these rules when designing a feature, authoring a port, or reviewing a generated API.
 

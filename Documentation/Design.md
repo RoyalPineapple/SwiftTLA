@@ -1,11 +1,12 @@
 # Compiler design
 
-SwiftTLA is a Swift-native DSL for state machines. It generates native Swift
-implementations, checks those same implementations, and exports equivalent TLA+
-for independent TLC validation. It is not a Swift spelling of arbitrary raw TLA+.
+SwiftTLA compiles a [defined subset of Swift](DSLDesign.md#language-design-rules)
+into an executable state machine and a TLA+ model. Resolve each operation once
+in the typed program. Both backends must preserve that meaning. When the source
+is ambiguous or unsupported, diagnose it at the authored location.
 
 ```text
-Typed Swift DSL
+Authored Swift model
       ↓
 Resolve and validate once
       ↓
