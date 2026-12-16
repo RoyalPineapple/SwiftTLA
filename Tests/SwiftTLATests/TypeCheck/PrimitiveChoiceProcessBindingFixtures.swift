@@ -40,8 +40,9 @@ struct ProgressAliasBindingModel {
         if value == 0 {
             value = 1
             return .pending
+        } else {
+            return .completed()
         }
-        return .completed()
     }
 
     private mutating func finish() { value = 2 }
