@@ -4,81 +4,86 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum SpanningModel {
+@TLAModel(named: "Spanning")
+package struct SpanningModel {
     package enum MissingParent: CaseIterable {
         @TLAName("NoPrnt") case none
     }
 
-    package struct Configuration {
-        @TLAName("Proc") package let processes: Set<Int>
-        @TLAName("NoPrnt") package let noParent: MissingParent
-        package let root: Int
-        @TLADomain(keys: \Configuration.processes, values: Subsets(of: Int.all))
-        package let neighbors: [Int: Set<Int>]
-    }
-
     package typealias Parent = OneOf<Int, MissingParent>
-    package struct State {
-        @TLAName("prnt") package var parent: [Int: Parent]
-        @TLAName("rpt") package var reported: [Int: Bool]
-        @TLAName("msg") package var messages: Set<Pair<Int, Int>> = Set<Pair<Int, Int>>()
+
+    enum Move: CaseIterable {
+        case send, report, idle
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case takeSpanningTreeStep = "Next"
+    @TLAName("Proc") package let processes: Set<Int>
+    @TLAName("NoPrnt") package let noParent: MissingParent
+    package let root: Int
+    @TLADomain(keys: \Self.processes, values: Subsets(of: Int.all))
+    package let neighbors: [Int: Set<Int>]
+
+    @TLAName("prnt") package var parent: [Int: Parent]
+    @TLAName("rpt") package var reported: [Int: Bool]
+    @TLAName("msg") package var messages: Set<Pair<Int, Int>> = []
+
+    init(processes: Set<Int>, noParent: MissingParent, root: Int, neighbors: [Int: Set<Int>]) {
+        self.processes = processes
+        self.noParent = noParent
+        self.root = root
+        self.neighbors = neighbors
+        parent = Dictionary(uniqueKeysWithValues: processes.map { node in (node, OneOf<Int, MissingParent>.second(noParent)) })
+        reported = Dictionary(uniqueKeysWithValues: processes.map { node in (node, false) })
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Spanning") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers)
-            let processes = config.processes
-            let root = config.root
-            let pairs = processes.flatMapping { (source: WithValue<Int>) in
-                processes.mapping { (destination: WithValue<Int>) in Pair<Int, Int>.literal(source, destination) }
-            }
-            Assume(processes.allSatisfy { node in config.neighbors[node].isSubset(of: processes) })
-            let missing = Parent.second(config.noParent)
-            let state = State.initially(in: scope,
-                parent: .value(Dictionary<Int, Parent>.mapping(over: processes) { _ in missing }),
-                reported: .value(Dictionary<Int, Bool>.mapping(over: processes) { _ in false }))
+    var missingParent: Parent { OneOf<Int, MissingParent>.second(noParent) }
+    var links: Set<Pair<Int, Int>> {
+        Set(processes.flatMap { source in processes.map { destination in Pair(first: source, second: destination) } })
+    }
 
-            Do(Action.takeSpanningTreeStep) {
-                With(processes, processes) { node, candidateParent in
-                    let incomingMessage = Pair<Int, Int>.literal(candidateParent, node)
-                    If(node != root && state.parent[node] == missing && state.messages.contains(incomingMessage)) {
-                        state.parent[node].set(Parent.first(candidateParent))
-                    } else: {
-                        Either {
-                            When(node == root || state.parent[node] != missing) {
-                                With(processes) { destination in
-                                    let link = Pair<Int, Int>.literal(node, destination)
-                                    Guard(config.neighbors[node].contains(destination) && !state.messages.contains(link))
-                                    state.messages.insert(link)
-                                }
-                            }
-                            When(state.parent[node] != missing && !state.reported[node]) { state.reported[node].set(true) }
-                            When(true) { Skip() }
-                        }
-                    }
-                }
-            }
-            WeakFairnessNext()
+    @Assumption var neighborsAreProcesses: Bool {
+        processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
+    }
 
-            Invariant("TypeOK") {
-                processes.allSatisfy { node in
-                    state.parent[node] == missing || processes.contains { parent in
-                        state.parent[node] == Parent.first(parent) && config.neighbors[node].contains(parent)
-                    }
-                }
-                Functions(from: processes, to: Bool.all).contains(state.reported)
-                state.messages.isSubset(of: pairs)
+    @Action("Next") mutating func takeSpanningTreeStep() {
+        let node = oneOf(processes)
+        let candidateParent = oneOf(processes)
+        let incoming = Pair(first: candidateParent, second: node)
+        if node != root && parent[node]! == missingParent && messages.contains(incoming) {
+            parent[node] = OneOf<Int, MissingParent>.first(candidateParent)
+        } else {
+            let move = oneOf(Move.allCases)
+            switch move {
+            case .send:
+                require(node == root || parent[node]! != missingParent)
+                let destination = oneOf(processes)
+                let link = Pair(first: node, second: destination)
+                require(neighbors[node]!.contains(destination) && !messages.contains(link))
+                messages.insert(link)
+            case .report:
+                require(parent[node]! != missingParent && !reported[node]!)
+                reported[node] = true
+            case .idle:
+                break
             }
-            Invariant("SntMsg") {
-                processes.allSatisfy { node in
-                    node == root || state.parent[node] != missing
-                        || processes.allSatisfy { destination in !state.messages.contains(Pair<Int, Int>.literal(node, destination)) }
-                }
+        }
+    }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        processes.allSatisfy { node in
+            parent[node]! == missingParent || processes.contains { candidate in
+                parent[node]! == OneOf<Int, MissingParent>.first(candidate) && neighbors[node]!.contains(candidate)
+            }
+        }
+        && Dictionary.all(from: processes, to: [true, false]).contains(reported)
+        && messages.isSubset(of: links)
+    }
+
+    @Invariant("SntMsg") var sentByConnectedProcesses: Bool {
+        processes.allSatisfy { node in
+            node == root || parent[node]! != missingParent || processes.allSatisfy { destination in
+                !messages.contains(Pair(first: node, second: destination))
             }
         }
     }

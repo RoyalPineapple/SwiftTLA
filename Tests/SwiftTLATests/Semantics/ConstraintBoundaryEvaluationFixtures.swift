@@ -1,56 +1,51 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel enum BoundaryDivision {
-    struct State {
-        var x: Int = 0
-        var y: Int = 0
-    }
+@TLAModel
+struct BoundaryDivision {
+    var x: Int = 0
+    var y: Int = 0
 
-    enum Action: String, CaseIterable, Sendable { case inc, divide }
+    @Action("inc") mutating func inc() { x += 1 }
+    @Action("divide") mutating func divide() { y = 10 / (3 - x) }
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        Do(Action.inc) { Assign(state.x, to: state.x + 1) }
-        Do(Action.divide) { Assign(state.y, to: 10 / (3 - state.x)) }
-        Constraint(state.x < 3)
-    }
+    @Constraint var admitted: Bool { x < 3 }
 }
 
-@TLAModel enum DivisionAdmission {
-    struct Configuration {
-        @TLADomain(Set<Int>([2, 3, 4])) let stateLimit: Int
-        let limitActions: Bool
-        let guardDivision: Bool
+@TLAModel
+struct DivisionAdmission {
+    @TLADomain(Set<Int>([2, 3, 4])) let stateLimit: Int
+    let limitActions: Bool
+    let guardDivision: Bool
+
+    var x: Int = 0
+    var y: Int = 0
+
+    @Action("inc") mutating func inc() { x += 1 }
+
+    @Action("divide") mutating func divide() {
+        require(!guardDivision || (x != 3 && 10 / (3 - x) >= 0))
+        y = 10 / (3 - x)
     }
 
-    struct State {
-        var x: Int = 0
-        var y: Int = 0
-    }
+    @Constraint var admitted: Bool { x < stateLimit }
 
-    enum Action: String, CaseIterable, Sendable { case inc, divide }
+    @SwiftTLAMacros.ActionConstraint(on: \Self.x)
+    func admittedStep(before: Int, after: Int) -> Bool { !limitActions || after < 3 }
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-        Do(Action.inc) { state.x.set(state.x + 1) }
-        Do(Action.divide, when: !config.guardDivision || (state.x != 3 && 10 / (3 - state.x) >= 0)) {
-            state.y.set(10 / (3 - state.x))
-        }
-        Constraint(state.x < config.stateLimit)
-        ActionConstraint(on: state.x) { _, after in !config.limitActions || after < 3 }
-        Invariant("BeforeZeroDivisor") { state.x < 3 }
-    }
+    @Invariant("BeforeZeroDivisor") var beforeZeroDivisor: Bool { x < 3 }
 }
 
-@TLAModel enum TemporalSafetyAtBoundary {
-    struct State { var x: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case inc }
+@TLAModel
+struct TemporalSafetyAtBoundary {
+    var x: Int = 0
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        let inc = Do(Action.inc) { state.x.set(state.x + 1) }
-        WeakFairness(inc)
-        Constraint(state.x < 3)
-        Temporal("BoundedState", .always(state.x < 3))
-        Temporal("BoundedStep", .alwaysStep(on: state.x) { _, after in after < 3 })
+    @Action("inc", fairness: .weak) mutating func inc() { x += 1 }
+
+    @Constraint var admitted: Bool { x < 3 }
+    @Temporal("BoundedState") var boundedState: TemporalProperty { .always(x < 3) }
+    @Temporal("BoundedStep") var boundedStep: TemporalProperty {
+        .alwaysStep(on: x) { before, after in after < 3 }
     }
 }
 
@@ -83,41 +78,44 @@ import SwiftTLAMacros
     }
 }
 
-@TLAModel enum BoundaryOverflowPrefix {
-    struct State {
-        var x: Int = 0
-        var note: Int = 0
-        var sum: Int = 0
-        var limit: Int
+@TLAModel
+struct BoundaryOverflowPrefix {
+    var x: Int = 0
+    var note: Int = 0
+    var sum: Int = 0
+    var limit: Int = 9_223_372_036_854_775_807
+
+    @Action("advance") mutating func advance() {
+        require(x == 0)
+        x = 1
     }
 
-    enum Action: String, CaseIterable, Sendable { case advance, overflow }
-
-    static let spec: TLASpec = #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-        let state = State.initially(in: scope, limit: .value(9_223_372_036_854_775_807))
-        Do(Action.advance, when: state.x == 0) { state.x.set(1) }
-        Do(Action.overflow) {
-            If(state.x == 1) {
-                state.note.set(7)
-                state.sum.set(state.limit + 1)
-                state.note.set(8)
-            } else: {
-                Skip()
-            }
+    @Action("overflow") mutating func overflow() {
+        if x == 1 {
+            note = 7
+            sum = limit + 1
+            note = 8
         }
-        Constraint(state.x == 0)
     }
+
+    @Constraint var admitted: Bool { x == 0 }
 }
 
-@TLAModel enum BoundaryProbeBeforeStop {
-    struct State { var x: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case probe, step }
+@TLAModel
+struct BoundaryProbeBeforeStop {
+    var x: Int = 0
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        Do(Action.probe, when: state.x == 0) { state.x.set(1) }
-        Do(Action.step, when: state.x == 0) { state.x.set(2) }
-        Constraint(state.x != 1)
-        Temporal("BoundarySafe", .always(state.x != 1))
-        Invariant("NoTwo") { state.x != 2 }
+    @Action("probe") mutating func probe() {
+        require(x == 0)
+        x = 1
     }
+
+    @Action("step") mutating func step() {
+        require(x == 0)
+        x = 2
+    }
+
+    @Constraint var admitted: Bool { x != 1 }
+    @Temporal("BoundarySafe") var boundarySafe: TemporalProperty { .always(x != 1) }
+    @Invariant("NoTwo") var noTwo: Bool { x != 2 }
 }

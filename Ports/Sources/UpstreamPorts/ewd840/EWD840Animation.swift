@@ -5,8 +5,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum EWD840AnimationModel {
+@TLAModel(named: "EWD840_anim")
+package struct EWD840AnimationModel {
     package enum Color: String, CaseIterable {
         case white
         case black
@@ -26,79 +26,59 @@ package enum EWD840AnimationModel {
         package let action: AnimationAction
     }
 
-    package struct Configuration: Sendable {
-        @TLAName("N") package let nodeCount: Int
+    @TLAName("N") package let nodeCount: Int
+
+    package var active: [Int: Bool]
+    package var color: [Int: Color]
+    package var tpos: Int
+    package var tcolor: Color = .black
+    package var history: AnimationHistory = AnimationHistory(lastSender: 0, lastRecipient: 0, action: .initial)
+
+    init(nodeCount: Int) {
+        self.nodeCount = nodeCount
+        active = oneOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        color = oneOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
+        tpos = nodeCount - 1
     }
 
-    package struct State {
-        package var active: [Int: Bool]
-        package var color: [Int: Color]
-        package var tpos: Int
-        package var tcolor: Color
-        package var history: AnimationHistory
+    var nodes: Range<Int> { 0..<nodeCount }
+    @Assumption var validPopulation: Bool { nodeCount > 0 }
+
+    @Action("AnimInitiateProbe") mutating func animInitiateProbe() {
+        require(tpos == 0 && (tcolor == .black || color[0]! == .black))
+        tpos = nodeCount - 1
+        tcolor = .white
+        color[0] = .white
+        history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .initiateProbe)
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("AnimInitiateProbe") case animInitiateProbe
-        @TLAName("AnimPassToken") case animPassToken(i: Int)
-        @TLAName("AnimSendMsg") case animSendMsg(i: Int)
-        @TLAName("AnimDeactivate") case animDeactivate(i: Int)
+    @Action("AnimPassToken") mutating func animPassToken(@In(\Self.nodes) i: Int) {
+        require(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
+        tpos = i - 1
+        tcolor = color[i]! == .black ? .black : tcolor
+        color[i] = .white
+        history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .passToken)
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "EWD840_anim") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals, .tlc)
-            Assume(config.nodeCount > 0)
-            let Node = IntRange(0, through: config.nodeCount - 1)
-            let colors = SetExpr<Color>.literal(.white, .black)
-            let state = State.initially(in: scope,
-                active: .oneOf(Functions(from: Node, to: Bool.all)),
-                color: .oneOf(Functions(from: Node, to: colors)),
-                tpos: .value(config.nodeCount - 1),
-                tcolor: .value(Color.black),
-                history: .value(AnimationHistory(lastSender: 0, lastRecipient: 0, action: AnimationAction.initial)))
+    @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.animInitiateProbe, .animPassToken]) }
 
-            let initiate = Do(Action.Label.animInitiateProbe, when: state.tpos == 0
-                && (state.tcolor == Color.black || state.color[0] == Color.black)) {
-                state.tpos.set(config.nodeCount - 1)
-                state.tcolor.set(Color.white)
-                state.color[0].set(Color.white)
-                state.history.action.set(.initiateProbe)
-            }
-
-            let pass = Do(Action.Label.animPassToken, over: Node) { i in
-                Guard(i != 0 && state.tpos == i
-                    && (!state.active[i] || state.color[i] == Color.black || state.tcolor == Color.black))
-                state.tpos.set(i - 1)
-                state.tcolor.set(If(state.color[i] == Color.black, then: Color.black, else: state.tcolor))
-                state.color[i].set(Color.white)
-                state.history.action.set(.passToken)
-            }
-            WeakFairness(anyOf: [initiate, pass])
-
-            Do(Action.Label.animSendMsg, over: Node) { i in
-                Guard(state.active[i])
-                With(Node) { j in
-                    Guard(j != i)
-                    state.active[j].set(true)
-                    If(j > i) {
-                        state.color[i].set(Color.black)
-                    }
-                    state.history.set(AnimationHistory.expression(lastSender: i, lastRecipient: j, action: AnimationAction.sendMessage))
-                }
-            }
-
-            Do(Action.Label.animDeactivate, over: Node) { i in
-                Guard(state.active[i])
-                state.active[i].set(false)
-                state.history.action.set(.deactivate)
-            }
-
-            let terminationDetected = state.tpos == 0 && state.tcolor == Color.white
-                && state.color[0] == Color.white && !state.active[0]
-            Invariant("AnimInv") { !terminationDetected || scope.checkingLevel < 20 }
-        }
+    @Action("AnimSendMsg") mutating func animSendMsg(@In(\Self.nodes) i: Int) {
+        require(active[i]!)
+        let recipient = oneOf(nodes)
+        require(recipient != i)
+        active[recipient] = true
+        if recipient > i { color[i] = .black }
+        history = AnimationHistory(lastSender: i, lastRecipient: recipient, action: .sendMessage)
     }
+
+    @Action("AnimDeactivate") mutating func animDeactivate(@In(\Self.nodes) i: Int) {
+        require(active[i]!)
+        active[i] = false
+        history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .deactivate)
+    }
+
+    var terminationDetected: Bool { tpos == 0 && tcolor == .white && color[0]! == .white && !active[0]! }
+    @Invariant("AnimInv") var animationLimit: Bool { !terminationDetected || Checking.level < 20 }
 }
 
 package enum EWD840AnimationChecks {

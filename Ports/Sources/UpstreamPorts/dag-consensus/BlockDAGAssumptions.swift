@@ -3,95 +3,107 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum BlockDAGAssumptions {
+@TLAModel(named: "BlockDagTest")
+package struct BlockDAGAssumptions {
     package typealias Vertex = [Int]
-    package typealias Edge = Pair<Vertex,Vertex>
-    package static var spec: TLASpec {
-        #spec("BlockDagTest") { _ in
-            let genesis = [Int]()
-            let a = [1, 1]
-            let b = [2, 1]
-            let c = [1, 2]
-            let d = [2, 2]
-            let e = [1, 3]
-            let f = [2, 3]
-            let vertices = Set<Vertex>([genesis,a,b,c,d,e,f])
-            let edges = Set<Edge>().inserting(Pair<Vertex,Vertex>.literal(a,genesis)).inserting(Pair<Vertex,Vertex>.literal(b,genesis))
-                .inserting(Pair<Vertex,Vertex>.literal(c,b)).inserting(Pair<Vertex,Vertex>.literal(d,a)).inserting(Pair<Vertex,Vertex>.literal(e,d))
-                .inserting(Pair<Vertex,Vertex>.literal(e,b)).inserting(Pair<Vertex,Vertex>.literal(e,c)).inserting(Pair<Vertex,Vertex>.literal(f,d))
-            let nodes = Set<Int>([1, 2])
-            let rounds = IntRange(1, through: 3)
-            FormalDefinition("Leader", taking: Int.self) { round -> Expr<Int> in
-                If(round == 2, then: 2, else: 1)
-            }
-            FormalDefinition("Node", taking: Vertex.self) { vertex -> Expr<Int> in vertex[1] }
-            FormalDefinition("Round", taking: Vertex.self) { vertex -> Expr<Int> in
-                If(vertex.isEmpty, then: 0, else: vertex[2])
-            }
-            FormalDefinition("LeaderVertex", taking: Int.self) { r -> Expr<Vertex> in
-                If(r > 0, then: [Int]().appending(FormalCall(as: Int.self, "Leader", r)).appending(r), else: genesis)
-            }
-            FormalDefinition("ChosenVertex", taking: Set<Vertex>.self) { group -> Expr<Vertex> in
-                Select(from: group) { _ in true }
-            }
-            FormalDefinition("OrderSet", taking: Set<Vertex>.self) { input -> Expr<[Vertex]> in
-                LetRec("Order", over: Subsets(of: vertices), taking: Set<Vertex>.self, { order, rest in
-                    If(rest.isEmpty, then: [Vertex](), else: order(rest.removing(FormalCall(as: Vertex.self, "ChosenVertex", rest)))
-                        .appending(FormalCall(as: Vertex.self, "ChosenVertex", rest)))
-                }, in: { order in order(input) })
-            }
-            FormalDefinition("SubDag", taking: Vertex.self) { root -> Expr<Set<Vertex>> in
-                LetRec("Ancestors", over: IntRange(0, through: 3), taking: Int.self, { ancestors, k in
-                    If(k == 0, then: Set<Vertex>().inserting(root), else: ancestors(k - 1).union(edges.filter { edge in
-                        ancestors(k - 1).contains(edge.first())
-                    }.mapping { edge in edge.second() }))
-                }, in: { ancestors in ancestors(3) })
-            }
-            FormalDefinition("EarlierRounds", taking: Set<Vertex>.self, Int.self) { graph, round -> Expr<Set<Int>> in
-                (0..<round).filter { k in graph.contains(FormalCall(as: Vertex.self, "LeaderVertex", k)) }
-            }
-            FormalDefinition("Latest", taking: Set<Int>.self) { earlier -> Expr<Int> in
-                Select(from: earlier) { k in earlier.allSatisfy { j in j <= k } }
-            }
-            FormalDefinition("PreviousLeader", taking: Set<Vertex>.self, Int.self) { graph, round -> Expr<Vertex> in
-                FormalCall(as: Vertex.self, "LeaderVertex", FormalCall(as: Int.self, "Latest",
-                    FormalCall(as: Set<Int>.self, "EarlierRounds", graph, round)))
-            }
-            FormalDefinition("PreviousInSubDag", taking: Vertex.self) { root -> Expr<Vertex> in
-                FormalCall(as: Vertex.self, "PreviousLeader", FormalCall(as: Set<Vertex>.self, "SubDag", root),
-                    FormalCall(as: Int.self, "Round", root))
-            }
-            FormalDefinition("Remaining", taking: Vertex.self) { root -> Expr<Set<Vertex>> in
-                FormalCall(as: Set<Vertex>.self, "SubDag", root).subtracting(FormalCall(as: Set<Vertex>.self,
-                    "SubDag", FormalCall(as: Vertex.self, "PreviousInSubDag", root))).removing(root)
-            }
-            FormalDefinition("Linearize", taking: Vertex.self) { root -> Expr<[Vertex]> in
-                LetRec("Walk", over: vertices, taking: Vertex.self, { walk, vertex in
-                    If(vertex == genesis, then: [Vertex](), else: walk(FormalCall(as: Vertex.self, "PreviousInSubDag", vertex))
-                        .concatenating(FormalCall(as: [Vertex].self, "OrderSet", FormalCall(as: Set<Vertex>.self, "Remaining", vertex)))
-                        .appending(vertex))
-                }, in: { walk in walk(root) })
-            }
-            FormalDefinition("IsPermutation", taking: [Vertex].self, Set<Vertex>.self) { ordered, group -> Expr<Bool> in
-                IntRange(1, through: ordered.count).mapping { index in ordered[index] } == group
-                    && ordered.count == group.count
-            }
-            let firstPair = Set<Vertex>([a,b])
-            let ordered = FormalCall(as: [Vertex].self, "OrderSet", firstPair)
-            Assume(rounds.allSatisfy { round in round > 0 })
-            Assume(rounds.allSatisfy { round in nodes.contains(FormalCall(as: Int.self, "Leader", round)) })
-            Assume(FormalCall(as: Int.self, "Node", c) == 1 && FormalCall(as: Int.self, "Round", c) == 2)
-            Assume(FormalCall(as: Vertex.self, "LeaderVertex", 1) == a
-                && FormalCall(as: Vertex.self, "LeaderVertex", 2) == d
-                && FormalCall(as: Vertex.self, "LeaderVertex", 3) == e)
-            Assume(FormalCall(as: Bool.self, "IsPermutation", ordered, firstPair))
-            Assume(FormalCall(as: Vertex.self, "PreviousLeader", vertices, 3) == d)
-            Assume(FormalCall(as: Vertex.self, "PreviousLeader", vertices, 2) == a)
-            Assume(FormalCall(as: Vertex.self, "PreviousLeader", vertices, 1) == genesis)
-            let linear = FormalCall(as: [Vertex].self, "Linearize", e)
-            Assume(linear == [Vertex]([a,d]).concatenating(FormalCall(as: [Vertex].self, "OrderSet", Set<Vertex>([b,c]))).appending(e))
+    package typealias Edge = Pair<Vertex, Vertex>
+
+    static let genesis = [Int]()
+    static let a: Vertex = [1, 1]
+    static let b: Vertex = [2, 1]
+    static let c: Vertex = [1, 2]
+    static let d: Vertex = [2, 2]
+    static let e: Vertex = [1, 3]
+    static let f: Vertex = [2, 3]
+    static let vertices: Set<Vertex> = Set([genesis, a, b, c, d, e, f])
+    static let edges: Set<Edge> = Set([
+        Pair(first: a, second: genesis), Pair(first: b, second: genesis), Pair(first: c, second: b),
+        Pair(first: d, second: a), Pair(first: e, second: d), Pair(first: e, second: b),
+        Pair(first: e, second: c), Pair(first: f, second: d),
+    ])
+    static let nodes: Set<Int> = Set([1, 2])
+    static let rounds = 1...3
+
+    static func Leader(_ round: Int) -> Int { round == 2 ? 2 : 1 }
+    static func Node(_ vertex: Vertex) -> Int { vertex[0] }
+    static func Round(_ vertex: Vertex) -> Int { vertex.isEmpty ? 0 : vertex[1] }
+    static func LeaderVertex(_ round: Int, _ genesis: Vertex) -> Vertex { round > 0 ? [Leader(round), round] : genesis }
+
+    static func ChosenVertex(_ group: Set<Vertex>) -> Vertex { group.first(where: { _ in true })! }
+
+    static func OrderSet(_ input: Set<Vertex>) -> [Vertex] {
+        func Order(_ rest: Set<Vertex>) -> [Vertex] {
+            guard !rest.isEmpty else { return [] }
+            let chosen = ChosenVertex(rest)
+            return Order(rest.subtracting(Set([chosen]))) + [chosen]
         }
+        return Order(input)
+    }
+
+    static func SubDag(_ root: Vertex, _ edges: Set<Edge>) -> Set<Vertex> {
+        func Ancestors(_ depth: Int) -> Set<Vertex> {
+            guard depth != 0 else { return Set([root]) }
+            let previous = Ancestors(depth - 1)
+            return previous.union(Set(edges.filter { edge in previous.contains(edge.first) }.map { edge in edge.second }))
+        }
+        return Ancestors(3)
+    }
+
+    static func EarlierRounds(_ graph: Set<Vertex>, _ round: Int, _ genesis: Vertex) -> Set<Int> {
+        Set((0..<round).filter { candidate in graph.contains(LeaderVertex(candidate, genesis)) })
+    }
+
+    static func Latest(_ earlier: Set<Int>) -> Int {
+        earlier.first(where: { candidate in earlier.allSatisfy { other in other <= candidate } })!
+    }
+
+    static func PreviousLeader(_ graph: Set<Vertex>, _ round: Int, _ genesis: Vertex) -> Vertex {
+        LeaderVertex(Latest(EarlierRounds(graph, round, genesis)), genesis)
+    }
+
+    static func PreviousInSubDag(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> Vertex {
+        PreviousLeader(SubDag(root, edges), Round(root), genesis)
+    }
+
+    static func Remaining(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> Set<Vertex> {
+        SubDag(root, edges).subtracting(SubDag(PreviousInSubDag(root, edges, genesis), edges)).subtracting(Set([root]))
+    }
+
+    static func Linearize(_ root: Vertex, _ edges: Set<Edge>, _ genesis: Vertex) -> [Vertex] {
+        func Walk(_ vertex: Vertex) -> [Vertex] {
+            vertex == genesis ? [] : Walk(PreviousInSubDag(vertex, edges, genesis))
+                + OrderSet(Remaining(vertex, edges, genesis)) + [vertex]
+        }
+        return Walk(root)
+    }
+
+    static func IsPermutation(_ ordered: [Vertex], _ group: Set<Vertex>) -> Bool {
+        Set(ordered) == group && ordered.count == group.count
+    }
+
+    @Assumption var positiveRounds: Bool { Self.rounds.allSatisfy { round in round > 0 } }
+
+    @Assumption var leadersAreNodes: Bool {
+        Self.rounds.allSatisfy { round in Self.nodes.contains(Self.Leader(round)) }
+    }
+
+    @Assumption var vertexCoordinates: Bool { Self.Node(Self.c) == 1 && Self.Round(Self.c) == 2 }
+
+    @Assumption var leaderVertices: Bool {
+        Self.LeaderVertex(1, Self.genesis) == Self.a && Self.LeaderVertex(2, Self.genesis) == Self.d && Self.LeaderVertex(3, Self.genesis) == Self.e
+    }
+
+    @Assumption var orderedFirstPair: Bool {
+        let firstPair = Set([Self.a, Self.b])
+        return Self.IsPermutation(Self.OrderSet(firstPair), firstPair)
+    }
+
+    @Assumption var previousLeaderForThirdRound: Bool { Self.PreviousLeader(Self.vertices, 3, Self.genesis) == Self.d }
+    @Assumption var previousLeaderForSecondRound: Bool { Self.PreviousLeader(Self.vertices, 2, Self.genesis) == Self.a }
+    @Assumption var previousLeaderForFirstRound: Bool { Self.PreviousLeader(Self.vertices, 1, Self.genesis) == Self.genesis }
+
+    @Assumption var linearization: Bool {
+        Self.Linearize(Self.e, Self.edges, Self.genesis) == [Self.a, Self.d] + Self.OrderSet(Set([Self.b, Self.c])) + [Self.e]
     }
 }
 

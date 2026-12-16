@@ -5,4 +5,4 @@ import SwiftTLA
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
-macro PortModel() = #externalMacro(module: "UpstreamModelPlugin", type: "UpstreamModelPlugin.ModelMacro")
+macro PortModel(named: StaticString? = nil) = #externalMacro(module: "UpstreamModelPlugin", type: "UpstreamModelPlugin.ModelMacro")

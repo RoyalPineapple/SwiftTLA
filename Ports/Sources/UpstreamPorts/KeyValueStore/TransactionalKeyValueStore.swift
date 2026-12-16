@@ -4,121 +4,106 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum TransactionalKeyValueStoreModel {
-    package enum Key: CaseIterable {
-        case k1, k2, k3
-    }
-
-    package enum Transaction: CaseIterable {
-        case t1, t2, t3
-    }
-
+@TLAModel(named: "MCKVS")
+package struct TransactionalKeyValueStoreModel {
+    package enum Key: CaseIterable { case k1, k2, k3 }
+    package enum Transaction: CaseIterable { case t1, t2, t3 }
     package enum Value: CaseIterable {
         case v1, v2, v3
         @TLAName("NoVal") case absent
     }
 
-    package struct Configuration {
-        @TLAName("Key") package let keys: Set<Key>
-        @TLAName("Val") package let values: Set<Value>
-        @TLAName("TxId")
-        @TLADomain(Set<Set<Transaction>>([[.t1, .t2, .t3], [.t1, .t2], [.t2, .t3]]))
-        package let transactions: Set<Transaction>
+    enum Operation: CaseIterable { case write, delete, abort, commit }
+
+    @TLAName("Key") package let keys: Set<Key>
+    @TLAName("Val") package let values: Set<Value>
+    @TLAName("TxId") @TLADomain(Set<Set<Transaction>>([[.t1, .t2, .t3], [.t1, .t2], [.t2, .t3]]))
+    package let transactions: Set<Transaction>
+
+    package var store: [Key: Value]
+    @TLAName("tx") package var openTransactions: Set<Transaction> = Set<Transaction>()
+    @TLAName("snapshotStore") package var snapshots: [Transaction: [Key: Value]]
+    package var written: [Transaction: Set<Key>]
+    package var missed: [Transaction: Set<Key>]
+
+    var emptyStore: [Key: Value] { Self.initialStore(keys) }
+    var stores: Set<[Key: Value]> { Dictionary.all(from: keys, to: values.union(Set([Value.absent]))) }
+
+    init(keys: Set<Key>, values: Set<Value>, transactions: Set<Transaction>) {
+        self.keys = keys
+        self.values = values
+        self.transactions = transactions
+        store = Self.initialStore(keys)
+        snapshots = Dictionary(uniqueKeysWithValues: transactions.map { tx in (tx, Self.initialStore(keys)) })
+        written = Dictionary(uniqueKeysWithValues: transactions.map { tx in (tx, Set<Key>()) })
+        missed = Dictionary(uniqueKeysWithValues: transactions.map { tx in (tx, Set<Key>()) })
     }
 
-    package struct State {
-        package var store: [Key: Value]
-        @TLAName("tx") package var openTransactions: Set<Transaction> = Set<Transaction>()
-        @TLAName("snapshotStore") package var snapshots: [Transaction: [Key: Value]]
-        package var written: [Transaction: Set<Key>]
-        package var missed: [Transaction: Set<Key>]
+    static func initialStore(_ keys: Set<Key>) -> [Key: Value] {
+        Dictionary(uniqueKeysWithValues: keys.map { key in (key, Value.absent) })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("OpenTx") case open(transaction: Transaction)
-        @TLAName("Next") case advanceOpenTransaction
+    @Assumption var valuesExcludeSentinel: Bool { !values.contains(.absent) }
+    @Symmetry("transactionSymmetry") var transactionSymmetry: Set<Transaction> { transactions }
+
+    @Action("OpenTx") mutating func open(@In(\Self.transactions) transaction: Transaction) {
+        require(!openTransactions.contains(transaction))
+        openTransactions.insert(transaction)
+        snapshots[transaction] = store
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCKVS") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Assume(!config.values.contains(Value.absent))
-            let emptyStore = Dictionary<Key, Value>.mapping(over: config.keys) { _ in Value.absent.expr }
-            let emptyLog = Dictionary<Transaction, Set<Key>>.mapping(over: config.transactions) { _ in Set<Key>() }
-            let state = State.initially(in: scope,
-                store: .value(emptyStore),
-                snapshots: .value(Dictionary<Transaction, [Key: Value]>.mapping(over: config.transactions) { _ in emptyStore }),
-                written: .value(emptyLog),
-                missed: .value(emptyLog))
+    // The published Next chooses an open transaction internally for every remaining operation.
+    @Action("Next") mutating func advanceOpenTransaction() {
+        let transaction = oneOf(openTransactions)
+        let operation = oneOf(Operation.allCases)
+        switch operation {
+        case .write:
+            let key = oneOf(keys)
+            let value = oneOf(values)
+            require(snapshots[transaction]![key]! != value)
+            snapshots[transaction]![key] = value
+            written[transaction]!.insert(key)
+        case .delete:
+            let key = oneOf(keys)
+            require(snapshots[transaction]![key]! != .absent)
+            snapshots[transaction]![key] = .absent
+            written[transaction]!.insert(key)
+        case .abort:
+            openTransactions.remove(transaction)
+            snapshots[transaction] = emptyStore
+            written[transaction] = Set<Key>()
+            missed[transaction] = Set<Key>()
+        case .commit:
+            require(missed[transaction]!.intersection(written[transaction]!).isEmpty)
+            store = Dictionary(uniqueKeysWithValues: keys.map { key in
+                (key, written[transaction]!.contains(key) ? snapshots[transaction]![key]! : store[key]!)
+            })
+            missed = Dictionary(uniqueKeysWithValues: transactions.map { other in
+                (other, other != transaction && openTransactions.contains(other)
+                    ? missed[other]!.union(written[transaction]!) : Set<Key>())
+            })
+            openTransactions.remove(transaction)
+            snapshots[transaction] = emptyStore
+            written[transaction] = Set<Key>()
+        }
+    }
 
-            Do(Action.Label.open, over: config.transactions) { transaction in
-                Guard(!state.openTransactions.contains(transaction))
-                state.openTransactions.insert(transaction)
-                state.snapshots[transaction].set(state.store)
-            }
+    @Invariant("TypeInvariant") var typeInvariant: Bool {
+        stores.contains(store) && openTransactions.isSubset(of: transactions)
+            && Set(snapshots.keys) == transactions && transactions.allSatisfy { transaction in stores.contains(snapshots[transaction]!) }
+            && Dictionary.all(from: transactions, to: Set.all(subsetsOf: keys)).contains(written)
+            && Dictionary.all(from: transactions, to: Set.all(subsetsOf: keys)).contains(missed)
+    }
 
-            // The published Next chooses an open transaction internally for every remaining operation.
-            Do(Action.Label.advanceOpenTransaction) {
-                With(state.openTransactions) { transaction in
-                    Either {
-                        When(true) {
-                            With(config.keys) { key in
-                                With(config.values) { value in
-                                    // Add and Update both write a different value and mark the same key.
-                                    Guard(state.snapshots[transaction][key] != value)
-                                    state.snapshots[transaction].set(state.snapshots[transaction].updating(key, to: value))
-                                    state.written[transaction].insert(key)
-                                }
-                            }
-                        }
-                        When(true) {
-                            With(config.keys) { key in
-                                Guard(state.snapshots[transaction][key] != Value.absent)
-                                state.snapshots[transaction].set(state.snapshots[transaction].updating(key, to: Value.absent.expr))
-                                state.written[transaction].insert(key)
-                            }
-                        }
-                        When(true) {
-                            state.openTransactions.remove(transaction)
-                            state.snapshots[transaction].set(emptyStore)
-                            state.written[transaction].set(Set<Key>())
-                            state.missed[transaction].set(Set<Key>())
-                        }
-                        When(state.missed[transaction].intersection(state.written[transaction]).isEmpty) {
-                            state.store.set(Dictionary<Key, Value>.mapping(over: config.keys) { key in
-                                If(state.written[transaction].contains(key), then: state.snapshots[transaction][key], else: state.store[key])
-                            })
-                            state.missed.set(Dictionary<Transaction, Set<Key>>.mapping(over: config.transactions) { other in
-                                If(other != transaction && state.openTransactions.contains(other), then: state.missed[other].union(state.written[transaction]), else: Set<Key>())
-                            })
-                            state.openTransactions.remove(transaction)
-                            state.snapshots[transaction].set(emptyStore)
-                            state.written[transaction].set(Set<Key>())
-                        }
-                    }
-                }
+    @Invariant("TxLifecycle") var lifecycle: Bool {
+        openTransactions.allSatisfy { transaction in
+            keys.allSatisfy { key in
+                store[key]! == snapshots[transaction]![key]!
+                    || written[transaction]!.contains(key) || missed[transaction]!.contains(key)
             }
-
-            Symmetry("transactionSymmetry", config.transactions)
-            let stores = Functions(from: config.keys, to: config.values.inserting(Value.absent))
-            Invariant("TypeInvariant") {
-                stores.contains(state.store) && state.openTransactions.isSubset(of: config.transactions)
-                    && state.snapshots.keys == config.transactions
-                    && config.transactions.allSatisfy { transaction in stores.contains(state.snapshots[transaction]) }
-                    && Functions(from: config.transactions, to: Subsets(of: config.keys)).contains(state.written)
-                    && Functions(from: config.transactions, to: Subsets(of: config.keys)).contains(state.missed)
-            }
-            Invariant("TxLifecycle") {
-                state.openTransactions.allSatisfy { transaction in
-                    config.keys.allSatisfy { key in
-                        state.store[key] == state.snapshots[transaction][key] || state.written[transaction].contains(key) || state.missed[transaction].contains(key)
-                    }
-                }
-                config.transactions.subtracting(state.openTransactions).allSatisfy { transaction in
-                    config.keys.allSatisfy { key in state.snapshots[transaction][key] == Value.absent }
-                        && state.written[transaction].isEmpty && state.missed[transaction].isEmpty
-                }
-            }
+        } && transactions.subtracting(openTransactions).allSatisfy { transaction in
+            keys.allSatisfy { key in snapshots[transaction]![key]! == .absent }
+                && written[transaction]!.isEmpty && missed[transaction]!.isEmpty
         }
     }
 }

@@ -55,7 +55,7 @@ struct ParameterizedAtomicStepTests {
 
     @Test("configured domains retain all argument-labeled edges and default deadlock checks")
     func exploresConfiguredDomains() throws {
-        let scenarios = try ParameterizedAtomicSteps.Machine.validationScenarios()
+        let scenarios = try ParameterizedAtomicSteps.scenarios()
         #expect(scenarios.count == 3)
         for (index, scenario) in scenarios.enumerated() {
             let run = try NativeScenarioRun(scenario, maximumStates: 10)

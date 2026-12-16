@@ -4,36 +4,25 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum PaxosInductiveConsensusModel {
-    package struct Configuration {
-        @TLAName("Value") package let values: Set<String>
+@TLAModel(named: "MCConsensus")
+package struct PaxosInductiveConsensusModel {
+    @TLAName("Value") package let values: Set<String>
+    package var chosen: Set<String>
+
+    init(values: Set<String>) {
+        self.values = values
+        chosen = oneOf(Set.all(subsetsOf: values).filter { subset in subset.count <= 1 })
     }
 
-    package struct State {
-        package var chosen: Set<String>
+    @Assumption var nonemptyValues: Bool { !values.isEmpty }
+
+    @Action("Next") mutating func choose() {
+        require(chosen.isEmpty)
+        let value = oneOf(values)
+        chosen.insert(value)
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case choose = "Next"
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCConsensus") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.finiteSets)
-            Assume(!config.values.isEmpty)
-            let state = State.initially(in: scope,
-                chosen: .oneOf(Subsets(of: config.values).filter { subset in subset.count <= 1 }))
-            Do(Action.choose) {
-                Guard(state.chosen.isEmpty)
-                With(config.values) { value in state.chosen.insert(value) }
-            }
-            Invariant("Inv") {
-                state.chosen.isSubset(of: config.values)
-                state.chosen.count <= 1
-            }
-        }
-    }
+    @Invariant("Inv") var invariant: Bool { chosen.isSubset(of: values) && chosen.count <= 1 }
 }
 
 package enum PaxosInductiveConsensusChecks {

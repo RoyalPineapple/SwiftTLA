@@ -8,90 +8,80 @@ import SwiftTLAMacros
 /// The published bounded PlusCal binary-search model.
 ///
 /// The input is an assumption: `seq` is selected from the finite set of
-/// nondecreasing sequences. The `While` body is the source's one labeled
-/// atomic step, including its two scoped `with` bindings.
-@TLAModel
-package enum BinarySearchModel {
-    package struct Configuration {
-        @TLAName("Values") package let values: Set<Int>
-        @TLAName("MaxSeqLen") package let maximumSequenceLength: Int
-    }
+/// nondecreasing sequences. Each midpoint probe and the final exit use the
+/// published label `a`.
+@TLAModel(named: "BinarySearch")
+package struct BinarySearchModel {
+    @TLAName("Values") package let values: Set<Int>
+    @TLAName("MaxSeqLen") package let maximumSequenceLength: Int
 
-    package struct State {
-        @TLAName("seq") package var sortedValues: [Int]
-        @TLAName("val") package var searchValue: Int
-        package var low: Int = 1
-        package var high: Int
-        package var result: Int = 0
-    }
+    @TLAName("seq") package var sortedValues: [Int]
+    @TLAName("val") package var searchValue: Int
+    package var low = 1
+    package var high: Int
+    package var result = 0
 
-    package enum Action: String, CaseIterable, Sendable {
-        case probeMidpointOrFinish = "a"
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "BinarySearch") { (model: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers)
-            Assume(config.maximumSequenceLength >= 0)
-            let state = State.initially(in: model,
-                sortedValues: .oneOf(SortedSequences(
-                    of: config.values,
-                    lengths: IntRange(1, through: config.maximumSequenceLength)
-                )),
-                searchValue: .oneOf(config.values),
-                high: .value(State.initial(\.sortedValues).count))
-            Algorithm("BinarySearch", fairness: .weak) {
-
-
-                While(Action.probeMidpointOrFinish, state.low <= state.high && state.result == 0) {
-                    Let((state.low + state.high).integerDivided(by: 2)) { mid in
-                        Let(state.sortedValues[mid.expr]) { middleValue in
-                            If(middleValue == state.searchValue) {
-                                state.result.set(mid.expr)
-                            }.ElseIf(state.searchValue < middleValue) {
-                                state.high.set(mid.expr - 1)
-                            } else: {
-                                state.low.set(mid.expr + 1)
-                            }
-                        }
-                    }
+    var containsValue: Bool { sortedValues.contains(searchValue) }
+    var wellTyped: Bool {
+        sortedValues.count >= 1 && sortedValues.count <= maximumSequenceLength
+            && (0..<sortedValues.count).allSatisfy { index in
+                values.contains(sortedValues[index]) && ((index + 1)..<sortedValues.count).allSatisfy { other in
+                    sortedValues[index] <= sortedValues[other]
                 }
-
-                let typeOK = state.sortedValues.count >= 1 && state.sortedValues.count <= config.maximumSequenceLength
-                    && IntRange(1, through: state.sortedValues.count).allSatisfy { index in
-                        config.values.contains(state.sortedValues[index])
-                            && IntRange(index + 1, through: state.sortedValues.count).allSatisfy { other in
-                                state.sortedValues[index] <= state.sortedValues[other]
-                            }
-                    }
-                    && config.values.contains(state.searchValue)
-                    && state.low >= 1 && state.low <= state.sortedValues.count + 1
-                    && state.high >= 0 && state.high <= state.sortedValues.count
-                    && state.result >= 0 && state.result <= state.sortedValues.count
-                Invariant("TypeOK") { typeOK }
-                let containsValue = state.sortedValues.contains(state.searchValue)
-                Invariant("Inv") {
-                    typeOK
-                    state.result == 0 || (state.sortedValues.count > 0 && state.sortedValues[state.result] == state.searchValue)
-                    Finished() || If(
-                        containsValue,
-                        then: IntRange(state.low, through: state.high).contains { index in state.sortedValues[index] == state.searchValue },
-                        else: state.result == 0
-                    )
-                    !Finished() || state.result != 0
-                        || !containsValue
-                }
-                Invariant("resultCorrect") {
-                    (!Finished()) || If(
-                        containsValue,
-                        then: state.sortedValues[state.result] == state.searchValue,
-                        else: state.result == 0
-                    )
-                }
-                Eventually("Termination", Finished())
             }
+            && values.contains(searchValue) && low >= 1 && low <= sortedValues.count + 1
+            && high >= 0 && high <= sortedValues.count && result >= 0 && result <= sortedValues.count
+    }
+
+    init(values: Set<Int>, maximumSequenceLength: Int) {
+        self.values = values
+        self.maximumSequenceLength = maximumSequenceLength
+        sortedValues = oneOf(Array.allSorted(of: values, counts: 1...maximumSequenceLength))
+        searchValue = oneOf(values)
+        high = sortedValues.count
+    }
+
+    @Assumption var validLength: Bool { maximumSequenceLength >= 0 }
+
+    @Process("BinarySearch")
+    mutating func search() async {
+        await probeMidpointOrFinish()
+    }
+
+    @TLAName("a")
+    mutating func probeMidpointOrFinish() -> Progress<Void> {
+        if low <= high && result == 0 {
+            let mid = (low + high) / 2
+            let middleValue = sortedValues[mid - 1]
+            if middleValue == searchValue {
+                result = mid
+            } else if searchValue < middleValue {
+                high = mid - 1
+            } else {
+                low = mid + 1
+            }
+            return .pending
+        } else {
+            return .completed()
         }
     }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
+
+    @Invariant("Inv") var invariant: Bool {
+        wellTyped && (result == 0 || (sortedValues.count > 0 && sortedValues[result - 1] == searchValue))
+            && (isFinished || (containsValue ? (low...high).contains { index in sortedValues[index - 1] == searchValue }
+                : result == 0))
+            && (!isFinished || result != 0 || !containsValue)
+    }
+
+    @Invariant("resultCorrect") var resultCorrect: Bool {
+        !isFinished || (containsValue ? sortedValues[result - 1] == searchValue : result == 0)
+    }
+
+    @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
 }
 
 package enum BinarySearchChecks {

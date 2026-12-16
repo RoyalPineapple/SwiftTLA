@@ -5,69 +5,71 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum APSpanningModel {
-    package struct Configuration {
-        @TLAName("Proc") package let processes: Set<String>
-        @TLAName("NoPrnt") package let noParent: String
-        package let root: String
-        @TLADomain(keys: \Configuration.processes, values: Subsets(of: String.all))
-        package let neighbors: [String: Set<String>]
+@TLAModel(named: "APspanning")
+package struct APSpanningModel {
+    enum Move: CaseIterable {
+        case send, report, idle
     }
 
-    package struct State {
-        @TLAName("prnt") package var parent: [String: String]
-        @TLAName("rpt") package var reported: [String: Bool]
-        @TLAName("msg") package var messages: Set<Pair<String, String>> = []
+    @TLAName("Proc") package let processes: Set<String>
+    @TLAName("NoPrnt") package let noParent: String
+    package let root: String
+    @TLADomain(keys: \Self.processes, values: Subsets(of: String.all))
+    package let neighbors: [String: Set<String>]
+
+    @TLAName("prnt") package var parent: [String: String]
+    @TLAName("rpt") package var reported: [String: Bool]
+    @TLAName("msg") package var messages: Set<Pair<String, String>> = []
+
+    init(processes: Set<String>, noParent: String, root: String, neighbors: [String: Set<String>]) {
+        self.processes = processes
+        self.noParent = noParent
+        self.root = root
+        self.neighbors = neighbors
+        parent = Dictionary(uniqueKeysWithValues: processes.map { node in (node, noParent) })
+        reported = Dictionary(uniqueKeysWithValues: processes.map { node in (node, false) })
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case takeSpanningTreeStep = "Next"
+    var missingParent: String { noParent }
+    var links: Set<Pair<String, String>> {
+        Set(processes.flatMap { source in processes.map { destination in Pair(first: source, second: destination) } })
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "APspanning") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers)
-            let processes = config.processes
-            let root = config.root
-            let pairs = processes.flatMapping { (source: WithValue<String>) in
-                processes.mapping { (destination: WithValue<String>) in Pair<String, String>.literal(source, destination) }
-            }
-            Assume(!processes.contains(config.noParent))
-            Assume(processes.allSatisfy { node in config.neighbors[node].isSubset(of: processes) })
-            let missing = config.noParent
-            let state = State.initially(in: scope,
-                parent: .value(Dictionary<String, String>.mapping(over: processes) { _ in missing }),
-                reported: .value(Dictionary<String, Bool>.mapping(over: processes) { _ in false }))
+    @Assumption var distinctNoParent: Bool { !processes.contains(noParent) }
+    @Assumption var neighborsAreProcesses: Bool {
+        processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
+    }
 
-            Do(Action.takeSpanningTreeStep) {
-                With(processes, processes) { (node: WithValue<String>, candidateParent: WithValue<String>) in
-                    let incomingMessage = Pair<String, String>.literal(candidateParent, node)
-                    If(node != root && state.parent[node] == missing && state.messages.contains(incomingMessage)) {
-                        state.parent[node].set(candidateParent.expr)
-                    } else: {
-                        Either {
-                            When(node == root || state.parent[node] != missing) {
-                                With(processes) { destination in
-                                    let link = Pair<String, String>.literal(node, destination)
-                                    Guard(config.neighbors[node].contains(destination) && !state.messages.contains(link))
-                                    state.messages.insert(link)
-                                }
-                            }
-                            When(state.parent[node] != missing && !state.reported[node]) { state.reported[node].set(true) }
-                            When(true) { Skip() }
-                        }
-                    }
-                }
-            }
-            Invariant("TypeOK") {
-                processes.allSatisfy { node in
-                    state.parent[node] == missing || config.neighbors[node].contains(state.parent[node])
-                }
-                Functions(from: processes, to: Bool.all).contains(state.reported)
-                state.messages.isSubset(of: pairs)
+    @Action("Next") mutating func takeSpanningTreeStep() {
+        let node = oneOf(processes)
+        let candidateParent = oneOf(processes)
+        let incoming = Pair(first: candidateParent, second: node)
+        if node != root && parent[node]! == missingParent && messages.contains(incoming) {
+            parent[node] = candidateParent
+        } else {
+            let move = oneOf(Move.allCases)
+            switch move {
+            case .send:
+                require(node == root || parent[node]! != missingParent)
+                let destination = oneOf(processes)
+                let link = Pair(first: node, second: destination)
+                require(neighbors[node]!.contains(destination) && !messages.contains(link))
+                messages.insert(link)
+            case .report:
+                require(parent[node]! != missingParent && !reported[node]!)
+                reported[node] = true
+            case .idle:
+                break
             }
         }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        processes.allSatisfy { node in
+            parent[node]! == missingParent || neighbors[node]!.contains(parent[node]!)
+        }
+        && Dictionary.all(from: processes, to: [true, false]).contains(reported)
+        && messages.isSubset(of: links)
     }
 }
 

@@ -4,91 +4,93 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum FolkloreBroadcastModel {
+@TLAModel(named: "bcastFolklore")
+package struct FolkloreBroadcastModel {
     package typealias Message = Pair<Int, String>
 
     package enum Phase: String, CaseIterable, Sendable {
         case v0 = "V0", v1 = "V1", ac = "AC", cr = "CR"
     }
 
-    package struct Configuration {
-        @TLAName("N") package let processCount: Int
-        @TLAName("T") package let threshold: Int
-        @TLAName("F") package let faultLimit: Int
+    enum Move: CaseIterable { case originate, echo, crash, stutter }
+
+    @TLAName("N") package let processCount: Int
+    @TLAName("T") package let threshold: Int
+    @TLAName("F") package let faultLimit: Int
+
+    @TLAName("Corr") package var correct: Set<Int>
+    @TLAName("nCrashed") package var crashes = 0
+    @TLAName("pc") package var phases: [Int: Phase]
+    @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
+    package var sent: Set<Message> = Set<Message>()
+
+    var processes: Set<Int> { Set(1...processCount) }
+    var messages: Set<Message> { Set(processes.map { process in Pair(first: process, second: "ECHO") }) }
+    var accepted: Bool { correct.contains { process in phases[process]! == .ac } }
+    var allAccepted: Bool { correct.allSatisfy { process in phases[process]! == .ac } }
+
+    init(processCount: Int, threshold: Int, faultLimit: Int) {
+        self.processCount = processCount
+        self.threshold = threshold
+        self.faultLimit = faultLimit
+        correct = Set(1...processCount)
+        phases = oneOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
+        inboxes = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Set<Message>()) })
     }
 
-    package struct State {
-        @TLAName("Corr") package var correct: Set<Int>
-        @TLAName("nCrashed") package var crashes: Int = 0
-        @TLAName("pc") package var phases: [Int: Phase]
-        @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
-        package var sent: Set<Message> = Set<Message>()
+    @Assumption var validThreshold: Bool {
+        processCount > 0 && threshold >= faultLimit && faultLimit >= 0 && threshold <= (processCount - 1) / 2
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Step") case deliverOrCrash(process: Int)
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "bcastFolklore") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Assume(config.processCount > 0 && config.threshold >= config.faultLimit && config.faultLimit >= 0
-                && config.threshold <= (config.processCount - 1).integerDivided(by: 2))
-            let processes = IntRange(1, through: config.processCount)
-            let echo: String = "ECHO"
-            let state = State.initially(in: scope,
-                correct: .value(processes),
-                phases: .oneOf(Functions(from: processes, to: Set<Phase>([.v0, .v1]))),
-                inboxes: .value(Dictionary<Int, Set<Message>>.mapping(over: processes) { _ in Set<Message>() }))
-
-            Do(Action.Label.deliverOrCrash, over: processes) { process in
-                Guard(state.correct.contains(process))
-                Guard(state.phases[process] != Phase.cr)
-                With(Subsets(of: state.sent)) { delivery in
-                    Guard(state.inboxes[process].isSubset(of: delivery))
-                    state.inboxes[process].set(delivery)
-                    Either {
-                        When(state.phases[process] == Phase.v1) {
-                            state.phases[process].set(Phase.ac)
-                            state.sent.insert(Pair<Int, String>.literal(process, echo))
-                        }
-                        When((state.phases[process] == Phase.v0 || state.phases[process] == Phase.v1) && !delivery.isEmpty) {
-                            state.phases[process].set(Phase.ac)
-                            state.sent.insert(Pair<Int, String>.literal(process, echo))
-                        }
-                        When(state.crashes < config.faultLimit) {
-                            state.crashes += 1
-                            state.phases[process].set(Phase.cr)
-                            state.correct.remove(process)
-                        }
-                        When(true) { Skip() }
-                    }
-                }
-            }
-            WeakFairnessNext(preserving: state.crashes)
-            let messages = processes.mapping { p in Pair<Int, String>.literal(p, echo) }
-            Invariant("TypeOK") {
-                state.sent.isSubset(of: messages)
-                state.phases.keys == processes && processes.allSatisfy { p in Phase.all.contains(state.phases[p]) }
-                state.inboxes.keys == processes && processes.allSatisfy { p in state.inboxes[p].isSubset(of: messages) }
-                IntRange(0, through: config.processCount).contains(state.crashes)
-                state.correct.isSubset(of: processes)
-            }
-            let accepted = state.correct.contains { p in state.phases[p] == Phase.ac }
-            let allAccepted = state.correct.allSatisfy { p in state.phases[p] == Phase.ac }
-            Temporal("UnforgLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == Phase.v0 },
-                                   then: .always(!accepted), else: .always(true)))
-            Temporal("CorrLtl", .conditional(state.correct.allSatisfy { p in state.phases[p] == Phase.v1 },
-                                 then: .eventually(accepted), else: .always(true)))
-            LeadsTo("RelayLtl", accepted, allAccepted)
-            // An unsent ECHO witnesses the published existential immediately. Once all are sent,
-            // delivery to every correct process is permanent: received sets grow and correct only shrinks.
-            let allSent = messages.isSubset(of: state.sent)
-            let oneDeliveredToAll = messages.contains { message in
-                state.correct.allSatisfy { p in state.inboxes[p].contains(message) }
-            }
-            LeadsTo("ReliableChan", allSent, oneDeliveredToAll)
+    @Action("Step") mutating func deliverOrCrash(@In(\Self.processes) process: Int) {
+        require(correct.contains(process) && phases[process]! != .cr)
+        let delivery = oneOf(Set.all(subsetsOf: sent))
+        require(inboxes[process]!.isSubset(of: delivery))
+        inboxes[process] = delivery
+        let move = oneOf(Move.allCases)
+        switch move {
+        case .originate:
+            require(phases[process]! == .v1)
+            phases[process] = .ac
+            sent.insert(Pair(first: process, second: "ECHO"))
+        case .echo:
+            require((phases[process]! == .v0 || phases[process]! == .v1) && !delivery.isEmpty)
+            phases[process] = .ac
+            sent.insert(Pair(first: process, second: "ECHO"))
+        case .crash:
+            require(crashes < faultLimit)
+            crashes += 1
+            phases[process] = .cr
+            correct.remove(process)
+        case .stutter:
+            break
         }
+    }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: crashes) }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        sent.isSubset(of: messages)
+            && Dictionary.all(from: processes, to: Phase.allCases).contains(phases)
+            && Set(inboxes.keys) == processes && processes.allSatisfy { process in inboxes[process]!.isSubset(of: messages) }
+            && (0...processCount).contains(crashes) && correct.isSubset(of: processes)
+    }
+
+    @Temporal("UnforgLtl") var unforgeability: TemporalProperty {
+        .conditional(correct.allSatisfy { process in phases[process]! == .v0 }, then: .always(!accepted), else: .always(true))
+    }
+
+    @Temporal("CorrLtl") var correctness: TemporalProperty {
+        .conditional(correct.allSatisfy { process in phases[process]! == .v1 }, then: .eventually(accepted), else: .always(true))
+    }
+
+    @Temporal("RelayLtl") var relay: TemporalProperty { .leadsTo(accepted, allAccepted) }
+
+    @Temporal("ReliableChan") var reliableChannel: TemporalProperty {
+        // An unsent ECHO witnesses the existential. After all sends, deliveries persist and correct only shrinks.
+        .leadsTo(messages.isSubset(of: sent), messages.contains { message in
+            correct.allSatisfy { process in inboxes[process]!.contains(message) }
+        })
     }
 }
 

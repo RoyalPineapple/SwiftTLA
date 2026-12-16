@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum DiningPhilosophersModel {
+@TLAModel(named: "DiningPhilosophersPCal")
+package struct DiningPhilosophersModel {
     package struct PhilosopherState: Hashable, Sendable {
         var hungry: Bool
     }
@@ -15,80 +15,94 @@ package enum DiningPhilosophersModel {
         var clean: Bool
     }
 
-    package struct Configuration: Sendable {
-        @TLAName("NP") package let tableSize: Int
+    @TLAName("NP") package let tableSize: Int
+    package var forks: [Int: Fork]
+    package var philosopher: [Int: PhilosopherState]
+
+    var seats: ClosedRange<Int> { 1...tableSize }
+
+    init(tableSize: Int) {
+        self.tableSize = tableSize
+        forks = Dictionary(uniqueKeysWithValues: (1...tableSize).map { seat in
+            (seat, Fork(holder: seat == 2 ? 1 : seat, clean: false))
+        })
+        philosopher = Dictionary(uniqueKeysWithValues: (1...tableSize).map { seat in
+            (seat, PhilosopherState(hungry: true))
+        })
     }
 
-    package struct State {
-        package var forks: [Int: Fork]
-    }
+    @Assumption var validTableSize: Bool { tableSize > 0 }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Loop") case takeTurn(process: Int)
-        @TLAName("Think") case think(process: Int)
-        @TLAName("Eat") case eat(process: Int)
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DiningPhilosophersPCal") { (model: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers)
-            Assume(config.tableSize > 0)
-            let seats = IntRange(1, through: config.tableSize)
-            // Each fork starts dirty with its own seat, except fork 2 starts with seat 1.
-            let state = State.initially(in: model, forks: .value(Dictionary<Int, Fork>.mapping(over: seats) { seat in
-                Fork.expression(holder: If(seat == 2, then: 1, else: seat), clean: false)
-            }))
-
-            Algorithm("DiningPhilosophers") {
-                Each(seats, fairness: .weak) { seat, scope in
-                    let philosopher = scope.localVar(initial: PhilosopherState(hungry: true))
-                    let left = If(seat == 1, then: config.tableSize, else: seat - 1)
-                    let right = If(seat == config.tableSize, then: 1, else: seat + 1)
-
-                    Do(Action.Label.takeTurn) {
-                        let leftFork = state.forks[seat]
-                        let rightFork = state.forks[right]
-                        let canEatAtStart = leftFork.holder == seat && rightFork.holder == seat
-                            && leftFork.clean && rightFork.clean
-
-                        // Offer at most one dirty fork per turn, with the left fork taking priority.
-                        If(leftFork.holder == seat && !leftFork.clean) {
-                            state.forks[seat].set(Fork.expression(holder: left, clean: true))
-                        }.ElseIf(rightFork.holder == seat && !rightFork.clean) {
-                            state.forks[right].set(Fork.expression(holder: right, clean: true))
-                        }
-
-                        If(!philosopher.hungry) {
-                            Goto(Action.Label.think)
-                        }.ElseIf(canEatAtStart) { Goto(Action.Label.eat) } else: { Goto(Action.Label.takeTurn) }
-                    }
-
-                    Do(Action.Label.think) {
-                        philosopher.hungry.set(true)
-                        Goto(Action.Label.takeTurn)
-                    }
-
-                    Do(Action.Label.eat) {
-                        philosopher.hungry.set(false)
-                        // A step assigns `forks` once, as a PlusCal label does. Neither write changes a holder.
-                        state.forks.set(state.forks
-                            .updating(seat, to: Fork.expression(holder: state.forks[seat].holder, clean: false))
-                            .updating(right, to: Fork.expression(holder: state.forks[right].holder, clean: false)))
-                        Goto(Action.Label.takeTurn)
-                    }
-
-                    Invariant("TypeOK") {
-                        state.forks.keys == seats && seats.contains(state.forks[seat].holder)
-                            && Bool.all.contains(state.forks[seat].clean) && Bool.all.contains(philosopher.hungry)
-                            && seat.isAt(anyOf: Action.Label.takeTurn, .think, .eat)
-                    }
-                    Invariant("ExclusiveAccess") {
-                        seat == right || !(At(Action.Label.eat, seat) && At(Action.Label.eat, right))
-                    }
-                    AlwaysEventually("NobodyStarves", !philosopher.hungry)
-                }
+    @Process("DiningPhilosophers")
+    mutating func philosopherAtSeat(@In(\Self.seats) process: Int) async {
+        while true {
+            if await takeTurn(process) {
+                await think(process)
+            } else {
+                await eat(process)
             }
         }
+    }
+
+    @TLAName("Loop")
+    mutating func takeTurn(_ process: Int) -> Progress<Bool> {
+        let left = process == 1 ? tableSize : process - 1
+        let right = process == tableSize ? 1 : process + 1
+        let leftFork = forks[process]!
+        let rightFork = forks[right]!
+        let canEatAtStart = leftFork.holder == process && rightFork.holder == process && leftFork.clean && rightFork.clean
+
+        // The left dirty fork takes priority when both could be offered.
+        if leftFork.holder == process && !leftFork.clean {
+            forks[process] = Fork(holder: left, clean: true)
+        } else if rightFork.holder == process && !rightFork.clean {
+            forks[right] = Fork(holder: right, clean: true)
+        }
+
+        if !philosopher[process]!.hungry {
+            return .completed(true)
+        } else if canEatAtStart {
+            return .completed(false)
+        } else {
+            return .pending
+        }
+    }
+
+    @TLAName("Think")
+    mutating func think(_ process: Int) {
+        philosopher[process] = PhilosopherState(hungry: true)
+    }
+
+    @TLAName("Eat")
+    mutating func eat(_ process: Int) {
+        let right = process == tableSize ? 1 : process + 1
+        philosopher[process] = PhilosopherState(hungry: false)
+        forks = Dictionary(uniqueKeysWithValues: seats.map { seat in
+            (seat, seat == process || seat == right ? Fork(holder: forks[seat]!.holder, clean: false) : forks[seat]!)
+        })
+    }
+
+    @Fairness var progress: FairnessRule<Action> {
+        .weakForEachProcess(excluding: [])
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(forks.keys) == Set(seats) && seats.allSatisfy { seat in seats.contains(forks[seat]!.holder) }
+            && Set(philosopher.keys) == Set(seats)
+            && seats.allSatisfy { seat in
+                position(of: seat) == .takeTurn || position(of: seat) == .think || position(of: seat) == .eat
+            }
+    }
+
+    @Invariant("ExclusiveAccess") var exclusiveAccess: Bool {
+        seats.allSatisfy { seat in
+            let right = seat == tableSize ? 1 : seat + 1
+            return seat == right || !(position(of: seat) == .eat && position(of: right) == .eat)
+        }
+    }
+
+    @Temporal("NobodyStarves") func nobodyStarves(@In(\Self.seats) seat: Int) -> TemporalProperty {
+        .alwaysEventually(!philosopher[seat]!.hungry)
     }
 }
 

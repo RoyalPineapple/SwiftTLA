@@ -106,23 +106,16 @@ enum RecursiveDataProbeSource {
 /// `SearchTreeProbe` over the keys 1 through `keys`, for the state-space benchmark: one parameterized step inserts any
 /// key. Its states are the binary search trees over the subsets of the keys, `sum over k of C(keys, k) * Catalan(k)`.
 @TLAModel
-enum SearchTreeGrowth {
-    struct Configuration {
-        @TLADomain(IntRange(1, through: 7)) package let keys: Int
-    }
+struct SearchTreeGrowth {
+    @TLADomain(IntRange(1, through: 7)) package let keys: Int
 
     indirect enum Tree: Hashable, Sendable {
         case leaf
         case node(Tree, Int, Tree)
     }
 
-    struct State {
-        var tree: Tree = .leaf
-    }
-
-    enum Action: Hashable, Sendable {
-        case insert(key: Int)
-    }
+    var tree: Tree = Tree.leaf
+    var keyDomain: ClosedRange<Int> { 1...keys }
 
     static func insert(_ tree: Tree, _ value: Int) -> Tree {
         switch tree {
@@ -134,32 +127,21 @@ enum SearchTreeGrowth {
         }
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SearchTreeGrowth") { state, config in
-            Do(Action.Label.insert, over: IntRange(1, through: config.keys)) { key in
-                state.tree.set(insert(state.tree, key))
-            }
-        }
+    @Action("insert") mutating func insert(@In(\Self.keyDomain) key: Int) {
+        tree = Self.insert(tree, key)
     }
 }
 
 /// An enum with a labelled `String` payload in state: the authored payload is a Swift `String`, which the generated
 /// machine converts to and from its formal strings at the case and at the `switch`.
 @TLAModel
-enum NamedEventProbe {
+struct NamedEventProbe {
     enum Event: Hashable, Sendable {
         case none
         case named(label: String, count: Int)
     }
 
-    struct State {
-        var event: Event = .none
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case start
-        case repeatLast
-    }
+    var event: Event = Event.none
 
     static func label(_ event: Event) -> String {
         switch event {
@@ -179,23 +161,21 @@ enum NamedEventProbe {
         .named(label: label(event), count: count(event) + 1)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "NamedEventProbe") { state in
-            Do(Action.start) {
-                Guard(count(state.event) == 0)
-                state.event.set(.named(label: "go", count: 1))
-            }
-            Do(Action.repeatLast) {
-                Guard(count(state.event) > 0 && count(state.event) < 3)
-                state.event.set(repeated(state.event))
-            }
-            Invariant("LabelIsGo") { label(state.event) == "" || label(state.event) == "go" }
-        }
+    @Action("start") mutating func start() {
+        require(Self.count(event) == 0)
+        event = Event.named(label: "go", count: 1)
     }
+
+    @Action("repeatLast") mutating func repeatLast() {
+        require(Self.count(event) > 0 && Self.count(event) < 3)
+        event = Self.repeated(event)
+    }
+
+    @Invariant("LabelIsGo") var labelIsGo: Bool { Self.label(event) == "" || Self.label(event) == "go" }
 }
 
 @TLAModel
-enum NestedVariantTypeOKProbe {
+struct NestedVariantTypeOKProbe {
     enum Payload: Hashable, Sendable {
         case empty
         case number(Int)
@@ -206,15 +186,7 @@ enum NestedVariantTypeOKProbe {
         case nested(Payload)
     }
 
-    struct State {
-        var envelope: Envelope = .empty
-    }
+    var envelope: Envelope = Envelope.empty
 
-    enum Action: String, CaseIterable, Sendable { case store }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.store) { state.envelope.set(Envelope.nested(Payload.number(1))) }
-        }
-    }
+    @Action("store") mutating func store() { envelope = Envelope.nested(Payload.number(1)) }
 }

@@ -61,7 +61,8 @@ struct CheckSelectionTests {
 
     @Test("unselected predicates are not evaluated")
     func skipsUndefinedPredicates() throws {
-        let scenario = try #require(UnselectedPredicateModel.Machine.validationScenarios().first)
+        #expect(UnselectedPredicateModel.Action.terminating.rawValue == "Terminating")
+        let scenario = try #require(UnselectedPredicateModel.scenarios().first)
         let graph = try scenario.explore(maximumStates: 1)
         #expect(graph.transitions.count == 1)
         #expect(graph.safetyViolations.isEmpty)

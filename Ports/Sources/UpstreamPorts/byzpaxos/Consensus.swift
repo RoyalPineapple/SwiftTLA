@@ -4,62 +4,30 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The three-value PlusCal consensus model from the Byzantine Paxos example.
-///
-/// The model states the core safety boundary: one nondeterministically
-/// selected value may be chosen, and every execution preserves that choice.
-/// The source uses a parameterless `Choose()` macro, a guarded `when`, and a
-/// scoped `with`.
-@TLAModel
-package enum ConsensusModel {
+/// The single translated consensus step and its safety and liveness checks.
+@TLAModel(named: "Consensus")
+package struct ConsensusModel {
     package enum Choice: CaseIterable {
         @TLAName("v1") case one
         @TLAName("v2") case two
         @TLAName("v3") case three
-
-
     }
 
-    package struct State {
-        package var chosen: Set<Choice> = []
+    @TLAName("Value") package let choices: Set<Choice>
+    package var chosen: Set<Choice> = Set<Choice>()
+
+    @Assumption var nonemptyValues: Bool { !choices.isEmpty }
+
+    // The published translation has one repeating label and no program counter.
+    @Action("Next", fairness: .weak) mutating func choose() {
+        require(chosen.isEmpty)
+        let value = oneOf(choices)
+        chosen.insert(value)
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        // TLC exposes the translated single loop body as Next.
-        case choose = "Next"
-    }
-
-    package struct Configuration {
-        @TLAName("Value") package let choices: Set<Choice>
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Consensus") { state, config in
-            Extends(.finiteSets)
-            Extends(.integers)
-            Algorithm("Consensus", fairness: .weak) {
-
-                let choose = Macro {
-                    Guard(state.chosen.isEmpty)
-                    With(config.choices) { value in
-                state.chosen.insert(value)
-                    }
-                }
-
-                Loop(Action.choose) {
-                    choose()
-                }
-
-                let wellTyped = state.chosen.isSubset(of: config.choices)
-                Invariant("TypeOK") { wellTyped }
-                Invariant("Inv") {
-                    wellTyped
-                    state.chosen.count <= 1
-                }
-                Eventually("Success", !state.chosen.isEmpty)
-            }
-        }
-    }
+    @Invariant("TypeOK") var typeOK: Bool { chosen.isSubset(of: choices) }
+    @Invariant("Inv") var invariant: Bool { chosen.isSubset(of: choices) && chosen.count <= 1 }
+    @Temporal("Success") var success: TemporalProperty { .eventually(!chosen.isEmpty) }
 }
 
 package enum ConsensusChecks {

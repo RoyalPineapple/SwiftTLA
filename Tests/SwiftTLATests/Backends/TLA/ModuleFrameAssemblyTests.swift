@@ -201,7 +201,7 @@ struct ModuleFrameAssemblyTests {
 
     @Test("an initial-failure probe is a wrapper module the frame writes, with a cfg from the configuration writer")
     func frameWritesInitialFailureProbe() throws {
-        let scenario = try #require(try ParameterizedRefinementCounter.Machine.validationScenarios().first)
+        let scenario = try #require(ParameterizedRefinementCounter.scenarios().first)
         let rendered = try renderCorpusValidation(scenario)
         let probe = try #require(try rendered.initialEvaluationFailureBundle())
         let recording = try #require(try rendered.initialEvaluationFailureBundle(capturingRecord: true))

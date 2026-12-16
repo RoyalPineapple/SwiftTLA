@@ -5,68 +5,75 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum CoffeeCanModel {
+@TLAModel(named: "CoffeeCan")
+package struct CoffeeCanModel {
     package struct Can: Hashable, Sendable {
-        package let black: Int
-        package let white: Int
-    }
-    package struct Configuration: Sendable {
-        @TLAName("MaxBeanCount") package let maximumBeans: Int
+        package var black: Int
+        package var white: Int
     }
 
-    package struct State { package var can: Can }
+    @TLAName("MaxBeanCount") package let maximumBeans: Int
+    package var can: Can
 
-    package enum Action: String, CaseIterable, Sendable {
-        case pickSameColorWhite = "PickSameColorWhite"
-        case pickSameColorBlack = "PickSameColorBlack"
-        case pickDifferentColor = "PickDifferentColor"
-        case termination = "Termination"
+    var beanCount: Int { can.black + can.white }
+
+    init(maximumBeans: Int) {
+        self.maximumBeans = maximumBeans
+        can = oneOf(Self.validCans(maximumBeans))
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "CoffeeCan") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals)
-            Assume(config.maximumBeans >= 1)
-            let cans = IntRange(0, through: config.maximumBeans).flatMapping { black in
-                IntRange(0, through: config.maximumBeans).mapping { white in
-                    Can.expression(black: black, white: white)
-                }
-            }
-            let validCans = cans.filter { value in
-                IntRange(1, through: config.maximumBeans).contains(value.black + value.white)
-            }
-            let state = State.initially(in: scope, can: .oneOf(validCans))
-            let beanCount = state.can.black + state.can.white
-
-            Do(Action.pickSameColorWhite, when: beanCount > 1 && state.can.white >= 2) {
-                state.can.black += 1
-                state.can.white.set(state.can.white - 2)
-            }
-            Do(Action.pickSameColorBlack, when: beanCount > 1 && state.can.black >= 2) {
-                state.can.black.set(state.can.black - 1)
-            }
-            Do(Action.pickDifferentColor, when: beanCount > 1 && state.can.black >= 1 && state.can.white >= 1) {
-                state.can.black.set(state.can.black - 1)
-            }
-            let Termination = Do(Action.termination, when: beanCount == 1) { Skip() }
-            WeakFairnessNext()
-
-            Invariant("TypeInvariant") {
-                state.can.black >= 0 && state.can.black <= config.maximumBeans
-                    && state.can.white >= 0 && state.can.white <= config.maximumBeans
-            }
-            Temporal("MonotonicDecrease", .alwaysStep(on: state.can) { before, after in
-                after.black + after.white < before.black + before.white
-            })
-            Eventually("EventuallyTerminates", Termination.enabled)
-            Temporal("LoopInvariant", .alwaysStep(on: state.can) { before, after in
-                (before.white.modulo(2) == 0) == (after.white.modulo(2) == 0)
-            })
-            Temporal("TerminationHypothesis", .conditional(state.can.white.modulo(2) == 0,
-                then: .eventually(state.can.black == 1 && state.can.white == 0),
-                else: .eventually(state.can.black == 0 && state.can.white == 1)))
+    static func validCans(_ maximum: Int) -> Set<Can> {
+        Set((0...maximum).flatMap { black in
+            (0...maximum).map { white in Can(black: black, white: white) }
+        }).filter { can in
+            (1...maximum).contains(can.black + can.white)
         }
+    }
+
+    @Assumption var enoughBeans: Bool { maximumBeans >= 1 }
+
+    @Action("PickSameColorWhite") mutating func pickSameColorWhite() {
+        require(beanCount > 1 && can.white >= 2)
+        can.black += 1
+        can.white -= 2
+    }
+
+    @Action("PickSameColorBlack") mutating func pickSameColorBlack() {
+        require(beanCount > 1 && can.black >= 2)
+        can.black -= 1
+    }
+
+    @Action("PickDifferentColor") mutating func pickDifferentColor() {
+        require(beanCount > 1 && can.black >= 1 && can.white >= 1)
+        can.black -= 1
+    }
+
+    @Action("Termination") mutating func termination() {
+        require(beanCount == 1)
+    }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Invariant("TypeInvariant") var typeInvariant: Bool {
+        can.black >= 0 && can.black <= maximumBeans && can.white >= 0 && can.white <= maximumBeans
+    }
+
+    @Temporal("MonotonicDecrease") var monotonicDecrease: TemporalProperty {
+        .alwaysStep(on: can) { before, after in after.black + after.white < before.black + before.white }
+    }
+
+    @Temporal("EventuallyTerminates") var eventuallyTerminates: TemporalProperty {
+        .eventually(isEnabled(.action(.termination)))
+    }
+
+    @Temporal("LoopInvariant") var loopInvariant: TemporalProperty {
+        .alwaysStep(on: can) { before, after in (before.white % 2 == 0) == (after.white % 2 == 0) }
+    }
+
+    @Temporal("TerminationHypothesis") var terminationHypothesis: TemporalProperty {
+        .conditional(can.white % 2 == 0,
+            then: .eventually(can.black == 1 && can.white == 0),
+            else: .eventually(can.black == 0 && can.white == 1))
     }
 }
 

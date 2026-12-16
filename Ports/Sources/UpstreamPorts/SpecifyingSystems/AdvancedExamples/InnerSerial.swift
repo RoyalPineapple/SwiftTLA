@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum InnerSerialModel {
+@TLAModel(named: "MCInnerSerial")
+package struct InnerSerialModel {
     package enum Atom: CaseIterable {
         case p1, p2, r1, a1, v1, v2
         @TLAName("Done") case done
@@ -36,259 +36,205 @@ package enum InnerSerialModel {
         package let source: Origin
     }
     package typealias QueueEntry = OneOf<Operation, ReadOperation>
-    package struct Configuration {
-        @TLAName("Proc") @TLADomain(Subsets(of: Set<Atom>([Atom.p1, Atom.p2]))) package let processes: Set<Atom>
-        @TLAName("Reg") @TLADomain(Subsets(of: Set<Atom>([Atom.r1]))) package let registers: Set<Atom>
-        @TLAName("Adr") @TLADomain(Subsets(of: Set<Atom>([Atom.a1]))) package let addresses: Set<Atom>
-        @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
-        @TLAName("InitWr_1") @TLADomain(Set<Atom>([Atom.initWr])) package let initialWrite: Atom
-        @TLAName("MaxQLen") package let maxQueueLength: Int
+    @TLAName("Proc") @TLADomain(Subsets(of: Set<Atom>([Atom.p1, Atom.p2]))) package let processes: Set<Atom>
+    @TLAName("Reg") @TLADomain(Subsets(of: Set<Atom>([Atom.r1]))) package let registers: Set<Atom>
+    @TLAName("Adr") @TLADomain(Subsets(of: Set<Atom>([Atom.a1]))) package let addresses: Set<Atom>
+    @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
+    @TLAName("InitWr_1") @TLADomain(Set<Atom>([Atom.initWr])) package let initialWrite: Atom
+    @TLAName("MaxQLen") package let maxQueueLength: Int
+
+    @TLAName("regFile") package var registerFile: [Atom: [Atom: RegisterValue]]
+    @TLAName("opQ") package var operationQueues: [Atom: [QueueEntry]]
+    @TLAName("opOrder") package var operationOrder: Set<[OperationID]> = Set<[OperationID]>()
+
+    init(processes: Set<Atom>, registers: Set<Atom>, addresses: Set<Atom>, values: Set<Atom>, initialWrite: Atom, maxQueueLength: Int) {
+        self.processes = processes
+        self.registers = registers
+        self.addresses = addresses
+        self.values = values
+        self.initialWrite = initialWrite
+        self.maxQueueLength = maxQueueLength
+        registerFile = oneOf(Dictionary.all(from: processes, to: Dictionary.all(from: registers,
+            to: Self.registerValues(addresses, values: values, operations: Set(["Free"])))))
+        operationQueues = Dictionary(uniqueKeysWithValues: processes.map { process in (process, [QueueEntry]()) })
     }
 
-    package struct State {
-        @TLAName("regFile") package var registerFile: [Atom: [Atom: RegisterValue]]
-        @TLAName("opQ") package var operationQueues: [Atom: [QueueEntry]]
-        @TLAName("opOrder") package var operationOrder: Set<[OperationID]> = Set<[OperationID]>()
-    }
-
-    package enum Action: Hashable, Sendable {
-        @TLAName("IssueRequest") case issueRequest(proc: Atom, req: RegisterValue, reg: Atom)
-        @TLAName("RespondToWr") case completeWrite(proc: Atom, reg: Atom)
-        @TLAName("RespondToRd") case completeRead(proc: Atom, reg: Atom)
-        @TLAName("Internal") case extendOperationOrder
-    }
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCInnerSerial") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals, .sequences, .finiteSets)
-            let processes = config.processes
-            let registers = config.registers
-            let addresses = config.addresses
-            let values = config.values
-            let initialWrite = config.initialWrite
-            let maxQueueLength = config.maxQueueLength
-            let freeTag: String = "Free"
-            let free: Expr<Set<RegisterValue>> = addresses.flatMapping { a in
-                values.mapping { v in RegisterValue.expression(adr: a, val: v, op: freeTag) }
-            }
-            let requests: Expr<Set<RegisterValue>> = addresses.flatMapping { a in values.flatMapping { v in
-                Set<String>(["Rd", "Wr"]).mapping { op in RegisterValue.expression(adr: a, val: v, op: op) }
-            } }
-            let state = State.initially(in: scope,
-                registerFile: .oneOf(Functions(from: processes, to: Functions(from: registers, to: free))),
-                operationQueues: .value(Dictionary<Atom, [QueueEntry]>.mapping(over: processes) { _ in [QueueEntry]() }))
-
-            let extendOperationOrder: StatementMacro<Void> = Macro {
-                let ids: Expr<Set<OperationID>> = processes.flatMapping { p in
-                    IntRange(1, through: state.operationQueues[p].count).mapping { i in OperationID.expression(proc: p, idx: i) }
-                }
-                let edges: Expr<Set<[OperationID]>> = ids.flatMapping { i in ids.mapping { j in [OperationID]().appending(i).appending(j) } }
-                let requestsAfter: Expr<[OperationID: RegisterValue]> = Dictionary<OperationID, RegisterValue>.mapping(over: ids) { i in
-                    let queue: Expr<[QueueEntry]> = state.operationQueues[i.proc].expr
-                    let entry: Expr<QueueEntry> = queue[i.idx]
-                    let isRead: Expr<Bool> = entry.recordFields.contains("source")
-                    return If(isRead, then: entry.assuming(ReadOperation.self).req,
-                        else: entry.assuming(Operation.self).req)
-                }
-                With(Subsets(of: edges)) { total in
-                    Guard(ids.allSatisfy { i in !total.contains([OperationID]().appending(i).appending(i)) })
-                    Guard(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
-                        ids.allSatisfy { (j: WithValue<OperationID>) -> Expr<Bool> in
-                            let same: Expr<Bool> = i == j
-                            let forward: Expr<Bool> = total.contains([OperationID]().appending(i).appending(j))
-                            let reverse: Expr<Bool> = total.contains([OperationID]().appending(j).appending(i))
-                            return same || forward || reverse
-                        }
-                    })
-                    Guard(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
-                        ids.allSatisfy { (j: WithValue<OperationID>) -> Expr<Bool> in
-                            ids.allSatisfy { (k: WithValue<OperationID>) -> Expr<Bool> in
-                                let first: Expr<Bool> = total.contains([OperationID]().appending(i).appending(j))
-                                let second: Expr<Bool> = total.contains([OperationID]().appending(j).appending(k))
-                                let direct: Expr<Bool> = total.contains([OperationID]().appending(i).appending(k))
-                                return !first || !second || direct
-                            }
-                        }
-                    })
-                    Guard(ids.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
-                        ids.allSatisfy { (j: WithValue<OperationID>) -> Expr<Bool> in
-                            let differentProcess: Expr<Bool> = i.proc != j.proc
-                            let reversedIndex: Expr<Bool> = i.idx >= j.idx
-                            let ordered: Expr<Bool> = total.contains([OperationID]().appending(i).appending(j))
-                            return differentProcess || reversedIndex || ordered
-                        }
-                    })
-                    let reads: Expr<Set<OperationID>> = ids.filter { i in
-                        state.operationQueues[i.proc][i.idx].recordFields.contains("source")
-                    }
-                    Guard(reads.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
-                        !ids.contains { (j: WithValue<OperationID>) -> Expr<Bool> in
-                            let isWrite: Expr<Bool> = requestsAfter[j].op == "Wr"
-                            let sameAddress: Expr<Bool> = requestsAfter[j].adr == requestsAfter[i].adr
-                            let orderedBeforeRead: Expr<Bool> = total.contains([OperationID]().appending(j).appending(i))
-                            let entry: Expr<QueueEntry> = state.operationQueues[i.proc][i.idx].expr
-                            let source: Expr<Origin> = entry.assuming(ReadOperation.self).source
-                            let isInitial: Expr<Bool> = source == Origin.second(initialWrite)
-                            let afterSource: Expr<Bool> = ids.contains { sourceID in
-                                let origin = source.assuming(OperationID.self)
-                                let sameProcess: Expr<Bool> = sourceID.proc == origin.proc
-                                let sameIndex: Expr<Bool> = sourceID.idx == origin.idx
-                                let sourcePrecedesWrite: Expr<Bool> = total.contains([OperationID]().appending(sourceID).appending(j))
-                                return sameProcess && sameIndex && sourcePrecedesWrite
-                            }
-                            return isWrite && sameAddress && orderedBeforeRead && (isInitial || afterSource)
-                        }
-                    })
-                    Guard(state.operationOrder.isSubset(of: total))
-                    With(Subsets(of: total)) { candidate in
-                        Guard(state.operationOrder.isSubset(of: candidate))
-                        state.operationOrder.set(candidate.assuming(Set<[OperationID]>.self))
-                    }
-                }
-            }
-            let operationIDs: Expr<Set<OperationID>> = processes.flatMapping { p in
-                IntRange(1, through: state.operationQueues[p].count).mapping { idx in OperationID.expression(proc: p, idx: idx) }
-            }
-            let requestAt: Expr<[OperationID: RegisterValue]> = Dictionary<OperationID, RegisterValue>.mapping(over: operationIDs) { i in
-                let queue: Expr<[QueueEntry]> = state.operationQueues[i.proc].expr
-                let entry: Expr<QueueEntry> = queue[i.idx]
-                let isRead: Expr<Bool> = entry.recordFields.contains("source")
-                return If(isRead, then: entry.assuming(ReadOperation.self).req,
-                    else: entry.assuming(Operation.self).req)
-            }
-            let registerAt: Expr<[OperationID: Atom]> = Dictionary<OperationID, Atom>.mapping(over: operationIDs) { i in
-                let queue: Expr<[QueueEntry]> = state.operationQueues[i.proc].expr
-                let entry: Expr<QueueEntry> = queue[i.idx]
-                let isRead: Expr<Bool> = entry.recordFields.contains("source")
-                return If(isRead, then: entry.assuming(ReadOperation.self).reg,
-                    else: entry.assuming(Operation.self).reg)
-            }
-            let initialValue = Select(from: values) { _ in true }
-            Do(Action.Label.issueRequest, over: processes, requests, registers) { proc, req, reg in
-                Guard(state.registerFile[proc][reg].op == "Free")
-                let queued = state.operationQueues[proc].appending(QueueEntry.first(Operation.expression(req: req, reg: reg)))
-                state.registerFile[proc][reg].set(req)
-                state.operationQueues[proc].set(queued)
-                extendOperationOrder()
-            }
-            let completeWrite: AtomicStep = Do(Action.Label.completeWrite, over: processes, registers) { proc, reg in
-                Guard(state.registerFile[proc][reg].op == "Wr")
-                let idx: Expr<Int> = Select(from: IntRange(1, through: state.operationQueues[proc].count)) { i in
-                    registerAt[OperationID.expression(proc: proc, idx: i)] == reg
-                }
-                let id: Expr<OperationID> = OperationID.expression(proc: proc, idx: idx)
-                let done: Expr<QueueEntry> = QueueEntry.first(Operation.expression(
-                    req: RegisterValue.expression(adr: requestAt[id].adr, val: requestAt[id].val, op: requestAt[id].op),
-                    reg: Atom.done))
-                let queue: Expr<[QueueEntry]> = SequenceMapping(length: state.operationQueues[proc].count) { i in
-                    If(i == idx, then: done, else: state.operationQueues[proc][i])
-                }
-                state.registerFile[proc][reg].op.set("Free")
-                state.operationQueues[proc].set(queue)
-                extendOperationOrder()
-            }
-            let completeRead: AtomicStep = Do(Action.Label.completeRead, over: processes, registers) { proc, reg in
-                let req: Expr<RegisterValue> = state.registerFile[proc][reg].expr
-                Guard(req.op == "Rd")
-                let idx: Expr<Int> = Select(from: IntRange(1, through: state.operationQueues[proc].count)) { i in
-                    registerAt[OperationID.expression(proc: proc, idx: i)] == reg
-                }
-                let writes: Expr<Set<OperationID>> = operationIDs.filter { w in
-                    requestAt[w].op == "Wr" && requestAt[w].adr == req.adr
-                }
-                let sources: Expr<Set<Origin>> = writes.mapping { w in Origin.first(w) }.inserting(Origin.second(initialWrite))
-                With(sources) { src in
-                    let val: Expr<Atom> = If(src == Origin.second(initialWrite), then: initialValue,
-                        else: requestAt[Select(from: writes) { w in
-                            w.proc == src.assuming(OperationID.self).proc && w.idx == src.assuming(OperationID.self).idx
-                        }].val)
-                    let reply: Expr<RegisterValue> = RegisterValue.expression(adr: req.adr, val: val, op: Expr<String>("Rd"))
-                    let done: Expr<QueueEntry> = QueueEntry.second(ReadOperation.expression(req: reply, reg: Atom.done, source: src))
-                    let queue: Expr<[QueueEntry]> = SequenceMapping(length: state.operationQueues[proc].count) { i in
-                        If(i == idx, then: done, else: state.operationQueues[proc][i])
-                    }
-                    state.registerFile[proc][reg].val.set(val)
-                    state.registerFile[proc][reg].op.set("Free")
-                    state.operationQueues[proc].set(queue)
-                    extendOperationOrder()
-                }
-            }
-            let extendOrder = Do(Action.Label.extendOperationOrder) { extendOperationOrder() }
-            // With two processes and one queue entry each, a nonstuttering Internal step
-            // orders their two live IDs. Every other distinct-ID pair is disabled.
-            WeakFairness(extendOrder)
-            WeakFairness(eachOf: [completeRead, completeWrite])
-            let registerValues = free.union(requests)
-            let completedReads = operationIDs.filter { i in state.operationQueues[i.proc][i.idx].recordFields.contains("source") }
-            let domainsMatch: Expr<Bool> = state.registerFile.keys == processes && state.operationQueues.keys == processes
-            let registersMatch: Expr<Bool> = processes.allSatisfy { (p: WithValue<Atom>) -> Expr<Bool> in
-                let keysMatch: Expr<Bool> = state.registerFile[p].keys == registers
-                let valuesMatch: Expr<Bool> = registers.allSatisfy { (r: WithValue<Atom>) -> Expr<Bool> in
-                    let validValue: Expr<Bool> = registerValues.contains(state.registerFile[p][r])
-                    let activeCount: Expr<Int> = operationIDs.filter { i in
-                        i.proc == p && registerAt[i] == r
-                    }.count
-                    let isFree: Expr<Bool> = state.registerFile[p][r].op == "Free"
-                    let expectedCount: Expr<Int> = If(isFree, then: 0, else: 1)
-                    let countMatches: Expr<Bool> = activeCount == expectedCount
-                    return validValue && countMatches
-                }
-                return keysMatch && valuesMatch
-            }
-            let edgesArePairs: Expr<Bool> = state.operationOrder.allSatisfy { edge in
-                edge.count == 2 && operationIDs.contains(edge[1]) && operationIDs.contains(edge[2])
-            }
-            let requestsMatch: Expr<Bool> = operationIDs.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
-                let request: Expr<RegisterValue> = requestAt[i]
-                let register: Expr<Atom> = registerAt[i]
-                let validAddress: Expr<Bool> = addresses.contains(request.adr)
-                let validValue: Expr<Bool> = values.contains(request.val)
-                let validOperation: Expr<Bool> = Set<String>(["Rd", "Wr"]).contains(request.op)
-                let isDone: Expr<Bool> = register == Atom.done
-                let isCompletedRead: Expr<Bool> = completedReads.contains(i)
-                let isRead: Expr<Bool> = request.op == "Rd"
-                let isWrite: Expr<Bool> = request.op == "Wr"
-                let finishedMatches: Expr<Bool> = If(isCompletedRead, then: isRead, else: isWrite)
-                let validRegister: Expr<Bool> = registers.contains(register)
-                let current: Expr<RegisterValue> = state.registerFile[i.proc][register].expr
-                let sameAddress: Expr<Bool> = current.adr == request.adr
-                let sameOperation: Expr<Bool> = current.op == request.op
-                let sameValue: Expr<Bool> = current.val == request.val
-                let pendingMatches: Expr<Bool> = validRegister && !isCompletedRead && sameAddress && sameOperation && sameValue
-                let statusMatches: Expr<Bool> = If(isDone, then: finishedMatches, else: pendingMatches)
-                return validAddress && validValue && validOperation && statusMatches
-            }
-            let readsMatch: Expr<Bool> = completedReads.allSatisfy { (i: WithValue<OperationID>) -> Expr<Bool> in
-                let read: Expr<ReadOperation> = state.operationQueues[i.proc][i.idx].assuming(ReadOperation.self)
-                let fromInitial: Expr<Bool> = read.source == Origin.second(initialWrite)
-                let matchesInitial: Expr<Bool> = requestAt[i].val == initialValue
-                let matchesWriter: Expr<Bool> = operationIDs.contains { (w: WithValue<OperationID>) -> Expr<Bool> in
-                    let writer: Expr<OperationID> = read.source.assuming(OperationID.self)
-                    let sameProcess: Expr<Bool> = w.proc == writer.proc
-                    let sameIndex: Expr<Bool> = w.idx == writer.idx
-                    let isWrite: Expr<Bool> = requestAt[w].op == "Wr"
-                    let sameAddress: Expr<Bool> = requestAt[w].adr == requestAt[i].adr
-                    let sameValue: Expr<Bool> = requestAt[w].val == requestAt[i].val
-                    return sameProcess && sameIndex && isWrite && sameAddress && sameValue
-                }
-                return If(fromInitial, then: matchesInitial, else: matchesWriter)
-            }
-            Invariant("DataInvariant") {
-                domainsMatch && registersMatch && edgesArePairs && requestsMatch && readsMatch
-            }
-            Constraint(processes.allSatisfy { p in state.operationQueues[p].count <= maxQueueLength })
-            // Index -1 identifies a register obligation. MCNat starts at zero.
-            let slots = processes.flatMapping { p in registers.mapping { r in ResponseSubject.expression(proc: p, reg: r, idx: -1) } }
-            let subjects = slots.union(processes.flatMapping { p in
-                IntRange(0, through: maxQueueLength).mapping { i in ResponseSubject.expression(proc: p, reg: p, idx: i) }
+    private static func registerValues(_ addresses: Set<Atom>, values: Set<Atom>, operations: Set<String>) -> Set<RegisterValue> {
+        Set(addresses.flatMap { address in
+            Set(values.flatMap { value in
+                operations.map { operation in RegisterValue(adr: address, val: value, op: operation) }
             })
-            let completedIDs = operationIDs.filter { i in registerAt[i] == Atom.done }
-            Temporal("AlwaysResponds", forEach: subjects) { s in
-                .conditional(s.idx == -1,
-                    then: .leadsTo(state.registerFile[s.proc][s.reg].op != "Free", state.registerFile[s.proc][s.reg].op == "Free"),
-                    else: .leadsTo(operationIDs.contains(OperationID.expression(proc: s.proc, idx: s.idx)),
-                        completedIDs.contains(OperationID.expression(proc: s.proc, idx: s.idx))))
+        })
+    }
+
+    var requests: Set<RegisterValue> { Self.registerValues(addresses, values: values, operations: Set(["Rd", "Wr"])) }
+    var registerValues: Set<RegisterValue> { Self.registerValues(addresses, values: values, operations: Set(["Free", "Rd", "Wr"])) }
+
+    // Operation IDs retain the one-based indices used by the upstream specification.
+    var operationIDs: Set<OperationID> {
+        Set(processes.flatMap { process in
+            (0..<operationQueues[process]!.count).map { offset in OperationID(proc: process, idx: offset + 1) }
+        })
+    }
+
+    var requestAt: [OperationID: RegisterValue] {
+        Dictionary(uniqueKeysWithValues: operationIDs.map { id in
+            (id, Self.request(of: operationQueues[id.proc]![id.idx - 1]))
+        })
+    }
+
+    var registerAt: [OperationID: Atom] {
+        Dictionary(uniqueKeysWithValues: operationIDs.map { id in
+            (id, Self.register(of: operationQueues[id.proc]![id.idx - 1]))
+        })
+    }
+
+    private static func request(of entry: QueueEntry) -> RegisterValue {
+        entry.secondValue != nil ? entry.secondValue!.req : entry.firstValue!.req
+    }
+
+    private static func register(of entry: QueueEntry) -> Atom {
+        entry.secondValue != nil ? entry.secondValue!.reg : entry.firstValue!.reg
+    }
+
+    var initialValue: Atom { values.first { _ in true }! }
+    var completedReads: Set<OperationID> {
+        operationIDs.filter { id in operationQueues[id.proc]![id.idx - 1].secondValue != nil }
+    }
+
+    private mutating func selectOrderExtension() {
+        let ids = operationIDs
+        let edges = Set(ids.flatMap { first in ids.map { second in [first, second] } })
+        let total = oneOf(Set.all(subsetsOf: edges))
+        require(ids.allSatisfy { id in !total.contains([id, id]) })
+        require(ids.allSatisfy { first in ids.allSatisfy { second in
+            first == second || total.contains([first, second]) || total.contains([second, first])
+        } })
+        require(ids.allSatisfy { first in ids.allSatisfy { second in ids.allSatisfy { third in
+            !total.contains([first, second]) || !total.contains([second, third]) || total.contains([first, third])
+        } } })
+        require(ids.allSatisfy { first in ids.allSatisfy { second in
+            first.proc != second.proc || first.idx >= second.idx || total.contains([first, second])
+        } })
+        require(completedReads.allSatisfy { read in
+            !ids.contains { write in
+                let source = operationQueues[read.proc]![read.idx - 1].secondValue!.source
+                let isInitial = source == Origin.second(initialWrite)
+                let afterSource = isInitial || ids.contains { origin in
+                    origin == source.firstValue! && total.contains([origin, write])
+                }
+                return requestAt[write]!.op == "Wr" && requestAt[write]!.adr == requestAt[read]!.adr
+                    && total.contains([write, read]) && afterSource
             }
+        })
+        require(operationOrder.isSubset(of: total))
+        let candidate = oneOf(Set.all(subsetsOf: total))
+        require(operationOrder.isSubset(of: candidate))
+        operationOrder = candidate
+    }
+
+    @Action("IssueRequest")
+    mutating func issueRequest(@In(\Self.processes) proc: Atom, @In(\Self.requests) req: RegisterValue, @In(\Self.registers) reg: Atom) {
+        require(registerFile[proc]![reg]!.op == "Free")
+        registerFile[proc]![reg] = req
+        operationQueues[proc]!.append(QueueEntry.first(Operation(req: req, reg: reg)))
+        selectOrderExtension()
+    }
+
+    @Action("RespondToWr")
+    mutating func completeWrite(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) {
+        let current = registerFile[proc]![reg]!
+        require(current.op == "Wr")
+        let offset = Set(0..<operationQueues[proc]!.count).first { offset in
+            registerAt[OperationID(proc: proc, idx: offset + 1)]! == reg
+        }!
+        let id = OperationID(proc: proc, idx: offset + 1)
+        let done = QueueEntry.first(Operation(req: requestAt[id]!, reg: Atom.done))
+        registerFile[proc]![reg] = RegisterValue(adr: current.adr, val: current.val, op: "Free")
+        operationQueues[proc]![offset] = done
+        selectOrderExtension()
+    }
+
+    @Action("RespondToRd")
+    mutating func completeRead(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) {
+        let req = registerFile[proc]![reg]!
+        require(req.op == "Rd")
+        let offset = Set(0..<operationQueues[proc]!.count).first { offset in
+            registerAt[OperationID(proc: proc, idx: offset + 1)]! == reg
+        }!
+        let writes = operationIDs.filter { write in requestAt[write]!.op == "Wr" && requestAt[write]!.adr == req.adr }
+        let sources = Set(writes.map { write in Origin.first(write) }).union(Set([Origin.second(initialWrite)]))
+        let source = oneOf(sources)
+        let value = source == Origin.second(initialWrite) ? initialValue : requestAt[writes.first { write in
+            write == source.firstValue!
+        }!]!.val
+        let reply = RegisterValue(adr: req.adr, val: value, op: "Rd")
+        let done = QueueEntry.second(ReadOperation(req: reply, reg: Atom.done, source: source))
+        registerFile[proc]![reg] = RegisterValue(adr: req.adr, val: value, op: "Free")
+        operationQueues[proc]![offset] = done
+        selectOrderExtension()
+    }
+
+    @Action("Internal", fairness: .weak)
+    mutating func extendOperationOrder() { selectOrderExtension() }
+
+    @Fairness func responseProgress(@In(\Self.processes) proc: Atom) -> FairnessRule<Action> {
+        .weak(anyOf: [.completeRead(proc: proc), .completeWrite(proc: proc)])
+    }
+
+    @Invariant("DataInvariant") var dataInvariant: Bool {
+        let domainsMatch = Set(registerFile.keys) == processes && Set(operationQueues.keys) == processes
+        let registersMatch = processes.allSatisfy { process in
+            let keysMatch = Set(registerFile[process]!.keys) == registers
+            let valuesMatch = registers.allSatisfy { register in
+                let current = registerFile[process]![register]!
+                let activeCount = operationIDs.filter { id in id.proc == process && registerAt[id]! == register }.count
+                return registerValues.contains(current) && activeCount == (current.op == "Free" ? 0 : 1)
+            }
+            return keysMatch && valuesMatch
         }
+        let edgesArePairs = operationOrder.allSatisfy { edge in
+            edge.count == 2 && operationIDs.contains(edge[0]) && operationIDs.contains(edge[1])
+        }
+        let requestsMatch = operationIDs.allSatisfy { id in
+            let request = requestAt[id]!
+            let register = registerAt[id]!
+            let validRequest = addresses.contains(request.adr) && values.contains(request.val) && Set(["Rd", "Wr"]).contains(request.op)
+            let isCompletedRead = completedReads.contains(id)
+            return validRequest && (register == Atom.done
+                ? (isCompletedRead ? request.op == "Rd" : request.op == "Wr")
+                : registers.contains(register) && !isCompletedRead && registerFile[id.proc]![register]! == request)
+        }
+        let readsMatch = completedReads.allSatisfy { id in
+            let read = operationQueues[id.proc]![id.idx - 1].secondValue!
+            let matchesInitial = requestAt[id]!.val == initialValue
+            let matchesWriter = operationIDs.contains { writer in
+                let request = requestAt[writer]!
+                return writer == read.source.firstValue! && request.op == "Wr"
+                    && request.adr == requestAt[id]!.adr && request.val == requestAt[id]!.val
+            }
+            return read.source == Origin.second(initialWrite) ? matchesInitial : matchesWriter
+        }
+        return domainsMatch && registersMatch && edgesArePairs && requestsMatch && readsMatch
+    }
+
+    @Constraint var boundedQueues: Bool { processes.allSatisfy { process in operationQueues[process]!.count <= maxQueueLength } }
+
+    // Index -1 identifies a register obligation. MCNat starts at zero.
+    var subjects: Set<ResponseSubject> {
+        Set(processes.flatMap { process in registers.map { register in ResponseSubject(proc: process, reg: register, idx: -1) } })
+            .union(Set(processes.flatMap { process in
+                (0...maxQueueLength).map { index in ResponseSubject(proc: process, reg: process, idx: index) }
+            }))
+    }
+
+    var completedIDs: Set<OperationID> { operationIDs.filter { id in registerAt[id]! == Atom.done } }
+
+    @Temporal("AlwaysResponds") func alwaysResponds(@In(\Self.subjects) subject: ResponseSubject) -> TemporalProperty {
+        .conditional(subject.idx == -1,
+            then: .leadsTo(registerFile[subject.proc]![subject.reg]!.op != "Free", registerFile[subject.proc]![subject.reg]!.op == "Free"),
+            else: .leadsTo(operationIDs.contains(OperationID(proc: subject.proc, idx: subject.idx)),
+                completedIDs.contains(OperationID(proc: subject.proc, idx: subject.idx))))
     }
 }
 

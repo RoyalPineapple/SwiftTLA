@@ -3,122 +3,150 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum OrderedGraphChecker {
+@TLAModel(named: "TestGraphs")
+package struct OrderedGraphChecker {
     package enum Null: CaseIterable {
         case null
     }
-    package typealias Current = OneOf<Null,Int>
-    package typealias Edge = Pair<Int,Int>
-    package struct Configuration {
-        package let initials: Set<Int>
-        package let violations: Set<Int>
-        @TLADomain(Sequences(of: Subsets(of: Int.all))) package let graph: [Set<Int>]
-        @TLADomain(Subsets(of: Sequences(of: Int.all).assuming(Set<[Int]>.self))) package let witnesses: Set<[Int]>
-        @TLAName("K") package let workers: Int
+
+    package typealias Current = OneOf<Null, Int>
+    package typealias Edge = Pair<Int, Int>
+
+    package let initials: Set<Int>
+    package let violations: Set<Int>
+    @TLADomain(Sequences(of: Subsets(of: Int.all))) package let graph: [Set<Int>]
+    @TLADomain(Subsets(of: Sequences(of: Int.all).assuming(Set<[Int]>.self))) package let witnesses: Set<[Int]>
+    @TLAName("K") package let workers: Int
+
+    package var pc: String = "init"
+    @TLAName("S") package var s: [Int]
+    @TLAName("C") package var c: Set<Int> = []
+    package var state: Current = Current.first(Null.null)
+    package var successors: Set<Int> = []
+    package var i: Int = 1
+    package var counterexample: [Int] = []
+    @TLAName("T") package var tree: [Edge] = []
+    @TLAName("L") package var levels: [Int: Int] = [:]
+
+    init(initials: Set<Int>, violations: Set<Int>, graph: [Set<Int>], witnesses: Set<[Int]>, workers: Int) {
+        self.initials = initials
+        self.violations = violations
+        self.graph = graph
+        self.witnesses = witnesses
+        self.workers = workers
+        s = oneOf(Array.all(of: initials, counts: initials.count...initials.count).filter { permutation in
+            initials.allSatisfy { node in permutation.contains(node) }
+        })
     }
 
-    package struct State {
-        package var pc: String
-        @TLAName("S") package var s: [Int]
-        @TLAName("C") package var c: Set<Int> = Set<Int>()
-        package var state: Current
-        package var successors: Set<Int> = Set<Int>()
-        package var i: Int = 1
-        package var counterexample: [Int]
-        @TLAName("T") package var tree: [Edge]
-        @TLAName("L") package var levels: [Int: Int]
+    @Action("init") mutating func scan() {
+        require(pc == "init")
+        if i <= s.count {
+            let node = s[i - 1]
+            state = Current.second(node)
+            c.insert(node)
+            levels.updateValue(0, forKey: node)
+            i += 1
+            if violations.contains(node) {
+                counterexample = [node]
+                pc = "trc"
+            }
+        } else {
+            pc = "initPost"
+        }
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case scan = "init"
-        case finishScan = "initPost"
-        case dequeue = "scsr"
-        case visit = "each"
-        case trace = "trc"
-        case stop = "Terminating"
+    @Action("initPost") mutating func finishScan() {
+        require(pc == "initPost")
+        assert(c == Set(s))
+        pc = "scsr"
     }
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TestGraphs") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let initials = config.initials
-            let violations = config.violations
-            let graph = config.graph
-            let witnesses = config.witnesses
-            let workers = config.workers
-            let machineState = State.initially(in: scope,
-                pc: .value(Expr<String>("init")),
-                s: .oneOf(Sequences(of:initials,lengths:IntRange(initials.count,through:initials.count)).filter { perm in
-                initials.allSatisfy { node in perm.contains(node) }
-            }),
-                state: .value(Current.first(Null.null.expr)),
-                counterexample: .value([Int]()),
-                tree: .value([Edge]()),
-                levels: .value(Dictionary<Int,Int>()))
 
-            Do(Action.scan,when:machineState.pc == "init") {
-                If(machineState.i <= machineState.s.count) {
-                    Let(machineState.s[machineState.i]) { node in
-                        machineState.state.set(Current.second(node)); machineState.c.insert(node)
-                        machineState.levels.set(Dictionary<Int,Int>.mapping(over:machineState.levels.keys.inserting(node)) { k in If(k == node,then:0,else:machineState.levels[k]) })
-                        machineState.i += 1
-                        If(violations.contains(node)) { machineState.counterexample.set([Int]().appending(node)); machineState.pc.set("trc") }
-                    }
-                } else: { machineState.pc.set("initPost") }
-            }
-            Do(Action.finishScan,when:machineState.pc == "initPost") {
-                Assert(machineState.c == IntRange(1,through:machineState.s.count).mapping { j in machineState.s[j] })
-                machineState.pc.set("scsr")
-            }
-            Do(Action.dequeue,when:machineState.pc == "scsr") {
-                If(machineState.s.isEmpty) { Assert(machineState.s.isEmpty); machineState.pc.set("Done") } else: {
-                    With(IntRange(1,through:If(workers <= machineState.s.count,then:workers,else:machineState.s.count))) { index in
-                        Let(machineState.s[index]) { node in
-                            machineState.state.set(Current.second(node)); machineState.s.set(machineState.s.removing(at:index))
-                            machineState.successors.set(graph[node].removing(node).subtracting(machineState.c))
-                            If(graph[node].removing(node).isEmpty) { machineState.counterexample.set([Int]().appending(node)); machineState.pc.set("trc") }
-                            else: { machineState.pc.set("each") }
-                        }
-                    }
-                }
-            }
-            Do(Action.visit,when:machineState.pc == "each") {
-                If(machineState.successors.isEmpty) { machineState.pc.set("scsr") } else: {
-                    With(machineState.successors) { node in
-                        let parent = machineState.state.assuming(Int.self)
-                        machineState.successors.remove(node); machineState.c.insert(node); machineState.s.append(node)
-                        machineState.tree.append(Pair<Int,Int>.literal(parent,node))
-                        machineState.levels.set(Dictionary<Int,Int>.mapping(over:machineState.levels.keys.inserting(node)) { k in If(k == node,then:machineState.levels[parent]+1,else:machineState.levels[k]) })
-                        If(violations.contains(node)) { machineState.counterexample.set([Int]().appending(parent).appending(node)); machineState.pc.set("trc") }
-                    }
-                }
-            }
-            Do(Action.trace,when:machineState.pc == "trc") {
-                If(initials.contains(machineState.counterexample.head())) { Assert(!machineState.counterexample.isEmpty); machineState.pc.set("Done") }
-                else: {
-                    let incoming = machineState.tree.filter { edge in edge.second() == machineState.counterexample.head() }
-                    machineState.counterexample.set(machineState.counterexample.prepending(incoming.head().first()))
-                }
-            }
-            Do(Action.stop,when:machineState.pc == "Done") { Skip() }
-            WeakFairnessNext()
-            Eventually("Termination",machineState.pc == "Done")
-            Temporal("Live", .conditional(!violations.isEmpty,then:.eventuallyAlways(witnesses.contains(machineState.counterexample)
-                && (workers != 1 || witnesses.allSatisfy { path in machineState.counterexample.count <= path.count })),else:.always(true)))
-            let abstract = Instance(of:AbstractGraphChecker.Machine.self) {
-                Bind(\.initials,to:initials); Bind(\.violations,to:violations); Bind(\.graph,to:graph)
-            }
-            let frontier = IntRange(1,through:machineState.s.count).mapping { j in machineState.s[j] }
-            let pendingLevel = If(machineState.pc == "init" || machineState.pc == "initPost" || (machineState.pc == "scsr" && machineState.successors.isEmpty && machineState.c == frontier),
-                then:0,else:machineState.levels[machineState.state.assuming(Int.self)]+1)
-            let pending = machineState.successors.mapping { n in Triple<Int,Int,Int>.literal(pendingLevel,n,machineState.state.assuming(Int.self)) }
-            let predecessors = IntRange(1,through:machineState.tree.count).mapping { j in machineState.tree[j] }
-                .union(machineState.successors.mapping { n in Pair<Int,Int>.literal(machineState.state.assuming(Int.self),n) })
-            Refinement("Refinement", instance:abstract) {
-                Map(\.s,projecting:frontier); Map(\.c,from:machineState.c); Map(\.successors,projecting:pending)
-                Map(\.done,projecting:!machineState.counterexample.isEmpty); Map(\.tree,projecting:predecessors)
-                Map(\.counterexample,from:machineState.counterexample); Map(\.levels,from:machineState.levels)
+    @Action("scsr") mutating func dequeue() {
+        require(pc == "scsr")
+        if s.isEmpty {
+            assert(s.isEmpty)
+            pc = "Done"
+        } else {
+            let limit = workers <= s.count ? workers : s.count
+            let position = oneOf(1...limit)
+            let index = position - 1
+            let node = s[index]
+            let neighbors = graph[node - 1].subtracting(Set([node]))
+            state = Current.second(node)
+            s.remove(at: index)
+            successors = neighbors.subtracting(c)
+            if neighbors.isEmpty {
+                counterexample = [node]
+                pc = "trc"
+            } else {
+                pc = "each"
             }
         }
+    }
+
+    @Action("each") mutating func visit() {
+        require(pc == "each")
+        if successors.isEmpty {
+            pc = "scsr"
+        } else {
+            let node = oneOf(successors)
+            let parent = state.secondValue!
+            successors.remove(node)
+            c.insert(node)
+            s.append(node)
+            tree.append(Pair(first: parent, second: node))
+            levels.updateValue(levels[parent]! + 1, forKey: node)
+            if violations.contains(node) {
+                counterexample = [parent, node]
+                pc = "trc"
+            }
+        }
+    }
+
+    @Action("trc") mutating func trace() {
+        require(pc == "trc")
+        if initials.contains(counterexample[0]) {
+            assert(!counterexample.isEmpty)
+            pc = "Done"
+        } else {
+            let incoming = tree.filter { edge in edge.second == counterexample[0] }
+            counterexample = [incoming[0].first] + counterexample
+        }
+    }
+
+    @Action("Terminating") mutating func stop() { require(pc == "Done") }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Temporal("Termination") var termination: TemporalProperty { .eventually(pc == "Done") }
+
+    @Temporal("Live") var live: TemporalProperty {
+        .conditional(!violations.isEmpty, then: .eventuallyAlways(witnesses.contains(counterexample)
+            && (workers != 1 || witnesses.allSatisfy { path in counterexample.count <= path.count })), else: .always(true))
+    }
+
+    var frontier: Set<Int> { Set(s) }
+
+    var pendingLevel: Int {
+        pc == "init" || pc == "initPost" || (pc == "scsr" && successors.isEmpty && c == frontier)
+            ? 0 : levels[state.secondValue!]! + 1
+    }
+
+    var pending: Set<AbstractGraphChecker.Pending> {
+        Set(successors.map { node in Triple(first: pendingLevel, second: node, third: state.secondValue!) })
+    }
+
+    var predecessors: Set<Edge> {
+        Set(tree).union(Set(successors.map { node in Pair(first: state.secondValue!, second: node) }))
+    }
+
+    @Refinement("Refinement")
+    var abstract: (configuration: AbstractGraphChecker.Configuration, state: AbstractGraphChecker.State) {
+        (configuration: .init(initials: initials, violations: violations, graph: graph),
+         state: .init(s: SwiftTLA.formalProjection(frontier), c: c, successors: SwiftTLA.formalProjection(pending),
+                      done: SwiftTLA.formalProjection(!counterexample.isEmpty), tree: SwiftTLA.formalProjection(predecessors),
+                      counterexample: counterexample, levels: levels))
     }
 }
 

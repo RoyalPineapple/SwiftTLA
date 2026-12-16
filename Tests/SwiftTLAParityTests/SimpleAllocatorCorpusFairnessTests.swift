@@ -4,6 +4,46 @@ import Testing
 import UpstreamParity
 
 struct SimpleAllocatorCorpusFairnessTests {
+    @Test("An allocation obligation covers every possible grant to its client, and no other client")
+    func allocationPerClient() throws {
+        let simple = try #require(try SimpleAllocatorChecks.published.initialMachines().first)
+        let strong = try simple.fairnessConditions().filter { $0.isStrong }
+        #expect(strong.count == 3)
+        let first = try #require(strong.first { $0.matches(.allocate(client: .c1, granted: [.r1])) })
+        #expect(first.matches(.allocate(client: .c1, granted: [.r2])))
+        #expect(!first.matches(.allocate(client: .c2, granted: [.r1])))
+
+        let scheduled = try #require(try SchedulingAllocatorChecks.published.initialMachines().first)
+        let obligations = try scheduled.fairnessConditions()
+        #expect(obligations.count == 7)
+        #expect(!obligations.contains { $0.isStrong })
+        let grants = obligations.filter { $0.matches(.allocate(client: .c2, granted: [.r2])) }
+        #expect(grants.count == 1)
+        let second = try #require(grants.first)
+        #expect(second.matches(.allocate(client: .c2, granted: [.r1, .r2])))
+        #expect(!second.matches(.allocate(client: .c1, granted: [.r2])))
+        #expect(obligations.filter { $0.matches(.schedule) }.count == 1)
+    }
+
+    @Test("A partial grant keeps the earlier client scheduled until the outstanding request is filled")
+    func scheduledGrants() throws {
+        var machine = try #require(try SchedulingAllocatorChecks.published.initialMachines().first)
+        try machine.send(.request(client: .c1, requested: [.r1, .r2]))
+        try machine.send(.schedule)
+        try machine.send(.request(client: .c2, requested: [.r2]))
+        try machine.send(.schedule)
+        try machine.send(.allocate(client: .c1, granted: [.r1]))
+        #expect(machine.state.sched == [.c1, .c2])
+        let waiting = machine.snapshot
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.allocate(client: .c2, granted: [.r2])) }
+        #expect(machine.snapshot == waiting)
+        try machine.send(.allocate(client: .c1, granted: [.r2]))
+        #expect(machine.state.sched == [.c2])
+        try machine.send(.giveBack(client: .c1, returned: [.r2]))
+        try machine.send(.allocate(client: .c2, granted: [.r2]))
+        #expect(machine.state.sched.isEmpty)
+    }
+
     @Test("returning one of two held resources leaves the client's fair return outstanding")
     func returnAllHeldResources() throws {
         let scenario = try SimpleAllocatorChecks.published

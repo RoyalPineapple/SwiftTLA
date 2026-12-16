@@ -20,6 +20,7 @@ struct LeastCircularSubstringCorpusModuleContractTests {
     #expect(Set(bundle.imports.map(\.name)) == ["ZSequences", "ZeroBasedSequenceOperators"])
     #expect(bundle.root.tla.contains("EXTENDS Integers, FiniteSets, Sequences, ZSequences"))
     #expect(bundle.root.tla.contains("ZSequencesNat == 0..MaxStringLength"))
+    #expect(bundle.root.tla.contains("ZSeq("))
     #expect(config.contains("CONSTANT Nat <- [ZSequences]ZSequencesNat"))
     #expect(config.contains("INVARIANT TypeInvariant"))
     #expect(config.contains("INVARIANT Correctness"))
@@ -37,8 +38,10 @@ struct LeastCircularSubstringCorpusModuleContractTests {
     for (scenario, expected) in zip(scenarios, [(2, 6, 127), (3, 8, 9_841)]) {
       let machines = try scenario.initialMachines()
       #expect(machines.count == expected.2)
+      #expect(Set(machines.map { $0.state.input }).count == expected.2)
       for machine in machines {
         #expect(machine.state.length == machine.state.input.count)
+        #expect(Set(machine.state.input.keys) == Set(0..<machine.state.length))
         #expect(machine.state.input.values.allSatisfy { $0 >= 0 && $0 < expected.0 })
         #expect(machine.state.input.count <= expected.1)
         #expect(machine.state.failureLinks == Dictionary(uniqueKeysWithValues: (0...machine.state.length * 2).map { ($0, -1) }))
@@ -48,5 +51,39 @@ struct LeastCircularSubstringCorpusModuleContractTests {
     #expect(try syntaxSpecification(LeastCircularSubstringModel.self, in: "../../Ports/Sources/UpstreamPorts/LeastCircularSubstring/LeastCircularSubstring.swift").description.actions.map(\.name) == [
       "L3", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L12", "L13", "L14", "LVR", "Terminating"
     ])
+  }
+
+  @Test("replays the published control route for an empty word and for 10")
+  func replaysActionLabels() throws {
+    let machines = try LeastCircularSubstringChecks.small.initialMachines()
+    var empty = try #require(machines.first { $0.state.input.isEmpty })
+    let emptyState = empty.state
+    #expect(try empty.enabledActions() == [.checkCursor])
+    try empty.send(.checkCursor)
+    #expect(empty.state == emptyState)
+    let emptyActions = try empty.enabledActions()
+    let emptyTerminal = try #require(emptyActions.first)
+    #expect(emptyActions.count == 1)
+    #expect(try empty.formalCall(for: emptyTerminal).name == "Terminating")
+
+    var pair = try #require(machines.first { $0.state.input == [0: 1, 1: 0] })
+    let steps: [LeastCircularSubstringModel.Action] = [
+      .checkCursor, .readFailureLink, .compareAfterMatch, .compareFirstCharacter, .compareStarts,
+      .replaceCandidate, .clearFailureLink, .advanceCursor,
+      .checkCursor, .readFailureLink, .compareAfterMatch, .compareFirstCharacter, .compareStarts,
+      .clearFailureLink, .advanceCursor,
+      .checkCursor, .readFailureLink, .compareAfterMatch, .compareFirstCharacter,
+      .extendMatch, .advanceCursor, .checkCursor
+    ]
+    for step in steps {
+      #expect(try pair.enabledActions() == [step])
+      try pair.send(step)
+    }
+    #expect(pair.state.bestStart == 1)
+    #expect(pair.state.failureLinks == [0: -1, 1: -1, 2: 0, 3: -1, 4: -1])
+    let pairActions = try pair.enabledActions()
+    let pairTerminal = try #require(pairActions.first)
+    #expect(pairActions.count == 1)
+    #expect(try pair.formalCall(for: pairTerminal).name == "Terminating")
   }
 }

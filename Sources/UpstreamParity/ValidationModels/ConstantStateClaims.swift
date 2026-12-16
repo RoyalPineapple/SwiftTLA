@@ -2,40 +2,29 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum ConstantStateClaims {
-    package struct Configuration {
-        package let enabled: Bool
+package struct ConstantStateClaims {
+    package let enabled: Bool
+    package var value = 0
+
+    @Process("Loop") mutating func loop() async {
+        while true { await stay() }
     }
 
-    package struct State {
-        package var value: Int = 0
-    }
+    @TLAName("stay") func stay() {}
 
-    package enum Action: String, CaseIterable, Sendable {
-        case stay
-        case Terminating
-    }
+    @Invariant("trueInvariant") var trueInvariant: Bool { true }
+    @Invariant("falseInvariant") var falseInvariant: Bool { false }
+    @Reachable("initialWitness") var initialWitness: Bool { true }
+    @Reachable("absentWitness") var absentWitness: Bool { false }
+    @Reachable("configuredWitness") var configuredWitness: Bool { enabled }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Algorithm("Loop") {
-                Do(Action.stay) {
-                    Assign(state.value, to: state.value)
-                    Goto(Action.stay)
-                }
-            }
-            Invariant("trueInvariant") { true }
-            let falseInvariant = Invariant { false }
-            Reachable("initialWitness") { true }
-            let absentWitness = Reachable { false }
-            let configuredWitness = Reachable { config.enabled }
-            SwiftTLA.Validation("Enabled") { Bind(config.enabled, to: true) }
-                .expect(falseInvariant, .violated)
-                .expect(absentWitness, .violated)
-            SwiftTLA.Validation("Disabled") { Bind(config.enabled, to: false) }
-                .expect(falseInvariant, .violated)
-                .expect(absentWitness, .violated)
-                .expect(configuredWitness, .violated)
-        }
+    package static func scenarios() -> [Machine.ValidationScenario] {
+        let properties = Set(Machine.Property.allCases)
+        return [
+            .run("Enabled", configuration: .init(enabled: true), checking: properties,
+                expectingViolations: [.falseInvariant, .absentWitness]),
+            .run("Disabled", configuration: .init(enabled: false), checking: properties,
+                expectingViolations: [.falseInvariant, .absentWitness, .configuredWitness])
+        ]
     }
 }

@@ -221,8 +221,7 @@ struct CheckReportTests {
 
     @Test("Temporal findings are compared with the selected expectation")
     func temporalExpectation() throws {
-        typealias Machine = ConditionalTemporalClaims.Machine
-        let scenario = try #require(try Machine.validationScenarios().first)
+        let scenario = try #require(ConditionalTemporalClaims.scenarios().first)
         let expectedViolation = try scenario.checkReport(maximumStates: 20)
         let initial = try #require(try scenario.initialMachines().first { $0.state.value == 0 })
         let unexpectedViolation = try initial.checkReport(properties: [.missesOtherInitial], checkDeadlock: false, maximumStates: 20)

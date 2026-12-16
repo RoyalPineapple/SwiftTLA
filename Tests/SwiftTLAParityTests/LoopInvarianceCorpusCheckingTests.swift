@@ -52,12 +52,41 @@ struct LoopInvarianceCorpusCheckingTests {
         try run.validateExpectations()
         let graph = try #require(run.native.graph)
         #expect(graph.isComparable)
+        #expect(graph.graph.initialStateKeys.count == 120)
         #expect(graph.graph.states.count == 4_548)
+        #expect(graph.graph.edgeCount == 11_103)
         #expect(run.coverage.omittedProperties.isEmpty)
         #expect(run.native.checks.properties == [
             "PCorrect": .satisfied, "TypeOK": .satisfied, "Inv": .satisfied, "Termination": .satisfied
         ])
         #expect(run.native.checks.deadlock == .satisfied)
+    }
+
+    @Test("Quicksort removes a singleton before the process completes")
+    func singletonQuicksortCompletes() throws {
+        var machine = try #require(try QuicksortChecks.mcQuicksort.initialMachines().first { $0.state.sequence == [2] })
+        let partition = QuicksortModel.Action.partitionOrRemoveSingleton
+        #expect(try machine.formalCall(for: partition).name == "a")
+        #expect(try machine.enabledActions() == [partition])
+        #expect(machine.state.pendingRanges == [[1]])
+
+        try machine.send(partition)
+        #expect(machine.state.pendingRanges.isEmpty)
+        #expect(machine.state.sequence == [2])
+        #expect(try machine.enabledActions() == [partition])
+
+        let beforeCompletion = machine.snapshot
+        try machine.send(partition)
+        #expect(machine.state == beforeCompletion.state)
+        #expect(machine.snapshot != beforeCompletion)
+        let enabled = try machine.enabledActions()
+        #expect(enabled.count == 1)
+        let terminal = try #require(enabled.first)
+        #expect(try machine.formalCall(for: terminal).name == "Terminating")
+
+        let completed = machine.snapshot
+        try machine.send(terminal)
+        #expect(machine.snapshot == completed)
     }
 
     @Test("MCBinarySearch exhausts its native graph with every upstream property satisfied")

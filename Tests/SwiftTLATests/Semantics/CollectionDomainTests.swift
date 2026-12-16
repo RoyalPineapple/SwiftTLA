@@ -1,0 +1,107 @@
+import Testing
+@testable import SwiftTLA
+@testable import SwiftTLACompiler
+
+@Suite("Array and set domains preserve choice and membership in struct models")
+struct CollectionDomainTests {
+    private typealias Model = CollectionDomainModel
+
+    @Test("The Swift values include the empty collection, deduplicate members and preserve order within arrays")
+    func swiftValues() {
+        let sets: Set<Set<Int>> = [[], [1], [2], [1, 2]]
+        let rows: Set<[Int]> = [[], [1, 1], [1, 2], [2, 1], [2, 2]]
+        #expect(Set.all(subsetsOf: [1, 2, 1]) == sets)
+        #expect(Array.all(of: [1, 2, 1], counts: [0, 2, 2]) == rows)
+        #expect(Array.all(of: Set<Int>(), counts: 0...2) == [[]])
+        let domain = Array.all(of: [1, 2])
+        #expect(domain.contains(Array(repeating: 2, count: 10_000)))
+        #expect(!domain.contains([2, 9]))
+    }
+
+    @Test("The generated action chooses once per distinct subset, even for an array with repeated elements")
+    func choices() throws {
+        let configuration = Model.Configuration(alphabet: [1, 2], lengths: [0, 2])
+        let machines = try Model.Machine.initialMachines(configuration: configuration)
+        let rows: Set<[Int]> = [[], [1, 1], [1, 2], [2, 1], [2, 2]]
+        #expect(machines.count == rows.count)
+        #expect(Set(machines.map { $0.state.row }) == rows)
+        for machine in machines {
+            let expected: Set<Set<Int>> = switch machine.state.row {
+            case []: [[]]
+            case [1, 1]: [[], [1]]
+            case [2, 2]: [[], [2]]
+            default: [[], [1], [2], [1, 2]]
+            }
+            let choices = try machine.successors().filter { $0.action == .choose }.map { $0.machine.state.chosen }
+            #expect(choices.count == expected.count)
+            #expect(Set(choices) == expected)
+        }
+    }
+
+    @Test("A filtered powerset retains its nominal keys when assigned to a process slot", arguments: [false, true])
+    func nominalPowersetChoice(filtered: Bool) throws {
+        let filter = filtered ? ".filter { !$0.isEmpty }" : ""
+        let source = #"""
+        @TLAModel
+        struct SlotTest {
+            enum Key: CaseIterable, Sendable { case k1, k2 }
+            enum Transaction: CaseIterable, Sendable { case t1, t2 }
+            private static let keys = Set<Key>([.k1, .k2])
+            private static let transactionIDs = Set<Transaction>([.t1, .t2])
+            @Control var readKeys: [Transaction: Set<Key>]
+            var tx: Set<Transaction> = []
+            init() {
+                readKeys = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Set<Key>()) })
+            }
+            private var transactions: Set<Transaction> { Self.transactionIDs }
+            @Process("SlotTest")
+            mutating func transaction(@In(\Self.transactions) id: Transaction) async {
+                await start(id)
+            }
+            mutating func start(_ id: Transaction) {
+                tx.insert(id)
+                let reads = oneOf(Set.all(subsetsOf: Self.keys)\#(filter))
+                readKeys[id] = reads
+            }
+        }
+        """#
+        let model = try CompiledModel(source: source, declarationNamed: "SlotTest")
+        let start = try #require(model.program.layout.actions.first { $0.declaration.name == "start" })
+        var domainTypes: [CompiledValueType] = []
+        _ = model.program[start.id].body.map { expression in
+            switch expression.operation {
+            case .setFilter where filtered, .powerSet where !filtered:
+                domainTypes.append(expression.resultType)
+            default: break
+            }
+            return expression
+        }
+        #expect(domainTypes == [.set(.set(.named("Key")))])
+        #expect(try !model.nativeMembers().isEmpty)
+    }
+
+    @Test("Empty and invalid length domains retain their distinct meanings")
+    func lengthDomains() throws {
+        let empty = try Model.Machine.initialMachines(configuration: .init(alphabet: [], lengths: [0, 1]))
+        #expect(empty.map { $0.state.row } == [[]])
+        #expect(try Model.Machine.initialMachines(configuration: .init(alphabet: [1], lengths: [])).isEmpty)
+        #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
+            try Model.Machine.initialMachines(configuration: .init(alphabet: [1], lengths: [-1, 0]))
+        }
+    }
+
+    @Test("Unbounded sequence membership checks each reached row without trying to enumerate Seq")
+    func membership() throws {
+        let scenario = Model.Machine.ValidationScenario.run("membership",
+            configuration: .init(alphabet: [1, 2], lengths: [0, 2]), checking: [.Members])
+        let graph = try scenario.explore(maximumStates: 100)
+        #expect(graph.safetyViolations.count == 5)
+        for (snapshot, failures) in graph.safetyViolations {
+            #expect(snapshot.state.row == [9])
+            #expect(failures == [.invariant(.Members)])
+        }
+        let tla = try compiledFixture(Model.self, in: "CollectionDomainFixtures.swift").render(validation: scenario).tlaBundle.tla
+        #expect(tla.contains("Seq(alphabet)"))
+        #expect(tla.contains("SUBSET"))
+    }
+}

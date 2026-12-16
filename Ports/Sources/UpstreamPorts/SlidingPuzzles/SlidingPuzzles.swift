@@ -4,68 +4,68 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum SlidingPuzzlesModel {
+@TLAModel(named: "SlidingPuzzles")
+package struct SlidingPuzzlesModel {
     package typealias Position = Pair<Int, Int>
     package typealias Piece = Set<Position>
-    package struct State {
-        package var board: Set<Set<Pair<Int, Int>>>
+
+    // Starting board, top row first. Each letter is one piece. Dots are empty.
+    // A B B C
+    // A B B C
+    // D E E F
+    // D G H F
+    // I . . J
+    package var board: Set<Piece> = Set<Piece>([
+        [Pair(first: 0, second: 0), Pair(first: 0, second: 1)],
+        [Pair(first: 1, second: 0), Pair(first: 2, second: 0), Pair(first: 1, second: 1), Pair(first: 2, second: 1)],
+        [Pair(first: 3, second: 0), Pair(first: 3, second: 1)],
+        [Pair(first: 0, second: 2), Pair(first: 0, second: 3)],
+        [Pair(first: 1, second: 2), Pair(first: 2, second: 2)],
+        [Pair(first: 3, second: 2), Pair(first: 3, second: 3)],
+        [Pair(first: 1, second: 3)],
+        [Pair(first: 2, second: 3)],
+        [Pair(first: 0, second: 4)],
+        [Pair(first: 3, second: 4)]
+    ])
+
+    var positions: Set<Position> {
+        Set((0...3).flatMap { x in (0...4).map { y in Pair(first: x, second: y) } })
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case slidePieceOneCell = "Next"
+    static let directions = Set<Position>([
+        Pair(first: 1, second: 0), Pair(first: 0, second: 1),
+        Pair(first: -1, second: 0), Pair(first: 0, second: -1)
+    ])
+
+    @Action("Next") mutating func slidePieceOneCell() {
+        let empty = positions.subtracting(Set(board.flatMap { $0 }))
+        let emptySquare = oneOf(empty)
+        let offsetToPiece = oneOf(Self.directions)
+        let occupiedSquare = Pair(
+            first: emptySquare.first + offsetToPiece.first,
+            second: emptySquare.second + offsetToPiece.second
+        )
+        require(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
+        let piece = board.first { candidate in
+            candidate.contains(occupiedSquare) && board.allSatisfy { other in
+                !other.contains(occupiedSquare) || other == candidate
+            }
+        }!
+        let movedPiece = Set(piece.map { point in
+            Pair(first: point.first - offsetToPiece.first, second: point.second - offsetToPiece.second)
+        })
+        let others = board.subtracting(Set([piece]))
+        require(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
+        board = others.union([movedPiece])
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SlidingPuzzles") { (scope: SpecificationScope) in
-            let positions = IntRange(0, through: 3).flatMapping { x in
-                IntRange(0, through: 4).mapping { y in Pair<Int, Int>.literal(x, y) }
-            }
-            let directions = Set<Position>([Pair(first: 1, second: 0), Pair(first: 0, second: 1),
-                                            Pair(first: -1, second: 0), Pair(first: 0, second: -1)])
-            // Starting board, top row first. Each letter is one piece; dots are empty.
-            // A B B C
-            // A B B C
-            // D E E F
-            // D G H F
-            // I . . J
-            let state = State.initially(in: scope,
-                board: .value(Set<Piece>([
-                [Pair(first: 0, second: 0), Pair(first: 0, second: 1)],
-                [Pair(first: 1, second: 0), Pair(first: 2, second: 0), Pair(first: 1, second: 1), Pair(first: 2, second: 1)],
-                [Pair(first: 3, second: 0), Pair(first: 3, second: 1)],
-                [Pair(first: 0, second: 2), Pair(first: 0, second: 3)],
-                [Pair(first: 1, second: 2), Pair(first: 2, second: 2)],
-                [Pair(first: 3, second: 2), Pair(first: 3, second: 3)],
-                [Pair(first: 1, second: 3)],
-                [Pair(first: 2, second: 3)],
-                [Pair(first: 0, second: 4)],
-                [Pair(first: 3, second: 4)]
-            ])))
-            let empty = positions.subtracting(state.board.flatMapping { piece in piece })
-            Do(Action.slidePieceOneCell) {
-                With(empty, directions) { emptySquare, offsetToPiece in
-                    let occupiedSquare = Pair<Int, Int>.literal(
-                        emptySquare.first() + offsetToPiece.first(), emptySquare.second() + offsetToPiece.second()
-                    )
-                    Guard(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
-                    let piece = Select(from: state.board) { candidate in
-                        candidate.contains(occupiedSquare) && state.board.allSatisfy { other in !other.contains(occupiedSquare) || other == candidate }
-                    }
-                    let movedPiece = piece.mapping { point in
-                        Pair<Int, Int>.literal(point.first() - offsetToPiece.first(), point.second() - offsetToPiece.second())
-                    }
-                    let others = state.board.removing(piece)
-                    Guard(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
-                    state.board.set(others.inserting(movedPiece))
-                }
-            }
-            Invariant("TypeOK") { state.board.allSatisfy { piece in piece.isSubset(of: positions) } }
-            let exit = positions.filter { square in
-                square.first() >= 1 && square.first() <= 2 && square.second() >= 3
-            }
-            Invariant("KlotskiGoal") { !state.board.contains(exit) }
-        }
+    @Invariant("TypeOK") var typeOK: Bool {
+        board.allSatisfy { piece in piece.isSubset(of: positions) }
+    }
+
+    @Invariant("KlotskiGoal") var klotskiGoal: Bool {
+        let exit = positions.filter { square in (1...2).contains(square.first) && square.second >= 3 }
+        return !board.contains(exit)
     }
 }
 

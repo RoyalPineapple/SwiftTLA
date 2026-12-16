@@ -5,8 +5,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum TuringPaxosModel {
+@TLAModel(named: "TuringPaxos")
+package struct TuringPaxosModel {
     package enum Atom: CaseIterable {
         case a1, a2, a3, v1, v2
         @TLAName("None") case none
@@ -37,173 +37,209 @@ package enum TuringPaxosModel {
     package typealias PhaseOne = OneOf<Prepare, Promise>
     package typealias PhaseTwo = OneOf<Propose, Accept>
     package typealias Message = OneOf<PhaseOne, PhaseTwo>
-    package struct Configuration {
-        @TLAName("MaxBallot") @TLADomain(IntRange(1, through: 2)) package let maxBallot: Int
-        @TLADomain(Set<Set<Atom>>([Set<Atom>([.v1, .v2]), Set<Atom>([.v1])])) package let values: Set<Atom>
-        @TLADomain(Set<Set<Atom>>([Set<Atom>([.a1, .a2, .a3]), Set<Atom>([.a1])])) package let acceptors: Set<Atom>
-        @TLADomain(Set<Set<Set<Atom>>>([
-                Set<Set<Atom>>([[Atom.a1, Atom.a2], [Atom.a1, Atom.a3], [Atom.a2, Atom.a3]]), Set<Set<Atom>>([[Atom.a1]])
-            ])) package let quorums: Set<Set<Atom>>
-        @TLAName("None") @TLADomain(Set<Atom>([Atom.none])) package let none: Atom
+    @TLAName("MaxBallot") @TLADomain(IntRange(1, through: 2)) package let maxBallot: Int
+    @TLADomain(Set<Set<Atom>>([Set<Atom>([.v1, .v2]), Set<Atom>([.v1])])) package let values: Set<Atom>
+    @TLADomain(Set<Set<Atom>>([Set<Atom>([.a1, .a2, .a3]), Set<Atom>([.a1])])) package let acceptors: Set<Atom>
+    @TLADomain(Set<Set<Set<Atom>>>([
+            Set<Set<Atom>>([[Atom.a1, Atom.a2], [Atom.a1, Atom.a3], [Atom.a2, Atom.a3]]), Set<Set<Atom>>([[Atom.a1]])
+        ])) package let quorums: Set<Set<Atom>>
+    @TLAName("None") @TLADomain(Set<Atom>([Atom.none])) package let none: Atom
+
+    package var maxBal: [Atom: Int]
+    package var maxVBal: [Atom: Int]
+    package var maxVal: [Atom: Atom]
+    package var msgs: Set<Message> = []
+
+    init(maxBallot: Int, values: Set<Atom>, acceptors: Set<Atom>, quorums: Set<Set<Atom>>, none: Atom) {
+        self.maxBallot = maxBallot
+        self.values = values
+        self.acceptors = acceptors
+        self.quorums = quorums
+        self.none = none
+        maxBal = Dictionary(uniqueKeysWithValues: acceptors.map { a in (a, -1) })
+        maxVBal = Dictionary(uniqueKeysWithValues: acceptors.map { a in (a, -1) })
+        maxVal = Dictionary(uniqueKeysWithValues: acceptors.map { a in (a, none) })
     }
 
-    package struct State {
-        package var maxBal: [Atom: Int]
-        package var maxVBal: [Atom: Int]
-        package var maxVal: [Atom: Atom]
-        package var msgs: Set<Message> = Set<Message>()
+    var ballots: ClosedRange<Int> { 0...maxBallot }
+    var previousBallots: ClosedRange<Int> { -1...maxBallot }
+    var previousValues: Set<Atom> { values.union(Set([none])) }
+
+    var prepares: Set<Prepare> {
+        Set(msgs.filter { m in (m.firstValue != nil) && (m.firstValue!.firstValue != nil) }
+            .map { m in m.firstValue!.firstValue! })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Phase1a") case prepare(b: Int)
-        @TLAName("Phase1b") case promise(a: Atom)
-        @TLAName("Phase2a") case propose(b: Int, v: Atom)
-        @TLAName("Phase2b") case accept(a: Atom)
+    var promises: Set<Promise> {
+        Set(msgs.filter { m in (m.firstValue != nil) && (m.firstValue!.secondValue != nil) }
+            .map { m in m.firstValue!.secondValue! })
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TuringPaxos") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers, .finiteSets)
-            let maxBallot = config.maxBallot
-            let values = config.values
-            let ballots = IntRange(0, through: maxBallot)
-            let acceptors = config.acceptors
-            let quorums = config.quorums
-            let noValue = config.none
-            let state = State.initially(in: scope,
-                maxBal: .value(Dictionary<Atom, Int>.mapping(over: acceptors) { _ in -1 }),
-                maxVBal: .value(Dictionary<Atom, Int>.mapping(over: acceptors) { _ in -1 }),
-                maxVal: .value(Dictionary<Atom, Atom>.mapping(over: acceptors) { _ in noValue }))
+    var proposals: Set<Propose> {
+        Set(msgs.filter { m in (m.secondValue != nil) && (m.secondValue!.firstValue != nil) }
+            .map { m in m.secondValue!.firstValue! })
+    }
 
-            let prepares = state.msgs.filter { m in m.recordFields == Set<String>(["type", "bal"]) }.mapping { m in m.assuming(Prepare.self) }
-            let promises = state.msgs.filter { m in m.recordFields == Set<String>(["type", "acc", "bal", "mbal", "mval"]) }.mapping { m in m.assuming(Promise.self) }
-            let proposals = state.msgs.filter { m in m.recordFields == Set<String>(["type", "bal", "val"]) }.mapping { m in m.assuming(Propose.self) }
-            let accepts = state.msgs.filter { m in m.recordFields == Set<String>(["type", "acc", "bal", "val"]) }.mapping { m in m.assuming(Accept.self) }
+    var accepts: Set<Accept> {
+        Set(msgs.filter { m in (m.secondValue != nil) && (m.secondValue!.secondValue != nil) }
+            .map { m in m.secondValue!.secondValue! })
+    }
 
-            Do(Action.Label.prepare, over: ballots) { b in
-                state.msgs.insert(Message.first(PhaseOne.first(Prepare.expression(type: Expr<String>("1a"), bal: b))))
-            }
-            Do(Action.Label.promise, over: acceptors) { a in
-                With(ballots) { b in
-                    Guard(state.msgs.contains(Message.first(PhaseOne.first(Prepare.expression(type: Expr<String>("1a"), bal: b)))))
-                    Guard(b > state.maxBal[a])
-                    state.msgs.insert(Message.first(PhaseOne.second(Promise.expression(
-                        type: Expr<String>("1b"), acc: a, bal: b, mbal: state.maxVBal[a], mval: state.maxVal[a]))))
-                    state.maxBal[a].set(b)
-                }
-            }
-            Do(Action.Label.propose, over: ballots, values) { b, v in
-                Guard(!proposals.contains { m in m.bal == b })
-                With(quorums) { quorum in
-                    let replies = promises.filter { m in m.bal == b && quorum.contains(m.acc) }
-                    let voted = replies.filter { m in m.mbal >= 0 }
-                    Guard(quorum.allSatisfy { a in replies.contains { m in m.acc == a } })
-                    Guard(voted.isEmpty || voted.contains { m in m.mval == v && voted.allSatisfy { other in m.mbal >= other.mbal } })
-                    state.msgs.insert(Message.second(PhaseTwo.first(Propose.expression(type: Expr<String>("2a"), bal: b, val: v))))
-                }
-            }
-            Do(Action.Label.accept, over: acceptors) { a in
-                With(ballots, values) { b, v in
-                    Guard(state.msgs.contains(Message.second(PhaseTwo.first(Propose.expression(type: Expr<String>("2a"), bal: b, val: v)))))
-                    Guard(b >= state.maxBal[a])
-                    state.maxBal[a].set(b)
-                    state.maxVBal[a].set(b)
-                    state.maxVal[a].set(v)
-                    state.msgs.insert(Message.second(PhaseTwo.second(Accept.expression(type: Expr<String>("2b"), acc: a, bal: b, val: v))))
-                }
-            }
+    @Action("Phase1a") mutating func prepare(@In(\Self.ballots) b: Int) {
+        msgs.insert(Message.first(PhaseOne.first(Prepare(type: "1a", bal: b))))
+    }
 
-            let votes = Dictionary<Atom, Set<Pair<Int, Atom>>>.mapping(over: acceptors) { a in
-                accepts.filter { m in m.acc == a }.mapping { m in Pair<Int, Atom>.literal(m.bal, m.val) }.assuming(Set<Pair<Int, Atom>>.self)
-            }
-            let previousBallots = IntRange(-1, through: maxBallot)
-            let previousValues = values.inserting(noValue)
-            let valueTypes = state.maxBal.keys == acceptors && state.maxVBal.keys == acceptors && state.maxVal.keys == acceptors
-                && acceptors.allSatisfy { a in
-                    previousBallots.contains(state.maxBal[a]) && previousBallots.contains(state.maxVBal[a]) && previousValues.contains(state.maxVal[a])
-                }
-            let prepareTypes = prepares.allSatisfy { m in m.type == "1a" && ballots.contains(m.bal) }
-            let promiseTypes = promises.allSatisfy { m in
-                m.type == "1b" && ballots.contains(m.bal) && acceptors.contains(m.acc)
-                    && previousBallots.contains(m.mbal) && previousValues.contains(m.mval)
-            }
-            let proposalTypes = proposals.allSatisfy { m in m.type == "2a" && ballots.contains(m.bal) && values.contains(m.val) }
-            let acceptTypes = accepts.allSatisfy { m in
-                m.type == "2b" && ballots.contains(m.bal) && acceptors.contains(m.acc) && values.contains(m.val)
-            }
-            let allMessagesTyped = prepares.count + promises.count + proposals.count + accepts.count == state.msgs.count
-            let typeOK = valueTypes && allMessagesTyped && prepareTypes && promiseTypes && proposalTypes && acceptTypes
-            let consistentMax = acceptors.allSatisfy { a in
-                state.maxBal[a] >= state.maxVBal[a] && If(state.maxVBal[a] == -1, then: state.maxVal[a] == noValue,
-                    else: votes[a].contains(Pair<Int, Atom>.literal(state.maxVBal[a], state.maxVal[a])))
-            }
-            let validPromises = promises.allSatisfy { m in
-                state.maxBal[m.acc] >= m.bal && (m.mbal < 0 || votes[m.acc].contains(Pair<Int, Atom>.literal(m.mbal, m.mval)))
-            }
-            let safeProposals = proposals.allSatisfy { (m: WithValue<Propose>) in
-                quorums.contains { (quorum: WithValue<Set<Atom>>) in
-                    quorum.allSatisfy { a in state.maxBal[a] >= m.bal }
-                        && IntRange(-1, through: m.bal - 1).contains { (c: WithValue<Int>) in
-                            (c == -1 || quorum.contains { a in votes[a].contains(Pair<Int, Atom>.literal(c, m.val)) })
-                                && quorum.allSatisfy { a in
-                                    !votes[a].contains { (vote: WithValue<Pair<Int, Atom>>) in
-                                        c < vote.first() && vote.first() < m.bal
-                                    }
-                                }
-                        }
-                }
-            }
-            let consistentProposals = proposals.allSatisfy { m in proposals.allSatisfy { other in other.bal != m.bal || other.val == m.val } }
-            let acceptedProposals = accepts.allSatisfy { m in
-                state.maxVBal[m.acc] >= m.bal && proposals.contains { proposal in proposal.bal == m.bal && proposal.val == m.val }
-            }
-            let votingTypes = votes.keys == acceptors.expr && state.maxBal.keys == acceptors.expr && acceptors.allSatisfy { a in
-                IntRange(-1, through: maxBallot).contains(state.maxBal[a])
-                    && votes[a].allSatisfy { vote in ballots.contains(vote.first()) && values.contains(vote.second()) }
-            }
-            let votesSafe = acceptors.allSatisfy { (a: WithValue<Atom>) in
-                votes[a].allSatisfy { (vote: WithValue<Pair<Int, Atom>>) in
-                    IntRange(0, through: vote.first() - 1).allSatisfy { (c: WithValue<Int>) in
-                        quorums.contains { (quorum: WithValue<Set<Atom>>) in
-                            quorum.allSatisfy { (member: WithValue<Atom>) in
-                                votes[member].contains(Pair<Int, Atom>.literal(c, vote.second()))
-                                    || (state.maxBal[member] > c && !votes[member].contains { (prior: WithValue<Pair<Int, Atom>>) in prior.first() == c })
+    @Action("Phase1b") mutating func promise(@In(\Self.acceptors) a: Atom) {
+        let b = oneOf(ballots)
+        require(msgs.contains(Message.first(PhaseOne.first(Prepare(type: "1a", bal: b)))))
+        require(b > maxBal[a]!)
+        msgs.insert(Message.first(PhaseOne.second(Promise(type: "1b", acc: a, bal: b, mbal: maxVBal[a]!, mval: maxVal[a]!))))
+        maxBal[a] = b
+    }
+
+    @Action("Phase2a") mutating func propose(@In(\Self.ballots) b: Int, @In(\Self.values) v: Atom) {
+        require(!proposals.contains { m in m.bal == b })
+        let quorum = oneOf(quorums)
+        let replies = promises.filter { m in m.bal == b && quorum.contains(m.acc) }
+        let voted = replies.filter { m in m.mbal >= 0 }
+        require(quorum.allSatisfy { a in replies.contains { m in m.acc == a } })
+        require(voted.isEmpty || voted.contains { m in m.mval == v && voted.allSatisfy { other in m.mbal >= other.mbal } })
+        msgs.insert(Message.second(PhaseTwo.first(Propose(type: "2a", bal: b, val: v))))
+    }
+
+    @Action("Phase2b") mutating func accept(@In(\Self.acceptors) a: Atom) {
+        let b = oneOf(ballots)
+        let v = oneOf(values)
+        require(msgs.contains(Message.second(PhaseTwo.first(Propose(type: "2a", bal: b, val: v)))))
+        require(b >= maxBal[a]!)
+        maxBal[a] = b
+        maxVBal[a] = b
+        maxVal[a] = v
+        msgs.insert(Message.second(PhaseTwo.second(Accept(type: "2b", acc: a, bal: b, val: v))))
+    }
+
+    static func votingRecords(_ acceptors: Set<Atom>, _ accepts: Set<Accept>) -> [Atom: Set<Pair<Int, Atom>>] {
+        Dictionary(uniqueKeysWithValues: acceptors.map { a in
+            (a, Set(accepts.filter { m in m.acc == a }.map { m in Pair(first: m.bal, second: m.val) }))
+        })
+    }
+
+    var votes: [Atom: Set<Pair<Int, Atom>>] { Self.votingRecords(acceptors, accepts) }
+
+    var consistentMax: Bool {
+        acceptors.allSatisfy { a in
+            maxBal[a]! >= maxVBal[a]! && (maxVBal[a]! == -1 ? maxVal[a]! == none
+                : votes[a]!.contains(Pair(first: maxVBal[a]!, second: maxVal[a]!)))
+        }
+    }
+
+    var validPromises: Bool {
+        promises.allSatisfy { m in
+            maxBal[m.acc]! >= m.bal && (m.mbal < 0 || votes[m.acc]!.contains(Pair(first: m.mbal, second: m.mval)))
+        }
+    }
+
+    var safeProposals: Bool {
+        proposals.allSatisfy { m in
+            quorums.contains { quorum in
+                quorum.allSatisfy { a in maxBal[a]! >= m.bal }
+                    && (-1..<m.bal).contains { c in
+                        (c == -1 || quorum.contains { a in votes[a]!.contains(Pair(first: c, second: m.val)) })
+                            && quorum.allSatisfy { a in
+                                !votes[a]!.contains { vote in c < vote.first && vote.first < m.bal }
                             }
+                    }
+            }
+        }
+    }
+
+    var consistentProposals: Bool {
+        proposals.allSatisfy { m in proposals.allSatisfy { other in other.bal != m.bal || other.val == m.val } }
+    }
+
+    var acceptedProposals: Bool {
+        accepts.allSatisfy { m in
+            maxVBal[m.acc]! >= m.bal && proposals.contains { proposal in proposal.bal == m.bal && proposal.val == m.val }
+        }
+    }
+
+    var votingTypes: Bool {
+        Set(votes.keys) == acceptors && Set(maxBal.keys) == acceptors && acceptors.allSatisfy { a in
+            previousBallots.contains(maxBal[a]!)
+                && votes[a]!.allSatisfy { vote in ballots.contains(vote.first) && values.contains(vote.second) }
+        }
+    }
+
+    var votesSafe: Bool {
+        acceptors.allSatisfy { a in
+            votes[a]!.allSatisfy { vote in
+                (0..<vote.first).allSatisfy { c in
+                    quorums.contains { quorum in
+                        quorum.allSatisfy { member in
+                            votes[member]!.contains(Pair(first: c, second: vote.second))
+                                || (maxBal[member]! > c && !votes[member]!.contains { prior in prior.first == c })
                         }
                     }
                 }
             }
-            let oneValuePerBallot = ballots.allSatisfy { b in
-                values.filter { v in
-                    acceptors.contains { a in votes[a].contains(Pair<Int, Atom>.literal(b, v)) }
-                }.count <= 1
-            }
-            let publishedMax = acceptors.allSatisfy { a in
-                If(state.maxVBal[a] == -1, then: state.maxVal[a] == noValue,
-                    else: votes[a].contains(Pair<Int, Atom>.literal(state.maxVBal[a], state.maxVal[a])))
-            }
-            Invariant("Inv1") { typeOK }
-            Invariant("Inv2") { publishedMax }
-            Invariant("Inv3") { validPromises && safeProposals && consistentProposals }
-            Invariant("Inv4") { votingTypes && votesSafe && oneValuePerBallot }
-            Invariant("Inv") { typeOK && consistentMax && validPromises && safeProposals && consistentProposals && acceptedProposals }
-            let voting = Instance(of: TuringVotingModel.Machine.self) {
-                Bind(\.maxBallot, to: maxBallot)
-                Bind(\.acceptors, projecting: acceptors)
-                Bind(\.values, projecting: values)
-                Bind(\.quorums, projecting: quorums)
-            }
-            Refinement("prop_1560336937635612000", instance: voting) {
-                Map(\.votes, projecting: votes)
-                Map(\.maxBal, projecting: state.maxBal)
-            }
-            Refinement("VotingSpecBar", instance: voting, behavior: .initialAndNext) {
-                Map(\.votes, projecting: votes)
-                Map(\.maxBal, projecting: state.maxBal)
-            }
-            Symmetry("memberSymmetry", independently: acceptors, values)
         }
     }
+
+    var oneValuePerBallot: Bool {
+        ballots.allSatisfy { b in
+            values.filter { v in acceptors.contains { a in votes[a]!.contains(Pair(first: b, second: v)) } }.count <= 1
+        }
+    }
+
+    var wellTyped: Bool {
+        Set(maxBal.keys) == acceptors && Set(maxVBal.keys) == acceptors && Set(maxVal.keys) == acceptors
+            && acceptors.allSatisfy { a in
+                previousBallots.contains(maxBal[a]!) && previousBallots.contains(maxVBal[a]!) && previousValues.contains(maxVal[a]!)
+            }
+            && prepares.count + promises.count + proposals.count + accepts.count == msgs.count
+            && prepares.allSatisfy { m in m.type == "1a" && ballots.contains(m.bal) }
+            && promises.allSatisfy { m in
+                m.type == "1b" && ballots.contains(m.bal) && acceptors.contains(m.acc)
+                    && previousBallots.contains(m.mbal) && previousValues.contains(m.mval)
+            }
+            && proposals.allSatisfy { m in m.type == "2a" && ballots.contains(m.bal) && values.contains(m.val) }
+            && accepts.allSatisfy { m in m.type == "2b" && ballots.contains(m.bal) && acceptors.contains(m.acc) && values.contains(m.val) }
+    }
+
+    @Invariant("Inv1") var typeOK: Bool { wellTyped }
+
+    @Invariant("Inv2") var publishedMax: Bool {
+        acceptors.allSatisfy { a in
+            maxVBal[a]! == -1 ? maxVal[a]! == none : votes[a]!.contains(Pair(first: maxVBal[a]!, second: maxVal[a]!))
+        }
+    }
+
+    @Invariant("Inv3") var validProposals: Bool { validPromises && safeProposals && consistentProposals }
+    @Invariant("Inv4") var validVotes: Bool { votingTypes && votesSafe && oneValuePerBallot }
+
+    @Invariant("Inv") var invariant: Bool {
+        wellTyped && consistentMax && validPromises && safeProposals && consistentProposals && acceptedProposals
+    }
+
+    @Refinement("prop_1560336937635612000")
+    var votingSpec: (configuration: TuringVotingModel.Configuration, state: TuringVotingModel.State) {
+        get throws {
+            (configuration: try .init(maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
+                                      values: SwiftTLA.formalProjection(values), quorums: SwiftTLA.formalProjection(quorums)),
+             state: .init(votes: SwiftTLA.formalProjection(votes), maxBal: SwiftTLA.formalProjection(maxBal)))
+        }
+    }
+
+    @Refinement("VotingSpecBar", behavior: .initialAndNext)
+    var votingSpecBar: (configuration: TuringVotingModel.Configuration, state: TuringVotingModel.State) {
+        get throws {
+            (configuration: try .init(maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
+                                      values: SwiftTLA.formalProjection(values), quorums: SwiftTLA.formalProjection(quorums)),
+             state: .init(votes: SwiftTLA.formalProjection(votes), maxBal: SwiftTLA.formalProjection(maxBal)))
+        }
+    }
+
+    @Symmetry("memberSymmetry") var memberSymmetry: (Set<Atom>, Set<Atom>) { (acceptors, values) }
 }
 
 package enum TuringPaxosChecks {

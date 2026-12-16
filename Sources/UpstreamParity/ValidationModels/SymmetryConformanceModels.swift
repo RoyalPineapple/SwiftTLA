@@ -1,8 +1,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum SymmetryConformanceScope2: Sendable {
+@TLAModel(named: "ModelCollection2")
+package struct SymmetryConformanceScope2: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1
 
@@ -14,32 +14,18 @@ package enum SymmetryConformanceScope2: Sendable {
         }
     }
 
-    package struct State {
-        package var chosen: [Member: Int]
-    }
+    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Choose") case choose(member: Member)
-    }
+    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ModelCollection2") { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(Dictionary<Member, Int>.self)))
-            Constant("m0", Member.m0)
-            Constant("m1", Member.m1)
-            Symmetry("memberSymmetry", Set(Member.all))
-
-            Do(Action.Label.choose, over: Member.all) { member in
-                Guard(state.chosen[member] == 0)
-                Assign(state.chosen[member], to: 1)
-            }
-        }
+    @Action("Choose") mutating func choose(member: Member) {
+        require(chosen[member]! == 0)
+        chosen[member] = 1
     }
 }
 
-@TLAModel
-package enum SymmetryConformanceScope3: Sendable {
+@TLAModel(named: "ModelCollection3")
+package struct SymmetryConformanceScope3: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1, m2
 
@@ -51,33 +37,18 @@ package enum SymmetryConformanceScope3: Sendable {
         }
     }
 
-    package struct State {
-        package var chosen: [Member: Int]
-    }
+    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Choose") case choose(member: Member)
-    }
+    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ModelCollection3") { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(Dictionary<Member, Int>.self)))
-            Constant("m0", Member.m0)
-            Constant("m1", Member.m1)
-            Constant("m2", Member.m2)
-            Symmetry("memberSymmetry", Set(Member.all))
-
-            Do(Action.Label.choose, over: Member.all) { member in
-                Guard(state.chosen[member] == 0)
-                Assign(state.chosen[member], to: 1)
-            }
-        }
+    @Action("Choose") mutating func choose(member: Member) {
+        require(chosen[member]! == 0)
+        chosen[member] = 1
     }
 }
 
-@TLAModel
-package enum SymmetryConformanceScope4: Sendable {
+@TLAModel(named: "ModelCollection4")
+package struct SymmetryConformanceScope4: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1, m2, m3
 
@@ -89,34 +60,18 @@ package enum SymmetryConformanceScope4: Sendable {
         }
     }
 
-    package struct State {
-        package var chosen: [Member: Int]
-    }
+    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Choose") case choose(member: Member)
-    }
+    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ModelCollection4") { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(Dictionary<Member, Int>.self)))
-            Constant("m0", Member.m0)
-            Constant("m1", Member.m1)
-            Constant("m2", Member.m2)
-            Constant("m3", Member.m3)
-            Symmetry("memberSymmetry", Set(Member.all))
-
-            Do(Action.Label.choose, over: Member.all) { member in
-                Guard(state.chosen[member] == 0)
-                Assign(state.chosen[member], to: 1)
-            }
-        }
+    @Action("Choose") mutating func choose(member: Member) {
+        require(chosen[member]! == 0)
+        chosen[member] = 1
     }
 }
 
-@TLAModel
-package enum SymmetryConformanceScope5: Sendable {
+@TLAModel(named: "ModelCollection5")
+package struct SymmetryConformanceScope5: Sendable {
     package enum Member: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case m0, m1, m2, m3, m4
 
@@ -128,29 +83,12 @@ package enum SymmetryConformanceScope5: Sendable {
         }
     }
 
-    package struct State {
-        package var chosen: [Member: Int]
-    }
+    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Choose") case choose(member: Member)
-    }
+    @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ModelCollection5") { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                chosen: .value(Function<Member, Int>.mapping { _ in 0 }.assuming(Dictionary<Member, Int>.self)))
-            Constant("m0", Member.m0)
-            Constant("m1", Member.m1)
-            Constant("m2", Member.m2)
-            Constant("m3", Member.m3)
-            Constant("m4", Member.m4)
-            Symmetry("memberSymmetry", Set(Member.all))
-
-            Do(Action.Label.choose, over: Member.all) { member in
-                Guard(state.chosen[member] == 0)
-                Assign(state.chosen[member], to: 1)
-            }
-        }
+    @Action("Choose") mutating func choose(member: Member) {
+        require(chosen[member]! == 0)
+        chosen[member] = 1
     }
 }

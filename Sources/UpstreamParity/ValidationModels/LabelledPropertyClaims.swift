@@ -2,36 +2,27 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum LabelledPropertyClaims {
-    package struct State {
-        package var value: Int = 0
+package struct LabelledPropertyClaims {
+    package var value = 0
+
+    @Process("Loop") mutating func loop() async {
+        while true { await stay() }
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case stay
-        case Terminating
-    }
+    @TLAName("stay") func stay() {}
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Algorithm("Loop") {
-                Do(Action.stay) {
-                    Assign(state.value, to: state.value)
-                    Goto(Action.stay)
-                }
-                let safe = Invariant(label: "Safety / progress") { state.value == 1 }
-                let reachable = Reachable(label: "Safety / progress") { state.value == 0 }
-                let always = Always(label: "Safety / progress", state.value == 0)
-                let eventually = Eventually(label: "Safety / progress", state.value == 1)
-                AlwaysEventually("recurring", label: "Safety / progress", state.value == 0)
-                EventuallyAlways("stable", label: "Safety / progress", state.value == 0)
-                LeadsTo("response", label: "Safety / progress", state.value == 0, state.value == 0)
-                Validation("All", label: "Shared scenario") {}
-                    .expect(safe, .violated)
-                    .expect(eventually, .violated)
-                Validation("Selected", label: "Shared scenario") {}.checking(only: [reachable, always])
-            }
+    @Invariant("safe") @TLAName(label: "Safety / progress") var safe: Bool { value == 1 }
+    @Reachable("reachable") @TLAName(label: "Safety / progress") var reachable: Bool { value == 0 }
+    @Temporal("always") @TLAName(label: "Safety / progress") var always: TemporalProperty { .always(value == 0) }
+    @Temporal("eventually") @TLAName(label: "Safety / progress") var eventually: TemporalProperty { .eventually(value == 1) }
+    @Temporal("recurring") @TLAName(label: "Safety / progress") var recurring: TemporalProperty { .alwaysEventually(value == 0) }
+    @Temporal("stable") @TLAName(label: "Safety / progress") var stable: TemporalProperty { .eventuallyAlways(value == 0) }
+    @Temporal("response") @TLAName(label: "Safety / progress") var response: TemporalProperty { .leadsTo(value == 0, value == 0) }
 
-        }
+    package static func scenarios() -> [Machine.ValidationScenario] {
+        [
+            .run("All", label: "Shared scenario", checking: Set(Machine.Property.allCases), expectingViolations: [.safe, .eventually]),
+            .run("Selected", label: "Shared scenario", checking: [.reachable, .always])
+        ]
     }
 }

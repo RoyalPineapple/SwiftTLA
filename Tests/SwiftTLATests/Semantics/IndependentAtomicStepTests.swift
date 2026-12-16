@@ -304,7 +304,7 @@ struct IndependentAtomicStepTests {
 
     @Test("native exploration retains all choices, guards, and compiler-owned assertions")
     func completeScenario() throws {
-        let scenario = try #require(try IndependentAtomicSteps.Machine.validationScenarios().first)
+        let scenario = try #require(IndependentAtomicSteps.scenarios().first)
         let run = try NativeScenarioRun(scenario, maximumStates: 20)
         try run.validateExpectations()
         let graph = try scenario.explore(maximumStates: 20)

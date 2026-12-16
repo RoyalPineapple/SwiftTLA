@@ -12,6 +12,33 @@ package enum ClientCentric: TLAFormalLibrary {
     package let value: Value
   }
 
+  /// Typed calls to a configured formal ClientCentric instance.
+  package struct Bound<Key: TLAValueType & Hashable, Value: TLAValueType & Hashable, Entry: TLAValueType & Hashable> {
+    package init(Keys _: Set<Key>, Values _: Set<Value>) {}
+
+    package func r(_ key: Key, _ value: Value) -> Entry {
+      entry(ClientCentric.r(key, value))
+    }
+
+    package func w(_ key: Key, _ value: Value) -> Entry {
+      entry(ClientCentric.w(key, value))
+    }
+
+    private func entry(_ operation: ClientCentric.Operation<Key, Value>) -> Entry {
+      let value = operation.tlaValue
+      guard let result = Entry(formalValue: value), result.tlaValue == value else {
+        preconditionFailure("The ClientCentric operation type must preserve the formal operation record.")
+      }
+      return result
+    }
+
+    // The generated machine evaluates the linked isolation operator.
+    // swiftlint:disable:next identifier_name unavailable_function
+    package func SnapshotIsolation(_ initial: [Key: Value], _ transactions: Set<[Entry]>) -> Bool {
+      preconditionFailure("Evaluate ClientCentric operators through the generated machine.")
+    }
+  }
+
   package static func r<Key: TLAValueType, Value: TLAValueType>(_ k: Key, _ v: Value) -> Operation<Key, Value> {
     Operation(op: "read", key: k, value: v)
   }

@@ -4,55 +4,57 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum FindHighestModel {
-    package struct Configuration: Sendable {
-        @TLAName("MaxLength") package let maxLength: Int
-        @TLAName("MaxNat") package let maxNat: Int
+@TLAModel(named: "Highest")
+package struct FindHighestModel {
+    @TLAName("MaxLength") package let maxLength: Int
+    @TLAName("MaxNat") package let maxNat: Int
+
+    @TLAName("f") package var values: [Int]
+    @TLAName("h") package var highest = -1
+    @TLAName("i") package var nextIndex = 1
+
+    init(maxLength: Int, maxNat: Int) {
+        self.maxLength = maxLength
+        self.maxNat = maxNat
+        values = oneOf(Array.all(of: 0...maxNat, counts: 0...maxNat))
     }
 
-    package struct State {
-        @TLAName("f") package var values: [Int]
-        @TLAName("h") package var highest: Int = -1
-        @TLAName("i") package var nextIndex: Int = 1
+    @Assumption var nonnegativeBounds: Bool { maxLength >= 0 && maxNat >= 0 }
+    @Constraint var boundedLength: Bool { values.count <= maxLength }
+
+    @Process("Highest")
+    mutating func findHighest() async {
+        while await scanNextValue() {}
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case scanNextValue = "lb"
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Highest") { (model: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers)
-            Assume(config.maxLength >= 0 && config.maxNat >= 0)
-            let state = State.initially(in: model, values: .oneOf(Sequences(
-                of: IntRange(0, through: config.maxNat),
-                lengths: IntRange(0, through: config.maxNat)
-            )))
-            Algorithm("Highest") {
-                While(Action.scanNextValue, state.nextIndex <= state.values.count) {
-                    state.highest.set(If(state.highest >= state.values[state.nextIndex], then: state.highest, else: state.values[state.nextIndex]))
-                    state.nextIndex += 1
-                }
-
-                StateConstraint(state.values.count <= config.maxLength)
-                Invariant("TypeOK") {
-                    state.values.count <= config.maxNat
-                    state.values.allSatisfy { value in value >= 0 && value <= config.maxNat }
-                    state.nextIndex >= 1 && state.nextIndex <= state.values.count + 1 && state.nextIndex <= config.maxNat
-                    state.highest >= -1 && state.highest <= config.maxNat
-                }
-                Invariant("InductiveInvariant") {
-                    state.values.prefix(length: state.nextIndex - 1).allSatisfy { value in value <= state.highest }
-                }
-                Invariant("DoneIndexValue") {
-                    (!Finished()) || state.nextIndex == state.values.count + 1
-                }
-                Invariant("Correctness") {
-                    (!Finished()) || !state.values.contains { value in value > state.highest }
-                }
-            }
+    @TLAName("lb")
+    mutating func scanNextValue() -> Bool {
+        if nextIndex <= values.count {
+            let current = values[nextIndex - 1]
+            highest = highest >= current ? highest : current
+            nextIndex += 1
+            return true
+        } else {
+            return false
         }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        values.count <= maxNat && values.allSatisfy { value in value >= 0 && value <= maxNat }
+            && nextIndex >= 1 && nextIndex <= values.count + 1 && nextIndex <= maxNat
+            && highest >= -1 && highest <= maxNat
+    }
+
+    @Invariant("InductiveInvariant") var examinedValuesAreBounded: Bool {
+        values.prefix(length: nextIndex - 1).allSatisfy { value in value <= highest }
+    }
+
+    @Invariant("DoneIndexValue") var finishedIndex: Bool {
+        !isFinished || nextIndex == values.count + 1
+    }
+
+    @Invariant("Correctness") var correctness: Bool {
+        !isFinished || !values.contains { value in value > highest }
     }
 }
 

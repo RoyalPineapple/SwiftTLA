@@ -537,7 +537,7 @@ struct MachineValidationTests {
 
     @Test("an invariant violation retains the complete graph and every selected verdict")
     func retainsCompleteEvidenceAfterInvariantViolation() throws {
-        let scenario = try ConstantStateClaims.Machine.validationScenarios()[0]
+        let scenario = ConstantStateClaims.scenarios()[0]
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let changedDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer {
@@ -558,19 +558,10 @@ struct MachineValidationTests {
         #expect(report.deadlock == .satisfied)
         #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent("report.json").path))
 
-        var expectations = scenario.expectations
-        expectations[.falseInvariant] = .satisfied
-        let changed = ConstantStateClaims.Machine.ValidationScenario(
-            name: scenario.name, displayName: scenario.displayName, configuration: scenario.configuration,
-            interactions: scenario.interactions, checking: scenario.checking, checkingMode: scenario.checkingMode, behavior: scenario.behavior,
-            selectedSymmetry: scenario.selectedSymmetry,
-            selectedFairnessProfile: scenario.selectedFairnessProfile,
-            selectedFairnessProfileName: scenario.selectedFairnessProfileName,
-            selectedView: scenario.selectedView,
-            selectedPostcondition: scenario.selectedPostcondition,
-            postconditionName: scenario.postconditionName,
-            postconditionExpectation: scenario.postconditionExpectation,
-            expectations: expectations, deadlockExpectation: scenario.deadlockExpectation)
+        let changed = ConstantStateClaims.Machine.ValidationScenario.run(
+            scenario.name, label: scenario.displayName, configuration: scenario.configuration,
+            checking: scenario.checking.properties, expectingViolations: [.absentWitness],
+            deadlock: scenario.deadlockExpectation, checkingMode: scenario.checkingMode, behavior: scenario.behavior)
         let changedReport = try NativeValidationRunner.run(
             scenario: changed, caseID: "constant-state-claims-0", maximumStates: 10,
             to: changedDirectory)

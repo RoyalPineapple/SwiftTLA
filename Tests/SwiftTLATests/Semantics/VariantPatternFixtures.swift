@@ -9,7 +9,7 @@ import SwiftTLAMacros
 /// manager's promise and no vote of its own): 3 * 3 = 9. `decide` adds a commit once both managers have voted: 1.
 /// Total: 10 states. `decide` stays enabled after the commit, so no state deadlocks.
 @TLAModel
-enum VariantPatternProbe {
+struct VariantPatternProbe {
     enum Manager: CaseIterable, Sendable { case r1, r2 }
     enum Outcome: String, CaseIterable, Sendable { case prepared, aborted }
     @TLATag("type")
@@ -23,14 +23,8 @@ enum VariantPatternProbe {
         let bal: Int
         let val: Outcome
     }
-    struct State {
-        var msgs: Set<Message> = Set<Message>()
-    }
-    enum Action: Hashable, Sendable {
-        case promise(manager: Manager)
-        case vote(manager: Manager)
-        case decide
-    }
+    var msgs: Set<Message> = Set<Message>([])
+    static let managers = Set<Manager>([.r1, .r2])
 
     static func replies(_ msgs: Set<Message>, _ i: Manager) -> Set<Reply> {
         Set(msgs.compactMap { m -> Reply? in
@@ -79,31 +73,31 @@ enum VariantPatternProbe {
         }
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "VariantPatternProbe") { state in
-            let managers = Set<Manager>([Manager.r1, Manager.r2])
-            Do(Action.Label.promise, over: managers) { manager in
-                Guard(replies(state.msgs, manager).isEmpty)
-                state.msgs.insert(Message.promise(ins: manager, bal: 0, val: Outcome.prepared))
-            }
-            Do(Action.Label.vote, over: managers) { manager in
-                Guard(!guardedReplies(state.msgs, manager).isEmpty && !voted(state.msgs, manager, 0))
-                state.msgs.insert(Message.vote(ins: manager, bal: 0, val: Outcome.prepared))
-            }
-            Do(Action.Label.decide) {
-                Guard(managers.allSatisfy { manager in anyVote(state.msgs, manager) })
-                Guard(!votes(state.msgs, Manager.r1).isEmpty)
-                state.msgs.insert(Message.commit)
-            }
-            Invariant("VotesFollowPromises") {
-                managers.allSatisfy { manager in !anyVote(state.msgs, manager) || !replies(state.msgs, manager).isEmpty }
-            }
-            Invariant("DecisionIsCommit") {
-                state.msgs.allSatisfy { m in !isDecision(m) || isCommit(m) }
-            }
-            Invariant("RepliesAgree") {
-                managers.allSatisfy { manager in replies(state.msgs, manager) == expressionReplies(state.msgs, manager) }
-            }
-        }
+    @Action("promise") mutating func promise(manager: Manager) {
+        require(Self.replies(msgs, manager).isEmpty)
+        msgs.insert(Message.promise(ins: manager, bal: 0, val: Outcome.prepared))
+    }
+
+    @Action("vote") mutating func vote(manager: Manager) {
+        require(!Self.guardedReplies(msgs, manager).isEmpty && !Self.voted(msgs, manager, 0))
+        msgs.insert(Message.vote(ins: manager, bal: 0, val: Outcome.prepared))
+    }
+
+    @Action("decide") mutating func decide() {
+        require(Self.managers.allSatisfy { manager in Self.anyVote(msgs, manager) })
+        require(!Self.votes(msgs, Manager.r1).isEmpty)
+        msgs.insert(Message.commit)
+    }
+
+    @Invariant("VotesFollowPromises") var votesFollowPromises: Bool {
+        Self.managers.allSatisfy { manager in !Self.anyVote(msgs, manager) || !Self.replies(msgs, manager).isEmpty }
+    }
+
+    @Invariant("DecisionIsCommit") var decisionIsCommit: Bool {
+        msgs.allSatisfy { m in !Self.isDecision(m) || Self.isCommit(m) }
+    }
+
+    @Invariant("RepliesAgree") var repliesAgree: Bool {
+        Self.managers.allSatisfy { manager in Self.replies(msgs, manager) == Self.expressionReplies(msgs, manager) }
     }
 }

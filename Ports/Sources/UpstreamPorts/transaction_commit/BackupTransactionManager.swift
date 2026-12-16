@@ -4,112 +4,161 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum BackupTransactionManagerModel {
+@TLAModel(named: "BackupTransactionManager")
+package struct BackupTransactionManagerModel {
     package enum Manager: CaseIterable {
         case rm1, rm2, rm3
     }
+
     package enum Phase: String, CaseIterable {
         case working, prepared, committed, aborted, failed
     }
+
     package enum Decision: String, CaseIterable {
         case undecided = "init"
         case commit, abort, hidden
     }
-    package struct State {
-        @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
-        @TLAName("tmState") package var coordinatorDecision: Decision
+
+    package enum Location: String, CaseIterable {
+        case rs = "RS", ts = "TS", tc = "TC", f1 = "F1", ta = "TA", f2 = "F2"
+        case bts = "BTS", btc = "BTC", bta = "BTA", done = "Done"
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("RS") case prepareDecideOrFail(process: Manager)
-        @TLAName("TS") case choosePrimaryDecision
-        @TLAName("TC") case recordPrimaryCommit
-        @TLAName("F1") case finishAfterCommit
-        @TLAName("TA") case recordPrimaryAbort
-        @TLAName("F2") case finishAfterAbort
-        @TLAName("BTS") case recoverHiddenDecision
-        @TLAName("BTC") case recordBackupCommit
-        @TLAName("BTA") case recordBackupAbort
+    enum ManagerMove: CaseIterable { case prepare, commit, abort, fail }
+    package typealias Process = OneOf<Manager, Int>
+
+    @TLAName("RM") package let resourceManagers: Set<Manager>
+    @TLAName("RMMAYFAIL") package let resourceManagersMayFail: Bool
+    @TLAName("TMMAYFAIL") package let transactionManagerMayFail: Bool
+
+    @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
+    @TLAName("tmState") package var coordinatorDecision: Decision = .undecided
+    @TLAName("pc") package var locations: [Process: Location]
+
+    var anyCommitted: Bool { resourceManagers.contains { manager in resourceManagerStates[manager]! == .committed } }
+    var canCommit: Bool { resourceManagers.allSatisfy { manager in resourceManagerStates[manager]! == .prepared } || anyCommitted }
+    var canAbort: Bool {
+        resourceManagers.contains { manager in
+            resourceManagerStates[manager]! == .aborted || resourceManagerStates[manager]! == .failed
+        } && !anyCommitted
+    }
+    var finished: Bool { locations.values.allSatisfy { location in location == .done } }
+
+    init(resourceManagers: Set<Manager>, resourceManagersMayFail: Bool, transactionManagerMayFail: Bool) {
+        self.resourceManagers = resourceManagers
+        self.resourceManagersMayFail = resourceManagersMayFail
+        self.transactionManagerMayFail = transactionManagerMayFail
+        resourceManagerStates = Dictionary(uniqueKeysWithValues: resourceManagers.map { manager in (manager, Phase.working) })
+        locations = Dictionary(uniqueKeysWithValues: Self.processes(resourceManagers).map { process in
+            (process, Self.startLocation(process))
+        })
     }
 
-    package struct Configuration {
-        @TLAName("RM") package let resourceManagers: Set<Manager>
-        @TLAName("RMMAYFAIL") package let resourceManagersMayFail: Bool
-        @TLAName("TMMAYFAIL") package let transactionManagerMayFail: Bool
+    static func processes(_ managers: Set<Manager>) -> Set<Process> {
+        let resources = Set(managers.map { manager in Process.first(manager) })
+        return resources.union(Set([Process.second(0), Process.second(10)]))
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "BackupTransactionManager") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope,
-                resourceManagerStates: .value(Dictionary<Manager, Phase>.mapping(over: config.resourceManagers) { _ in Phase.working }),
-                coordinatorDecision: .value(Decision.undecided))
-            Algorithm("protocolSteps") {
-                let anyCommitted = config.resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.committed }
-                let canCommit = config.resourceManagers.allSatisfy { manager in state.resourceManagerStates[manager] == Phase.prepared } || anyCommitted
-                let canAbort = config.resourceManagers.contains { manager in
-                    state.resourceManagerStates[manager] == Phase.aborted || state.resourceManagerStates[manager] == Phase.failed
-                } && !anyCommitted
+    static func startLocation(_ process: Process) -> Location {
+        process == Process.second(0) ? Location.ts : (process == Process.second(10) ? Location.bts : Location.rs)
+    }
 
-                Each(config.resourceManagers, fairness: .weak) { manager in
-                    While(Action.Label.prepareDecideOrFail, state.resourceManagerStates[manager] == Phase.working || state.resourceManagerStates[manager] == Phase.prepared) {
-                        Either {
-                            When(state.resourceManagerStates[manager] == Phase.working) { state.resourceManagerStates[manager].set(Phase.prepared) }
-                            When(state.coordinatorDecision == Decision.commit) { state.resourceManagerStates[manager].set(Phase.committed) }
-                            When(state.resourceManagerStates[manager] == Phase.working || state.coordinatorDecision == Decision.abort) {
-                                state.resourceManagerStates[manager].set(Phase.aborted)
-                            }
-                            When(true) {
-                                If(config.resourceManagersMayFail && !config.resourceManagers.contains { other in state.resourceManagerStates[other] == Phase.failed }) {
-                                    state.resourceManagerStates[manager].set(Phase.failed)
-                                }
-                            }
-                        }
-                    }
+    @Action("RS", fairness: .weakForEach)
+    mutating func prepareDecideOrFail(@In(\Self.resourceManagers) process: Manager) {
+        let key: Process = Process.first(process)
+        require(locations[key]! == .rs)
+        let phase = resourceManagerStates[process]!
+        if phase == .working || phase == .prepared {
+            let move = oneOf(ManagerMove.allCases)
+            switch move {
+            case .prepare:
+                require(phase == .working)
+                resourceManagerStates[process] = .prepared
+            case .commit:
+                require(coordinatorDecision == .commit)
+                resourceManagerStates[process] = .committed
+            case .abort:
+                require(phase == .working || coordinatorDecision == .abort)
+                resourceManagerStates[process] = .aborted
+            case .fail:
+                if resourceManagersMayFail && !resourceManagers.contains(where: { manager in resourceManagerStates[manager]! == .failed }) {
+                    resourceManagerStates[process] = .failed
                 }
-
-                Process(id: 0, fairness: .weak) {
-                    Do(Action.Label.choosePrimaryDecision) {
-                        Either {
-                            When(canCommit) { Goto(Action.Label.recordPrimaryCommit) }
-                            When(canAbort) { Goto(Action.Label.recordPrimaryAbort) }
-                        }
-                    }
-                    Do(Action.Label.recordPrimaryCommit) { state.coordinatorDecision.set(Decision.commit) }
-                    Do(Action.Label.finishAfterCommit) {
-                        If(config.transactionManagerMayFail) { state.coordinatorDecision.set(Decision.hidden) }
-                        Stop()
-                    }
-                    Do(Action.Label.recordPrimaryAbort) { state.coordinatorDecision.set(Decision.abort) }
-                    Do(Action.Label.finishAfterAbort) {
-                        If(config.transactionManagerMayFail) { state.coordinatorDecision.set(Decision.hidden) }
-                    }
-                }
-
-                Process(id: 10, fairness: .weak) {
-                    Do(Action.Label.recoverHiddenDecision) {
-                        Guard(state.coordinatorDecision == Decision.hidden)
-                        Either {
-                            When(canCommit) { Goto(Action.Label.recordBackupCommit) }
-                            When(canAbort) { Goto(Action.Label.recordBackupAbort) }
-                        }
-                    }
-                    Do(Action.Label.recordBackupCommit) {
-                        state.coordinatorDecision.set(Decision.commit)
-                        Stop()
-                    }
-                    Do(Action.Label.recordBackupAbort) { state.coordinatorDecision.set(Decision.abort) }
-                }
-
-                Invariant("TypeOK") {
-                    Functions(from: config.resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted, .failed)).contains(state.resourceManagerStates)
-                    SetExpr<Decision>.literal(.undecided, .commit, .abort, .hidden).contains(state.coordinatorDecision)
-                }
-                Invariant("Consistency") { !anyCommitted || !config.resourceManagers.contains { manager in state.resourceManagerStates[manager] == Phase.aborted } }
-                Eventually("Termination", config.resourceManagers.allSatisfy { manager in Finished(manager) } && Finished(0) && Finished(10))
             }
+        } else {
+            locations[key] = .done
         }
     }
+
+    @Action("TS") mutating func choosePrimaryDecision() {
+        require(locations[Process.second(0)]! == .ts)
+        let commit = oneOf([false, true])
+        require(commit ? canCommit : canAbort)
+        locations[Process.second(0)] = commit ? Location.tc : Location.ta
+    }
+
+    @Action("TC") mutating func recordPrimaryCommit() {
+        require(locations[Process.second(0)]! == .tc)
+        coordinatorDecision = .commit
+        locations[Process.second(0)] = .f1
+    }
+
+    @Action("F1") mutating func finishAfterCommit() {
+        require(locations[Process.second(0)]! == .f1)
+        if transactionManagerMayFail { coordinatorDecision = .hidden }
+        locations[Process.second(0)] = .done
+    }
+
+    @Action("TA") mutating func recordPrimaryAbort() {
+        require(locations[Process.second(0)]! == .ta)
+        coordinatorDecision = .abort
+        locations[Process.second(0)] = .f2
+    }
+
+    @Action("F2") mutating func finishAfterAbort() {
+        require(locations[Process.second(0)]! == .f2)
+        if transactionManagerMayFail { coordinatorDecision = .hidden }
+        locations[Process.second(0)] = .done
+    }
+
+    @Action("BTS") mutating func recoverHiddenDecision() {
+        require(locations[Process.second(10)]! == .bts && coordinatorDecision == .hidden)
+        let commit = oneOf([false, true])
+        require(commit ? canCommit : canAbort)
+        locations[Process.second(10)] = commit ? Location.btc : Location.bta
+    }
+
+    @Action("BTC") mutating func recordBackupCommit() {
+        require(locations[Process.second(10)]! == .btc)
+        coordinatorDecision = .commit
+        locations[Process.second(10)] = .done
+    }
+
+    @Action("BTA") mutating func recordBackupAbort() {
+        require(locations[Process.second(10)]! == .bta)
+        coordinatorDecision = .abort
+        locations[Process.second(10)] = .done
+    }
+
+    @Action("Terminating") mutating func terminating() { require(finished) }
+
+    @Fairness var primaryProgress: FairnessRule<Action> {
+        .weak(anyOf: [.choosePrimaryDecision, .recordPrimaryCommit, .finishAfterCommit, .recordPrimaryAbort, .finishAfterAbort])
+    }
+    @Fairness var backupProgress: FairnessRule<Action> {
+        .weak(anyOf: [.recoverHiddenDecision, .recordBackupCommit, .recordBackupAbort])
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Dictionary.all(from: resourceManagers, to: Phase.allCases).contains(resourceManagerStates)
+            && Decision.allCases.contains(coordinatorDecision)
+    }
+
+    @Invariant("Consistency") var consistency: Bool {
+        !anyCommitted || !resourceManagers.contains { manager in resourceManagerStates[manager]! == .aborted }
+    }
+
+    @Temporal("Termination") var termination: TemporalProperty { .eventually(finished) }
 }
 
 package enum BackupTransactionManagerChecks {

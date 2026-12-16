@@ -6,65 +6,59 @@ import SwiftTLAMacros
 
 /// The two-process lock example from the PlusCal auxiliary-variables
 /// collection. `l2` explicitly returns to `l0`, mirroring the source loop.
-@TLAModel(refinementTarget: true)
-package enum LockModel {
+@TLAModel(refinementTarget: true, named: "Lock")
+package struct LockModel {
     package enum Process: Int, CaseIterable {
         case one = 1
         case two = 2
-
-
     }
 
-    package struct State { package var lock = 1 }
-
-    package enum Action: Hashable, Sendable {
-        @TLAName("l0") case waitOutside(process: Process)
-        @TLAName("l1") case acquireLock(process: Process)
-        @TLAName("cs") case useCriticalSection(process: Process)
-        @TLAName("l2") case releaseLock(process: Process)
+    package enum Location: String, CaseIterable {
+        case outside = "l0"
+        case waiting = "l1"
+        case critical = "cs"
+        case releasing = "l2"
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Lock") { state in
-            Extends(.integers)
-            Algorithm("Lock") {
-                let acquire = Macro { (value: MacroParameter<Int>) in
-                    Guard(value == 1)
-                    value.set(0)
-                }
-                let release = Macro { (value: MacroParameter<Int>) in
-                    value.set(1)
-                }
+    package var lock = 1
+    @Control(refinementLabels: true) package var pc: [Int: Location] = [1: Location.outside, 2: Location.outside]
 
-                Each(Process.all) { _ in
-                    Do(Action.Label.waitOutside) {
-                        Skip()
-                    }
-                    Do(Action.Label.acquireLock) {
-                        acquire(state.lock)
-                    }
-                    Do(Action.Label.useCriticalSection) {
-                        Skip()
-                    }
-                    Do(Action.Label.releaseLock) {
-                        release(state.lock)
-                        Goto(Action.Label.waitOutside)
-                    }
-                }
+    static func processNumber(_ process: Process) -> Int { process == .one ? 1 : 2 }
 
-                Invariant("TypeOK") {
-                    (0...1).contains(state.lock)
-                    Process.all.allSatisfy { process in
-                        process.isAt(anyOf: Action.Label.waitOutside, .acquireLock, .useCriticalSection, .releaseLock)
-                    }
-                }
-                let holders = Process.all.filter { process in process.isAt(anyOf: Action.Label.useCriticalSection, .releaseLock) }
-                Invariant("LockInv") {
-                    holders.count <= 1
-                    holders.isEmpty || state.lock == 0
-                }
-            }
-        }
+    @Action("l0") mutating func waitOutside(process: Process) {
+        let number = Self.processNumber(process)
+        require(pc[number]! == .outside)
+        pc[number] = .waiting
+    }
+
+    @Action("l1") mutating func acquireLock(process: Process) {
+        let number = Self.processNumber(process)
+        require(pc[number]! == .waiting && lock == 1)
+        lock = 0
+        pc[number] = .critical
+    }
+
+    @Action("cs") mutating func useCriticalSection(process: Process) {
+        let number = Self.processNumber(process)
+        require(pc[number]! == .critical)
+        pc[number] = .releasing
+    }
+
+    @Action("l2") mutating func releaseLock(process: Process) {
+        let number = Self.processNumber(process)
+        require(pc[number]! == .releasing)
+        lock = 1
+        pc[number] = .outside
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        (0...1).contains(lock) && Dictionary.all(from: 1...2, to: Location.allCases).contains(pc)
+    }
+
+    var holders: Set<Int> { Set(1...2).filter { number in pc[number]! == .critical || pc[number]! == .releasing } }
+
+    @Invariant("LockInv") var lockInvariant: Bool {
+        holders.count <= 1 && (holders.isEmpty || lock == 0)
     }
 }
 

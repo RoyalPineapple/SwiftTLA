@@ -94,36 +94,23 @@ enum ConfiguredSequenceDomainMachine {
 }
 
 @TLAModel
-enum NominalSequenceMachine {
+struct NominalSequenceMachine {
     enum Choice: CaseIterable {
         case one, two
     }
 
-    struct Configuration {
-        @TLADomain(SetExpr<FormalSet<Choice>>.literal(FormalSet<Choice>([Choice.one, Choice.two])))
-        package let members: FormalSet<Choice>
-        @TLADomain(IntRange(0, through: 2)) package let limit: Int
+    @TLADomain(SetExpr<FormalSet<Choice>>.literal(FormalSet<Choice>([Choice.one, Choice.two])))
+    package let members: FormalSet<Choice>
+    @TLADomain(IntRange(0, through: 2)) package let limit: Int
+
+    var row: [Choice]
+
+    init(members: FormalSet<Choice>, limit: Int) {
+        self.members = members
+        self.limit = limit
+        row = oneOf(Array.all(of: members, counts: 0...limit))
     }
 
-    struct State {
-        var row: [Choice]
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case stay
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "NominalSequenceMachine") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                row: .oneOf(Sequences(of: config.members, lengths: IntRange(0, through: config.limit))))
-
-            Do(Action.stay) { Skip() }
-            Invariant("Bounded") { state.row.count <= config.limit }
-            SwiftTLA.Validation("nominal", label: "Nominal") {
-                Bind(config.members, to: FormalSet<Choice>([.one, .two]))
-                Bind(config.limit, to: 2)
-            }
-        }
-    }
+    @Action("stay") mutating func stay() { require(true) }
+    @Invariant("Bounded") var bounded: Bool { row.count <= limit }
 }

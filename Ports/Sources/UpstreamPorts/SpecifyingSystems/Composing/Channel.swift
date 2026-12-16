@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum ChannelModel {
+@TLAModel(named: "Channel")
+package struct ChannelModel {
     package enum Datum: String, CaseIterable {
         case d1, d2, d3
         case ap1 = "d1_OF_DATUM", ap2 = "d2_OF_DATUM"
@@ -24,42 +24,29 @@ package enum ChannelModel {
         package let val: Datum
     }
 
-    package struct Configuration {
-        @TLAName("Data") package let dataValues: Set<Datum>
+    @TLAName("Data") package let dataValues: Set<Datum>
+
+    package var chan: Channel
+
+    init(dataValues: Set<Datum>) {
+        self.dataValues = dataValues
+        chan = oneOf(Set(dataValues.flatMap { value in
+            [Channel(ack: 0, rdy: 0, val: value), Channel(ack: 1, rdy: 1, val: value)]
+        }))
     }
 
-    package struct State {
-        package var chan: Channel
+    @Action("Send") mutating func send(@In(\Self.dataValues) d: Datum) {
+        require(chan.rdy == chan.ack)
+        chan = Channel(ack: chan.ack, rdy: 1 - chan.rdy, val: d)
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Send") case send(d: Datum)
-        @TLAName("Rcv") case receive
+    @Action("Rcv") mutating func receive() {
+        require(chan.rdy != chan.ack)
+        chan = Channel(ack: 1 - chan.ack, rdy: chan.rdy, val: chan.val)
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Channel") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals)
-            let state = State.initially(in: scope, chan: .oneOf(config.dataValues.flatMapping { value in
-                Set<Int>([0, 1]).mapping { bit in
-                    Channel.expression(ack: bit, rdy: bit, val: value)
-                }
-            }))
-
-            Do(Action.Label.send, over: config.dataValues) { d in
-                Guard(state.chan.rdy == state.chan.ack)
-                state.chan.val.set(d)
-                state.chan.rdy.set(1 - state.chan.rdy)
-            }
-            Do(Action.Label.receive, when: state.chan.rdy != state.chan.ack) {
-                state.chan.ack.set(1 - state.chan.ack)
-            }
-            Invariant("TypeInvariant") {
-                config.dataValues.contains(state.chan.val)
-                    && (0...1).contains(state.chan.rdy)
-                    && (0...1).contains(state.chan.ack)
-            }
-        }
+    @Invariant("TypeInvariant") var typeInvariant: Bool {
+        dataValues.contains(chan.val) && (0...1).contains(chan.rdy) && (0...1).contains(chan.ack)
     }
 }
 

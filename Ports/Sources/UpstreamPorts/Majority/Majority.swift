@@ -5,63 +5,64 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// Boyer–Moore majority voting, with the upstream MCMajority configuration.
-@TLAModel
-package enum MajorityModel {
+@TLAModel(named: "Majority")
+package struct MajorityModel {
     package enum Element: CaseIterable {
         case A, B, C
     }
-    package struct Configuration {
-        @TLAName("Value") package let choices: Set<Element>
-        @TLAName("bound") package let maximumLength: Int
+
+    @TLAName("Value") package let choices: Set<Element>
+    @TLAName("bound") package let maximumLength: Int
+
+    @TLAName("seq") package var votes: [Element]
+    @TLAName("i") package var nextVote = 1
+    @TLAName("cand") package var candidate: Element
+    @TLAName("cnt") package var balance = 0
+
+    init(choices: Set<Element>, maximumLength: Int) {
+        self.choices = choices
+        self.maximumLength = maximumLength
+        votes = oneOf(Array.all(of: choices, counts: 0...maximumLength))
+        candidate = oneOf(choices)
     }
 
-    package struct State {
-        @TLAName("seq") package var votes: [Element]
-        @TLAName("i") package var nextVote: Int = 1
-        @TLAName("cand") package var candidate: Element
-        @TLAName("cnt") package var balance: Int = 0
-    }
+    @Assumption var validInputs: Bool { !choices.isEmpty && maximumLength >= 0 }
 
-    package enum Action: String, CaseIterable, Sendable { case next = "Next" }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Majority") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers, .sequences, .finiteSets)
-            Assume(config.choices.count > 0 && config.maximumLength >= 0)
-            let state = State.initially(in: scope,
-                votes: .oneOf(Sequences(of: config.choices, lengths: IntRange(0, through: config.maximumLength))),
-                candidate: .oneOf(config.choices))
-
-            Do(Action.next, when: state.nextVote <= state.votes.count) {
-                If(state.balance == 0) {
-                    state.candidate.set(state.votes[state.nextVote])
-                    state.balance.set(1)
-                }.ElseIf(state.candidate == state.votes[state.nextVote]) { state.balance += 1 }
-                else: { state.balance.set(state.balance - 1) }
-                state.nextVote += 1
-            }
-            WeakFairnessNext()
-
-            Invariant("TypeOK") {
-                state.votes.count <= config.maximumLength && state.nextVote >= 1 && state.nextVote <= state.votes.count + 1 && state.balance >= 0
-                    && config.choices.contains(state.candidate)
-                    && state.votes.allSatisfy { vote in config.choices.contains(vote) }
-            }
-            Invariant("Correct") {
-                state.nextVote <= state.votes.count || config.choices.allSatisfy { value in
-                    2 * state.votes.count(where: { $0 == value }) <= state.votes.count || value == state.candidate
-                }
-            }
-            let countedVotes = state.votes.prefix(length: state.nextVote - 1)
-            let candidateOccurrences = countedVotes.count(where: { $0 == state.candidate })
-            Invariant("Inv") {
-                state.balance <= candidateOccurrences
-                    && 2 * (candidateOccurrences - state.balance) <= state.nextVote - 1 - state.balance
-                    && config.choices.allSatisfy { value in
-                        value == state.candidate || 2 * countedVotes.count(where: { $0 == value }) <= state.nextVote - 1 - state.balance
-                    }
-            }
+    @Action("Next") mutating func next() {
+        require(nextVote <= votes.count)
+        let vote = votes[nextVote - 1]
+        if balance == 0 {
+            candidate = vote
+            balance = 1
+        } else if candidate == vote {
+            balance += 1
+        } else {
+            balance = balance - 1
         }
+        nextVote += 1
+    }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        votes.count <= maximumLength && nextVote >= 1 && nextVote <= votes.count + 1 && balance >= 0
+            && choices.contains(candidate) && votes.allSatisfy { vote in choices.contains(vote) }
+    }
+
+    @Invariant("Correct") var correct: Bool {
+        nextVote <= votes.count || choices.allSatisfy { value in
+            2 * votes.filter { $0 == value }.count <= votes.count || value == candidate
+        }
+    }
+
+    @Invariant("Inv") var inductiveInvariant: Bool {
+        let positions = 0..<(nextVote - 1)
+        let candidateOccurrences = positions.filter { votes[$0] == candidate }.count
+        return balance <= candidateOccurrences
+            && 2 * (candidateOccurrences - balance) <= nextVote - 1 - balance
+            && choices.allSatisfy { value in
+                value == candidate || 2 * positions.filter { votes[$0] == value }.count <= nextVote - 1 - balance
+            }
     }
 }
 

@@ -5,52 +5,44 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The published stone-scale puzzle, evaluated as a configured assumption.
-@TLAModel
-package enum StonesModel {
-    package struct Configuration {
-        @TLAName("W") package let totalWeight: Int
-        @TLAName("N") package let stoneCount: Int
+@TLAModel(named: "Stones")
+package struct StonesModel {
+    @TLAName("W") package let totalWeight: Int
+    @TLAName("N") package let stoneCount: Int
+
+    static func SeqSum(_ sequence: [Int]) -> Int {
+        sequence.isEmpty ? 0 : sequence[0] + SeqSum(Array(sequence.dropFirst()))
     }
 
-    package static var spec: TLASpec {
-        #spec(configuration: Configuration.self, named: "Stones") { config in
-            Extends(.integers, .sequences, .finiteSets, .tlc)
-            Assume(config.totalWeight >= 0 && config.stoneCount >= 1 && config.stoneCount <= config.totalWeight &&
-                LetRec("SeqSum", taking: [Int].self,
-                    { (seqSum: LocalRecursion<[Int], Int>, sequence: WithValue<[Int]>) in
-                        If(sequence.isEmpty, then: 0,
-                            else: sequence.head() + seqSum(sequence.tail()))
-                    }, in: { seqSum in
-                        LetRec("Partitions", taking: Pair<[Int], Int>.self,
-                            { (partitions: LocalRecursion<Pair<[Int], Int>, SetExpr<[Int]>>,
-                               input: WithValue<Pair<[Int], Int>>) in
-                                If(input.first().count == config.stoneCount,
-                                   then: SetExpr<[Int]>.literal(input.first()),
-                                   else: IntRange(1, through: If(input.first().isEmpty,
-                                       then: input.second(), else: input.first().head()))
-                                       .filter { x in
-                                           config.stoneCount - input.first().count - 1 <= input.second() - x.expr
-                                               && input.second() <= x.expr * (config.stoneCount - input.first().count)
-                                       }
-                                       .flatMapping { x in
-                                           partitions(Pair.literal(
-                                               input.first().prepending(x.expr),
-                                               input.second() - x.expr))
-                                       })
-                            }, in: { partitions in
-                                partitions(Pair.literal(Array<Int>(), config.totalWeight)).contains { partition in
-                                    If(IntRange(1, through: config.totalWeight).allSatisfy { weight in
-                                        Functions(from: IntRange(1, through: config.stoneCount),
-                                                             to: IntRange(-1, through: 1)).contains { coefficients in
-                                            seqSum(SequenceMapping(length: config.stoneCount) { index in
-                                                coefficients[index.expr] * partition[index.expr]
-                                            }) == weight.expr
-                                        }
-                                    }, then: PrintT(partition), else: false)
-                                } || PrintT("No solution")
-                            })
-                    }))
+    static func partitions(_ totalWeight: Int, _ stoneCount: Int) -> Set<[Int]> {
+        func Partitions(_ input: Pair<[Int], Int>) -> Set<[Int]> {
+            guard input.first.count < stoneCount else { return Set([input.first]) }
+            let maximum = input.first.isEmpty ? input.second : input.first[0]
+            let candidates = (1...maximum).filter { weight in
+                stoneCount - input.first.count - 1 <= input.second - weight
+                    && input.second <= weight * (stoneCount - input.first.count)
+            }
+            return Set(candidates.flatMap { weight in
+                Partitions(Pair(first: [weight] + input.first, second: input.second - weight))
+            })
         }
+        return Partitions(Pair(first: [Int](), second: totalWeight))
+    }
+
+    static func weighsEveryAmount(_ partition: [Int], _ totalWeight: Int, _ stoneCount: Int) -> Bool {
+        let choices = Dictionary.all(from: 1...stoneCount, to: -1...1)
+        return (1...totalWeight).allSatisfy { weight in
+            choices.contains { coefficients in
+                SeqSum((1...stoneCount).map { index in coefficients[index]! * partition[index - 1] }) == weight
+            }
+        }
+    }
+
+    @Assumption var printedSolution: Bool {
+        totalWeight >= 0 && stoneCount >= 1 && stoneCount <= totalWeight
+            && (Self.partitions(totalWeight, stoneCount).contains { partition in
+                Self.weighsEveryAmount(partition, totalWeight, stoneCount) ? printValue(partition) : false
+            } || printValue("No solution"))
     }
 }
 

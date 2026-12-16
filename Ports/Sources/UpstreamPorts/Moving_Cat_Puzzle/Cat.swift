@@ -5,62 +5,52 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/Moving_Cat_Puzzle/Cat.tla and APCat.tla.
-@TLAModel
-package enum CatModel {
+@TLAModel(named: "Cat")
+package struct CatModel {
     package enum Direction: String, CaseIterable {
         case left
         case right
     }
 
-    package struct State {
-        @TLAName("cat_box") package var catBox: Int
-        @TLAName("observed_box") package var observedBox: Int
-        package var direction: Direction
+    @TLAName("Number_Of_Boxes") package let boxCount: Int
+    @TLAName("cat_box") package var catBox: Int
+    @TLAName("observed_box") package var observedBox: Int
+    package var direction: Direction
+
+    var boxes: ClosedRange<Int> { 1...boxCount }
+    var observedBoxes: ClosedRange<Int> { 2...(boxCount - 1) }
+
+    init(boxCount: Int) {
+        self.boxCount = boxCount
+        catBox = oneOf(1...boxCount)
+        observedBox = oneOf(2...(boxCount - 1))
+        direction = oneOf(Direction.allCases)
     }
 
-    package enum Action: String, CaseIterable, Sendable { case next = "Next" }
+    @Assumption var enoughBoxes: Bool { boxCount >= 2 }
 
-    package struct Configuration {
-        @TLAName("Number_Of_Boxes") package let boxCount: Int
-    }
+    @Action("Next") mutating func next() {
+        let destination = oneOf(boxes)
+        require(destination == catBox + 1 || destination == catBox - 1)
+        catBox = destination
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Cat") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals)
-            Assume(config.boxCount >= 2)
-            let boxes = IntRange(1, through: config.boxCount)
-            let observedBoxes = IntRange(2, through: config.boxCount - 1)
-            let state = State.initially(in: scope,
-                catBox: .oneOf(boxes),
-                observedBox: .oneOf(observedBoxes),
-                direction: .oneOf(SetExpr<Direction>.literal(.left, .right)))
-
-            Do(Action.next) {
-                With(boxes) { next in
-                    Guard(next == state.catBox + 1 || next == state.catBox - 1)
-                    state.catBox.set(next)
-                }
-                let nextBox = If(state.direction == Direction.right,
-                    then: state.observedBox + 1, else: state.observedBox - 1)
-                If(observedBoxes.contains(nextBox)) {
-                    state.observedBox.set(nextBox)
-                } else: {
-                    state.direction.set(If(state.direction == Direction.right,
-                        then: Direction.left, else: Direction.right))
-                }
-            }
-            // Observe_Box is total and deterministic, so Next projected onto
-            // cat_box has exactly the Move_Cat relation used by upstream fairness.
-            WeakFairnessNext(on: state.catBox)
-
-            Invariant("TypeOK") {
-                boxes.contains(state.catBox)
-                    && observedBoxes.contains(state.observedBox)
-                    && SetExpr<Direction>.literal(.left, .right).contains(state.direction)
-            }
-            Temporal("Victory", .eventually(state.observedBox == state.catBox))
+        let nextBox = direction == Direction.right ? observedBox + 1 : observedBox - 1
+        if observedBoxes.contains(nextBox) {
+            observedBox = nextBox
+        } else {
+            direction = direction == Direction.right ? Direction.left : Direction.right
         }
     }
+
+    // The observer's move is total, so projecting Next onto cat_box gives Move_Cat.
+    @Fairness var moveCat: FairnessRule<Action> { .weak(.next, on: catBox) }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        boxes.contains(catBox) && observedBoxes.contains(observedBox)
+            && Direction.allCases.contains(direction)
+    }
+
+    @Temporal("Victory") var victory: TemporalProperty { .eventually(observedBox == catBox) }
 }
 
 package enum CatChecks {

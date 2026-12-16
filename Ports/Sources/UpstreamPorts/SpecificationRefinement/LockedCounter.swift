@@ -4,58 +4,36 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum LockedCounter {
-    package struct State {
-        @TLAName("pc") package var phase: [Int: String]
-        package var counter: Int = 0
-        @TLAName("tmp") package var savedCounter: [Int: Int]
-        @TLAName("lock") package var lockOwner: Int = 0
+@TLAModel(named: "good")
+package struct LockedCounter {
+    @TLAName("pc") package var phase: [Int: String] = [1: "start", 2: "start"]
+    package var counter = 0
+    @TLAName("tmp") package var savedCounter: [Int: Int] = [1: 0, 2: 0]
+    @TLAName("lock") package var lockOwner = 0
+
+    @Action("GetCounter") mutating func read(@In(1...2) thread: Int) {
+        require(phase[thread]! == "start")
+        require(lockOwner == 0)
+        lockOwner = thread
+        phase[thread] = "inc"
+        savedCounter[thread] = counter
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("GetCounter") case read(thread: Int)
-        @TLAName("IncCounter") case write(thread: Int)
+    @Action("IncCounter") mutating func write(@In(1...2) thread: Int) {
+        require(phase[thread]! == "inc")
+        require(lockOwner == thread)
+        lockOwner = 0
+        phase[thread] = "done"
+        counter = savedCounter[thread]! + 1
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "good") { (scope: SpecificationScope) in
-            let threads = IntRange(1, through: 2)
-            let state = State.initially(in: scope,
-                phase: .value(Dictionary<Int, String>.mapping(over: threads) { _ in "start" }),
-                savedCounter: .value(Dictionary<Int, Int>.mapping(over: threads) { _ in 0 }))
+    // Reading is invisible in the atomic machine. Writing must perform the increment.
+    @Refinement("Refinement") var atomic: AtomicCounter.State {
+        .init(phase: phase.mapValues { $0 == "inc" ? "start" : $0 }, counter: counter)
+    }
 
-            Do(Action.Label.read, over: threads) { thread in
-                Guard(state.phase[thread] == "start")
-                Guard(state.lockOwner == 0)
-                state.lockOwner.set(thread)
-                state.phase[thread].set("inc")
-                state.savedCounter[thread].set(state.counter)
-            }
-            Do(Action.Label.write, over: threads) { thread in
-                Guard(state.phase[thread] == "inc")
-                Guard(state.lockOwner == thread)
-                state.lockOwner.set(0)
-                state.phase[thread].set("done")
-                state.counter.set(state.savedCounter[thread] + 1)
-            }
-
-            // The read is invisible to the atomic counter. The write must perform the increment.
-            let atomic = Instance(of: AtomicCounter.Machine.self) {}
-            let atomicPhase = Dictionary<Int, String>.mapping(over: threads) { thread in
-                If(state.phase[thread] == "inc", then: "start", else: state.phase[thread])
-            }
-            Refinement("Refinement", instance: atomic) {
-                Map(\.phase, projecting: atomicPhase)
-                Map(\.counter, from: state.counter)
-            }
-            let split = Instance(of: SplitCounter.Machine.self) {}
-            Refinement("RefinesBad", instance: split) {
-                Map(\.phase, from: state.phase)
-                Map(\.counter, from: state.counter)
-                Map(\.savedCounter, from: state.savedCounter)
-            }
-        }
+    @Refinement("RefinesBad") var split: SplitCounter.State {
+        .init(phase: phase, counter: counter, savedCounter: savedCounter)
     }
 }
 

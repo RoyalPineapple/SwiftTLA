@@ -281,6 +281,50 @@ struct OrderedAssignmentLoweringTests {
         try OrderedIntSourceWitness.verify(source: source, declarationNamed: name)
     }
 
+    @Test("The struct witness rejects changed initializers, ordered writes and one-based operands")
+    func authoredStructIntSyntaxRejectsDrift() throws {
+        let authored = """
+        @TLAModel
+        struct IndexedInt {
+            var row: [Int] = [7, 7]
+            var cursor = 0
+            var result = 0
+
+            @Action("Copy") mutating func copy() {
+                require(cursor < row.count)
+                if cursor == 0 {
+                    let saved = row[cursor]
+                    let other = row[1]
+                    result = saved
+                    cursor += 1
+                } else {
+                    result = row[0]
+                }
+            }
+        }
+        """
+        let parsed = try CompiledModel(source: authored, declarationNamed: "IndexedInt").parsedSpecification
+        try OrderedIntSourceWitness.verify(source: authored, declarationNamed: "IndexedInt")
+        let mutations = [
+            ("var result = 0", "var result = 1", "variables.authoredIntInitializers"),
+            ("@Action(\"Copy\")", "@Action(\"Moved\")", "actions.authoredLabels"),
+            ("result = saved", "result = other", "actions.Copy.authoredSyntax"),
+            ("result = row[0]", "result = row[1]", "actions.Copy.authoredSyntax"),
+            ("result = saved\n            cursor += 1", "cursor += 1\n            result = saved", "actions.Copy.authoredSyntax"),
+        ]
+        for (before, after, path) in mutations {
+            let changed = authored.replacingOccurrences(of: before, with: after)
+            try #require(changed != authored)
+            let syntax = try #require(Parser.parse(source: changed).statements.first?.item.as(StructDeclSyntax.self))
+            do {
+                try OrderedIntSourceWitness.verifyStruct(syntax, parsed: parsed)
+                Issue.record("The struct witness accepted \(before) changed to \(after)")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.path == path)
+            }
+        }
+    }
+
     @Test("Authored sequential Int syntax agrees with its parsed initial values and ordered steps")
     func authoredSequentialIntSyntaxRejectsDrift() throws {
         let source = sequentialSource

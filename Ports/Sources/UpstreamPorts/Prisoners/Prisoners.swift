@@ -5,83 +5,77 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/Prisoners/Prisoners.tla, Prisoners.cfg.
-@TLAModel
-package enum PrisonersModel {
+@TLAModel(named: "Prisoners")
+package struct PrisonersModel {
     package enum PrisonerID: CaseIterable {
         case p1, p2, p3, p4
-
     }
 
-    package struct Configuration {
-        @TLAName("Prisoner") package let prisoners: Set<PrisonerID>
-        @TLAName("Counter") package let designatedCounter: PrisonerID
+    @TLAName("Prisoner") package let prisoners: Set<PrisonerID>
+    @TLAName("Counter") package let designatedCounter: PrisonerID
+
+    package var switchAUp: Bool = oneOf([false, true])
+    package var switchBUp: Bool = oneOf([false, true])
+    package var timesSwitched: [PrisonerID: Int]
+    package var count = 0
+
+    var otherPrisoners: Set<PrisonerID> { prisoners.subtracting(Set([designatedCounter])) }
+    var done: Bool { count == 2 * (prisoners.count - 1) }
+
+    init(prisoners: Set<PrisonerID>, designatedCounter: PrisonerID) {
+        self.prisoners = prisoners
+        self.designatedCounter = designatedCounter
+        timesSwitched = Dictionary(uniqueKeysWithValues: prisoners.subtracting(Set([designatedCounter])).map { prisoner in
+            (prisoner, 0)
+        })
     }
 
-    package struct State {
-        package var switchAUp: Bool
-        package var switchBUp: Bool
-        package var timesSwitched: [PrisonerID: Int]
-        package var count: Int = 0
-    }
+    @Assumption var validPopulation: Bool { prisoners.contains(designatedCounter) && prisoners.count > 1 }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("CounterStep") case countSignalOrFlipSwitchB
-        @TLAName("NonCounterStep") case signalCounterOrFlipSwitchB(prisoner: PrisonerID)
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Prisoners") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals, .finiteSets)
-            Assume(config.prisoners.contains(config.designatedCounter) && config.prisoners.count > 1)
-            let otherPrisoners = config.prisoners.removing(config.designatedCounter)
-            let state = State.initially(in: scope,
-                switchAUp: .oneOf(Bool.all),
-                switchBUp: .oneOf(Bool.all),
-                timesSwitched: .value(Dictionary<PrisonerID, Int>.mapping(over: otherPrisoners) { _ in 0 }))
-
-            let countSignalOrFlipSwitchB = Do(Action.Label.countSignalOrFlipSwitchB) {
-                If(state.switchAUp) {
-                    state.switchAUp.set(false)
-                    state.count += 1
-                } else: {
-                    state.switchBUp.set(!state.switchBUp)
-                }
-            }
-            let signalCounterOrFlipSwitchB = Do(Action.Label.signalCounterOrFlipSwitchB, over: otherPrisoners) { prisoner in
-                If(!state.switchAUp && state.timesSwitched[prisoner] < 2) {
-                    state.switchAUp.set(true)
-                    state.timesSwitched[prisoner] += 1
-                } else: {
-                    state.switchBUp.set(!state.switchBUp)
-                }
-            }
-
-            WeakFairness(countSignalOrFlipSwitchB)
-            WeakFairness(each: signalCounterOrFlipSwitchB)
-
-            let done = state.count == 2 * (config.prisoners.count - 1)
-            Invariant("TypeOK") {
-                Bool.all.contains(state.switchAUp)
-                    && Bool.all.contains(state.switchBUp)
-                    && Functions(from: otherPrisoners, to: IntRange(0, through: 2)).contains(state.timesSwitched)
-                    && IntRange(0, through: 2 * config.prisoners.count - 1).contains(state.count)
-            }
-            Invariant("CountInvariant") {
-                let total = LetRec("sum", over: Subsets(of: otherPrisoners), taking: Set<PrisonerID>.self,
-                    { sum, remaining in
-                        If(remaining.isEmpty, then: 0, else:
-                            state.timesSwitched[Select(from: remaining) { _ in true }]
-                                + sum(remaining.removing(Select(from: remaining) { _ in true })))
-                    }, in: { sum in sum(otherPrisoners) })
-                let oneIfUp = If(state.switchAUp, then: 1, else: 0)
-                SetExpr<Int>.literal(total - oneIfUp, total - oneIfUp + 1).contains(state.count)
-            }
-            Temporal("Safety", .always(!done || otherPrisoners.allSatisfy { prisoner in
-                state.timesSwitched[prisoner] > 0
-            }))
-            Eventually("Liveness", done)
+    @Action("CounterStep", fairness: .weak) mutating func countSignalOrFlipSwitchB() {
+        if switchAUp {
+            switchAUp = false
+            count += 1
+        } else {
+            switchBUp = !switchBUp
         }
     }
+
+    @Action("NonCounterStep", fairness: .weakForEach)
+    mutating func signalCounterOrFlipSwitchB(@In(\Self.otherPrisoners) prisoner: PrisonerID) {
+        if !switchAUp && timesSwitched[prisoner]! < 2 {
+            switchAUp = true
+            timesSwitched[prisoner] = timesSwitched[prisoner]! + 1
+        } else {
+            switchBUp = !switchBUp
+        }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Dictionary.all(from: otherPrisoners, to: 0...2).contains(timesSwitched)
+            && (0...(2 * prisoners.count - 1)).contains(count)
+    }
+
+    static func sum(_ counts: [PrisonerID: Int], _ members: Set<PrisonerID>) -> Int {
+        func total(_ remaining: Set<PrisonerID>) -> Int {
+            guard !remaining.isEmpty else { return 0 }
+            let prisoner = remaining.first(where: { _ in true })!
+            return counts[prisoner]! + total(remaining.subtracting(Set([prisoner])))
+        }
+        return total(members)
+    }
+
+    @Invariant("CountInvariant") var countInvariant: Bool {
+        let total = Self.sum(timesSwitched, otherPrisoners)
+        let oneIfUp = switchAUp ? 1 : 0
+        return Set([total - oneIfUp, total - oneIfUp + 1]).contains(count)
+    }
+
+    @Temporal("Safety") var safety: TemporalProperty {
+        .always(!done || otherPrisoners.allSatisfy { prisoner in timesSwitched[prisoner]! > 0 })
+    }
+
+    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(done) }
 }
 
 package enum PrisonersChecks {

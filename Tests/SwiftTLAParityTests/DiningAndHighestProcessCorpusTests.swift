@@ -1,0 +1,70 @@
+import PortTestScope
+import SwiftTLA
+import Testing
+import UpstreamPorts
+
+@Suite(PublishedPortsScope())
+struct DiningAndHighestProcessCorpusTests {
+    @Test("One philosopher takes the published Loop, Eat and Think edges with one physical fork")
+    func oneSeatControl() throws {
+        var machine = try #require(try DiningPhilosophersChecks.oneSeat.initialMachines().first)
+        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let forks = try #require(TLAStateProjection.Token(validating: "forks"))
+        let turn = DiningPhilosophersModel.Action.takeTurn(process: 1)
+        let eat = DiningPhilosophersModel.Action.eat(process: 1)
+        let think = DiningPhilosophersModel.Action.think(process: 1)
+        func position(_ expected: String, clean: Bool) throws {
+            let formal = try machine.formalProjection(of: machine.snapshot)
+            #expect(formal.entries.map(\.token.description) == ["forks", "pc", "philosopher"])
+            #expect(formal.value(for: pc) == .function([.int(1): .string(expected)]))
+            #expect(formal.value(for: forks) == .function([.int(1): .record(["holder": .int(1), "clean": .bool(clean)])]))
+        }
+        #expect(try machine.formalCall(for: turn) == .init(name: "Loop", arguments: [.int(1)]))
+        #expect(try machine.formalCall(for: eat) == .init(name: "Eat", arguments: [.int(1)]))
+        #expect(try machine.formalCall(for: think) == .init(name: "Think", arguments: [.int(1)]))
+        try position("Loop", clean: false)
+        try machine.send(turn)
+        try position("Loop", clean: true)
+        try machine.send(turn)
+        try position("Eat", clean: true)
+        try machine.send(eat)
+        try position("Loop", clean: false)
+        try machine.send(turn)
+        try position("Think", clean: true)
+        try machine.send(think)
+        try position("Loop", clean: true)
+    }
+
+    @Test("Find Highest terminates with a separate lb turn after the final value")
+    func findHighestTerminalControl() throws {
+        let initialMachines = try FindHighestChecks.shortSequences.initialMachines()
+        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        for input in [[], [2, 1]] {
+            var machine = try #require(initialMachines.first { $0.state.values == input })
+            func position(_ expected: String) throws {
+                let formal = try machine.formalProjection(of: machine.snapshot)
+                #expect(formal.entries.map(\.token.description) == ["f", "h", "i", "pc"])
+                #expect(formal.value(for: pc) == .string(expected))
+            }
+            #expect(try machine.formalCall(for: .scanNextValue) == .init(name: "lb"))
+            try position("lb")
+            for index in input.indices {
+                try machine.send(.scanNextValue)
+                #expect(machine.state.nextIndex == index + 2)
+                #expect(machine.state.highest == input[...index].max())
+                try position("lb")
+            }
+            let atEnd = machine.state
+            try machine.send(.scanNextValue)
+            try position("Done")
+            #expect(machine.state == atEnd)
+            let enabled = try machine.enabledActions()
+            #expect(enabled.count == 1)
+            let terminal = try #require(enabled.first)
+            #expect(try machine.formalCall(for: terminal) == .init(name: "Terminating"))
+            let completed = machine.snapshot
+            try machine.send(terminal)
+            #expect(machine.snapshot == completed)
+        }
+    }
+}

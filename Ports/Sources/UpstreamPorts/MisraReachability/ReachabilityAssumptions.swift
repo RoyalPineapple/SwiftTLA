@@ -3,58 +3,54 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum ReachabilityAssumptions {
+@TLAModel(named: "MCReachabilityTest")
+package struct ReachabilityAssumptions {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4
     }
-    package struct Configuration {
-        @TLAName("Nodes") package let nodes: Set<Node>
-        @TLAName("RandomSuccCount") package let samples: Int
+
+    @TLAName("Nodes") package let nodes: Set<Node>
+    @TLAName("RandomSuccCount") package let samples: Int
+
+    static func FollowsEdges(_ path: [Node], _ graph: [Node: Set<Node>]) -> Bool {
+        (0..<(path.count - 1)).allSatisfy { i in graph[path[i]]!.contains(path[i + 1]) }
     }
 
-    package static var spec: TLASpec {
-        #spec(configuration: Configuration.self, named: "MCReachabilityTest") { config in
-            Extends(.tlc)
-            let nodes = config.nodes
-            let subsets = Subsets(of: nodes)
-            let allGraphs = Functions(from: nodes, to: subsets)
-            FormalDefinition("FollowsEdges", taking: [Node].self, Dictionary<Node, Set<Node>>.self) { path, graph -> Expr<Bool> in
-                IntRange(1, through: path.count - 1).allSatisfy { i in
-                    graph[path[i]].contains(path[i + 1])
-                }
+    static func ReachableFrom(_ starts: Set<Node>, _ graph: [Node: Set<Node>], _ nodes: Set<Node>) -> Set<Node> {
+        let paths = Array.all(of: nodes, counts: 1...nodes.count)
+        return nodes.filter { end in
+            paths.contains { path in
+                starts.contains(path[0]) && path[path.count - 1] == end && FollowsEdges(path, graph)
             }
-            let paths = Sequences(of: nodes, lengths: IntRange(1, through: nodes.count))
-            FormalDefinition("ReachableFrom", taking: Set<Node>.self, Dictionary<Node, Set<Node>>.self) { starts, graph -> Expr<Set<Node>> in
-                nodes.filter { end in
-                    paths.contains { path in
-                        starts.contains(path[1]) && path[path.count] == end
-                            && FormalCall(as: Bool.self, "FollowsEdges", path, graph)
-                    }
-                }
-            }
-
-            FormalDefinition("CheckGraph", taking: Dictionary<Node, Set<Node>>.self) { graph -> Expr<Bool> in
-                subsets.allSatisfy { s in
-                    let reachable = FormalCall(as: Set<Node>.self, "ReachableFrom", s, graph)
-                    return s.isSubset(of: reachable)
-                        && subsets.allSatisfy { t in
-                            !s.allSatisfy { n in graph[n].isSubset(of: s.union(t)) }
-                                || s.union(FormalCall(as: Set<Node>.self, "ReachableFrom", t, graph))
-                                    == FormalCall(as: Set<Node>.self, "ReachableFrom", s.union(t), graph)
-                        }
-                        && s.allSatisfy { n in reachable.contains(n) && reachable == FormalCall(as: Set<Node>.self, "ReachableFrom", s.union(graph[n]), graph) }
-                } && FormalCall(as: Set<Node>.self, "ReachableFrom", Set<Node>(), graph).isEmpty
-            }
-            let sampledGraphs = IntRange(1, through: config.samples).mapping { _ in
-                Dictionary<Node, Set<Node>>.mapping(over: nodes) { _ in RandomElement(from: subsets) }
-            }
-            Assume(If(config.samples == 0, then: allGraphs.allSatisfy { graph in
-                FormalCall(as: Bool.self, "CheckGraph", graph)
-            }, else: sampledGraphs.allSatisfy { graph in
-                FormalCall(as: Bool.self, "CheckGraph", graph)
-            }))
         }
+    }
+
+    static func CheckGraph(_ graph: [Node: Set<Node>], _ nodes: Set<Node>) -> Bool {
+        let subsets = Set.all(subsetsOf: nodes)
+        return subsets.allSatisfy { s in
+            let reachable = ReachableFrom(s, graph, nodes)
+            return s.isSubset(of: reachable)
+                && subsets.allSatisfy { t in
+                    !s.allSatisfy { n in graph[n]!.isSubset(of: s.union(t)) }
+                        || s.union(ReachableFrom(t, graph, nodes)) == ReachableFrom(s.union(t), graph, nodes)
+                }
+                && s.allSatisfy { n in
+                    reachable.contains(n) && reachable == ReachableFrom(s.union(graph[n]!), graph, nodes)
+                }
+        } && ReachableFrom(Set<Node>(), graph, nodes).isEmpty
+    }
+
+    static func SampleGraph(_ nodes: Set<Node>, _ subsets: Set<Set<Node>>) -> [Node: Set<Node>] {
+        Dictionary(uniqueKeysWithValues: nodes.map { node in (node, randomElement(from: subsets)) })
+    }
+
+    @Assumption var reachabilityIdentities: Bool {
+        let subsets = Set.all(subsetsOf: nodes)
+        return samples == 0
+            ? Dictionary.all(from: nodes, to: subsets).allSatisfy { graph in Self.CheckGraph(graph, nodes) }
+            : Set((1...samples).map { _ in Self.SampleGraph(nodes, subsets) }).allSatisfy { graph in
+                Self.CheckGraph(graph, nodes)
+            }
     }
 }
 

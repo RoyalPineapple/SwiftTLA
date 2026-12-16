@@ -5,27 +5,22 @@ import SwiftTLA
 import SwiftTLAMacros
 import UpstreamFormalModules
 
-/// The bounded KeyValueStore snapshot-isolation model from the upstream
-/// PlusCal corpus.
-///
-/// `ops` deliberately remains process-local.  `family(for:)` is used only by
-/// the published cross-transaction invariant, where the upstream model reads
-/// the complete generated local function through `Range(ops)`.
-@PortModel
-package enum KVsnapModel {
-    package enum Key: CaseIterable {
+/// The bounded KeyValueStore snapshot-isolation model from the upstream PlusCal corpus.
+@PortModel(named: "KVsnap")
+package struct KVsnapModel {
+    package enum Key: CaseIterable, Sendable {
         case k1, k2
     }
 
-    package enum Transaction: CaseIterable {
+    package enum Transaction: CaseIterable, Sendable {
         case t1, t2, t3
     }
 
-    package enum NoValue: CaseIterable {
+    package enum NoValue: CaseIterable, Sendable {
         @TLAName("NoVal") case noVal
     }
 
-    package enum OperationKind: String, CaseIterable {
+    package enum OperationKind: String, CaseIterable, Sendable {
         case read, write
     }
 
@@ -37,133 +32,122 @@ package enum KVsnapModel {
         package let value: Value
     }
 
-    package struct State {
-        package var store: [Key: Value]
-        package var tx: Set<Transaction> = Set<Transaction>()
-        package var missed: [Transaction: Set<Key>]
+    private static let keys = Set<Key>([.k1, .k2])
+    private static let transactionIDs = Set<Transaction>([.t1, .t2, .t3])
+    private static let values = Set<Value>([
+        Value.first(Transaction.t1), Value.first(Transaction.t2), Value.first(Transaction.t3), Value.second(NoValue.noVal)
+    ])
+
+    package var store: [Key: Value]
+    package var tx: Set<Transaction>
+    package var missed: [Transaction: Set<Key>]
+
+    @Control var snapshotStore: [Transaction: [Key: Value]]
+    @Control @TLAName("read_keys") var readKeys: [Transaction: Set<Key>]
+    @Control @TLAName("write_keys") var writeKeys: [Transaction: Set<Key>]
+    @Control var ops: [Transaction: [Operation]]
+
+    init() {
+        store = Self.initialState(Self.keys)
+        tx = Set<Transaction>()
+        missed = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Set<Key>()) })
+        snapshotStore = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Self.initialState(Self.keys)) })
+        readKeys = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Set<Key>()) })
+        writeKeys = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, Set<Key>()) })
+        ops = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { ($0, [Operation]()) })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("START") case start(process: Transaction)
-        @TLAName("READ") case read(process: Transaction)
-        @TLAName("UPDATE") case update(process: Transaction)
-        @TLAName("COMMIT") case commit(process: Transaction)
-        case Terminating
+    private var transactions: Set<Transaction> { Self.transactionIDs }
+
+    @TLAInstance private var utilities: KeyValueStoreUtil.Type { KeyValueStoreUtil.self }
+
+    @TLAInstance @TLAName("CC") private var cc: ClientCentric.Bound<Key, Value, Operation> {
+        .init(Keys: Self.keys, Values: Self.values)
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "KVsnap") { (scope: SpecificationScope) in
-            Extends(.integers, .sequences, .finiteSets)
-            Import(KeyValueStoreUtil.module)
+    @TLAName("InitialState")
+    private static func initialState(_ keys: Set<Key>) -> [Key: Value] {
+        Dictionary(uniqueKeysWithValues: keys.map { key in (key, Value.second(NoValue.noVal)) })
+    }
 
-            Constant("k1", Key.k1)
-            Constant("k2", Key.k2)
-            Constant("t1", Transaction.t1)
-            Constant("t2", Transaction.t2)
-            Constant("t3", Transaction.t3)
-            Constant("NoVal", NoValue.noVal)
-            let keys = Set<Key>([.k1, .k2])
-            let transactions = Set<Transaction>([.t1, .t2, .t3])
-            let values = SetExpr<Value>.literal(
-                Value.first(.t1), Value.first(.t2), Value.first(.t3), Value.second(.noVal))
-            Symmetry("TxId", Set(Transaction.all))
-            Instance("CC", of: ClientCentric.module, with: [
-                ModuleArgument("Keys", value: keys),
-                ModuleArgument("Values", value: values),
-            ])
-            FormalDefinition(
-                "InitialState",
-                parameters: [],
-                body: Dictionary<Key, Value>.mapping(over: keys) { _ in Value.second(Expr<NoValue>(.noVal)) }.raw
-            )
-            let state = State.initially(in: scope,
-                store: .value(FormalCall("InitialState")),
-                missed: .value(Dictionary<Transaction, Set<Key>>.mapping(over: transactions) { _ in Set<Key>() }))
-            Algorithm("KVsnap") {
+    private static func transactionValue(_ id: Transaction) -> Value { Value.first(id) }
 
-                Each(Transaction.all, fairness: .weak) { selfID, process in
-                    let snapshotStore: LocalVariable<[Key: Value]> = process.localVar(initial: FormalCall("InitialState")
-                    )
-                    let read_keys: LocalVariable<Set<Key>> = process.localVar(initial: Set<Key>())
-                    let write_keys: LocalVariable<Set<Key>> = process.localVar(initial: Set<Key>())
-                    let ops: LocalVariable<[Operation]> = process.localVar(initial: [])
+    private static func sequence(of operations: Set<Operation>) -> [Operation] {
+        let end = operations.count + 1
+        let ordering = Dictionary.all(from: 1..<end, to: operations).first(where: { candidate in
+            Set(candidate.values).count == operations.count
+        })!
+        return (1..<end).map { position in ordering[position]! }
+    }
 
-                    Do(Action.Label.start) {
-                        state.tx.insert(selfID)
-                        snapshotStore.set(state.store)
-                        With(NonEmptySubsets(of: keys)) { reads in
-                            With(NonEmptySubsets(of: keys)) { writes in
-                                read_keys.set(reads.expr)
-                                write_keys.set(writes.expr)
-                            }
-                        }
-                    }
+    @Process("KVsnap")
+    mutating func transaction(@In(\Self.transactions) id: Transaction) async {
+        await start(id)
+        await read(id)
+        await update(id)
+        await commit(id)
+    }
 
-                    Do(Action.Label.read) {
-                        let reads: Expr<Set<Operation>> = read_keys.expr.mapping { key in
-                            ModuleCall(as: Operation.self, "CC", "r", key.expr, snapshotStore[key.expr])
-                        }
-                        ops.set(ops.expr.concatenating(
-                                InjectiveSequence(from: reads)
-                            ))
-                    }
+    @TLAName("START")
+    mutating func start(_ id: Transaction) {
+        tx.insert(id)
+        snapshotStore[id] = store
+        let reads = oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
+        let writes = oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
+        readKeys[id] = reads
+        writeKeys[id] = writes
+    }
 
-                    Do(Action.Label.update) {
-                        snapshotStore.set(Dictionary<Key, Value>.mapping(over: keys) { key in
-                            If(
-                                write_keys.expr.contains(key),
-                                then: Value.first(selfID.expr),
-                                else: snapshotStore[key.expr]
-                            )
-                        })
-                    }
+    @TLAName("READ")
+    mutating func read(_ id: Transaction) {
+        let reads = Set(readKeys[id]!.map { key in cc.r(key, snapshotStore[id]![key]!) })
+        ops[id]!.append(contentsOf: Self.sequence(of: reads))
+    }
 
-                    Do(Action.Label.commit) {
-                        If(state.missed[selfID].intersection(write_keys.expr).isEmpty) {
-                            Let(state.tx.removing(selfID.expr)) { committedTransactions in
-                                state.tx.set(committedTransactions.expr)
-                                state.missed.set(Dictionary<Transaction, Set<Key>>.mapping(over: transactions) { other in
-                                    If(
-                                        committedTransactions.expr.contains(other),
-                                        then: state.missed[other.expr].union(write_keys.expr),
-                                        else: state.missed[other.expr]
-                                    )
-                                })
-                                state.store.set(Dictionary<Key, Value>.mapping(over: keys) { key in
-                                    If(
-                                        write_keys.expr.contains(key),
-                                        then: snapshotStore[key.expr],
-                                        else: state.store[key.expr]
-                                    )
-                                })
-                                let writes: Expr<Set<Operation>> = write_keys.expr.mapping { key in
-                                    ModuleCall(as: Operation.self, "CC", "w", key.expr, Value.first(selfID.expr))
-                                }
-                                ops.set(ops.expr.concatenating(
-                                        InjectiveSequence(from: writes)
-                                    ))
-                            }
-                        }
-                    }
+    @TLAName("UPDATE")
+    mutating func update(_ id: Transaction) {
+        let writes = writeKeys[id]!
+        let previous = snapshotStore[id]!
+        let value = Self.transactionValue(id)
+        snapshotStore[id] = Dictionary(uniqueKeysWithValues: Self.keys.map { key in
+            (key, writes.contains(key) ? value : previous[key]!)
+        })
+    }
 
-                    Invariant("SnapshotIsolation") {
-                        ModuleCall(
-                            as: Bool.self,
-                            "CC", "SnapshotIsolation",
-                            FormalCall(as: Dictionary<Key, Value>.self, "InitialState"),
-                            FunctionOperators.range(ops.family(for: Transaction.self))
-                        )
-                    }
-                }
-
-                Invariant("TypeOK") {
-                    state.store.keys == keys && keys.allSatisfy { key in values.contains(state.store[key]) }
-                        && state.tx.isSubset(of: transactions) && state.missed.keys == transactions
-                        && transactions.allSatisfy { transaction in state.missed[transaction].isSubset(of: keys) }
-                }
-                Eventually("Termination", Transaction.all.allSatisfy { Finished($0) })
-            }
+    @TLAName("COMMIT")
+    mutating func commit(_ id: Transaction) {
+        let writes = writeKeys[id]!
+        if missed[id]!.intersection(writes).isEmpty {
+            let stillOpen = tx.subtracting(Set([id]))
+            tx = stillOpen
+            missed = Dictionary(uniqueKeysWithValues: Self.transactionIDs.map { other in
+                (other, stillOpen.contains(other) ? missed[other]!.union(writes) : missed[other]!)
+            })
+            let snapshot = snapshotStore[id]!
+            store = Dictionary(uniqueKeysWithValues: Self.keys.map { key in
+                (key, writes.contains(key) ? snapshot[key]! : store[key]!)
+            })
+            let value = Self.transactionValue(id)
+            let changes = Set(writes.map { key in cc.w(key, value) })
+            ops[id]!.append(contentsOf: Self.sequence(of: changes))
         }
+    }
+
+    @Symmetry("TxId") var transactionSymmetry: Set<Transaction> { Set(Transaction.allCases) }
+    @Fairness var transactionFairness: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
+
+    @Invariant("SnapshotIsolation") var snapshotIsolation: Bool {
+        cc.SnapshotIsolation(Self.initialState(Self.keys), FunctionOperators.range(ops))
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(store.keys) == Self.keys && Self.keys.allSatisfy { key in Self.values.contains(store[key]!) }
+            && tx.isSubset(of: Self.transactionIDs) && Set(missed.keys) == Self.transactionIDs
+            && Self.transactionIDs.allSatisfy { transaction in missed[transaction]!.isSubset(of: Self.keys) }
+    }
+
+    @Temporal("Termination") var termination: TemporalProperty {
+        .eventually(Self.transactionIDs.allSatisfy { id in isFinished(of: id) })
     }
 }
 

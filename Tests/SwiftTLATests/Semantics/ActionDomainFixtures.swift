@@ -2,69 +2,45 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum SelectedRecordAction {
+struct SelectedRecordAction {
     struct Packet: Hashable, Sendable {
         let count: Int
         let ready: Bool
-
     }
 
-    struct State {
-        var query: Packet
-        var seen: Bool = false
+    var query: Packet = Packet(count: 3, ready: false)
+    var seen: Bool = false
+
+    var admissiblePackets: Set<Packet> { Set([Packet(count: 1, ready: false)]) }
+
+    @Action("write") mutating func write(@In(\Self.admissiblePackets) packet: Packet) {
+        query = packet
     }
 
-    enum Action: Hashable, Sendable {
-        case write(packet: Packet)
-        case probe
+    @Action("probe") mutating func probe() {
+        require(isEnabled(.action(.write(packet: query))))
+        seen = true
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SelectedRecordAction") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                query: .value(Packet(count: 3, ready: false)))
-
-            let write = Do(Action.Label.write, over: SetExpr<Packet>.literal(Packet(count: 1, ready: false))) { packet in
-                state.query.set(packet)
-            }
-            Do(Action.Label.probe) {
-                Guard(write.isEnabled(for: state.query))
-                state.seen.set(true)
-            }
-            Invariant("CanWrite") { write.isEnabled(for: state.query) }
-        }
-    }
+    @Invariant("CanWrite") var canWrite: Bool { isEnabled(.action(.write(packet: query))) }
 }
 
 @TLAModel
-enum NestedSetActionDomain {
-    struct Configuration {
-        @TLADomain(IntRange(1, through: 3)) package let limit: Int
-    }
+struct NestedSetActionDomain {
+    @TLADomain(IntRange(1, through: 3)) package let limit: Int
+    var value: Int = 0
 
-    struct State {
-        var value: Int = 0
-    }
+    var base: Set<Int> { Set(1...limit) }
+    var union4: Set<Int> { base.union(base).union(base).union(base).union(base) }
+    var union8: Set<Int> { union4.union(base).union(base).union(base).union(base) }
+    var union12: Set<Int> { union8.union(base).union(base).union(base).union(base) }
+    var union16: Set<Int> { union12.union(base).union(base).union(base).union(base) }
+    var union20: Set<Int> { union16.union(base).union(base).union(base).union(base) }
+    var union24: Set<Int> { union20.union(base).union(base).union(base).union(base) }
+    var low: Set<Int> { Set(1...2) }
+    var middle: Set<Int> { Set(2...2) }
+    var domain: Set<Int> { union24.intersection(base).subtracting(low.subtracting(middle)) }
 
-    enum Action: Hashable, Sendable {
-        case select(item: Int)
-        case reset
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "NestedSetActionDomain") { state, config in
-            let base = IntRange(1, through: config.limit)
-            let union4 = base.union(base).union(base).union(base).union(base)
-            let union8 = union4.union(base).union(base).union(base).union(base)
-            let union12 = union8.union(base).union(base).union(base).union(base)
-            let union16 = union12.union(base).union(base).union(base).union(base)
-            let union20 = union16.union(base).union(base).union(base).union(base)
-            let union24 = union20.union(base).union(base).union(base).union(base)
-            let low = IntRange(1, through: 2)
-            let middle = IntRange(2, through: 2)
-            let domain = union24.intersection(base).subtracting(low.subtracting(middle))
-            Do(Action.Label.select, over: domain) { item in state.value.set(item) }
-            Do(Action.Label.reset) { state.value.set(0) }
-        }
-    }
+    @Action("select") mutating func select(@In(\Self.domain) item: Int) { value = item }
+    @Action("reset") mutating func reset() { value = 0 }
 }

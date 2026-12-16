@@ -4,67 +4,71 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum TeachingSimpleRegularModel {
-    package struct Configuration: Sendable {
-        @TLAName("N") package let processCount: Int
+@TLAModel(named: "SimpleRegular")
+package struct TeachingSimpleRegularModel {
+    @TLAName("N") package let processCount: Int
+    @TLAName("x") package var flags: [Int: Set<Int>]
+    @TLAName("y") package var observations: [Int: Int]
+
+    var processes: Range<Int> { 0..<processCount }
+    var everyoneFinished: Bool { processes.allSatisfy { process in isFinished(of: process) } }
+    var someoneSawFlag: Bool { processes.contains { process in observations[process]! == 1 } }
+
+    init(processCount: Int) {
+        self.processCount = processCount
+        flags = Dictionary(uniqueKeysWithValues: (0..<processCount).map { process in (process, Set([0])) })
+        observations = Dictionary(uniqueKeysWithValues: (0..<processCount).map { process in (process, 0) })
     }
 
-    package struct State {
-        @TLAName("x") package var flags: [Int: Set<Int>]
-        @TLAName("y") package var observations: [Int: Int]
+    @Assumption var validPopulation: Bool { processCount > 0 }
+
+    @Process("SimpleRegular")
+    mutating func run(@In(\Self.processes) process: Int) async {
+        await beginWrite(process)
+        await finishWrite(process)
+        await readPredecessor(process)
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("a1") case beginWrite(process: Int)
-        @TLAName("a2") case finishWrite(process: Int)
-        @TLAName("b") case readPredecessor(process: Int)
+    @TLAName("a1")
+    mutating func beginWrite(_ process: Int) {
+        flags[process] = Set([0, 1])
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SimpleRegular") { (model: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers)
-            Assume(config.processCount > 0)
-            let processes = 0..<config.processCount
+    @TLAName("a2")
+    mutating func finishWrite(_ process: Int) {
+        flags[process] = Set([1])
+    }
 
-            let state = State.initially(in: model,
-                flags: .value(Dictionary<Int, Set<Int>>.mapping(over: processes) { _ in Set<Int>([0]) }),
-                observations: .value(Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }))
-            Algorithm("SimpleRegular") {
-                Each(processes) { process in
-                    Do(Action.Label.beginWrite) {
-                        state.flags[process].set(Set<Int>([0, 1]))
-                    }
-                    Do(Action.Label.finishWrite) {
-                        state.flags[process].set(Set<Int>([1]))
-                    }
-                    Do(Action.Label.readPredecessor) {
-                        let predecessor = If(process == 0, then: config.processCount - 1, else: process - 1)
-                        With(state.flags[predecessor]) { value in
-                            state.observations[process].set(value.expr)
-                        }
-                    }
-                }
+    @TLAName("b")
+    mutating func readPredecessor(_ process: Int) {
+        let predecessor = process == 0 ? processCount - 1 : process - 1
+        let observed = oneOf(flags[predecessor]!)
+        observations[process] = observed
+    }
 
-                let typeOK = state.flags.keys == processes && state.observations.keys == processes && processes.allSatisfy { process in
-                    !state.flags[process].isEmpty && state.flags[process].isSubset(of: Set<Int>([0, 1]))
-                        && (0...1).contains(state.observations[process])
-                        && (At(Action.Label.beginWrite, process) || At(Action.Label.finishWrite, process)
-                            || At(Action.Label.readPredecessor, process) || Finished(process))
-                }
-                let everyoneFinished = processes.allSatisfy { process in Finished(process) }
-                let someoneSawFlag = processes.contains { process in state.observations[process] == 1 }
-                Invariant("PCorrect") { !everyoneFinished || someoneSawFlag }
-                Invariant("TypeOK") { typeOK }
-                Invariant("Inv") {
-                    typeOK
-                    processes.allSatisfy { process in
-                        !(At(Action.Label.readPredecessor, process) || Finished(process)) || state.flags[process] == Set<Int>([1])
-                    }
-                    !everyoneFinished || someoneSawFlag
-                }
+    var correctOutcome: Bool { !everyoneFinished || someoneSawFlag }
+
+    @Invariant("PCorrect") var pCorrect: Bool { correctOutcome }
+
+    var wellTyped: Bool {
+        Set(flags.keys) == Set(processes) && Set(observations.keys) == Set(processes)
+            && positionDomain == Set(processes)
+            && processes.allSatisfy { process in
+                (position(of: process) == .beginWrite
+                    || position(of: process) == .finishWrite
+                    || position(of: process) == .readPredecessor
+                    || isFinished(of: process))
+                    && !flags[process]!.isEmpty && flags[process]!.isSubset(of: Set([0, 1]))
+                    && (0...1).contains(observations[process]!)
             }
-        }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
+
+    @Invariant("Inv") var invariant: Bool {
+        wellTyped && processes.allSatisfy { process in
+            (position(of: process) != .readPredecessor && !isFinished(of: process)) || flags[process]! == Set([1])
+        } && correctOutcome
     }
 }
 

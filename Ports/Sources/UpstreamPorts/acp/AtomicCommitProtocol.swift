@@ -5,8 +5,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum AtomicCommitProtocolModel {
+@TLAModel(named: "AtomicCommitProtocol")
+package struct AtomicCommitProtocolModel {
     package enum Member: String, CaseIterable {
         case p0, p1, p2
         case ap1 = "p1_OF_PARTICIPANT", ap2 = "p2_OF_PARTICIPANT", ap3 = "p3_OF_PARTICIPANT"
@@ -41,149 +41,153 @@ package enum AtomicCommitProtocolModel {
     package typealias Decision = OneOf<DecisionSymbol, DecisionText>
 
     package struct Participant: Hashable, Sendable {
-        package let vote: Vote
-        package let alive: Bool
-        package let decision: Decision
-        package let faulty: Bool
-        package let voteSent: Bool
+        package var vote: Vote
+        package var alive: Bool
+        package var decision: Decision
+        package var faulty: Bool
+        package var voteSent: Bool
     }
 
     package struct Coordinator: Hashable, Sendable {
-        package let request: [Member: Bool]
-        package let vote: [Member: Vote]
-        package let broadcast: [Member: Decision]
-        package let decision: Decision
-        package let alive: Bool
-        package let faulty: Bool
+        package var request: [Member: Bool]
+        package var vote: [Member: Vote]
+        package var broadcast: [Member: Decision]
+        package var decision: Decision
+        package var alive: Bool
+        package var faulty: Bool
     }
 
-    package struct Configuration {
-        @TLADomain(Set<Set<Member>>([
-            [], [.p0], [.p1], [.p2], [.p0, .p1], [.p0, .p2], [.p1, .p2], [.p0, .p1, .p2], [.ap1, .ap2, .ap3]
-        ]))
-        package let participants: Set<Member>
-        package let stringTags: Bool
+    @TLADomain(Set<Set<Member>>([
+        [], [.p0], [.p1], [.p2], [.p0, .p1], [.p0, .p2], [.p1, .p2], [.p0, .p1, .p2], [.ap1, .ap2, .ap3]
+    ]))
+    package let participants: Set<Member>
+    package let stringTags: Bool
+
+    package var participant: [Member: Participant]
+    package var coordinator: Coordinator
+
+    var yes: Vote { Self.yesVote(stringTags) }
+    var no: Vote { Self.noVote(stringTags) }
+    var waiting: Vote { Self.waitingVote(stringTags) }
+    var undecided: Decision { Self.undecidedDecision(stringTags) }
+    var commit: Decision { Self.commitDecision(stringTags) }
+    var abort: Decision { Self.abortDecision(stringTags) }
+    var notsent: Decision { Self.unsentDecision(stringTags) }
+    var collecting: Bool { coordinator.alive && coordinator.decision == undecided }
+    var allRequested: Bool { participants.allSatisfy { member in coordinator.request[member]! } }
+
+    init(participants: Set<Member>, stringTags: Bool) {
+        self.participants = participants
+        self.stringTags = stringTags
+        participant = oneOf(Dictionary.all(from: participants, to: Self.initialParticipants(stringTags)))
+        coordinator = Self.initialCoordinator(participants, stringTags)
     }
 
-    package struct State {
-        package var participant: [Member: Participant]
-        package var coordinator: Coordinator
+    static func yesVote(_ strings: Bool) -> Vote { strings ? Vote.second(VoteText.yes) : Vote.first(VoteSymbol.yes) }
+    static func noVote(_ strings: Bool) -> Vote { strings ? Vote.second(VoteText.no) : Vote.first(VoteSymbol.no) }
+    static func waitingVote(_ strings: Bool) -> Vote { strings ? Vote.second(VoteText.waiting) : Vote.first(VoteSymbol.waiting) }
+    static func undecidedDecision(_ strings: Bool) -> Decision {
+        strings ? Decision.second(DecisionText.undecided) : Decision.first(DecisionSymbol.undecided)
+    }
+    static func commitDecision(_ strings: Bool) -> Decision {
+        strings ? Decision.second(DecisionText.commit) : Decision.first(DecisionSymbol.commit)
+    }
+    static func abortDecision(_ strings: Bool) -> Decision {
+        strings ? Decision.second(DecisionText.abort) : Decision.first(DecisionSymbol.abort)
+    }
+    static func unsentDecision(_ strings: Bool) -> Decision {
+        strings ? Decision.second(DecisionText.notsent) : Decision.first(DecisionSymbol.notsent)
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("request") case requestVote(member: Member)
-        @TLAName("getVote") case recordVote(member: Member)
-        @TLAName("detectFault") case abortOnMissingVoteFromFailedParticipant(member: Member)
-        @TLAName("makeDecision") case decideFromVotes
-        @TLAName("coordBroadcast") case sendDecisionToParticipant(member: Member)
-        @TLAName("coordDie") case failCoordinator
-        case sendVote(member: Member)
-        @TLAName("abortOnVote") case abortAfterNoVote(member: Member)
-        @TLAName("abortOnTimeoutRequest") case abortIfCoordinatorFailedBeforeRequest(member: Member)
-        @TLAName("decide") case applyCoordinatorDecision(member: Member)
-        @TLAName("parDie") case failParticipant(member: Member)
+    static func initialParticipants(_ strings: Bool) -> Set<Participant> {
+        Set(Set([yesVote(strings), noVote(strings)]).map { vote in
+            Participant(vote: vote, alive: true, decision: undecidedDecision(strings), faulty: false, voteSent: false)
+        })
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "AtomicCommitProtocol") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let participants = config.participants
-            let stringTags = config.stringTags
-            let yes = If(stringTags, then: VoteText.yes.assuming(Vote.self), else: VoteSymbol.yes.assuming(Vote.self))
-            let no = If(stringTags, then: VoteText.no.assuming(Vote.self), else: VoteSymbol.no.assuming(Vote.self))
-            let waiting = If(stringTags, then: VoteText.waiting.assuming(Vote.self), else: VoteSymbol.waiting.assuming(Vote.self))
-            let undecided = If(stringTags, then: DecisionText.undecided.assuming(Decision.self), else: DecisionSymbol.undecided.assuming(Decision.self))
-            let commit = If(stringTags, then: DecisionText.commit.assuming(Decision.self), else: DecisionSymbol.commit.assuming(Decision.self))
-            let abort = If(stringTags, then: DecisionText.abort.assuming(Decision.self), else: DecisionSymbol.abort.assuming(Decision.self))
-            let notsent = If(stringTags, then: DecisionText.notsent.assuming(Decision.self), else: DecisionSymbol.notsent.assuming(Decision.self))
-            let initialParticipants = SetExpr<Vote>.literal(yes, no).mapping { vote in
-                Participant.expression(vote: vote, alive: true, decision: undecided, faulty: false, voteSent: false)
-            }
-            let state = State.initially(in: scope,
-                participant: .oneOf(Functions(from: participants, to: initialParticipants)),
-                coordinator: .value(Coordinator.expression(
-                    request: Dictionary<Member, Bool>.mapping(over: participants) { _ in false },
-                    vote: Dictionary<Member, Vote>.mapping(over: participants) { _ in waiting },
-                    broadcast: Dictionary<Member, Decision>.mapping(over: participants) { _ in notsent },
-                    decision: undecided, alive: true, faulty: false)))
-            let collecting = state.coordinator.alive && state.coordinator.decision == undecided
-            let allRequested = participants.allSatisfy { member in state.coordinator.request[member] }
+    static func initialCoordinator(_ participants: Set<Member>, _ strings: Bool) -> Coordinator {
+        Coordinator(request: Dictionary(uniqueKeysWithValues: participants.map { member in (member, false) }),
+            vote: Dictionary(uniqueKeysWithValues: participants.map { member in (member, waitingVote(strings)) }),
+            broadcast: Dictionary(uniqueKeysWithValues: participants.map { member in (member, unsentDecision(strings)) }),
+            decision: undecidedDecision(strings), alive: true, faulty: false)
+    }
 
-            let requestVote = Do(Action.Label.requestVote, over: participants) { member in
-                Guard(state.coordinator.alive && !state.coordinator.request[member])
-                state.coordinator.request[member].set(true)
-            }
-            let recordVote = Do(Action.Label.recordVote, over: participants) { member in
-                Guard(collecting && allRequested && state.coordinator.vote[member] == waiting && state.participant[member].voteSent)
-                state.coordinator.vote[member].set(state.participant[member].vote)
-            }
-            let abortOnMissingVoteFromFailedParticipant = Do(Action.Label.abortOnMissingVoteFromFailedParticipant, over: participants) { member in
-                Guard(collecting && allRequested && state.coordinator.vote[member] == waiting)
-                Guard(!state.participant[member].alive && !state.participant[member].voteSent)
-                state.coordinator.decision.set(abort)
-            }
-            let decideFromVotes = Do(Action.Label.decideFromVotes, when: collecting) {
-                Guard(participants.allSatisfy { member in state.coordinator.vote[member] != waiting })
-                If(participants.allSatisfy { member in state.coordinator.vote[member] == yes }) {
-                    state.coordinator.decision.set(commit)
-                } else: {
-                    state.coordinator.decision.set(abort)
-                }
-            }
-            let sendDecisionToParticipant = Do(Action.Label.sendDecisionToParticipant, over: participants) { member in
-                Guard(state.coordinator.alive && state.coordinator.decision != undecided)
-                Guard(state.coordinator.broadcast[member] == notsent)
-                state.coordinator.broadcast[member].set(state.coordinator.decision)
-            }
-            Do(Action.Label.failCoordinator, when: state.coordinator.alive) {
-                state.coordinator.alive.set(false)
-                state.coordinator.faulty.set(true)
-            }
-
-            let sendVote = Do(Action.Label.sendVote, over: participants) { member in
-                Guard(state.participant[member].alive && state.coordinator.request[member])
-                state.participant[member].voteSent.set(true)
-            }
-            let abortAfterNoVote = Do(Action.Label.abortAfterNoVote, over: participants) { member in
-                Guard(state.participant[member].alive && state.participant[member].decision == undecided)
-                Guard(state.participant[member].voteSent && state.participant[member].vote == no)
-                state.participant[member].decision.set(abort)
-            }
-            let abortIfCoordinatorFailedBeforeRequest = Do(Action.Label.abortIfCoordinatorFailedBeforeRequest, over: participants) { member in
-                Guard(state.participant[member].alive && state.participant[member].decision == undecided)
-                Guard(!state.coordinator.alive && !state.coordinator.request[member])
-                state.participant[member].decision.set(abort)
-            }
-            let applyCoordinatorDecision = Do(Action.Label.applyCoordinatorDecision, over: participants) { member in
-                Guard(state.participant[member].alive && state.participant[member].decision == undecided)
-                Guard(state.coordinator.broadcast[member] != notsent)
-                state.participant[member].decision.set(state.coordinator.broadcast[member])
-            }
-            Do(Action.Label.failParticipant, over: participants) { member in
-                Guard(state.participant[member].alive)
-                state.participant[member].alive.set(false)
-                state.participant[member].faulty.set(true)
-            }
-
-            WeakFairness(eachOf: [sendVote, abortAfterNoVote, abortIfCoordinatorFailedBeforeRequest, applyCoordinatorDecision])
-            WeakFairness(anyOf: [decideFromVotes, requestVote, recordVote, abortOnMissingVoteFromFailedParticipant, sendDecisionToParticipant])
-
-            Invariant("TypeInv") {
-                state.participant.keys == participants.assuming(Set<Member>.self)
-                participants.allSatisfy { member in
-                    SetExpr<Vote>.literal(yes, no).contains(state.participant[member].vote)
-                        && SetExpr<Decision>.literal(undecided, commit, abort).contains(state.participant[member].decision)
-                        && Bool.all.contains(state.participant[member].alive)
-                        && Bool.all.contains(state.participant[member].faulty)
-                        && Bool.all.contains(state.participant[member].voteSent)
-                }
-                Functions(from: participants, to: Bool.all).contains(state.coordinator.request)
-                Functions(from: participants, to: SetExpr<Vote>.literal(waiting, yes, no)).contains(state.coordinator.vote)
-                Functions(from: participants, to: SetExpr<Decision>.literal(commit, abort, notsent)).contains(state.coordinator.broadcast)
-                SetExpr<Decision>.literal(commit, abort, undecided).contains(state.coordinator.decision)
-                Bool.all.contains(state.coordinator.alive)
-                Bool.all.contains(state.coordinator.faulty)
-            }
+    @Action("request") mutating func requestVote(@In(\Self.participants) member: Member) {
+        require(coordinator.alive && !coordinator.request[member]!)
+        coordinator.request[member] = true
+    }
+    @Action("getVote") mutating func recordVote(@In(\Self.participants) member: Member) {
+        require(collecting && allRequested && coordinator.vote[member]! == waiting && participant[member]!.voteSent)
+        coordinator.vote[member] = participant[member]!.vote
+    }
+    @Action("detectFault") mutating func abortOnMissingVoteFromFailedParticipant(@In(\Self.participants) member: Member) {
+        require(collecting && allRequested && coordinator.vote[member]! == waiting)
+        require(!participant[member]!.alive && !participant[member]!.voteSent)
+        coordinator.decision = abort
+    }
+    @Action("makeDecision") mutating func decideFromVotes() {
+        require(collecting)
+        require(participants.allSatisfy { member in coordinator.vote[member]! != waiting })
+        if participants.allSatisfy({ member in coordinator.vote[member]! == yes }) {
+            coordinator.decision = commit
+        } else {
+            coordinator.decision = abort
         }
+    }
+    @Action("coordBroadcast") mutating func sendDecisionToParticipant(@In(\Self.participants) member: Member) {
+        require(coordinator.alive && coordinator.decision != undecided)
+        require(coordinator.broadcast[member]! == notsent)
+        coordinator.broadcast[member] = coordinator.decision
+    }
+    @Action("coordDie") mutating func failCoordinator() {
+        require(coordinator.alive)
+        coordinator.alive = false
+        coordinator.faulty = true
+    }
+
+    @Action("sendVote") mutating func sendVote(@In(\Self.participants) member: Member) {
+        require(participant[member]!.alive && coordinator.request[member]!)
+        participant[member]!.voteSent = true
+    }
+    @Action("abortOnVote") mutating func abortAfterNoVote(@In(\Self.participants) member: Member) {
+        require(participant[member]!.alive && participant[member]!.decision == undecided)
+        require(participant[member]!.voteSent && participant[member]!.vote == no)
+        participant[member]!.decision = abort
+    }
+    @Action("abortOnTimeoutRequest") mutating func abortIfCoordinatorFailedBeforeRequest(@In(\Self.participants) member: Member) {
+        require(participant[member]!.alive && participant[member]!.decision == undecided)
+        require(!coordinator.alive && !coordinator.request[member]!)
+        participant[member]!.decision = abort
+    }
+    @Action("decide") mutating func applyCoordinatorDecision(@In(\Self.participants) member: Member) {
+        require(participant[member]!.alive && participant[member]!.decision == undecided)
+        require(coordinator.broadcast[member]! != notsent)
+        participant[member]!.decision = coordinator.broadcast[member]!
+    }
+    @Action("parDie") mutating func failParticipant(@In(\Self.participants) member: Member) {
+        require(participant[member]!.alive)
+        participant[member]!.alive = false
+        participant[member]!.faulty = true
+    }
+
+    @Fairness func participantProgress(@In(\Self.participants) member: Member) -> FairnessRule<Action> {
+        .weak(anyOf: [.sendVote(member: member), .abortAfterNoVote(member: member),
+            .abortIfCoordinatorFailedBeforeRequest(member: member), .applyCoordinatorDecision(member: member)])
+    }
+
+    @Fairness var coordinatorProgress: FairnessRule<Action> {
+        .weak(anyOf: [.decideFromVotes, .requestVote, .recordVote,
+            .abortOnMissingVoteFromFailedParticipant, .sendDecisionToParticipant])
+    }
+
+    @Invariant("TypeInv") var typeInvariant: Bool {
+        Set(participant.keys) == participants && participants.allSatisfy { member in
+            Set([yes, no]).contains(participant[member]!.vote)
+                && Set([undecided, commit, abort]).contains(participant[member]!.decision)
+        } && Dictionary.all(from: participants, to: [false, true]).contains(coordinator.request)
+            && Dictionary.all(from: participants, to: Set([waiting, yes, no])).contains(coordinator.vote)
+            && Dictionary.all(from: participants, to: Set([commit, abort, notsent])).contains(coordinator.broadcast)
+            && Set([commit, abort, undecided]).contains(coordinator.decision)
     }
 }
 

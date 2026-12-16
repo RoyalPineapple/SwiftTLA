@@ -5,8 +5,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum KeyValueStoreModel {
+@TLAModel(named: "kvstore")
+package struct KeyValueStoreModel {
     package enum Atom: String, CaseIterable {
         case a = "A", b = "B", c = "C"
         case x = "X", y = "Y", z = "Z", nilValue = "NIL"
@@ -23,116 +23,110 @@ package enum KeyValueStoreModel {
 
     package enum Phase: String, CaseIterable { case ready, working }
     package typealias Arguments = OneOf<Atom, [Atom]>
-    package struct Configuration {
-        @TLAName("Keys") package let keys: Set<Atom>
-        @TLAName("Vals") package let values: Set<Atom>
-        @TLAName("NIL") package let noResult: Atom
-        @TLAName("MISSING") package let missingValue: Atom
+
+    @TLAName("Keys") package let keys: Set<Atom>
+    @TLAName("Vals") package let values: Set<Atom>
+    @TLAName("NIL") package let noResult: Atom
+    @TLAName("MISSING") package let missingValue: Atom
+
+    @TLAName("op") package var operation: Atom
+    @TLAName("args") package var arguments: Arguments
+    @TLAName("ret") package var result: Atom
+    @TLAName("dict") package var entries: [Atom: Atom]
+    @TLAName("state") package var phase: Phase = .ready
+
+    static let operations = Set([Atom.get, Atom.insert, Atom.delete, Atom.update])
+
+    init(keys: Set<Atom>, values: Set<Atom>, noResult: Atom, missingValue: Atom) {
+        self.keys = keys
+        self.values = values
+        self.noResult = noResult
+        self.missingValue = missingValue
+        operation = noResult
+        arguments = Arguments.first(noResult)
+        result = noResult
+        entries = Dictionary(uniqueKeysWithValues: keys.map { key in (key, missingValue) })
     }
 
-    package struct State {
-        @TLAName("op") package var operation: Atom
-        @TLAName("args") package var arguments: Arguments
-        @TLAName("ret") package var result: Atom
-        @TLAName("dict") package var entries: [Atom: Atom]
-        @TLAName("state") package var phase: Phase = Phase.ready
+    @Assumption var missingIsDistinct: Bool { !values.contains(missingValue) }
+    @Assumption var noResultIsDistinct: Bool {
+        !values.contains(noResult) && !Self.operations.contains(noResult) && noResult != missingValue
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("GetReq") case getRequest(key: Atom)
-        @TLAName("GetResp") case getResponse
-        @TLAName("InsertReq") case insertRequest(key: Atom, value: Atom)
-        @TLAName("InsertResp") case insertResponse
-        @TLAName("UpdateReq") case updateRequest(key: Atom, value: Atom)
-        @TLAName("UpdateResp") case updateResponse
-        @TLAName("DeleteReq") case deleteRequest(key: Atom)
-        @TLAName("DeleteResp") case deleteResponse
+    @Action("GetReq") mutating func getRequest(@In(\Self.keys) key: Atom) {
+        require(phase == .ready)
+        operation = .get
+        arguments = Arguments.second([key])
+        result = noResult
+        phase = .working
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "kvstore") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let keys = config.keys
-            let values = config.values
-            let noResult = config.noResult
-            let missingValue = config.missingValue
-            let ops = Set<Atom>([.get, .insert, .delete, .update])
-            Assume(!values.contains(missingValue))
-            Assume(!values.contains(noResult) && !ops.contains(noResult) && noResult != missingValue)
+    @Action("GetResp") mutating func getResponse() {
+        require(operation == .get)
+        let values = arguments.secondValue!
+        result = entries[values[0]]!
+        phase = .ready
+    }
 
-            let state = State.initially(in: scope,
-                operation: .value(noResult), arguments: .value(Arguments.first(noResult)), result: .value(noResult),
-                entries: .value(Dictionary<Atom, Atom>.mapping(over: keys) { _ in missingValue }))
-            let empty = [Atom]()
-            let arguments = state.arguments.assuming(Array<Atom>.self)
+    @Action("InsertReq") mutating func insertRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) {
+        require(phase == .ready)
+        operation = .insert
+        arguments = Arguments.second([key, value])
+        result = noResult
+        phase = .working
+    }
 
-            Do(Action.Label.getRequest, over: keys) { key in
-                Guard(state.phase == Phase.ready)
-                state.operation.set(Atom.get)
-                state.arguments.set(Arguments.second(empty.expr.appending(key)))
-                state.result.set(noResult)
-                state.phase.set(Phase.working)
-            }
-            Do(Action.Label.getResponse) {
-                Guard(state.operation == Atom.get)
-                state.result.set(state.entries[arguments[1]])
-                state.phase.set(Phase.ready)
-            }
-            Do(Action.Label.insertRequest, over: keys, values) { key, value in
-                Guard(state.phase == Phase.ready)
-                state.operation.set(Atom.insert)
-                state.arguments.set(Arguments.second(empty.expr.appending(key).appending(value)))
-                state.result.set(noResult)
-                state.phase.set(Phase.working)
-            }
-            Do(Action.Label.insertResponse) {
-                Guard(state.operation == Atom.insert && state.phase == Phase.working)
-                let absent = state.entries[arguments[1]] == missingValue
-                state.result.set(If(absent, then: Atom.ok, else: Atom.error))
-                state.entries[arguments[1]].set(If(absent, then: arguments[2], else: state.entries[arguments[1]]))
-                state.phase.set(Phase.ready)
-            }
-            Do(Action.Label.updateRequest, over: keys, values) { key, value in
-                Guard(state.phase == Phase.ready)
-                state.operation.set(Atom.update)
-                state.arguments.set(Arguments.second(empty.expr.appending(key).appending(value)))
-                state.result.set(noResult)
-                state.phase.set(Phase.working)
-            }
-            Do(Action.Label.updateResponse) {
-                Guard(state.operation == Atom.update)
-                let present = values.contains(state.entries[arguments[1]])
-                state.result.set(If(present, then: Atom.ok, else: Atom.error))
-                state.entries[arguments[1]].set(If(present, then: arguments[2], else: state.entries[arguments[1]]))
-                state.phase.set(Phase.ready)
-            }
-            let deleteRequest = Do(Action.Label.deleteRequest, over: keys) { key in
-                Guard(state.phase == Phase.ready)
-                state.operation.set(Atom.delete)
-                state.arguments.set(Arguments.second(empty.expr.appending(key)))
-                state.result.set(noResult)
-                state.phase.set(Phase.working)
-            }
-            Do(Action.Label.deleteResponse) {
-                Guard(state.operation == Atom.delete)
-                state.result.set(Atom.ok)
-                state.phase.set(Phase.ready)
-                state.entries[arguments[1]].set(missingValue)
-            }
-            WeakFairness(deleteRequest, on: state.operation)
+    @Action("InsertResp") mutating func insertResponse() {
+        require(operation == .insert && phase == .working)
+        let args = arguments.secondValue!
+        let absent = entries[args[0]]! == missingValue
+        result = absent ? Atom.ok : Atom.error
+        entries[args[0]] = absent ? args[1] : entries[args[0]]!
+        phase = .ready
+    }
 
-            Invariant("TypeOK") {
-                state.arguments == Arguments.first(noResult) || keys.contains { key in
-                    state.arguments == Arguments.second(empty.expr.appending(key)) || values.contains { value in
-                        state.arguments == Arguments.second(empty.expr.appending(key).appending(value))
-                    }
-                }
-                state.entries.keys == keys
-                keys.allSatisfy { key in values.contains(state.entries[key]) || state.entries[key] == missingValue }
-                ops.contains(state.operation) || state.operation == noResult
-                values.contains(state.result) || state.result == Atom.ok || state.result == Atom.error || state.result == missingValue || state.result == noResult
-                state.phase == Phase.ready || state.phase == Phase.working
-            }
-        }
+    @Action("UpdateReq") mutating func updateRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) {
+        require(phase == .ready)
+        operation = .update
+        arguments = Arguments.second([key, value])
+        result = noResult
+        phase = .working
+    }
+
+    @Action("UpdateResp") mutating func updateResponse() {
+        require(operation == .update)
+        let args = arguments.secondValue!
+        let present = values.contains(entries[args[0]]!)
+        result = present ? Atom.ok : Atom.error
+        entries[args[0]] = present ? args[1] : entries[args[0]]!
+        phase = .ready
+    }
+
+    @Action("DeleteReq") mutating func deleteRequest(@In(\Self.keys) key: Atom) {
+        require(phase == .ready)
+        operation = .delete
+        arguments = Arguments.second([key])
+        result = noResult
+        phase = .working
+    }
+
+    @Action("DeleteResp") mutating func deleteResponse() {
+        require(operation == .delete)
+        result = .ok
+        phase = .ready
+        entries[arguments.secondValue![0]] = missingValue
+    }
+
+    @Fairness var deleteProgress: FairnessRule<Action> { .weak(.deleteRequest, on: operation) }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        (arguments == Arguments.first(noResult) || keys.contains { key in
+            arguments == Arguments.second([key]) || values.contains { value in arguments == Arguments.second([key, value]) }
+        }) && Set(entries.keys) == keys
+            && keys.allSatisfy { key in values.contains(entries[key]!) || entries[key]! == missingValue }
+            && (Self.operations.contains(operation) || operation == noResult)
+            && (values.contains(result) || result == .ok || result == .error || result == missingValue || result == noResult)
+            && (phase == .ready || phase == .working)
     }
 }
 

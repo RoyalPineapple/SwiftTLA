@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum ParallelReachableModel {
+@TLAModel(named: "MCParReach")
+package struct ParallelReachableModel {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4
     }
@@ -14,95 +14,103 @@ package enum ParallelReachableModel {
         case p1, p2
     }
 
-    package struct Configuration {
-        @TLAName("Nodes") package let nodes: Set<Node>
-        @TLAName("Root") package let start: Node
-        @TLAName("Procs") package let workers: Set<Worker>
+    package enum Location: String, CaseIterable {
+        case claim = "a"
+        case mark = "b"
+        case publish = "c"
+        case done = "Done"
     }
 
-    package struct State {
-        package var marked: Set<Node>
-        @TLAName("vroot") package var frontier: Set<Node>
-        @TLAName("u") package var current: [Worker: Node]
-        @TLAName("toVroot") package var pending: [Worker: Set<Node>]
+    @TLAName("Nodes") package let nodes: Set<Node>
+    @TLAName("Root") package let start: Node
+    @TLAName("Procs") package let workers: Set<Worker>
+
+    package var marked: Set<Node> = []
+    @TLAName("vroot") package var frontier: Set<Node>
+    @TLAName("u") package var current: [Worker: Node]
+    @TLAName("toVroot") package var pending: [Worker: Set<Node>]
+    @TLAName("pc") package var locations: [Worker: Location]
+
+    init(nodes: Set<Node>, start: Node, workers: Set<Worker>) {
+        self.nodes = nodes
+        self.start = start
+        self.workers = workers
+        frontier = Set([start])
+        current = Dictionary(uniqueKeysWithValues: workers.map { worker in (worker, start) })
+        pending = Dictionary(uniqueKeysWithValues: workers.map { worker in (worker, Set<Node>()) })
+        locations = Dictionary(uniqueKeysWithValues: workers.map { worker in (worker, Location.claim) })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("a") case claimFrontierNode(process: Worker)
-        @TLAName("b") case markOrRemoveNode(process: Worker)
-        @TLAName("c") case publishNextSuccessor(process: Worker)
-        @TLAName("Terminating") case terminated
+    var successors: [Node: Set<Node>] {
+        Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 }).first { _ in true }!
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCParReach") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let nodes = config.nodes
-            let start = config.start
-            let workers = config.workers
-            let pairs = Subsets(of: nodes).filter { neighbors in neighbors.count == 2 }
-            let successors = Select(from: Functions(from: nodes, to: pairs)) { _ in true }
-            let state = State.initially(in: scope,
-                marked: .value(Set<Node>()), frontier: .value(Set<Node>().inserting(start)),
-                current: .value(Dictionary<Worker, Node>.mapping(over: workers) { _ in start }),
-                pending: .value(Dictionary<Worker, Set<Node>>.mapping(over: workers) { _ in Set<Node>() }))
-            Algorithm("ParReach") {
-                Each(workers, fairness: .weak) { worker in
-                    // Choosing a node leaves it on the frontier, so two workers can pick the same node before either marks it.
-                    Do(Action.Label.claimFrontierNode) {
-                        If(state.frontier.isEmpty) {
-                            Stop()
-                        } else: {
-                            With(state.frontier) { node in state.current[worker].set(node) }
-                            Goto(Action.Label.markOrRemoveNode)
-                        }
-                    }
-                    Do(Action.Label.markOrRemoveNode) {
-                        If(state.marked.contains(state.current[worker])) {
-                            state.frontier.remove(state.current[worker])
-                            Goto(Action.Label.claimFrontierNode)
-                        } else: {
-                            state.marked.insert(state.current[worker])
-                            state.pending[worker].set(successors[state.current[worker]])
-                            Goto(Action.Label.publishNextSuccessor)
-                        }
-                    }
-                    Do(Action.Label.publishNextSuccessor) {
-                        If(state.pending[worker].isEmpty) {
-                            Goto(Action.Label.claimFrontierNode)
-                        } else: {
-                            With(state.pending[worker]) { node in
-                                state.frontier.insert(node)
-                                state.pending[worker].remove(node)
-                            }
-                            Goto(Action.Label.publishNextSuccessor)
-                        }
-                    }
-                }
-            }
-            let done = workers.allSatisfy { q in Finished(q) }
-            Invariant("Inv") {
-                state.marked.isSubset(of: nodes) && state.frontier.isSubset(of: nodes)
-                state.current.keys == workers && state.pending.keys == workers
-                workers.allSatisfy { q in
-                    nodes.contains(state.current[q]) && state.pending[q].isSubset(of: nodes)
-                        && (q.isAt(anyOf: Action.Label.claimFrontierNode, .markOrRemoveNode, .publishNextSuccessor) || Finished(q))
-                        && (q.isAt(anyOf: Action.Label.publishNextSuccessor) || state.pending[q].isEmpty)
-                        && (!q.isAt(anyOf: Action.Label.markOrRemoveNode) || state.frontier.union(state.marked).contains(state.current[q]))
-                }
-            }
-            let sequential = Instance(of: ReachableModel.Machine.self) {
-                Bind(\.nodes, projecting: nodes)
-                Bind(\.start, projecting: start)
-            }
-            // The sequential machine discovers all successors at once. Moving one from a worker to vroot leaves this union unchanged.
-            let frontier = state.frontier.union(workers.flatMapping { q in state.pending[q] })
-            let control = If(done, then: "Done", else: "a")
-            Refinement("Refines", instance: sequential) {
-                Map(\.marked, projecting: state.marked)
-                Map(\.frontier, projecting: frontier)
-                Map(\.location, projecting: control)
-            }
+    var allFinished: Bool { workers.allSatisfy { worker in locations[worker]! == .done } }
+
+    @Assumption var validPopulation: Bool { nodes.contains(start) && !workers.isEmpty }
+
+    @Action("a") mutating func claimFrontierNode(@In(\Self.workers) process: Worker) {
+        require(locations[process]! == .claim)
+        if frontier.isEmpty {
+            locations[process] = .done
+        } else {
+            // Choosing a node leaves it on the frontier, so another worker can pick the same node.
+            let node = oneOf(frontier)
+            current[process] = node
+            locations[process] = .mark
         }
+    }
+
+    @Action("b") mutating func markOrRemoveNode(@In(\Self.workers) process: Worker) {
+        require(locations[process]! == .mark)
+        let node = current[process]!
+        if marked.contains(node) {
+            frontier.remove(node)
+            locations[process] = .claim
+        } else {
+            marked.insert(node)
+            pending[process] = successors[node]!
+            locations[process] = .publish
+        }
+    }
+
+    @Action("c") mutating func publishNextSuccessor(@In(\Self.workers) process: Worker) {
+        require(locations[process]! == .publish)
+        let outstanding = pending[process]!
+        if outstanding.isEmpty {
+            locations[process] = .claim
+        } else {
+            let node = oneOf(outstanding)
+            frontier.insert(node)
+            pending[process] = outstanding.subtracting(Set([node]))
+        }
+    }
+
+    @Action("Terminating") mutating func terminated() {
+        require(allFinished)
+    }
+
+    @Fairness func progress(@In(\Self.workers) worker: Worker) -> FairnessRule<Action> {
+        .weak(anyOf: [.claimFrontierNode(process: worker), .markOrRemoveNode(process: worker), .publishNextSuccessor(process: worker)])
+    }
+
+    @Invariant("Inv") var invariant: Bool {
+        marked.isSubset(of: nodes) && frontier.isSubset(of: nodes)
+            && Set(current.keys) == workers && Set(pending.keys) == workers
+            && workers.allSatisfy { worker in
+                nodes.contains(current[worker]!) && pending[worker]!.isSubset(of: nodes)
+                    && (locations[worker]! == .publish || pending[worker]!.isEmpty)
+                    && (locations[worker]! != .mark || frontier.union(marked).contains(current[worker]!))
+            }
+    }
+
+    var sequentialFrontier: Set<Node> { frontier.union(Set(workers.flatMap { pending[$0]! })) }
+    var sequentialLocation: Location { allFinished ? .done : .claim }
+
+    @Refinement("Refines") var sequential: (configuration: ReachableModel.Configuration, state: ReachableModel.State) {
+        (configuration: .init(nodes: SwiftTLA.formalProjection(nodes), start: SwiftTLA.formalProjection(start)),
+         state: .init(marked: SwiftTLA.formalProjection(marked), frontier: SwiftTLA.formalProjection(sequentialFrontier),
+                      location: SwiftTLA.formalProjection(sequentialLocation)))
     }
 }
 

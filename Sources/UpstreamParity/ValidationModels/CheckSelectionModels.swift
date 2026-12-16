@@ -37,26 +37,26 @@ enum SelectedChecksModel {
     }
 }
 
-@TLAModel
-enum UnselectedPredicateModel {
-    struct State {
-        var divisor: Int = 0
+@TLAModel(named: "UnselectedPredicate")
+struct UnselectedPredicateModel {
+    enum Location: String, CaseIterable { case wait; case done = "Done" }
+
+    var divisor = 0
+    @Control var pc: Location = .wait
+
+    @Action("wait") mutating func wait() {
+        require(pc == .wait && divisor < 0)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case wait
-        case Terminating
+    @Action("Terminating") mutating func terminating() {
+        require(pc == .done)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "UnselectedPredicate") { state in
-            Algorithm("Blocked") {
-                Do(Action.wait, when: state.divisor < 0) { Goto(Action.wait) }
-            }
-            Invariant("UndefinedInvariant") { 1 / state.divisor == 0 }
-            Reachable("UndefinedGoal") { 1 / state.divisor == 0 }
-            Always("UndefinedTemporal", 1 / state.divisor == 0)
-            Validation("graphOnly", label: "Graph only") {}.checking(only: []).checkingDeadlock(false)
-        }
+    @Invariant("UndefinedInvariant") var undefinedInvariant: Bool { 1 / divisor == 0 }
+    @Reachable("UndefinedGoal") var undefinedGoal: Bool { 1 / divisor == 0 }
+    @Temporal("UndefinedTemporal") var undefinedTemporal: TemporalProperty { .always(1 / divisor == 0) }
+
+    static func scenarios() -> [Machine.ValidationScenario] {
+        [.run("graphOnly", label: "Graph only", checking: [], deadlock: nil)]
     }
 }

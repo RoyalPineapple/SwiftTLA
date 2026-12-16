@@ -8,7 +8,7 @@ import UpstreamParity
 struct DictionaryConfigurationTests {
     @Test("dictionary bindings preserve typed configuration, generated state, and complete graphs")
     func validatesDictionaryScenarios() throws {
-        let scenarios = try ConfiguredDictionaryValues.Machine.validationScenarios()
+        let scenarios = try ConfiguredDictionaryValues.scenarios()
         #expect(scenarios.count == 4)
         for (index, scenario) in scenarios.enumerated() {
             let run = try NativeScenarioRun(scenario, maximumStates: 10)

@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum SlushModel {
+@TLAModel(named: "Slush")
+package struct SlushModel {
     package enum ID: String, CaseIterable {
         case n1, n2, n3, n4, l1, l2, l3, l4, q1, q2, q3, q4
         case client = "ClientRequest"
@@ -50,160 +50,171 @@ package enum SlushModel {
 
     package typealias Message = OneOf<Exchange, Termination>
 
-    package struct Configuration {
-        @TLAName("SlushIterationCount") package let slushIterationCount: Int
-        @TLAName("SampleSetSize") package let sampleSetSize: Int
-        @TLAName("PickFlipThreshold") package let pickFlipThreshold: Int
-        @TLAName("Node") @TLADomain(Subsets(of: Set<ID>([.n1, .n2, .n3, .n4]))) package let node: Set<ID>
-        @TLAName("SlushLoopProcess") @TLADomain(Subsets(of: Set<ID>([.l1, .l2, .l3, .l4]))) package let slushLoopProcess: Set<ID>
-        @TLAName("SlushQueryProcess") @TLADomain(Subsets(of: Set<ID>([.q1, .q2, .q3, .q4]))) package let slushQueryProcess: Set<ID>
-        @TLAName("HostMapping")
-        @TLADomain(Set<Set<Set<ID>>>([
-            Set<Set<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3]]),
-            Set<Set<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3], [ID.n4, ID.l4, ID.q4]])
-        ]))
-        package let hostMapping: Set<Set<ID>>
-        @TLAName("NoColor") @TLADomain(Set<Color>([.none])) package let noColor: Color
-        @TLAName("NoMessage") @TLADomain(Set<MissingMessage>([.none])) package let noMessage: MissingMessage
+    package enum Location: String, CaseIterable {
+        case queryLoop = "QueryReplyLoop", wait = "WaitForQueryMessageOrTermination", respond = "RespondToQueryMessage"
+        case requireColor = "RequireColorAssignment", execute = "ExecuteSlushLoop", sample = "QuerySampleSet"
+        case tally = "TallyQueryReplies", terminate = "SlushLoopTermination"
+        case clientLoop = "ClientRequestLoop", assign = "AssignColorToNode", done = "Done"
     }
 
-    package struct State {
-        package var pick: [ID: Color]
-        package var message: Set<Message> = Set<Message>()
+    @TLAName("SlushIterationCount") package let slushIterationCount: Int
+    @TLAName("SampleSetSize") package let sampleSetSize: Int
+    @TLAName("PickFlipThreshold") package let pickFlipThreshold: Int
+    @TLAName("Node") @TLADomain(Subsets(of: Set<ID>([.n1, .n2, .n3, .n4]))) package let node: Set<ID>
+    @TLAName("SlushLoopProcess") @TLADomain(Subsets(of: Set<ID>([.l1, .l2, .l3, .l4]))) package let slushLoopProcess: Set<ID>
+    @TLAName("SlushQueryProcess") @TLADomain(Subsets(of: Set<ID>([.q1, .q2, .q3, .q4]))) package let slushQueryProcess: Set<ID>
+    @TLAName("HostMapping")
+    @TLADomain(Set<Set<Set<ID>>>([
+        Set<Set<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3]]),
+        Set<Set<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3], [ID.n4, ID.l4, ID.q4]])
+    ]))
+    package let hostMapping: Set<Set<ID>>
+    @TLAName("NoColor") @TLADomain(Set<Color>([.none])) package let noColor: Color
+    @TLAName("NoMessage") @TLADomain(Set<MissingMessage>([.none])) package let noMessage: MissingMessage
+
+    package var pick: [ID: Color]
+    package var message: Set<Message> = Set<Message>()
+    package var sampleSet: [ID: Set<ID>]
+    package var loopVariant: [ID: Int]
+    @TLAName("pc") package var locations: [ID: Location]
+
+    static let colors = Set([Color.red, Color.blue])
+    var processes: Set<ID> { slushQueryProcess.union(slushLoopProcess).union(Set([ID.client])) }
+    var hostOf: [ID: ID] { Self.hosts(slushLoopProcess.union(slushQueryProcess), node, hostMapping) }
+
+    static func hosts(_ processes: Set<ID>, _ nodes: Set<ID>, _ mapping: Set<Set<ID>>) -> [ID: ID] {
+        Dictionary(uniqueKeysWithValues: processes.map { pid in
+            (pid, nodes.first(where: { host in mapping.contains { group in group.contains(host) && group.contains(pid) } })!)
+        })
+    }
+    var finished: Set<Message> {
+        Set(slushLoopProcess.map { pid in Message.second(Termination(type: .termination, pid: pid)) })
+    }
+    var envelopes: Set<Message> { message.filter { entry in entry.firstValue != nil } }
+
+    init(slushIterationCount: Int, sampleSetSize: Int, pickFlipThreshold: Int, node: Set<ID>,
+         slushLoopProcess: Set<ID>, slushQueryProcess: Set<ID>, hostMapping: Set<Set<ID>>, noColor: Color, noMessage: MissingMessage) {
+        self.slushIterationCount = slushIterationCount
+        self.sampleSetSize = sampleSetSize
+        self.pickFlipThreshold = pickFlipThreshold
+        self.node = node
+        self.slushLoopProcess = slushLoopProcess
+        self.slushQueryProcess = slushQueryProcess
+        self.hostMapping = hostMapping
+        self.noColor = noColor
+        self.noMessage = noMessage
+        pick = Dictionary(uniqueKeysWithValues: node.map { member in (member, noColor) })
+        sampleSet = Dictionary(uniqueKeysWithValues: slushLoopProcess.map { pid in (pid, Set<ID>()) })
+        loopVariant = Dictionary(uniqueKeysWithValues: slushLoopProcess.map { pid in (pid, 0) })
+        locations = Dictionary(uniqueKeysWithValues: slushQueryProcess.union(slushLoopProcess).union(Set([ID.client])).map { pid in
+            (pid, slushQueryProcess.contains(pid) ? Location.queryLoop
+                : (slushLoopProcess.contains(pid) ? Location.requireColor : Location.clientLoop))
+        })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("QueryReplyLoop") case queryLoop(process: ID)
-        @TLAName("WaitForQueryMessageOrTermination") case wait(process: ID)
-        @TLAName("RespondToQueryMessage") case respond(process: ID)
-        @TLAName("RequireColorAssignment") case requireColor(process: ID)
-        @TLAName("ExecuteSlushLoop") case execute(process: ID)
-        @TLAName("QuerySampleSet") case sample(process: ID)
-        @TLAName("TallyQueryReplies") case tally(process: ID)
-        @TLAName("SlushLoopTermination") case terminate(process: ID)
-        @TLAName("ClientRequestLoop") case clientLoop
-        @TLAName("AssignColorToNode") case assign
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Slush") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let slushIterationCount = config.slushIterationCount
-            let sampleSetSize = config.sampleSetSize
-            let pickFlipThreshold = config.pickFlipThreshold
-            let members = config.node
-            let loopProcesses = config.slushLoopProcess
-            let queryProcesses = config.slushQueryProcess
-            let hostGroups = config.hostMapping
-            let noColorValue = config.noColor
-            Assume(members.count == loopProcesses.count && members.count == queryProcesses.count)
-            Assume(slushIterationCount >= 0 && sampleSetSize >= 0 && pickFlipThreshold >= 0)
-            let HostMappingType = members.count == hostGroups.count && hostGroups.allSatisfy { group in
-                group.count == 3 && group.contains { member in members.contains(member) }
-                    && group.contains { member in loopProcesses.contains(member) }
-                    && group.contains { member in queryProcesses.contains(member) }
-            }
-            Assume(HostMappingType)
-            let hostOf = Dictionary<ID, ID>.mapping(over: loopProcesses.union(queryProcesses)) { pid in
-                Select(from: members) { node in hostGroups.contains { group in group.contains(node) && group.contains(pid) } }
-            }
-            let colors = SetExpr<Color>.literal(.red, .blue)
-            let finished = loopProcesses.mapping { pid in
-                Message.second(Termination.expression(type: MessageKind.termination, pid: pid))
-            }
-
-            let state = State.initially(in: scope,
-                pick: .value(Dictionary<ID, Color>.mapping(over: members) { _ in noColorValue }))
-            Algorithm("Slush") {
-
-                let envelopes = state.message.filter { m in m.recordFields == Set<String>(["type", "src", "dst", "color"]) }
-
-                Each(queryProcesses) { pid in
-                    let requests = envelopes.filter { m in m.assuming(Exchange.self).type == MessageKind.query && m.assuming(Exchange.self).dst == pid }
-                    Do(Action.Label.queryLoop) {
-                        If(state.message == finished) { Stop() } else: { Goto(Action.Label.wait) }
-                    }
-                    Do(Action.Label.wait) {
-                        Guard(!requests.isEmpty || state.message == finished)
-                        If(state.message == finished) { Goto(Action.Label.queryLoop) } else: { Goto(Action.Label.respond) }
-                    }
-                    Do(Action.Label.respond) {
-                        With(requests) { envelope in
-                            let msg = envelope.assuming(Exchange.self)
-                            Let(If(state.pick[hostOf[pid]] == noColorValue, then: msg.color, else: state.pick[hostOf[pid]])) { color in
-                                state.pick[hostOf[pid]].set(color)
-                                // A step assigns `message` once, as a PlusCal label does.
-                                state.message.set(state.message.removing(envelope).inserting(
-                                    Message.first(Exchange.expression(type: MessageKind.reply, src: pid, dst: msg.src, color: color))))
-                            }
-                        }
-                        Goto(Action.Label.queryLoop)
-                    }
-                }
-
-                Each(loopProcesses) { pid, process in
-                    let sampleSet = process.localVar(initial: Set<ID>())
-                    let loopVariant = process.localVar(initial: 0)
-                    let replyEnvelopes = envelopes.filter { m in
-                        m.assuming(Exchange.self).type == MessageKind.reply && m.assuming(Exchange.self).dst == pid && sampleSet.contains(m.assuming(Exchange.self).src)
-                    }
-                    Do(Action.Label.requireColor) {
-                        Guard(state.pick[hostOf[pid]] != noColorValue)
-                    }
-                    Do(Action.Label.execute) {
-                        If(loopVariant < slushIterationCount) { Goto(Action.Label.sample) } else: { Goto(Action.Label.terminate) }
-                    }
-                    Do(Action.Label.sample) {
-                        let others = queryProcesses.filter { other in hostOf[other] != hostOf[pid] }
-                        With(Subsets(of: others).filter { group in group.count == sampleSetSize }) { group in
-                            sampleSet.set(group)
-                            state.message.formUnion(group.mapping { dst in
-                                Message.first(Exchange.expression(type: MessageKind.query, src: pid, dst: dst, color: state.pick[hostOf[pid]]))
-                            })
-                        }
-                    }
-                    Do(Action.Label.tally) {
-                        Let(replyEnvelopes) { received in
-                            let replies = received.mapping { m in m.assuming(Exchange.self) }
-                            Guard(sampleSet.allSatisfy { src in replies.contains { m in m.src == src } })
-                            If(replies.filter { m in m.color == Color.red }.count >= pickFlipThreshold) {
-                                state.pick[hostOf[pid]].set(Color.red)
-                            }.ElseIf(replies.filter { m in m.color == Color.blue }.count >= pickFlipThreshold) {
-                                state.pick[hostOf[pid]].set(Color.blue)
-                            }
-                            state.message.set(state.message.subtracting(received))
-                        }
-                        sampleSet.set(Set<ID>())
-                        loopVariant += 1
-                        Goto(Action.Label.execute)
-                    }
-                    Do(Action.Label.terminate) {
-                        state.message.insert(Message.second(Termination.expression(type: MessageKind.termination, pid: pid)))
-                        Stop()
-                    }
-                }
-
-                Process(id: ID.client) {
-                    Do(Action.Label.clientLoop) {
-                        If(members.contains { node in state.pick[node] == noColorValue }) { Goto(Action.Label.assign) } else: { Stop() }
-                    }
-                    Do(Action.Label.assign) {
-                        With(members, colors) { node, color in
-                            If(state.pick[node] == noColorValue) { state.pick[node].set(color) }
-                        }
-                        Goto(Action.Label.clientLoop)
-                    }
-                }
-
-                Invariant("TypeInvariant") {
-                    Functions(from: members, to: colors.inserting(noColorValue)).contains(state.pick)
-                    state.message.allSatisfy { m in
-                        finished.contains(m) || (envelopes.contains(m) && colors.contains(m.assuming(Exchange.self).color) &&
-                            ((m.assuming(Exchange.self).type == MessageKind.query && loopProcesses.contains(m.assuming(Exchange.self).src) && queryProcesses.contains(m.assuming(Exchange.self).dst)) ||
-                             (m.assuming(Exchange.self).type == MessageKind.reply && queryProcesses.contains(m.assuming(Exchange.self).src) && loopProcesses.contains(m.assuming(Exchange.self).dst))))
-                    }
-                }
-            }
+    @Assumption var equalPopulations: Bool { node.count == slushLoopProcess.count && node.count == slushQueryProcess.count }
+    @Assumption var validParameters: Bool { slushIterationCount >= 0 && sampleSetSize >= 0 && pickFlipThreshold >= 0 }
+    @Assumption var hostMappingType: Bool {
+        node.count == hostMapping.count && hostMapping.allSatisfy { group in
+            group.count == 3 && group.contains { member in node.contains(member) }
+                && group.contains { member in slushLoopProcess.contains(member) }
+                && group.contains { member in slushQueryProcess.contains(member) }
         }
+    }
+
+    @Action("QueryReplyLoop") mutating func queryLoop(@In(\Self.slushQueryProcess) process: ID) {
+        require(locations[process]! == .queryLoop)
+        locations[process] = message == finished ? Location.done : Location.wait
+    }
+
+    @Action("WaitForQueryMessageOrTermination") mutating func wait(@In(\Self.slushQueryProcess) process: ID) {
+        require(locations[process]! == .wait)
+        let requested = envelopes.contains { entry in entry.firstValue!.type == .query && entry.firstValue!.dst == process }
+        require(requested || message == finished)
+        locations[process] = message == finished ? Location.queryLoop : Location.respond
+    }
+
+    @Action("RespondToQueryMessage") mutating func respond(@In(\Self.slushQueryProcess) process: ID) {
+        require(locations[process]! == .respond)
+        let request = oneOf(envelopes.filter { entry in entry.firstValue!.type == .query && entry.firstValue!.dst == process })
+        let msg = request.firstValue!
+        let color = pick[hostOf[process]!]! == noColor ? msg.color : pick[hostOf[process]!]!
+        pick[hostOf[process]!] = color
+        message.remove(request)
+        message.insert(Message.first(Exchange(type: .reply, src: process, dst: msg.src, color: color)))
+        locations[process] = .queryLoop
+    }
+
+    @Action("RequireColorAssignment") mutating func requireColor(@In(\Self.slushLoopProcess) process: ID) {
+        require(locations[process]! == .requireColor && pick[hostOf[process]!]! != noColor)
+        locations[process] = .execute
+    }
+
+    @Action("ExecuteSlushLoop") mutating func execute(@In(\Self.slushLoopProcess) process: ID) {
+        require(locations[process]! == .execute)
+        locations[process] = loopVariant[process]! < slushIterationCount ? Location.sample : Location.terminate
+    }
+
+    @Action("QuerySampleSet") mutating func sample(@In(\Self.slushLoopProcess) process: ID) {
+        require(locations[process]! == .sample)
+        let others = slushQueryProcess.filter { other in hostOf[other]! != hostOf[process]! }
+        let group = oneOf(Set.all(subsetsOf: others).filter { candidate in candidate.count == sampleSetSize })
+        sampleSet[process] = group
+        message.formUnion(Set(group.map { destination in
+            Message.first(Exchange(type: .query, src: process, dst: destination, color: pick[hostOf[process]!]!))
+        }))
+        locations[process] = .tally
+    }
+
+    @Action("TallyQueryReplies") mutating func tally(@In(\Self.slushLoopProcess) process: ID) {
+        require(locations[process]! == .tally)
+        let received = envelopes.filter { entry in entry.firstValue!.type == .reply
+            && entry.firstValue!.dst == process && sampleSet[process]!.contains(entry.firstValue!.src) }
+        let replies = Set(received.map { entry in entry.firstValue! })
+        require(sampleSet[process]!.allSatisfy { sender in replies.contains { reply in reply.src == sender } })
+        if replies.filter({ reply in reply.color == .red }).count >= pickFlipThreshold {
+            pick[hostOf[process]!] = .red
+        } else if replies.filter({ reply in reply.color == .blue }).count >= pickFlipThreshold {
+            pick[hostOf[process]!] = .blue
+        }
+        message = message.subtracting(received)
+        sampleSet[process] = Set<ID>()
+        loopVariant[process] = loopVariant[process]! + 1
+        locations[process] = .execute
+    }
+
+    @Action("SlushLoopTermination") mutating func terminate(@In(\Self.slushLoopProcess) process: ID) {
+        require(locations[process]! == .terminate)
+        message.insert(Message.second(Termination(type: .termination, pid: process)))
+        locations[process] = .done
+    }
+
+    @Action("ClientRequestLoop") mutating func clientLoop() {
+        require(locations[.client]! == .clientLoop)
+        locations[.client] = node.contains { member in pick[member]! == noColor } ? Location.assign : Location.done
+    }
+
+    @Action("AssignColorToNode") mutating func assign() {
+        require(locations[.client]! == .assign)
+        let member = oneOf(node)
+        let color = oneOf(Self.colors)
+        if pick[member]! == noColor { pick[member] = color }
+        locations[.client] = .clientLoop
+    }
+
+    @Action("Terminating") mutating func terminating() {
+        require(processes.allSatisfy { pid in locations[pid]! == .done })
+    }
+
+    @Invariant("TypeInvariant") var typeInvariant: Bool {
+        Dictionary.all(from: node, to: Self.colors.union(Set([noColor]))).contains(pick)
+            && message.allSatisfy { entry in
+                finished.contains(entry) || (envelopes.contains(entry) && Self.colors.contains(entry.firstValue!.color)
+                    && ((entry.firstValue!.type == .query && slushLoopProcess.contains(entry.firstValue!.src)
+                        && slushQueryProcess.contains(entry.firstValue!.dst))
+                        || (entry.firstValue!.type == .reply && slushQueryProcess.contains(entry.firstValue!.src)
+                            && slushLoopProcess.contains(entry.firstValue!.dst))))
+            }
     }
 }
 

@@ -88,8 +88,7 @@ struct SequenceFoldExportTests {
         #expect(tla.contains("FoldRight(LAMBDA factor, total : (factor * total), "))
         #expect(tla.contains("FoldRight(LAMBDA diskBit, total : (diskBit + total), "))
         #expect(tla.contains("FoldRight(LAMBDA tower, total : (tower + total), towers, 0)"))
-        // The imported Functions module binds `base`, so the definition's parameter takes another name.
-        #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base_) ==\n", in: tla) == 1)
+        #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
         #expect(!tla.contains("foldSuffix"))
     }
 
@@ -101,7 +100,7 @@ struct SequenceFoldExportTests {
             ("faded", .constant("Faded")), ("empty", .constant("MeetingPlaceEmpty")),
         ])).tlaBundle.tla
         #expect(tla.contains("FoldRight(LAMBDA count, accumulated : (count + accumulated), "))
-        #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base_) ==\n", in: tla) == 1)
+        #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
         #expect(!tla.contains("foldSuffix"))
     }
 

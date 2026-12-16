@@ -7,12 +7,12 @@ import UpstreamParity
 struct ParameterizedRefinementCheckingTests {
     @Test("configured refinement export binds the abstract module to its typed parameter")
     func exportsMappedAbstractParameters() throws {
-        for (index, scenario) in try ParameterizedRefinementCounter.Machine.validationScenarios().enumerated() {
+        for (index, scenario) in try ParameterizedRefinementCounter.scenarios().enumerated() {
             let bundle = try renderCorpusValidation(scenario).tlaBundle
-            let abstract = try #require(bundle.imports.first { $0.name.hasSuffix("__Refinement0") })
+            let abstract = try #require(bundle.imports.first { $0.name == "ParameterizedAbstractCounter" })
             #expect(bundle.cfg.contains("CONSTANT limit = \(index + 1)"))
-            #expect(abstract.tla.contains("CONSTANTS limit"))
-            #expect(bundle.tla.contains("limit <- limit"))
+            #expect(abstract.tla.contains("CONSTANTS Limit"))
+            #expect(bundle.tla.contains("INSTANCE ParameterizedAbstractCounter WITH Limit <- (limit + 1), abstractValue <- count"))
         }
     }
 
@@ -30,7 +30,7 @@ struct ParameterizedRefinementCheckingTests {
 
     @Test("both configured refinements keep the no-failure probe state-level and graph-free")
     func checksInitialFailureProbeForBothLimits() throws {
-        for scenario in try ParameterizedRefinementCounter.Machine.validationScenarios() {
+        for scenario in try ParameterizedRefinementCounter.scenarios() {
             let rendered = try renderCorpusValidation(scenario)
             let probe = try #require(try rendered.initialEvaluationFailureBundle())
             let initName = probe.root.name + "__ProbeInit"

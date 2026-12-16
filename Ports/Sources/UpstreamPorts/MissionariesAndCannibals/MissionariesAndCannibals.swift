@@ -38,15 +38,11 @@ package struct MissionariesAndCannibalsModel {
 
     /// The banks are safe when cannibals there do not outnumber missionaries, unless no missionary is there.
     @Action("Next") mutating func crossRiver() {
-        // Upstream picks `passengers \in SUBSET who_is_on_bank[bank_of_boat]` with one or two members: exactly the
-        // sets `{first, second}` of two (possibly equal) people on the boat's bank.
-        let first = oneOf(people[boat]!)
-        let second = oneOf(people[boat]!)
-        let passengers = Set<Person>([first, second])
+        let passengers = oneOf(Set.all(subsetsOf: people[boat]!))
+        require((1...2).contains(passengers.count))
         let other: Bank = boat == .east ? .west : .east
         let departing = people[boat]!.subtracting(passengers)
         let arriving = people[other]!.union(passengers)
-        require((1...2).contains(passengers.count))
         require(departing.isSubset(of: cannibals)
             || departing.intersection(cannibals).count <= departing.intersection(missionaries).count)
         require(arriving.isSubset(of: cannibals)
@@ -58,8 +54,7 @@ package struct MissionariesAndCannibalsModel {
 
     @Invariant("TypeOK") var typeOK: Bool {
         Set<Bank>([.east, .west]).contains(boat)
-            && Set(people.keys) == Set<Bank>([.east, .west])
-            && people.values.allSatisfy { bank in bank.isSubset(of: missionaries.union(cannibals)) }
+            && Dictionary.all(from: Bank.allCases, to: Set.all(subsetsOf: missionaries.union(cannibals))).contains(people)
     }
 
     @Invariant("Solution") var solution: Bool { !people[.east]!.isEmpty }

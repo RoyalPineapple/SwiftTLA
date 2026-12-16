@@ -2,70 +2,52 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum BranchingControl {
-    struct State {
-        var value: Int = 0
+struct BranchingControl {
+    var value = 0
+
+    @Process("branchingControl")
+    mutating func branch() async {
+        await enter()
+        await choose()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case enter
-        case choose
-        case Terminating
+    @TLAName("enter") mutating func enter() {}
+
+    @TLAName("choose") mutating func choose() {
+        let selection = oneOf(1...2)
+        value = selection
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "BranchingControl") { state in
-            Algorithm("branchingControl", label: "BranchingControl") {
+    @Invariant("AtMostOne") var atMostOne: Bool { value <= 1 }
+}
 
-                Invariant("AtMostOne") { state.value <= 1 }
-                Do(Action.enter) { Goto(Action.choose) }
-                Do(Action.choose) {
-                    Choose(1...2) { choice in Assign(state.value, to: choice) }
-                }
-            }
-        }
+@TLAModel
+struct BlockedControl {
+    var value = 0
+
+    @Process("blockedControl")
+    mutating func run() async {
+        await wait()
+    }
+
+    @TLAName("wait") mutating func wait() {
+        require(value == 1)
+        value = 2
     }
 }
 
 @TLAModel
-enum BlockedControl {
-    struct State {
-        var value: Int = 0
+struct InvalidAssumption {
+    var value = 0
+
+    @Process("invalidAssumption")
+    mutating func run() async {
+        await advance()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case wait
-        case Terminating
+    @TLAName("advance") mutating func advance() {
+        value = 1
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "BlockedControl") { state in
-            Algorithm("blockedControl", label: "BlockedControl") {
-                Do(Action.wait, when: state.value == 1) {
-                    Assign(state.value, to: 2)
-                }
-            }
-        }
-    }
-}
-
-@TLAModel
-enum InvalidAssumption {
-    struct State {
-        var value: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InvalidAssumption") { state in
-            Assume(false)
-            Algorithm("invalidAssumption", label: "InvalidAssumption") {
-                Do(Action.advance) { Assign(state.value, to: 1) }
-            }
-        }
-    }
+    @Assumption var valid: Bool { false }
 }

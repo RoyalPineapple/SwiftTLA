@@ -6,19 +6,12 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The published MC_sums_even configuration checks a theorem as an assumption.
-@TLAModel
-package enum SumsEvenModel {
-    package struct Configuration {
-        @TLAName("MaxNat") package let maximum: Int
-    }
+@TLAModel(named: "MC_sums_even")
+package struct SumsEvenModel {
+    @TLAName("MaxNat") package let maximum: Int
 
-    package static var spec: TLASpec {
-        #spec(configuration: Configuration.self, named: "MC_sums_even") { config in
-            Extends(.naturals)
-            Assume(config.maximum >= 0 && IntRange(0, through: config.maximum).allSatisfy { x in
-                (x.expr + x.expr).modulo(2) == 0
-            })
-        }
+    @Assumption var evenSums: Bool {
+        maximum >= 0 && (0...maximum).allSatisfy { x in (x + x) % 2 == 0 }
     }
 }
 
