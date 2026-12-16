@@ -1,6 +1,7 @@
 import CompilerFixtures
 import Foundation
 import SwiftTLA
+import SwiftTLACompiler
 import SwiftTLAMacros
 import Testing
 import UpstreamParity
@@ -72,7 +73,13 @@ struct SampledRegisterReplayTests {
         try #require(try !start.satisfiesActionConstraint(to: first, checking: &context))
         #expect(context.registers.inspections == 1)
 
-        let rendered = try compiledFixture(Model.self, in: "SampledRegisterReplayTests.swift").render(validation: scenario)
+        // A stateful probe rejected before sampling is a compiler fixture. Public model source
+        // rejects builder declarations, so read just this historical input through the package API.
+        let source = try String(contentsOf: URL(fileURLWithPath: #filePath), encoding: .utf8)
+        let declaration = try CompiledModel.sourceDeclaration(in: source, named: String(describing: Model.self))
+        let compiled = try CompiledModel(uncheckedDeclaration: declaration, fileName: #filePath,
+            fileID: #fileID, linked: TLAStandardLibrary.linked)
+        let rendered = try compiled.render(validation: scenario)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let caseID = "sampled-register-probe"
