@@ -2,7 +2,7 @@
 // the step's formal meaning; Swift only type-checks them, so calling them at run time is a programming error.
 // They stay available, since `unavailable` would also stop Swift from type-checking the action that names them.
 
-/// Enables the action only when `condition` holds: the step's `await condition` (`Guard`).
+/// Enables the action only when `condition` holds.
 public func require(_ condition: Bool) { // swiftlint:disable:this unavailable_function
     preconditionFailure("require(_:) is only meaningful inside a model action.")
 }
@@ -148,6 +148,11 @@ extension Array where Element: Hashable & Sendable {
             candidate.allSatisfy(alphabet.contains)
         }
     }
+}
+
+extension Array.UnboundedDomain: TypedExpression, StateExprConvertible where Element: TLAValueType {
+    public var expr: Expr<SetExpr<[Element]>> { Sequences(of: alphabet) }
+    public var stateExpr: StateExpr { expr.stateExpr }
 }
 
 /// Evaluate the TLC diagnostic operation in a model's checking context.

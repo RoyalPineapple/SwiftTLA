@@ -81,7 +81,7 @@ extension ParserSession {
         return binding
     }
 
-    // MARK: - Unified spec builder parser
+    // MARK: - Legacy fixture builder parser
 
     func parseSpecClosure(named name: String, _ closure: ClosureExprSyntax) -> TLASpec {
         var components = TLASpec(name: name, variables: [], actions: [], invariants: [])
@@ -823,7 +823,7 @@ extension ParserSession {
               let elementType = declaredElementType ?? setExpressionElementTypeName(expression)
                 ?? resolvedElement.flatMap({ $0.resolved ? $0.swiftType : nil })
         else { return nil }
-        // An eager Swift Set<Int> denotes one closed value in the typed builder.
+        // A Swift Set<Int> literal in a legacy fixture denotes one closed value.
         if resolvedElement == .int,
            let constructor = expression.as(FunctionCallExprSyntax.self),
            isCollectionConstructor(constructor, named: "Set"),

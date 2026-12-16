@@ -235,10 +235,10 @@ private final class HelperNameCollector: SyntaxVisitor {
     }
 }
 
-// MARK: - The overloads #spec type-checks against
+// MARK: - Expression overloads for legacy fixtures
 
 extension ModelHelperFunctions {
-    /// For each called helper, the overload that a call in `#spec` resolves to: each value parameter is a typed
+    /// For each helper called by a legacy fixture, each value parameter in the overload is a typed
     /// model expression, each closure takes and returns typed model expressions, and the result is a typed model
     /// expression.
     ///

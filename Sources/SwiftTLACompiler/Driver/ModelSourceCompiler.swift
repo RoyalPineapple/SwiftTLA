@@ -24,14 +24,14 @@ package enum ModelSourceCompiler {
         return parents?.contains { $0.type.trimmedDescription.split(separator: ".").last == "ParameterlessGeneratedModel" } == true
     }
 
-    package static let storedInstanceMessage = "@TLAModel models cannot declare instance stored properties; model state belongs in the static specification"
+    package static let storedInstanceMessage = "Declare an @Action or @Process method for a @TLAModel struct with stored state."
 
     /// Identify the authoring form before checking its members so malformed clauses get their own diagnostic.
     package static func isStructModel(_ declaration: some DeclGroupSyntax) -> Bool {
         declaration.as(StructDeclSyntax.self).map(StructModelSyntax.recognizes) == true
     }
 
-    /// The State, Action and Configuration the model registers: by `#spec`'s header, or generated for a struct model.
+    /// The generated declaration names for a struct model, or the registered names from a legacy fixture header.
     package static func modelHeader(in declaration: some DeclGroupSyntax) -> SpecTypeHeader? {
         let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text
         if let specification = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: name) {
@@ -120,15 +120,22 @@ package enum ModelSourceCompiler {
             return try parsedStructModel(model, moduleName: moduleName, linked: linked, armLocation: armLocation,
                 invariantLocation: invariantLocation)
         }
+        guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
+            if declaration.is(StructDeclSyntax.self) {
+                throw SourceParseDiagnostic(message: "'\(typeName)' declares no model actions, process, or assumptions.",
+                    source: declaration, expected: "a supported @TLAModel declaration",
+                    nextSafeAction: "Declare @Action methods or an @Process method. For an assumption-only model, "
+                        + "declare a Boolean @Assumption property.")
+            }
+            throw ModelMacroError.missingSpecification(typeName: typeName)
+        }
         if let effects = arguments?.first(where: { $0.label?.text == "effects" }),
            !effects.expression.is(NilLiteralExprSyntax.self) {
             throw SourceParseDiagnostic(message: "Use effects: on a struct model with independent @Action methods.", source: effects)
         }
         if let argument = named.first, !argument.expression.is(NilLiteralExprSyntax.self) {
-            throw SourceParseDiagnostic(message: "Use the module name on #spec for this model.", source: argument)
-        }
-        guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
-            throw ModelMacroError.missingSpecification(typeName: typeName)
+            throw SourceParseDiagnostic(message: "The legacy fixture supplies its module name in the specification header.",
+                source: argument)
         }
         try validateActionNamePlacement(in: memberList, registeredAction: source.header?.actions)
 
@@ -183,13 +190,19 @@ package enum ModelSourceCompiler {
                 + "or declare a Boolean @Assumption property for an assumption-only model.")
     }
 
+    private static func modelHostDiagnostic(at source: some DeclGroupSyntax) -> SourceParseDiagnostic {
+        if source.is(EnumDeclSyntax.self) { return structAuthoringDiagnostic(at: source) }
+        return SourceParseDiagnostic(message: "@TLAModel requires a struct.", source: source,
+            expected: "a @TLAModel struct", nextSafeAction: "Declare the model as a struct. Use the generated Machine or Actor to execute it.")
+    }
+
     package static func requireStructAuthoring(_ declaration: some DeclGroupSyntax) throws {
-        guard declaration.is(StructDeclSyntax.self) else { throw structAuthoringDiagnostic(at: declaration) }
+        guard declaration.is(StructDeclSyntax.self) else { throw modelHostDiagnostic(at: declaration) }
         // A pair reads both models from its members. Check nested declarations before any lowering.
         var groups: [any DeclGroupSyntax] = [declaration]
         while let group = groups.popLast() {
             if modelAttribute(in: group) != nil, !group.is(StructDeclSyntax.self) {
-                throw structAuthoringDiagnostic(at: group)
+                throw modelHostDiagnostic(at: group)
             }
             for member in group.memberBlock.members {
                 if let nested = member.decl.asProtocol(DeclGroupSyntax.self) { groups.append(nested) }
@@ -219,8 +232,8 @@ package enum ModelSourceCompiler {
         return name
     }
 
-    /// A struct model: the parser reads its members in place; the generated State, Configuration and Action
-    /// declarations stand in for the nested types the authored-State form names.
+    /// Reads an authored struct's members and supplies the generated State, Configuration and Action
+    /// declarations to the shared source type resolver.
     private static func parsedStructModel(
         _ model: StructModelSyntax, moduleName: String, linked: LinkedDeclarations,
         armLocation: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?
@@ -269,7 +282,9 @@ package enum ModelSourceCompiler {
             for entry in enumeration.memberBlock.members {
                 guard let declaration = entry.decl.as(EnumCaseDeclSyntax.self),
                       let name = SourceDeclarationTypes.actionNameAttributes(in: declaration).first else { continue }
-                throw SourceParseDiagnostic(message: "Use @TLAName on a case of the action enum registered by #spec.", source: name)
+                throw SourceParseDiagnostic(message: "This enum case does not declare a model action, model value, or payload tag.",
+                    source: name, nextSafeAction: "Use @Action to name an independent action or @TLAName on an awaited turn "
+                        + "to name a process action.")
             }
         }
     }
@@ -340,7 +355,7 @@ package enum ModelSourceCompiler {
         surface.authoredActionNames = facts.authoredActionNames
         if let action = source.header?.actions,
            let labels = metadata.enums.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
-            // Implicit control steps have no Do site from which to recover their Swift spelling.
+            // Implicit control steps have no authored method from which to recover their Swift spelling.
             for entry in labels.cases {
                 switch entry.value {
                 case .string(let label), .constant(let label):
@@ -401,8 +416,7 @@ package enum ModelSourceCompiler {
 
     // MARK: - Helpers
 
-    /// The overloads that let Swift type-check the model's helper calls in `#spec`. Read from syntax alone, so the
-    /// macro emits them even when the model does not compile.
+    /// Expression overloads used to type-check helper calls in legacy builder fixtures, even before lowering.
     package static func helperOverloads(in declaration: some DeclGroupSyntax) -> [DeclSyntax] {
         let members = declaration.memberBlock.members
         let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text

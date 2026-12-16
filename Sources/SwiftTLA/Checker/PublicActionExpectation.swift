@@ -21,7 +21,7 @@ public struct PublicActionCheckFailure: Error, Sendable, CustomStringConvertible
     public var description: String { "\(result.name): \(result.detail)" }
 }
 
-public protocol PublicActionDeclaration: SpecComponent, ValidationCheck {
+public protocol PublicActionDeclaration: ValidationCheck {
     var reference: PropertyReference { get }
 }
 
@@ -31,7 +31,7 @@ extension PublicActionDeclaration {
 
 /// An `Expect` as the syntax parser read it: its name and the source text of its arguments.
 /// The generated machine constructs the expectation from that text.
-package struct ParsedPublicAction: PublicActionDeclaration {
+package struct ParsedPublicAction: PublicActionDeclaration, SpecComponent {
     package let reference: PropertyReference
     /// The labelled arguments exactly as authored, for example
     /// `sending: .advance, from: .init(value: 0), toProduce: .init(value: 1)`.
@@ -43,7 +43,7 @@ package struct ParsedPublicAction: PublicActionDeclaration {
 }
 
 /// The generated model supplies its own State and Action as the generic arguments.
-public struct PublicActionExpectation<State: Sendable, Action: Sendable>: PublicActionDeclaration {
+public struct PublicActionExpectation<State: Sendable, Action: Sendable>: PublicActionDeclaration, SpecComponent {
     private enum Outcome: Sendable {
         case state(State)
         case rejection(GeneratedMachineError)

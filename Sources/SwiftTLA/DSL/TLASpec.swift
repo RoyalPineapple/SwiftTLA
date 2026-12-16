@@ -5,7 +5,7 @@ package enum VariableOrigin: Sendable, Equatable {
   case procedureStack
 }
 
-public enum VariableInitialization: Sendable, Equatable {
+package enum VariableInitialization: Sendable, Equatable {
   case value(TLAValue)
   case expression(StateExpr)
   case memberOf(StateExpr)
@@ -21,18 +21,18 @@ public enum VariableInitialization: Sendable, Equatable {
   }
 }
 
-public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
-  public let name: String
+package struct NamedVar: Sendable, CustomStringConvertible, Equatable {
+  package let name: String
   package let tlaName: String?
   package let displayLabel: String?
-  public let initialization: VariableInitialization
+  package let initialization: VariableInitialization
   package let generatedSwiftType: String?
   package let resolvedValueType: CompiledValueType?
   package let authoredSwiftType: AuthoredSwiftType?
   package let origin: VariableOrigin
   package let isControl: Bool
 
-  public init(
+  package init(
     name: String, initial: TLAValue
   ) {
     self.init(
@@ -61,7 +61,7 @@ public struct NamedVar: Sendable, CustomStringConvertible, Equatable {
     self.origin = origin
     self.isControl = isControl
   }
-  public var description: String {
+  package var description: String {
     switch initialization {
     case .value(let value): return "\(name) = \(value)"
     case .expression(let expression): return "\(name) = \(expression)"
@@ -145,15 +145,15 @@ public struct FormalActionCall: Sendable, Hashable, CustomStringConvertible {
     formalActionCall(named: name, arguments: arguments)
   }
 }
-public struct NamedAction: Sendable, CustomStringConvertible, Equatable {
-  public let name: String
-  public let body: ActionExpr
-  public let bindings: [ActionBinding]
+package struct NamedAction: Sendable, CustomStringConvertible, Equatable {
+  package let name: String
+  package let body: ActionExpr
+  package let bindings: [ActionBinding]
   package let sourceIssue: SourceModelIssue?
   package let isTermination: Bool
   package let displacedAssignmentTargets: [String: String]
 
-  public init(name: String, body: ActionExpr, bindings: [ActionBinding] = []) {
+  package init(name: String, body: ActionExpr, bindings: [ActionBinding] = []) {
     self.init(name: name, body: body, bindings: bindings, isTermination: false)
   }
 
@@ -193,17 +193,17 @@ public struct NamedAction: Sendable, CustomStringConvertible, Equatable {
     }
     return nil
   }
-  public var description: String {
+  package var description: String {
     let parameters = bindings.map(\.name).joined(separator: ", ")
     return "\(name)\(parameters.isEmpty ? "" : "(\(parameters))"): \(body)"
   }
 }
-public struct NamedTemporal: Sendable, CustomStringConvertible, Equatable {
-  public let name: String
-  public let expr: TemporalCondition<StateExpr>
+package struct NamedTemporal: Sendable, CustomStringConvertible, Equatable {
+  package let name: String
+  package let expr: TemporalCondition<StateExpr>
   package let bindings: [ActionBinding]
   package let reference: PropertyReference?
-  public init(name: String, expr: TemporalCondition<StateExpr>) {
+  package init(name: String, expr: TemporalCondition<StateExpr>) {
     self.init(name: name, expr: expr, bindings: [])
   }
   package init(name: String, expr: TemporalCondition<StateExpr>, bindings: [ActionBinding], reference: PropertyReference? = nil) {
@@ -212,7 +212,7 @@ public struct NamedTemporal: Sendable, CustomStringConvertible, Equatable {
     self.bindings = bindings
     self.reference = reference
   }
-  public var description: String { "\(name): \(expr)" }
+  package var description: String { "\(name): \(expr)" }
 
   package func substitutingVariables(_ replacements: [String: StateExpr]) -> NamedTemporal {
     let scoped = bindings.reversed().reduce(StateExpr.tupleLiteral(expr.predicates)) { body, binding in
@@ -237,11 +237,11 @@ public struct NamedTemporal: Sendable, CustomStringConvertible, Equatable {
     return NamedTemporal(name: name, expr: expression, bindings: bindings, reference: reference)
   }
 }
-public struct NamedStatePredicate: Sendable, CustomStringConvertible, Equatable {
-  public let name: String
-  public let body: StateExpr
+package struct NamedStatePredicate: Sendable, CustomStringConvertible, Equatable {
+  package let name: String
+  package let body: StateExpr
   package let reference: PropertyReference?
-  public init(name: String, body: StateExpr) {
+  package init(name: String, body: StateExpr) {
     self.init(name: name, body: body, reference: nil)
   }
   package init(name: String, body: StateExpr, reference: PropertyReference?) {
@@ -249,7 +249,7 @@ public struct NamedStatePredicate: Sendable, CustomStringConvertible, Equatable 
     self.body = body
     self.reference = reference
   }
-  public var description: String { "\(name): \(body)" }
+  package var description: String { "\(name): \(body)" }
 }
 
 extension Array where Element == ConstantDecl {
@@ -401,14 +401,14 @@ public struct TLASpec: Sendable {
     return lines.joined(separator: "\n")
   }
 }
-public protocol SpecComponent: Sendable {}
+package protocol SpecComponent: Sendable {}
 
 /// A named state projection that a validation can use as its visited-state identity.
-public struct StateView: SpecComponent {
+package struct StateView: SpecComponent {
     package let name: String
     package let expression: StateExpr
 
-    public init<Value>(_ name: String, _ expression: some TypedExpression<Value>) {
+    package init<Value>(_ name: String, _ expression: some TypedExpression<Value>) {
         self.init(name: name, expression: expression.stateExpr)
     }
 
@@ -424,11 +424,11 @@ public enum AuthoredPlusCalDeclarationPhase: Sendable, Hashable {
   case postTranslation
 }
 
-public struct VarDecl: SpecComponent, Sendable {
-  public let name: String
+package struct VarDecl: SpecComponent, Sendable {
+  package let name: String
   package let tlaName: String?
   package let displayLabel: String?
-  public let initialization: VariableInitialization
+  package let initialization: VariableInitialization
   package let generatedSwiftType: String?
   package init(
     _ name: String,
@@ -443,10 +443,10 @@ public struct VarDecl: SpecComponent, Sendable {
     self.generatedSwiftType = generatedSwiftType
   }
 }
-public struct ActionDecl: SpecComponent, Sendable {
-  public let name: String
-  public let body: ActionExpr
-  public let bindings: [ActionBinding]
+package struct ActionDecl: SpecComponent, Sendable {
+  package let name: String
+  package let body: ActionExpr
+  package let bindings: [ActionBinding]
   package init(
     _ name: String,
     _ body: ActionExpr,
@@ -471,7 +471,7 @@ public struct InvDecl: ModelProperty, SpecComponent {
   }
 }
 
-public struct InitialStatesDecl: SpecComponent {
+package struct InitialStatesDecl: SpecComponent {
   package let invariant: PropertyReference
   package init(invariant: PropertyReference) { self.invariant = invariant }
 }
@@ -504,8 +504,8 @@ public struct TemporalDecl: ModelProperty, SpecComponent {
     self.expr = expr
   }
 }
-public struct FairnessDecl: SpecComponent {
-  public let condition: FairnessCondition
+package struct FairnessDecl: SpecComponent {
+  package let condition: FairnessCondition
   package init(_ condition: FairnessCondition) { self.condition = condition }
 }
 public struct ConstantDecl: SpecComponent, Sendable, Equatable {
@@ -726,11 +726,11 @@ public struct ExtendsDecl: SpecComponent, Equatable {
   public let modules: [StandardModule]
   package init(_ modules: [StandardModule]) { self.modules = modules }
 }
-public struct ConstraintDecl: SpecComponent, Equatable {
-  public let body: StateExpr
+package struct ConstraintDecl: SpecComponent, Equatable {
+  package let body: StateExpr
   package init(_ body: StateExpr) { self.body = body }
 }
-public struct ActionConstraintDecl: SpecComponent, Equatable {
+package struct ActionConstraintDecl: SpecComponent, Equatable {
   package let body: StateExpr
   package init(_ body: StateExpr) { self.body = body }
 }
@@ -750,53 +750,53 @@ public struct RecursiveFuncDecl: SpecComponent, Equatable {
 }
 @resultBuilder
 package enum SpecBuilder {
-  public static func buildBlock(_ components: [SpecComponent]...) -> [SpecComponent] {
+  package static func buildBlock(_ components: [SpecComponent]...) -> [SpecComponent] {
     buildArray(components)
   }
-  public static func buildPartialBlock(first component: [SpecComponent]) -> [SpecComponent] {
+  package static func buildPartialBlock(first component: [SpecComponent]) -> [SpecComponent] {
     component
   }
-  public static func buildPartialBlock(
+  package static func buildPartialBlock(
     accumulated: [SpecComponent], next component: [SpecComponent]
   ) -> [SpecComponent] {
     accumulated + component
   }
-  public static func buildExpression(_ expr: VarDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: ActionDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: InvDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: InitialStatesDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: ReachableDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: some PublicActionDeclaration) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: StateView) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: ValidationDeclaration) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: FairnessProfileDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: TemporalDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: FairnessDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: ConstantDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: FormalModuleParameter) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: FormalOperatorDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: AssumeDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: ExtendsDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: ImportDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: FormalModuleInstance) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: RefinementDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression<Model: ConfiguredGeneratedModel>(_ expr: GeneratedModelInstance<Model>) -> [SpecComponent] { [expr] }
-  public static func buildExpression<Model: ConfiguredGeneratedModel>(_ expr: GeneratedModelRefinement<Model>) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: ConstraintDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: ActionConstraintDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: RecursiveFuncDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: SymmetrySetDecl) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: Algorithm) -> [SpecComponent] { [expr] }
-  public static func buildExpression(_ expr: AtomicStep) -> [SpecComponent] { [expr] }
-  public static func buildExpression<T: TLAValueType>(_ expr: Var<T>) -> [SpecComponent] {
+  package static func buildExpression(_ expr: VarDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: ActionDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: InvDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: InitialStatesDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: ReachableDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: some PublicActionDeclaration & SpecComponent) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: StateView) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: ValidationDeclaration) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: FairnessProfileDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: TemporalDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: FairnessDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: ConstantDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: FormalModuleParameter) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: FormalOperatorDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: AssumeDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: ExtendsDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: ImportDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: FormalModuleInstance) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: RefinementDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression<Model: ConfiguredGeneratedModel>(_ expr: GeneratedModelInstance<Model>) -> [SpecComponent] { [expr] }
+  package static func buildExpression<Model: ConfiguredGeneratedModel>(_ expr: GeneratedModelRefinement<Model>) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: ConstraintDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: ActionConstraintDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: RecursiveFuncDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: SymmetrySetDecl) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: Algorithm) -> [SpecComponent] { [expr] }
+  package static func buildExpression(_ expr: AtomicStep) -> [SpecComponent] { [expr] }
+  package static func buildExpression<T: TLAValueType>(_ expr: Var<T>) -> [SpecComponent] {
     buildExpression(Variable(expr))
   }
-  public static func buildOptional(_ component: [SpecComponent]?) -> [SpecComponent] {
+  package static func buildOptional(_ component: [SpecComponent]?) -> [SpecComponent] {
     component ?? []
   }
-  public static func buildEither(first: [SpecComponent]) -> [SpecComponent] { first }
-  public static func buildEither(second: [SpecComponent]) -> [SpecComponent] { second }
-  public static func buildArray(_ components: [[SpecComponent]]) -> [SpecComponent] {
+  package static func buildEither(first: [SpecComponent]) -> [SpecComponent] { first }
+  package static func buildEither(second: [SpecComponent]) -> [SpecComponent] { second }
+  package static func buildArray(_ components: [[SpecComponent]]) -> [SpecComponent] {
     components.flatMap { $0 }
   }
 }
@@ -915,7 +915,7 @@ package func Action(
     bindings: parameters.map(\.actionBinding)
   )
 }
-/// Inside `#spec`, an immutable binding supplies the omitted property name.
+/// Declares a named safety rule in a `@PairBuilder` body. Supply the formal name as a string literal.
 public func Invariant(_ name: String = "", label: String? = nil, @InvariantBuilder _ body: () -> StateExpr) -> InvDecl {
   .init(reference: .init(name: name, displayLabel: label), body: body())
 }

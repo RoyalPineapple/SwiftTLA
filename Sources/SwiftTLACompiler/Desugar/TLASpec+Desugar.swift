@@ -14,9 +14,9 @@ extension TLASpec {
         code: .duplicateAlgorithm,
         stage: .validation,
         path: "algorithms",
-        expected: "one canonical Algorithm declaration",
-        actual: "\(sourceAlgorithms.count) Algorithm declarations",
-        nextSafeAction: "Combine the declarations into one Algorithm."
+        expected: "one process definition per model",
+        actual: "\(sourceAlgorithms.count) lowered algorithm declarations",
+        nextSafeAction: "Use one @Process method on the model struct."
       )
     }
     try validateAlgorithmPlacements()
@@ -41,8 +41,8 @@ extension TLASpec {
     if observesTransitionEffects {
       guard sourceAlgorithms.isEmpty, actions.isEmpty else {
         throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation, path: "effects",
-          expected: "independent Do transitions", actual: "other action owners",
-          nextSafeAction: "Use independent Do transitions in an effectful model.")
+          expected: "independent actions", actual: "other action owners",
+          nextSafeAction: "Declare effectful transitions with @Action methods.")
       }
       variables.append(.init(name: TransitionEffectOperand.root, initialization: .expression(TransitionEffectOperand.empty),
         tlaName: "requestedEffects", origin: .compiler))

@@ -162,7 +162,7 @@ if case .counterexample(let witness) = report.outcome {
 }
 ```
 
-To see a failure, change the midnight branch's `hour.set(0)` to
+To see a failure, replace `hour = hour == 23 ? 0 : hour + 1` with
 `hour += 1`. One `.tick` now takes the clock to hour 24,
 minute 0, second 0. Restore the reset and the same tick reaches 00:00:00.
 The fixed clock continues ticking, so the ten-state check reaches its limit.

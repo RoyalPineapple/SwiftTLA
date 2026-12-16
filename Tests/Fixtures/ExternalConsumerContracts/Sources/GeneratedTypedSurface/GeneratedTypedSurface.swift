@@ -146,34 +146,3 @@ private func checkSparseDictionarySurface() throws {
 }
 
 try checkSparseDictionarySurface()
-
-@TLAModel
-struct PreferredFormalDictionarySurface {
-  typealias Flags = FormalDictionary<Int, Bool>
-
-  var flags: Flags = [0: true, 2: false]
-  var value: Int = oneOf(1...2)
-
-  static var initial: State { .init(flags: [0: true, 2: false], value: 2) }
-
-  @Action("copyFlag") mutating func copyFlag() { flags[2] = flags[0]! }
-}
-
-private func checkPreferredFormalDictionarySurface() throws {
-  typealias Model = PreferredFormalDictionarySurface
-  let starts = try Model.Machine.initialMachines()
-  let initialFlags: Model.Flags = [0: true, 2: false]
-  var preferred = try Model.Machine.makeMachine()
-  guard starts.count == 2, Set(starts.map(\.state.value)) == [1, 2],
-        starts.allSatisfy({ $0.state.flags == initialFlags }), preferred.state == Model.initial else {
-    throw FixtureError.invalidTransition
-  }
-
-  try preferred.send(.copyFlag)
-  let copied: Model.Flags = preferred.state.flags
-  guard copied == [0: true, 2: true], preferred.state.value == 2 else {
-    throw FixtureError.invalidTransition
-  }
-}
-
-try checkPreferredFormalDictionarySurface()

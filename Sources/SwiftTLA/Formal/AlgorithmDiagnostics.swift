@@ -7,8 +7,8 @@ extension AtomicStep {
                 throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation,
                     path: "steps.\(model.label.name)",
                     expected: "an atomic step without algorithm control transfers",
-                    actual: "Goto, Call, Return, and Stop require an enclosing Algorithm",
-                    nextSafeAction: "Use guards for independent steps or move the step into Algorithm.")
+                    actual: "a control transfer in an independent action",
+                    nextSafeAction: "Use an `@Process` to sequence turns that transfer control.")
             case .letBinding(_, _, let body), .with(_, _, let body), .choose(_, _, let body):
                 pending += body
             case .ifElse(_, let first, let second), .either(let first, let second):

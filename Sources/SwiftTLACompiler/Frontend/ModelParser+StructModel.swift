@@ -3,8 +3,8 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 extension ModelParser {
-    /// Parses a model written as one struct. The same session reads it as the authored-State form reads `#spec`:
-    /// the struct's `var`s are the State fields, its unset `let`s the Configuration, its `@Action` methods the steps.
+    /// Reads state and configuration from the authored struct. Its `@Action` methods declare independent steps and
+    /// its `@Process` method supplies ordered turns.
     static func parseStructModel(
         _ model: StructModelSyntax, input: ParseInput, libraries: [String: ParserSession.LinkedLibrary]
     ) throws -> ParsedSource {

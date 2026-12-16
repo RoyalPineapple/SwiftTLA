@@ -198,8 +198,8 @@ public struct CameraWorkflow {
     }
 
     @Temporal("finishingReturnsToLive") var finishingReturnsToLive: TemporalProperty {
-        .alwaysStep(on: phase) { before, after in
-            after == .live || !(before == .takingPhoto || before == .saving || before == .discarding)
+        .alwaysStep(on: phase) { (before: Phase, after: Phase) -> Bool in
+            after == Phase.live || !(before == Phase.takingPhoto || before == Phase.saving || before == Phase.discarding)
         }
     }
 

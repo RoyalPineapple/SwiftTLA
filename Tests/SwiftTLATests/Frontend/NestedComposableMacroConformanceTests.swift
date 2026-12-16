@@ -115,7 +115,7 @@ struct NestedComposableMacroConformanceTests {
             let build = try buildExternalConsumer(fixture)
 
             #expect(build.status != 0)
-            #expect(build.output.contains("@TLAModel requires a struct or a case-less enum"))
+            #expect(build.output.contains("@TLAModel requires a struct."))
         }
     }
 

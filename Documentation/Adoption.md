@@ -66,8 +66,8 @@ runs the same midnight regression against the prior and current remote pins.
 
 | From the historical example | In the current generated-machine guide |
 |---|---|
-| Declaring shared fields with `scope.sharedVar` | Put the fields on the typed `State`. Declare legal starts with `initially:` or the typed initializer builder. |
-| `ClockModel.makeMachine` on a flat struct | The case-less enum example declares the model and creates an instance through `ClockModel.Machine.makeMachine`. |
+| Declaring shared fields with `scope.sharedVar` | Declare stored `var` properties on the model struct. Use ordinary defaults for fixed starts or `oneOf` for a domain of legal starts. |
+| `ClockModel.makeMachine` | Create an instance of the generated machine with `ClockModel.Machine.makeMachine`. |
 | Reading `transition.after` from `send` | Send the typed action and read the committed machine's `state` or complete `snapshot`. |
 | SwiftSyntax 600 in the older package manifest | The pre-9S baseline declares SwiftSyntax 602. Resolve from a clean client and check any separate SwiftSyntax dependency. |
 

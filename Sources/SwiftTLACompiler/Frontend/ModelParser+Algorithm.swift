@@ -146,18 +146,22 @@ extension ParserSession {
         source: Node
     ) -> SourceParseDiagnostic {
         let sourceText = source.description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let structModel = authoredState.namesFieldsBare
+        let construct = structModel ? "model statement" : "Algorithm declaration"
         return .init(
             code: .unsupportedLanguageConstruct,
-            message: "Algorithm declaration '\(sourceName)' is not supported.",
+            message: "\(structModel ? "Model statement" : "Algorithm declaration") '\(sourceName)' is not supported.",
             source: sourceText,
-            sourcePath: ["Algorithm", sourceName],
+            sourcePath: [structModel ? "turn" : "Algorithm", sourceName],
             sourceSpan: .init(
                 location: .utf8Offset(source.positionAfterSkippingLeadingTrivia.utf8Offset),
                 utf8Length: sourceText.utf8.count
             ),
-            expected: "a supported Algorithm declaration",
-            actual: "unknown Algorithm declaration '\(sourceName)'",
-            nextSafeAction: "Use a declaration supported by Algorithm."
+            expected: "a supported \(construct)",
+            actual: "unknown \(construct) '\(sourceName)'",
+            nextSafeAction: structModel
+                ? "Write the turn using supported Swift statements or move shared calculations into a pure helper method."
+                : "Use a declaration supported by Algorithm."
         )
     }
 
@@ -188,18 +192,23 @@ extension ParserSession {
     ) {
         guard algorithmSourceDiagnostic == nil else { return }
         let sourceText = source.description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let structModel = authoredState.namesFieldsBare
+        let attribute = component == .assumption ? "@Assumption" : "@Fairness"
         algorithmSourceDiagnostic = .init(
             code: .invalidLanguagePlacement,
-            message: "Algorithm declaration '\(sourceName)' is not valid in this position.",
+            message: structModel ? "'\(sourceName)' is not a statement in a model turn."
+                : "Algorithm declaration '\(sourceName)' is not valid in this position.",
             source: sourceText,
-            sourcePath: ["Algorithm", sourceName],
+            sourcePath: [structModel ? "turn" : "Algorithm", sourceName],
             sourceSpan: .init(
                 location: .utf8Offset(source.positionAfterSkippingLeadingTrivia.utf8Offset),
                 utf8Length: sourceText.utf8.count
             ),
-            expected: component.expectedPlacement,
-            actual: component.actualPlacement,
-            nextSafeAction: component.nextSafeAction
+            expected: structModel ? "a \(attribute) declaration on the model struct" : component.expectedPlacement,
+            actual: structModel ? "a call inside a model turn" : component.actualPlacement,
+            nextSafeAction: structModel
+                ? "Declare the rule on the model struct using \(attribute)."
+                : component.nextSafeAction
         )
     }
 
@@ -1315,7 +1324,8 @@ extension ParserSession {
             return nil
         case .doStep, .whileStep, .loopStep:
             if call.arguments.contains(where: { $0.label?.text == "over" }) {
-                algorithmParseFailure = "Parameterized Do belongs directly in #spec. Use Each for processes or With for local choices."
+                algorithmParseFailure =
+                    "In a legacy fixture, parameterized Do belongs at the top level. Use Each for a process or With for a local choice."
                 return nil
             }
             var copies: [DirectCopyParserSyntax.Copy] = []
@@ -1720,7 +1730,7 @@ extension ParserSession {
         return .set(target: target, value: .add(target.expression, amount))
     }
 
-    /// `x = e`, `x[k] = e`, `x.f = e`: the same assignment as `Assign(x, to: e)`.
+    /// Decodes assignments to a state property, keyed element, or record field.
     private func parsePlainAssignment(
         _ expression: ExprSyntax, scope: TypedFacadeScope, observeCopy: DirectCopyParserSyntax.CopyObserver?
     ) -> AlgorithmStatementModel? {
@@ -1752,7 +1762,7 @@ extension ParserSession {
         return .set(target: target, value: value)
     }
 
-    /// `let x = oneOf(s)`: the rest of the block runs once for each element of `s`, as `With(s) { x in ... }`.
+    /// For `let x = oneOf(s)`, evaluate the rest of the block once for every member of `s`.
     private func parseChoiceLet(
         _ declaration: VariableDeclSyntax, scope: TypedFacadeScope
     ) -> (name: String, source: StateExpr, shape: CompiledValueType?)? {

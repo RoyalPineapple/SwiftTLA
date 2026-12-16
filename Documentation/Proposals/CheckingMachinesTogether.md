@@ -34,7 +34,7 @@ public struct BluetoothLink {
 }
 ```
 
-See the [complete Bluetooth model](../../Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift) and the [original sketch](CheckingMachinesTogether.BluetoothSketch.md).
+See the [complete Bluetooth model](../../Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift) and the [connection and reset example](CheckingMachinesTogether.BluetoothSketch.md).
 An effect with no wire still goes to the app's receiver. An action with no wire still comes from the outside world.
 The two models must sit inside the pair's declaration, because a Swift macro reads only the declaration it is attached to (`ModelExpansion.swift`).
 
@@ -119,7 +119,7 @@ deliver requestLink as .central(.linkRequested) → link quiet · requested open
 - Bugs that need more waiting messages than the queue size.
 - A receiver that answers later from a `Task`, or a session released early.
 
-I also expect two real findings in today's example, before any seed. They are in the sketch.
+The [connection and reset example](CheckingMachinesTogether.BluetoothSketch.md#what-the-original-sketch-identified) records the two issues that motivated the wired design.
 
 ## Questions for the owner
 
@@ -139,10 +139,10 @@ One pair, main actor only, payloads `Int`, `String` and `Bool`. A state field of
 
 - **Generated names.** `Pair.Interleaving` is the checked machine: an ordinary generated machine whose actions are `central_poweredOn`, `device_connect`, `deliver_device_requestLink`, `discard_central_connectionsLost` and so on. `Pair.Machine` is what the application runs. Its `Action` is `.central(…)` or `.device(…)` only, its `State` holds each model's own typed `State`, and one `send` takes the step and then runs the waiting deliveries until both queues are empty. `Pair.Machine.checkReport` and `Pair.Machine.ValidationScenario` check `Interleaving`.
 - **Receivers.** `connect` takes a tuple with one receiver for each role: `(central: { effect in … }, device: driver)`. A model without effects has `()`. Only unwired effects reach a receiver.
-- **A wire with arguments** uses the generated delivery reference. Migrate `as: Log.Action.record` to `as: Log.Action.Delivery.record`. The reference identifies the receiver's authored action and checks the payload types in their declared order. If `Log` registers `Step` as its action enum, use `Log.Step.Delivery.record` or its generated `Log.Action.Delivery.record` alias. The action enum must leave `Delivery` free for synthesis. Continue to write `as: .name` for a string-backed action with no arguments.
+- **A wire with arguments** uses a generated delivery reference such as `as: Log.Action.Delivery.record`. The reference identifies the receiver's authored action and checks the payload types in their declared order. Use `as: .name` for a receiving action with no arguments.
 - **`Always("Name") { … }`** in a pair is an invariant, like `Invariant`. A failure gives the short trace.
 - **A wired action checks its condition before any update.** Put `require` checks at the beginning of a struct action. A conditional update can use `if`.
-- **One step for each action.** The sketch's two `Do(Action.linkRequested, …)` steps are one step with an `If`.
+- **One method for each action.** The central's `linkRequested` action uses a Swift `if` to choose between opening the connection and delivering a loss notice.
 - **The outside world may send any action of either model at any time**, also a wired one (owner question 4). A rule of the form "the receiver's state implies the sender's state" therefore fails unless the receiver's step is harmless when sent alone.
 - **A step from an empty queue never waits**, so that `NoQueueOverfill` can report a step that issues more than the queue holds.
 - **The seeded bug's real trace** (Bluetooth models, native check): `.central_poweredOn`, `.device_connect`, `.deliver_device_requestLink`, `.central_resetting`. The device does not need to reach `connected`: a connecting device already breaks the rule.

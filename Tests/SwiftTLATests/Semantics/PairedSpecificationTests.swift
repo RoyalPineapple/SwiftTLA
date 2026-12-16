@@ -413,7 +413,7 @@ struct PairedSpecificationTests {
         let waiting = Fixture.helper.replacingOccurrences(of: "effects.reply()", with: "require(served < 5)\n effects.reply()")
 
         #expect(failure(members: [Fixture.asker, waiting], body: Fixture.wires)?
-            .contains("a wired action whose whole condition is its `when:` guard") == true)
+            .contains("a wired action whose enabling conditions are all in leading `require(...)` statements") == true)
     }
 
     @Test("a state field of a type the pair cannot combine is reported")

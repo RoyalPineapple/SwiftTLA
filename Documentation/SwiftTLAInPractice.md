@@ -287,7 +287,7 @@ recordingOffersSaveAndDiscard ==
 
 Merge `[1]` and `[2]`. Suppose the result is `[1]`. It’s sorted. It has no duplicates. **It’s missing the 2.**
 
-Sorted Merge takes two sorted lists and emits each distinct value once. Its `pick` action finishes only when both inputs are exhausted. The defective version finishes as soon as either input runs out. [Sorted Merge model](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L31-L55)
+Sorted Merge takes two sorted lists and emits each distinct value once. Its `pick` turn exits the loop only when both inputs are exhausted. The defective version exits as soon as either input runs out. [Sorted Merge model](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L32-L57)
 
 ```diff
 - if leftTaken == left.count && rightTaken == right.count {
@@ -306,12 +306,12 @@ flowchart TD
 The defective result can satisfy the ordering invariant. The test checks a second invariant for missing values after completion. A temporal property asks whether the loop ever finishes. [Tail-dropping test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L160-L173)
 
 ```swift
-@Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
+@Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
 ```
 
 The bounded test requires an exhausted search and satisfied termination for all 400 pairs of sorted lists of length zero through three over `{0, 1, 2}`, including repeats. [Exhaustive merge test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L126-L139)
 
-Sorted Merge currently stores its location in a `@Control` field. In the `SumSequence` port, the compiler derives it from an async `@Process`. An awaited turn returns `.pending` to commit a turn and stay at the same position, or `.completed()` to let the process advance. [SumSequence model](../Ports/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift#L30-L55)
+The compiler derives the control location from the `@Process` method. `pick` returns `.pending` to commit a duplicate skip and stay at `pick`. It returns `.completed(true)` to enter the loop body or `.completed(false)` to exit it. [Sorted Merge process](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L25-L57)
 
 [Step through the algorithm in SwiftUI →](../Examples/ApplePlatformExamples/README.md#merge-two-sorted-lists)
 
@@ -320,14 +320,14 @@ Sorted Merge currently stores its location in a `@Control` field. In the `SumSeq
 
 ```swift
 @Invariant("finishedMergeHoldsEveryInputValue") var finishedMergeHoldsEveryInputValue: Bool {
-    pc != .done || (left.allSatisfy { value in merged.contains(value) }
+    !isFinished || (left.allSatisfy { value in merged.contains(value) }
         && right.allSatisfy { value in merged.contains(value) })
 }
 
 @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
 ```
 
-The invariant applies the input-coverage check at `.done`. The fairness rule supplies the scheduling assumption for the termination property. If a non-stuttering step from the group remains enabled, some step from that group must eventually occur. [Sorted Merge fairness declaration](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L72)
+The invariant checks input coverage when the process finishes. The fairness rule supplies the scheduling assumption for the termination property. If a non-stuttering step from the group remains enabled, some step from that group must eventually occur. [Sorted Merge fairness declaration](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L65)
 
 The execution tests compare the generated result with `Set(left).union(right).sorted()`, including a run with 5,000 elements on one side and 4,000 on the other. The stepping test checks that calls to `send` reach the same snapshot as `runToCompletion`. [Execution tests](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L22-L63) · [Stepping test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L65-L86) · [Published test run](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49094861804/job/151019467667)
 

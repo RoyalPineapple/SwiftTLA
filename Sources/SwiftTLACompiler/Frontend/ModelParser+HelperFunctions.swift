@@ -2,7 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 
-/// Helper functions: a `static func` of the model that `#spec` calls is one formal definition.
+/// Each pure model helper becomes a formal operator definition.
 ///
 /// A value parameter is a value parameter of the definition. A closure parameter is an operator parameter: the
 /// body calls it as `value(item)`, and each call passes a `LAMBDA`, another helper's name or a closure parameter
@@ -40,8 +40,7 @@ extension ParserSession {
             + "helper's result, through recursion or otherwise."
     }
 
-    /// Reads every helper's signature, then each body, callees first. The signatures are the session's for the walk
-    /// of `#spec` that follows.
+    /// Reads signatures and bodies for the legacy fixture parser before it reads the fixture's behavior.
     func helperDefinitions(_ helpers: ModelHelperFunctions) throws(SourceParseDiagnostic) -> [FormalOperatorDefinition] {
         try registerHelperSignatures(helpers)
         return try helperDefinitions(helpers, modelScope: .empty)
@@ -455,7 +454,7 @@ extension ParserSession {
 }
 
 extension TLASpec {
-    /// Puts the helpers' definitions before the definitions `#spec` declares. A helper may not share a name with one.
+    /// Registers helpers before explicit formal definitions and rejects shared names.
     mutating func addHelperDefinitions(_ definitions: [FormalOperatorDefinition],
                                        declarations: ModelHelperFunctions) throws(SourceParseDiagnostic) {
         for (definition, helper) in zip(definitions, declarations.helpers)

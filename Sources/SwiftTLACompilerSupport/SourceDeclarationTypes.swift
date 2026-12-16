@@ -419,13 +419,14 @@ package enum ModelMacroError: Error, CustomStringConvertible, Equatable {
 
     package var description: String {
         switch self {
-        case .invalidHost: "@TLAModel requires a struct or a case-less enum"
-        case .missingSpecification(let typeName): "\(typeName) must declare a static spec"
-        case .emptyState: "The specification must declare at least one state variable"
+        case .invalidHost: "A model declaration must be a struct. A legacy fixture may also use a case-less enum."
+        case .missingSpecification(let typeName): "\(typeName) has no specification in its legacy fixture declaration"
+        case .emptyState: "Declare at least one state property, or use @Assumption for an assumption-only model."
         case .dynamicFiniteDomain(let typeName): "Enum \(typeName).finiteValues must be an array of its declared cases or synthesized allCases; dynamic or computed domains are not supported"
-        case .multipleEffectDeclarations: "#spec accepts at most one effects declaration"
-        case .nonLiteralSpecification: "Use a direct #spec declaration in a static let initializer or a static getter with an inline builder closure and an optional literal module name"
-        case .dynamicModuleName: "#spec requires a literal module name"
+        case .multipleEffectDeclarations: "A legacy fixture accepts at most one effects declaration."
+        case .nonLiteralSpecification:
+            "The legacy fixture requires an inline specification closure in a static let initializer or getter. A module name must be literal."
+        case .dynamicModuleName: "The legacy fixture has a nonliteral module name."
         case .unsupportedEnumEncoding(let typeName): "Enum \(typeName).tlaValue must encode rawValue as .string, .constant, or .int matching its raw type, directly or through an exhaustive switch self; dynamic encodings are not supported"
         case .duplicateTypeDeclaration(let typeName): "Type '\(typeName)' is declared more than once in the model"
         case .duplicateEnumCase(let typeName, let caseName): "Enum \(typeName) declares case '\(caseName)' more than once"

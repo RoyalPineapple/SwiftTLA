@@ -488,7 +488,7 @@ starting at 1. An initial violation has no transitions. Read its snapshot from
 public dispatch cannot replay.
 
 Use `witness.invariantLocation(for:)` to locate the violated invariant and
-`witness.branch(at:)` to locate the recorded `When` guard when available. These
+`witness.branch(at:)` to locate the recorded authored branch when available. These
 are build-time source ranges with UTF-8 byte columns. Shared reports display
 the portable `fileID`. A local tool can use the separate `file` property to
 open the source revision that produced the machine. Moving a declaration can

@@ -6,7 +6,7 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. The 
 
 | When your machine needs… | Read | Follow one transition |
 |---|---|---|
-| Several legal starting states | [Hour Clock](Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift) | `initially: .init(hr: 1...12)` gives the checker twelve starts. A tick at 12 wraps to 1. |
+| Several legal starting states | [Hour Clock](Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift) | `var hr: Int = oneOf(1...12)` gives the checker twelve starts. A tick at 12 wraps to 1. |
 | An ordered queue and distinct participants | [Readers–Writers](Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift) | `.enqueueReadRequest(actor: 2)` appends a request. `grantNextRequest` examines the head. |
 | A read–modify–write operation | [Split counter](Sources/UpstreamPorts/SpecificationRefinement/SplitCounter.swift) and [locked counter](Sources/UpstreamPorts/SpecificationRefinement/LockedCounter.swift) | Let both threads read zero. Each writes one. The lock makes the second reader wait for the first write. |
 | A decision based on old data | [Stale views](Sources/UpstreamPorts/StaleViewShrink/StaleShrink.swift) | Each node chooses how old a snapshot it consults. Compare the wait in ticks with the maximum lag. |
@@ -20,12 +20,12 @@ This directory is a Swift package. It depends on SwiftTLA’s library, macros, a
 
 ## Writing a port
 
-Start with the [Swift DSL guide](../Documentation/DSLDesign.md) and the [port conventions](Sources/UpstreamPorts/AGENTS.md). Put model variables in `State` and run parameters in `Configuration`. Keep property selection in the peer scenario so several runs can share one model.
+Start with the [Swift DSL guide](../Documentation/DSLDesign.md) and the [port conventions](Sources/UpstreamPorts/AGENTS.md). In a `@TLAModel` struct, use stored variables for state and uninitialized stored constants for configuration inputs. Keep property selection in the peer scenario so several runs can share one model.
 
-- Use `@TLAName` to keep the reference label while giving Swift callers a readable name. In Readers–Writers, `.enqueueReadRequest(actor: 2)` appears as `TryRead` in TLA+.
-- Bind a step when another declaration refers to it. `WeakFairness(each: enqueueReadRequest)` gives each actor a turn under continuous enablement. Both release actions reuse the same `finishActivity` statement macro.
+- Use `@Action("Label")` on an independent action or `@TLAName("Label")` on a process turn to preserve the reference label. In Readers–Writers, `.enqueueReadRequest(actor: 2)` appears as `TryRead` in TLA+.
+- Use `@Action("TryRead", fairness: .weakForEach)` to require weak fairness for each actor's `TryRead` action. The action's `@In` parameter declares that domain.
 - Let `@TLAModel` derive a finite enum’s cases and first-case default. Declare a different default explicitly when the model needs one.
-- Express a single update at its target. For example, [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) inserts a vote with `state.votes[a].insert(Pair<Int, Choice>.literal(b, v))`.
+- Express a single update at its target. For example, [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) inserts a vote with `votes[a]!.insert(Pair(first: b, second: v))`.
 - Name the steps you write. SwiftTLA supplies the terminal stuttering step when the algorithm can finish. Keep an explicit name when the reference assigns it a different label.
 
 Read the scenario as part of the example. In [Dining Philosophers](Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift), `fiveSeats` checks that nobody starves under weak fairness. The safety run uses the same table with `.initialAndNext` and omits that temporal claim. Passing one tells you nothing about starvation in the other.

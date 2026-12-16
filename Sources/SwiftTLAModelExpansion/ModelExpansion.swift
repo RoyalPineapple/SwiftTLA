@@ -167,15 +167,12 @@ extension ModelExpansion {
                 let suffix = arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))"
                 return [AttributeSyntax(stringLiteral: "@_TLAState" + suffix)]
             }
-            // A struct model's records are values of its state, messages or parameters.
-            if ModelSourceCompiler.isStructModel(declaration),
-               !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType") {
-                return ["@_TLARecordValue"]
-            }
+            // Swift can present a generic parameter as a synthetic struct to a member-attribute macro.
             guard !SourceDeclarationTypes.inheritedTypeNames(in: record.inheritanceClause).contains("TLAValueType"),
                   let source = declaration.memberBlock.members.compactMap({ $0.decl.as(StructDeclSyntax.self) })
-                    .first(where: { $0.name.sourceIdentifierName == record.name.sourceIdentifierName }),
-                  let facts = declarationFacts(declaration) else { return [] }
+                    .first(where: { $0.name.sourceIdentifierName == record.name.sourceIdentifierName }) else { return [] }
+            if ModelSourceCompiler.isStructModel(declaration) { return ["@_TLARecordValue"] }
+            guard let facts = declarationFacts(declaration) else { return [] }
             let usedAsState = facts.records.contains(SourceTypeResolver.qualifiedName(of: source))
             if !usedAsState {
                 guard let specification = try? ModelSourceCompiler.findSpec(in: declaration.memberBlock.members,

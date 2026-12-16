@@ -1226,6 +1226,12 @@ struct CompilerBoundaryDiagnosticTests {
                 )
             }, "\(build.output)")
         }
+        for (index, name) in ["SpecBuilder", "SpecComponent", "VarDecl", "ActionDecl", "StateView"].enumerated() {
+            #expect(errors.contains { error in
+                error.contains("main.swift:\(index + 11):") && error.contains("'\(name)'")
+                    && (error.contains("no type named") || error.contains("is inaccessible"))
+            }, "\(build.output)")
+        }
     }
 
     @Test("Builder display labels require nonempty literals")

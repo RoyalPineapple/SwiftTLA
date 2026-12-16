@@ -91,7 +91,7 @@ package struct DeclarationLocations: Sendable {
     }
 }
 
-/// The syntax walk of one `#spec` closure.
+/// Shared syntax decoder for a model and its formal declarations.
 ///
 /// A session is created inside `ModelParser.parse(_:)` (or for one expression in a parser test) with every input
 /// in its initializer; the inputs are constants. The remaining stored properties are the walk's own lexical
@@ -534,9 +534,8 @@ package final class ParserSession {
     /// The linked instances called by the helper currently being decoded, or nil outside a helper body.
     var helperLibraryDependencies: Set<String>?
 
-    /// In a helper body `values[0]` is a Swift array's first element, the formal sequence's element 1.
-    /// Whether the source is plain Swift on real values (a helper body or a struct model), not the `#spec` builder:
-    /// arrays count from 0, dictionary reads unwrap with `!`, and Swift's collection calls keep their meaning.
+    /// Swift model bodies and pure helpers use Swift indexing and collection operations. In these bodies,
+    /// `values[0]` selects formal sequence element 1, and dictionary reads unwrap with `!`.
     var decodesHelperBody: Bool { helperLibraryDependencies != nil || authoredState.namesFieldsBare }
 
     /// Every input of the walk. A whole model is parsed through `ModelParser.parse(_:)`; parser tests decode one
@@ -3884,7 +3883,7 @@ package final class ParserSession {
 
 /// Package parser entry points create a fresh session for each source tree.
 package enum ModelParser {
-    /// Everything the parse of one model's `#spec` closure reads.
+    /// The source and type information for one model parse.
     package struct ParseInput {
         package var name: String
         package var closure: ClosureExprSyntax
@@ -3930,7 +3929,7 @@ package enum ModelParser {
         package let declarationLocations: DeclarationLocations
     }
 
-    /// Parses one model's `#spec` closure. Throws the first source diagnostic.
+    /// Parses one model and throws the first source diagnostic.
     package static func parse(_ input: ParseInput) throws -> ParsedSource {
         let libraries = ParserSession.readLinkedLibraries(input.linkedLibrarySources)
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init(),

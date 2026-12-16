@@ -15,9 +15,8 @@ import SwiftTLA
 public protocol VariantValueExpansion: ExtensionMacro, MemberMacro {}
 
 extension VariantValueExpansion {
-    /// One constructor per case with a payload that takes model expressions, so a `#spec` body can build a case
-    /// from its state: `Message.prepare(ins: manager, bal: ballot)`. The macro compiles the call from its syntax;
-    /// the constructor exists so that Swift accepts it, and builds the same tagged record.
+    /// Generates a symbolic constructor for each case with a payload. Given typed expressions `manager` and `ballot`,
+    /// `Message.prepare(ins: manager, bal: ballot)` produces an `Expr<Message>` with that case's tag and payload fields.
     public static func expansion(
         of node: AttributeSyntax,
         providingMembersOf declaration: some DeclGroupSyntax,

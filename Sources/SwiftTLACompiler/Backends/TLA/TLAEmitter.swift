@@ -1818,7 +1818,7 @@ struct TLAEmitter {
                 path: "actions.with[\(binder.ordinal)].domain",
                 expected: "an aggregate branch-failure predicate",
                 actual: "the branch has no aggregate failure predicate",
-                nextSafeAction: "Report the missing compiled failure predicate for this With branch.")
+                nextSafeAction: "Report the missing compiled failure predicate for this choice branch.")
         }
         var occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
             .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
@@ -1850,7 +1850,7 @@ struct TLAEmitter {
                 path: "actions.with[\(binder.ordinal)].domain",
                 expected: "a canonical order for every candidate in the domain",
                 actual: "the state-dependent domain for \(bound) has type \(domain.resultType.swiftType) and no renderable total order",
-                nextSafeAction: "Use an Int, Bool, finite enum, or finite parameter domain for a fallible With body.")
+                nextSafeAction: "Use oneOf with an Int, Bool, finite enum, or finite configuration domain when the following statements can fail.")
         }
         let least = "(CHOOSE \(first) \\in \(failed): \\A \(earlier) \\in \(failed): \(ordered))"
         return "(LET \(failed) == {\(bound) \\in \(try state(domain)): \(failure)} IN "

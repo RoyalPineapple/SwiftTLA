@@ -161,7 +161,7 @@ struct Lowerer {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "checkingRegisters",
                 expected: "distinct register declarations and nonempty source names",
                 actual: "duplicate or unnamed register declaration",
-                nextSafeAction: "Declare each checking register once with a unique let binding inside #spec.")
+                nextSafeAction: "Give every checking register a distinct, nonempty name.")
         }
         var checkingRegisterInitializations: [CheckingRegisterID: IRExpr] = [:]
         if !spec.checkingRegisters.isEmpty { requiredStandardModules.insert(.tlc) }
@@ -174,7 +174,7 @@ struct Lowerer {
               Set(spec.parameters.map { $0.reference.name }).count == spec.parameters.count else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "parameters",
                 expected: "distinct parameter declarations and nonempty source names", actual: "duplicate or unnamed parameter declaration",
-                nextSafeAction: "Declare each model parameter once with a unique let binding inside #spec.")
+                nextSafeAction: "Give each configuration let property a distinct name on the model struct.")
         }
         var parameterDomains: [BinderID: IRExpr] = [:]
         for (declaration, parameter) in zip(spec.parameters, layout.parameters) {
@@ -236,7 +236,7 @@ struct Lowerer {
             throw CompilationDiagnostic(code: .duplicateInvariant, stage: .binding,
                 path: "initialStates", expected: "one selected invariant",
                 actual: "\(spec.initialInvariantSelections.count) selections",
-                nextSafeAction: "Select one declared invariant for the initial-state predicate.")
+                nextSafeAction: "Mark one @Invariant property on the model with @Initial.")
         }
         let initialInvariant: PropertyID?
         if let selected = spec.initialInvariantSelections.first {
@@ -244,7 +244,7 @@ struct Lowerer {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .binding,
                     path: "initialStates", expected: "a declared invariant in this model",
                     actual: "an undeclared or foreign invariant handle",
-                    nextSafeAction: "Declare the selected invariant in the same #spec block.")
+                    nextSafeAction: "Mark an @Invariant declared on this model with @Initial.")
             }
             initialInvariant = layout.stateProperties[index].id
         } else {
@@ -673,7 +673,7 @@ struct Lowerer {
                       grouped.contains(id) else {
                     throw CompilationDiagnostic(code: .unsupportedFairnessProfile, stage: .binding,
                         path: "fairnessProfiles.\(profile.name)", expected: "a step in a compiled process fairness group",
-                        actual: name, nextSafeAction: "Exclude a labeled step from a fair Each declaration.")
+                        actual: name, nextSafeAction: "Exclude a turn covered by the process family’s @Fairness rule.")
                 }
                 return id
             })
@@ -1196,7 +1196,7 @@ struct Lowerer {
             guard !names.isEmpty, Set(names).count == names.count else {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: path,
                     expected: "distinct actions in a fairness disjunction", actual: names.joined(separator: ", "),
-                    nextSafeAction: "Bind each Do step once and list each binding once in anyOf.")
+                    nextSafeAction: "List each action at most once in the @Fairness rule’s anyOf: argument.")
             }
             let ids = try names.map { try self.action(named: $0, at: "\(path).action") }
             return .init(scope: .actionGroup(ids), isStrong: condition.isStrong)
@@ -1228,7 +1228,7 @@ struct Lowerer {
                       $0.generatedSwiftType == firstBinding.generatedSwiftType }) else {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: path,
                     expected: "actions over the same process population", actual: names.joined(separator: ", "),
-                    nextSafeAction: "Group only steps from the same Each declaration.")
+                    nextSafeAction: "Use actions from the same @Process family in the quantified @Fairness rule.")
             }
             let ids = try names.map { try self.action(named: $0, at: "\(path).action") }
             for id in ids {
@@ -1239,7 +1239,7 @@ struct Lowerer {
                         throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
                             path: "\(path).domain", expected: "an immutable process fairness population",
                             actual: "a domain that reads state or action enabledness",
-                            nextSafeAction: "Declare the actor and its action arguments over immutable domains.")
+                            nextSafeAction: "Use @In with a fixed domain for the process family and its fairness parameter.")
                     }
                 }
             }
@@ -1435,7 +1435,7 @@ struct Lowerer {
                             code: .unknownReference, stage: .binding, path: path,
                             expected: "a parameter owned by this model",
                             actual: "foreign or undeclared parameter '\(reference.name)'",
-                            nextSafeAction: "Use a parameter declared in this model's specification scope.")
+                            nextSafeAction: "Use a configuration property declared on this model.")
                     }
                     lowered.append(.init(expression: .boundValue(parameter.binder), operatorReferences: [],
                         bindingReferences: [parameter.binder]))
@@ -1446,7 +1446,7 @@ struct Lowerer {
                         throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: path,
                             expected: "a checking register owned by this model",
                             actual: "foreign or undeclared register '\(reference.name)'",
-                            nextSafeAction: "Use a register declared in this model's specification scope.")
+                            nextSafeAction: "Refer to a checking register attached to this model.")
                     }
                     requiredStandardModules.insert(.tlc)
                     if case .setCheckingRegister(_, let value) = expression {
