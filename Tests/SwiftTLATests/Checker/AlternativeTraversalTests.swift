@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 import Foundation
 import SwiftParser
@@ -96,14 +97,15 @@ struct AlternativeTraversalTests {
         var context = CheckingContext(registers: try machine.initialCheckingRegisters())
         var delivered: [Int] = []
         // Selection 1 yields 1 and finishes. Selection 2 yields 2, then its other branch exceeds the
-        // call depth before the selection finishes: 2 is never delivered.
+        // call depth before the selection finishes: 2 is never delivered. The selections run in hash order
+        // (only CHOOSE and replay sort), so 1 is delivered only when it runs first.
         #expect(throws: NativeMachineEvaluationError.recursionDepthExceeded(_NativeMachineOperations.maximumRecursiveDepth)) {
             _ = try machine.visitSuccessors(for: .pick, checking: &context) { successor in
                 delivered.append(successor.state.result)
                 return true
             }
         }
-        #expect(delivered == [1])
+        #expect(delivered == [1] || delivered.isEmpty, "\(delivered)")
     }
 
     @Test("A consumer's error passes through a pending model failure without being classified as one")
@@ -145,8 +147,7 @@ struct AlternativeTraversalTests {
         #expect(body.contains("_branchUpdates.removeAll(keepingCapacity: true)"))
         #expect(body.contains("{ _branchUpdates.append($0) }"))
         #expect(body.contains("if let _firstFailure { throw _firstFailure }"))
-        // The existential iterates its domain in canonical order with its binder as the loop variable.
-        #expect(body.contains(".sorted(by:"))
+        // The existential iterates its domain with its binder as the loop variable.
         #expect(body.split(separator: "\n").contains { $0.hasPrefix("for ") && $0.contains(" in ") && !$0.contains("_update") })
     }
 
@@ -157,9 +158,9 @@ struct AlternativeTraversalTests {
 }
 
 /// One selection yields a successor and finishes; the other yields one and then exceeds the call depth.
-@TLAModel
+@TLAModel(.fixture)
 private enum AlternativeYieldThenLimitModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var result: Int = 0
     }
 

@@ -1,13 +1,14 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum MathematicalIntegerDomainModel: Sendable {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Subsets(of: Int.all)) package let Values: Set<Int>
     }
 
-    struct State {
+    @_FixtureState struct State {
         var value: Int
         var copy: Int
         var sequence: [Int]

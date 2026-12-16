@@ -14,9 +14,9 @@ extension TLASpec {
         code: .duplicateAlgorithm,
         stage: .validation,
         path: "algorithms",
-        expected: "one canonical Algorithm declaration",
-        actual: "\(sourceAlgorithms.count) Algorithm declarations",
-        nextSafeAction: "Combine the declarations into one Algorithm."
+        expected: "one process definition per model",
+        actual: "\(sourceAlgorithms.count) lowered algorithm declarations",
+        nextSafeAction: "Use one @Process method on the model struct."
       )
     }
     try validateAlgorithmPlacements()
@@ -41,8 +41,8 @@ extension TLASpec {
     if observesTransitionEffects {
       guard sourceAlgorithms.isEmpty, actions.isEmpty else {
         throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation, path: "effects",
-          expected: "independent Do transitions", actual: "other action owners",
-          nextSafeAction: "Use independent Do transitions in an effectful model.")
+          expected: "independent actions", actual: "other action owners",
+          nextSafeAction: "Declare effectful transitions with @Action methods.")
       }
       variables.append(.init(name: TransitionEffectOperand.root, initialization: .expression(TransitionEffectOperand.empty),
         tlaName: "requestedEffects", origin: .compiler))
@@ -136,6 +136,7 @@ extension TLASpec {
     lowered.checkingRegisters = checkingRegisters
     lowered.publicActionDeclarations = publicActionDeclarations
     lowered.stateViews = stateViews
+    lowered.namedPostconditions = namedPostconditions
     lowered.validationScenarios = validationScenarios
     lowered.generatedModelInstances = generatedModelInstances
     lowered.generatedRefinements = generatedRefinements
@@ -190,11 +191,27 @@ extension CompiledModuleMetadata {
     parameterNames: [String] = [], requiredModules: Set<StandardModule> = [],
     fairnessProfile: CompiledFairnessProfile? = nil, initialSelection: PlusCalTranslationSection.InitialSelection? = nil
   ) throws -> AuthoredPlusCalModule {
+    let translatorOwnedTermination: PropertyID?
+    if let termination = layout.properties.first(where: { $0.formalName == "Termination" }),
+       plusCalAlgorithm.translatorDeclaresTermination(layout: layout) {
+      guard termination.declaration.kind == .temporalProperty,
+            plusCalAlgorithm.translatorOwnedPropertyNames.contains(termination.declaration.name) else {
+        throw CompilationDiagnostic(
+          code: .duplicateRenderedModuleDefinition, stage: .rendering,
+          path: "authoredPlusCal.properties.\(termination.declaration.name)",
+          expected: "the translator's standard Termination predicate",
+          actual: "a distinct property named Termination",
+          nextSafeAction: "Give the property a distinct name, or declare the standard process termination property."
+        )
+      }
+      translatorOwnedTermination = termination.id
+    } else {
+      translatorOwnedTermination = nil
+    }
     let sourcePropertyIDs = plusCalAlgorithm.properties.map(\.id)
     let sourceProperties = Set(sourcePropertyIDs)
     let propertyIDs = sourcePropertyIDs + (layout.stateProperties + layout.temporalProperties)
-      .filter { !sourceProperties.contains($0.id)
-        && !plusCalAlgorithm.translatorOwnedPropertyNames.contains($0.declaration.name) }
+      .filter { !sourceProperties.contains($0.id) && $0.id != translatorOwnedTermination }
       .map(\.id)
     let renderedProperties = try propertyIDs.map { id in
       guard let definition = declarations.properties[id] else {

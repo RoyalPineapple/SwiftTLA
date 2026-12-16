@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SupersededAssignmentModel {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
         var note: Int = 0
         var flagged: Bool = false

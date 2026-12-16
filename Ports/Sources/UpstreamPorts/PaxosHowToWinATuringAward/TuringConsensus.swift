@@ -5,32 +5,23 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum TuringConsensusModel {
+package struct TuringConsensusModel {
     package enum Choice: CaseIterable {
         case a, b, c, v1, v2
     }
 
-    package struct State {
-        package var chosen: Set<Choice> = []
+    @TLAName("Value") package let choices: Set<Choice>
+
+    package var chosen: Set<Choice> = []
+
+    @Action("Next") mutating func choose() {
+        require(chosen.isEmpty)
+        let value = oneOf(choices)
+        chosen.insert(value)
     }
 
-    package enum Action: String, CaseIterable, Sendable { case choose = "Next" }
-
-    package struct Configuration {
-        @TLAName("Value") package let choices: Set<Choice>
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TuringConsensus") { state, config in
-            Extends(.finiteSets)
-            Do(Action.choose, when: state.chosen.isEmpty) {
-                With(config.choices) { value in state.chosen.insert(value) }
-            }
-            Invariant("Inv") {
-                state.chosen.isSubset(of: config.choices)
-                state.chosen.count <= 1
-            }
-        }
+    @Invariant("Inv") var inv: Bool {
+        chosen.isSubset(of: choices) && chosen.count <= 1
     }
 }
 

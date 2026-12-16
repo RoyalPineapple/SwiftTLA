@@ -785,6 +785,10 @@ struct TLAEmitter {
     }
 
     func resolvedFunctionDefinitions(excluding excluded: Set<ResolvedFunctionID> = []) throws -> [String] {
+        try resolvedFunctionSections(excluding: excluded).map(\.text)
+    }
+
+    func resolvedFunctionSections(excluding excluded: Set<ResolvedFunctionID> = []) throws -> [TLAModuleSource.Section] {
         // A LAMBDA is written where it is passed.
         let lambdas = operatorParameters?.lambdas ?? []
         let written = functions.indices.map(ResolvedFunctionID.init(ordinal:)).filter { id in
@@ -796,15 +800,26 @@ struct TLAEmitter {
         // ones it calls; they may call the recursive definitions, which the RECURSIVE line declares before them.
         let higherOrder = orderedByCalls(written.filter { operatorParameters?.signatures[$0] != nil })
         let recursive = written.filter { operatorParameters?.signatures[$0] == nil }
-        let signatures = try recursive.map { id in
-            let name = try resolvedFunctionName(id)
-            let captures = try functionStateParameters(id)
-            let parameters = functions[id.ordinal].parameters.count - (operatorParameters?.callbackCaptureCounts[id] ?? 0)
-            let slots = Array(repeating: "_", count: parameters + captures.count).joined(separator: ", ")
-            return name + (slots.isEmpty ? "" : "(\(slots))")
+        var sections: [TLAModuleSource.Section] = []
+        if !recursive.isEmpty {
+            let signatures = try recursive.enumerated().map { index, id in
+                let name = try resolvedFunctionName(id)
+                let captures = try functionStateParameters(id)
+                let parameters = functions[id.ordinal].parameters.count - (operatorParameters?.callbackCaptureCounts[id] ?? 0)
+                let slotCount = parameters + captures.count
+                let placeholders = (0..<slotCount).map { slot in
+                    PlaceholderSyntax(trailingComma: slot + 1 == slotCount ? nil : .commaToken(trailingTrivia: .space))
+                }
+                let arity = placeholders.isEmpty ? nil : ArityClauseSyntax(placeholders: PlaceholderListSyntax(placeholders))
+                let declarator = IdentifierDeclaratorSyntax(name: .identifier(name), arity: arity)
+                return ConstantItemSyntax(declarator: .identifier(declarator),
+                    trailingComma: index + 1 == recursive.count ? nil : .commaToken(trailingTrivia: .space))
+            }
+            let declaration = RecursiveDeclSyntax(recursiveKeyword: .keyword(.RECURSIVE, trailingTrivia: .space),
+                items: ConstantItemListSyntax(signatures))
+            sections.append(.syntax([DeclSyntax(declaration)]))
         }
-        return try (signatures.isEmpty ? [] : ["RECURSIVE " + signatures.joined(separator: ", ")])
-            + (higherOrder + recursive).map(resolvedFunctionDefinition)
+        return try sections + (higherOrder + recursive).map { .rendered(try resolvedFunctionDefinition($0)) }
     }
 
     /// The functions, each after every function in the list that it reaches through calls or the callbacks it passes.
@@ -1088,6 +1103,9 @@ struct TLAEmitter {
                     parts.append(try stateSource(value))
                     parts.append(.text(" IN "))
                     schedule([.expression(body), .text(defined == nil ? ")" : ") ELSE FALSE)")])
+                case .and(.guard_(let observation), let body)
+                    where observation.booleanConstant == true && observation.authoredArmOffset != nil:
+                    tasks.append(.expression(body))
                 case .and(let lhs, let rhs):
                     tasks.append(.assemble(.junction, start: parts.count))
                     parts.append(.text("("))
@@ -1162,6 +1180,9 @@ struct TLAEmitter {
                     pending.append(.visit(body))
                 case .define(let binder, let value, let body):
                     pending.append(.bind(binder, value))
+                    pending.append(.visit(body))
+                case .and(.guard_(let observation), let body)
+                    where observation.booleanConstant == true && observation.authoredArmOffset != nil:
                     pending.append(.visit(body))
                 case .and(.guard_(let condition), let body):
                     let failure = try expression(condition)
@@ -1554,6 +1575,9 @@ struct TLAEmitter {
                     pending.append(.branches(selection, failures, context.retainAll))
                     pending.append(.visit(no, child))
                     pending.append(.visit(yes, child))
+                case .and(.guard_(let observation), let body)
+                    where observation.booleanConstant == true && observation.authoredArmOffset != nil:
+                    pending.append(.visit(body, context))
                 case .and(.guard_(let condition), let body):
                     let failures = try expressionEvaluationFailures(condition)
                     guard let selection = try selectedCondition(condition) else {
@@ -1809,7 +1833,7 @@ struct TLAEmitter {
                 path: "actions.with[\(binder.ordinal)].domain",
                 expected: "an aggregate branch-failure predicate",
                 actual: "the branch has no aggregate failure predicate",
-                nextSafeAction: "Report the missing compiled failure predicate for this With branch.")
+                nextSafeAction: "Report the missing compiled failure predicate for this choice branch.")
         }
         var occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
             .union(layout.declarations.map(\.name)).union(layout.variables.map(\.formalName))
@@ -1841,7 +1865,7 @@ struct TLAEmitter {
                 path: "actions.with[\(binder.ordinal)].domain",
                 expected: "a canonical order for every candidate in the domain",
                 actual: "the state-dependent domain for \(bound) has type \(domain.resultType.swiftType) and no renderable total order",
-                nextSafeAction: "Use an Int, Bool, finite enum, or finite parameter domain for a fallible With body.")
+                nextSafeAction: "Use oneOf with an Int, Bool, finite enum, or finite configuration domain when the following statements can fail.")
         }
         let least = "(CHOOSE \(first) \\in \(failed): \\A \(earlier) \\in \(failed): \(ordered))"
         return "(LET \(failed) == {\(bound) \\in \(try state(domain)): \(failure)} IN "
@@ -3207,23 +3231,38 @@ struct TLAEmitter {
                     tasks.append(.checkedView(shape, sourceType: value.resultType, start: parts.count))
                     tasks.append(.expression(value))
                 case .variantSwitch(let arms):
-                    // CASE on the tag; the arms are disjoint and cover every case, so the CASE needs no OTHER.
+                    // CASE on the tag; the arms are disjoint and cover every case, so the CASE needs no OTHER. A
+                    // switch read only where a test has matched its cases names those cases alone, and is not
+                    // evaluated elsewhere. A test, whose other cases are FALSE, is the disjunction of its true cases.
                     let subject = expression.children[0]
                     func field(_ name: String) -> String { isTLARecordFieldName(name) ? ".\(name)" : "[\(TLAValue.string(name))]" }
-                    var rendered: [StateRenderingTask] = [.text("(CASE ")]
+                    let isFalse = expression.children.dropFirst().map { $0.operation == .value(.boolean(false)) }
+                    let isTest = isFalse.contains(true) && isFalse.contains(false)
+                    var rendered: [StateRenderingTask] = [.text(isTest ? "(" : "(CASE ")]
+                    var shown = 0
                     for (index, (arm, body)) in zip(arms, expression.children.dropFirst()).enumerated() {
-                        if index > 0 { rendered.append(.text(" [] ")) }
-                        rendered += [.text("("), .expression(subject),
-                                     .text(")\(field(CompiledVariantCase.tagField)) = \(TLAValue.string(arm.caseName)) -> ")]
+                        if isTest && isFalse[index] { continue }
+                        if shown > 0 { rendered.append(.text(isTest ? " \\/ " : " [] ")) }
+                        shown += 1
+                        // In a test each case is `(tag /\ (value))`, since TLA+ does not order `/\` and `\/`.
+                        let tag = ")\(field(arm.tagField)) = \(TLAValue.string(arm.tag))"
                         let bound = arm.binders.enumerated().compactMap { offset, binder in binder.map { (offset, $0) } }
-                        guard !bound.isEmpty else { rendered.append(.expression(body)); continue }
+                        if isTest, bound.isEmpty, body.operation == .value(.boolean(true)) {
+                            rendered += [.text("("), .expression(subject), .text(tag)]
+                            continue
+                        }
+                        rendered += [.text(isTest ? "((" : "("), .expression(subject), .text(tag + (isTest ? " /\\ " : " -> "))]
+                        if bound.isEmpty {
+                            rendered += isTest ? [.text("("), .expression(body), .text("))")] : [.expression(body)]
+                            continue
+                        }
                         rendered.append(.text("(LET "))
                         for (position, (offset, binder)) in bound.enumerated() {
                             let payload = arm.payloadField(offset)
                             rendered += [.text("\(position > 0 ? " " : "")\(try binderName(binder)) == ("), .expression(subject),
                                          .text(")\(field(payload.field))\(payload.position.map { "[\($0)]" } ?? "")")]
                         }
-                        rendered += [.text(" IN "), .expression(body), .text(")")]
+                        rendered += [.text(" IN "), .expression(body), .text(isTest ? "))" : ")")]
                     }
                     rendered.append(.text(")"))
                     schedule(rendered)

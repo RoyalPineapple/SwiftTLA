@@ -1,78 +1,133 @@
 # Upstream example porting rules
 
-Use the [language design rules](../../../Documentation/DSLDesign.md#language-design-rules) when porting a model. This directory is a parity corpus. Each port must preserve the published
-model's state space and labeled transition relation for its declared finite
-configuration. It is not a place to invent a friendlier algorithm.
+This directory is a parity corpus. Each port must preserve the published model's
+state space and labeled transition relation for its declared finite configuration.
+Follow the [language design rules](../../../Documentation/DSLDesign.md#language-design-rules)
+when deciding how to express the same behavior in Swift.
 
-## Choose the authoring form from the upstream source
+## Author a struct model
 
-1. Read the upstream `.tla` and `.cfg` first. Start each port with a brief description
-   of the published model and a link to its source at the revision in the corpus inventory.
-   Keep the examples directory for faithful ports.
-   Declare an executable model as a case-less `@TLAModel` enum. Instantiate
-   its generated `Machine`. Put application state in `State`, accept public
-   inputs through `Action`, and register effects only when a transition needs
-   to request external work. Keep named run values in a peer checks namespace.
-   Pass the same value to native validation and formal export.
-2. If the source contains a PlusCal algorithm, port it with the scoped DSL:
-   `#spec`, `Algorithm`, `Each`, and labeled `Do` blocks. Preserve the shared
-   variables, process family, atomic labels, fairness, and formal properties.
-   When its published translation has a single repeated action and no control state,
-   a parameterized `Do` can express that action directly. Keep the same argument
-   domain and keep internal choices inside the action.
-3. If the source is direct TLA+, use the typed `#spec` vocabulary directly.
-   Do not manufacture an `Algorithm` around it.
-4. If an upstream construct is unsupported, implement its compiler support before declaring the port complete.
-   Do not replace it with raw `TLAValue`, `StateExpr`, `ActionExpr`, or Swift control flow.
-   Do not simplify the upstream algorithm or disable its checks.
+Read the pinned upstream `.tla` and `.cfg` first. Introduce the port with a brief
+description of the published model and a link to its inventory revision.
 
-Apply these rules when revisiting older ports too. Compare the Swift declarations
-with the published state variables, `Init`, action boundaries in `Next`, and the
-checks selected by the configuration. Preserve observable control locations and
-fairness. Use familiar Swift spelling where the correspondence stays clear.
+Write new and migrated models as plain Swift `@TLAModel` structs. A stored
+instance `let` declares a configuration input. A `static let` declares a model
+constant. A stored `var` declares state, and a computed property can derive a
+value from the current inputs and state. Set each starting value on its field
+or in an initializer that stores its configuration inputs. Use `oneOf(values)`
+for a field with several possible starts.
+
+The compiler derives `State`, `Configuration`, `Action`, and `Machine` from the
+model. Callers use the generated machine. Keep named run values in a peer
+checks namespace and pass the same scenario to native checking and export.
+A struct containing only constants, inputs and `@Assumption` properties is
+an assumption module and has no machine.
+
+Every published model and assumption module uses the struct frontend.
+`PublishedPortCompilerTests.portAuthoringSurface` checks this against the
+registered declarations. When a published construct needs compiler
+support, identify the exact unsupported source and keep the case open until
+the implementation and comparisons establish the published behavior.
+
+[Token Ring](ewd426/TokenRing.swift) shows configuration-dependent initial
+dictionaries, typed action domains and a fairness group.
+[Sums Even](sums_even/SumsEven.swift) shows a stateless assumption module.
+[SumSequence](LoopInvariance/SumSequence.swift) shows a process with one awaited turn.
+[Bakery](Bakery/Bakery.swift) shows a process family with invariant-selected starts.
+[Barriers](barriers/Barriers.swift) keeps its published program counter in a dictionary of finite Swift enum values.
+
+```swift
+@TLAModel
+struct Counter {
+    @TLAName("Limit") let limit: Int
+    @TLAName("n") var value = 0
+
+    @Assumption var validLimit: Bool { limit >= 0 }
+
+    @Action("Advance", fairness: .weak)
+    mutating func advance() {
+        require(value < limit)
+        value += 1
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool { (0...limit).contains(value) }
+    @Temporal("ReachesLimit") var reachesLimit: TemporalProperty { .eventually(value == limit) }
+}
+
+let bounded = Counter.Machine.ValidationScenario.run(
+    "Bounded", configuration: .init(limit: 3), checking: [.TypeOK, .ReachesLimit], deadlock: nil)
+```
 
 ## Typed authoring rules
 
 - Use model-owned finite domains and typed scenario bindings.
 - Use ordinary Swift structs, enums, arrays, and sets for model values.
 - Generate formal projections from the resolved types instead of declaring parallel record schemas.
-- Retain `Function<Domain, Range>` only for total finite functions, not as a replacement for ordinary dictionaries.
+- Use a dictionary for indexed state. Express a total finite function domain
+  with `Dictionary.all(from: keys, to: values)`.
 - Use typed field and indexed assignments for supported writable locations.
 - Use the finite enum defaults when the domain is all cases in declaration order and the first case is the default. Keep a custom value or order explicit.
 - Keep scenario construction in the peer checks namespace. Give the registry ready-to-run scenarios and keep local factories private.
 - Preserve resolved types, declaration identities, and source locations until backend emission.
 - Keep formal string names behind validated variables, fields, and domains.
   Do not expose string-keyed state or add new raw-map access.
-- Keep all model logic in the specification.
+- Keep all model logic in the model declaration.
   A generated actor, observable, test, or demo view can dispatch actions and render state.
   Do not reimplement transition guards or updates in these consumers.
 
-## PlusCal-shaped translation
+## Translate actions and control
 
-| Upstream form | SwiftTLA form |
+Compare the Swift declarations with the published variables, `Init`, action
+boundaries in `Next`, and the checks selected by the configuration. For a
+PlusCal source, start from its published translation. Preserve the process
+identities, atomic labels, control locations, termination steps and fairness.
+
+Use `@Action` for independent steps. A single repeated step with no program
+counter maps directly to one action. Use an async `@Process` for supported
+control flow between labeled turns. Each `await` names a turn method and
+the compiler derives the control location and the continuation. Apply
+`@TLAName` to the turn method to preserve its formal action label. For a
+process family, declare `@In(\Self.processes) id: Int` on the process and pass the ID
+as the turn's first argument.
+
+A turn returning `Progress<Void>` commits its updates on `.pending` and
+`.completed()`. A pending turn stays at its current label. A completed turn
+advances the process. A turn that supplies a value can use `Progress<Value>`.
+Check that the value survives intervening turns by other process members.
+[Bakery's turn methods](Bakery/Bakery.swift#L53-L133) use process-indexed
+`@Control` fields to retain the selected maximum and peer. Represent control
+that the process syntax cannot yet express with explicit `@Control` state and
+`@Action` methods when that preserves the published steps. Keep any outstanding
+process migration and its parity checks visible.
+
+| Published form | Struct authoring |
 |---|---|
-| shared `variables` | Fields of the model’s `State` struct |
-| `process (p \in S)` | `Each(S) { p in ... }` |
-| labeled atomic code | `Do(Action.foo) { ... }` or `Do(Action.Label.foo, over: domain) { value in ... }` for payloads |
-| `await P` | `Guard(P)` |
-| `x := e` | `x.set(e)`, or `x += amount` for an integer increment |
-| add a member or append a value | `members.insert(value)` or `queue.append(value)` |
-| `if` / `either` | `If` / `Either` |
-| `with` / choice | `With` / `Choose` |
-| `Seq(S)` in a finite TLC model | `Sequences(of: S, lengths: 0...n)` |
-| sorted `Seq(S)` in a finite TLC model | `SortedSequences(of: S, lengths: 0...n)` |
-| `s[i]` / `Len(s)` | `sequence[index]` / `sequence.count` |
-| `macro M(x) { ... }` / `M(v)` | `let m = Macro { (x: MacroParameter<Value>) in ... }` / `m(v)` inside `Do` |
-| `goto` / `skip` / termination | `Goto` / `Skip` / `Stop` |
-| process fairness | `Each(S, fairness: .weak)` or `.strong` |
-| TLC `CONSTRAINT` bound | `StateConstraint(condition)` inside `Algorithm` |
+| Shared or process-local state | Stored properties, with per-process values indexed by process ID and internal storage marked `@Control` |
+| Process or action argument | `@In(\Self.processes)` on the process or independent action parameter |
+| Labeled step | `@TLAName("Label")` on an awaited turn, or `@Action("Label")` on an independent step |
+| PlusCal `await P` | `require(P)` inside a turn or action |
+| `x := e` | `x = e` or the appropriate Swift collection mutation |
+| `if` | Swift `if` or `switch` |
+| `either` | Choose a branch with `oneOf` and execute its guarded body |
+| `with x \in S` | `let x = oneOf(values)` inside the action |
+| `SUBSET S` | `Set.all(subsetsOf: values)` |
+| Finite `Seq(S)` | `Array.all(of: values, counts: 0...limit)` when the published domain is bounded |
+| Sequence index and length | Swift's zero-based subscript and `sequence.count` |
+| Control location queries | `position(of: id) == .turnName` for a process family, or compare the explicit `@Control` location |
+| Inductive starts | `@SwiftTLAMacros.Initial` on the selected `@Invariant`, with domains for every initial field |
+| Fairness per action argument | `@Action("Label", fairness: .weakForEach)` or `.strongForEach` |
+| Fairness for a disjunction of actions | `@Fairness` with `.weak(anyOf: [.take, .release])` or `.strong(anyOf: ...)` |
+| Weak fairness per process | `@Fairness` with `.weakForEachProcess(excluding: [.outside])` for a process family |
+| TLA+ `ASSUME` / TLC `CONSTRAINT` | `@Assumption` / `@Constraint` Boolean properties |
+| Safety or liveness claim | `@Invariant("Name")` or `@Temporal("Name")` |
 
-`Do` is atomic. Every accepted `DoBuilder` statement becomes part of one
-formal transition. Do not put an ordinary Swift side effect in a `Do` block.
+Keep branch choices and failures inside their original atomic action or turn.
+Match skip, loop and termination edges to the published translation. The
+generated machine commits successful updates together.
 
 ## Compilation and validation
 
-The resolved typed model supplies generated native Swift and equivalent formal exports.
+The resolved typed model supplies generated native Swift and formal exports.
 Application execution and native checking share the generated transitions.
 `makeMachine()` evaluates generated initial state code without runtime compilation or an interpreter fallback.
 
@@ -92,11 +147,17 @@ Expected failures change the validation verdict, not model behavior or check sel
 Missing, unsupported, timed-out, malformed, or truncated results do not establish equivalence.
 State counts alone do not establish equivalence.
 Hosted checks remain the admission authority for the exact pushed SHA.
-Do not run TLC locally.
+Use the repository's guarded routes for local diagnostic builds, tests, and
+generated-TLC comparisons. See the [host safety rules](../../../AGENTS.md#host-safety).
 
 ## Names and source mapping
 
-- Prefer lower camel case for Swift bindings. A step enum raw value preserves an upstream label, and `Invariant("TypeOK")` preserves an upstream property name. Use `label:` for display text.
+- Prefer lower camel case for Swift bindings. Use `@TLAName` for upstream field
+  names, configuration names, and turn labels. Use `@Action("Next")` for an independent action label and
+  `@Invariant("TypeOK")` for an invariant name. Use `@TLAName(label: ...)` for
+  display text.
+- Use `@TLAModel(named: "PublishedModule")` when the formal module name differs
+  from the Swift type name.
 - Keep upstream variable names, module names, action labels, and invariant
   names unless the lowerer necessarily creates internal labels.
 - File names are PascalCase. Fixture names retain the upstream model name.

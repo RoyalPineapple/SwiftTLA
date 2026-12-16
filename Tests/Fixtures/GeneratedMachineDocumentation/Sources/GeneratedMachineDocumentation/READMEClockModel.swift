@@ -2,53 +2,34 @@ import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-public enum ClockModel {
-    public struct State {
-        public var hour: Int
-        public var minute: Int
-        public var second: Int
+@TLAModel(named: "Clock")
+public struct ClockModel {
+    public var hour: Int = oneOf(0...23)
+    public var minute: Int = oneOf(0...59)
+    public var second: Int = oneOf(0...59)
 
-        public static var initial: Self { .init(hour: 0, minute: 0, second: 0) }
+    public static var initial: State { .init(hour: 0, minute: 0, second: 0) }
+
+    @Process("clock") mutating func clock() async {
+        while true { await tick() }
     }
 
-    public enum Action: String, CaseIterable, Sendable {
-        case tick
-    }
-
-    public static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Clock",
-              initially: .init(hour: 0...23, minute: 0...59, second: 0...59)) { state in
-            Algorithm("clock", label: "Clock") {
-                Loop(Action.tick) {
-                    Either {
-                        When(state.second < 59) {
-                            state.second += 1
-                        }
-                        When(state.second == 59, state.minute < 59) {
-                            state.second.set(0)
-                            state.minute += 1
-                        }
-                        When(state.second == 59, state.minute == 59, state.hour < 23) {
-                            state.second.set(0)
-                            state.minute.set(0)
-                            state.hour += 1
-                        }
-                        When(state.second == 59, state.minute == 59, state.hour == 23) {
-                            state.second.set(0)
-                            state.minute.set(0)
-                            state.hour.set(0)
-                        }
-                    }
-                }
-            }
-
-            Invariant("validTime") {
-                (0...23).contains(state.hour)
-                (0...59).contains(state.minute)
-                (0...59).contains(state.second)
+    mutating func tick() {
+        if second < 59 {
+            second += 1
+        } else {
+            second = 0
+            if minute < 59 {
+                minute += 1
+            } else {
+                minute = 0
+                hour = hour == 23 ? 0 : hour + 1
             }
         }
+    }
+
+    @Invariant("validTime") var validTime: Bool {
+        (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
 }
 

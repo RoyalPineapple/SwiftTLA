@@ -1,32 +1,24 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum ActionReferencesModel {
-    package struct State {
-        package var count: Int = 0
+@TLAModel(named: "ActionReferences")
+package struct ActionReferencesModel {
+    package var count: Int = 0
+
+    @Action("Advance", fairness: .weak) mutating func advance(@In(1...2) amount: Int) {
+        require(count == 0)
+        count = amount
     }
 
-    package enum Action: Hashable, Sendable {
-        case Advance(amount: Int)
-        case Stay
+    @Action("Stay") mutating func stay() {
+        require(count > 0)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ActionReferences") { state in
-            let amount = ActionParameter("amount", values: [1, 2])
-            let advance = SwiftTLA.Action("Advance", parameters: [amount]) {
-                state.count.becomes(amount).when(state.count == 0)
-            }
-            advance
-            SwiftTLA.Action("Stay") { state.count.becomes(state.count).when(state.count > 0) }
-            Invariant("CanAdvance") {
-                StateExpr.enabled(advance) || (state.count > 0).stateExpr
-            }
-            Invariant("InRange") { state.count >= 0 && state.count <= 2 }
-            Eventually("EventuallyAdvanced", state.count > 0)
-            WeakFairness(advance)
-            Validation("ActionReferences") {}
-        }
+    @Invariant("CanAdvance") var canAdvance: Bool {
+        (1...2).contains { amount in isEnabled(.action(.advance(amount: amount))) } || count > 0
     }
+
+    @Invariant("InRange") var inRange: Bool { count >= 0 && count <= 2 }
+
+    @Temporal("EventuallyAdvanced") var eventuallyAdvanced: TemporalProperty { .eventually(count > 0) }
 }

@@ -2,27 +2,23 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum NativeReportOutcomeModel {
-    struct Configuration {
-        @TLADomain(Set<Bool>([false, true])) package let allowsRun: Bool
-        @TLADomain(IntRange(0, through: 1)) package let safeThrough: Int
-        @TLADomain(IntRange(0, through: 1)) package let stepDivisor: Int
+struct NativeReportOutcomeModel {
+    @TLADomain(Set<Bool>([false, true])) package let allowsRun: Bool
+    @TLADomain(IntRange(0, through: 1)) package let safeThrough: Int
+    @TLADomain(IntRange(0, through: 1)) package let stepDivisor: Int
+
+    var value: Int = 0
+
+    @Assumption var validRun: Bool { allowsRun }
+
+    @Action("advance") mutating func advance() {
+        require(value == 0)
+        value = 1 / stepDivisor
     }
 
-    struct State { var value: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Assume(config.allowsRun)
-            Do(Action.advance, when: state.value == 0) {
-                state.value.set(1 / config.stepDivisor)
-            }
-            Invariant("WithinLimit") { state.value <= config.safeThrough }
-            Invariant("Nonnegative") { state.value >= 0 }
-            Invariant("StillAtStart") { state.value == 0 }
-        }
-    }
+    @Invariant("WithinLimit") var withinLimit: Bool { value <= safeThrough }
+    @Invariant("Nonnegative") var nonnegative: Bool { value >= 0 }
+    @Invariant("StillAtStart") var isAtStart: Bool { value == 0 }
 }
 
 struct NativeReportOutcomeScenario: ModelValidationScenario {

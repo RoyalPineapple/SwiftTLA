@@ -213,7 +213,8 @@ extension StateExpr {
                 let scoped = underParameters(arm.bindings.compactMap { $0 }, body: arm.body)
                 var names = scoped.parameters.makeIterator()
                 return StateVariantArm(caseName: arm.caseName, labels: arm.labels,
-                    bindings: arm.bindings.map { $0 == nil ? nil : names.next() }, body: scoped.body)
+                    bindings: arm.bindings.map { $0 == nil ? nil : names.next() }, body: scoped.body,
+                    tag: arm.tag, tagField: arm.tagField)
             })
         case .letIn(let operators, let body):
             return .letIn(
@@ -395,7 +396,8 @@ extension StateExpr {
             case .variantSwitch(let subject, let arms):
                 return .variantSwitch(visit(subject), arms.map { arm in
                     StateVariantArm(caseName: arm.caseName, labels: arm.labels, bindings: arm.bindings,
-                        body: visitUnderBindings(Set(arm.bindings.compactMap { $0 }), arm.body))
+                        body: visitUnderBindings(Set(arm.bindings.compactMap { $0 }), arm.body),
+                        tag: arm.tag, tagField: arm.tagField)
                 })
             case .letIn(let operators, let body):
                 let shadowed = Set(operators.map(\.name))
@@ -454,6 +456,7 @@ extension FormalOperatorDefinition {
             updatedParameters[index] = .value(name)
         }
         return Self(name: name, parameters: updatedParameters, body: scoped.body,
-            plusCalPhase: plusCalPhase, plusCalDependencies: plusCalDependencies, evaluatesArgumentsEagerly: evaluatesArgumentsEagerly)
+            plusCalPhase: plusCalPhase, plusCalDependencies: plusCalDependencies,
+            declaredResultType: declaredResultType, evaluatesArgumentsEagerly: evaluatesArgumentsEagerly)
     }
 }

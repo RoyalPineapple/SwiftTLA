@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -11,7 +12,7 @@ private func parseClosure(_ source: String) throws -> ClosureExprSyntax {
     try #require(Parser.parse(source: source).statements.first?.item.as(ClosureExprSyntax.self))
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private struct TypedFiniteConstantGeneratedModel {
     static var spec: TLASpec {
         #spec("TypedFiniteConstantGeneratedModel") {
@@ -23,7 +24,7 @@ private struct TypedFiniteConstantGeneratedModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private struct NestedFiniteConstantGeneratedModel {
     enum Value: String, FiniteTLAValueDomain {
         case v1, v2

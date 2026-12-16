@@ -6,9 +6,26 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 struct DictionaryConfigurationTests {
+    @Test("The package's formal dictionary representation preserves all starts and the preferred start")
+    func preferredFormalDictionaryStart() throws {
+        typealias Model = PreferredFormalDictionarySurface
+        let starts = try Model.Machine.initialMachines()
+        let initialFlags: Model.Flags = [0: true, 2: false]
+        #expect(starts.count == 2)
+        #expect(Set(starts.map(\.state.value)) == [1, 2])
+        #expect(starts.allSatisfy { $0.state.flags == initialFlags })
+
+        var preferred = try Model.Machine.makeMachine()
+        #expect(preferred.state == Model.initial)
+        try preferred.send(.copyFlag)
+        let copied: Model.Flags = preferred.state.flags
+        #expect(copied == [0: true, 2: true])
+        #expect(preferred.state.value == 2)
+    }
+
     @Test("dictionary bindings preserve typed configuration, generated state, and complete graphs")
     func validatesDictionaryScenarios() throws {
-        let scenarios = try ConfiguredDictionaryValues.Machine.validationScenarios()
+        let scenarios = try ConfiguredDictionaryValues.scenarios()
         #expect(scenarios.count == 4)
         for (index, scenario) in scenarios.enumerated() {
             let run = try NativeScenarioRun(scenario, maximumStates: 10)

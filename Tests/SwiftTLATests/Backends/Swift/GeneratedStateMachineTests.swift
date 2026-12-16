@@ -8,9 +8,9 @@ import SwiftParser
 import SwiftSyntax
 
 struct GeneratedStateMachineTests {
-    @Test("#spec bound builders execute in an external consumer")
-    func specExpressionMacroCompilesExternally() throws {
-        let build = try runExternalConsumer("SpecExpressionMacro")
+    @Test("A process executes in an external consumer")
+    func processCompilesExternally() throws {
+        let build = try runExternalConsumer("ProcessConsumer")
 
         #expect(build.status == 0, Comment(rawValue: build.output))
         #expect(build.output.split(whereSeparator: \.isNewline).contains("Primitive shadowing passed"))
@@ -18,7 +18,7 @@ struct GeneratedStateMachineTests {
 
     @Test("an algorithm label names the algorithm in the compiled description")
     func algorithmLabelNamesTheAlgorithm() throws {
-        let source = testSourceFile("../Fixtures/ExternalConsumerContracts/Sources/SpecExpressionMacro/main.swift")
+        let source = testSourceFile("../Fixtures/ExternalConsumerContracts/Sources/ProcessConsumer/main.swift")
         let description = try CompiledModel(contentsOf: source, declarationNamed: "Counter").specification.description
         #expect(description.algorithms.map(\.name) == ["counterAlgorithm"])
         #expect(description.algorithms.map(\.displayName) == ["Counting algorithm"])
@@ -198,18 +198,22 @@ struct GeneratedStateMachineTests {
         #expect(await actor.state == actorBefore)
     }
 
-    @Test("Fixed-arity action syntax does not type check")
+    @Test("The removed fixed-arity action builder has no macro")
     func fixedArityActionSyntaxDoesNotCompile() throws {
         let build = try buildExternalConsumer("InvalidActionParameterAPI")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("Parameterized action 'singleParameter' requires a parameters list"))
-        #expect(build.output.contains("Parameterized action 'multipleParameters' requires a parameters list"))
-        #expect(build.output.contains("Parameterized action 'idParameter' requires a parameters list"))
-        #expect(build.output.contains("Parameterized action 'namedParameters' requires a parameters list"))
-        #expect(build.output.contains("value of type 'NamedAction' has no member 'binding'"))
-        #expect(build.output.contains("value of type 'ActionDecl' has no member 'binding'"))
-        #expect(build.output.contains("incorrect argument label in call (have 'name:body:binding:', expected 'name:body:bindings:')"))
+        let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
+        for line in 12...15 {
+            #expect(errors.contains { $0.contains("InvalidActionParameterAPI.swift:\(line):") && $0.contains("no macro named 'spec'") })
+        }
+        for (line, name) in [(4, "NamedAction"), (6, "NamedAction"), (9, "ActionBinding")] {
+            #expect(errors.contains { error in
+                error.contains("InvalidActionParameterAPI.swift:\(line):")
+                    && (error.contains("cannot find '\(name)' in scope")
+                        || (error.contains("'\(name)'") && error.contains("is inaccessible")))
+            }, "\(build.output)")
+        }
     }
 
     @Test("Algorithm initialization produces the expected generated and explored states")

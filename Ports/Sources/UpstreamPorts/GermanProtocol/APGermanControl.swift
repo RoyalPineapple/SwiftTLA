@@ -5,137 +5,123 @@ import GermanProtocolTypes
 import SwiftTLA
 import SwiftTLAMacros
 
-@PortModel
-package enum APGermanControlModel {
-    package struct Configuration {
-        @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
-        package let nodes: Set<Node>
-        @TLADomain(Set<Node>([.noNode, .apNoNode]))
-        package let noNode: Node
-        @TLADomain(Set<Node>([.other, .apOther]))
-        package let other: Node
+@PortModel(named: "GermanControl")
+package struct APGermanControlModel {
+    @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
+    package let nodes: Set<Node>
+    @TLADomain(Set<Node>([.noNode, .apNoNode]))
+    package let noNode: Node
+    @TLADomain(Set<Node>([.other, .apOther]))
+    package let other: Node
+
+    package var cache: [Node: CacheState]
+    @TLAName("chan1") package var requestChannel: [Node: Command]
+    @TLAName("chan2") package var responseChannel: [Node: Command]
+    @TLAName("chan3") package var acknowledgementChannel: [Node: Command]
+    @TLAName("invSet") package var awaitingInvalidation: Set<Node> = []
+    @TLAName("shrSet") package var sharers: Set<Node> = []
+    @TLAName("exGntd") package var exclusiveGranted: Bool = false
+    @TLAName("curCmd") package var currentCommand: Command = Command.empty
+    @TLAName("curPtr") package var requester: Node
+
+    static let requests = Set<Command>([.requestShared, .requestExclusive])
+    static let grants = Set<Command>([.grantShared, .grantExclusive])
+
+    init(nodes: Set<Node>, noNode: Node, other: Node) {
+        self.nodes = nodes
+        self.noNode = noNode
+        self.other = other
+        cache = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, CacheState.invalid) })
+        requestChannel = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Command.empty) })
+        responseChannel = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Command.empty) })
+        acknowledgementChannel = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Command.empty) })
+        requester = noNode
     }
 
-    package struct State {
-        package var cache: [Node: CacheState]
-        @TLAName("chan1") package var requestChannel: [Node: Command]
-        @TLAName("chan2") package var responseChannel: [Node: Command]
-        @TLAName("chan3") package var acknowledgementChannel: [Node: Command]
-        @TLAName("invSet") package var awaitingInvalidation: Set<Node>
-        @TLAName("shrSet") package var sharers: Set<Node>
-        @TLAName("exGntd") package var exclusiveGranted: Bool = false
-        @TLAName("curCmd") package var currentCommand: Command = Command.empty
-        @TLAName("curPtr") package var requester: Node
+    @Assumption var validNodes: Bool { !nodes.contains(noNode) }
+    @Assumption var validOther: Bool { !nodes.contains(other) && other != noNode }
+
+    @Action("SendReq") mutating func sendRequest(@In(\Self.nodes) node: Node) {
+        require(requestChannel[node]! == .empty)
+        let command = oneOf(Self.requests)
+        require(cache[node]! == .invalid || (command == .requestExclusive && cache[node]! == .shared))
+        requestChannel[node] = command
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("SendReq") case sendRequest(node: Node)
-        @TLAName("RecvReq") case receiveRequest(node: Node)
-        @TLAName("SendInv") case sendInvalidation(node: Node)
-        @TLAName("SendInvAck") case acknowledgeInvalidation(node: Node)
-        @TLAName("RecvInvAck") case receiveAcknowledgement(node: Node)
-        @TLAName("SendGnt") case sendGrant(node: Node)
-        @TLAName("RecvGnt") case receiveGrant(node: Node)
+    @Action("RecvReq") mutating func receiveRequest(@In(\Self.nodes) node: Node) {
+        require(currentCommand == .empty && Self.requests.contains(requestChannel[node]!))
+        currentCommand = requestChannel[node]!
+        requester = node
+        requestChannel[node] = .empty
+        awaitingInvalidation = sharers
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "GermanControl") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let nodes = config.nodes
-            let noNode = config.noNode
-            let other = config.other
-            Assume(!nodes.contains(noNode))
-            Assume(!nodes.contains(other) && other != noNode)
-            let requests = SetExpr<Command>.literal(.requestShared, .requestExclusive)
-            let grants = SetExpr<Command>.literal(.grantShared, .grantExclusive)
-            let emptyChannel = Dictionary<Node, Command>.mapping(over: nodes) { _ in Command.empty }
-            let state = State.initially(in: scope,
-                cache: .value(Dictionary<Node, CacheState>.mapping(over: nodes) { _ in CacheState.invalid }),
-                requestChannel: .value(emptyChannel), responseChannel: .value(emptyChannel),
-                acknowledgementChannel: .value(emptyChannel), awaitingInvalidation: .value(Set<Node>()),
-                sharers: .value(Set<Node>()), requester: .value(noNode))
+    @Action("SendInv") mutating func sendInvalidation(@In(\Self.nodes) node: Node) {
+        require(responseChannel[node]! == .empty && awaitingInvalidation.contains(node))
+        require(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
+        responseChannel[node] = .invalidate
+        awaitingInvalidation.remove(node)
+    }
 
-            Do(Action.Label.sendRequest, over: nodes) { node in
-                Guard(state.requestChannel[node] == Command.empty)
-                With(requests) { c in
-                    Guard(state.cache[node] == CacheState.invalid || (c == Command.requestExclusive && state.cache[node] == CacheState.shared))
-                    state.requestChannel[node].set(c)
-                }
-            }
-            Do(Action.Label.receiveRequest, over: nodes) { node in
-                Guard(state.currentCommand == Command.empty && requests.contains(state.requestChannel[node]))
-                state.currentCommand.set(state.requestChannel[node])
-                state.requester.set(node)
-                state.requestChannel[node].set(Command.empty)
-                state.awaitingInvalidation.set(state.sharers)
-            }
-            Do(Action.Label.sendInvalidation, over: nodes) { node in
-                Guard(state.responseChannel[node] == Command.empty && state.awaitingInvalidation.contains(node))
-                Guard(state.currentCommand == Command.requestExclusive || (state.currentCommand == Command.requestShared && state.exclusiveGranted))
-                state.responseChannel[node].set(Command.invalidate)
-                state.awaitingInvalidation.remove(node)
-            }
-            Do(Action.Label.acknowledgeInvalidation, over: nodes) { node in
-                Guard(state.responseChannel[node] == Command.invalidate && state.acknowledgementChannel[node] == Command.empty)
-                state.responseChannel[node].set(Command.empty)
-                state.acknowledgementChannel[node].set(Command.acknowledge)
-                state.cache[node].set(CacheState.invalid)
-            }
-            Do(Action.Label.receiveAcknowledgement, over: nodes) { node in
-                Guard(state.acknowledgementChannel[node] == Command.acknowledge && state.currentCommand != Command.empty)
-                state.acknowledgementChannel[node].set(Command.empty)
-                state.sharers.remove(node)
-                state.exclusiveGranted.set(false)
-            }
-            Do(Action.Label.sendGrant, over: nodes) { node in
-                Guard(requests.contains(state.currentCommand) && state.requester == node && state.responseChannel[node] == Command.empty)
-                Guard(!state.exclusiveGranted && (state.currentCommand != Command.requestExclusive || state.sharers.isEmpty))
-                state.responseChannel[node].set(If(state.currentCommand == Command.requestShared, then: Command.grantShared, else: Command.grantExclusive))
-                state.sharers.insert(node)
-                state.exclusiveGranted.set(state.currentCommand == Command.requestExclusive)
-                state.currentCommand.set(Command.empty)
-                state.requester.set(noNode)
-            }
-            Do(Action.Label.receiveGrant, over: nodes) { node in
-                Guard(grants.contains(state.responseChannel[node]))
-                state.cache[node].set(If(state.responseChannel[node] == Command.grantShared, then: CacheState.shared, else: CacheState.exclusive))
-                state.responseChannel[node].set(Command.empty)
-            }
+    @Action("SendInvAck") mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) {
+        require(responseChannel[node]! == .invalidate && acknowledgementChannel[node]! == .empty)
+        responseChannel[node] = .empty
+        acknowledgementChannel[node] = .acknowledge
+        cache[node] = .invalid
+    }
 
-            Invariant("TypeOK") {
-                Functions(from: nodes, to: SetExpr<CacheState>.literal(.invalid, .shared, .exclusive)).contains(state.cache)
-                Functions(from: nodes, to: SetExpr<Command>.literal(.empty, .requestShared, .requestExclusive)).contains(state.requestChannel)
-                Functions(from: nodes, to: SetExpr<Command>.literal(.empty, .invalidate, .grantShared, .grantExclusive)).contains(state.responseChannel)
-                Functions(from: nodes, to: SetExpr<Command>.literal(.empty, .acknowledge)).contains(state.acknowledgementChannel)
-                state.awaitingInvalidation.isSubset(of: nodes) && state.sharers.isSubset(of: nodes)
-                Set<Bool>([false, true]).contains(state.exclusiveGranted)
-                SetExpr<Command>.literal(.empty, .requestShared, .requestExclusive).contains(state.currentCommand)
-                nodes.contains(state.requester) || state.requester == noNode
-            }
-            Invariant("Coherence") {
-                nodes.allSatisfy { node in nodes.allSatisfy { peer in
-                    node == peer || ((state.cache[node] != CacheState.exclusive || state.cache[peer] == CacheState.invalid) &&
-                            (state.cache[node] != CacheState.shared || state.cache[peer] == CacheState.invalid || state.cache[peer] == CacheState.shared))
-                } }
-            }
-            let abstract = Instance(of: GermanCMPWithMutexModel.Machine.self) {
-                Bind(\.nodes, to: nodes)
-                Bind(\.noNode, to: noNode)
-                Bind(\.other, to: other)
-            }
-            Refinement("Refinement", instance: abstract, behavior: .initialAndNext) {
-                Map(\.cache, from: state.cache)
-                Map(\.requestChannel, from: state.requestChannel)
-                Map(\.responseChannel, from: state.responseChannel)
-                Map(\.acknowledgementChannel, from: state.acknowledgementChannel)
-                Map(\.awaitingInvalidation, from: state.awaitingInvalidation)
-                Map(\.sharers, from: state.sharers)
-                Map(\.exclusiveGranted, from: state.exclusiveGranted)
-                Map(\.currentCommand, from: state.currentCommand)
-                Map(\.requester, from: state.requester)
-            }
-            Symmetry("nodeSymmetry", nodes)
+    @Action("RecvInvAck") mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) {
+        require(acknowledgementChannel[node]! == .acknowledge && currentCommand != .empty)
+        acknowledgementChannel[node] = .empty
+        sharers.remove(node)
+        exclusiveGranted = false
+    }
+
+    @Action("SendGnt") mutating func sendGrant(@In(\Self.nodes) node: Node) {
+        require(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]! == .empty)
+        require(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
+        responseChannel[node] = currentCommand == .requestShared ? Command.grantShared : Command.grantExclusive
+        sharers.insert(node)
+        exclusiveGranted = currentCommand == .requestExclusive
+        currentCommand = .empty
+        requester = noNode
+    }
+
+    @Action("RecvGnt") mutating func receiveGrant(@In(\Self.nodes) node: Node) {
+        require(Self.grants.contains(responseChannel[node]!))
+        cache[node] = responseChannel[node]! == .grantShared ? CacheState.shared : CacheState.exclusive
+        responseChannel[node] = .empty
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Dictionary.all(from: nodes, to: CacheState.allCases).contains(cache)
+            && Dictionary.all(from: nodes, to: [Command.empty, .requestShared, .requestExclusive]).contains(requestChannel)
+            && Dictionary.all(from: nodes, to: [Command.empty, .invalidate, .grantShared, .grantExclusive]).contains(responseChannel)
+            && Dictionary.all(from: nodes, to: [Command.empty, .acknowledge]).contains(acknowledgementChannel)
+            && awaitingInvalidation.isSubset(of: nodes) && sharers.isSubset(of: nodes)
+            && (currentCommand == .empty || Self.requests.contains(currentCommand))
+            && (nodes.contains(requester) || requester == noNode)
+    }
+
+    @Invariant("Coherence") var coherence: Bool {
+        nodes.allSatisfy { node in nodes.allSatisfy { peer in
+            node == peer || ((cache[node]! != .exclusive || cache[peer]! == .invalid)
+                && (cache[node]! != .shared || cache[peer]! == .invalid || cache[peer]! == .shared))
+        } }
+    }
+
+    @Refinement("Refinement", behavior: .initialAndNext)
+    var abstract: (configuration: GermanCMPWithMutexModel.Configuration, state: GermanCMPWithMutexModel.State) {
+        get throws {
+            (configuration: try .init(nodes: nodes, noNode: noNode, other: other),
+             state: .init(cache: cache, requestChannel: requestChannel,
+                          responseChannel: responseChannel, acknowledgementChannel: acknowledgementChannel,
+                          awaitingInvalidation: awaitingInvalidation, sharers: sharers, exclusiveGranted: exclusiveGranted,
+                          currentCommand: currentCommand, requester: requester))
         }
     }
+
+    @Symmetry("nodeSymmetry") var nodeSymmetry: Set<Node> { nodes }
 }
 
 package enum APGermanControlChecks {

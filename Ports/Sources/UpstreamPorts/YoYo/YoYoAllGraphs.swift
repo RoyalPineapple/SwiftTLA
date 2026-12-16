@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum YoYoAllGraphsModel {
+@TLAModel(named: "YoYoAllGraphs")
+package struct YoYoAllGraphsModel {
     package enum Direction: String, CaseIterable, Sendable {
         case down, up
     }
@@ -27,162 +27,188 @@ package enum YoYoAllGraphsModel {
         package let prune: Bool
     }
     package typealias Message = OneOf<Down, Up>
-    package struct Configuration {
-        @TLAName("N") package let nodeCount: Int
+    @TLAName("N") package let nodeCount: Int
+
+    @TLAName("phase") package var phases: [Int: Direction]
+    package var incoming: [Int: Set<Int>]
+    package var outgoing: [Int: Set<Int>]
+    package var mailbox: [Int: Set<Message>]
+    package var active: [Int: Bool]
+
+    init(nodeCount: Int) {
+        self.nodeCount = nodeCount
+        phases = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, Direction.down) })
+        incoming = oneOf(Self.orientations(for: nodeCount))
+        outgoing = Self.reverse(incoming, count: nodeCount)
+        mailbox = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, Set<Message>()) })
+        active = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, true) })
     }
 
-    package struct State {
-        @TLAName("phase") package var phases: [Int: Direction]
-        package var incoming: [Int: Set<Int>]
-        package var outgoing: [Int: Set<Int>]
-        package var mailbox: [Int: Set<Message>]
-        package var active: [Int: Bool]
+    var nodes: Set<Int> { Set(1...nodeCount) }
+    @Assumption var validPopulation: Bool { nodeCount > 0 }
+
+    static func orientations(for count: Int) -> Set<[Int: Set<Int>]> {
+        let nodes = Set(1...count)
+        let edges = Set.all(subsetsOf: nodes).filter { $0.count == 2 }
+        let cuts = Set.all(subsetsOf: nodes).filter { !$0.isEmpty && $0 != nodes }
+        let connected = Set.all(subsetsOf: edges).filter { graph in
+            cuts.allSatisfy { side in graph.contains { edge in edge.intersection(side).count == 1 } }
+        }
+        return Set(connected.map { graph in Self.orient(nodes, edges: graph, towardLarger: true) })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("DownSource") case sendFromSource(node: Int)
-        @TLAName("DownOther") case forwardDownstream(node: Int)
-        @TLAName("UpSource") case receiveAtSource(node: Int)
-        @TLAName("UpOther") case replyUpstream(node: Int)
+    static func reverse(_ incoming: [Int: Set<Int>], count: Int) -> [Int: Set<Int>] {
+        Dictionary(uniqueKeysWithValues: (1...count).map { node in
+            (node, Set((1...count).filter { peer in incoming[peer]!.contains(node) }))
+        })
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "YoYoAllGraphs") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Assume(config.nodeCount > 0)
-            let nodes = IntRange(1, through: config.nodeCount)
-            let edges = Subsets(of: nodes).filter { pair in pair.count == 2 }
-            let cuts = Subsets(of: nodes).filter { side in !side.isEmpty && side != nodes }
-            let connected = Subsets(of: edges).filter { graph in
-                cuts.allSatisfy { side in graph.contains { edge in edge.intersection(side).count == 1 } }
-            }
-            let orientations = connected.mapping { graph in
-                Dictionary<Int, Set<Int>>.mapping(over: nodes) { node in
-                    nodes.filter { m in m < node && graph.contains(Set<Int>().inserting(m).inserting(node)) }
+    static func orient(_ nodes: Set<Int>, edges: Set<Set<Int>>, towardLarger: Bool) -> [Int: Set<Int>] {
+        Dictionary(uniqueKeysWithValues: nodes.map { node in
+            (node, nodes.filter { peer in
+                (towardLarger ? peer < node : peer > node) && edges.contains(Set([peer, node]))
+            })
+        })
+    }
+
+    static func downMessage(from sender: Int, value: Int) -> Message {
+        OneOf<Down, Up>.first(Down(phase: .down, sndr: sender, val: value))
+    }
+
+    static func upMessage(from sender: Int, reply: Reply, prune: Bool) -> Message {
+        OneOf<Down, Up>.second(Up(phase: .up, sndr: sender, reply: reply, prune: prune))
+    }
+
+    static func isDown(_ message: Message) -> Bool { message.firstValue != nil }
+    static func sender(of message: Message) -> Int {
+        Self.isDown(message) ? message.firstValue!.sndr : message.secondValue!.sndr
+    }
+    static func minimum(_ values: Set<Int>) -> Int {
+        values.first { value in values.allSatisfy { other in value <= other } }!
+    }
+
+    static func value(from sender: Int, in proposals: Set<Message>) -> Int {
+        let proposal = proposals.first { $0.firstValue!.sndr == sender }!
+        return proposal.firstValue!.val
+    }
+
+    static func deliver(_ message: Message, to targets: Set<Int>, mailbox: [Int: Set<Message>], nodes: Set<Int>) -> [Int: Set<Message>] {
+        Dictionary(uniqueKeysWithValues: nodes.map { recipient in
+            (recipient, targets.contains(recipient) ? mailbox[recipient]!.union([message]) : mailbox[recipient]!)
+        })
+    }
+
+    @Action("DownSource") mutating func sendFromSource(@In(\Self.nodes) node: Int) {
+        require(active[node]! && phases[node]! == .down)
+        require(incoming[node]!.isEmpty && !outgoing[node]!.isEmpty)
+        mailbox = Self.deliver(Self.downMessage(from: node, value: node), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
+        phases[node] = .up
+    }
+
+    @Action("DownOther") mutating func forwardDownstream(@In(\Self.nodes) node: Int) {
+        require(active[node]! && phases[node]! == .down)
+        require(!incoming[node]!.isEmpty)
+        let proposals = mailbox[node]!.filter { message in Self.isDown(message) }
+        require(Set(proposals.map { $0.firstValue!.sndr }) == incoming[node]!)
+        let value = Self.minimum(Set(proposals.map { $0.firstValue!.val }))
+        mailbox = Self.deliver(Self.downMessage(from: node, value: value), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
+        phases[node] = .up
+    }
+
+    @Action("UpSource") mutating func receiveAtSource(@In(\Self.nodes) node: Int) {
+        require(active[node]! && phases[node]! == .up)
+        require(incoming[node]!.isEmpty && !outgoing[node]!.isEmpty)
+        let replies = mailbox[node]!.filter { $0.secondValue != nil }
+        let rejected = Set(replies.filter { $0.secondValue!.reply == .no }.map { $0.secondValue!.sndr })
+        require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
+        let pruned = Set(replies.filter { $0.secondValue!.prune }.map { $0.secondValue!.sndr })
+        outgoing[node] = outgoing[node]!.subtracting(rejected.union(pruned))
+        incoming[node] = rejected.subtracting(pruned)
+        mailbox[node] = mailbox[node]!.subtracting(replies)
+        phases[node] = .down
+    }
+
+    @Action("UpOther") mutating func replyUpstream(@In(\Self.nodes) node: Int) {
+        require(active[node]! && phases[node]! == .up)
+        require(!incoming[node]!.isEmpty)
+        let replies = mailbox[node]!.filter { $0.secondValue != nil }
+        let rejected = Set(replies.filter { $0.secondValue!.reply == .no }.map { $0.secondValue!.sndr })
+        require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
+        let previous = incoming[node]!
+        let proposals = mailbox[node]!.filter { message in Self.isDown(message) && previous.contains(Self.sender(of: message)) }
+        let values = Set(proposals.map { $0.firstValue!.val })
+        let minimum = Self.minimum(values)
+        let best = Set(proposals.filter { $0.firstValue!.val == minimum }.map { $0.firstValue!.sndr })
+        let pruned = Set(replies.filter { $0.secondValue!.prune }.map { $0.secondValue!.sndr })
+        let lone = outgoing[node]!.isEmpty && previous.count == 1
+        let keep = oneOf(Dictionary.all(from: values, to: previous).filter { assignment in
+            values.allSatisfy { value in proposals.contains(Self.downMessage(from: assignment[value]!, value: value)) }
+        })
+        let nextIncoming = rejected.isEmpty
+            ? (lone ? Set<Int>() : Set([keep[minimum]!])) : rejected.subtracting(pruned)
+        let nextOutgoing = rejected.isEmpty
+            ? outgoing[node]!.subtracting(pruned).union(Set(values.subtracting(Set([minimum])).map { keep[$0]! }))
+            : outgoing[node]!.subtracting(rejected.union(pruned)).union(Set(values.map { keep[$0]! }))
+        let accepted = rejected.isEmpty
+        let consumed = replies.union(proposals)
+        mailbox = Swift.Dictionary(uniqueKeysWithValues: nodes.map { recipient in
+            (recipient, previous.contains(recipient)
+                ? mailbox[recipient]!.union([Self.upMessage(from: node,
+                    reply: accepted && best.contains(recipient) ? Reply.yes : Reply.no,
+                    prune: (accepted && lone) || recipient != keep[Self.value(from: recipient, in: proposals)]!)])
+                : (recipient == node ? mailbox[recipient]!.subtracting(consumed) : mailbox[recipient]!))
+        })
+        incoming[node] = nextIncoming
+        outgoing[node] = nextOutgoing
+        active[node] = !lone
+        phases[node] = .down
+    }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(active.keys) == nodes && Set(phases.keys) == nodes && Set(incoming.keys) == nodes
+            && Set(outgoing.keys) == nodes && Set(mailbox.keys) == nodes && nodes.allSatisfy { node in
+                incoming[node]!.isSubset(of: nodes) && outgoing[node]!.isSubset(of: nodes)
+                && mailbox[node]!.allSatisfy { message in
+                    Self.validMessage(message, at: node, nodes: nodes, outgoing: outgoing, messages: mailbox[node]!)
                 }
             }
-            let state = State.initially(in: scope,
-                phases: .value(Dictionary<Int, Direction>.mapping(over: nodes) { _ in Direction.down }),
-                incoming: .oneOf(orientations),
-                outgoing: .value(Dictionary<Int, Set<Int>>.mapping(over: nodes) { node in nodes.filter { m in State.initial(\.incoming)[m].contains(node) } }),
-                mailbox: .value(Dictionary<Int, Set<Message>>.mapping(over: nodes) { _ in Set<Message>() }),
-                active: .value(Dictionary<Int, Bool>.mapping(over: nodes) { _ in true }))
-            FormalDefinition("Sender", taking: Message.self) { msg -> Expr<Int> in
-                If(msg.recordFields.contains("val"), then: msg.assuming(Down.self).sndr, else: msg.assuming(Up.self).sndr)
+    }
+
+    static func validMessage(_ message: Message, at node: Int, nodes: Set<Int>, outgoing: [Int: Set<Int>], messages: Set<Message>) -> Bool {
+        let from = Self.sender(of: message)
+        let down = Self.isDown(message)
+        let valid = nodes.contains(from) && (down
+            ? message.firstValue!.phase == .down && nodes.contains(message.firstValue!.val)
+            : message.secondValue!.phase == .up)
+        return valid && (down ? outgoing[from]!.contains(node) : outgoing[node]!.contains(from))
+            && messages.allSatisfy { other in
+                Self.isDown(other) != down || Self.sender(of: other) != from || other == message
             }
-            FormalDefinition("Minimum", taking: Set<Int>.self) { values -> Expr<Int> in
-                Select(from: values) { x in values.allSatisfy { y in x <= y } }
-            }
-            let downSource = Do(Action.Label.sendFromSource, over: nodes) { node in
-                Guard(state.active[node] && state.phases[node] == Direction.down)
-                Guard(state.incoming[node].isEmpty && !state.outgoing[node].isEmpty)
-                let msg = Message.first(Down.expression(phase: Direction.down, sndr: node, val: node))
-                state.mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
-                    If(state.outgoing[node].contains(m), then: state.mailbox[m].inserting(msg), else: state.mailbox[m])
-                })
-                state.phases[node].set(Direction.up)
-            }
-            let downOther = Do(Action.Label.forwardDownstream, over: nodes) { node in
-                Guard(state.active[node] && state.phases[node] == Direction.down)
-                Guard(!state.incoming[node].isEmpty)
-                let downMsgs = state.mailbox[node].filter { msg in msg.recordFields.contains("val") }
-                Guard(downMsgs.mapping { msg in msg.assuming(Down.self).sndr } == state.incoming[node])
-                let value = FormalCall(as: Int.self, "Minimum", downMsgs.mapping { msg in msg.assuming(Down.self).val })
-                let msg = Message.first(Down.expression(phase: Direction.down, sndr: node, val: value))
-                state.mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
-                    If(state.outgoing[node].contains(m), then: state.mailbox[m].inserting(msg), else: state.mailbox[m])
-                })
-                state.phases[node].set(Direction.up)
-            }
-            let upSource = Do(Action.Label.receiveAtSource, over: nodes) { node in
-                Guard(state.active[node] && state.phases[node] == Direction.up)
-                Guard(state.incoming[node].isEmpty && !state.outgoing[node].isEmpty)
-                let upMsgs = state.mailbox[node].filter { msg in msg.recordFields.contains("reply") }
-                let rejected = upMsgs.filter { msg in msg.assuming(Up.self).reply == Reply.no }.mapping { msg in msg.assuming(Up.self).sndr }
-                Guard(upMsgs.mapping { msg in msg.assuming(Up.self).sndr } == state.outgoing[node])
-                let pruned = upMsgs.filter { msg in msg.assuming(Up.self).prune }.mapping { msg in msg.assuming(Up.self).sndr }
-                Let(rejected) { no in
-                    state.outgoing[node].set(state.outgoing[node].subtracting(no.union(pruned)))
-                    state.incoming[node].set(no.subtracting(pruned))
-                    state.mailbox[node].set(state.mailbox[node].subtracting(upMsgs))
-                }
-                state.phases[node].set(Direction.down)
-            }
-            let upOther = Do(Action.Label.replyUpstream, over: nodes) { node in
-                Guard(state.active[node] && state.phases[node] == Direction.up)
-                Guard(!state.incoming[node].isEmpty)
-                let upMsgs = state.mailbox[node].filter { msg in msg.recordFields.contains("reply") }
-                let rejected = upMsgs.filter { msg in msg.assuming(Up.self).reply == Reply.no }.mapping { msg in msg.assuming(Up.self).sndr }
-                Guard(upMsgs.mapping { msg in msg.assuming(Up.self).sndr } == state.outgoing[node])
-                let pruned = upMsgs.filter { msg in msg.assuming(Up.self).prune }.mapping { msg in msg.assuming(Up.self).sndr }
-                let downMsgs = state.mailbox[node].filter { msg in
-                    msg.recordFields.contains("val") && state.incoming[node].contains(FormalCall(as: Int.self, "Sender", msg))
-                }
-                let values = downMsgs.mapping { msg in msg.assuming(Down.self).val }
-                let minimum = FormalCall(as: Int.self, "Minimum", values)
-                let best = downMsgs.filter { msg in msg.assuming(Down.self).val == minimum }.mapping { msg in msg.assuming(Down.self).sndr }
-                let lone = state.outgoing[node].isEmpty && state.incoming[node].count == 1
-                let choices = Functions(from: values, to: state.incoming[node]).filter { keep in
-                    values.allSatisfy { v in downMsgs.contains(Message.first(Down.expression(phase: Direction.down, sndr: keep[v], val: v))) }
-                }
-                With(choices) { keep in
-                    let wasLone = lone
-                    Let(state.incoming[node]) { previous in
-                        let nextIncoming = If(rejected.isEmpty, then: If(wasLone, then: Set<Int>(), else: Set<Int>().inserting(keep[minimum])), else: rejected.subtracting(pruned))
-                        let nextOutgoing = If(rejected.isEmpty, then: state.outgoing[node].subtracting(pruned).union(values.removing(minimum).mapping { v in keep[v] }), else: state.outgoing[node].subtracting(rejected.union(pruned)).union(values.mapping { v in keep[v] }))
-                        state.mailbox.set(Dictionary<Int, Set<Message>>.mapping(over: nodes) { m in
-                            let reply = If(rejected.isEmpty && best.contains(m), then: Reply.yes, else: Reply.no)
-                            return If(previous.contains(m),
-                                then: state.mailbox[m].inserting(Message.second(Up.expression(phase: Direction.up, sndr: node, reply: reply, prune: (rejected.isEmpty && wasLone) || m != keep[Select(from: downMsgs) { msg in msg.assuming(Down.self).sndr == m }.assuming(Down.self).val]))),
-                                else: If(m == node, then: state.mailbox[m].subtracting(upMsgs.union(downMsgs)), else: state.mailbox[m]))
-                        })
-                        state.incoming[node].set(nextIncoming)
-                        state.outgoing[node].set(nextOutgoing)
-                    }
-                    state.active[node].set(!wasLone)
-                }
-                state.phases[node].set(Direction.down)
-            }
-            WeakFairnessNext()
-            let downDomain = nodes.flatMapping { s in nodes.mapping { v in
-                Message.first(Down.expression(phase: Direction.down, sndr: s, val: v))
-            } }
-            let replies = Set<Reply>([.yes, .no])
-            let upDomain = nodes.flatMapping { s in replies.flatMapping { r in Set<Bool>([true, false]).mapping { b in Message.second(Up.expression(phase: Direction.up, sndr: s, reply: r, prune: b)) } } }
-            let messages = downDomain.union(upDomain)
-            Invariant("TypeOK") {
-                state.active.keys == nodes
-                state.phases.keys == nodes && state.incoming.keys == nodes && state.outgoing.keys == nodes && state.mailbox.keys == nodes
-                nodes.allSatisfy { node in
-                    Direction.all.contains(state.phases[node]) && state.incoming[node].isSubset(of: nodes)
-                        && state.outgoing[node].isSubset(of: nodes) && state.mailbox[node].isSubset(of: messages)
-                        && state.mailbox[node].allSatisfy { msg in
-                            let sender = FormalCall(as: Int.self, "Sender", msg)
-                            let down = msg.recordFields.contains("val")
-                            return If(down, then: state.outgoing[sender].contains(node), else: state.outgoing[node].contains(sender))
-                                && state.mailbox[node].allSatisfy { other in
-                                    other.recordFields.contains("val") != down || FormalCall(as: Int.self, "Sender", other) != sender || other == msg
-                                }
-                        }
-                }
-            }
-            Invariant("NeighborInv") {
-                nodes.allSatisfy { node in nodes.allSatisfy { m in
-                    let toM = Message.second(Up.expression(phase: Direction.up, sndr: node, reply: Reply.no, prune: false))
-                    let toN = Message.second(Up.expression(phase: Direction.up, sndr: m, reply: Reply.no, prune: false))
-                    return state.outgoing[node].contains(m) == (state.incoming[m].contains(node)
-                        || (state.outgoing[m].contains(node) && (state.mailbox[m].contains(toM) || state.mailbox[node].contains(toN)))
-                        || (!state.incoming[m].contains(node) && !state.outgoing[m].contains(node) && replies.contains { r in state.mailbox[node].contains(Message.second(Up.expression(phase: Direction.up, sndr: m, reply: r, prune: true))) }))
-                } }
-            }
-            let terminated = nodes.allSatisfy { node in
-                If(node == 1, then: state.incoming[node].isEmpty && state.outgoing[node].isEmpty, else: !state.active[node]) && state.mailbox[node].isEmpty
-            }
-            let enabled = nodes.contains { node in downSource.isEnabled(for: node) || downOther.isEnabled(for: node)
-                    || upSource.isEnabled(for: node) || upOther.isEnabled(for: node) }
-            Invariant("FinishIffTerminated") { !enabled == terminated }
-            Eventually("Liveness", terminated)
+    }
+
+    @Invariant("NeighborInv") var neighborInvariant: Bool {
+        nodes.allSatisfy { node in nodes.allSatisfy { peer in
+            outgoing[node]!.contains(peer) == (incoming[peer]!.contains(node)
+                || (outgoing[peer]!.contains(node)
+                    && (mailbox[peer]!.contains(Self.upMessage(from: node, reply: .no, prune: false))
+                        || mailbox[node]!.contains(Self.upMessage(from: peer, reply: .no, prune: false))))
+                    || (!incoming[peer]!.contains(node) && !outgoing[peer]!.contains(node) && Reply.allCases.contains { reply in
+                        mailbox[node]!.contains(Self.upMessage(from: peer, reply: reply, prune: true))
+                    }))
+        } }
+    }
+
+    var leader: Int { 1 }
+    var terminated: Bool {
+        nodes.allSatisfy { node in
+            (node == leader ? incoming[node]!.isEmpty && outgoing[node]!.isEmpty : !active[node]!) && mailbox[node]!.isEmpty
         }
     }
+
+    @Invariant("FinishIffTerminated") var finishMatchesTermination: Bool { !isEnabled(.next) == terminated }
+    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(terminated) }
 }
 
 package enum YoYoAllGraphsChecks {

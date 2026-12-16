@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum PublishedVoteProofModel {
+@TLAModel(named: "VoteProof")
+package struct PublishedVoteProofModel {
     package enum Proposal: CaseIterable {
         @TLAName("v1") case one
         @TLAName("v2") case two
@@ -15,172 +15,138 @@ package enum PublishedVoteProofModel {
         case a1, a2, a3
     }
 
-    package struct Configuration {
-        @TLAName("Value") package let value: Set<Proposal>
-        @TLAName("Acceptor") package let acceptor: Set<Voter>
-        @TLAName("Ballot") @TLADomain(Set<Set<Int>>([Set([0, 1, 2])])) package let ballot: Set<Int>
-        @TLAName("Quorum") @TLADomain(Set<Set<Set<Voter>>>([
-                Set<Set<Voter>>([[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]])
-            ])) package let quorum: Set<Set<Voter>>
+    @TLAName("Value") package let value: Set<Proposal>
+    @TLAName("Acceptor") package let acceptor: Set<Voter>
+    @TLAName("Ballot") @TLADomain(Set<Set<Int>>([Set([0, 1, 2])])) package let ballot: Set<Int>
+    @TLAName("Quorum") @TLADomain(Set<Set<Set<Voter>>>([
+            Set<Set<Voter>>([[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]])
+        ])) package let quorum: Set<Set<Voter>>
+
+    package var votes: [Voter: Set<Pair<Int, Proposal>>]
+    package var maxBal: [Voter: Int]
+
+    init(value: Set<Proposal>, acceptor: Set<Voter>, ballot: Set<Int>, quorum: Set<Set<Voter>>) {
+        self.value = value
+        self.acceptor = acceptor
+        self.ballot = ballot
+        self.quorum = quorum
+        votes = Dictionary(uniqueKeysWithValues: acceptor.map { voter in (voter, Set<Pair<Int, Proposal>>()) })
+        maxBal = Dictionary(uniqueKeysWithValues: acceptor.map { voter in (voter, -1) })
     }
 
-    package struct State {
-        package var votes: [Voter: Set<Pair<Int, Proposal>>]
-        package var maxBal: [Voter: Int]
+    var voters: Set<Voter> { acceptor }
+    var proposals: Set<Proposal> { value }
+    var ballots: Set<Int> { ballot }
+    var quorums: Set<Set<Voter>> { quorum }
+
+    @Assumption var votersExist: Bool { !voters.isEmpty }
+    @Assumption var proposalsExist: Bool { !proposals.isEmpty }
+    @Assumption var quorumMembersAreVoters: Bool { quorums.allSatisfy { group in group.isSubset(of: voters) } }
+    @Assumption var quorumsIntersect: Bool {
+        quorums.allSatisfy { first in quorums.allSatisfy { second in !first.intersection(second).isEmpty } }
     }
 
-    package enum Action: Hashable, Sendable {
-        case acceptor(acceptor: Voter)
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "VoteProof") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let proposals = config.value
-            let voters = config.acceptor
-            let ballots = config.ballot
-            let quorums = config.quorum
-            Assume(!voters.isEmpty)
-            Assume(!proposals.isEmpty)
-            Assume(quorums.allSatisfy { quorum in quorum.isSubset(of: voters) })
-            Assume(quorums.allSatisfy { first in quorums.allSatisfy { second in !first.intersection(second).isEmpty } })
-            let state = State.initially(in: scope,
-                votes: .value(Dictionary<Voter, Set<Pair<Int, Proposal>>>.mapping(over: voters) { _ in Set<Pair<Int, Proposal>>() }),
-                maxBal: .value(Dictionary<Voter, Int>.mapping(over: voters) { _ in -1 }))
-
-            FormalDefinition("SafeAt", taking: Int.self, Proposal.self, plusCalPhase: .define) { ballot, value -> Expr<Bool> in
-                LetRec("SA", over: ballots, taking: Int.self, { (recursion: LocalRecursion<Int, Bool>, currentBallot) in
-                    currentBallot == 0 || quorums.contains { quorum in
-                        quorum.expr.allSatisfy { acceptor in
-                            state.maxBal[acceptor] >= currentBallot.expr
-                        } && IntRange(-1, through: currentBallot.expr - 1).contains { priorBallot in
-                            ((priorBallot == -1) || (
-                                recursion(priorBallot.expr)
-                                    && quorum.expr.allSatisfy { acceptor in
-                                        proposals.allSatisfy { candidate in
-                                            !state.votes[acceptor].contains(Pair<Int, Proposal>.literal(priorBallot.expr, candidate.expr))
-                                                || candidate == value
-                                        }
-                                    }
-                            )) && IntRange(priorBallot.expr + 1, through: currentBallot.expr - 1).allSatisfy { laterBallot in
-                                quorum.expr.allSatisfy { acceptor in
-                                    proposals.allSatisfy { candidate in
-                                        !state.votes[acceptor].contains(Pair<Int, Proposal>.literal(laterBallot.expr, candidate.expr))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }, in: { recursion in
-                    recursion(ballot)
-                })
-            }
-
-            // Votes from different ballots cannot be pooled. One quorum must agree on both the value and the ballot.
-            FormalDefinition("ChosenIn", taking: Int.self, Proposal.self, plusCalPhase: .define) { ballot, value -> Expr<Bool> in
-                quorums.contains { quorum in
-                    quorum.expr.allSatisfy { acceptor in
-                        state.votes[acceptor].contains(Pair<Int, Proposal>.literal(ballot, value))
-                    }
-                }
-            }
-
-            FormalDefinition(
-                "chosen",
-                parameters: [],
-                body: proposals.filter { value in
-                    ballots.contains { ballot in
-                        FormalCall(as: Bool.self, "ChosenIn", ballot.expr, value.expr)
-                    }
-                },
-                plusCalPhase: .define,
-                dependsOn: ["ChosenIn"]
-            )
-
-            Invariant("TypeOK") {
-                state.votes.keys == voters.assuming(Set<Voter>.self)
-                state.maxBal.keys == voters.assuming(Set<Voter>.self)
-                voters.allSatisfy { a in
-                    state.votes[a].allSatisfy { vote in ballots.contains(vote.first()) && proposals.contains(vote.second()) }
-                        && (state.maxBal[a] == -1 || ballots.contains(state.maxBal[a]))
-                }
-            }
-            Invariant("VInv1") {
-                voters.allSatisfy { a in
-                    state.votes[a].allSatisfy { first in
-                        state.votes[a].allSatisfy { second in
-                            first.first() != second.first() || first.second() == second.second()
-                        }
-                    }
-                }
-            }
-            Invariant("VInv2") {
-                voters.allSatisfy { a in
-                    state.votes[a].allSatisfy { vote in FormalCall(as: Bool.self, "SafeAt", vote.first(), vote.second()) }
-                }
-            }
-            Invariant("VInv3") {
-                voters.allSatisfy { a in
-                    voters.allSatisfy { peer in
-                        state.votes[a].allSatisfy { first in
-                            state.votes[peer].allSatisfy { second in
-                                first.first() != second.first() || first.second() == second.second()
-                            }
-                        }
-                    }
-                }
-            }
-            Invariant("VInv4") {
-                voters.allSatisfy { a in
-                    ballots.allSatisfy { b in
-                        state.maxBal[a] >= b || proposals.allSatisfy { v in !state.votes[a].contains(Pair<Int, Proposal>.literal(b.expr, v.expr)) }
-                    }
-                }
-            }
-
-            let increaseMaxBal = Macro { (ballot: MacroParameter<Int>, acceptor: MacroParameter<Voter>) in
-                Guard(ballot.expr > state.maxBal[acceptor])
-                state.maxBal.set(state.maxBal.updating(acceptor, to: ballot.expr))
-            }
-            let voteFor = Macro { (vote: MacroParameter<Pair<Int, Proposal>>, acceptor: MacroParameter<Voter>) in
-                Guard(
-                    state.maxBal[acceptor] <= vote.expr.first()
-                        && proposals.allSatisfy { candidate in
-                            !state.votes[acceptor].contains(Pair<Int, Proposal>.literal(vote.expr.first(), candidate.expr))
-                        }
-                        && voters.removing(acceptor.expr).allSatisfy { peer in
+    static func safeAt(
+        _ ballot: Int, _ proposal: Proposal, _ quorums: Set<Set<Voter>>, _ proposals: Set<Proposal>,
+        _ votes: [Voter: Set<Pair<Int, Proposal>>], _ maxBal: [Voter: Int]
+    ) -> Bool {
+        func safe(_ current: Int) -> Bool {
+            current == 0 || quorums.contains { group in
+                group.allSatisfy { voter in maxBal[voter]! >= current }
+                    && (-1..<current).contains { prior in
+                        (prior == -1 || (safe(prior) && group.allSatisfy { voter in
                             proposals.allSatisfy { candidate in
-                                !state.votes[peer].contains(Pair<Int, Proposal>.literal(vote.expr.first(), candidate.expr))
-                                    || candidate == vote.expr.second()
+                                !votes[voter]!.contains(Pair(first: prior, second: candidate)) || candidate == proposal
                             }
-                        }
-                        && FormalCall(as: Bool.self, "SafeAt", vote.expr.first(), vote.expr.second())
-                )
-                state.votes.set(state.votes.updating(
-                    acceptor,
-                    to: state.votes[acceptor].inserting(Pair<Int, Proposal>.literal(vote.expr.first(), vote.expr.second()))
-                ))
-                state.maxBal.set(state.maxBal.updating(acceptor, to: vote.expr.first()))
-            }
-
-            Do(Action.Label.acceptor, over: voters) { acceptor in
-                With(ballots) { ballot in
-                    Either {
-                        increaseMaxBal(ballot.expr, acceptor)
-                    } or: {
-                        With(proposals) { value in
-                            voteFor(Pair<Int, Proposal>.literal(ballot.expr, value.expr), acceptor)
+                        })) && ((prior + 1)..<current).allSatisfy { later in
+                            group.allSatisfy { voter in proposals.allSatisfy { candidate in
+                                !votes[voter]!.contains(Pair(first: later, second: candidate))
+                            } }
                         }
                     }
-                }
-            }
-            let C = Instance(of: ConsensusModel.Machine.self) {
-                Bind(\.choices, projecting: proposals)
-            }
-            // Consensus sees only chosen values. Raising a ballot or casting a vote short of a quorum can leave that view unchanged.
-            Refinement("Refines", instance: C, behavior: .initialAndNext) {
-                Map(\.chosen, projecting: FormalCall(as: Set<Proposal>.self, "chosen"))
             }
         }
+        return safe(ballot)
+    }
+
+    // One quorum must agree on both the value and the ballot.
+    var chosen: Set<Proposal> {
+        proposals.filter { proposal in
+            ballots.contains { round in
+                quorums.contains { group in
+                    group.allSatisfy { voter in votes[voter]!.contains(Pair(first: round, second: proposal)) }
+                }
+            }
+        }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(votes.keys) == voters && Set(maxBal.keys) == voters && voters.allSatisfy { voter in
+            votes[voter]!.allSatisfy { vote in ballots.contains(vote.first) && proposals.contains(vote.second) }
+                && (maxBal[voter]! == -1 || ballots.contains(maxBal[voter]!))
+        }
+    }
+
+    @Invariant("VInv1") var oneVotePerBallot: Bool {
+        voters.allSatisfy { voter in
+            votes[voter]!.allSatisfy { first in
+                votes[voter]!.allSatisfy { second in first.first != second.first || first.second == second.second }
+            }
+        }
+    }
+
+    @Invariant("VInv2") var safeVotes: Bool {
+        voters.allSatisfy { voter in
+            votes[voter]!.allSatisfy { vote in Self.safeAt(vote.first, vote.second, quorums, proposals, votes, maxBal) }
+        }
+    }
+
+    @Invariant("VInv3") var consistentVotes: Bool {
+        voters.allSatisfy { voter in
+            voters.allSatisfy { peer in
+                votes[voter]!.allSatisfy { first in
+                    votes[peer]!.allSatisfy { second in first.first != second.first || first.second == second.second }
+                }
+            }
+        }
+    }
+
+    @Invariant("VInv4") var votesWithinPromise: Bool {
+        voters.allSatisfy { voter in
+            ballots.allSatisfy { round in
+                maxBal[voter]! >= round || proposals.allSatisfy { proposal in
+                    !votes[voter]!.contains(Pair(first: round, second: proposal))
+                }
+            }
+        }
+    }
+
+    @Action("acceptor") mutating func acceptor(@In(\Self.voters) acceptor: Voter) {
+        let round = oneOf(ballots)
+        if oneOf([true, false]) {
+            require(round > maxBal[acceptor]!)
+            maxBal[acceptor] = round
+        } else {
+            let proposal = oneOf(proposals)
+            require(maxBal[acceptor]! <= round)
+            require(proposals.allSatisfy { candidate in
+                !votes[acceptor]!.contains(Pair(first: round, second: candidate))
+            })
+            require(voters.subtracting(Set([acceptor])).allSatisfy { peer in
+                proposals.allSatisfy { candidate in
+                    !votes[peer]!.contains(Pair(first: round, second: candidate)) || candidate == proposal
+                }
+            })
+            require(Self.safeAt(round, proposal, quorums, proposals, votes, maxBal))
+            votes[acceptor]!.insert(Pair(first: round, second: proposal))
+            maxBal[acceptor] = round
+        }
+    }
+
+    // Raising a ballot or casting a vote short of a quorum can leave Consensus's view unchanged.
+    @Refinement("Refines", behavior: .initialAndNext)
+    var consensus: (configuration: ConsensusModel.Configuration, state: ConsensusModel.State) {
+        (configuration: .init(choices: SwiftTLA.formalProjection(proposals)), state: .init(chosen: SwiftTLA.formalProjection(chosen)))
     }
 }
 

@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ActionConstrainedCounter {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -25,9 +26,9 @@ enum ActionConstrainedCounter {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ActionConstrainedRegisterCounter {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -51,9 +52,9 @@ enum ActionConstrainedRegisterCounter {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ActionConstrainedMixedOutcomeModel {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int = 0
         var result: Int = 0
     }
@@ -77,21 +78,19 @@ enum ActionConstrainedMixedOutcomeModel {
 }
 
 @TLAModel
-enum FirstStepBoundary {
-    struct Configuration {
-        @TLADomain(Set<Bool>([false, true])) package let excludeAction: Bool
+struct FirstStepBoundary {
+    @TLADomain(Set<Bool>([false, true])) package let excludeAction: Bool
+
+    var value: Int = 0
+
+    @Action("advance") mutating func advance() {
+        require(value == 0)
+        value = 1
     }
 
-    struct State { var value: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Do(Action.advance, when: state.value == 0) { state.value.set(1) }
-            Constraint(state.value == 0)
-            ActionConstraint(on: state.value) { _, after in !config.excludeAction || after == 0 }
-            StateView("byValue", state.value)
-            Invariant("AtZero") { state.value == 0 }
-        }
-    }
+    @Constraint var remainsZero: Bool { value == 0 }
+    @ActionConstraint(on: \Self.value)
+    func permitted(_ before: Int, _ after: Int) -> Bool { !excludeAction || after == 0 }
+    @StateView("byValue") var byValue: Int { value }
+    @Invariant("AtZero") var atZero: Bool { value == 0 }
 }

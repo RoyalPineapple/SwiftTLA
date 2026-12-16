@@ -2,26 +2,22 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum GeneratedStorageAccess {
-  struct State { var value = 0 }
-  enum Action: String, CaseIterable, Sendable {
-    case advance, Terminating
-  }
+struct GeneratedStorageAccess {
+    var value = 0
 
-  static var spec: TLASpec {
-    #spec(State.self, actions: Action.self) { state in
-      Algorithm("generatedStorageAccess", label: "GeneratedStorageAccess") {
-        Do(Action.advance, when: state.value < 1) {
-          state.value.set(state.value + 1)
-        }
-      }
+    @Process("generatedStorageAccess") mutating func run() async {
+        await advance()
     }
-  }
+
+    @TLAName("advance") mutating func advance() {
+        require(value < 1)
+        value += 1
+    }
 }
 
 let generatedMachine = try GeneratedStorageAccess.Machine.makeMachine()
 _ = generatedMachine._execution
 
 func inspect(_ actor: GeneratedStorageAccess.Machine.Actor) async {
-  _ = await actor.machine
+    _ = await actor.machine
 }

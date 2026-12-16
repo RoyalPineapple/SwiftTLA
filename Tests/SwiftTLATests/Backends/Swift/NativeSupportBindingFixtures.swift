@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -80,7 +81,7 @@ private extension Array where Element: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum NativeSupportBindingModel {
 
     private enum _NativeMachineOperations {
@@ -93,7 +94,7 @@ enum NativeSupportBindingModel {
         }
     }
 
-    struct State {
+    @_FixtureState struct State {
         var seed: Int = 0
         var count: Int
         var minimum: Int = -9_223_372_036_854_775_808

@@ -1,7 +1,8 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 struct AssumptionOnlyFixture: Sendable {
     static var spec: TLASpec {
         #spec("AssumptionOnlyFixture") { scope in
@@ -13,7 +14,7 @@ struct AssumptionOnlyFixture: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 struct PrintedAssumptionFixture: Sendable {
     static var spec: TLASpec {
         #spec("PrintedAssumptionFixture") { scope in

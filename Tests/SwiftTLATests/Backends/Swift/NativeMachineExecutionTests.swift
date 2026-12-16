@@ -1,9 +1,10 @@
+import CompilerFixtures
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 private enum DescribedIntegerState {
     typealias InitialEvaluationOutcomes = Int
     typealias InitialEvaluationFailure = Int
@@ -16,7 +17,7 @@ private enum DescribedIntegerState {
         var description: Swift.String { self == .low ? "Low priority" : "High priority" }
     }
     enum String: Swift.String, CaseIterable { case advance }
-    struct State {
+    @_FixtureState(shadowedInt: true) struct State {
         var rank: Int
         var literal: Swift.Int = 1
     }
@@ -40,10 +41,10 @@ private enum DescribedIntegerState {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum BoundedExecutionCounter {
     enum Bool: String, CaseIterable { case advance }
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -63,10 +64,10 @@ private enum BoundedExecutionCounter {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum SavedValueExecutionSwap {
     enum Swift: String, CaseIterable { case swap }
-    struct State {
+    @_FixtureState struct State {
         var left: Int = 1
         var right: Int = 2
     }
@@ -88,9 +89,9 @@ private enum SavedValueExecutionSwap {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum ConstrainedExecutionChoice {
-    struct State {
+    @_FixtureState struct State {
         var selected: Int = 0
     }
 
@@ -112,9 +113,9 @@ private enum ConstrainedExecutionChoice {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum AmbiguousExecutionChoice {
-    struct State {
+    @_FixtureState struct State {
         var selected: Int
     }
 

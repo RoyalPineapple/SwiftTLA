@@ -19,8 +19,8 @@ Typed model
 
 ## One semantic pipeline
 
-The model’s `State` and `Action` declarations supply the Swift types used by
-`#spec`. Use the [language design rules](DSLDesign.md#language-design-rules)
+The struct model's fields, action methods and process turns supply the Swift
+types. Use the [language design rules](DSLDesign.md#language-design-rules)
 when choosing the authoring surface for an operation. Resolve lexical bindings,
 types, control flow, and declarations once. Preserve that information in the
 typed model consumed by both code generation and export. Backends must not
@@ -63,7 +63,7 @@ line breaks or spacing must never change which modules the compiler thinks are i
 | Module frames and instances | `TLAModuleSource` holds parsed `DeclSyntax` sections for representable `CONSTANTS`, `VARIABLES`, `ASSUME` and definition declarations, and source sections for the rest. Mixed bodies preserve source sections and trivia at serialization. A module name is accepted where the parser reads it as one in a module header, so standalone `WF_` and `SF_` stay typed. Operator names, instance aliases and substitution names must parse as identifiers that are not built-in constants. Named `INSTANCE` declarations parse with ordered `WITH` operands. Invalid compiler-owned names produce a diagnostic. A legacy operand whose complete spelling cannot be represented in the syntax tree can keep the declaration as source. External module files pass through the bundle API. |
 | Expressions and behavior | `TLAExpressionSource` builds a typed expression by parsing an interpolated `TLASourceTemplate` and checking that every operand is still one expression node, so the parser kept its grouping. Otherwise the spelling stays source. Explicit empty operator applications, some recursive `LET` and fold expressions, action failure and binding-history operators, and symmetry definitions also use source templates. `Init`, `Next` and `Spec` use parsed definitions for inline operands and preserve the existing layout for multiline, nested-junction or legacy clauses. |
 | Configured integers | `ConfiguredInt64CheckingView` validates the exact helper block, visits parsed calls and wire tuples, and copies unrelated bytes. The compiler spells the nine local arithmetic declarations and parses each one. The mathematical checking view returns source. |
-| PlusCal | `PlusCalEmitter` writes the algorithm as C-syntax source. Names must parse as identifiers and source expression operands must parse as expressions. `PlusCalTranslationSection` inspects existing typed declarations directly. If a legacy declaration cannot strictly parse, placement uses recovered declaration headings and identifier tokens while preserving its source. PlusCal emission retires with the `Algorithm` authoring form. |
+| PlusCal | `PlusCalEmitter` writes C-syntax source for supported process plans. Names must parse as identifiers and source expression operands must parse as expressions. `PlusCalTranslationSection` inspects existing typed declarations directly. If a source declaration cannot strictly parse, placement uses recovered declaration headings and identifier tokens while preserving its source. |
 | TLC configuration | `TLCConfiguration` spells each generated directive and checks that it parses as exactly that one directive with `Parser.parseConfigFile`. The right-hand side uses model-value syntax so a value such as `NEXT` stays distinct from a directive. Imported reference declarations that the parser cannot represent completely are copied verbatim during assembly. Reference behavior inspection rejects configurations with parse diagnostics. |
 
 A complete module supplied to validation by an external producer uses `TLAModuleBundle.external` and retains its original module bytes and declared import edges. Changing its TLC configuration preserves that provenance.
@@ -209,19 +209,17 @@ not enumerate states or actions, and it is not an application API, a
 native-checking fallback, or an independent implementation selected by a
 generated model. Formal calls remain serialization
 data for TLC action labels, not instructions for generated execution.
-The replacement and deletion requirements in `DSLDesign.md` remain part of completion.
+The [removal of superseded callers](DSLDesign.md#8-acceptance-criteria) remains part of completion.
 
 ## Backstop
 
 This section records the assurance design and, for each part, what exists now.
 
-The syntax parser (`ModelParser` in `SwiftTLACompiler`) holds the meaning
-of `#spec`. `@TLAModel` and `CompiledModel` read the closure from source with
-that parser, and the generated machine, the validation scenarios and the
-exported TLA+ all come from that reading; see the
-[vocabulary](Vocabulary.md#compiler-path). `#spec` still expands to runtime
-result-builder calls, but no product output is derived from the value they
-build, and nothing keeps that value in agreement with the parser.
+The syntax parser (`ModelParser` in `SwiftTLACompiler`) reads the model
+declaration for both `@TLAModel` and `CompiledModel`. The resulting program
+drives the generated machine and TLA+ export. A typed validation scenario
+selects the configuration and checks for a run.
+[Compiler vocabulary](Vocabulary.md#compiler-path)
 
 The in-repository validation pipeline provides release admission for a chosen
 commit. Product CI runs automatically on pull requests into `main` and pushes

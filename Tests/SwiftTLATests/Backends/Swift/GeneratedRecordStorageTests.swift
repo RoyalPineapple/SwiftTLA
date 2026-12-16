@@ -13,11 +13,13 @@ struct GeneratedRecordStorageTests {
         "CheckedViewKindMismatchFixtures.swift",
     ]
 
-    private func models(in file: String) throws -> [EnumDeclSyntax] {
+    private func models(in file: String) throws -> [any DeclGroupSyntax & NamedDeclSyntax] {
         let url = testSourceFile(file)
-        return Parser.parse(source: try String(contentsOf: url, encoding: .utf8)).statements
-            .compactMap { $0.item.as(EnumDeclSyntax.self) }
-            .filter { $0.attributes.trimmedDescription.contains("@TLAModel") }
+        let source = Parser.parse(source: try String(contentsOf: url, encoding: .utf8))
+        return source.statements.compactMap { item -> (any DeclGroupSyntax & NamedDeclSyntax)? in
+            if let model = item.item.as(StructDeclSyntax.self) { return model }
+            return item.item.as(EnumDeclSyntax.self)
+        }.filter { $0.attributes.trimmedDescription.contains("@TLAModel") }
     }
 
     /// The stored field names of each struct declared in `source`.
@@ -37,11 +39,13 @@ struct GeneratedRecordStorageTests {
     func oneStoragePerRecord() throws {
         let ordinalName = try Regex("NativeRecord[0-9]")
         for file in Self.fixtures {
-            for model in try models(in: file) {
+            let models = try models(in: file)
+            #expect(!models.isEmpty, "No models discovered in \(file)")
+            for model in models {
                 let name = model.name.text
                 let members = try generatedMemberSources(of: name, in: file)
                 #expect(!members.isEmpty, "\(name) generates no members")
-                let authored = structFields(in: model).filter { !$0.value.isEmpty && $0.key != "State" }
+                let authored = structFields(in: model).filter { !$0.value.isEmpty && $0.key != "State" && $0.key != name }
                 for (member, source) in members {
                     #expect(source.firstMatch(of: ordinalName) == nil, "\(name).\(member) names an ordinal record")
                     let generated = structFields(in: Parser.parse(source: source))

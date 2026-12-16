@@ -8,18 +8,10 @@ import SwiftTLAMacros
 /// export or a generated machine that folds them last to first breaks `AuditReadsTheShelvesInOrder`. No helper
 /// parameter shares a name with a state variable: TLA+ does not let a definition's parameter hide a variable.
 @TLAModel
-enum HelperFunctionWarehouse {
-    struct State {
-        var shelves: [Int] = [1, 2]
-        var shipped: Int = 0
-        var counted: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case restock
-        case ship
-        case audit
-    }
+struct HelperFunctionWarehouse {
+    var shelves: [Int] = [1, 2]
+    var shipped: Int = 0
+    var counted: Int = 0
 
     /// The sum of `value` over the items, the first item first.
     static func total<Element>(_ items: [Element], of value: (Element) -> Int) -> Int {
@@ -37,27 +29,25 @@ enum HelperFunctionWarehouse {
         return levels.reduce(0) { number, digit in number * base + digit }
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "HelperFunctionWarehouse") { state in
-            Do(Action.restock) {
-                Guard(total(state.shelves) { level in level } < 4)
-                state.shelves[1].set(state.shelves[1] + 1)
-            }
-            Do(Action.ship) {
-                Guard(state.shelves[1] > 0 && state.shipped < 3)
-                state.shelves[1].set(state.shelves[1] - 1)
-                state.shipped += 1
-            }
-            Do(Action.audit) {
-                state.counted.set(digits(state.shelves))
-            }
-            Invariant("StockStaysBounded") {
-                stock(state.shelves) <= 4 && total(state.shelves) { level in level * state.shipped } <= 12
-            }
-            // The second shelf always holds two items, so a first-to-last fold ends in the digit 2.
-            Invariant("AuditReadsTheShelvesInOrder") {
-                state.counted == 0 || state.counted % 10 == 2
-            }
-        }
+    @Action("restock") mutating func restock() {
+        require(Self.total(shelves) { level in level } < 4)
+        shelves[0] = shelves[0] + 1
+    }
+
+    @Action("ship") mutating func ship() {
+        require(shelves[0] > 0 && shipped < 3)
+        shelves[0] = shelves[0] - 1
+        shipped += 1
+    }
+
+    @Action("audit") mutating func audit() { counted = Self.digits(shelves) }
+
+    @Invariant("StockStaysBounded") var stockStaysBounded: Bool {
+        Self.stock(shelves) <= 4 && Self.total(shelves) { level in level * shipped } <= 12
+    }
+
+    // The second shelf always holds two items, so a first-to-last fold ends in the digit 2.
+    @Invariant("AuditReadsTheShelvesInOrder") var auditReadsTheShelvesInOrder: Bool {
+        counted == 0 || counted % 10 == 2
     }
 }

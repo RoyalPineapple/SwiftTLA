@@ -1,15 +1,22 @@
 import Dispatch
 
-/// Hashes select candidate identities; only complete identity equality identifies a state.
+/// Generated snapshots may use 64-bit fingerprints. Caller-defined identities
+/// also compare values because Hashable permits unequal values to share a hash.
 private struct SeenIdentities<Identity: Hashable> {
     private static var pageSize: Int { 16_384 }
+    private let compareValues: Bool
+    private var pages: [[Identity]] = []
+
+    init(compareValues: Bool) {
+        self.compareValues = compareValues
+    }
 
     private struct Entry {
         let hash: Int
         let id: Int
     }
 
-    /// One probe of the table: the identity's hash and either its state ID or the free slot
+    /// One probe of the table: the identity's fingerprint and either its state ID or the free slot
     /// where the probe stopped. Inserting an absent identity places it in that slot without
     /// probing again, unless the table has grown or the slot was taken since.
     struct Lookup {
@@ -20,7 +27,6 @@ private struct SeenIdentities<Identity: Hashable> {
     }
 
     private var entries = Array(repeating: Entry(hash: 0, id: -1), count: 16_384)
-    private var pages: [[Identity]] = []
     private(set) var count = 0
 
     func lookup(_ identity: Identity, hash: Int) -> Lookup {
@@ -29,30 +35,33 @@ private struct SeenIdentities<Identity: Hashable> {
         while true {
             let entry = entries[slot]
             if entry.id < 0 { return Lookup(hash: hash, id: nil, slot: slot, tableSize: entries.count) }
-            if entry.hash == hash && pages[entry.id / Self.pageSize][entry.id % Self.pageSize] == identity {
+            if entry.hash == hash && (!compareValues || pages[entry.id / Self.pageSize][entry.id % Self.pageSize] == identity) {
                 return Lookup(hash: hash, id: entry.id, slot: slot, tableSize: entries.count)
             }
             slot = (slot + 1) & mask
         }
     }
 
-    /// `lookup` must be the absent result of probing for `identity`.
+    /// `lookup` must be the absent result of probing for the identity.
     mutating func insert(_ identity: Identity, at lookup: Lookup) -> Int {
         let id = count
-        if pages.isEmpty || pages[pages.count - 1].count == Self.pageSize {
-            var page: [Identity] = []
-            page.reserveCapacity(Self.pageSize)
-            pages.append(page)
+        if compareValues {
+            if id % Self.pageSize == 0 {
+                var page: [Identity] = []
+                page.reserveCapacity(Self.pageSize)
+                pages.append(page)
+            }
+            pages[pages.count - 1].append(identity)
         }
-        pages[pages.count - 1].append(identity)
         count += 1
+        let entry = Entry(hash: lookup.hash, id: id)
         if count > entries.count - entries.count / 4 {
             grow()
-            place(hash: lookup.hash, id: id)
+            place(entry)
         } else if lookup.tableSize == entries.count && entries[lookup.slot].id < 0 {
-            entries[lookup.slot] = Entry(hash: lookup.hash, id: id)
+            entries[lookup.slot] = entry
         } else {
-            place(hash: lookup.hash, id: id)
+            place(entry)
         }
         return id
     }
@@ -60,14 +69,14 @@ private struct SeenIdentities<Identity: Hashable> {
     private mutating func grow() {
         let previous = entries
         entries = Array(repeating: Entry(hash: 0, id: -1), count: previous.count * 2)
-        for entry in previous where entry.id >= 0 { place(hash: entry.hash, id: entry.id) }
+        for entry in previous where entry.id >= 0 { place(entry) }
     }
 
-    private mutating func place(hash: Int, id: Int) {
+    private mutating func place(_ entry: Entry) {
         let mask = entries.count - 1
-        var slot = hash & mask
+        var slot = entry.hash & mask
         while entries[slot].id >= 0 { slot = (slot + 1) & mask }
-        entries[slot] = Entry(hash: hash, id: id)
+        entries[slot] = entry
     }
 }
 
@@ -76,7 +85,7 @@ private struct SeenIdentities<Identity: Hashable> {
 private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
     private let maximumStates: Int
     private var control: ExplorationControl.Machine
-    private var seen = SeenIdentities<Identity>()
+    private var seen: SeenIdentities<Identity>
     // Admission and identity insertion share one order. The frontier index plus
     // `released` is therefore the state ID assigned by `seen`.
     private var pending: [Machine?] = []
@@ -84,19 +93,20 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
 
     var state: ExplorationControl.State { control.state }
 
-    init(maximumStates: Int) throws {
+    init(maximumStates: Int, usesView: Bool = false) throws {
+        seen = SeenIdentities(compareValues: usesView || !(Machine.self is any GeneratedModelMachine.Type))
         self.maximumStates = maximumStates
         control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))
     }
 
     mutating func send(_ action: ExplorationControl.Action) throws { try control.send(action) }
 
-    func lookup(_ value: Identity, hash: Int) -> SeenIdentities<Identity>.Lookup {
-        seen.lookup(value, hash: hash)
+    func lookup(_ identity: Identity, hash: Int) -> SeenIdentities<Identity>.Lookup {
+        seen.lookup(identity, hash: hash)
     }
 
-    mutating func recordIdentity(_ value: Identity, at lookup: SeenIdentities<Identity>.Lookup) -> Int {
-        seen.insert(value, at: lookup)
+    mutating func recordIdentity(_ identity: Identity, at lookup: SeenIdentities<Identity>.Lookup) -> Int {
+        seen.insert(identity, at: lookup)
     }
 
     mutating func admit(_ machine: Machine, initial: Bool) throws {
@@ -147,8 +157,10 @@ package struct ExplorationPrefix<Machine: StateMachine> {
     private var context: CheckingContext<Machine.CheckingRegisters>
     private var expanded: [Machine.Snapshot: [(action: Machine.Action, machine: Machine)]] = [:]
     private var awaitingAdmission: Machine.Snapshot?
+    private var freeze: FreezeTraversal?
 
-    package init(initialMachines: [Machine], maximumStates: Int) throws {
+    package init(initialMachines: [Machine], maximumStates: Int, globalFreeze: GlobalFreeze? = nil) throws {
+        freeze = try globalFreeze.map { try FreezeTraversal($0) }
         guard maximumStates > 0 else { throw ExplorationError.invalidStateLimit(maximumStates) }
         guard let initial = initialMachines.first else { throw ExplorationError.noInitialStates }
         self.initial = initial
@@ -187,11 +199,15 @@ package struct ExplorationPrefix<Machine: StateMachine> {
             guard frontier.state.head < frontier.state.discovered else { throw ExplorationError.traceTargetNotReachable }
             if frontier.state.head == frontier.state.layerEnd {
                 frontier.releaseExpanded()
-                try frontier.startLayer(checking: &context, needsSuccessorLevel: false)
+                try frontier.startLayer(checking: &context, needsSuccessorLevel: freeze != nil)
             }
             let source = try frontier.takeSource().machine
             // Recover the entire row before any admission can preempt evaluation.
-            let successors = try source.successors(checking: &context)
+            var successors = try source.successors(checking: &context)
+            if freeze != nil {
+                let level = context.currentLevel + 1
+                successors = try successors.filter { try freeze?.permits(from: source, to: $0.machine, successorLevel: level) != false }
+            }
             let sourceSnapshot = source.snapshot
             expanded[sourceSnapshot] = successors
             awaitingAdmission = sourceSnapshot
@@ -527,7 +543,7 @@ public enum MachineValidator {
             throw ExplorationError.unsupportedValidationProperty(unsupported)
         }
 
-        var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates)
+        var frontier = try ExplorationFrontier<Machine, Identity>(maximumStates: maximumStates, usesView: usesView)
         if initialFailure != nil { try frontier.send(.recordEvaluationFailure) }
         var initialCount = 0
         var edgeCount = 0
@@ -625,6 +641,7 @@ public enum MachineValidator {
             try frontier.send(.noInitialStates)
             throw ExplorationError.noInitialStates
         }
+        var freeze = try checking.globalFreeze.map { try FreezeTraversal($0, observations: observations) }
         let initialRegisters = try first.initialCheckingRegisters()
         let arrivalRegisters = Machine._recordsArrivalCheckingRegisters ? ArrivalCheckingRegisters(initialRegisters) : nil
         var context = CheckingContext(registers: initialRegisters, observations: observations, arrivalRegisters: arrivalRegisters)
@@ -822,6 +839,7 @@ public enum MachineValidator {
                 var branchBatches: [[NativeBranchYield]] = []
                 var delivered = 0
                 var stoppedVisitor = false
+                var retainedMove = false
                 // `configurationChecked`: the caller already compared this successor's configuration.
                 func inspect(_ action: Machine.Action, _ successor: Machine, permitted: Bool,
                              configurationChecked: Bool) throws -> Bool {
@@ -840,6 +858,11 @@ public enum MachineValidator {
                     guard configurationChecked || sameConfiguration(successor) else {
                         throw ExplorationError.configurationMismatch
                     }
+                    if try freeze?.permits(from: machine, to: successor, successorLevel: successorLevel) == false {
+                        exclusions?.frozenCandidates += 1
+                        return true
+                    }
+                    retainedMove = true
                     if fairnessFailure == nil {
                         do {
                             for scope in fairness.indices where !fairnessEnabledness[scope][source]
@@ -1030,7 +1053,7 @@ public enum MachineValidator {
                     }
                     return summary(decision)
                 }
-                if !hasSuccessor && !stateEvaluationFailed {
+                if (freeze == nil ? !hasSuccessor : !retainedMove) && !stateEvaluationFailed {
                     deadlockFound = true
                     try emitEvent(.deadlock(state: source))
                     if checking.checkDeadlock && stopOnViolation {

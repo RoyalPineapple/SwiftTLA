@@ -29,32 +29,31 @@ package enum PairedModelSource {
         }
     }
 
-    /// The pair written in `declaration`, or nil when its `spec` is an ordinary one.
+    /// The pair written in `declaration`, if it declares two paired machines.
     package static func machines(in declaration: some DeclGroupSyntax & NamedDeclSyntax,
                                  linked: [any TLALinked.Type] = TLAStandardLibrary.linked) throws -> PairedMachines? {
         try read(in: declaration, linked: LinkedDeclarations(linked))?.machines
     }
 
     static func read(in declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
-                     invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil) throws -> Reading? {
+                     invariantLocation: ((Syntax) -> String?)? = nil) throws -> Reading? {
         let members = declaration.memberBlock.members
         guard let specification = try PairedSpecificationSyntax.find(in: members) else { return nil }
-        guard let pairDeclaration = declaration.as(EnumDeclSyntax.self),
-              !members.contains(where: { $0.decl.is(EnumCaseDeclSyntax.self) }) else {
-            throw SourceParseDiagnostic(message: "Declare a pair as a case-less enum that holds its two models.",
-                source: specification.closure)
+        guard let pairDeclaration = declaration.as(StructDeclSyntax.self) else {
+            throw SourceParseDiagnostic(message: "Declare the pair as a struct holding its two models.",
+                source: specification.source)
         }
         let pair = pairDeclaration.name.text
         let first = try member(specification.first, handle: specification.firstHandle, in: members, pair: pair,
-            closure: specification.closure, linked: linked, invariantLocation: invariantLocation)
+            site: specification.source, linked: linked, invariantLocation: invariantLocation)
         let second = try member(specification.second, handle: specification.secondHandle, in: members, pair: pair,
-            closure: specification.closure, linked: linked, invariantLocation: invariantLocation)
+            site: specification.source, linked: linked, invariantLocation: invariantLocation)
 
         let qualifiedPair = SourceTypeResolver.qualifiedName(of: pairDeclaration).split(separator: ".").map(String.init)
         let pairQualifiers: Set<[String]> = [[], ["Self"], [pair], qualifiedPair]
         var localNames: Set<String> = [specification.firstHandle, specification.secondHandle, specification.linkHandle]
         var wires: [PairedMachines.Wire] = []
-        for item in specification.closure.statements {
+        for item in specification.statements {
             guard let call = PairedSpecificationSyntax.deliveryCall(item) else {
                 if let declaration = item.item.as(VariableDeclSyntax.self) {
                     localNames.formUnion(declaration.bindings.compactMap {
@@ -85,15 +84,14 @@ package enum PairedModelSource {
             }
             let receiverStep = receiver.specification.sourceAtomicSteps.first { $0.model.label.name == label }
             let hasPayload = receiverStep?.bindings.isEmpty == false
-            let hasActionAlias = receiver.hasGeneratedActionAlias(registering: actions)
             let actionDeclaration = receiver.model.members.lazy.compactMap { $0.decl.as(EnumDeclSyntax.self) }
                 .first { $0.name.sourceIdentifierName == actions }
             let allowsPayloadReference = hasPayload && actionDeclaration.map { action in
                 SourceDeclarationTypes.payloadDeliveryCases(in: action).contains { $0.name.sourceIdentifierName == delivery.action }
             } == true
             if let owner = delivery.actionOwner {
-                guard owner.model == receiver.typeName,
-                      owner.actionType == actions || (owner.actionType == "Action" && hasActionAlias) else {
+                guard owner.model == receiver.typeName, !localNames.contains(owner.model),
+                      owner.actionType == actions else {
                     throw SourceParseDiagnostic(message: "Name a payload action of '\(receiver.typeName).\(actions)'.", source: call)
                 }
                 guard allowsPayloadReference else {
@@ -102,22 +100,14 @@ package enum PairedModelSource {
                 }
             } else if hasPayload {
                 guard allowsPayloadReference else {
-                    let hasOccupiedDelivery = actionDeclaration.map {
-                        SourceDeclarationTypes.declaresMember(named: "Delivery", in: $0.memberBlock.members)
-                    } == true
-                    let nextSafeAction = hasOccupiedDelivery
-                        ? "Rename 'Delivery' in '\(receiver.typeName).\(actions)' to make room for the generated payload references."
-                        : "Declare one unambiguous receiver action case and its Do step."
                     throw SourceParseDiagnostic(message: "This receiver action has no generated payload reference.",
                         source: delivery.actionExpression, expected: "a generated payload delivery reference",
-                        nextSafeAction: nextSafeAction)
+                        nextSafeAction: "Declare one unambiguous receiver @Action method.")
                 }
                 let receiverName = try nativeSourceIdentifier(receiver.typeName)
-                let registeredQualifier = receiverName + "." + (try nativeSourceIdentifier(actions))
-                let aliasQualifier = receiverName + ".Action"
+                let qualifier = receiverName + "." + (try nativeSourceIdentifier(actions))
                 let action = try nativeSourceIdentifier(delivery.action)
                 let spelling = delivery.actionExpression.trimmedDescription
-                let qualifier = hasActionAlias && spelling == "\(aliasQualifier).\(action)" ? aliasQualifier : registeredQualifier
                 let reference = "\(qualifier).Delivery.\(action)"
                 let replacement = spelling == "\(qualifier).\(action)" || spelling == ".\(action)" ? reference : nil
                 throw SourceParseDiagnostic(message: "A payload wire requires the generated delivery reference.",
@@ -128,7 +118,7 @@ package enum PairedModelSource {
                 // Bind the qualifier to the receiver declaration before using that name.
                 guard let path = ParserSession.sourceTypePath(base), let root = path.first, !localNames.contains(root),
                       path.dropLast().last == receiver.typeName,
-                      path.last == actions || (path.last == "Action" && hasActionAlias),
+                      path.last == actions,
                       pairQualifiers.contains(Array(path.dropLast(2))) else {
                     let receiverType = "\(receiver.typeName).\(actions)"
                     throw SourceParseDiagnostic(message: "Name a declared payload-free action of '\(receiverType)'.",
@@ -171,7 +161,7 @@ package enum PairedModelSource {
         var libraryInstances: [FormalModuleInstance] = []
 
         init(specification: PairedSpecificationSyntax.Specification, first: Member, second: Member, quiet: StateExpr,
-             linked: LinkedDeclarations, invariantLocation: ((FunctionCallExprSyntax) -> String?)?) throws {
+             linked: LinkedDeclarations, invariantLocation: ((Syntax) -> String?)?) throws {
             // The two models may each declare a type with the same name, so the pair names a type through its model.
             let handles = [first.handle, second.handle, specification.linkHandle]
             let parser = ParserSession(sourceTypes: SourceTypeMetadata(enums: first.enums + second.enums),
@@ -196,9 +186,9 @@ package enum PairedModelSource {
                 }
             }
             let rewriter = HandleRewriter(machines: [first.handle, second.handle], link: specification.linkHandle)
-            guard let rewritten = rewriter.rewrite(specification.closure).as(ClosureExprSyntax.self),
-                  rewritten.statements.count == specification.closure.statements.count else {
-                throw SourceParseDiagnostic(message: "The pair's closure could not be read.", source: specification.closure)
+            guard let rewritten = rewriter.rewrite(specification.statements).as(CodeBlockItemListSyntax.self),
+                  rewritten.count == specification.statements.count else {
+                throw SourceParseDiagnostic(message: "The pair's body could not be read.", source: specification.source)
             }
             func value(_ expression: ExprSyntax, at source: some SyntaxProtocol) throws -> StateExpr {
                 let decoded = parser.decodeTypedFacadeValue(expression, scope: scope)
@@ -218,7 +208,7 @@ package enum PairedModelSource {
                 }
                 return value
             }
-            for (source, item) in zip(specification.closure.statements, rewritten.statements) {
+            for (source, item) in zip(specification.statements, rewritten) {
                 if PairedSpecificationSyntax.deliveryCall(source) != nil { continue }
                 if let declaration = item.item.as(VariableDeclSyntax.self) {
                     guard declaration.bindingSpecifier.text == "let", declaration.bindings.count == 1,
@@ -249,7 +239,7 @@ package enum PairedModelSource {
                 switch kind {
                 case "Always", "Invariant":
                     invariants.append(.init(name: name, body: try predicate(), reference: .init(name: name)))
-                    if let original = source.item.as(FunctionCallExprSyntax.self), let location = invariantLocation?(original) {
+                    if let original = source.item.as(FunctionCallExprSyntax.self), let location = invariantLocation?(Syntax(original)) {
                         invariantLocations[name] = location
                     }
                 case "Reachable":
@@ -308,19 +298,12 @@ package enum PairedModelSource {
         /// The member's parsed model with each state field's type named through the member.
         let specification: TLASpec
 
-        /// A pair member is a nested model enum. Its generated host alias is available when it has a
-        /// registered machine state and the source has left that name available to the emitter.
-        func hasGeneratedActionAlias(registering actionType: String) -> Bool {
-            guard model.source.header?.state != nil,
-                  SwiftBackend.hostTypeAlias("Action", registered: actionType) == actionType else { return false }
-            return !SourceDeclarationTypes.declaresMember(named: "Action", in: model.members)
-        }
     }
 
     private static func member(_ name: String, handle: String, in members: MemberBlockItemListSyntax, pair: String,
-                               closure: ClosureExprSyntax, linked: LinkedDeclarations,
-                               invariantLocation: ((FunctionCallExprSyntax) -> String?)?) throws -> Member {
-        let declaration = try PairedSpecificationSyntax.nestedModel(named: name, in: members, pair: pair, at: closure)
+                               site: Syntax, linked: LinkedDeclarations,
+                               invariantLocation: ((Syntax) -> String?)?) throws -> Member {
+        let declaration = try PairedSpecificationSyntax.nestedModel(named: name, in: members, pair: pair, at: site)
         let model = try ModelSourceCompiler.parsedModel(declaration, linked: linked, invariantLocation: invariantLocation)
         let enums = try SourceDeclarationTypes.collectEnumVariables(from: model.members, prefix: name + ".")
         var specification = model.specification
@@ -340,7 +323,7 @@ package enum PairedModelSource {
                     source: declaration.name)
             }
             return NamedVar(name: variable.name, initialization: variable.initialization, tlaName: variable.tlaName,
-                displayLabel: variable.displayLabel, resolvedValueType: qualified, origin: variable.origin)
+                displayLabel: variable.displayLabel, resolvedValueType: qualified, origin: variable.origin, isControl: variable.isControl)
         }
         for step in specification.sourceAtomicSteps {
             for binding in step.bindings where !PairedMachines.isDeliveryPayloadType(binding.generatedSwiftType) {

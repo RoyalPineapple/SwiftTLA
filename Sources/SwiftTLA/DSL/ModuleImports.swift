@@ -4,15 +4,15 @@ import Foundation
 ///
 /// The exporter writes the module separately and the consumer emits an
 /// `EXTENDS` relationship, matching TLA+ module semantics.
-public struct FormalModuleReplacement: Sendable, Equatable {
+package struct FormalModuleReplacement: Sendable, Equatable {
   /// The imported module operator to replace in a TLC configuration.
-  public let operatorName: String
+  package let operatorName: String
   /// The consumer-module definition that supplies the replacement value.
-  public let definitionName: String
+  package let definitionName: String
   /// The finite formal expression used by both SwiftTLA and TLC.
-  public let expression: StateExpr
+  package let expression: StateExpr
 
-  public init(operatorName: String, definitionName: String, expression: StateExpr) {
+  package init(operatorName: String, definitionName: String, expression: StateExpr) {
     self.operatorName = operatorName
     self.definitionName = definitionName
     self.expression = expression
@@ -23,22 +23,22 @@ public struct FormalModuleReplacement: Sendable, Equatable {
 ///
 /// The module remains a separate `.tla` source file. Its replacement values
 /// live in the consumer module and are connected with scoped `.cfg` bindings.
-public struct FormalModuleConfiguration: Sendable, Equatable {
-  public let moduleName: String
-  public let replacements: [FormalModuleReplacement]
+package struct FormalModuleConfiguration: Sendable, Equatable {
+  package let moduleName: String
+  package let replacements: [FormalModuleReplacement]
 
-  public init(moduleName: String, replacements: [FormalModuleReplacement]) {
+  package init(moduleName: String, replacements: [FormalModuleReplacement]) {
     self.moduleName = moduleName
     self.replacements = replacements
   }
 }
 
 /// An actual expression supplied to a parameter of a named module instance.
-public struct ModuleArgument: Sendable, Equatable {
-  public let parameter: String
-  public let value: StateExpr
+package struct ModuleArgument: Sendable, Equatable {
+  package let parameter: String
+  package let value: StateExpr
 
-  public init(_ parameter: String, value: some StateExprConvertible) {
+  package init(_ parameter: String, value: some StateExprConvertible) {
     self.parameter = parameter
     self.value = value.stateExpr
   }
@@ -54,14 +54,14 @@ public struct ModuleArgument: Sendable, Equatable {
 /// `Instance("CC", of: ClientCentric.module)` exports as
 /// `CC == INSTANCE ClientCentric` and exposes operators through a namespace
 /// such as `CC!Check`.
-public struct FormalModuleInstance: SpecComponent, Sendable, Equatable {
-  public let name: String
-  public let module: TLASpec
-  public let arguments: [ModuleArgument]
-  public let plusCalPhase: AuthoredPlusCalDeclarationPhase
-  public let plusCalDependencies: [String]
+package struct FormalModuleInstance: SpecComponent, Sendable, Equatable {
+  package let name: String
+  package let module: TLASpec
+  package let arguments: [ModuleArgument]
+  package let plusCalPhase: AuthoredPlusCalDeclarationPhase
+  package let plusCalDependencies: [String]
 
-  public init(
+  package init(
     _ name: String,
     of module: TLASpec,
     with arguments: [ModuleArgument] = [],
@@ -75,7 +75,7 @@ public struct FormalModuleInstance: SpecComponent, Sendable, Equatable {
     self.plusCalDependencies = dependsOn
   }
 
-  public static func == (lhs: FormalModuleInstance, rhs: FormalModuleInstance) -> Bool {
+  package static func == (lhs: FormalModuleInstance, rhs: FormalModuleInstance) -> Bool {
     lhs.name == rhs.name && lhs.module.name == rhs.module.name && lhs.arguments == rhs.arguments
       && lhs.plusCalPhase == rhs.plusCalPhase && lhs.plusCalDependencies == rhs.plusCalDependencies
   }
@@ -88,7 +88,7 @@ public struct FormalModuleInstance: SpecComponent, Sendable, Equatable {
   ///
   /// The expression exports as `Name!Operator(...)` and the checker resolves
   /// it against this instance's separately declared module.
-  public func call(_ operatorName: String, _ arguments: StateExpr...) -> StateExpr {
+  package func call(_ operatorName: String, _ arguments: StateExpr...) -> StateExpr {
     .recursiveCall("\(name)!\(operatorName)", arguments)
   }
 }
@@ -224,9 +224,9 @@ public func ModuleCall<
   FormalCall(as: Result.self, "\(instance)!\(operatorName)", first, second)
 }
 
-public struct ImportDecl: SpecComponent {
-  public let module: TLASpec
-  public let configuration: FormalModuleConfiguration?
+package struct ImportDecl: SpecComponent {
+  package let module: TLASpec
+  package let configuration: FormalModuleConfiguration?
 
   package init(_ module: TLASpec, configuring configuration: FormalModuleConfiguration? = nil) {
     self.module = module
@@ -235,10 +235,10 @@ public struct ImportDecl: SpecComponent {
 }
 
 // swiftlint:disable:next identifier_name
-public func Import(_ module: TLASpec) -> ImportDecl { ImportDecl(module) }
+package func Import(_ module: TLASpec) -> ImportDecl { ImportDecl(module) }
 
 // swiftlint:disable:next identifier_name
-public func Import(
+package func Import(
   _ module: TLASpec,
   configuring configuration: FormalModuleConfiguration
 ) -> ImportDecl {
@@ -247,7 +247,7 @@ public func Import(
 
 // swiftlint:disable identifier_name
 /// Adds a named, source-level TLA+ `INSTANCE` declaration.
-public func Instance(
+package func Instance(
   _ name: String,
   of module: TLASpec,
   with arguments: [ModuleArgument] = [],

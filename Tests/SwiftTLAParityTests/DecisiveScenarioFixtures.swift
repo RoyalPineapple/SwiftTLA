@@ -4,110 +4,81 @@ import SwiftTLAMacros
 import UpstreamParity
 
 @TLAModel
-enum TraceReplayCounter {
-    struct State {
-        var x: Int = 0
-    }
+struct TraceReplayCounter {
+    var x = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case Next
-    }
+    @Action("Next") mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
+    @Invariant("BelowThree") var belowThree: Bool { x < 3 }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TraceReplayCounter") { state in
-            Do(Action.Next) { Assign(state.x, to: state.x + 1) }
-            let BelowThree = Invariant("BelowThree") { state.x < 3 }
-            Validation("infinite", label: "Infinite") {}.expect(BelowThree, .violated)
-        }
+    static func scenarios() -> [Machine.ValidationScenario] {
+        [.run("infinite", label: "Infinite", checking: [], expectingViolations: [.BelowThree])]
     }
 }
 
 @TLAModel
-enum TraceReplayInitialFailure {
-    struct State {
-        var x: Int = 3
-    }
+struct TraceReplayInitialFailure {
+    var x = 3
 
-    enum Action: String, CaseIterable, Sendable {
-        case Next
-    }
+    @Action("Next") mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
+    @Invariant("BelowThree") var belowThree: Bool { x < 3 }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TraceReplayInitialFailure") { state in
-            Do(Action.Next) { Assign(state.x, to: state.x + 1) }
-            let BelowThree = Invariant("BelowThree") { state.x < 3 }
-            Validation("initialFailure", label: "Initial failure") {}.expect(BelowThree, .violated)
-            Validation("sampledFailure") {}.checking(only: [BelowThree]).checkingDeadlock(false)
-                .simulating(traces: 2, maximumDepth: 3).expect(BelowThree, .violated)
-            Validation("sampledUnchecked") {}.checking(only: []).checkingDeadlock(false)
-                .simulating(traces: 2, maximumDepth: 3)
-        }
+    static func scenarios() -> [Machine.ValidationScenario] {
+        [
+            .run("initialFailure", label: "Initial failure", checking: [], expectingViolations: [.BelowThree]),
+            .run("sampledFailure", checking: [], expectingViolations: [.BelowThree], deadlock: nil,
+                 checkingMode: .simulation(traces: 2, maximumDepth: 3)),
+            .run("sampledUnchecked", checking: [], deadlock: nil, checkingMode: .simulation(traces: 2, maximumDepth: 3))
+        ]
     }
 }
 
 @TLAModel
-enum TraceReplaySampledConstraints {
-    struct Configuration {
-        let includeBoundary: Bool
+struct TraceReplaySampledConstraints {
+    let includeBoundary: Bool
+    var x = 0
+
+    @Action("advance") mutating func advance() {
+        require(x < 4)
+        x += 1
     }
 
-    struct State {
-        var x: Int = 0
+    @Action("jump") mutating func jump() {
+        require(x == 0)
+        x = 2
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case jump
+    @Constraint var admitted: Bool { includeBoundary || x < 3 }
+    @ActionConstraint(on: \Self.x)
+    func increments(_ before: Int, _ after: Int) -> Bool { after == before + 1 }
+    @Invariant("BelowThree") var belowThree: Bool { x < 3 }
+}
+
+@TLAModel
+struct TraceReplayDeadlock {
+    var x = 0
+
+    @Action("Next") mutating func Next() { // swiftlint:disable:this identifier_name
+        require(x < 0)
+        x += 1
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Do(Action.advance, when: state.x < 4) { Assign(state.x, to: state.x + 1) }
-            Do(Action.jump, when: state.x == 0) { Assign(state.x, to: 2) }
-            Constraint(config.includeBoundary || state.x < 3)
-            ActionConstraint(on: state.x) { before, after in after == before + 1 }
-            Invariant("BelowThree") { state.x < 3 }
-        }
+    static func scenarios() -> [Machine.ValidationScenario] {
+        [.run("deadlock", label: "Deadlock", checking: [], deadlock: .violated)]
     }
 }
 
 @TLAModel
-enum TraceReplayDeadlock {
-    struct State {
-        var x: Int = 0
-    }
+struct TraceReplayQueries {
+    var x = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case Next
-    }
+    @Action("Next") mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
+    @Invariant("BelowThree") var belowThree: Bool { x < 3 }
+    @Reachable("Started") var started: Bool { x == 0 }
+    @Reachable("ReachedTwo") var reachedTwo: Bool { x == 2 }
+    @Reachable("Later") var later: Bool { x == 4 }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TraceReplayDeadlock") { state in
-            Do(Action.Next, when: state.x < 0) { Assign(state.x, to: state.x + 1) }
-            Validation("deadlock", label: "Deadlock") {}.expectDeadlock(.violated)
-        }
-    }
-}
-
-@TLAModel
-enum TraceReplayQueries {
-    struct State {
-        var x: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case Next
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TraceReplayQueries") { state in
-            Do(Action.Next) { Assign(state.x, to: state.x + 1) }
-            let BelowThree = Invariant("BelowThree") { state.x < 3 }
-            Reachable("Started") { state.x == 0 }
-            Reachable("ReachedTwo") { state.x == 2 }
-            Reachable("Later") { state.x == 4 }
-            Validation("mixedQueries", label: "Mixed queries") {}.expect(BelowThree, .violated)
-        }
+    static func scenarios() -> [Machine.ValidationScenario] {
+        [.run("mixedQueries", label: "Mixed queries", checking: [.Started, .ReachedTwo, .Later], expectingViolations: [.BelowThree])]
     }
 }
 

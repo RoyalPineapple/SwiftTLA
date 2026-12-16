@@ -2,47 +2,40 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum StandardFoldLibraryModel {
-    struct State {
-        var elements: Set<Int> = [1, 2, 3]
-        var total: Int = 0
+struct StandardFoldLibraryModel {
+    var elements: Set<Int> = Set<Int>([1, 2, 3])
+    var total: Int = 0
+
+    @Action("fold") mutating func fold() {
+        total = FoldOperators.mapThenFoldSet(
+            { mapped, rest in mapped - 2 * rest }, base: 5,
+            mapping: { item in item * item },
+            choose: { remaining in
+                remaining.first(where: { item in remaining.allSatisfy { other in item >= other } })!
+            }, over: elements)
     }
 
-    enum Action: String, CaseIterable, Sendable { case fold, empty, overflow }
+    @Action("empty") mutating func empty() {
+        total = FoldOperators.mapThenFoldSet(
+            { mapped, rest in mapped - 2 * rest }, base: 5,
+            mapping: { item in item * item },
+            choose: { remaining in remaining.first(where: { _ in true })! }, over: Set<Int>())
+    }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.fold) {
-                state.total.set(FoldOperators.mapThenFoldSet(
-                    { mapped, rest in mapped - 2 * rest }, base: 5,
-                    mapping: { item in item * item },
-                    choose: { remaining in
-                        Select(from: remaining) { item in remaining.allSatisfy { other in item.expr >= other.expr } }
-                    }, over: state.elements))
-            }
-            Do(Action.empty) {
-                state.total.set(FoldOperators.mapThenFoldSet(
-                    { mapped, rest in mapped - 2 * rest }, base: 5,
-                    mapping: { item in item * item },
-                    choose: { remaining in Select(from: remaining) { _ in true } },
-                    over: Set<Int>()))
-            }
-            Do(Action.overflow) {
-                state.total.set(FoldOperators.mapThenFoldSet(
-                    { mapped, rest in mapped - 2 * rest }, base: 5,
-                    mapping: { item in Int.max + item },
-                    choose: { remaining in
-                        Select(from: remaining) { item in remaining.allSatisfy { other in item.expr >= other.expr } }
-                    }, over: state.elements))
-            }
-        }
+    @Action("overflow") mutating func overflow() {
+        total = FoldOperators.mapThenFoldSet(
+            { mapped, rest in mapped - 2 * rest }, base: 5,
+            mapping: { item in Int.max + item },
+            choose: { remaining in
+                remaining.first(where: { item in remaining.allSatisfy { other in item >= other } })!
+            }, over: elements)
     }
 }
 
 @TLAModel
-enum LocalFoldShadowModel {
-    struct State { var input = 3; var total = 0 }
-    enum Action: String, CaseIterable, Sendable { case fold }
+struct LocalFoldShadowModel {
+    var input = 3
+    var total = 0
 
     private static func iter(_ value: Int) -> Int {
         fatalError("The member helper is hidden by the local declaration")
@@ -56,9 +49,5 @@ enum LocalFoldShadowModel {
         return iter(value)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.fold) { state.total.set(fold(state.input)) }
-        }
-    }
+    @Action("fold") mutating func fold() { total = Self.fold(input) }
 }

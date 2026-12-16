@@ -5,70 +5,58 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum PublishedSpanTreeModel {
+package struct PublishedSpanTreeModel {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4, n5
     }
 
-    package struct Configuration {
-        @TLAName("Nodes") package let nodes: Set<Node>
-        @TLAName("Root") package let root: Node
-        @TLAName("MaxCardinality") package let maxCardinality: Int
-        @TLAName("Edges") package let edges: Set<Set<Node>>
+    @TLAName("Nodes") package let nodes: Set<Node>
+    @TLAName("Root") package let root: Node
+    @TLAName("MaxCardinality") package let maxCardinality: Int
+    @TLAName("Edges") package let edges: Set<Set<Node>>
+
+    @TLAName("mom") package var parent: [Node: Node]
+    @TLAName("dist") package var distanceFromRoot: [Node: Int]
+
+    init(nodes: Set<Node>, root: Node, maxCardinality: Int, edges: Set<Set<Node>>) {
+        self.nodes = nodes
+        self.root = root
+        self.maxCardinality = maxCardinality
+        self.edges = edges
+        parent = Dictionary(uniqueKeysWithValues: nodes.map { n in (n, n) })
+        distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { n in (n, n == root ? 0 : maxCardinality) })
     }
 
-    package struct State {
-        @TLAName("mom") package var parent: [Node: Node]
-        @TLAName("dist") package var distanceFromRoot: [Node: Int]
+    @Action("Next") mutating func relax() {
+        let n = oneOf(nodes)
+        let m = oneOf(nodes)
+        require(edges.contains(Set([n, m])) && distanceFromRoot[m]! < 1 + distanceFromRoot[n]!)
+        let distance = oneOf((distanceFromRoot[m]! + 1)...(distanceFromRoot[n]! - 1))
+        distanceFromRoot[n] = distance
+        parent[n] = m
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case relax = "Next"
+    @Invariant("TypeOK") var typeOK: Bool {
+        Dictionary.all(from: nodes, to: nodes).contains(parent)
+            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { n in distanceFromRoot[n]! >= 0 }
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SpanTree") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers, .finiteSets)
-            let nodes = config.nodes
-            let root = config.root
-            let maxCardinality = config.maxCardinality
-            let edges = config.edges
-            Assume(nodes.contains(root) && maxCardinality >= nodes.count)
-            Assume(edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 })
-            let state = State.initially(in: scope,
-                parent: .value(Dictionary<Node, Node>.mapping(over: nodes) { n in n.expr }),
-                distanceFromRoot: .value(Dictionary<Node, Int>.mapping(over: nodes) { n in
-                If(n == root, then: 0, else: maxCardinality)
-            }))
-
-            let relax = Do(Action.relax) {
-                With(nodes, nodes) { n, m in
-                    Guard(edges.contains(Set<Node>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
-                    With(IntRange(state.distanceFromRoot[m] + 1, through: state.distanceFromRoot[n] - 1)) { distance in
-                        state.distanceFromRoot[n].set(distance)
-                        state.parent[n].set(m)
-                    }
-                }
-            }
-            WeakFairnessNext()
-            Invariant("TypeOK") {
-                Functions(from: nodes, to: nodes).contains(state.parent)
-                state.distanceFromRoot.keys == nodes && nodes.allSatisfy { n in state.distanceFromRoot[n] >= 0 }
-            }
-
-            let postCondition = nodes.allSatisfy { n in
-                let rootIsCorrect = n == root && state.distanceFromRoot[n] == 0 && state.parent[n] == n
-                let unreachable = state.distanceFromRoot[n] == maxCardinality && state.parent[n] == n && nodes.allSatisfy { m in
-                    !edges.contains(Set<Node>().inserting(n).inserting(m)) || state.distanceFromRoot[m] == maxCardinality
-                }
-                let linked = state.distanceFromRoot[n] >= 1 && state.distanceFromRoot[n] < maxCardinality
-                    && edges.contains(Set<Node>().inserting(n).inserting(state.parent[n])) && state.distanceFromRoot[n] == state.distanceFromRoot[state.parent[n]] + 1
-                return rootIsCorrect || unreachable || linked
-            }
-            Always("Safety", relax.enabled || postCondition)
-            Eventually("Liveness", !relax.enabled)
+    var postCondition: Bool {
+        nodes.allSatisfy { n in
+            (n == root && distanceFromRoot[n]! == 0 && parent[n]! == n)
+                || (distanceFromRoot[n]! == maxCardinality && parent[n]! == n && nodes.allSatisfy { m in
+                    !edges.contains(Set([n, m])) || distanceFromRoot[m]! == maxCardinality
+                })
+                || (distanceFromRoot[n]! >= 1 && distanceFromRoot[n]! < maxCardinality
+                    && edges.contains(Set([n, parent[n]!]))
+                    && distanceFromRoot[n]! == distanceFromRoot[parent[n]!]! + 1)
         }
     }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Temporal("Safety") var safety: TemporalProperty { .always(isEnabled(.next) || postCondition) }
+    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(!isEnabled(.next)) }
 }
 
 package enum PublishedSpanTreeChecks {
@@ -84,7 +72,7 @@ package enum PublishedSpanTreeChecks {
         checking: [.TypeOK, .Safety, .Liveness],
         deadlock: nil)
 
-    // Must-fail check for Liveness (<>(~ENABLED Next)), where ENABLED Next is written as relax.enabled.
+    // Must-fail check for Liveness (<>(~ENABLED Next)).
     // INIT/NEXT drops WF_vars(Next), so a behavior may stutter at Init. There Next is enabled:
     // for n = n2 and m = n1, dist[n1] = 0 < 1 + dist[n2] = 4, and (0 + 1)..(3 - 1) is not empty.
     package static let unfairThreeNodes = Run.run("UnfairThreeNodes",

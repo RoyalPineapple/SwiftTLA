@@ -161,6 +161,7 @@ if hasPorts {
         .target(name: "PortTestScope", dependencies: ["PortRegistry", "UpstreamParity"], path: "Ports/Tests/Support"),
         // Corpus and conformance tests.
         .testTarget(name: "SwiftTLAParityTests", dependencies: [
+            "CompilerFixtures",
             "SwiftTLA",
             "SwiftTLAMacros",
             "SwiftTLAPortChecker",
@@ -175,6 +176,19 @@ if hasPorts {
 }
 
 if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/SwiftTLATests") {
+    // Historical compiler inputs are available only to the regression suites.
+    package.targets.append(.macro(name: "CompilerFixturePlugin", dependencies: [
+        "SwiftTLA", "SwiftTLACompiler", "SwiftTLACompilerSupport", "SwiftTLAModelExpansion",
+        .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+        .product(name: "SwiftDiagnostics", package: "swift-syntax"),
+        .product(name: "SwiftSyntax", package: "swift-syntax"),
+        .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+        .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+    ], path: "Tests/CompilerFixturePlugin", swiftSettings: settings))
+    package.targets.append(.target(name: "CompilerFixtures", dependencies: [
+        "SwiftTLA", "CompilerFixturePlugin"
+    ], path: "Tests/CompilerFixtures", swiftSettings: settings))
+
     // Shared declarations in their own module, for the tests of models that name them.
     // Check the Apple app's actual library and plugin on both hosts without requiring SwiftUI.
     package.targets.append(.target(name: "AccessoryPolicy", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
@@ -194,6 +208,7 @@ if FileManager.default.fileExists(atPath: Context.packageDirectory + "/Tests/Swi
     let portTestDependencies: [Target.Dependency] = hasPorts ? ["PortTestScope", "UpstreamPorts", "UpstreamFormalModules"] : []
     package.targets.append(
         .testTarget(name: "SwiftTLATests", dependencies: [
+            "CompilerFixtures",
             "SwiftTLA",
             "SwiftTLAMacros",
             "SwiftTLADeclarationExpansion", "SwiftTLAModelExpansion", "SwiftTLAEngineModels", "SortedMergeExampleModel", "SortAlgorithmsExampleModel",

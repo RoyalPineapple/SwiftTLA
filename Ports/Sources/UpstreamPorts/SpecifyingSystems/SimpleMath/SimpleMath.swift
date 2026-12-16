@@ -4,48 +4,54 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum SimpleMathModel {
+@TLAModel(named: "SimpleMath")
+package struct SimpleMathModel {
     package enum Atom: CaseIterable {
         case a, b, c, d, e, f, g
     }
 
-    package typealias Member = OneOf<SetExpr<Atom>, Atom>
+    typealias Member = OneOf<Set<Atom>, Atom>
 
-    package struct Configuration {
-        package let a: Atom
-        package let b: Atom
-        package let c: Atom
-        package let d: Atom
-        package let e: Atom
-        package let f: Atom
-        package let g: Atom
+    package let a: Atom
+    package let b: Atom
+    package let c: Atom
+    package let d: Atom
+    package let e: Atom
+    package let f: Atom
+    package let g: Atom
+
+    static let truth = Set([true, false])
+
+    @Assumption var implicationTautology: Bool {
+        Self.truth.allSatisfy { p in Self.truth.allSatisfy { q in (p ? q : true) == (!p || q) } }
     }
 
-    package static var spec: TLASpec {
-        #spec(configuration: Configuration.self, named: "SimpleMath") { config in
-            let truth = SetExpr<Bool>.literal(true, false)
-            Assume(truth.allSatisfy { p in truth.allSatisfy { q in
-                If(p, then: q, else: true) == (!p || q)
-            } })
-            Assume(!truth.allSatisfy { p in truth.allSatisfy { q in
-                If(p || q, then: p && q, else: true)
-            } })
-            Assume(SetExpr<Int>.literal(1, 2, 2, 3, 3, 3) == SetExpr<Int>.literal(3, 1, 1, 2))
-            Assume(SetExpr<Int>.literal(1, 2).union(SetExpr<Int>.literal(2, 3, 4))
-                == SetExpr<Int>.literal(5, 4, 3, 2, 1).intersection(SetExpr<Int>.literal(1, 2, 3, 4)))
-            Assume(SetExpr<Int>.literal(1, 3).isSubset(of: SetExpr<Int>.literal(3, 2, 1)))
-            let ab = SetExpr<Atom>.literal(config.a, config.b)
-            Assume(SetExpr<Atom>.literal(config.a, config.b, config.c).subtracting(SetExpr<Atom>.literal(config.c)) == ab)
-            let de = SetExpr<Atom>.literal(config.d, config.e)
-            let sets = SetExpr<SetExpr<Atom>>.literal(ab, de).mapping { member in Member.first(member) }
-            let atoms = SetExpr<Atom>.literal(config.c).mapping { member in Member.second(member) }
-            Assume(sets.union(atoms).contains(Member.first(ab)))
-            let someSets = Subsets(of: SetExpr<Atom>.literal(config.a, config.b, config.c, config.d, config.e))
-            Assume(someSets.allSatisfy { s in someSets.allSatisfy { t in
-                s.isSubset(of: t) == (s == s.intersection(t))
-            } })
-        }
+    @Assumption var implicationCounterexample: Bool {
+        !Self.truth.allSatisfy { p in Self.truth.allSatisfy { q in (p || q) ? (p && q) : true } }
+    }
+
+    @Assumption var setIdentity: Bool { Set([1, 2, 2, 3, 3, 3]) == Set([3, 1, 1, 2]) }
+
+    @Assumption var unionAndIntersection: Bool {
+        Set([1, 2]).union(Set([2, 3, 4])) == Set([5, 4, 3, 2, 1]).intersection(Set([1, 2, 3, 4]))
+    }
+
+    @Assumption var subset: Bool { Set([1, 3]).isSubset(of: Set([3, 2, 1])) }
+    @Assumption var difference: Bool { Set([a, b, c]).subtracting(Set([c])) == Set([a, b]) }
+
+    @Assumption var mixedMembership: Bool {
+        let ab = Set([a, b])
+        let de = Set([d, e])
+        let groups = Set(Set([ab, de]).map { group in Member.first(group) })
+        let atoms = Set(Set([c]).map { atom in Member.second(atom) })
+        return groups.union(atoms).contains(Member.first(ab))
+    }
+
+    @Assumption var subsetIntersection: Bool {
+        let someSets = Set.all(subsetsOf: [a, b, c, d, e])
+        return someSets.allSatisfy { s in someSets.allSatisfy { t in
+            s.isSubset(of: t) == (s == s.intersection(t))
+        } }
     }
 }
 

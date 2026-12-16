@@ -1,13 +1,14 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum FairRefinementTarget {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Int>([1])) package let N: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var value: Int
     }
 
@@ -28,20 +29,20 @@ enum FairRefinementTarget {
                 Assign(state.value, to: config.N)
             }
             WeakFairness(advance)
-            SwiftTLA.Validation("FairTarget") {
+            Validation("FairTarget") {
                 Bind(config.N, to: 1)
             }
         }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum StutteringRefinementSource {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Bool>([false, true])) package let flag: Bool
     }
 
-    struct State {
+    @_FixtureState struct State {
         var value: Int
     }
 

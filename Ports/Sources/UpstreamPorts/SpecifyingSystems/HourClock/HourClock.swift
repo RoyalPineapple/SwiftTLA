@@ -4,28 +4,22 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum HourClockModel {
-    package struct State {
-        package var hr: Int
-    }
+@TLAModel(named: "HourClock")
+package struct HourClockModel {
+    package var hr: Int = oneOf(1...12)
 
-    package enum Action: String, CaseIterable, Sendable { case tick = "HCnxt" }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "HourClock", initially: .init(hr: 1...12)) { state in
-            Algorithm("Clock") {
-                Loop(Action.tick) {
-                    If(state.hr != 12) {
-                        state.hr += 1
-                    } else: {
-                        state.hr.set(1)
-                    }
-                }
-                Invariant("HCini") { (1...12).contains(state.hr) }
-            }
+    @Process("Clock")
+    mutating func clock() async {
+        while true {
+            await tick()
         }
     }
+
+    @TLAName("HCnxt") mutating func tick() {
+        hr = hr == 12 ? 1 : hr + 1
+    }
+
+    @Invariant("HCini") var validHour: Bool { (1...12).contains(hr) }
 }
 
 package enum HourClockChecks {

@@ -11,8 +11,9 @@ struct TemporalObligationRenderingTests {
         let obligations = try #require(rendered.temporalObligations["EachProgress"])
         #expect(obligations.count == 4)
         #expect(obligations.allSatisfy { $0.conditionSource.expression != nil && $0.propertySource.expression != nil })
+        let (_, binder) = try memberQuantifier("EachProgress", in: rendered.tlaBundle.tla)
         for member in [0, 1] {
-            let prefix = "LET _process == \(member) IN "
+            let prefix = "LET \(binder) == \(member) IN "
             #expect(obligations.filter { $0.initialCondition.hasPrefix(prefix) && $0.property.hasPrefix(prefix) }.count == 2)
         }
         #expect(try rendered.temporalObligationBundles(checking: "EachProgress")?.count == 4)
@@ -41,7 +42,7 @@ struct TemporalObligationRenderingTests {
 
     @Test("nested branch guards stay lazy and check selection retains the chosen behavior")
     func preservesNestedGuardsAndBehavior() throws {
-        let scenario = try #require(try ConditionalTemporalClaims.Machine.validationScenarios().first)
+        let scenario = try #require(ConditionalTemporalClaims.scenarios().first)
         let rendered = try renderCorpusValidation(scenario)
         let original = try #require(rendered.temporalObligations["startsHere"])
         #expect(original.contains { $0.initialCondition.contains("THEN FALSE ELSE (IF") })

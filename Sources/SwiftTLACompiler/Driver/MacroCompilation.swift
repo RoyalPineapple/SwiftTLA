@@ -27,6 +27,8 @@ package struct GeneratedSurface: Sendable {
     /// The resolved types of local declarations with a possible authored `==` or `hash(into:)` witness.
     package var customEqualityTypes: Set<CompiledValueType> = []
     package var isParameterlessRefinementTarget = false
+    /// Hidden dictionary fields whose refinement input uses their enum's formal labels.
+    package var refinementLabelFields: Set<String> = []
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     package var branchLocations: [Int: String] = [:]
     /// The authored location of each invariant, keyed by the source property name.
@@ -61,10 +63,37 @@ package final class MacroCompilation: Sendable {
     package init(program: IRProgram, surface: GeneratedSurface) throws {
         self.program = program
         self.surface = surface
+        if !surface.refinementLabelFields.isEmpty,
+           !surface.isParameterlessRefinementTarget || !program.layout.parameters.isEmpty {
+            throw CompiledValueType.diagnostic(surface.typeName, "refinementLabels requires a parameterless refinement target")
+        }
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
+        try Self.rejectFormalCollisions(program: program, surface: surface)
+    }
+
+    /// The machine computes with Swift `Set` and `Dictionary`, so every member of a set and every key and value
+    /// of a function in the model must have Swift equality that is its TLA+ equality.
+    private static func rejectFormalCollisions(program: IRProgram, surface: GeneratedSurface) throws {
+        var pending = Array(program.variableTypes.values) + Array(program.bindingTypes.values)
+        var visited: Set<CompiledValueType> = []
+        while let type = pending.popLast() {
+            guard visited.insert(type).inserted else { continue }
+            pending.append(contentsOf: type.components)
+            let members: [CompiledValueType] = switch type {
+            case .set(let element): [element]
+            case .dictionary(let key, let value): [key, value]
+            default: []
+            }
+            if let member = members.first(where: { !swiftEqualityIsFormal($0, program: program, surface: surface) }) {
+                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                    path: "types.\(type.swiftType)", expected: "members whose Swift == is their TLA+ equality",
+                    actual: "\(member.swiftType) has distinct Swift values with one TLA+ value",
+                    nextSafeAction: "Make every distinct Swift value of \(member.swiftType) a distinct TLA+ value.")
+            }
+        }
     }
 
     /// A value in model state compares by its formal identity, so a type whose Swift equality is the author's own
@@ -168,43 +197,58 @@ package final class MacroCompilation: Sendable {
                 formal.insert(type)
                 continue
             }
-            let members: [CompiledValueType]
-            switch type {
-            case .set(let element): members = [element]
-            case .dictionary(let key, let value):
-                // Swift witnesses on an authored type can be supplied by an extension outside this macro's input.
-                // The generated formal dictionary uses the resolved key identity and projects back to State.
-                guard !NativeTypeDeclarations.containsNominal(key) else { continue }
-                members = [key, value]
-            default: continue
-            }
-            if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { swift.insert(type) }
+            // `rejectFormalCollisions` has checked that the members' Swift equality is their formal equality.
+            swift.insert(type)
         }
         return (swift, formal, zeroBased)
     }
 
     /// Swift `==` and `hash(into:)` of the Swift type the model stores for `type` agree with formal equality.
     private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: IRProgram, surface: GeneratedSurface) -> Bool {
+        var visiting: Set<String> = []
+        return swiftEqualityIsFormal(type, program: program, surface: surface, visiting: &visiting)
+    }
+
+    private static func swiftEqualityIsFormal(_ type: CompiledValueType, program: IRProgram, surface: GeneratedSurface,
+                                              visiting: inout Set<String>) -> Bool {
         switch type {
-        case .int, .bool, .string: return true
+        // A type parameter is bound to a value type whose Swift equality is its formal equality.
+        case .int, .bool, .string, .modelValue, .parameter, .controlLocation, .finite: return true
+        // Types the emitter declares itself compare structurally, as the machine always has.
+        case .record(let fields):
+            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface, visiting: &visiting) }
+        case .union(let alternatives):
+            return alternatives.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface, visiting: &visiting) }
         case .named(let name):
+            guard !surface.customEqualityTypes.contains(type) else { return false }
+            // An enum with payloads is a record tagged with its case: distinct tags, and payloads that compare
+            // formally, make Swift's equality its formal equality. A variant that holds itself is assumed to,
+            // while its own payloads are checked.
+            if let variant = program.enums.variants[name] {
+                guard Set(variant.cases.map(\.tag)).count == variant.cases.count else { return false }
+                guard visiting.insert(name).inserted else { return true }
+                defer { visiting.remove(name) }
+                return variant.cases.flatMap(\.payload).allSatisfy {
+                    swiftEqualityIsFormal($0, program: program, surface: surface, visiting: &visiting)
+                }
+            }
             // Two cases with one formal value are distinct Swift values.
-            guard !surface.customEqualityTypes.contains(type), let cases = program.enums.cases[name] else { return false }
+            guard let cases = program.enums.cases[name] else { return false }
             return Set(cases.map(\.value)).count == cases.count
         case .nominalRecord(_, let fields):
             guard !surface.customEqualityTypes.contains(type), surface.authoredRecordFields[type] != nil else { return false }
-            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface) }
+            return fields.allSatisfy { swiftEqualityIsFormal($0.type, program: program, surface: surface, visiting: &visiting) }
         case .array(let element), .set(let element):
-            return swiftEqualityIsFormal(element, program: program, surface: surface)
+            return swiftEqualityIsFormal(element, program: program, surface: surface, visiting: &visiting)
         case .dictionary(let key, let value):
-            return swiftEqualityIsFormal(key, program: program, surface: surface)
-                && swiftEqualityIsFormal(value, program: program, surface: surface)
+            return swiftEqualityIsFormal(key, program: program, surface: surface, visiting: &visiting)
+                && swiftEqualityIsFormal(value, program: program, surface: surface, visiting: &visiting)
         case .tuple(let elements):
-            return elements.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface) }
+            return elements.allSatisfy { swiftEqualityIsFormal($0, program: program, surface: surface, visiting: &visiting) }
         case .oneOf(let first, let second):
             // Two alternatives never equal in Swift must never hold one formal value.
-            return swiftEqualityIsFormal(first, program: program, surface: surface)
-                && swiftEqualityIsFormal(second, program: program, surface: surface)
+            return swiftEqualityIsFormal(first, program: program, surface: surface, visiting: &visiting)
+                && swiftEqualityIsFormal(second, program: program, surface: surface, visiting: &visiting)
                 && (try? CompiledValueType.preservingUnion(first, second, namedDomains: program.enums.domains)) != nil
         default: return false
         }
@@ -246,16 +290,17 @@ package final class MacroCompilation: Sendable {
         return false
     }
 
+    // The State and Configuration macros apply formal equality only where Swift enum tags can alias.
     package var authoredStateIdentityFields: [String] {
-        api.variables.compactMap { variable in
-            guard let type = program.variableTypes[variable.id], containsSourceNominal(type) else { return nil }
-            return variable.argumentLabel
+        api.variables.compactMap { field in
+            guard let type = program.variableTypes[field.id], program.enums.hasAliasedCases(type) else { return nil }
+            return field.argumentLabel
         }
     }
 
     package var authoredConfigurationIdentityFields: [String] {
         program.layout.parameters.compactMap { parameter in
-            guard let type = program.bindingTypes[parameter.binder], containsSourceNominal(type) else { return nil }
+            guard let type = program.bindingTypes[parameter.binder], program.enums.hasAliasedCases(type) else { return nil }
             return parameter.reference.name
         }
     }
@@ -267,8 +312,8 @@ package final class MacroCompilation: Sendable {
     package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
         api.actions.compactMap { action in
             let bindings = zip(program[action.compiledAction].bindings, action.bindings).filter { $0.1.isPublic }
-            let positions = bindings.enumerated().compactMap { position, binding -> Int? in
-                guard let type = program.bindingTypes[binding.0.binder], containsSourceNominal(type) else { return nil }
+            let positions: [Int] = bindings.enumerated().compactMap { position, binding in
+                guard let type = program.bindingTypes[binding.0.binder], program.enums.hasAliasedCases(type) else { return nil }
                 return position
             }
             guard !positions.isEmpty else { return nil }
@@ -295,6 +340,12 @@ package enum SwiftBackend {
     }
 
     package static func members(for compilation: MacroCompilation) throws -> [DeclSyntax] {
+        // Emission also parses generated declarations. A caller on a cooperative worker
+        // can have less stack than the parser needs for a nested action.
+        try AuthoredSwiftSource.withCompilerStack { try emitMembers(for: compilation) }
+    }
+
+    private static func emitMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var emitter = SwiftEmitter(model: compilation)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
             return try emitter.assumptionMembers()
@@ -302,13 +353,6 @@ package enum SwiftBackend {
         var members = try emitter.machineMembers()
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
         var declarations: [DeclSyntax] = []
-        if compilation.authoredHeader?.configuration != nil {
-            declarations.append("""
-                static func Validation(_ name: \(raw: nativeStringType), label: \(raw: nativeStringType)? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-                    configuration._validation(name, label: label)
-                }
-                """)
-        }
         guard compilation.namespace else { return members + declarations }
         let machineConformance = compilation.api.actions.isEmpty
             ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.PublicDispatchMachine"

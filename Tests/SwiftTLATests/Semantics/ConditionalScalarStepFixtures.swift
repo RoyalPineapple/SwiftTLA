@@ -6,50 +6,41 @@ import SwiftTLAMacros
 /// an overflow in an assignment. `settle` is disabled for a total that is not positive, and its two
 /// assignments can both fail.
 @TLAModel
-enum ConditionalScalarScan {
-    struct Configuration {
-        @TLADomain(Sequences(of: IntRange(-1, through: 3))) package let input: [Int]
+struct ConditionalScalarScan {
+    @TLADomain(Sequences(of: IntRange(-1, through: 3))) package let input: [Int]
+
+    var cursor: Int = oneOf(0...1)
+    var total: Int = oneOf(Set([0, 3, 9_223_372_036_854_775_807]))
+    var bound: Int = oneOf(0...3)
+    var parked: Int = 0
+
+    @Process("scan", label: "ConditionalScalarScan")
+    mutating func run() async {
+        while await scan() {}
+        await settle()
     }
 
-    struct State {
-        var cursor: Int
-        var total: Int
-        var bound: Int
-        var parked: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case scan
-        case settle
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConditionalScalarScan") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                cursor: .oneOf(IntRange(0, through: 1)),
-                total: .oneOf(SetExpr<Int>.literal(0, 3, 9223372036854775807)),
-                bound: .oneOf(IntRange(0, through: 3)))
-
-            Algorithm("scan", label: "ConditionalScalarScan") {
-                While(Action.scan, state.cursor < state.bound) {
-                    If(config.input[state.cursor + 1] < 0) {
-                        Assign(state.total, to: state.total + state.total)
-                        Assign(state.cursor, to: state.cursor + 1)
-                    }.ElseIf(state.total + config.input[state.cursor + 1] > 5) {
-                        Assign(state.total, to: 0)
-                        Assign(state.cursor, to: state.cursor + 1)
-                    } else: {
-                        Assign(state.total, to: state.total + config.input[state.cursor + 1])
-                        Assign(state.cursor, to: state.cursor + 1)
-                    }
-                }
-                Do(Action.settle) {
-                    Guard(state.total > 0)
-                    Assign(state.total, to: state.total + state.total)
-                    Assign(state.parked, to: config.input[state.bound])
-                }
+    mutating func scan() -> Bool {
+        if cursor < bound {
+            if input[cursor] < 0 {
+                total += total
+                cursor += 1
+            } else if total + input[cursor] > 5 {
+                total = 0
+                cursor += 1
+            } else {
+                total += input[cursor]
+                cursor += 1
             }
+            return true
+        } else {
+            return false
         }
+    }
+
+    mutating func settle() {
+        require(total > 0)
+        total += total
+        parked = input[bound - 1]
     }
 }

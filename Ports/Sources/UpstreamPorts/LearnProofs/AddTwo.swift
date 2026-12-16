@@ -5,19 +5,14 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum AddTwoModel {
-    package struct State {
-        package var x = 0
+package struct AddTwoModel {
+    package var x = 0
+
+    @Action("Next") mutating func next() {
+        x = x + 2
     }
 
-    package enum Action: String, CaseIterable, Sendable { case next = "Next" }
+    @Invariant("TypeOK") var typeOK: Bool { x >= 0 }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "AddTwo") { state in
-            Extends(.naturals)
-            Do(Action.next) { state.x += 2 }
-            Invariant("TypeOK") { state.x >= 0 }
-            Invariant("Even") { state.x.modulo(2) == 0 }
-        }
-    }
+    @Invariant("Even") var even: Bool { x % 2 == 0 }
 }

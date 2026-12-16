@@ -2,118 +2,100 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum ConfiguredProcessMachine {
-    package struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2, 3])])) package let nodes: Set<Int>
+package struct ConfiguredProcessMachine {
+    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2, 3])])) package let nodes: Set<Int>
+
+    package var selected: Set<Int>
+    @Control var visited: [Int: Bool]
+
+    init(nodes: Set<Int>) {
+        self.nodes = nodes
+        selected = Set<Int>()
+        visited = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, false) })
     }
 
-    package struct State {
-        package var selected: Set<Int>
+    @Process("Visits")
+    mutating func visits(@In(\Self.nodes) member: Int) async {
+        await visit(member)
     }
 
-    package enum Action: Hashable, Sendable {
-        case visit(process: Int)
-        case Terminating
+    @TLAName("visit") mutating func visit(_ member: Int) {
+        selected.insert(member)
+        visited[member] = true
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope,
-                selected: .value(Set<Int>([])))
+    @Invariant("Members") var members: Bool { selected.isSubset(of: nodes) }
+    @Reachable("Complete") var complete: Bool { selected == nodes }
+    @Temporal("AllVisited") var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
-            Algorithm("Visits") {
-                Each(config.nodes, scoped: { member, process in
-                    let visited = process.localVar(initial: false)
-                    Do(Action.Label.visit) {
-                        Assign(state.selected, to: state.selected.inserting(member))
-                        Assign(visited, to: true)
-                    }
-                })
-            }
-            Invariant("Members") { state.selected.isSubset(of: config.nodes) }
-            Reachable("Complete") { state.selected == config.nodes }
-            let allVisited = Eventually("AllVisited", state.selected == config.nodes)
-            SwiftTLA.Validation("Empty") { Bind(config.nodes, to: Set<Int>([])) }
-            SwiftTLA.Validation("One") { Bind(config.nodes, to: Set<Int>([1])) }.expect(allVisited, .violated)
-            SwiftTLA.Validation("Three") { Bind(config.nodes, to: Set<Int>([1, 2, 3])) }.expect(allVisited, .violated)
-        }
+    package static func scenarios() throws -> [Machine.ValidationScenario] {
+        let properties = Set(Machine.Property.allCases)
+        return [
+            .run("Empty", configuration: try .init(nodes: []), checking: properties),
+            .run("One", configuration: try .init(nodes: [1]), checking: properties, expectingViolations: [.AllVisited]),
+            .run("Three", configuration: try .init(nodes: [1, 2, 3]), checking: properties, expectingViolations: [.AllVisited])
+        ]
     }
 }
 
 @TLAModel
-package enum WeaklyFairConfiguredProcessMachine {
-    package struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2, 3])])) package let nodes: Set<Int>
+package struct WeaklyFairConfiguredProcessMachine {
+    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2, 3])])) package let nodes: Set<Int>
+    package var selected: Set<Int>
+
+    init(nodes: Set<Int>) {
+        self.nodes = nodes
+        selected = Set<Int>()
     }
 
-    package struct State {
-        package var selected: Set<Int>
+    @Process("Visits")
+    mutating func visits(@In(\Self.nodes) member: Int) async {
+        while true { await visit(member) }
     }
 
-    package enum Action: Hashable, Sendable {
-        case visit(process: Int)
-        case Terminating
-    }
+    @TLAName("visit") mutating func visit(_ member: Int) { selected.insert(member) }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope,
-                selected: .value(Set<Int>([])))
+    @Fairness var fairVisits: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
+    @Temporal("AllVisited") var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
-            Algorithm("Visits") {
-                Each(config.nodes, fairness: .weak) { member in
-                    While(Action.Label.visit, true) {
-                        Assign(state.selected, to: state.selected.inserting(member))
-                    }
-                }
-            }
-            let allVisited = Eventually("AllVisited", state.selected == config.nodes)
-            SwiftTLA.Validation("Empty") { Bind(config.nodes, to: Set<Int>([])) }
-            SwiftTLA.Validation("One") { Bind(config.nodes, to: Set<Int>([1])) }
-            SwiftTLA.Validation("Three") { Bind(config.nodes, to: Set<Int>([1, 2, 3])) }
-            SwiftTLA.Validation("oneWithoutSpecificationFairness", label: "One without specification fairness") {
-                Bind(config.nodes, to: Set<Int>([1]))
-            }
-                .behavior(.initialAndNext).expect(allVisited, .violated)
-        }
+    package static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("Empty", configuration: try .init(nodes: []), checking: [.AllVisited]),
+            .run("One", configuration: try .init(nodes: [1]), checking: [.AllVisited]),
+            .run("Three", configuration: try .init(nodes: [1, 2, 3]), checking: [.AllVisited]),
+            .run("oneWithoutSpecificationFairness", label: "One without specification fairness",
+                 configuration: try .init(nodes: [1]), checking: [.AllVisited], expectingViolations: [.AllVisited], behavior: .initialAndNext)
+        ]
     }
 }
 
 @TLAModel
-package enum StronglyFairConfiguredProcessMachine {
-    package struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2, 3])])) package let nodes: Set<Int>
+package struct StronglyFairConfiguredProcessMachine {
+    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2, 3])])) package let nodes: Set<Int>
+    package var selected: Set<Int>
+
+    init(nodes: Set<Int>) {
+        self.nodes = nodes
+        selected = Set<Int>()
     }
 
-    package struct State {
-        package var selected: Set<Int>
+    @Process("Visits")
+    mutating func visits(@In(\Self.nodes) member: Int) async {
+        while true { await visit(member) }
     }
 
-    package enum Action: Hashable, Sendable {
-        case visit(process: Int)
-        case Terminating
-    }
+    @TLAName("visit") mutating func visit(_ member: Int) { selected.insert(member) }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope,
-                selected: .value(Set<Int>([])))
+    @Fairness var fairVisits: FairnessRule<Action> { .strongForEachProcess(excluding: []) }
+    @Temporal("AllVisited") var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
-            Algorithm("Visits") {
-                Each(config.nodes, fairness: .strong) { member in
-                    While(Action.Label.visit, true) {
-                        Assign(state.selected, to: state.selected.inserting(member))
-                    }
-                }
-            }
-            let allVisited = Eventually("AllVisited", state.selected == config.nodes)
-            SwiftTLA.Validation("Empty") { Bind(config.nodes, to: Set<Int>([])) }
-            SwiftTLA.Validation("One") { Bind(config.nodes, to: Set<Int>([1])) }
-            SwiftTLA.Validation("Three") { Bind(config.nodes, to: Set<Int>([1, 2, 3])) }
-            SwiftTLA.Validation("oneWithoutSpecificationFairness", label: "One without specification fairness") {
-                Bind(config.nodes, to: Set<Int>([1]))
-            }
-                .behavior(.initialAndNext).expect(allVisited, .violated)
-        }
+    package static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("Empty", configuration: try .init(nodes: []), checking: [.AllVisited]),
+            .run("One", configuration: try .init(nodes: [1]), checking: [.AllVisited]),
+            .run("Three", configuration: try .init(nodes: [1, 2, 3]), checking: [.AllVisited]),
+            .run("oneWithoutSpecificationFairness", label: "One without specification fairness",
+                 configuration: try .init(nodes: [1]), checking: [.AllVisited], expectingViolations: [.AllVisited], behavior: .initialAndNext)
+        ]
     }
 }

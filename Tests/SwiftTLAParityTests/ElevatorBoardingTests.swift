@@ -7,7 +7,7 @@ struct ElevatorBoardingTests {
     @Test("Boarding at one car leaves the other car free to close its doors")
     func independentDoors() throws {
         let configuration = try MultiCarElevator.Configuration(
-            people: [.p1, .p2], cars: [.e1, .e2], floorCount: 2)
+            people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2)
         let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
         var machine = try #require(initial.first { machine in
             machine.state.riders[.p1]?.location == .first(1)
@@ -35,7 +35,7 @@ struct ElevatorBoardingTests {
     @Test("One EnterElevator action boards everyone waiting at the floor in that direction")
     func boardsBothRiders() throws {
         let configuration = try MultiCarElevator.Configuration(
-            people: [.p1, .p2], cars: [.e1, .e2], floorCount: 2)
+            people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2)
         let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
         #expect(initial.count == 64)
         var machine = try #require(initial.first { machine in

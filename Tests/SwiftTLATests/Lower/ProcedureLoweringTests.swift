@@ -138,16 +138,27 @@ struct ProcedureLoweringTests {
             })
             return location.formalName
         }
-        var machine = try ScopedControlProjectionMachine.makeMachine()
+        var machine = try ScopedControlProjectionMachine.Machine.makeMachine()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
 
         try machine.send(.start)
         let outer = try #require(machine.formalProjection(of: machine.snapshot).value(for: pc))
         try machine.send(.procedure_outer_enter)
-        let inner = try #require(machine.formalProjection(of: machine.snapshot).value(for: pc))
+        let nested = try machine.formalProjection(of: machine.snapshot)
+        let inner = try #require(nested.value(for: pc))
 
         #expect(outer == .string(try formalName(ofProcedure: "outer")))
         #expect(inner == .string(try formalName(ofProcedure: "inner")))
+        #expect(nested.value(for: stack) == .tuple([
+            .record(["procedure": .string("inner"), "pc": .string("resume")]),
+            .record(["procedure": .string("outer"), "pc": .string("finish")])
+        ]))
+        try machine.send(.procedure_inner_enter)
+        #expect(try machine.enabledActions() == [.procedure_outer_resume])
+        try machine.send(.procedure_outer_resume)
+        #expect(try machine.enabledActions() == [.finish])
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: stack) == .tuple([]))
     }
 
     @Test("Each processes bind procedure actions to their process type", arguments: [false, true])

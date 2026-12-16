@@ -3,160 +3,180 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum SailfishConsensus {
-    package enum Member: CaseIterable {
+@TLAModel(named: "Sailfish")
+package struct SailfishConsensus {
+    package enum Member: CaseIterable, Sendable {
         case n1, n2, n3, n4
     }
-    package typealias Coordinate = OneOf<Member,Int>
+
+    package typealias Coordinate = OneOf<Member, Int>
     package typealias Vertex = [Coordinate]
-    package typealias Edge = Pair<Vertex,Vertex>
-    package struct Configuration {
-        @TLADomain(Sequences(of: Set<Member>([.n1, .n2, .n3, .n4]))) package let schedule: [Member]
+    package typealias Edge = Pair<Vertex, Vertex>
+
+    @TLADomain(Sequences(of: Set<Member>([.n1, .n2, .n3, .n4]))) package let schedule: [Member]
+
+    package var vs: Set<Vertex>
+    package var es: Set<Edge>
+    package var round: [Member: Int]
+    package var log: [Member: [Vertex]]
+
+    init(schedule: [Member]) {
+        self.schedule = schedule
+        vs = Set<Vertex>([Self.genesisVertex()])
+        es = Set<Edge>()
+        round = Dictionary(uniqueKeysWithValues: Self.correctMembers(schedule).map { node in (node, 0) })
+        log = Dictionary(uniqueKeysWithValues: Self.correctMembers(schedule).map { node in (node, [Vertex]()) })
     }
 
-    package struct State {
-        package var vs: Set<Vertex>
-        package var es: Set<Edge> = Set<Edge>()
-        package var round: [Member: Int]
-        package var log: [Member: [Vertex]]
+    static let rounds = 1...5
+    static func genesisVertex() -> Vertex { [Coordinate]() }
+
+    var nodes: Set<Member> { Set(schedule) }
+    var correct: Set<Member> { Self.correctMembers(schedule) }
+
+    static func correctMembers(_ schedule: [Member]) -> Set<Member> { Set(schedule).subtracting(Set([Member.n1])) }
+    var gst: Int { schedule.count == 3 ? 3 : 6 }
+
+    static func vertexRound(_ vertex: Vertex) -> Int { vertex.isEmpty ? 0 : vertex[1].secondValue! }
+
+    static func leaderVertex(_ round: Int, _ schedule: [Member]) -> Vertex {
+        round > 0 ? [Coordinate.first(schedule[(round - 1) % schedule.count]), Coordinate.second(round)] : genesisVertex()
     }
 
-    package enum Action: Hashable, Sendable {
-        case correctNode(node: Member)
-        case byzantineNode
-        @TLAName("Terminate") case terminate
+    static func children(_ vertex: Vertex, _ edges: Set<Edge>) -> Set<Vertex> {
+        Set(edges.filter { edge in edge.first == vertex }.map { edge in edge.second })
     }
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Sailfish") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let schedule = config.schedule
-            let nodes = IntRange(1, through: schedule.count).mapping { i in schedule[i] }
-            let correct = nodes.removing(Member.n1)
-            let rounds = IntRange(1, through: 5)
-            let gst = If(schedule.count == 3, then: 3, else: 6)
-            let genesis = [Coordinate]()
-            let state = State.initially(in: scope,
-                vs: .value(Set<Vertex>().inserting(genesis)),
-                round: .value(Dictionary<Member, Int>.mapping(over: correct) { _ in 0 }),
-                log: .value(Dictionary<Member, [Vertex]>.mapping(over: correct) { _ in [Vertex]() }))
 
-            FormalDefinition("Round", taking: Vertex.self) { v -> Expr<Int> in
-                If(v == genesis, then: 0, else: v[2].assuming(Int.self))
+    static func quorum(_ members: Set<Member>, _ schedule: [Member]) -> Bool {
+        schedule.count == 3 ? members.contains(.n3) && members.count >= 2 : members.count >= 3
+    }
+
+    static func noLeaderVoteQuorum(
+        _ round: Int, _ node: Member, _ vertices: Set<Vertex>, _ edges: Set<Edge>, _ schedule: [Member]
+    ) -> Bool {
+        let priorLeader = leaderVertex(round - 1, schedule)
+        let votes = vertices.filter { vertex in
+            vertexRound(vertex) == round && !children(vertex, edges).contains(priorLeader)
+        }
+        let voters = Set(votes.map { vertex in vertex[0].firstValue! }).union(Set([node]))
+        return quorum(voters, schedule)
+    }
+
+    static func ancestors(_ root: Vertex, _ edges: Set<Edge>) -> Set<Vertex> {
+        func above(_ depth: Int) -> Set<Vertex> {
+            guard depth != 0 else { return Set([root]) }
+            let previous = above(depth - 1)
+            return previous.union(Set(edges.filter { edge in previous.contains(edge.first) }.map { edge in edge.second }))
+        }
+        return above(5)
+    }
+
+    static func chosenVertex(_ group: Set<Vertex>) -> Vertex { group.first(where: { _ in true })! }
+
+    static func orderSet(_ input: Set<Vertex>) -> [Vertex] {
+        func order(_ rest: Set<Vertex>) -> [Vertex] {
+            guard !rest.isEmpty else { return [] }
+            let chosen = chosenVertex(rest)
+            return order(rest.subtracting(Set<Vertex>([chosen]))) + [chosen]
+        }
+        return order(input)
+    }
+
+    static func previousLeader(_ vertex: Vertex, _ edges: Set<Edge>, _ schedule: [Member]) -> Vertex {
+        let ancestry = ancestors(vertex, edges)
+        let earlier = Set((0..<vertexRound(vertex)).filter { candidate in
+            ancestry.contains(leaderVertex(candidate, schedule))
+        })
+        let latest = earlier.first(where: { candidate in earlier.allSatisfy { other in other <= candidate } })!
+        return leaderVertex(latest, schedule)
+    }
+
+    static func linearize(_ root: Vertex, _ edges: Set<Edge>, _ schedule: [Member]) -> [Vertex] {
+        func walk(_ vertex: Vertex) -> [Vertex] {
+            guard vertex != genesisVertex() else { return [] }
+            let previous = previousLeader(vertex, edges, schedule)
+            let rest = ancestors(vertex, edges).subtracting(ancestors(previous, edges)).subtracting(Set<Vertex>([vertex]))
+            return walk(previous) + orderSet(rest) + [vertex]
+        }
+        return walk(root)
+    }
+
+    @Action("correctNode") mutating func correctNode(@In(\Self.correct) node: Member) {
+        if round[node]! == 0 {
+            let vertex: Vertex = [Coordinate.first(node), Coordinate.second(1)]
+            vs.insert(vertex)
+            es.insert(Pair(first: vertex, second: Self.genesisVertex()))
+            round[node] = 1
+        } else {
+            let nextRound = oneOf(Self.rounds.filter { candidate in candidate > round[node]! })
+            let delivered = oneOf(Set.all(subsetsOf: vs.filter { vertex in Self.vertexRound(vertex) == nextRound - 1 }))
+            let members = Set(delivered.map { vertex in vertex[0].firstValue! })
+            let previous = Self.leaderVertex(nextRound - 1, schedule)
+            let earlier = Self.leaderVertex(nextRound - 2, schedule)
+            let vertex: Vertex = [Coordinate.first(node), Coordinate.second(nextRound)]
+            require(Self.quorum(members, schedule) && (nextRound < gst || correct.isSubset(of: members)))
+            require(!delivered.contains(previous) || Self.children(previous, es).contains(earlier)
+                || Self.quorum(Set(delivered.filter { item in !Self.children(item, es).contains(earlier) }
+                    .map { item in item[0].firstValue! }), schedule))
+            require(vertex != Self.leaderVertex(nextRound, schedule) || delivered.contains(previous)
+                || Self.noLeaderVoteQuorum(nextRound, node, vs, es, schedule))
+            if nextRound > 2 && Self.quorum(Set(delivered.filter { item in Self.children(item, es).contains(earlier) }
+                .map { item in item[0].firstValue! }), schedule) {
+                log[node] = Self.linearize(earlier, es, schedule)
             }
-            FormalDefinition("LeaderVertex", taking: Int.self) { r -> Expr<Vertex> in
-                If(r > 0, then: Pair<Member, Int>.literal(schedule[(r - 1).modulo(schedule.count) + 1], r).assuming(Vertex.self), else: genesis)
+            round[node] = nextRound
+            vs.insert(vertex)
+            es.formUnion(Set(delivered.map { item in Pair(first: vertex, second: item) }))
+        }
+    }
+
+    @Action("byzantineNode") mutating func byzantineNode() {
+        let node = Member.n1
+        let nextRound = oneOf(Self.rounds)
+        let vertex: Vertex = [Coordinate.first(node), Coordinate.second(nextRound)]
+        require(!vs.contains(vertex))
+        if nextRound == 1 {
+            vs.insert(vertex)
+            es.insert(Pair(first: vertex, second: Self.genesisVertex()))
+        } else {
+            let delivered = oneOf(Set.all(subsetsOf: vs.filter { item in Self.vertexRound(item) == nextRound - 1 }))
+            require(Self.quorum(Set(delivered.map { item in item[0].firstValue! }), schedule))
+            require(vertex != Self.leaderVertex(nextRound, schedule)
+                || delivered.contains(Self.leaderVertex(nextRound - 1, schedule))
+                || Self.noLeaderVoteQuorum(nextRound, node, vs, es, schedule))
+            vs.insert(vertex)
+            es.formUnion(Set(delivered.map { item in Pair(first: vertex, second: item) }))
+        }
+    }
+
+    @Action("Terminate") mutating func terminate() {
+        require(correct.allSatisfy { node in round[node]! == 5 })
+    }
+
+    @Constraint var stateConstraint: Bool {
+        correct.allSatisfy { node in (0...5).contains(round[node]!) }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        vs.subtracting(Set([Self.genesisVertex()])).allSatisfy { vertex in
+            nodes.contains(vertex[0].firstValue!) && Self.vertexRound(vertex) > 0
+                && Self.children(vertex, es).allSatisfy { child in Self.vertexRound(child) == Self.vertexRound(vertex) - 1 }
+        } && es.allSatisfy { edge in vs.contains(edge.first) && vs.contains(edge.second) }
+            && correct.allSatisfy { node in round[node]! >= 0 }
+    }
+
+    @Invariant("Agreement") var agreement: Bool {
+        correct.allSatisfy { a in
+            correct.allSatisfy { b in
+                (0..<log[a]!.count).allSatisfy { index in index >= log[b]!.count || log[a]![index] == log[b]![index] }
             }
-            FormalDefinition("Children", taking: Vertex.self) { v -> Expr<Set<Vertex>> in
-                state.es.filter { e in e.first() == v }.mapping { e in e.second() }
-            }
-            FormalDefinition("Quorum", taking: Set<Member>.self) { ids -> Expr<Bool> in
-                If(schedule.count == 3, then: ids.contains(Member.n3) && ids.count >= 2, else: ids.count >= 3)
-            }
-            FormalDefinition("NoLeaderVoteQuorum", taking: Int.self, Member.self) { r, node -> Expr<Bool> in
-                FormalCall(as: Bool.self, "Quorum", state.vs.filter { vertex in
-                    FormalCall(as: Int.self, "Round", vertex) == r
-                        && !FormalCall(as: Set<Vertex>.self, "Children", vertex)
-                            .contains(FormalCall(as: Vertex.self, "LeaderVertex", r - 1))
-                }.mapping { vertex in vertex[1].assuming(Member.self) }.inserting(node))
-            }
-            FormalDefinition("Ancestors", taking: Vertex.self) { root -> Expr<Set<Vertex>> in
-                LetRec("Above", over: IntRange(0, through: 5), taking: Int.self, { above, k in
-                    If(k == 0, then: Set<Vertex>().inserting(root), else: above(k-1).flatMapping { vertex in
-                        FormalCall(as: Set<Vertex>.self, "Children", vertex).inserting(vertex)
-                    })
-                }, in: { above in above(5) })
-            }
-            FormalDefinition("ChosenVertex", taking: Set<Vertex>.self) { group -> Expr<Vertex> in
-                Select(from: group) { _ in true }
-            }
-            FormalDefinition("OrderSet", taking: Set<Vertex>.self) { input -> Expr<[Vertex]> in
-                LetRec("Order", over: Subsets(of: state.vs), taking: Set<Vertex>.self, { order, rest in
-                    If(rest.isEmpty, then: [Vertex](), else: order(rest.removing(FormalCall(as: Vertex.self, "ChosenVertex", rest)))
-                        .appending(FormalCall(as: Vertex.self, "ChosenVertex", rest)))
-                }, in: { order in order(input) })
-            }
-            FormalDefinition("EarlierRounds", taking: Vertex.self) { v -> Expr<Set<Int>> in
-                (0..<FormalCall(as: Int.self, "Round", v)).filter { k in
-                    FormalCall(as: Set<Vertex>.self, "Ancestors", v).contains(FormalCall(as: Vertex.self, "LeaderVertex", k))
-                }
-            }
-            FormalDefinition("Latest", taking: Set<Int>.self) { earlier -> Expr<Int> in
-                Select(from: earlier) { k in earlier.allSatisfy { j in j <= k } }
-            }
-            FormalDefinition("PreviousLeader", taking: Vertex.self) { v -> Expr<Vertex> in
-                FormalCall(as: Vertex.self, "LeaderVertex", FormalCall(as: Int.self, "Latest", FormalCall(as: Set<Int>.self, "EarlierRounds", v)))
-            }
-            FormalDefinition("Linearize", taking: Vertex.self) { root -> Expr<[Vertex]> in
-                LetRec("Walk", over: state.vs, taking: Vertex.self, { walk, v in
-                    If(v == genesis, then: [Vertex](), else: walk(FormalCall(as: Vertex.self, "PreviousLeader", v))
-                        .concatenating(FormalCall(as: [Vertex].self, "OrderSet",
-                            FormalCall(as: Set<Vertex>.self, "Ancestors", v).subtracting(FormalCall(as: Set<Vertex>.self, "Ancestors",
-                                FormalCall(as: Vertex.self, "PreviousLeader", v))).removing(v))).appending(v))
-                }, in: { walk in walk(root) })
-            }
-            Do(Action.Label.correctNode, over: correct) { node in
-                If(state.round[node] == 0) {
-                    let v = Pair<Member, Int>.literal(node, 1).assuming(Vertex.self)
-                    state.vs.insert(v); state.es.insert(Pair<Vertex,Vertex>.literal(v,genesis)); state.round[node].set(1)
-                } else: {
-                    With(rounds.filter { r in r > state.round[node] }) { r in
-                        With(Subsets(of: state.vs.filter { v in FormalCall(as: Int.self, "Round", v) == r-1 })) { delivered in
-                            let ids = delivered.mapping { v in v[1].assuming(Member.self) }
-                            let prev = FormalCall(as: Vertex.self, "LeaderVertex", r-1)
-                            let earlier = FormalCall(as: Vertex.self, "LeaderVertex", r-2)
-                            let v = Pair<Member, Int>.literal(node, r).assuming(Vertex.self)
-                            Guard(FormalCall(as: Bool.self, "Quorum", ids) && (r < gst || correct.isSubset(of: ids)))
-                            Guard(!delivered.contains(prev) || FormalCall(as: Set<Vertex>.self, "Children", prev).contains(earlier)
-                                || FormalCall(as: Bool.self, "Quorum", delivered.filter { x in
-                                    !FormalCall(as: Set<Vertex>.self, "Children", x).contains(earlier)
-                                }.mapping { x in x[1].assuming(Member.self) }))
-                            Guard(v != FormalCall(as: Vertex.self, "LeaderVertex", r) || delivered.contains(prev)
-                                || FormalCall(as: Bool.self, "NoLeaderVoteQuorum", r, node))
-                            If(r > 2 && FormalCall(as: Bool.self, "Quorum", delivered.filter { x in
-                                FormalCall(as: Set<Vertex>.self, "Children", x).contains(earlier)
-                            }.mapping { x in x[1].assuming(Member.self) })) {
-                                state.log[node].set(FormalCall(as: [Vertex].self, "Linearize", earlier))
-                            }
-                            state.round[node].set(r); state.vs.insert(v)
-                            state.es.formUnion(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) })
-                        }
-                    }
-                }
-            }
-            Do(Action.Label.byzantineNode, over: Set<Member>([.n1])) { node in
-                With(rounds) { r in
-                    let v = Pair<Member, Int>.literal(node, r).assuming(Vertex.self)
-                    Guard(!state.vs.contains(v))
-                    If(r == 1) {
-                        state.vs.insert(v); state.es.insert(Pair<Vertex,Vertex>.literal(v,genesis))
-                    } else: {
-                        With(Subsets(of: state.vs.filter { x in FormalCall(as: Int.self,"Round",x) == r-1 })) { delivered in
-                            Guard(FormalCall(as: Bool.self,"Quorum",delivered.mapping { x in x[1].assuming(Member.self) }))
-                            Guard(v != FormalCall(as: Vertex.self, "LeaderVertex", r)
-                                || delivered.contains(FormalCall(as: Vertex.self, "LeaderVertex", r - 1))
-                                || FormalCall(as: Bool.self, "NoLeaderVoteQuorum", r, node))
-                            state.vs.insert(v); state.es.formUnion(delivered.mapping { x in Pair<Vertex,Vertex>.literal(v,x) })
-                        }
-                    }
-                }
-            }
-            Do(Action.Label.terminate, when: correct.allSatisfy { n in state.round[n] == 5 }) { Skip() }
-            Constraint(correct.allSatisfy { n in state.round[n] >= 0 && state.round[n] <= 5 })
-            Invariant("TypeOK") {
-                state.vs.removing(genesis).allSatisfy { v in nodes.contains(v[1].assuming(Member.self)) && FormalCall(as: Int.self,"Round",v) > 0
-                    && FormalCall(as: Set<Vertex>.self,"Children",v).allSatisfy { c in FormalCall(as: Int.self,"Round",c) == FormalCall(as: Int.self,"Round",v)-1 } }
-                state.es.allSatisfy { e in state.vs.contains(e.first()) && state.vs.contains(e.second()) }
-                correct.allSatisfy { n in state.round[n] >= 0 }
-            }
-            Invariant("Agreement") {
-                correct.allSatisfy { a in correct.allSatisfy { b in
-                    IntRange(1, through: state.log[a].count).allSatisfy { i in i > state.log[b].count || state.log[a][i] == state.log[b][i] }
-                } }
-            }
-            Invariant("Liveness") {
-                rounds.allSatisfy { r in r < gst || schedule[(r - 1).modulo(schedule.count) + 1] == Member.n1 || correct.allSatisfy { n in
-                    state.round[n] < r+2 || IntRange(1, through: state.log[n].count).contains { i in state.log[n][i] == FormalCall(as: Vertex.self,"LeaderVertex",r) }
-                } }
+        }
+    }
+
+    @Invariant("Liveness") var liveness: Bool {
+        Self.rounds.allSatisfy { r in
+            r < gst || schedule[(r - 1) % schedule.count] == Member.n1 || correct.allSatisfy { node in
+                round[node]! < r + 2 || log[node]!.contains(Self.leaderVertex(r, schedule))
             }
         }
     }

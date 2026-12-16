@@ -12,6 +12,18 @@ public enum OneOf<First: TLAValueType, Second: TLAValueType>: TLAValueType, Send
 
     public static var defaultValue: Self { .first(First.defaultValue) }
 
+    /// The payload of the first alternative, when that alternative is present.
+    public var firstValue: First? {
+        if case .first(let value) = self { return value }
+        return nil
+    }
+
+    /// The payload of the second alternative, when that alternative is present.
+    public var secondValue: Second? {
+        if case .second(let value) = self { return value }
+        return nil
+    }
+
     public init?(formalValue: TLAValue) {
         if let first = First(formalValue: formalValue) {
             self = .first(first)
@@ -30,11 +42,13 @@ public enum OneOf<First: TLAValueType, Second: TLAValueType>: TLAValueType, Send
     }
 
     /// Lifts a symbolic value into the first formal alternative.
+    @_disfavoredOverload
     public static func first(_ value: some TypedExpression<First>) -> Expr<Self> {
         Expr(value.stateExpr)
     }
 
     /// Lifts a symbolic value into the second formal alternative.
+    @_disfavoredOverload
     public static func second(_ value: some TypedExpression<Second>) -> Expr<Self> {
         Expr(value.stateExpr)
     }

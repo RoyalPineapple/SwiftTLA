@@ -3,130 +3,156 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum DijkstraScholtenModel {
+@TLAModel(named: "EWD687a")
+package struct DijkstraScholtenModel {
     package enum Node: CaseIterable {
         @TLAName("Leader") case leader
         @TLAName("P1") case p1
         @TLAName("P2") case p2
         @TLAName("P3") case p3
     }
-    package struct Configuration {
-        @TLAName("Procs") package let processes: Set<Node>
-        @TLAName("Leader") package let leader: Node
-        @TLAName("Edges") @TLADomain(Subsets(of: Sequences(of: Node.all, lengths: IntRange(2, through: 2)).assuming(Set<[Node]>.self)))
-        package let edges: Set<[Node]>
-        @TLAName("MaxCounter") package let counterLimit: Int
+    @TLAName("Procs") package let processes: Set<Node>
+    @TLAName("Leader") package let leader: Node
+    @TLAName("Edges") @TLADomain(Subsets(of: Sequences(of: Node.all, lengths: IntRange(2, through: 2)).assuming(Set<[Node]>.self)))
+    package let edges: Set<[Node]>
+    @TLAName("MaxCounter") package let counterLimit: Int
+
+    package var active: [Node: Bool]
+    @TLAName("msgs") package var messages: [[Node]: Int]
+    @TLAName("acks") package var acknowledgments: [[Node]: Int]
+    @TLAName("sentUnacked") package var awaitingAcknowledgment: [[Node]: Int]
+    @TLAName("rcvdUnacked") package var awaitingReply: [[Node]: Int]
+    @TLAName("upEdge") package var parentEdge: [Node: [Node]]
+
+    init(processes: Set<Node>, leader: Node, edges: Set<[Node]>, counterLimit: Int) {
+        self.processes = processes
+        self.leader = leader
+        self.edges = edges
+        self.counterLimit = counterLimit
+        active = Dictionary(uniqueKeysWithValues: processes.map { node in (node, node == leader) })
+        messages = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
+        acknowledgments = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
+        awaitingAcknowledgment = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
+        awaitingReply = Dictionary(uniqueKeysWithValues: edges.map { edge in (edge, 0) })
+        parentEdge = Dictionary(uniqueKeysWithValues: processes.subtracting(Set([leader])).map { node in (node, [Node]()) })
     }
 
-    package struct State {
-        package var active: [Node: Bool]
-        @TLAName("msgs") package var messages: [[Node]: Int]
-        @TLAName("acks") package var acknowledgments: [[Node]: Int]
-        @TLAName("sentUnacked") package var awaitingAcknowledgment: [[Node]: Int]
-        @TLAName("rcvdUnacked") package var awaitingReply: [[Node]: Int]
-        @TLAName("upEdge") package var parentEdge: [Node: [Node]]
+    var others: Set<Node> { processes.subtracting(Set([leader])) }
+    @Assumption var validLeader: Bool { processes.contains(leader) }
+    @Assumption var validEdges: Bool {
+        edges.allSatisfy { edge in processes.contains(edge[0]) && others.contains(edge[1]) && edge[0] != edge[1] }
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("SendMsg") case sendMessage(process: Node)
-        @TLAName("SendAck") case sendAcknowledgment(process: Node)
-        @TLAName("RcvMsg") case receiveMessage(process: Node)
-        @TLAName("RcvAck") case receiveAcknowledgment(process: Node)
-        @TLAName("Idle") case becomeIdle(process: Node)
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "EWD687a") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let nodes = config.processes
-            let leader = config.leader
-            let edges = config.edges
-            let others = nodes.removing(leader)
-            Assume(nodes.contains(leader))
-            Assume(edges.allSatisfy { edge in
-                nodes.contains(edge.at(1)) && others.contains(edge.at(2)) && edge.at(1) != edge.at(2)
-            })
-            let zero = Dictionary<[Node], Int>.mapping(over: edges) { _ in 0 }
-            let state = State.initially(in: scope,
-                active: .value(Dictionary<Node, Bool>.mapping(over: nodes) { node in node == leader }),
-                messages: .value(zero), acknowledgments: .value(zero),
-                awaitingAcknowledgment: .value(zero), awaitingReply: .value(zero),
-                parentEdge: .value(Dictionary<Node, [Node]>.mapping(over: others) { _ in [Node]() }))
-
-            FormalDefinition("Neutral", taking: Node.self) { process -> Expr<Bool> in
-                !state.active[process] && edges.allSatisfy { e in
-                    (e.at(2) != process || state.awaitingReply[e] == 0) && (e.at(1) != process || state.awaitingAcknowledgment[e] == 0)
-                }
-            }
-            let send = Do(Action.Label.sendMessage, over: nodes) { process in
-                Guard(state.active[process])
-                With(nodes) { peer in
-                    let e = [Node]().appending(process).appending(peer)
-                    Guard(edges.contains(e))
-                    state.awaitingAcknowledgment[e].set(state.awaitingAcknowledgment[e] + 1)
-                    state.messages[e].set(state.messages[e] + 1)
-                }
-            }
-            let acknowledge = Do(Action.Label.sendAcknowledgment, over: nodes) { process in
-                With(nodes) { peer in
-                    let e = [Node]().appending(peer).appending(process)
-                    Guard(edges.contains(e))
-                    Guard(state.awaitingReply[e] > 0)
-                    let neutralAfterAck = state.awaitingReply[e] == 1 && !state.active[process] && edges.allSatisfy { d in
-                        (d.at(2) != process || d == e || state.awaitingReply[d] == 0) && (d.at(1) != process || state.awaitingAcknowledgment[d] == 0)
-                    }
-                    Guard(e != state.parentEdge[process] || state.awaitingReply[e] > 1 || neutralAfterAck)
-                    // The predicate computes neutrality after the ack from the old counters.
-                    state.parentEdge.set(If(neutralAfterAck, then: state.parentEdge.updating(process, to: [Node]()), else: state.parentEdge))
-                    state.awaitingReply[e].set(state.awaitingReply[e] - 1)
-                    state.acknowledgments[e].set(state.acknowledgments[e] + 1)
-                }
-            }
-            let receive = Do(Action.Label.receiveMessage, over: nodes) { process in
-                With(nodes) { peer in
-                    let e = [Node]().appending(peer).appending(process)
-                    Guard(edges.contains(e))
-                    Guard(state.messages[e] > 0)
-                    state.parentEdge.set(If(FormalCall(as: Bool.self, "Neutral", process),
-                        then: state.parentEdge.updating(process, to: e), else: state.parentEdge))
-                    state.messages[e].set(state.messages[e] - 1)
-                    state.awaitingReply[e].set(state.awaitingReply[e] + 1)
-                    state.active[process].set(true)
-                }
-            }
-            let confirmed = Do(Action.Label.receiveAcknowledgment, over: nodes) { process in
-                With(nodes) { peer in
-                    let e = [Node]().appending(process).appending(peer)
-                    Guard(edges.contains(e))
-                    Guard(state.acknowledgments[e] > 0)
-                    state.acknowledgments[e].set(state.acknowledgments[e] - 1)
-                    state.awaitingAcknowledgment[e].set(state.awaitingAcknowledgment[e] - 1)
-                }
-            }
-            let idle = Do(Action.Label.becomeIdle, over: nodes) { process in Guard(state.active[process]); state.active[process].set(false) }
-            WeakFairness(anyOf: [send, acknowledge, receive, confirmed, idle])
-            Constraint(edges.allSatisfy { e in
-                state.messages[e] < config.counterLimit && state.acknowledgments[e] < config.counterLimit && state.awaitingAcknowledgment[e] < config.counterLimit && state.awaitingReply[e] < config.counterLimit
-            })
-            Invariant("TypeOK") {
-                state.active.keys == nodes && state.parentEdge.keys == others && state.messages.keys == edges && state.acknowledgments.keys == edges
-                state.awaitingAcknowledgment.keys == edges && state.awaitingReply.keys == edges
-                edges.allSatisfy { e in state.messages[e] >= 0 && state.acknowledgments[e] >= 0 && state.awaitingAcknowledgment[e] >= 0 && state.awaitingReply[e] >= 0 }
-                others.allSatisfy { process in state.parentEdge[process].isEmpty || (edges.contains(state.parentEdge[process]) && state.parentEdge[process].at(2) == process) }
-            }
-            Invariant("CountersConsistent") { edges.allSatisfy { e in state.awaitingAcknowledgment[e] == state.awaitingReply[e] + state.acknowledgments[e] + state.messages[e] } }
-            let attached = others.filter { process in !state.parentEdge[process].isEmpty }
-            Invariant("TreeWithRoot") {
-                attached.allSatisfy { process in !FormalCall(as: Bool.self, "Neutral", process) && (state.parentEdge[process].at(1) == leader || attached.contains(state.parentEdge[process].at(1))) }
-                // Each attached node has one parent. Every nonempty subset needs a parent outside it to reach the root.
-                Subsets(of: attached).allSatisfy { subset in subset.isEmpty || subset.contains { process in !subset.contains(state.parentEdge[process].at(1)) } }
-            }
-            let rootIdle = FormalCall(as: Bool.self, "Neutral", leader)
-            Invariant("DT1Inv") { !rootIdle || others.allSatisfy { process in FormalCall(as: Bool.self, "Neutral", process) } }
-            let done = nodes.allSatisfy { process in !state.active[process] } && edges.allSatisfy { e in state.messages[e] == 0 }
-            LeadsTo("DT2", done, rootIdle)
+    static func neutral(_ node: Node, active: [Node: Bool], edges: Set<[Node]>,
+                        awaitingReply: [[Node]: Int], awaitingAcknowledgment: [[Node]: Int]) -> Bool {
+        !active[node]! && edges.allSatisfy { edge in
+            (edge[1] != node || awaitingReply[edge]! == 0) && (edge[0] != node || awaitingAcknowledgment[edge]! == 0)
         }
     }
+
+    @Action("SendMsg") mutating func sendMessage(@In(\Self.processes) process: Node) {
+        require(active[process]!)
+        let peer = oneOf(processes)
+        let edge = [process, peer]
+        require(edges.contains(edge))
+        awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! + 1
+        messages[edge] = messages[edge]! + 1
+    }
+
+    @Action("SendAck") mutating func sendAcknowledgment(@In(\Self.processes) process: Node) {
+        let peer = oneOf(processes)
+        let edge = [peer, process]
+        require(edges.contains(edge))
+        require(awaitingReply[edge]! > 0)
+        // Test neutrality after the acknowledgment using the pre-step counters.
+        let neutralAfterAck = awaitingReply[edge]! == 1 && !active[process]! && edges.allSatisfy { other in
+            (other[1] != process || other == edge || awaitingReply[other]! == 0)
+                && (other[0] != process || awaitingAcknowledgment[other]! == 0)
+        }
+        require(edge != parentEdge[process]! || awaitingReply[edge]! > 1 || neutralAfterAck)
+        if neutralAfterAck { parentEdge[process] = [Node]() }
+        awaitingReply[edge] = awaitingReply[edge]! - 1
+        acknowledgments[edge] = acknowledgments[edge]! + 1
+    }
+
+    @Action("RcvMsg") mutating func receiveMessage(@In(\Self.processes) process: Node) {
+        let peer = oneOf(processes)
+        let edge = [peer, process]
+        require(edges.contains(edge))
+        require(messages[edge]! > 0)
+        if Self.neutral(process, active: active, edges: edges,
+                        awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment) {
+            parentEdge[process] = edge
+        }
+        messages[edge] = messages[edge]! - 1
+        awaitingReply[edge] = awaitingReply[edge]! + 1
+        active[process] = true
+    }
+
+    @Action("RcvAck") mutating func receiveAcknowledgment(@In(\Self.processes) process: Node) {
+        let peer = oneOf(processes)
+        let edge = [process, peer]
+        require(edges.contains(edge))
+        require(acknowledgments[edge]! > 0)
+        acknowledgments[edge] = acknowledgments[edge]! - 1
+        awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! - 1
+    }
+
+    @Action("Idle") mutating func becomeIdle(@In(\Self.processes) process: Node) {
+        require(active[process]!)
+        active[process] = false
+    }
+
+    @Fairness var progress: FairnessRule<Action> {
+        .weak(anyOf: [.sendMessage, .sendAcknowledgment, .receiveMessage, .receiveAcknowledgment, .becomeIdle])
+    }
+
+    @Constraint var boundedCounters: Bool {
+        edges.allSatisfy { edge in
+            messages[edge]! < counterLimit && acknowledgments[edge]! < counterLimit
+                && awaitingAcknowledgment[edge]! < counterLimit && awaitingReply[edge]! < counterLimit
+        }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(active.keys) == processes && Set(parentEdge.keys) == others && Set(messages.keys) == edges
+            && Set(acknowledgments.keys) == edges && Set(awaitingAcknowledgment.keys) == edges && Set(awaitingReply.keys) == edges
+            && edges.allSatisfy { edge in
+                messages[edge]! >= 0 && acknowledgments[edge]! >= 0 && awaitingAcknowledgment[edge]! >= 0 && awaitingReply[edge]! >= 0
+            }
+            && others.allSatisfy { node in
+                parentEdge[node]!.isEmpty || (edges.contains(parentEdge[node]!) && parentEdge[node]![1] == node)
+            }
+    }
+
+    @Invariant("CountersConsistent") var countersConsistent: Bool {
+        edges.allSatisfy { edge in awaitingAcknowledgment[edge]! == awaitingReply[edge]! + acknowledgments[edge]! + messages[edge]! }
+    }
+
+    var attached: Set<Node> { others.filter { node in !parentEdge[node]!.isEmpty } }
+    var rootIdle: Bool {
+        Self.neutral(leader, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
+    }
+    var terminated: Bool {
+        processes.allSatisfy { node in !active[node]! } && edges.allSatisfy { edge in messages[edge]! == 0 }
+    }
+
+    @Invariant("TreeWithRoot") var treeWithRoot: Bool {
+        attached.allSatisfy { node in
+            !Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
+                && (parentEdge[node]![0] == leader || attached.contains(parentEdge[node]![0]))
+        }
+        // Every nonempty subset of attached nodes needs a parent outside it to reach the root.
+        && Set.all(subsetsOf: attached).allSatisfy { subset in
+            subset.isEmpty || subset.contains { node in !subset.contains(parentEdge[node]![0]) }
+        }
+    }
+    @Invariant("DT1Inv") var dt1: Bool {
+        !rootIdle || others.allSatisfy { node in
+            Self.neutral(node, active: active, edges: edges, awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment)
+        }
+    }
+    @Temporal("DT2") var dt2: TemporalProperty { .leadsTo(terminated, rootIdle) }
 }
 
 package enum DijkstraScholtenChecks {

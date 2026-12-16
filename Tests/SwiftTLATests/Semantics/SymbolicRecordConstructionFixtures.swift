@@ -1,20 +1,21 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SymbolicRecordConstructionModel {
     struct Payload: Hashable, Sendable {
         let value: Int
     }
     struct Packet: Hashable, Sendable { let payload: Payload; let ready: Bool }
 
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(SetExpr<Payload>.literal(
                 Payload(value: 0), Payload(value: 1), Payload(value: 2), Payload(value: 3)
             )) package let start: Payload
     }
 
-    struct State {
+    @_FixtureState struct State {
         var packet: Packet
     }
 
@@ -33,7 +34,7 @@ enum SymbolicRecordConstructionModel {
                 Assign(state.packet, to: Packet.expression(
                     payload: Payload.expression(value: saved.payload.value + 1), ready: true))
             }
-            SwiftTLA.Validation("configured", label: "Configured") { Bind(config.start, to: Payload(value: 2)) }
+            Validation("configured", label: "Configured") { Bind(config.start, to: Payload(value: 2)) }
         }
     }
 }

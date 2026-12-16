@@ -144,6 +144,7 @@ package struct ModuleLinker: Sendable {
               body: StateExpr.renamingRecursiveCalls(in: scoped.body) {
                 definitionNames.contains($0) ? "\(namespace)!\($0)" : $0
               },
+              declaredResultType: scoped.declaredResultType,
               evaluatesArgumentsEagerly: scoped.evaluatesArgumentsEagerly
             )
           }

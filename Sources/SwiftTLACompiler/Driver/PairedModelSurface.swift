@@ -71,8 +71,9 @@ extension PairedModelSource.Reading {
               let actionDeclaration = model.members.compactMap({ $0.decl.as(EnumDeclSyntax.self) })
                 .first(where: { $0.name.text == actions }) else {
             throw SourceParseDiagnostic(
-                message: "'\(member.typeName)' must register its State and its actions: #spec(State.self, actions: Action.self, …).",
-                source: model.source.closure)
+                message: "'\(member.typeName)' must supply state and independent actions to the pair.",
+                source: model.source.closure,
+                nextSafeAction: "Declare stored state and @Action methods on the nested @TLAModel struct.")
         }
         var payloadLabels: [String: [String]] = [:]
         for element in actionDeclaration.memberBlock.members.compactMap({ $0.decl.as(EnumCaseDeclSyntax.self) }).flatMap(\.elements) {
@@ -90,8 +91,8 @@ extension PairedModelSource.Reading {
             let label = step.model.label.name
             guard let caseName = caseNames[label], let labels = payloadLabels[caseName], labels.count == step.bindings.count else {
                 throw SourceParseDiagnostic(
-                    message: "Step '\(label)' of '\(member.typeName)' needs an action case with one argument for each "
-                        + "value its Do step takes.",
+                    message: "The generated action case for '\(label)' in '\(member.typeName)' must have one argument "
+                        + "for every parameter of its @Action method.",
                     source: model.source.closure)
             }
             return .init(caseName: caseName, step: PairedMachines.stepName(role: member.handle, label: label),
@@ -99,7 +100,7 @@ extension PairedModelSource.Reading {
         }
         return .init(role: member.handle, typeName: member.typeName, stateType: state, hasEffects: model.source.effects != nil,
             actionCaseCount: payloadLabels.count,
-            fields: member.specification.variables.map {
+            fields: member.specification.variables.filter { !$0.isControl }.map {
                 .init(name: $0.name, variable: PairedMachines.variableName(role: member.handle, field: $0.name),
                     isString: $0.resolvedValueType == .string)
             }, steps: steps)

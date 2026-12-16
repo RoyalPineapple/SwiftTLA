@@ -1,6 +1,7 @@
 import PortTestScope
 import UpstreamPorts
 import SwiftTLA
+import SwiftTLACompiler
 import Foundation
 import Testing
 @testable import UpstreamParity
@@ -63,6 +64,40 @@ struct PlusCalPortExportTests {
         let directBehavior = definition("Spec", in: direct.tla).split(separator: "\n")
         #expect(selectedBehavior.first.map(String.init) == "  /\\ \(selected)")
         #expect(selectedBehavior.dropFirst() == directBehavior.dropFirst())
+    }
+
+    @Test("published sequential process termination belongs to the replaceable translation",
+          arguments: ["binary-search", "quicksort", "n-queens-four", "sum-sequence"])
+    func keepsProcessTerminationInsideTranslation(_ id: String) throws {
+        let rendered: RenderedSpecification
+        if id == "sum-sequence" {
+            let model = try compiledFixture(SumSequenceModel.self,
+                in: "../../Ports/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift")
+            rendered = try model.render(configuration: SumSequenceModel.Configuration(values: [-2, 1]))
+        } else {
+            let root = projectURL("")
+            let manifest = try JSONDecoder().decode(FiniteGraphManifest.self,
+                from: Data(contentsOf: root.appendingPathComponent("Verification/FiniteGraph/cases.json")))
+            let port = try #require(manifest.cases.first { $0.id == id })
+            rendered = try port.renderModel(root: root)
+        }
+
+        let direct = rendered.tlaBundle
+        let plusCal = try rendered.plusCalBundle()
+        let lines = plusCal.tla.split(separator: "\n")
+        let begin = try #require(lines.firstIndex(of: "\\* BEGIN TRANSLATION"))
+        let end = try #require(lines.firstIndex(of: "\\* END TRANSLATION"))
+        let definitions = lines.indices.filter { lines[$0].drop(while: \.isWhitespace).hasPrefix("Termination ==") }
+        try #require(definitions.count == 1)
+        let position = try #require(definitions.first)
+        #expect(begin < position && position < end)
+        let definition = lines[position]
+        #expect(definition.hasPrefix("Termination == <>"))
+        #expect(definition.contains(#"pc = "Done""#))
+        #expect(direct.tla.split(separator: "\n").filter { $0.hasPrefix("Termination ==") } == [definition])
+        for cfg in [direct.cfg, plusCal.cfg] {
+            #expect(cfg.split(separator: "\n").filter { $0 == "PROPERTY Termination" }.count == 1)
+        }
     }
 
     @Test("PlusCal includes the record predicates used by its validation declarations",

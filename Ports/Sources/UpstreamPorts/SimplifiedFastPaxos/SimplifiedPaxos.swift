@@ -3,8 +3,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum SimplifiedPaxosModel {
+@TLAModel(named: "Paxos")
+package struct SimplifiedPaxosModel {
     package enum Replica: CaseIterable {
         case r1, r2, r3, r4
     }
@@ -40,129 +40,136 @@ package enum SimplifiedPaxosModel {
     package typealias PhaseOne = OneOf<Prepare, Promise>
     package typealias PhaseTwo = OneOf<Proposal, Vote>
     package typealias Message = OneOf<PhaseOne, PhaseTwo>
-    package struct Configuration {
-        @TLADomain(Set<Set<Replica>>([[.r1, .r2, .r3, .r4]])) package let replicas: Set<Replica>
-        @TLADomain(Set<Set<Value>>([[.v1, .v2, .v3]])) package let values: Set<Value>
-        @TLADomain(Set<Set<Set<Replica>>>([
-            [[.r1, .r2, .r3], [.r1, .r2, .r4], [.r1, .r3, .r4], [.r2, .r3, .r4]]
-        ]))
-        package let quorums: Set<Set<Replica>>
+    @TLADomain(Set<Set<Replica>>([[.r1, .r2, .r3, .r4]])) package let replicas: Set<Replica>
+    @TLADomain(Set<Set<Value>>([[.v1, .v2, .v3]])) package let values: Set<Value>
+    @TLADomain(Set<Set<Set<Replica>>>([
+        [[.r1, .r2, .r3], [.r1, .r2, .r4], [.r1, .r3, .r4], [.r2, .r3, .r4]]
+    ]))
+    package let quorums: Set<Set<Replica>>
+
+    package var messages: Set<Message> = Set<Message>()
+    package var decision: Value = .none
+    package var maxBallot: [Replica: Int]
+    @TLAName("maxVBallot") package var lastVoteBallot: [Replica: Int]
+    @TLAName("maxValue") package var lastVoteValue: [Replica: Value]
+
+    static let ballots = 0...2
+    var prepares: Set<Prepare> { Set(messages.filter { message in
+        (message.firstValue != nil) && (message.firstValue!.firstValue != nil)
+    }.map { message in message.firstValue!.firstValue! }) }
+    var promises: Set<Promise> { Set(messages.filter { message in
+        (message.firstValue != nil) && (message.firstValue!.secondValue != nil)
+    }.map { message in message.firstValue!.secondValue! }) }
+    var proposals: Set<Proposal> { Set(messages.filter { message in
+        (message.secondValue != nil) && (message.secondValue!.firstValue != nil)
+    }.map { message in message.secondValue!.firstValue! }) }
+    var votes: Set<Vote> { Set(messages.filter { message in
+        (message.secondValue != nil) && (message.secondValue!.secondValue != nil)
+    }.map { message in message.secondValue!.secondValue! }) }
+    var undecidedOrValue: Set<Value> { values.union(Set([Value.none])) }
+    var anyOrValue: Set<Value> { values.union(Set([Value.any])) }
+
+    init(replicas: Set<Replica>, values: Set<Value>, quorums: Set<Set<Replica>>) {
+        self.replicas = replicas
+        self.values = values
+        self.quorums = quorums
+        maxBallot = Dictionary(uniqueKeysWithValues: replicas.map { replica in (replica, 0) })
+        lastVoteBallot = Dictionary(uniqueKeysWithValues: replicas.map { replica in (replica, 0) })
+        lastVoteValue = Dictionary(uniqueKeysWithValues: replicas.map { replica in (replica, Value.none) })
     }
 
-    package struct State {
-        package var messages: Set<Message> = Set<Message>()
-        package var decision: Value = .none
-        package var maxBallot: [Replica: Int]
-        @TLAName("maxVBallot") package var lastVoteBallot: [Replica: Int]
-        @TLAName("maxValue") package var lastVoteValue: [Replica: Value]
+    @Assumption var validValues: Bool { !values.contains(.any) && !values.contains(.none) }
+    @Assumption var quorumMajorities: Bool {
+        quorums.allSatisfy { quorum in quorum.isSubset(of: replicas) && replicas.count / 2 < quorum.count }
+    }
+    @Assumption var intersectingQuorums: Bool {
+        quorums.allSatisfy { quorum in quorums.allSatisfy { other in !quorum.intersection(other).isEmpty } }
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case prepare = "PaxosPrepare", promise = "PaxosPromise", accept = "PaxosAccept"
-        case accepted = "PaxosAccepted", decide = "PaxosDecide"
+    @Action("PaxosPrepare") mutating func prepare() {
+        let ballot = oneOf(1...2)
+        messages.insert(Message.first(PhaseOne.first(Prepare(type: .prepare, ballot: ballot))))
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Paxos") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers, .finiteSets)
-            let replicas = config.replicas
-            let values = config.values
-            let ballots = IntRange(0, through: 2)
-            let quorums = config.quorums
-            let initialBallots = Dictionary<Replica, Int>.mapping(over: replicas) { _ in 0 }
-            let state = State.initially(in: scope,
-                maxBallot: .value(initialBallots), lastVoteBallot: .value(initialBallots),
-                lastVoteValue: .value(Dictionary<Replica, Value>.mapping(over: replicas) { _ in Value.none }))
-
-            Assume(!values.contains(Value.any) && !values.contains(Value.none))
-            Assume(quorums.allSatisfy { q in q.isSubset(of: replicas) && replicas.count.integerDivided(by: 2) < q.count })
-            Assume(quorums.allSatisfy { q in quorums.allSatisfy { r in !q.intersection(r).isEmpty } })
-
-            let prepares = state.messages.filter { m in m.recordFields == Set<String>(["type", "ballot"]) }.mapping { m in m.assuming(Prepare.self) }
-            let promises = state.messages.filter { m in m.recordFields == Set<String>(["type", "ballot", "acceptor", "maxVBallot", "maxValue"]) }.mapping { m in m.assuming(Promise.self) }
-            let proposals = state.messages.filter { m in m.recordFields == Set<String>(["type", "ballot", "value"]) }.mapping { m in m.assuming(Proposal.self) }
-            let votes = state.messages.filter { m in m.recordFields == Set<String>(["type", "ballot", "acceptor", "value"]) }.mapping { m in m.assuming(Vote.self) }
-
-            Do(Action.prepare) {
-                With(IntRange(1, through: 2)) { ballot in
-                    state.messages.insert(Message.first(PhaseOne.first(Prepare.expression(type: MessageKind.prepare, ballot: ballot))))
-                }
-            }
-            Do(Action.promise) {
-                With(replicas, ballots) { acceptor, ballot in
-                    Guard(state.messages.contains(Message.first(PhaseOne.first(Prepare.expression(type: MessageKind.prepare, ballot: ballot)))))
-                    Guard(state.maxBallot[acceptor] < ballot)
-                    state.maxBallot[acceptor].set(ballot)
-                    state.messages.insert(Message.first(PhaseOne.second(Promise.expression(type: MessageKind.promise, ballot: ballot,
-                        acceptor: acceptor, maxVBallot: state.lastVoteBallot[acceptor], maxValue: state.lastVoteValue[acceptor]))))
-                }
-            }
-            Do(Action.accept) {
-                With(ballots, quorums) { ballot, quorum in
-                    Guard(!proposals.contains { proposal in proposal.ballot == ballot })
-                    let replies = promises.filter { reply in reply.ballot == ballot && quorum.contains(reply.acceptor) }
-                    Guard(quorum.allSatisfy { acceptor in replies.contains { reply in reply.acceptor == acceptor } })
-                    With(values) { value in
-                        Guard(replies.allSatisfy { reply in reply.maxValue == Value.none }
-                            || Select(from: replies) { reply in
-                                replies.allSatisfy { other in other.maxVBallot <= reply.maxVBallot }
-                            }.maxValue == value)
-                        state.messages.insert(Message.second(PhaseTwo.first(Proposal.expression(type: MessageKind.proposal, ballot: ballot, value: value))))
-                    }
-                }
-            }
-            Do(Action.accepted) {
-                With(replicas, ballots, values) { acceptor, ballot, value in
-                    Guard(state.messages.contains(Message.second(PhaseTwo.first(Proposal.expression(type: MessageKind.proposal, ballot: ballot, value: value)))))
-                    Guard(state.maxBallot[acceptor] <= ballot)
-                    state.maxBallot[acceptor].set(ballot)
-                    state.lastVoteBallot[acceptor].set(ballot)
-                    state.lastVoteValue[acceptor].set(value)
-                    state.messages.insert(Message.second(PhaseTwo.second(Vote.expression(type: MessageKind.vote, ballot: ballot,
-                        acceptor: acceptor, value: value))))
-                }
-            }
-            let decide = Do(Action.decide) {
-                With(ballots, quorums) { ballot, quorum in
-                    let replies = votes.filter { vote in vote.ballot == ballot && quorum.contains(vote.acceptor) }
-                    Guard(quorum.allSatisfy { acceptor in replies.contains { vote in vote.acceptor == acceptor } })
-                    With(values) { value in
-                        Guard(replies.contains { vote in vote.value == value })
-                        state.decision.set(value)
-                    }
-                }
-            }
-            StrongFairness(decide)
-
-            let undecidedOrValue = values.inserting(Value.none)
-            let anyOrValue = values.inserting(Value.any)
-            let typedPrepares = prepares.allSatisfy { m in m.type == MessageKind.prepare && ballots.contains(m.ballot) && m.ballot != 0 }
-            let typedPromises = promises.allSatisfy { m in
-                m.type == MessageKind.promise && replicas.contains(m.acceptor) && ballots.contains(m.ballot)
-                    && ballots.contains(m.maxVBallot) && undecidedOrValue.contains(m.maxValue)
-            }
-            let typedProposals = proposals.allSatisfy { m in m.type == MessageKind.proposal && ballots.contains(m.ballot) && anyOrValue.contains(m.value) }
-            let typedVotes = votes.allSatisfy { m in
-                m.type == MessageKind.vote && ballots.contains(m.ballot) && replicas.contains(m.acceptor) && values.contains(m.value)
-            }
-            Invariant("PaxosTypeOK") {
-                state.messages.count == prepares.count + promises.count + proposals.count + votes.count
-                typedPrepares && typedPromises && typedProposals && typedVotes
-                undecidedOrValue.contains(state.decision)
-                state.maxBallot.keys == replicas.expr && state.lastVoteBallot.keys == replicas.expr && state.lastVoteValue.keys == replicas.expr
-                replicas.allSatisfy { r in ballots.contains(state.maxBallot[r]) && ballots.contains(state.lastVoteBallot[r]) && undecidedOrValue.contains(state.lastVoteValue[r]) }
-            }
-            Invariant("PaxosNontriviality") {
-                state.decision == Value.none || proposals.contains { m in m.value == state.decision }
-                promises.allSatisfy { m in
-                    (values.contains(m.maxValue) || m.maxVBallot == 0) && (m.maxValue == Value.none || m.maxVBallot > 0)
-                }
-            }
-            Temporal("PaxosConsistency", .alwaysStep(on: state.decision) { before, after in before == Value.none })
-            // Check the selected step property on the full graph; the published CFG also uses symmetry.
-            Symmetry("paxosSymmetry", independently: values, replicas)
-        }
+    @Action("PaxosPromise") mutating func promise() {
+        let acceptor = oneOf(replicas)
+        let ballot = oneOf(Self.ballots)
+        require(messages.contains(Message.first(PhaseOne.first(Prepare(type: .prepare, ballot: ballot)))))
+        require(maxBallot[acceptor]! < ballot)
+        maxBallot[acceptor] = ballot
+        messages.insert(Message.first(PhaseOne.second(Promise(type: .promise, ballot: ballot,
+            acceptor: acceptor, maxVBallot: lastVoteBallot[acceptor]!, maxValue: lastVoteValue[acceptor]!))))
     }
+
+    @Action("PaxosAccept") mutating func accept() {
+        let ballot = oneOf(Self.ballots)
+        let quorum = oneOf(quorums)
+        require(!proposals.contains { proposal in proposal.ballot == ballot })
+        let replies = promises.filter { reply in reply.ballot == ballot && quorum.contains(reply.acceptor) }
+        require(quorum.allSatisfy { acceptor in replies.contains { reply in reply.acceptor == acceptor } })
+        let value = oneOf(values)
+        require(replies.allSatisfy { reply in reply.maxValue == .none }
+            || replies.first(where: { reply in replies.allSatisfy { other in other.maxVBallot <= reply.maxVBallot } })!.maxValue == value)
+        messages.insert(Message.second(PhaseTwo.first(Proposal(type: .proposal, ballot: ballot, value: value))))
+    }
+
+    @Action("PaxosAccepted") mutating func accepted() {
+        let acceptor = oneOf(replicas)
+        let ballot = oneOf(Self.ballots)
+        let value = oneOf(values)
+        require(messages.contains(Message.second(PhaseTwo.first(Proposal(type: .proposal, ballot: ballot, value: value)))))
+        require(maxBallot[acceptor]! <= ballot)
+        maxBallot[acceptor] = ballot
+        lastVoteBallot[acceptor] = ballot
+        lastVoteValue[acceptor] = value
+        messages.insert(Message.second(PhaseTwo.second(Vote(type: .vote, ballot: ballot, acceptor: acceptor, value: value))))
+    }
+
+    @Action("PaxosDecide", fairness: .strong) mutating func decide() {
+        let ballot = oneOf(Self.ballots)
+        let quorum = oneOf(quorums)
+        let replies = votes.filter { vote in vote.ballot == ballot && quorum.contains(vote.acceptor) }
+        require(quorum.allSatisfy { acceptor in replies.contains { vote in vote.acceptor == acceptor } })
+        let value = oneOf(values)
+        require(replies.contains { vote in vote.value == value })
+        decision = value
+    }
+
+    var typedPrepares: Bool {
+        prepares.allSatisfy { message in message.type == .prepare && Self.ballots.contains(message.ballot) && message.ballot != 0 }
+    }
+    var typedPromises: Bool {
+        promises.allSatisfy { message in message.type == .promise && replicas.contains(message.acceptor)
+            && Self.ballots.contains(message.ballot) && Self.ballots.contains(message.maxVBallot) && undecidedOrValue.contains(message.maxValue) }
+    }
+    var typedProposals: Bool {
+        proposals.allSatisfy { message in message.type == .proposal && Self.ballots.contains(message.ballot) && anyOrValue.contains(message.value) }
+    }
+    var typedVotes: Bool {
+        votes.allSatisfy { message in message.type == .vote && Self.ballots.contains(message.ballot)
+            && replicas.contains(message.acceptor) && values.contains(message.value) }
+    }
+
+    @Invariant("PaxosTypeOK") var typeOK: Bool {
+        messages.count == prepares.count + promises.count + proposals.count + votes.count
+            && typedPrepares && typedPromises && typedProposals && typedVotes && undecidedOrValue.contains(decision)
+            && Set(maxBallot.keys) == replicas && Set(lastVoteBallot.keys) == replicas && Set(lastVoteValue.keys) == replicas
+            && replicas.allSatisfy { replica in Self.ballots.contains(maxBallot[replica]!)
+                && Self.ballots.contains(lastVoteBallot[replica]!) && undecidedOrValue.contains(lastVoteValue[replica]!) }
+    }
+
+    @Invariant("PaxosNontriviality") var nontriviality: Bool {
+        (decision == .none || proposals.contains { message in message.value == decision })
+            && promises.allSatisfy { message in
+                (values.contains(message.maxValue) || message.maxVBallot == 0) && (message.maxValue == .none || message.maxVBallot > 0)
+            }
+    }
+
+    @Temporal("PaxosConsistency") var consistency: TemporalProperty {
+        .alwaysStep(on: decision) { before, _ in before == .none }
+    }
+
+    @Symmetry("paxosSymmetry") var paxosSymmetry: (Set<Value>, Set<Replica>) { (values, replicas) }
 }
 
 package enum SimplifiedPaxosChecks {

@@ -1,12 +1,13 @@
+import CompilerFixtures
 import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 import SwiftTLACompiler
 import Testing
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CounterWithDefault {
-    struct State {
+    @_FixtureState struct State {
         var count: Int
         var enabled = true
         static var initial: Self { .init(count: 2 + 1) }
@@ -19,9 +20,9 @@ private enum CounterWithDefault {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CounterWithFixedStart {
-    struct State {
+    @_FixtureState struct State {
         var count: Int
         static var initial: Self { Self(count: 4) }
     }
@@ -38,10 +39,10 @@ struct DefaultStartTests {
         #expect(try CounterWithFixedStart.Machine.makeMachine().state == CounterWithFixedStart.State.initial)
         #expect(try CounterWithFixedStart.Machine.initialMachines().map { $0.state.count } == [4])
         let source = try String(contentsOfFile: #filePath, encoding: .utf8)
-        let model = try CompiledModel(source: source, declarationNamed: "CounterWithFixedStart")
+        let model = try CompiledModel(fixtureSource: source, declarationNamed: "CounterWithFixedStart")
         let referenceSource = source.replacingOccurrences(of: "var count: Int\n        static var initial: Self { Self(count: 4) }", with: "var count = 4")
         #expect(referenceSource != source)
-        let reference = try CompiledModel(source: referenceSource, declarationNamed: "CounterWithFixedStart")
+        let reference = try CompiledModel(fixtureSource: referenceSource, declarationNamed: "CounterWithFixedStart")
         #expect(try model.render().tlaBundle == reference.render().tlaBundle)
     }
 
@@ -56,8 +57,8 @@ struct DefaultStartTests {
         #expect(graph.initialStates == Set(starts.map(\.snapshot)))
 
         let source = try String(contentsOfFile: #filePath, encoding: .utf8)
-        let model = try CompiledModel(source: source, declarationNamed: "CounterWithDefault")
-        let reference = try CompiledModel(source: source.replacingOccurrences(
+        let model = try CompiledModel(fixtureSource: source, declarationNamed: "CounterWithDefault")
+        let reference = try CompiledModel(fixtureSource: source.replacingOccurrences(
             of: "static var initial: Self { .init(count: 2 + 1) }", with: ""), declarationNamed: "CounterWithDefault")
         #expect(try model.render().tlaBundle == reference.render().tlaBundle)
     }

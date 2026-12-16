@@ -2,45 +2,35 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum GuardedEndlessLoop {
-    struct State {
-        var value: Int = 0
+struct GuardedEndlessLoop {
+    var value = 0
+
+    @Process("loop", label: "Loop")
+    mutating func run() async {
+        while true { await advance() }
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GuardedEndlessLoop") { state in
-            Algorithm("loop", label: "Loop") {
-                While(Action.advance, true) {
-                    Guard(state.value < 1)
-                    Assign(state.value, to: state.value + 1)
-                }
-            }
-        }
+    mutating func advance() {
+        require(value < 1)
+        value += 1
     }
 }
 
 @TLAModel
-enum FinishingLoop {
-    struct State {
-        var value: Int = 0
+struct FinishingLoop {
+    var value = 0
+
+    @Process("loop", label: "Loop")
+    mutating func run() async {
+        while await advance() {}
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FinishingLoop") { state in
-            Algorithm("loop", label: "Loop") {
-                While(Action.advance, state.value < 1) {
-                    Assign(state.value, to: state.value + 1)
-                }
-            }
+    mutating func advance() -> Bool {
+        if value < 1 {
+            value += 1
+            return true
+        } else {
+            return false
         }
     }
 }

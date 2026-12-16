@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -5,16 +6,16 @@ import SwiftTLAMacros
 /// count of the next value before a guard and the branches, and both read the element it wrote.
 /// A count above `limit` disables the step; a repeat that reaches a count of three divides by zero.
 /// Either way the step leaves every variable as it was.
-@TLAModel
+@TLAModel(.fixture)
 enum ElementWriteBeforeBranch {
-    struct Configuration: Sendable {
+    @_FixtureConfiguration struct Configuration: Sendable {
         /// The values are `1` through `width`.
         let width: Int
         let input: [Int]
         let limit: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var counts: [Int]
         var position: Int = 0
         /// How many values were seen for the first time.

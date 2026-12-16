@@ -2,29 +2,21 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum OverlappingGuards {
-    struct State {
-        var value: Int
-    }
+struct OverlappingGuards {
+    var value: Int = oneOf(0...2)
 
-    enum Action: String, CaseIterable, Sendable {
-        case pick
-        case Terminating
-    }
+    @Process("choices") mutating func choices() async { await pick() }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                value: .oneOf(IntRange(0, through: 2)))
-            Algorithm("choices") {
-                Do(Action.pick) {
-                    Either {
-                        When(state.value == 0) { Assign(state.value, to: 3) }
-                        When(state.value < 2) { Assign(state.value, to: 4) }
-                        When(state.value == 1, 1 / state.value > 0) { Assign(state.value, to: 5) }
-                    }
-                }
-            }
+    mutating func pick() {
+        let choice = oneOf(3...5)
+        if choice == 3 {
+            require(value == 0)
+        } else if choice == 4 {
+            require(value < 2)
+        } else {
+            require(value == 1)
+            require(1 / value > 0)
         }
+        value = choice
     }
 }

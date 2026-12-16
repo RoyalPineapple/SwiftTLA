@@ -1,7 +1,8 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SymmetricBoundary {
     enum Member: String, FiniteTLAValueDomain {
         case a, b
@@ -9,11 +10,11 @@ enum SymmetricBoundary {
         static let finiteValues: [Self] = [.a, .b]
     }
 
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         let includeFailure: Bool
     }
 
-    struct State {
+    @_FixtureState struct State {
         var owner: Member
         var stage: Int
     }

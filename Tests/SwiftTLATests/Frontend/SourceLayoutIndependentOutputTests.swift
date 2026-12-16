@@ -47,7 +47,9 @@ struct SourceLayoutIndependentOutputTests {
     func laterInLargerFile() throws {
         let source = try Self.fixtureSource()
         let unrelated = (0..<40).map { "struct Unrelated\($0) { var value = \($0) }\n" }.joined()
-        let later = source.replacingOccurrences(of: "/// A binder", with: unrelated + "/// A binder")
+        let marker = "/// A binder"
+        try #require(source.components(separatedBy: marker).count == 2)
+        let later = source.replacingOccurrences(of: marker, with: unrelated + marker)
         let plain = try Self.output(source), moved = try Self.output(later)
         #expect(plain.swift == moved.swift)
         #expect(plain.tla == moved.tla)
@@ -63,7 +65,7 @@ struct SourceLayoutIndependentOutputTests {
 
     @Test("the macro plugin's process and this process compile the model to one identity")
     func pluginProcessAgrees() throws {
-        let scenarios = try SourceLayoutModel.Machine.validationScenarios()
+        let scenarios = SourceLayoutModel.scenarios()
         let model = try CompiledModel(source: Self.fixtureSource(), declarationNamed: "SourceLayoutModel")
         #expect(!scenarios.isEmpty)
         for scenario in scenarios {
@@ -71,26 +73,18 @@ struct SourceLayoutIndependentOutputTests {
         }
     }
 
-    /// Paths below are written from the syntax tree by hand: the index of each node among its
-    /// parent's present children, from `struct Tiny` down to the mapped closure. `struct Tiny`:
-    /// member block 4; members 1; member 0; its declaration 0; `static var`: bindings 3; binding 0;
-    /// accessor block 2; accessors 1; item 0; its expression 0; `#spec`: trailing closure 5;
-    /// statements 1; item 0; its expression 0; `Assume(…)`: arguments 2; argument 0; its expression
-    /// 0; the unfolded `… == …`: elements 0; element 0; `SequenceMapping(…)`: trailing closure 4.
+    /// The closure's path by inspection from `struct Tiny`: member block 4, members 1,
+    /// the first property 0, declaration 0, bindings 3, binding 0, accessor block 2, getter 1,
+    /// statement 0, expression 0, operator-sequence elements 0, left operand 0, map closure 2.
     @Test("a compiler-generated binder is named by its path in the model")
     func handWrittenName() throws {
         let tiny = """
             @TLAModel
             struct Tiny {
-                static var spec: TLASpec {
-                    #spec("Tiny") {
-                        Assume(SequenceMapping(length: 2) { index in index.expr * 2 } == [2, 4])
-                        Validation("checks") {}.checkingDeadlock(false)
-                    }
-                }
+                @Assumption var valid: Bool { [1, 2].map { $0 * 2 } == [2, 4] }
             }
             """
-        let expected = "__binder_4_1_0_0_3_0_2_1_0_0_5_1_0_0_2_0_0_0_0_4_e0"
+        let expected = "__binder_4_1_0_0_3_0_2_1_0_0_0_0_2_e0"
         let model = try CompiledModel(source: "// Leading text moves every offset.\n" + tiny, declarationNamed: "Tiny")
         let tla = try model.render().tlaBundle.root.tla
         #expect(tla.contains(expected), "\(tla)")

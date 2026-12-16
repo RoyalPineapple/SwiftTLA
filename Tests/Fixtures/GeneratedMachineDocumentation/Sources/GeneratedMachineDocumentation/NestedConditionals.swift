@@ -2,41 +2,32 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum NestedConditionals {
-    struct State {
-        var depth: Int
-        var value: Int = 0
-    }
+struct NestedConditionals {
+    var depth: Int = oneOf(0...18)
+    var value = 0
 
-    enum Action: String, CaseIterable, Sendable { case advance }
+    @Process("nested") mutating func nested() async { await advance() }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, depth: .oneOf(IntRange(0, through: 18)))
-            Algorithm("nested") {
-                Do(Action.advance) {
-                    If(state.depth >= 1) {
-                        If(state.depth >= 2) {
-                            If(state.depth >= 3) {
-                                If(state.depth >= 4) {
-                                    If(state.depth >= 5) {
-                                        If(state.depth >= 6) {
-                                            If(state.depth >= 7) {
-                                                If(state.depth >= 8) {
-                                                    If(state.depth >= 9) {
-                                                        If(state.depth >= 10) {
-                                                            If(state.depth >= 11) {
-                                                                If(state.depth >= 12) {
-                                                                    If(state.depth >= 13) {
-                                                                        If(state.depth >= 14) {
-                                                                            If(state.depth >= 15) {
-                                                                                If(state.depth >= 16) {
-                                                                                    If(state.depth >= 17) {
-                                                                                        If(state.depth >= 18) {
-                                                                                            state.value.set(42)
-                                                                                        }
-                                                                                    }
-                                                                                }
+    mutating func advance() {
+        if depth >= 1 {
+            if depth >= 2 {
+                if depth >= 3 {
+                    if depth >= 4 {
+                        if depth >= 5 {
+                            if depth >= 6 {
+                                if depth >= 7 {
+                                    if depth >= 8 {
+                                        if depth >= 9 {
+                                            if depth >= 10 {
+                                                if depth >= 11 {
+                                                    if depth >= 12 {
+                                                        if depth >= 13 {
+                                                            if depth >= 14 {
+                                                                if depth >= 15 {
+                                                                    if depth >= 16 {
+                                                                        if depth >= 17 {
+                                                                            if depth >= 18 {
+                                                                                value = 42
                                                                             }
                                                                         }
                                                                     }
@@ -52,7 +43,6 @@ enum NestedConditionals {
                             }
                         }
                     }
-                    Stop()
                 }
             }
         }

@@ -7,16 +7,15 @@ import Testing
     named name: String = "Test", action: String = "advance", bound: Int = 3, declarations: String
   ) throws -> RenderedSpecification {
     try CompiledModel(source: """
-      @TLAModel
-      enum Counter {
-        struct State { var x: Int = 0 }
-        enum Action: String, CaseIterable, Sendable { case \(action) }
-        static var spec: TLASpec {
-          #spec(State.self, actions: Action.self, named: "\(name)") { state in
-            SwiftTLA.Action("\(action)") { state.x.becomes(state.x + 1).when(state.x < \(bound)) }
-            \(declarations)
-          }
+      @TLAModel(named: "\(name)")
+      struct Counter {
+        var x = 0
+
+        @Action("\(action)") mutating func \(action)() {
+          require(x < \(bound))
+          x += 1
         }
+        \(declarations)
       }
       """, declarationNamed: "Counter").render()
   }
@@ -36,15 +35,15 @@ import Testing
   }
 
   @Test func fairnessWF() throws {
-    let tla = try renderedCounter(declarations: "WeakFairnessNext()").tlaBundle.tla
+    let tla = try renderedCounter(declarations: "@Fairness var fairTurns: FairnessRule<Action> { .weak(.next) }").tlaBundle.tla
     #expect(tla.contains("WF_x(Next)"))  // single var → no tuple brackets
   }
 
   @Test func generatedCfgReferencesNamedDefinitions() throws {
     let cfg = try renderedCounter(named: "Config", bound: 2, declarations: """
-      Invariant("TypeOK") { state.x >= 0 }
-      Constraint(state.x <= 2)
-      WeakFairnessNext()
+      @Invariant("TypeOK") var typeOK: Bool { x >= 0 }
+      @Constraint var admitted: Bool { x <= 2 }
+      @Fairness var fairTurns: FairnessRule<Action> { .weak(.next) }
       """).tlaBundle.cfg
     #expect(cfg.contains("CONSTRAINT StateConstraint"))
     #expect(!cfg.contains("CONSTRAINT ("))
@@ -62,7 +61,7 @@ import Testing
   }
 
   @Test func invariantOutput() throws {
-    let bundle = try renderedCounter(action: "inc", declarations: #"Invariant("Safety") { state.x >= 0 }"#).tlaBundle
+    let bundle = try renderedCounter(action: "inc", declarations: #"@Invariant("Safety") var safety: Bool { x >= 0 }"#).tlaBundle
     #expect(bundle.tla.split(separator: "\n").contains(
       #"Safety == __Test_Int64GreaterEqual(x, <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 0>>)"#))
     #expect(bundle.cfg.contains("INVARIANT Safety"))
@@ -82,8 +81,17 @@ import Testing
     #expect(tla.contains("Min(m, n) == (IF (m < n) THEN m ELSE n)"))
   }
 
-  @Test func extendsNaturals() throws {
-    let tla = try renderedCounter(action: "inc", declarations: "Extends(.naturals)").tlaBundle.tla
-    #expect(tla.contains("Naturals"))
+  @Test("the exported EXTENDS list preserves an explicitly requested standard module", arguments: [false, true])
+  func extendsNaturals(explicit: Bool) throws {
+    let enabled = Var<Bool>("enabled")
+    let spec = TLASpec("Test") {
+      if explicit { Extends(.naturals) }
+      Variable(enabled, false)
+      Action("Enable") { enabled.becomes(true) }
+    }
+    let tla = try spec.compile().productExport().tlaBundle.tla
+    let header = try #require(tla.split(separator: "\n").first { $0.hasPrefix("EXTENDS ") })
+    let modules = header.dropFirst("EXTENDS ".count).split { $0 == "," || $0.isWhitespace }
+    #expect(modules.filter { $0 == "Naturals" }.count == (explicit ? 1 : 0))
   }
 }

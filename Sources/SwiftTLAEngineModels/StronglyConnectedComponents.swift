@@ -49,298 +49,316 @@ import SwiftTLAMacros
 /// So the machine discovers the states in the same order, finishes the same components in the same
 /// order, and the caller lists them in that order.
 @TLAModel
-package enum StronglyConnectedComponents {
-    package struct Configuration: Sendable {
-        package let count: Int
-        /// One entry for each state and one more: the number of edges that leave earlier states.
-        package let offsets: [Int]
-        package let targets: [Int]
+package struct StronglyConnectedComponents {
+    package enum Location: String, CaseIterable, Sendable {
+        case nextRoot, finish, discover, scan, pop, leave
+        case done = "Done"
     }
 
-    package struct State {
-        /// The position of each state in the order of discovery, from one; zero for a state not discovered.
-        package var index: [Int]
-        /// The smallest index of an open state that the search has found the state can reach, through
-        /// the states discovered from it and one more edge. Zero for a state not discovered.
-        package var lowlink: [Int]
-        /// The number of the finished component each state belongs to; zero while it is open or not
-        /// discovered. A state popped from the stack carries the number of the component being finished,
-        /// `components + 1`, until its last state is popped.
-        package var component: [Int]
-        /// The state each state was discovered from; zero for a root of the search and a state not discovered.
-        package var parent: [Int]
-        /// The position in `targets` of the last edge of each discovered state that has been read.
-        package var cursor: [Int]
-        /// The open states in the order of discovery: positions one through `top`. Entries after `top`
-        /// are stale.
-        package var stack: [Int]
-        package var top: Int = 0
-        /// The number of states discovered so far, which is the index of the one discovered last.
-        package var discovered: Int = 0
-        /// The number of finished components.
-        package var components: Int = 0
-        /// The last state considered as a root of the search. Every state before it is discovered.
-        package var root: Int = 0
-        /// The state whose edges are being read, zero between two searches.
-        package var current: Int = 0
-        /// The state about to be discovered, the target of the edge read last, or the state popped last.
-        package var candidate: Int = 0
+    package let count: Int
+    /// One entry for each state and one more: the number of edges that leave earlier states.
+    package let offsets: [Int]
+    package let targets: [Int]
+
+    /// The position of each state in the order of discovery, from one; zero for a state not discovered.
+    package var index: [Int]
+    /// The smallest index of an open state that the search has found the state can reach, through
+    /// the states discovered from it and one more edge. Zero for a state not discovered.
+    package var lowlink: [Int]
+    /// The number of the finished component each state belongs to; zero while it is open or not
+    /// discovered. A state popped from the stack carries the number of the component being finished,
+    /// `components + 1`, until its last state is popped.
+    package var component: [Int]
+    /// The state each state was discovered from; zero for a root of the search and a state not discovered.
+    package var parent: [Int]
+    /// The position in `targets` of the last edge of each discovered state that has been read.
+    package var cursor: [Int]
+    /// The open states in the order of discovery: positions one through `top`. Entries after `top`
+    /// are stale.
+    package var stack: [Int]
+    package var top: Int = 0
+    /// The number of states discovered so far, which is the index of the one discovered last.
+    package var discovered: Int = 0
+    /// The number of finished components.
+    package var components: Int = 0
+    /// The last state considered as a root of the search. Every state before it is discovered.
+    package var root: Int = 0
+    /// The state whose edges are being read, zero between two searches.
+    package var current: Int = 0
+    /// The state about to be discovered, the target of the edge read last, or the state popped last.
+    package var candidate: Int = 0
+    package var pc: Location = .nextRoot
+
+    init(count: Int, offsets: [Int], targets: [Int]) {
+        self.count = count
+        self.offsets = offsets
+        self.targets = targets
+        index = Array(repeating: 0, count: count)
+        lowlink = Array(repeating: 0, count: count)
+        component = Array(repeating: 0, count: count)
+        parent = Array(repeating: 0, count: count)
+        cursor = Array(repeating: 0, count: count)
+        stack = Array(repeating: 0, count: count)
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case nextRoot
-        case finish
-        case discover
-        case scan
-        case pop
-        // `return` is a Swift keyword.
-        case leave
-        // The compiler names the action that ends an algorithm.
-        // swiftlint:disable:next identifier_name
-        case Terminating
+    // One run of edges for each state, in state order, and every number in the graph is a state.
+    @Assumption var validConfiguration: Bool {
+        count >= 0 && offsets.count == count + 1
+            && offsets[0] == 0 && offsets[count] == targets.count
+            && (0..<count).allSatisfy { number in
+                offsets[number] <= offsets[(number + 1)]
+            }
+            && (0..<targets.count).allSatisfy { position in
+                targets[position] >= 1 && targets[position] <= count
+            }
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "StronglyConnectedComponents") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                index: .value(SequenceMapping(length: config.count) { _ in 0 }),
-                lowlink: .value(SequenceMapping(length: config.count) { _ in 0 }),
-                component: .value(SequenceMapping(length: config.count) { _ in 0 }),
-                parent: .value(SequenceMapping(length: config.count) { _ in 0 }),
-                cursor: .value(SequenceMapping(length: config.count) { _ in 0 }),
-                stack: .value(SequenceMapping(length: config.count) { _ in 0 }))
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-            // One run of edges for each state, in state order, and every number in the graph is a state.
-            Assume(
-                config.count >= 0 && config.offsets.count == config.count + 1
-                    && config.offsets[1] == 0 && config.offsets[config.count + 1] == config.targets.count
-                    && IntRange(1, through: config.count).allSatisfy { number in
-                        config.offsets[number] <= config.offsets[number + 1]
-                    }
-                    && IntRange(1, through: config.targets.count).allSatisfy { position in
-                        config.targets[position] >= 1 && config.targets[position] <= config.count
-                    }
-            )
+    @Action("nextRoot") mutating func nextRoot() {
+        require(pc == .nextRoot)
+        if root < count {
+            root += 1
+            if index[root - 1] == 0 {
+                candidate = root
+                pc = .discover
+            }
+        } else {
+            pc = .finish
+        }
+    }
 
-            Algorithm("StronglyConnectedComponents", fairness: .weak) {
-                While(Action.nextRoot, state.root < config.count) {
-                    state.root += 1
-                    If(state.index[state.root] == 0) {
-                        state.candidate.set(state.root)
-                        Goto(Action.discover)
-                    }
-                }
-                Do(Action.finish) {
-                    Stop()
-                }
-                Do(Action.discover) {
-                    state.discovered += 1
-                    state.index[state.candidate].set(state.discovered)
-                    state.lowlink[state.candidate].set(state.discovered)
-                    state.top += 1
-                    state.stack[state.top].set(state.candidate)
-                    state.parent[state.candidate].set(state.current)
-                    state.cursor[state.candidate].set(config.offsets[state.candidate])
-                    state.current.set(state.candidate)
-                    Goto(Action.scan)
-                }
-                Do(Action.scan) {
-                    If(state.cursor[state.current] == config.offsets[state.current + 1]) {
-                        If(state.lowlink[state.current] == state.index[state.current]) {
-                            Goto(Action.pop)
-                        } else: {
-                            Goto(Action.leave)
-                        }
-                    } else: {
-                        state.candidate.set(config.targets[state.cursor[state.current] + 1])
-                        If(state.index[state.candidate] == 0) {
-                            state.cursor[state.current] += 1
-                            Goto(Action.discover)
-                        }.ElseIf(state.component[state.candidate] == 0
-                                 && state.index[state.candidate] < state.lowlink[state.current]) {
-                            state.cursor[state.current] += 1
-                            state.lowlink[state.current].set(state.index[state.candidate])
-                            Goto(Action.scan)
-                        } else: {
-                            state.cursor[state.current] += 1
-                            Goto(Action.scan)
-                        }
-                    }
-                }
-                Do(Action.pop) {
-                    state.candidate.set(state.stack[state.top])
-                    If(state.candidate == state.current) {
-                        state.component[state.candidate].set(state.components + 1)
-                        state.top.set(state.top - 1)
-                        state.components += 1
-                        Goto(Action.leave)
-                    } else: {
-                        state.component[state.candidate].set(state.components + 1)
-                        state.top.set(state.top - 1)
-                        Goto(Action.pop)
-                    }
-                }
-                Do(Action.leave) {
-                    If(state.parent[state.current] == 0) {
-                        state.current.set(0)
-                        Goto(Action.nextRoot)
-                    }.ElseIf(state.lowlink[state.current] < state.lowlink[state.parent[state.current]]) {
-                        // The parent's lowlink is written while `current` still names the child.
-                        state.lowlink[state.parent[state.current]].set(state.lowlink[state.current])
-                        state.current.set(state.parent[state.current])
-                        Goto(Action.scan)
-                    } else: {
-                        state.current.set(state.parent[state.current])
-                        Goto(Action.scan)
-                    }
-                }
+    @Action("finish") mutating func finish() {
+        require(pc == .finish)
+        pc = .done
+    }
 
-                Invariant("cursorsStayInRange") {
-                    state.index.count == config.count && state.lowlink.count == config.count
-                        && state.component.count == config.count && state.parent.count == config.count
-                        && state.cursor.count == config.count && state.stack.count == config.count
-                        && state.top >= 0 && state.top <= state.discovered && state.discovered <= config.count
-                        && state.components >= 0 && state.components <= state.discovered
-                        && state.root >= 0 && state.root <= config.count
-                        && state.current >= 0 && state.current <= config.count
-                        && state.candidate >= 0 && state.candidate <= config.count
-                        && IntRange(1, through: config.count).allSatisfy { number in
-                            state.index[number] == 0
-                                || (state.cursor[number] >= config.offsets[number]
-                                    && state.cursor[number] <= config.offsets[number + 1])
-                        }
-                }
-                // Each discovered state has its own index, and the indices are one through `discovered`.
-                Invariant("indicesNumberTheDiscoveredStates") {
-                    IntRange(1, through: config.count).filter { number in state.index[number] > 0 }.count
-                        == state.discovered
-                        && IntRange(1, through: config.count).allSatisfy { number in
-                            state.index[number] >= 0 && state.index[number] <= state.discovered
-                                && (state.index[number] == 0
-                                    || IntRange(1, through: config.count).allSatisfy { other in
-                                        other == number || state.index[other] != state.index[number]
-                                    })
-                        }
-                }
-                // Every state before the root is discovered: a search starts at the first state not discovered.
-                Invariant("statesBeforeTheRootAreDiscovered") {
-                    IntRange(1, through: state.root - 1).allSatisfy { number in state.index[number] > 0 }
-                }
-                // The stack holds exactly the open states, each once, in the order of their indices.
-                Invariant("stackHoldsExactlyTheOpenStates") {
-                    IntRange(1, through: state.top).allSatisfy { position in
-                        state.stack[position] >= 1 && state.stack[position] <= config.count
-                            && state.index[state.stack[position]] > 0 && state.component[state.stack[position]] == 0
-                            && (position == state.top
-                                || state.index[state.stack[position]] < state.index[state.stack[position + 1]])
-                    }
-                    && IntRange(1, through: config.count).allSatisfy { number in
-                        state.index[number] == 0 || state.component[number] > 0
-                            || IntRange(1, through: state.top).contains { position in state.stack[position] == number }
-                    }
-                }
-                // A lowlink is at most the state's own index and is the index of a state of the same component:
-                // a state of a finished component names one of that component, and an open state or one being
-                // popped names an open state or one being popped.
-                Invariant("lowlinkNamesAStateOfTheSameComponent") {
-                    IntRange(1, through: config.count).allSatisfy { number in
-                        (state.index[number] == 0 && state.lowlink[number] == 0)
-                            || (state.lowlink[number] >= 1 && state.lowlink[number] <= state.index[number]
-                                && IntRange(1, through: config.count).contains { other in
-                                    state.index[other] == state.lowlink[number]
-                                        && (state.component[other] == state.component[number]
-                                            || ((state.component[other] == 0
-                                                    || state.component[other] == state.components + 1)
-                                                && (state.component[number] == 0
-                                                    || state.component[number] == state.components + 1)))
-                                })
-                    }
-                }
-                // The search path: `current` is discovered, and each state's parent was discovered before it and has
-                // read the edge it was discovered by. Between two searches no state is open.
-                Invariant("searchPathFollowsReadEdges") {
-                    ((state.current == 0 && state.top == 0) || (state.current > 0 && state.index[state.current] > 0))
-                    && IntRange(1, through: config.count).allSatisfy { number in
-                        state.parent[number] == 0
-                            || (state.index[number] > state.index[state.parent[number]]
-                                && state.index[state.parent[number]] > 0
-                                && IntRange(config.offsets[state.parent[number]] + 1,
-                                            through: state.cursor[state.parent[number]]).contains { edge in
-                                    config.targets[edge] == number
-                                })
-                    }
-                }
-                // Every edge read leads to a discovered state, except the one just read to a state about to be
-                // discovered, and to an open one only if the reading state's
-                // lowlink is at most the target's index.
-                Invariant("readEdgesBoundTheLowlink") {
-                    IntRange(1, through: config.count).allSatisfy { number in
-                        state.index[number] == 0
-                            || IntRange(config.offsets[number] + 1, through: state.cursor[number]).allSatisfy { edge in
-                                (state.index[config.targets[edge]] == 0 && config.targets[edge] == state.candidate
-                                    && number == state.current && edge == state.cursor[number])
-                                || (state.index[config.targets[edge]] > 0
-                                    && (state.component[config.targets[edge]] > 0
-                                        || state.component[number] > 0
-                                        || state.lowlink[number] <= state.index[config.targets[edge]]))
-                            }
-                    }
-                }
-                // Components are numbered from one in the order they finish, and each has a state. States being
-                // popped carry the number of the component they finish, one more than `components`.
-                Invariant("componentNumbersAreDense") {
-                    IntRange(1, through: config.count).allSatisfy { number in
-                        state.component[number] >= 0 && state.component[number] <= state.components + 1
-                            && (state.component[number] == 0 || state.index[number] > 0)
-                    }
-                    && IntRange(1, through: state.components).allSatisfy { number in
-                        IntRange(1, through: config.count).contains { member in state.component[member] == number }
-                    }
-                }
-                // Reverse topological order, and with it maximality: every edge that leaves a finished component
-                // leads to a component finished before it. So no state outside a finished component can be
-                // reached from it and also reach it.
-                Invariant("edgesLeaveAFinishedComponentOnlyForEarlierOnes") {
-                    IntRange(1, through: config.count).allSatisfy { number in
-                        state.component[number] == 0 || state.component[number] > state.components
-                            || IntRange(config.offsets[number] + 1, through: config.offsets[number + 1]).allSatisfy { edge in
-                                state.component[config.targets[edge]] > 0
-                                    && state.component[config.targets[edge]] <= state.component[number]
-                            }
-                    }
-                }
-                // A finished component is strongly connected: every nonempty part of it that is not all of it has
-                // an edge to the rest of it. Otherwise the part would be closed and its states could not reach
-                // the others.
-                Invariant("finishedComponentsAreStronglyConnected") {
-                    IntRange(1, through: state.components).allSatisfy { number in
-                        Subsets(of: IntRange(1, through: config.count).filter { member in
-                            state.component[member] == number
-                        }).allSatisfy { part in
-                            part.isEmpty
-                                || part.count == IntRange(1, through: config.count).filter { member in
-                                    state.component[member] == number
-                                }.count
-                                || part.contains { member in
-                                    IntRange(config.offsets[member] + 1, through: config.offsets[member + 1]).contains { edge in
-                                        state.component[config.targets[edge]] == number && !part.contains(config.targets[edge])
-                                    }
-                                }
-                        }
-                    }
-                }
-                // When the run ends every state is in a component and the stack is empty.
-                Invariant("finishedRunPutsEveryStateInAComponent") {
-                    !Finished() || (
-                        state.top == 0 && state.current == 0
-                            && IntRange(1, through: config.count).allSatisfy { number in state.component[number] > 0 }
-                    )
-                }
-                Eventually("terminates", Finished())
+    @Action("discover") mutating func discover() {
+        require(pc == .discover)
+        discovered += 1
+        index[candidate - 1] = discovered
+        lowlink[candidate - 1] = discovered
+        top += 1
+        stack[top - 1] = candidate
+        parent[candidate - 1] = current
+        cursor[candidate - 1] = offsets[candidate - 1]
+        current = candidate
+        pc = .scan
+    }
+
+    @Action("scan") mutating func scan() {
+        require(pc == .scan)
+        if cursor[current - 1] == offsets[current] {
+            if lowlink[current - 1] == index[current - 1] {
+                pc = .pop
+            } else {
+                pc = .leave
+            }
+        } else {
+            candidate = targets[cursor[current - 1]]
+            if index[candidate - 1] == 0 {
+                cursor[current - 1] += 1
+                pc = .discover
+            } else if component[candidate - 1] == 0
+                     && index[candidate - 1] < lowlink[current - 1] {
+                cursor[current - 1] += 1
+                lowlink[current - 1] = index[candidate - 1]
+                pc = .scan
+            } else {
+                cursor[current - 1] += 1
+                pc = .scan
             }
         }
     }
+
+    @Action("pop") mutating func pop() {
+        require(pc == .pop)
+        candidate = stack[top - 1]
+        if candidate == current {
+            component[candidate - 1] = components + 1
+            top -= 1
+            components += 1
+            pc = .leave
+        } else {
+            component[candidate - 1] = components + 1
+            top -= 1
+            pc = .pop
+        }
+    }
+
+    @Action("leave") mutating func leave() {
+        require(pc == .leave)
+        if parent[current - 1] == 0 {
+            current = 0
+            pc = .nextRoot
+        } else if lowlink[current - 1] < lowlink[parent[current - 1] - 1] {
+            // The parent's lowlink is written while `current` still names the child.
+            lowlink[parent[current - 1] - 1] = lowlink[current - 1]
+            current = parent[current - 1]
+            pc = .scan
+        } else {
+            current = parent[current - 1]
+            pc = .scan
+        }
+    }
+
+    // swiftlint:disable:next identifier_name
+    @Action("Terminating") mutating func Terminating() {
+        require(pc == .done)
+    }
+
+    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+        index.count == count && lowlink.count == count
+            && component.count == count && parent.count == count
+            && cursor.count == count && stack.count == count
+            && top >= 0 && top <= discovered && discovered <= count
+            && components >= 0 && components <= discovered
+            && root >= 0 && root <= count
+            && current >= 0 && current <= count
+            && candidate >= 0 && candidate <= count
+            && (0..<count).allSatisfy { number in
+                index[number] == 0
+                    || (cursor[number] >= offsets[number]
+                        && cursor[number] <= offsets[(number + 1)])
+            }
+    }
+
+    // Each discovered state has its own index, and the indices are one through `discovered`.
+    @Invariant("indicesNumberTheDiscoveredStates") var indicesNumberTheDiscoveredStates: Bool {
+        (1..<count + 1).filter { number in index[number - 1] > 0 }.count
+            == discovered
+            && (0..<count).allSatisfy { number in
+                index[number] >= 0 && index[number] <= discovered
+                    && (index[number] == 0
+                        || (0..<count).allSatisfy { other in
+                            (other + 1) == (number + 1) || index[other] != index[number]
+                        })
+            }
+    }
+
+    // Every state before the root is discovered: a search starts at the first state not discovered.
+    @Invariant("statesBeforeTheRootAreDiscovered") var statesBeforeTheRootAreDiscovered: Bool {
+        (1..<(1 < root ? root : 1)).allSatisfy { number in index[number - 1] > 0 }
+    }
+
+    // The stack holds exactly the open states, each once, in the order of their indices.
+    @Invariant("stackHoldsExactlyTheOpenStates") var stackHoldsExactlyTheOpenStates: Bool {
+        (0..<top).allSatisfy { position in
+            stack[position] >= 1 && stack[position] <= count
+                && index[stack[position] - 1] > 0 && component[stack[position] - 1] == 0
+                && ((position + 1) == top
+                    || index[stack[position] - 1] < index[stack[(position + 1)] - 1])
+        }
+        && (0..<count).allSatisfy { number in
+            index[number] == 0 || component[number] > 0
+                || (0..<top).contains { position in stack[position] == (number + 1) }
+        }
+    }
+
+    // A lowlink is at most the state's own index and is the index of a state of the same component:
+    // a state of a finished component names one of that component, and an open state or one being
+    // popped names an open state or one being popped.
+    @Invariant("lowlinkNamesAStateOfTheSameComponent") var lowlinkNamesAStateOfTheSameComponent: Bool {
+        (0..<count).allSatisfy { number in
+            (index[number] == 0 && lowlink[number] == 0)
+                || (lowlink[number] >= 1 && lowlink[number] <= index[number]
+                    && (0..<count).contains { other in
+                        index[other] == lowlink[number]
+                            && (component[other] == component[number]
+                                || ((component[other] == 0
+                                        || component[other] == components + 1)
+                                    && (component[number] == 0
+                                        || component[number] == components + 1)))
+                    })
+        }
+    }
+
+    // The search path: `current` is discovered, and each state's parent was discovered before it and has
+    // read the edge it was discovered by. Between two searches no state is open.
+    @Invariant("searchPathFollowsReadEdges") var searchPathFollowsReadEdges: Bool {
+        ((current == 0 && top == 0) || (current > 0 && index[current - 1] > 0))
+        && (0..<count).allSatisfy { number in
+            parent[number] == 0
+                || (index[number] > index[parent[number] - 1]
+                    && index[parent[number] - 1] > 0
+                    && (offsets[parent[number] - 1]..<cursor[parent[number] - 1]).contains { edge in
+                        targets[edge] == (number + 1)
+                    })
+        }
+    }
+
+    // Every edge read leads to a discovered state, except the one just read to a state about to be
+    // discovered, and to an open one only if the reading state's
+    // lowlink is at most the target's index.
+    @Invariant("readEdgesBoundTheLowlink") var readEdgesBoundTheLowlink: Bool {
+        (0..<count).allSatisfy { number in
+            index[number] == 0
+                || (offsets[number]..<cursor[number]).allSatisfy { edge in
+                    (index[targets[edge] - 1] == 0 && targets[edge] == candidate
+                        && (number + 1) == current && (edge + 1) == cursor[number])
+                    || (index[targets[edge] - 1] > 0
+                        && (component[targets[edge] - 1] > 0
+                            || component[number] > 0
+                            || lowlink[number] <= index[targets[edge] - 1]))
+                }
+        }
+    }
+
+    // Components are numbered from one in the order they finish, and each has a state. States being
+    // popped carry the number of the component they finish, one more than `components`.
+    @Invariant("componentNumbersAreDense") var componentNumbersAreDense: Bool {
+        (0..<count).allSatisfy { number in
+            component[number] >= 0 && component[number] <= components + 1
+                && (component[number] == 0 || index[number] > 0)
+        }
+        && (0..<components).allSatisfy { number in
+            (0..<count).contains { member in component[member] == (number + 1) }
+        }
+    }
+
+    // Reverse topological order, and with it maximality: every edge that leaves a finished component
+    // leads to a component finished before it. So no state outside a finished component can be
+    // reached from it and also reach it.
+    @Invariant("edgesLeaveAFinishedComponentOnlyForEarlierOnes") var finishedEdgesLeadToEarlierComponents: Bool {
+        (0..<count).allSatisfy { number in
+            component[number] == 0 || component[number] > components
+                || (offsets[number]..<offsets[(number + 1)]).allSatisfy { edge in
+                    component[targets[edge] - 1] > 0
+                        && component[targets[edge] - 1] <= component[number]
+                }
+        }
+    }
+
+    // A finished component is strongly connected: every nonempty part of it that is not all of it has
+    // an edge to the rest of it. Otherwise the part would be closed and its states could not reach
+    // the others.
+    @Invariant("finishedComponentsAreStronglyConnected") var finishedComponentsAreStronglyConnected: Bool {
+        (0..<components).allSatisfy { number in
+            Set<Int>.all(subsetsOf: (1..<count + 1).filter { member in
+                component[member - 1] == (number + 1)
+            }).allSatisfy { part in
+                part.isEmpty
+                    || part.count == (1..<count + 1).filter { member in
+                        component[member - 1] == (number + 1)
+                    }.count
+                    || part.contains { member in
+                        (offsets[member - 1]..<offsets[member]).contains { edge in
+                            component[targets[edge] - 1] == (number + 1) && !part.contains(targets[edge])
+                        }
+                    }
+            }
+        }
+    }
+
+    // When the run ends every state is in a component and the stack is empty.
+    @Invariant("finishedRunPutsEveryStateInAComponent") var finishedRunPutsEveryStateInAComponent: Bool {
+        pc != .done || (
+            top == 0 && current == 0
+                && (0..<count).allSatisfy { number in component[number] > 0 }
+        )
+    }
+
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension StronglyConnectedComponents.Configuration {

@@ -15,7 +15,7 @@ struct NativeSampledValidationTests {
     }
 
     private func sampledScenario(_ name: String = "sampledFailure") throws -> TraceReplayInitialFailure.Machine.ValidationScenario {
-        try #require(TraceReplayInitialFailure.Machine.validationScenarios().first { $0.name == name })
+        try #require(TraceReplayInitialFailure.scenarios().first { $0.name == name })
     }
 
     @Test("sampled native checking retains a complete initial invariant witness")

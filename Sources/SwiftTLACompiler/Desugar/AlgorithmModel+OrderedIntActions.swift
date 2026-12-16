@@ -10,7 +10,7 @@ extension AlgorithmModel {
             guard case .shared(let state) = component else { return nil }
             return state
         }
-        guard steps.allSatisfy({ $0.loopCondition == nil }), steps.contains(where: { !$0.statements.isEmpty }),
+        guard steps.allSatisfy({ $0.loopCondition == nil }),
               shared.allSatisfy({ $0.swiftTypeName == "Int" }) else { return [] }
         let roots = enclosingIntRoots.union(shared.map(\.root))
         func isOrderedInt(_ root: StateExpr) -> Bool {
@@ -25,12 +25,25 @@ extension AlgorithmModel {
             }
             return true
         }
-        for statement in steps.flatMap(\.statements) {
-            guard case .set(.root(let root), let value) = statement, roots.contains(root), isOrderedInt(value) else {
-                return []
+        var actionNames: Set<String> = []
+        for (index, step) in steps.enumerated() {
+            let next = steps.indices.contains(index + 1) ? steps[index + 1].label : nil
+            // A process turn spells out the linear continuation that the algorithm lowerer otherwise supplies.
+            let hasLinearTransfer = switch step.statements.last {
+            case .goto(let target)?: target == next
+            case .stop?: next == nil
+            default: false
             }
+            let assignments = hasLinearTransfer ? step.statements.dropLast() : step.statements[...]
+            for assignment in assignments {
+                guard case .set(.root(let root), let value) = assignment, roots.contains(root), isOrderedInt(value) else {
+                    return []
+                }
+            }
+            if !assignments.isEmpty { actionNames.insert(step.label.name) }
         }
-        return Set(steps.filter { !$0.statements.isEmpty }.map(\.label.name)
-            + [CompilerControlSymbol.terminatingAction.rawValue])
+        guard !actionNames.isEmpty else { return [] }
+        actionNames.insert(CompilerControlSymbol.terminatingAction.rawValue)
+        return actionNames
     }
 }

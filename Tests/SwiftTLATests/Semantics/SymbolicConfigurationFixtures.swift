@@ -1,10 +1,11 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SymbolicConfigurationModel {
-    struct State { var sequence: [Int] }
-    struct Configuration {
+    @_FixtureState struct State { var sequence: [Int] }
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) let members: Set<Int>
         @TLADomain(from: \Configuration.members, { members in Sequences(of: members) }) let input: [Int]
         @TLADomain(IntRange(0, through: 1_000_000_000)) let limit: Int
@@ -21,7 +22,7 @@ enum SymbolicConfigurationModel {
                     state.sequence.set(state.sequence.appending(1))
                 }
             }
-            SwiftTLA.Validation("example", label: "Example") {
+            Validation("example", label: "Example") {
                 Bind(config.members, to: Set<Int>([1, 2]))
                 Bind(config.input, to: Array<Int>([1, 2]))
                 Bind(config.limit, to: 1_000_000_000)

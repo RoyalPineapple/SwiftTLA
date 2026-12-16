@@ -1,3 +1,5 @@
+import CompilerFixtures
+import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -427,6 +429,48 @@ struct PlusCalEmitterTests {
             #expect(diagnostic.actual == "a distinct property named Termination")
         } catch {
             Issue.record("Unexpected diagnostic: \(error)")
+        }
+    }
+
+    @Test("a struct process reserves Termination only for its standard completion predicate")
+    func checksStructProcessTerminationOwnership() throws {
+        let source = """
+            @TLAModel
+            struct TerminatingCounter {
+                var value: Int = 0
+
+                @Process("TerminatingCounter")
+                mutating func count() async { await increment() }
+
+                mutating func increment() { value += 1 }
+
+                @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
+                @Temporal("CompletionAlias") var completion: TemporalProperty { .eventually(isFinished) }
+            }
+            """
+        let model = try CompiledModel(source: source, declarationNamed: "TerminatingCounter")
+        let bundle = try model.render().plusCalBundle()
+        let surviving = outsideTranslation(bundle.tla)
+        #expect(!surviving.contains("\nTermination =="))
+        let alias = try #require(surviving.split(separator: "\n").first { $0.hasPrefix("CompletionAlias == <>") })
+        #expect(alias.contains(#"pc = "Done""#))
+        #expect(bundle.cfg.contains("PROPERTY Termination\n"))
+        #expect(bundle.cfg.contains("PROPERTY CompletionAlias\n"))
+
+        let custom = source.replacingOccurrences(of: "var termination: TemporalProperty { .eventually(isFinished) }",
+            with: "var termination: TemporalProperty { .eventually(value == 2) }")
+        try #require(custom != source)
+        let changed = try CompiledModel(source: custom, declarationNamed: "TerminatingCounter").render()
+        let direct = try #require(changed.tlaBundle.tla.split(separator: "\n").first { $0.hasPrefix("Termination == <>") })
+        #expect(direct.contains("value = 2"))
+        #expect(changed.tlaBundle.cfg.contains("PROPERTY Termination\n"))
+        do {
+            _ = try changed.plusCalBundle()
+            Issue.record("Expected the authored Termination predicate to conflict with the translator's definition.")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .duplicateRenderedModuleDefinition)
+            #expect(diagnostic.stage == .rendering)
+            #expect(diagnostic.actual == "a distinct property named Termination")
         }
     }
 

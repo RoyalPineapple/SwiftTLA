@@ -8,29 +8,21 @@ import SwiftTLAMacros
 macro SharedModel() = #externalMacro(module: "SharedPhasePlugin", type: "SharedPhasePlugin.ModelMacro")
 
 @SharedModel
-enum AdmissionGate {
-    struct State { var phase: SharedPhase = SharedPhase.available }
-    enum Action: String, CaseIterable, Sendable { case admit }
+struct AdmissionGate {
+    var phase: SharedPhase = SharedPhase.available
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.admit, when: state.phase == SharedPhase.available) {
-                state.phase.set(SharedPhase.occupied)
-            }
-        }
+    @Action("admit") mutating func admit() {
+        require(phase == SharedPhase.available)
+        phase = SharedPhase.occupied
     }
 }
 
 @SharedModel
-enum ReleaseGate {
-    struct State { var phase: SharedPhase = SharedPhase.occupied }
-    enum Action: String, CaseIterable, Sendable { case release }
+struct ReleaseGate {
+    var phase: SharedPhase = SharedPhase.occupied
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.release, when: state.phase == SharedPhase.occupied) {
-                state.phase.set(SharedPhase.available)
-            }
-        }
+    @Action("release") mutating func release() {
+        require(phase == SharedPhase.occupied)
+        phase = SharedPhase.available
     }
 }

@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(refinementTarget: true)
+@TLAModel(.fixture, refinementTarget: true)
 enum ConfiguredWideIntegerSuccessModel {
-    struct State {
+    @_FixtureState struct State {
         var small: Int = 0
         var maximum: Int = 0
         var committed: Bool = false
@@ -32,9 +33,9 @@ enum ConfiguredWideIntegerSuccessModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConfiguredWideIntegerRefinementSource {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
         var flag: Bool = false
         var limit: Int = 9_223_372_036_854_775_807
@@ -66,14 +67,14 @@ enum ConfiguredWideIntegerRefinementSource {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConfiguredWideIntegerParameterModel {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(IntRange(1, through: 2)) package let increment: Int
         @TLADomain(Set<Int>([9_223_372_036_854_775_807])) package let ceiling: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 2_147_483_647
     }
 
@@ -85,7 +86,7 @@ enum ConfiguredWideIntegerParameterModel {
         #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredWideIntegerParameter") { state, config in
             Do(Action.add, when: state.value == 2_147_483_647) { state.value += config.increment }
             Invariant("UnderCeiling") { state.value <= config.ceiling }
-            SwiftTLA.Validation("Boundary") {
+            Validation("Boundary") {
                 Bind(config.increment, to: 2)
                 Bind(config.ceiling, to: Int.max)
             }
@@ -93,9 +94,9 @@ enum ConfiguredWideIntegerParameterModel {
     }
 }
 
-@TLAModel(refinementTarget: true)
+@TLAModel(.fixture, refinementTarget: true)
 enum ConditionalArithmeticModel {
-    struct State {
+    @_FixtureState struct State {
         var start: Int = 1
         var limit: Int = 9_223_372_036_854_775_807
         var armed: Bool = false

@@ -8,101 +8,82 @@ import SwiftTLAMacros
 /// `candidate`. `append` adds the candidate to `merged` when it differs from the last merged value,
 /// which drops a value repeated inside one input as well as a value both inputs hold.
 ///
-/// DSL sequence indices start at one, so the next unread element of `left` is `left[leftTaken + 1]`.
 @TLAModel
-public enum SortedMerge {
-    public struct Configuration: Sendable {
-        public let left: [Int]
-        public let right: [Int]
+public struct SortedMerge {
+    public let left: [Int]
+    public let right: [Int]
+    public var leftTaken = 0
+    public var rightTaken = 0
+    public var candidate = 0
+    public var merged: [Int] = []
+
+    @Assumption var sortedInputs: Bool {
+        (0..<left.count).allSatisfy { index in index == 0 || left[index - 1] <= left[index] }
+            && (0..<right.count).allSatisfy { index in index == 0 || right[index - 1] <= right[index] }
     }
 
-    public struct State {
-        public var leftTaken = 0
-        public var rightTaken = 0
-        public var candidate = 0
-        public var merged: [Int] = [Int]()
+    @Process("SortedMerge") mutating func merge() async {
+        while await pick() {
+            await append()
+        }
+        await finish()
     }
 
-    public enum Action: String, CaseIterable, Sendable {
-        case pick
-        case finish
-        case append
-        case Terminating
-    }
+    mutating func pick() -> Progress<Bool> {
+        if leftTaken == left.count && rightTaken == right.count {
+            return .completed(false)
+        } else {
+            if rightTaken == right.count {
+                candidate = left[leftTaken]
+                leftTaken += 1
+            } else if leftTaken == left.count {
+                candidate = right[rightTaken]
+                rightTaken += 1
+            } else if left[leftTaken] <= right[rightTaken] {
+                candidate = left[leftTaken]
+                leftTaken += 1
+            } else {
+                candidate = right[rightTaken]
+                rightTaken += 1
+            }
 
-    public static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            // Each input is in nondecreasing order. An input may repeat a value.
-            Assume(
-                IntRange(1, through: config.left.count - 1).allSatisfy { index in
-                    config.left[index] <= config.left[index + 1]
-                }
-                && IntRange(1, through: config.right.count - 1).allSatisfy { index in
-                    config.right[index] <= config.right[index + 1]
-                }
-            )
-
-            Algorithm("SortedMerge", fairness: .weak) {
-                While(Action.pick, state.leftTaken < config.left.count || state.rightTaken < config.right.count) {
-                    If(state.rightTaken == config.right.count) {
-                        state.candidate.set(config.left[state.leftTaken + 1])
-                        state.leftTaken += 1
-                    }.ElseIf(state.leftTaken == config.left.count) {
-                        state.candidate.set(config.right[state.rightTaken + 1])
-                        state.rightTaken += 1
-                    }.ElseIf(config.left[state.leftTaken + 1] <= config.right[state.rightTaken + 1]) {
-                        state.candidate.set(config.left[state.leftTaken + 1])
-                        state.leftTaken += 1
-                    } else: {
-                        state.candidate.set(config.right[state.rightTaken + 1])
-                        state.rightTaken += 1
-                    }
-                    // A candidate equal to the last merged value is dropped: the loop picks again.
-                    If(state.merged.isEmpty) {
-                        Goto(Action.append)
-                    }.ElseIf(state.merged[state.merged.count] != state.candidate) {
-                        Goto(Action.append)
-                    }
-                }
-                Do(Action.finish) {
-                    Stop()
-                }
-                // The append is a step of its own, with no condition, so the machine appends in place.
-                Do(Action.append) {
-                    state.merged.append(state.candidate)
-                    Goto(Action.pick)
-                }
-
-                Invariant("cursorsStayInRange") {
-                    state.leftTaken >= 0 && state.leftTaken <= config.left.count
-                        && state.rightTaken >= 0 && state.rightTaken <= config.right.count
-                        && state.merged.count <= state.leftTaken + state.rightTaken
-                }
-                // Each value is less than the next one: the output is sorted and has no duplicates.
-                Invariant("mergedIsStrictlyIncreasing") {
-                    IntRange(1, through: state.merged.count - 1).allSatisfy { index in
-                        state.merged[index] < state.merged[index + 1]
-                    }
-                }
-                Invariant("mergedHoldsOnlyInputValues") {
-                    IntRange(1, through: state.merged.count).allSatisfy { index in
-                        config.left.contains(state.merged[index]) || config.right.contains(state.merged[index])
-                    }
-                }
-                Invariant("finishedMergeHoldsEveryInputValue") {
-                    !Finished() || (
-                        IntRange(1, through: config.left.count).allSatisfy { index in
-                            state.merged.contains(config.left[index])
-                        }
-                        && IntRange(1, through: config.right.count).allSatisfy { index in
-                            state.merged.contains(config.right[index])
-                        }
-                    )
-                }
-                Eventually("terminates", Finished())
+            // A candidate equal to the last merged value is dropped: the loop picks again.
+            if merged.isEmpty || merged[merged.count - 1] != candidate {
+                return .completed(true)
+            } else {
+                return .pending
             }
         }
     }
+
+    mutating func append() {
+        merged.append(candidate)
+    }
+
+    func finish() {}
+
+    @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
+
+    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+        leftTaken >= 0 && leftTaken <= left.count
+            && rightTaken >= 0 && rightTaken <= right.count
+            && merged.count <= leftTaken + rightTaken
+    }
+
+    @Invariant("mergedIsStrictlyIncreasing") var mergedIsStrictlyIncreasing: Bool {
+        (0..<merged.count).allSatisfy { index in index == 0 || merged[index - 1] < merged[index] }
+    }
+
+    @Invariant("mergedHoldsOnlyInputValues") var mergedHoldsOnlyInputValues: Bool {
+        merged.allSatisfy { value in left.contains(value) || right.contains(value) }
+    }
+
+    @Invariant("finishedMergeHoldsEveryInputValue") var finishedMergeHoldsEveryInputValue: Bool {
+        !isFinished || (left.allSatisfy { value in merged.contains(value) }
+            && right.allSatisfy { value in merged.contains(value) })
+    }
+
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
 }
 
 extension SortedMerge.Configuration {

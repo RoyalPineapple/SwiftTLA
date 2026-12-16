@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/CigaretteSmokers/CigaretteSmokers.tla.
 @TLAModel
-package enum CigaretteSmokersModel {
+package struct CigaretteSmokersModel {
     package enum Ingredient: String, CaseIterable {
         case matches, paper, tobacco
         case apMatches = "matches_OF_INGREDIENT"
@@ -22,68 +22,47 @@ package enum CigaretteSmokersModel {
     }
 
     package struct Smoker: Hashable, Sendable {
-        package let smoking: Bool
+        package var smoking: Bool
     }
 
-    package struct Configuration {
-        @TLAName("Ingredients") package let ingredients: Set<Ingredient>
-        @TLAName("Offers") package let offers: Set<Set<Ingredient>>
+    @TLAName("Ingredients") package let ingredients: Set<Ingredient>
+    @TLAName("Offers") package let offers: Set<Set<Ingredient>>
+
+    package var smokers: [Ingredient: Smoker]
+    @TLAName("dealer") package var offered: Set<Ingredient>
+
+    init(ingredients: Set<Ingredient>, offers: Set<Set<Ingredient>>) {
+        self.ingredients = ingredients
+        self.offers = offers
+        smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in (ingredient, Smoker(smoking: false)) })
+        offered = oneOf(offers)
     }
 
-    package struct State {
-        package var smokers: [Ingredient: Smoker]
-        @TLAName("dealer") package var offered: Set<Ingredient>
+    @Action("startSmoking") mutating func startSmoking() {
+        require(!offered.isEmpty)
+        smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in
+            (ingredient, Smoker(smoking: Set([ingredient]).union(offered) == ingredients))
+        })
+        offered = []
     }
 
-    package enum Action: String, CaseIterable, Sendable { case startSmoking, stopSmoking }
+    @Action("stopSmoking") mutating func stopSmoking() {
+        require(offered.isEmpty)
+        let ingredient = ingredients.first(where: { ingredient in
+            smokers[ingredient]!.smoking && ingredients.allSatisfy { other in !smokers[other]!.smoking || other == ingredient }
+        })!
+        let offer = oneOf(offers)
+        smokers[ingredient]!.smoking = false
+        offered = offer
+    }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "CigaretteSmokers") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers, .finiteSets)
-            let ingredients = config.ingredients
-            let offers = config.offers
-            Assume(offers.isSubset(of: Subsets(of: ingredients))
-                && offers.allSatisfy { offer in
-                    offer.count == ingredients.count - 1
-                })
+    @Invariant("TypeOK") var typeOK: Bool {
+        Dictionary.all(from: ingredients, to: [Smoker(smoking: false), Smoker(smoking: true)]).contains(smokers)
+            && (offers.contains(offered) || offered.isEmpty)
+    }
 
-            let state = State.initially(in: scope,
-                smokers: .value(Dictionary<Ingredient, Smoker>.mapping(over: ingredients) { _ in
-                    Smoker.expression(smoking: false)
-                }),
-                offered: .oneOf(offers))
-
-            Do(Action.startSmoking, when: !state.offered.isEmpty) {
-                state.smokers.set(
-                    Dictionary<Ingredient, Smoker>.mapping(over: ingredients) { ingredient in
-                        Smoker.expression(smoking:
-                            Set<Ingredient>().inserting(ingredient.expr).union(state.offered) == ingredients)
-                    }
-                )
-                state.offered.set(Set<Ingredient>())
-            }
-            Do(Action.stopSmoking, when: state.offered.isEmpty) {
-                Let(Select(from: ingredients) { ingredient in
-                    state.smokers[ingredient].smoking && ingredients.allSatisfy { other in
-                        !state.smokers[other].smoking || other == ingredient
-                    }
-                }) { ingredient in
-                    state.smokers[ingredient].smoking.set(false)
-                }
-                With(offers) { offer in
-                    state.offered.set(offer)
-                }
-            }
-
-            Invariant("TypeOK") {
-                Functions(from: ingredients, to: SetExpr<Smoker>.literal(
-                    Smoker(smoking: false), Smoker(smoking: true))).contains(state.smokers)
-                    && (offers.contains(state.offered) || state.offered.isEmpty)
-            }
-            Invariant("AtMostOne") {
-                ingredients.filter { ingredient in state.smokers[ingredient].smoking }.count <= 1
-            }
-        }
+    @Invariant("AtMostOne") var atMostOne: Bool {
+        ingredients.filter { ingredient in smokers[ingredient]!.smoking }.count <= 1
     }
 }
 

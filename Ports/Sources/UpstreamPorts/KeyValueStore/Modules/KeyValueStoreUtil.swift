@@ -1,4 +1,4 @@
-import SwiftTLA
+@_spi(FormalLibrary) import SwiftTLA
 
 /// The typed source for the KeyValueStore example's `Util` module.
 ///
@@ -6,25 +6,29 @@ import SwiftTLA
 /// dependency relationship.
 package enum KeyValueStoreUtil {
     /// The `Util.tla` source module.
-    package static let module = TLASpec("Util") {
-        Extends(.naturals, .tlc)
-        Import(FunctionsModule.module)
+    package static let module = TLASpec(
+        formalLibrary: "Util",
+        extending: [.integers, .naturals, .tlc],
+        imports: [FunctionsModule.module],
+        operators: operators
+    )
 
+    private static let operators: [FormalOperatorDecl] = [
         FormalDefinition(
             "intersects",
             parameters: [.value("a"), .value("b")],
             body: .notEqual(.intersection(.variable("a"), .variable("b")), .setLiteral([]))
-        )
+        ),
         FormalDefinition(
             "max",
             parameters: [.value("s")],
             body: .choose(.variable("s"), "i", .not(.exists(.variable("s"), "j", .greaterThan(.variable("j"), .variable("i")))))
-        )
+        ),
         FormalDefinition(
             "min",
             parameters: [.value("s")],
             body: .choose(.variable("s"), "i", .not(.exists(.variable("s"), "j", .lessThan(.variable("j"), .variable("i")))))
-        )
+        ),
         FormalDefinition(
             "ReduceSet",
             parameters: [.operator("op", arity: 2), .value("set"), .value("base")],
@@ -47,14 +51,14 @@ package enum KeyValueStoreUtil {
                 )],
                 .recursiveCall("iter", [.variable("set")])
             )
-        )
+        ),
         FormalDefinition(
             "ReduceSeq",
             parameters: [.operator("op", arity: 2), .value("seq"), .value("acc")],
             body: .operatorApplication(.reference("FoldFunction", arity: 3), [
                 .operator(.reference("op", arity: 2)), .value(.variable("acc")), .value(.variable("seq"))
             ])
-        )
+        ),
         FormalDefinition(
             "Index",
             parameters: [.value("seq"), .value("e")],
@@ -63,7 +67,7 @@ package enum KeyValueStoreUtil {
                 "i",
                 .equal(.tupleDynamicAccess(.variable("seq"), .variable("i")), .variable("e"))
             )
-        )
+        ),
         FormalDefinition(
             "SeqToSet",
             parameters: [.value("s")],
@@ -72,17 +76,17 @@ package enum KeyValueStoreUtil {
                 "i",
                 .domain(.variable("s"))
             )
-        )
+        ),
         FormalDefinition(
             "Last",
             parameters: [.value("seq")],
             body: .tupleDynamicAccess(.variable("seq"), .tupleLength(.variable("seq")))
-        )
+        ),
         FormalDefinition(
             "IsEmpty",
             parameters: [.value("seq")],
             body: .equal(.tupleLength(.variable("seq")), .int(0))
-        )
+        ),
         FormalDefinition(
             "INTERSECTION",
             parameters: [.value("setOfSets")],
@@ -91,7 +95,7 @@ package enum KeyValueStoreUtil {
                 .value(.variable("setOfSets")),
                 .value(.unionAll(.variable("setOfSets")))
             ])
-        )
+        ),
         FormalDefinition(
             "PermSeqs",
             parameters: [.value("S")],
@@ -125,7 +129,6 @@ package enum KeyValueStoreUtil {
                 )],
                 .recursiveCall("perms", [.variable("S")])
             )
-        )
-
-    }
+        ),
+    ]
 }

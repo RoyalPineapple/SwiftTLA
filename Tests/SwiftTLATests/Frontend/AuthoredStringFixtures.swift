@@ -2,30 +2,18 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum AuthoredStringModel {
+struct AuthoredStringModel {
     typealias Text = Swift.String
 
-    struct Configuration {
-        @TLADomain(Set<String>(["é"])) let needle: Text
-    }
+    @TLADomain(Set<String>(["é"])) let needle: Text
 
-    struct State {
-        var label: Text
-        var advanced: Bool = false
-    }
+    // The initial label is the decomposed spelling; the guard compares it with the composed one.
+    var label: Text = "e\u{301}"
+    var advanced: Bool = false
 
-    enum Action: String, CaseIterable, Sendable { case advance }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) {
-            (scope: SpecificationScope, config: Configuration.Fields) in
-            // The initial label is the decomposed spelling; the guard compares it with the composed one.
-            let state = State.initially(in: scope, label: .value("e\u{301}"))
-            Do(Action.advance) {
-                Guard(state.label == config.needle && state.label == "é" && !state.advanced)
-                Assign(state.advanced, to: true)
-            }
-        }
+    @Action("advance") mutating func advance() {
+        require(label == needle && label == "é" && !advanced)
+        advanced = true
     }
 }
 

@@ -1,3 +1,4 @@
+import CompilerFixtures
 @testable import SwiftTLA
 import SwiftTLAMacros
 @testable import SwiftTLACompiler
@@ -6,7 +7,7 @@ import Testing
 struct SymmetryExportTests {
     @Test("Ordinary specifications do not declare symmetry")
     func ordinarySpecificationsDoNotExportSymmetry() throws {
-        let bundle = try CompiledModel(source: """
+        let bundle = try CompiledModel(fixtureSource: """
         @TLAModel
         enum Ordinary {
             struct State { var counter: Int = 0 }
@@ -22,7 +23,7 @@ struct SymmetryExportTests {
 
     @Test("Primitive symmetry stays in the source but cannot select a TLC reduction")
     func rejectsPrimitiveSymmetryReduction() throws {
-        let rendered = try CompiledModel(source: """
+        let rendered = try CompiledModel(fixtureSource: """
         @TLAModel
         enum ExplicitSymmetry {
             enum Member: Int, CaseIterable { case one = 1, two = 2 }
@@ -134,7 +135,7 @@ struct SymmetryExportTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum SymmetryScenarioModel {
 
     enum Member: String, FiniteTLAValueDomain {
@@ -148,7 +149,7 @@ private enum SymmetryScenarioModel {
         }
     }
 
-    struct State {
+    @_FixtureState struct State {
         var value: Member
     }
 

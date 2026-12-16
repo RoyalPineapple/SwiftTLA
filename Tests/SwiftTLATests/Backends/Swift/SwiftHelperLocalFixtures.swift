@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SwiftHelperLocalsModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var dividend: Int = 5
         var divisor: Int = 0
         var result: Int = 0

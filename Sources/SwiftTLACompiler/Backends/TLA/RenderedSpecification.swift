@@ -260,7 +260,7 @@ public struct RenderedSpecification: Sendable {
               !checkNames.contains(name), name != instance else {
             throw CompilationDiagnostic(code: .duplicateRefinement, stage: .rendering,
                 path: "refinements.\(name)", expected: "distinct formal refinement and instance names",
-                actual: "\(instance), \(name)", nextSafeAction: "Use distinct bound identities in #spec.")
+                actual: "\(instance), \(name)", nextSafeAction: "Use distinct formal names for the refinement and its model instance.")
         }
         let state = try stateBindings.map { ($0.0, try $0.1.refinementOperand()) }
         var bindings = parameters
@@ -677,9 +677,9 @@ public struct RenderedSpecification: Sendable {
                 code: .invalidAuthoredPlusCalPlan,
                 stage: .rendering,
                 path: "TLASpec.sourceAlgorithms",
-                expected: "exactly one authored Algorithm",
+                expected: "a model with an exportable PlusCal algorithm",
                 actual: "no authored PlusCal module in this compilation",
-                nextSafeAction: "Compile one source model with one canonical Algorithm per exported module."
+                nextSafeAction: "Use the TLA+ bundle for this model. To export PlusCal, compile a struct model with a supported @Process method."
             )
         }
         return try renderedPlusCalModule.get().bundle

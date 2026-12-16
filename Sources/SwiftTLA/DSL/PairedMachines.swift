@@ -6,7 +6,7 @@ package struct PairedMachines: Sendable {
     package struct Member: Sendable {
         /// The name the pair gives this machine, for example `central`. It prefixes the machine's variables and steps.
         package let role: String
-        /// The machine's parsed model: authored state, independent `Do` steps and properties.
+        /// The machine's parsed state, independent actions, and properties.
         package let model: TLASpec
 
         package init(role: String, model: TLASpec) {
@@ -313,12 +313,13 @@ extension PairedMachines {
             let model = member.model
             if let diagnostic = model.diagnostics.first { throw diagnostic }
             let unsupported: [(String, Bool)] = [
-                ("an Algorithm", !model.sourceAlgorithms.isEmpty), ("a formal action", !model.actions.isEmpty),
+                ("a process", !model.sourceAlgorithms.isEmpty), ("a formal action", !model.actions.isEmpty),
                 ("a Configuration", !model.parameters.isEmpty), ("a constant", !model.constants.isEmpty),
                 ("a formal parameter", !model.formalParameters.isEmpty),
                 ("a checking register", !model.checkingRegisters.isEmpty),
                 ("an Expect declaration", !model.publicActionDeclarations.isEmpty),
                 ("a state view", !model.stateViews.isEmpty), ("a Validation", !model.validationScenarios.isEmpty),
+                ("a postcondition", !model.namedPostconditions.isEmpty),
                 ("a fairness profile", !model.fairnessProfiles.isEmpty),
                 ("an initial-state selection", !model.initialInvariantSelections.isEmpty),
                 ("an assumption", !model.assumptions.isEmpty), ("a state constraint", !model.constraints.isEmpty),
@@ -332,7 +333,7 @@ extension PairedMachines {
             ]
             if let found = unsupported.first(where: { $0.1 }) {
                 throw PairedMachines.failure("\(path).\(member.role)",
-                    expected: "a model with State, independent Do steps and properties", actual: found.0,
+                    expected: "a model with state, independent actions, and properties", actual: found.0,
                     next: "Remove the declaration, or check this machine alone.")
             }
             role = member.role
@@ -351,7 +352,7 @@ extension PairedMachines {
                     tlaName: variable.tlaName.map { member.role + "_" + $0 },
                     displayLabel: member.role + "." + (variable.displayLabel ?? variable.name),
                     generatedSwiftType: variable.generatedSwiftType, resolvedValueType: variable.resolvedValueType,
-                    authoredSwiftType: variable.authoredSwiftType, origin: variable.origin)
+                    authoredSwiftType: variable.authoredSwiftType, origin: variable.origin, isControl: variable.isControl)
             }
             steps = model.sourceAtomicSteps.map { step in
                 AtomicStep(model: .init(label: step.model.label, statements: step.model.statements.map {
@@ -465,9 +466,9 @@ extension PairedMachines {
                     actual: "\(matches.sorted())", next: "Give the effects different base names.")
             }
             guard let step = receiver.steps.first(where: { $0.model.label.name == wire.action }) else {
-                throw Self.failure(path, code: .unknownReference, expected: "an action that '\(receiver.role)' takes in a Do step",
-                    actual: "no Do step for '\(wire.action)'; steps: \(receiver.steps.map(\.model.label.name).sorted())",
-                    next: "Name an action of '\(receiver.role)' that has a Do step.")
+                throw Self.failure(path, code: .unknownReference, expected: "an independent action of '\(receiver.role)'",
+                    actual: "no independent action named '\(wire.action)'; actions: \(receiver.steps.map(\.model.label.name).sorted())",
+                    next: "Name an independent action of '\(receiver.role)'.")
             }
             let kinds = issued[signature] ?? []
             let expected = step.bindings.map { Self.payloadKind($0.generatedSwiftType) }
@@ -587,9 +588,9 @@ extension PairedMachines {
             }
         }
         guard !waits else {
-            throw failure(path, expected: "a wired action whose whole condition is its `when:` guard",
-                actual: "a step body that can also wait (When, With, Choose or Either)",
-                next: "Move the condition to the Do step's `when:` argument, or use If.")
+            throw failure(path, expected: "a wired action whose enabling conditions are all in leading `require(...)` statements",
+                actual: "a receiver body that may wait, choose nondeterministically, or transfer control after its leading requirements",
+                next: "Start the receiver action with its `require(...)` statements and keep the remaining body deterministic.")
         }
         return guards
     }

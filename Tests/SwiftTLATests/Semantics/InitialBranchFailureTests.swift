@@ -72,7 +72,8 @@ struct InitialBranchFailureTests {
         let sourceFile = testSourceFile("../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift")
             .standardizedFileURL
         let syntax = Parser.parse(source: try String(contentsOf: sourceFile, encoding: .utf8))
-        let declaration = try #require(syntax.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first { $0.name.text == "CheckedAdditionPrefixInitialModel" })
+        let declaration = try #require(syntax.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "CheckedAdditionPrefixInitialModel" })
         let parsedModel = try ModelSourceCompiler.parseAndVerify(declaration)
         for layout in [sourceCompilation.layout, parsedModel.program.layout] {
             let intNames = Set(layout.variables.filter {
@@ -86,6 +87,13 @@ struct InitialBranchFailureTests {
         #expect(generated.states.isEmpty)
         #expect(generated.firstFailure == .integerOverflow(.addition,
             operands: [3, Int.max]))
+        let event = try #require(generated.failures.count == 1 ? generated.failures.first : nil)
+        #expect(event.site == .initializer(2))
+        let prefix = try TLAStateProjection(validating: [
+            .init(token: try #require(TLAStateProjection.Token(validating: "first")), value: .int(1)),
+            .init(token: try #require(TLAStateProjection.Token(validating: "second")), value: .int(3))
+        ])
+        #expect(try event.formalBindingsBeforeFailure() == prefix)
 
         let rendered = try compiledFixture(CheckedAdditionPrefixInitialModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckedAdditionPrefixInitialModel.swift").render().tlaBundle.root.tla
         let selectedRecordName = "__SwiftTLASelectedInitialFailureRecord"
@@ -121,7 +129,7 @@ struct InitialBranchFailureTests {
 
     @Test("Generated validation reports an initial overflow when no state exists")
     func checksFailureOnlyInitialOutcome() throws {
-        let scenario = try #require(CheckedAdditionPrefixInitialModel.Machine.validationScenarios().first)
+        let scenario = try #require(CheckedAdditionPrefixInitialModel.scenarios().first)
         var emitted = false
         let result = try scenario.runValidation(maximumStates: 4, checking: scenario.checking,
             stopOnViolation: false, stopOnReachability: false) { _ in emitted = true }

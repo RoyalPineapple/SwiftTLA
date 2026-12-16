@@ -155,6 +155,18 @@ public enum ZSequences {
     Expr(.recursiveCall("ZSeq", [elements.stateExpr]))
   }
 
+  /// Every zero-indexed word with length from zero through `maximumLength` over the supplied alphabet.
+  /// A struct model's calls share one bound, exported as the imported `ZSequences.Nat` override.
+  public static func words<Alphabet: Sequence>(
+    over elements: Alphabet, maximumLength: Int
+  ) -> Set<[Int: Alphabet.Element]> where Alphabet.Element: Hashable {
+    guard maximumLength >= 0 else { return [] }
+    let alphabet = Set(elements)
+    return (0...maximumLength).reduce(into: []) { words, length in
+      words.formUnion(Dictionary.all(from: 0..<length, to: alphabet))
+    }
+  }
+
   public static func length<Element: TLAValueType>(
     of sequence: some TypedExpression<ZeroBasedSequence<Element>>
   ) -> Expr<Int> {
@@ -194,7 +206,7 @@ public enum ZSequences {
   }
 
   /// Gives the imported module's `Nat` operator a finite TLC model domain.
-  public static func boundedNaturalNumbers(
+  package static func boundedNaturalNumbers(
     through upperBound: some TypedExpression<Int>
   ) -> FormalModuleConfiguration {
     FormalModuleConfiguration(
@@ -209,7 +221,7 @@ public enum ZSequences {
     )
   }
 
-  public static func boundedNaturalNumbers(through upperBound: Int) -> FormalModuleConfiguration {
+  package static func boundedNaturalNumbers(through upperBound: Int) -> FormalModuleConfiguration {
     boundedNaturalNumbers(through: Expr(upperBound))
   }
 }

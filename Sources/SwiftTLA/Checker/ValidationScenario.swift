@@ -42,7 +42,7 @@ public struct FairnessProfileReference: Hashable, Sendable {
     private let identity = UUID()
 }
 
-public struct FairnessProfileDecl: SpecComponent, Sendable {
+package struct FairnessProfileDecl: SpecComponent, Sendable {
     package let name: String
     package let reference: FairnessProfileReference
     package let excludedLabels: [AlgorithmLabelModel]
@@ -52,20 +52,6 @@ public struct FairnessProfileDecl: SpecComponent, Sendable {
         reference = .init()
         self.excludedLabels = excludedLabels
     }
-}
-
-public func FairnessProfile<Label: CaseIterable & RawRepresentable & Sendable>(
-    _name: String = "", excluding labels: [Label]
-) -> FairnessProfileDecl where Label.RawValue == String {
-    .init(name: _name, excludedLabels: labels.map { .init(name: $0.rawValue) })
-}
-
-// Inside `#spec`, a literal name registers the profile without a binding.
-// swiftlint:disable:next identifier_name
-public func FairnessProfile<Label: CaseIterable & RawRepresentable & Sendable>(
-    _ name: String, excluding labels: [Label]
-) -> FairnessProfileDecl where Label.RawValue == String {
-    .init(name: name, excludedLabels: labels.map { .init(name: $0.rawValue) })
 }
 
 public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
@@ -82,7 +68,10 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package var capturesCheckingContextAccess = false
     package var boundaryTemporalProperties: Set<Property> = []
 
-    public init(properties: Set<Property>, checkDeadlock: Bool = true) {
+    public let globalFreeze: GlobalFreeze?
+
+    public init(properties: Set<Property>, checkDeadlock: Bool = true, globalFreeze: GlobalFreeze? = nil) {
+        self.globalFreeze = globalFreeze
         self.properties = properties
         self.checkDeadlock = checkDeadlock
     }
@@ -394,7 +383,7 @@ extension ModelValidationScenario {
     }
 }
 
-public struct ValidationBinding: Sendable {
+package struct ValidationBinding: Sendable {
     package let parameter: ParameterReference
     package let value: StateExpr
     package init(parameter: ParameterReference, value: StateExpr) {
@@ -403,24 +392,7 @@ public struct ValidationBinding: Sendable {
     }
 }
 
-public func Bind<Value: TLAValueType>(
-    _ parameter: ModelParameter<Value>, to value: some TypedExpression<Value>
-) -> ValidationBinding {
-    .init(parameter: parameter.reference, value: value.stateExpr)
-}
-
-public func Bind<Element: TLAValueType>(
-    _ parameter: ModelParameter<Set<Element>>, to value: Set<Element>
-) -> ValidationBinding {
-    .init(parameter: parameter.reference, value: value.stateExpr)
-}
-
-@resultBuilder
-public enum ValidationBuilder {
-    public static func buildBlock(_ bindings: ValidationBinding...) -> [ValidationBinding] { bindings }
-}
-
-public struct ValidationDeclaration: SpecComponent {
+package struct ValidationDeclaration: SpecComponent {
     package let name: String
     package let displayLabel: String?
     package let bindings: [ValidationBinding]
@@ -495,7 +467,7 @@ public struct ValidationDeclaration: SpecComponent {
         checkingMode(.simulation(traces: traces, maximumDepth: maximumDepth))
     }
 
-    public func usingSymmetry(_ symmetry: SymmetrySetDecl) -> Self {
+    package func usingSymmetry(_ symmetry: SymmetrySetDecl) -> Self {
         var copy = self
         copy.symmetrySelections.append(symmetry.reference)
         return copy
@@ -515,21 +487,4 @@ public struct ValidationDeclaration: SpecComponent {
         copy.postconditionSelections.append((name, condition.stateExpr, expected))
         return copy
     }
-}
-
-/// Declares a validation scenario with an explicit identity in a specification builder.
-public func Validation(_ name: String, label: String? = nil,
-                       @ValidationBuilder _ bindings: () -> [ValidationBinding]) -> ValidationDeclaration {
-    .init(name: name, displayLabel: label, bindings: bindings())
-}
-
-/// Used by `#spec` after it supplies the enclosing immutable binding name.
-public func Validation(_name name: String, label: String? = nil,
-                       @ValidationBuilder _ bindings: () -> [ValidationBinding]) -> ValidationDeclaration {
-    .init(name: name, displayLabel: label, bindings: bindings())
-}
-
-public func Validation(label: String? = nil,
-                       @ValidationBuilder _ bindings: () -> [ValidationBinding]) -> ValidationDeclaration {
-    preconditionFailure("An unnamed Validation must be bound to let inside #spec.")
 }

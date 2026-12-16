@@ -1,3 +1,4 @@
+import CompilerFixtures
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 import Testing
@@ -46,9 +47,9 @@ private func compiledLocalOperatorSpecification(_ body: StateExpr) throws -> Low
   ).compile()
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum GeneratedTypedLocalRecursionModel {
-    struct State {
+    @_FixtureState struct State {
         var counter: Int = 0
     }
 
@@ -76,9 +77,9 @@ private enum GeneratedTypedLocalRecursionModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum GeneratedTypedFormalDefinitionAlgorithm {
-    struct State {
+    @_FixtureState struct State {
         var counter: Int = 0
     }
 
@@ -103,9 +104,9 @@ private enum GeneratedTypedFormalDefinitionAlgorithm {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum GeneratedTopLevelTypedFormalDefinitionModel {
-    struct State {
+    @_FixtureState struct State {
         var bound: Int = 2
         var counter: Int = 0
     }

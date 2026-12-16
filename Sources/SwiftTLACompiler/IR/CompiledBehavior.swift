@@ -11,6 +11,15 @@ package struct CompiledBehavior: Sendable {
         }
         return inline + namedViews.enumerated().map { (validationScenarios.count + $0.offset, $0.element.expression) }
     }
+    package var namedPostconditions: [CompiledNamedPostcondition] = []
+    package var validationPostconditions: [(index: Int, name: String, expression: IRExpr)] {
+        let inline: [(index: Int, name: String, expression: IRExpr)] = validationScenarios.enumerated().compactMap { index, scenario in
+            scenario.postconditionName.flatMap { name in scenario.postcondition.map { (index, name, $0) } }
+        }
+        return inline + namedPostconditions.enumerated().map {
+            (validationScenarios.count + $0.offset, $0.element.name, $0.element.expression)
+        }
+    }
     package let validationScenarios: [CompiledValidationScenario]
     package let initializations: [(variable: VariableID, initialization: CompiledVariableInitialization)]
     package let initialInvariant: PropertyID?
@@ -50,6 +59,7 @@ package struct CompiledBehavior: Sendable {
             parameterDomains: parameterDomains.mapValues(transform),
             checkingRegisterInitializations: checkingRegisterInitializations.mapValues(transform),
             namedViews: try namedViews.map { ($0.name, try transform($0.expression)) },
+            namedPostconditions: try namedPostconditions.map { try $0.map(transform) },
             validationScenarios: try validationScenarios.map { scenario -> CompiledValidationScenario in
                 let bindings = try scenario.bindings.mapValues(transform)
                 let view = try scenario.view.map(transform)
@@ -89,6 +99,16 @@ package struct CompiledBehavior: Sendable {
             assume: assume.map { try $0.map(transform) })
     }
 
+}
+
+package struct CompiledNamedPostcondition: Sendable {
+    package let swiftName: String
+    package let name: String
+    package let expression: IRExpr
+
+    package func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> Self {
+        try .init(swiftName: swiftName, name: name, expression: transform(expression))
+    }
 }
 
 package struct CompiledFairnessProfile: Sendable {

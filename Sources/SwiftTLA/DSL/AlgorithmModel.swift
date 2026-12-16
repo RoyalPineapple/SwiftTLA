@@ -110,11 +110,10 @@ package struct AlgorithmModel: Sendable {
                     return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition))
                 }
                 var displacedTargets: [String: String] = [:]
-                let controlledLoop = processes.isEmpty && procedures.isEmpty
-                    && step.loopCondition != nil && step.loopCondition != .value(.bool(true))
-                    && step.loopCondition != .value(.bool(false))
+                // A scalar sequential turn may put its selector inside the body. A disabled
+                // exit can remove its terminal writes while an earlier capture can still fail.
                 let statements = scheduleAtomicStatements(step.statements, binding: binding,
-                    retainingDisabledTargets: controlledLoop) {
+                    retainingDisabledTargets: processes.isEmpty && procedures.isEmpty) {
                     displacedTargets[$0] = $1
                 }
                 return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition,

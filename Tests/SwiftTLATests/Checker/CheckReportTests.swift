@@ -221,8 +221,7 @@ struct CheckReportTests {
 
     @Test("Temporal findings are compared with the selected expectation")
     func temporalExpectation() throws {
-        typealias Machine = ConditionalTemporalClaims.Machine
-        let scenario = try #require(try Machine.validationScenarios().first)
+        let scenario = try #require(ConditionalTemporalClaims.scenarios().first)
         let expectedViolation = try scenario.checkReport(maximumStates: 20)
         let initial = try #require(try scenario.initialMachines().first { $0.state.value == 0 })
         let unexpectedViolation = try initial.checkReport(properties: [.missesOtherInitial], checkDeadlock: false, maximumStates: 20)
@@ -285,7 +284,7 @@ struct CheckReportTests {
 
     @Test("A selected postcondition uses the summary of the actual exhausted search")
     func postconditionOutcome() throws {
-        let scenarios = try CheckingPostconditionModel.Machine.validationScenarios()
+        let scenarios = CheckingPostconditionModel.scenarios()
         let complete = try #require(scenarios.first { $0.postconditionName == "ExpectedDiameter" })
         let rejected = try #require(scenarios.first { $0.postconditionName == "RejectedDiameter" })
         for (scenario, verdict) in [(complete, ValidationExpectation.satisfied), (rejected, .violated)] {
@@ -299,6 +298,13 @@ struct CheckReportTests {
             #expect(report.postconditionResult?.result.expected == verdict)
             #expect(report.selectionSummary == .metWithinScope)
         }
+
+        typealias Scenario = CheckingPostconditionModel.Machine.ValidationScenario
+        let mislabelled = Scenario.run("Wrong expectation", checking: [], deadlock: nil,
+            postcondition: .expectedDiameter, expectingPostcondition: .violated)
+        let mismatched = try mislabelled.checkReport(maximumStates: 10)
+        #expect(mismatched.postconditionResult?.result.observed == .satisfied)
+        #expect(mismatched.selectionSummary == .failed)
 
         let report = try complete.checkReport(maximumStates: 1)
         let result = try #require(report.postconditionResult)

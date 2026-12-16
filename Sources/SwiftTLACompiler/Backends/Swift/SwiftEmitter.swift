@@ -324,7 +324,7 @@ struct SwiftEmitter {
     }
 
     private func stateProjection(_ id: VariableID) -> AuthoredStateProjection? {
-        guard model.authoredHeader?.state != nil, let type = program.variableTypes[id],
+        guard model.authoredHeader?.state != nil, stateMemberNames[id] != nil, let type = program.variableTypes[id],
               let authored = program.layout.variables[id.ordinal].authoredSwiftType else { return nil }
         if case .builder = authored { return nil }
         let computed = computedSwiftType(type)
@@ -1956,7 +1956,7 @@ struct SwiftEmitter {
             ?? expression(domainNode, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         let predicate = try quantifiedPredicate(node.children[1], binding: binding, state: state,
                 substitutions: substitutions, activeFunctions: activeFunctions)
-        return "(try \(domain).sorted(by: \(try ordering(element))).\(method) { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(predicate) })"
+        return "(try \(domain).\(method) { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(predicate) })"
     }
 
     private mutating func collectionExpression(
@@ -1993,11 +1993,13 @@ struct SwiftEmitter {
         case .integerRange: return "(try SwiftTLA._NativeMachineOperations.integerRange(\(try emit(0)), \(try emit(1))))"
         case .setFilter(let binding):
             guard case .set(let element) = node.resultType else { throw unsupported("set filter") }
-            return "\(try swiftType(node.resultType))(try \(try emit(0)).sorted(by: \(try ordering(element))).filter { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(try emit(1)) })"
+            let closure = "(\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(try emit(1))"
+            return "\(try swiftType(node.resultType))(try \(try emit(0)).filter { \(closure) })"
         case .setMap(let binding):
             guard case .set(let element) = node.resultType else { throw unsupported("set map") }
             guard case .set(let input) = childType(1) else { throw unsupported("set map domain") }
-            return "\(try swiftType(node.resultType))(try \(try members(1)).sorted(by: \(try ordering(input))).map { (\(binder(binding)): \(try swiftType(input))) throws -> \(try swiftType(element)) in \(try emit(0)) })"
+            let closure = "(\(binder(binding)): \(try swiftType(input))) throws -> \(try swiftType(element)) in \(try emit(0))"
+            return "\(try swiftType(node.resultType))(try \(try members(1)).map { \(closure) })"
         case .choose(let binding):
             let element = node.resultType
             let order = try ordering(element)
@@ -2136,7 +2138,7 @@ struct SwiftEmitter {
             let member = try membershipPredicate(mapped.children[0], state: state, substitutions: nested,
                 activeFunctions: activeFunctions, membershipFunctions: membershipFunctions)
             body = """
-            let predicates = try \(try emit(mapped.children[1])).sorted(by: \(try ordering(input))).map {
+            let predicates = try \(try emit(mapped.children[1])).map {
                 (\(binder(binding)): \(try swiftType(input))) throws -> (\(predicateType)) in
                 \(member.declaration)
                 return \(member.call)
@@ -2468,7 +2470,9 @@ struct SwiftEmitter {
             }())
             """
         }
-        return "\(try dictionaryConstructor(node.resultType, inferred: true))(uniqueKeysWithValues: try \(try emit(0)).sorted(by: \(try ordering(input))).map { (\(binder(binding)): \(try swiftType(input))) throws -> (\(try swiftType(input)), \(try swiftType(result))) in (\(binder(binding)), \(try emit(1))) })"
+        let pairType = "(\(try swiftType(input)), \(try swiftType(result)))"
+        let closure = "(\(binder(binding)): \(try swiftType(input))) throws -> \(pairType) in (\(binder(binding)), \(try emit(1)))"
+        return "\(try dictionaryConstructor(node.resultType, inferred: true))(uniqueKeysWithValues: try \(try emit(0)).map { \(closure) })"
     }
 
     private mutating func functionApplicationExpression(_ node: IRExpr, state: String,
@@ -2526,8 +2530,9 @@ struct SwiftEmitter {
         _ node: IRExpr, variant: CompiledVariantType, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
-        guard case .value(.string(let caseName)) = node.children.first?.computation.operation,
-              let declared = variant.variantCase(named: caseName) else { throw unsupported("case of \(variant.name)") }
+        guard case .value(.string(let tag)) = node.children.first?.computation.operation,
+              let declared = variant.variantCase(tagged: tag) else { throw unsupported("case of \(variant.name)") }
+        let caseName = declared.name
         let typeName = try swiftType(node.resultType)
         guard !declared.payload.isEmpty else { return "\(typeName).`\(caseName)`" }
         let operands: [IRExpr]
@@ -2770,6 +2775,8 @@ struct SwiftEmitter {
                 let pattern = "`\(arm.caseName)`" + (patterns.isEmpty ? "" : "(\(patterns.joined(separator: ", ")))")
                 cases.append("case .\(pattern): return \(value)")
             }
+            // A switch read only where a test has matched its cases names those cases alone.
+            if arms.count < variant.cases.count { cases.append("default: throw NativeMachineEvaluationError.noMatchingCase") }
             return "(try { () throws -> \(try swiftType(node.resultType)) in\nswitch \(try emit(0)) {\n\(cases.joined(separator: "\n"))\n}\n}())"
         case .call(let call):
             return try resolvedCall(call, argumentRoots: node.children, state: state, substitutions: substitutions, activeFunctions: activeFunctions)

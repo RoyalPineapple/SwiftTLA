@@ -60,6 +60,7 @@ struct Lowerer {
     private let formalParameters: Set<String>
     private let incomingModuleParameters: [FormalModuleReplacement]
     private let authoredAlgorithm: AlgorithmModel?
+    private let terminationProperty: NamedTemporal?
     private let reservedRenderedNames: Set<String>
     private let rootOperators: [String: OperatorID]
     private let importedOperatorIDs: Set<OperatorID>
@@ -92,6 +93,7 @@ struct Lowerer {
         formalParameters = Set(spec.formalParameters.map(\.name))
         self.incomingModuleParameters = incomingModuleParameters
         authoredAlgorithm = spec.sourceAlgorithms.first?.model
+        terminationProperty = spec.temporalProperties.first { $0.name == "Termination" }
         var renderedNames = spec.renderedDeclarationNames()
         renderedNames.formUnion(spec.symmetrySets.map { "Symm\($0.variableName)" })
         renderedNames.formUnion(incomingModuleParameters.map(\.operatorName))
@@ -161,7 +163,7 @@ struct Lowerer {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "checkingRegisters",
                 expected: "distinct register declarations and nonempty source names",
                 actual: "duplicate or unnamed register declaration",
-                nextSafeAction: "Declare each checking register once with a unique let binding inside #spec.")
+                nextSafeAction: "Give every checking register a distinct, nonempty name.")
         }
         var checkingRegisterInitializations: [CheckingRegisterID: IRExpr] = [:]
         if !spec.checkingRegisters.isEmpty { requiredStandardModules.insert(.tlc) }
@@ -174,7 +176,7 @@ struct Lowerer {
               Set(spec.parameters.map { $0.reference.name }).count == spec.parameters.count else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "parameters",
                 expected: "distinct parameter declarations and nonempty source names", actual: "duplicate or unnamed parameter declaration",
-                nextSafeAction: "Declare each model parameter once with a unique let binding inside #spec.")
+                nextSafeAction: "Give each configuration let property a distinct name on the model struct.")
         }
         var parameterDomains: [BinderID: IRExpr] = [:]
         for (declaration, parameter) in zip(spec.parameters, layout.parameters) {
@@ -236,7 +238,7 @@ struct Lowerer {
             throw CompilationDiagnostic(code: .duplicateInvariant, stage: .binding,
                 path: "initialStates", expected: "one selected invariant",
                 actual: "\(spec.initialInvariantSelections.count) selections",
-                nextSafeAction: "Select one declared invariant for the initial-state predicate.")
+                nextSafeAction: "Mark one @Invariant property on the model with @Initial.")
         }
         let initialInvariant: PropertyID?
         if let selected = spec.initialInvariantSelections.first {
@@ -244,7 +246,7 @@ struct Lowerer {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .binding,
                     path: "initialStates", expected: "a declared invariant in this model",
                     actual: "an undeclared or foreign invariant handle",
-                    nextSafeAction: "Declare the selected invariant in the same #spec block.")
+                    nextSafeAction: "Mark an @Invariant declared on this model with @Initial.")
             }
             initialInvariant = layout.stateProperties[index].id
         } else {
@@ -319,6 +321,7 @@ struct Lowerer {
                     domain: nil,
                     body: try lower(definition.body, at: "\(path).body", scope: scope),
                     isRecursive: false, capturedBindings: [], referencedOperators: [],
+                    declaredResultType: definition.declaredResultType,
                     evaluatesArgumentsEagerly: definition.evaluatesArgumentsEagerly
                 )
             }
@@ -429,6 +432,20 @@ struct Lowerer {
                 clauseSourceOffsets: spec.actionConstraints.map(\.sourceOffset))
         }
         let scenarios = try lowerValidationScenarios(spec)
+        let postconditionNames = spec.namedPostconditions.map(\.name)
+        let swiftPostconditionNames = spec.namedPostconditions.map(\.swiftName)
+        let occupiedPostconditions = Set(scenarios.compactMap(\.postconditionName))
+        guard Set(swiftPostconditionNames).count == swiftPostconditionNames.count,
+              Set(postconditionNames).count == postconditionNames.count,
+              occupiedPostconditions.isDisjoint(with: postconditionNames) else {
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .binding, path: "postconditions",
+                expected: "unique postcondition method and operator names", actual: "a repeated name",
+                nextSafeAction: "Give each postcondition its own method and formal name.")
+        }
+        let namedPostconditions = try spec.namedPostconditions.map { postcondition in
+            let expression = try lower(postcondition.expression, at: "postconditions.\(postcondition.name)", scope: rootScope)
+            return CompiledNamedPostcondition(swiftName: postcondition.swiftName, name: postcondition.name, expression: expression)
+        }
         let viewNames = spec.stateViews.map(\.name)
         guard Set(viewNames).count == viewNames.count, viewNames.allSatisfy({ !$0.isEmpty }) else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "views",
@@ -454,7 +471,7 @@ struct Lowerer {
                 checkDeadlock: spec.checkDeadlock,
                 parameterDomains: parameterDomains,
                 checkingRegisterInitializations: checkingRegisterInitializations,
-                namedViews: namedViews, validationScenarios: scenarios,
+                namedViews: namedViews, namedPostconditions: namedPostconditions, validationScenarios: scenarios,
                 initializations: orderedInitializations,
                 initialInvariant: initialInvariant,
                 actions: actions,
@@ -658,7 +675,7 @@ struct Lowerer {
                       grouped.contains(id) else {
                     throw CompilationDiagnostic(code: .unsupportedFairnessProfile, stage: .binding,
                         path: "fairnessProfiles.\(profile.name)", expected: "a step in a compiled process fairness group",
-                        actual: name, nextSafeAction: "Exclude a labeled step from a fair Each declaration.")
+                        actual: name, nextSafeAction: "Exclude a turn covered by the process family’s @Fairness rule.")
                 }
                 return id
             })
@@ -797,7 +814,7 @@ struct Lowerer {
         in algorithm: AlgorithmModel
     ) throws -> (properties: [CompiledPropertyLayout], translatorOwnedNames: Set<String>) {
         func isTranslatorTermination(_ temporal: NamedTemporal) -> Bool {
-            guard temporal.name == "Termination",
+            guard temporal.name == "Termination", temporal.bindings.isEmpty,
                   case .eventually(let expression) = temporal.expr
             else { return false }
             if algorithm.processes.isEmpty {
@@ -821,7 +838,12 @@ struct Lowerer {
                 }
             }
 
-            var remaining = Set(algorithm.processes.map(\.domain))
+            func population(_ domain: StateExpr) -> StateExpr {
+                guard let members = domain.literalSetMembers else { return domain }
+                return .value(.set(Set(members)))
+            }
+
+            var remaining = Set(algorithm.processes.map { population($0.domain) })
             var predicates = [expression]
             while let predicate = predicates.popLast() {
                 let domain: StateExpr
@@ -836,7 +858,7 @@ struct Lowerer {
                     guard let id = finishedProcess(in: predicate) else { return false }
                     domain = .setLiteral([id])
                 }
-                guard remaining.remove(domain) != nil else { return false }
+                guard remaining.remove(population(domain)) != nil else { return false }
             }
             return remaining.isEmpty
         }
@@ -892,7 +914,12 @@ struct Lowerer {
             return (properties, translatorOwnedNames)
         }
 
-        return try collect(algorithm.components, path: "components")
+        var plan = try collect(algorithm.components, path: "components")
+        // A struct model declares its temporal properties on the model, outside the process body.
+        if let terminationProperty, isTranslatorTermination(terminationProperty) {
+            plan.translatorOwnedNames.insert(terminationProperty.name)
+        }
+        return plan
     }
 
     private mutating func authoredPlusCalState(
@@ -1181,7 +1208,7 @@ struct Lowerer {
             guard !names.isEmpty, Set(names).count == names.count else {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: path,
                     expected: "distinct actions in a fairness disjunction", actual: names.joined(separator: ", "),
-                    nextSafeAction: "Bind each Do step once and list each binding once in anyOf.")
+                    nextSafeAction: "List each action at most once in the @Fairness rule’s anyOf: argument.")
             }
             let ids = try names.map { try self.action(named: $0, at: "\(path).action") }
             return .init(scope: .actionGroup(ids), isStrong: condition.isStrong)
@@ -1213,7 +1240,7 @@ struct Lowerer {
                       $0.generatedSwiftType == firstBinding.generatedSwiftType }) else {
                 throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: path,
                     expected: "actions over the same process population", actual: names.joined(separator: ", "),
-                    nextSafeAction: "Group only steps from the same Each declaration.")
+                    nextSafeAction: "Use actions from the same @Process family in the quantified @Fairness rule.")
             }
             let ids = try names.map { try self.action(named: $0, at: "\(path).action") }
             for id in ids {
@@ -1224,7 +1251,7 @@ struct Lowerer {
                         throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .lowering,
                             path: "\(path).domain", expected: "an immutable process fairness population",
                             actual: "a domain that reads state or action enabledness",
-                            nextSafeAction: "Declare the actor and its action arguments over immutable domains.")
+                            nextSafeAction: "Use @In with a fixed domain for the process family and its fairness parameter.")
                     }
                 }
             }
@@ -1328,7 +1355,8 @@ struct Lowerer {
             let boundScope = try bind(definition.parameters, at: "\(path).parameters", scope: scope)
             let parameters = try compiledParameters(definition.parameters, scope: boundScope, at: "\(path).parameters")
             let body = try lowerWithReferences(definition.body, at: "\(path).body", scope: boundScope)
-            return (id: id, parameters: parameters, body: body, eager: definition.evaluatesArgumentsEagerly)
+            return (id: id, parameters: parameters, body: body, declaredResultType: definition.declaredResultType,
+                eager: definition.evaluatesArgumentsEagerly)
         }
         let numbers = Dictionary(uniqueKeysWithValues: lowered.enumerated().map { ($1.id, $0) })
         let calls = lowered.map { $0.body.operatorReferences.compactMap { numbers[$0] }.sorted() }
@@ -1338,7 +1366,8 @@ struct Lowerer {
         return lowered.enumerated().map { index, definition in
             CompiledOperatorDefinition(id: definition.id, parameters: definition.parameters, domain: nil,
                 body: definition.body.expression, isRecursive: recursive.contains(index),
-                capturedBindings: [], referencedOperators: [], evaluatesArgumentsEagerly: definition.eager)
+                capturedBindings: [], referencedOperators: [], declaredResultType: definition.declaredResultType,
+                evaluatesArgumentsEagerly: definition.eager)
         }
     }
 
@@ -1418,7 +1447,7 @@ struct Lowerer {
                             code: .unknownReference, stage: .binding, path: path,
                             expected: "a parameter owned by this model",
                             actual: "foreign or undeclared parameter '\(reference.name)'",
-                            nextSafeAction: "Use a parameter declared in this model's specification scope.")
+                            nextSafeAction: "Use a configuration property declared on this model.")
                     }
                     lowered.append(.init(expression: .boundValue(parameter.binder), operatorReferences: [],
                         bindingReferences: [parameter.binder]))
@@ -1429,7 +1458,7 @@ struct Lowerer {
                         throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: path,
                             expected: "a checking register owned by this model",
                             actual: "foreign or undeclared register '\(reference.name)'",
-                            nextSafeAction: "Use a register declared in this model's specification scope.")
+                            nextSafeAction: "Refer to a checking register attached to this model.")
                     }
                     requiredStandardModules.insert(.tlc)
                     if case .setCheckingRegister(_, let value) = expression {
@@ -1519,8 +1548,12 @@ struct Lowerer {
                     }()
                 case .not, .and, .or, .ifThenElse:
                     scheduleBooleanBranch(expression, at: path, scope: scope, on: &tasks)
-                case .printReturning(let value, let result): scheduleBinary(value, result, at: path, scope: scope, operation: .printReturning, on: &tasks)
-                case .printT(let value): scheduleUnary(value, at: path, scope: scope, operation: .printT, on: &tasks)
+                case .printReturning(let value, let result):
+                    requiredStandardModules.insert(.tlc)
+                    scheduleBinary(value, result, at: path, scope: scope, operation: .printReturning, on: &tasks)
+                case .printT(let value):
+                    requiredStandardModules.insert(.tlc)
+                    scheduleUnary(value, at: path, scope: scope, operation: .printT, on: &tasks)
                 case .cardinality(let value): scheduleUnary(value, at: path, scope: scope, operation: .cardinality, on: &tasks)
                 case .powerSet(let value): scheduleUnary(value, at: path, scope: scope, operation: .powerSet, on: &tasks)
                 case .sequenceSet(let value): scheduleUnary(value, at: path, scope: scope, operation: .sequenceSet, on: &tasks)
@@ -1856,7 +1889,7 @@ struct Lowerer {
                         let nested = try bind(names, at: "\(armPath).bindings", scope: scope)
                         compiledArms.append(.init(caseName: arm.caseName, labels: arm.labels, binders: try arm.bindings.map { name in
                             try name.map { try bound($0, in: nested, at: armPath) }
-                        }))
+                        }, tag: arm.tag, tagField: arm.tagField))
                         children.append((arm.body, "\(armPath).body"))
                         childScopes.append(nested)
                     }

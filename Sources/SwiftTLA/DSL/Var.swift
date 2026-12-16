@@ -147,7 +147,7 @@ extension TypedExpression where ExpressionValue: _GeneratedRecordValue {
   }
 }
 
-/// Phantom-typed expression: `Expr<Int>` can only be assigned to `Var<Int>`.
+/// A value expression with a Swift type that describes its formal result.
 @dynamicMemberLookup
 public struct Expr<T: TLAValueType>: TypedExpression {
   public var expr: Self { self }
@@ -163,49 +163,49 @@ extension Expr: ExpressibleByBooleanLiteral where T == Bool {
   public init(booleanLiteral value: Bool) { self.init(value) }
 }
 
-public struct Var<T: TLAValueType>: Sendable, CustomStringConvertible, SpecComponent {
-  public let name: String
-  public let initial: TLAValue?
-  public let sourceIssue: SourceModelIssue?
+package struct Var<T: TLAValueType>: Sendable, CustomStringConvertible, SpecComponent {
+  package let name: String
+  package let initial: TLAValue?
+  package let sourceIssue: SourceModelIssue?
 
-  public init(_ name: String, _ value: T) {
+  package init(_ name: String, _ value: T) {
     self.name = name
     self.initial = value.tlaValue
     self.sourceIssue = value.sourceIssue
   }
-  public init(_ name: String? = nil, _ initial: TLAValue? = nil) {
+  package init(_ name: String? = nil, _ initial: TLAValue? = nil) {
     self.name = name ?? ""
     self.initial = initial
     self.sourceIssue = nil
   }
-  public var description: String { name }
+  package var description: String { name }
   /// Type-safe assignment: `Var<Int>.becomes(5)` — only values matching T.
   @discardableResult
-  public func becomes(_ value: T) -> ActionExpr { .assign(.named(name), value.stateExpr) }
+  package func becomes(_ value: T) -> ActionExpr { .assign(.named(name), value.stateExpr) }
   /// Type-safe assignment: `Var<Int>.becomes(x + 1)` — an expression with value type T.
   @discardableResult
-  public func becomes(_ expr: some TypedExpression<T>) -> ActionExpr { .assign(.named(name), expr.stateExpr) }
+  package func becomes(_ expr: some TypedExpression<T>) -> ActionExpr { .assign(.named(name), expr.stateExpr) }
   /// Returns `UNCHANGED x` — the variable stays the same in the next state.
-  public var stays: ActionExpr { .unchanged(.named(name)) }
+  package var stays: ActionExpr { .unchanged(.named(name)) }
 
 }
 
 extension Var: TypedExpression {
-  public var expr: Expr<T> { Expr(stateExpr) }
+  package var expr: Expr<T> { Expr(stateExpr) }
 }
 
 /// Attaches a guard condition to an action.
 /// `x.becomes(1).when(x == 0)` produces `(x == 0) /\ x' = 1`.
 extension ActionExpr {
   @discardableResult
-  public func when(_ condition: some TypedExpression<Bool>) -> ActionExpr {
+  package func when(_ condition: some TypedExpression<Bool>) -> ActionExpr {
     .and(.guard_(condition.stateExpr), self)
   }
 }
 
 public protocol StateExprConvertible: Sendable { var stateExpr: StateExpr { get } }
 extension StateExpr: StateExprConvertible { public var stateExpr: StateExpr { self } }
-extension Var: StateExprConvertible { public var stateExpr: StateExpr { .variable(name) } }
+extension Var: StateExprConvertible { package var stateExpr: StateExpr { .variable(name) } }
 
 public protocol TLAValueConvertible: Sendable {
   var tlaValue: TLAValue { get }
@@ -295,26 +295,26 @@ extension StateExpr {
     .tupleLiteral(elements.map(\.stateExpr))
   }
   public static func record(_ fields: [String: StateExpr]) -> StateExpr { .recordLiteral(.init(fields)) }
-  public static func enabled(_ action: ActionDecl) -> StateExpr { .enabledAction(action.name) }
+  package static func enabled(_ action: ActionDecl) -> StateExpr { .enabledAction(action.name) }
 
   // MARK: - Var-based bound variables
 
-  public static func forAll(
+  package static func forAll(
     _ variable: Var<some TLAValueType>, in set: StateExpr, _ body: StateExpr
   ) -> StateExpr {
     .forAll(set, variable.name, body)
   }
-  public static func exists(
+  package static func exists(
     _ variable: Var<some TLAValueType>, in set: StateExpr, _ body: StateExpr
   ) -> StateExpr {
     .exists(set, variable.name, body)
   }
-  public static func choose(
+  package static func choose(
     _ variable: Var<some TLAValueType>, from set: StateExpr, matching predicate: StateExpr
   ) -> StateExpr {
     .choose(set, variable.name, predicate)
   }
-  public static func functionLiteral(
+  package static func functionLiteral(
     _ variable: Var<some TLAValueType>, in domain: StateExpr, _ body: StateExpr
   ) -> StateExpr {
     .functionLiteral(domain, variable.name, body)
@@ -337,21 +337,21 @@ extension ActionExpr {
   /// Chooses a member for an explicit lexical binding. Pass that binding to
   /// guards, assignments, and operator arguments; model variables still read
   /// their current-state values throughout the action.
-  public static func exists(
+  package static func exists(
     _ name: String, from set: some StateExprConvertible,
     _ body: (StateExpr) -> ActionExpr
   ) -> ActionExpr {
     .existsAction(name, set.stateExpr, body(.variable(name)))
   }
 
-  public static func ifElse(
+  package static func ifElse(
     _ condition: some StateExprConvertible,
     then: ActionExpr, else: ActionExpr
   ) -> ActionExpr {
     .ifElse(condition.stateExpr, then, `else`)
   }
 
-  public static func define(
+  package static func define(
     _ name: String, as value: some StateExprConvertible,
     in body: ActionExpr
   ) -> ActionExpr {
@@ -361,20 +361,20 @@ extension ActionExpr {
 
 extension StateExpr {
   /// Shorthand for single-element set: `.set(value)` = `setLiteral([value])`.
-  public static func singleton(_ element: some StateExprConvertible) -> StateExpr {
+  package static func singleton(_ element: some StateExprConvertible) -> StateExpr {
     .setLiteral([element.stateExpr])
   }
 }
 
 extension StateExpr {
-  public static func `if`(
+  package static func `if`(
     _ condition: some StateExprConvertible, then: some StateExprConvertible,
     else: some StateExprConvertible
   ) -> StateExpr {
     .ifThenElse(condition.stateExpr, then.stateExpr, `else`.stateExpr)
   }
 
-  public static func firstMatch(
+  package static func firstMatch(
     _ cases: (when: StateExpr, then: StateExpr)...,
     fallback: StateExpr? = nil
   ) -> StateExpr {

@@ -236,7 +236,7 @@ struct PairedMachineCombinationTests {
 
         #expect(failure?.code == .unknownReference)
         #expect(failure?.path == "pair.wires.asker.request")
-        #expect(failure?.actual == #"no Do step for 'sleep'; steps: ["serve"]"#)
+        #expect(failure?.actual == #"no independent action named 'sleep'; actions: ["serve"]"#)
     }
 
     @Test("a wire must carry the payload its action takes")
@@ -284,7 +284,7 @@ struct PairedMachineCombinationTests {
         #expect(failure?.path == "pair.wires.request")
     }
 
-    @Test("a model with more than state, Do steps and properties cannot join a pair")
+    @Test("a member with a state constraint cannot join a pair")
     func unsupportedMember() {
         var asker = Fixture.asker
         asker.constraints = [.init(.bool(true))]

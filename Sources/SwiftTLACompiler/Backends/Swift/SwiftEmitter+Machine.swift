@@ -152,13 +152,13 @@ extension SwiftEmitter {
         public var state: State { _execution.state }
         public var snapshot: Snapshot { _execution }
         """)
-        try addStructuralIdentity(to: &stateDeclarations, fields: api.variables.map {
-            (name: $0.swiftIdentifier, type: program.variableTypes[$0.id]!)
-        })
         if let state = model.authoredHeader?.state {
             if state != "State" { declarations += try nativeDeclarations("public typealias State = \(state)") }
             declarations += stateDeclarations.dropFirst()
         } else {
+            try addStructuralIdentity(to: &stateDeclarations, fields: api.variables.map {
+                (name: $0.swiftIdentifier, type: program.variableTypes[$0.id]!)
+            })
             declarations += stateDeclarations
         }
         return declarations
@@ -323,27 +323,15 @@ extension SwiftEmitter {
         }
     }
 
-    private func authoredDictionaryIdentity(_ id: VariableID) -> Bool {
-        guard model.authoredHeader?.state != nil,
-              program.layout.variables[id.ordinal].authoredSwiftType?.isSwiftDictionaryOfFormalValues == true,
-              let type = program.variableTypes[id] else { return false }
-        return containsSourceNominal(type) || needsStateProjection(id)
-    }
-
-    private func snapshotPublicFields() -> [(name: String, formal: Bool)] {
-        guard model.api.variables.contains(where: { authoredDictionaryIdentity($0.id) }) else { return [] }
-        let nominalFields = Set(model.authoredStateIdentityFields)
-        return model.api.variables.map {
-            ($0.swiftIdentifier, authoredDictionaryIdentity($0.id) || nominalFields.contains($0.argumentLabel))
-        }
-    }
+    /// The snapshot compares its public state with the State's own Swift `==`.
+    private func snapshotPublicFields() -> [(name: String, formal: Bool)] { [] }
 
     private func structuralIdentityMembers(
         fields: [(name: String, type: CompiledValueType)],
         cases: [(name: String, types: [CompiledValueType])], includingPublicState: Bool
     ) throws -> [DeclSyntax] {
-        guard fields.contains(where: { needsIdentityHelper($0.type) })
-                || cases.contains(where: { $0.types.contains(where: needsIdentityHelper) })
+        guard fields.contains(where: { program.enums.hasAliasedCases($0.type) })
+                || cases.contains(where: { $0.types.contains(where: program.enums.hasAliasedCases) })
                 || (includingPublicState && !snapshotPublicFields().isEmpty) else { return [] }
         let bodies = try structuralIdentityBodies(fields: fields, cases: cases,
             includingPublicState: includingPublicState)
@@ -353,11 +341,6 @@ extension SwiftEmitter {
     private func structuralEquivalence(_ type: CompiledValueType) throws -> String {
         let bodies = try structuralIdentityBodies(fields: [], cases: [], includingPublicState: false, value: type)
         return "{ (lhs: \(try swiftType(type)), rhs: \(try swiftType(type))) -> \(nativeBoolType) in\n\(bodies.equality)\n}"
-    }
-
-    private func needsIdentityHelper(_ type: CompiledValueType) -> Bool {
-        // These native collections already compare and hash through the generated identity policy.
-        containsSourceNominal(type) && nativeSetIdentity(for: type) == nil && nativeDictionaryIdentities(for: type) == nil
     }
 
     private func structuralIdentityBodies(
@@ -376,10 +359,10 @@ extension SwiftEmitter {
             return result
         }
         func equal(_ type: CompiledValueType, _ lhs: String, _ rhs: String) -> String {
-            needsIdentityHelper(type) ? "_identityEqual\(index(type))(\(lhs), \(rhs))" : "(\(lhs) == \(rhs))"
+            program.enums.hasAliasedCases(type) ? "_identityEqual\(index(type))(\(lhs), \(rhs))" : "(\(lhs) == \(rhs))"
         }
         func hash(_ type: CompiledValueType, _ value: String, into hasher: String) -> String {
-            needsIdentityHelper(type)
+            program.enums.hasAliasedCases(type)
                 ? "_identityHash\(index(type))(\(value), into: &\(hasher))" : "\(hasher).combine(\(value))"
         }
         func member(_ name: String) -> String {
@@ -430,7 +413,7 @@ extension SwiftEmitter {
             } else {
                 switch type {
                 case .named(let name):
-                    let rank = try enumRankName(name)
+                    let rank = "\(model.machineTypeName).\(try enumRankName(name))"
                     equalityBody = "return \(rank)(lhs) == \(rank)(rhs)"
                     hashBody = "hasher.combine(\(rank)(value))"
                 case .tuple(let elements):
@@ -734,7 +717,7 @@ extension SwiftEmitter {
         let merges = try program.layout.variables.map { slot in
             let name = variable(slot.id)
             let type = program.variableTypes[slot.id]!
-            if needsIdentityHelper(type) {
+            if program.enums.hasAliasedCases(type) {
                 return """
                 guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result.\(name), other.\(name), equivalent: { lhs, rhs in
                     let _mergeEqual_\(name) = \(try structuralEquivalence(type))
@@ -1190,13 +1173,12 @@ extension SwiftEmitter {
                     body = "guard \(source.reference) else { \(rejection) }\ntry emit(\(passed))"
                 }
             case .existsAction(let binding, let domainExpression, let child):
-                let element = program.bindingTypes[binding]!
                 let domain = try operand(domainExpression).reference
                 let visit = childCall(child, binding: binding, emit: "{ _branchUpdates.append($0) }")
                 body = """
                 var _firstFailure: NativeMachineEvaluationError?
                 var _branchUpdates: [_Updates] = []
-                for \(binder(binding)) in \(domain).sorted(by: \(try ordering(element))) {
+                for \(binder(binding)) in \(domain) {
                     _branchUpdates.removeAll(keepingCapacity: true)
                     \(alternative(visit))
                 }

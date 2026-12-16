@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Foundation
 import SwiftTLA
 import Testing
@@ -58,7 +59,7 @@ struct SequenceFoldExportTests {
 
     @Test("a total sequence fold is one FoldRight call with the closure, the sequence, then the base")
     func sequenceFold() throws {
-        let tla = try CompiledModel(source: Self.model, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
+        let tla = try CompiledModel(fixtureSource: Self.model, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
         #expect(tla.contains("FoldRight(LAMBDA item, total_1 : (item = total_1), values, FALSE)"))
         #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
         for expansion in ["foldSuffix", "foldCombine", "foldSequence", "foldBase"] {
@@ -71,7 +72,7 @@ struct SequenceFoldExportTests {
         let source = Self.model
             .replacingOccurrences(of: "var values: [Bool] = [true, false, true]", with: "var seq: [Bool] = [true, false, true]\n        var op: Int = 0")
             .replacingOccurrences(of: "state.values.expr", with: "state.seq.expr")
-        let tla = try CompiledModel(source: source, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
+        let tla = try CompiledModel(fixtureSource: source, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
         #expect(tla.contains("VARIABLES seq, op, total\n"))
         #expect(tla.contains("LOCAL FoldRight(op_(_, _), seq_, base) ==\n"))
         #expect(tla.contains("IN op_(seq_[x], iter(s \\ {x}))\n"))
@@ -88,8 +89,7 @@ struct SequenceFoldExportTests {
         #expect(tla.contains("FoldRight(LAMBDA factor, total : (factor * total), "))
         #expect(tla.contains("FoldRight(LAMBDA diskBit, total : (diskBit + total), "))
         #expect(tla.contains("FoldRight(LAMBDA tower, total : (tower + total), towers, 0)"))
-        // The imported Functions module binds `base`, so the definition's parameter takes another name.
-        #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base_) ==\n", in: tla) == 1)
+        #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
         #expect(!tla.contains("foldSuffix"))
     }
 
@@ -101,7 +101,7 @@ struct SequenceFoldExportTests {
             ("faded", .constant("Faded")), ("empty", .constant("MeetingPlaceEmpty")),
         ])).tlaBundle.tla
         #expect(tla.contains("FoldRight(LAMBDA count, accumulated : (count + accumulated), "))
-        #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base_) ==\n", in: tla) == 1)
+        #expect(Self.occurrences(of: Self.foldRight, in: tla) == 1)
         #expect(!tla.contains("foldSuffix"))
     }
 
@@ -139,8 +139,8 @@ struct SequenceFoldExportTests {
 
     @Test("a fold that only a refinement mapping writes calls the root module's FoldRight")
     func foldInRefinementMapping() throws {
-        let target = try CompiledModel(source: Self.refinement, declarationNamed: "TotalTarget")
-        let source = try CompiledModel(source: Self.refinement, declarationNamed: "ListSource")
+        let target = try CompiledModel(fixtureSource: Self.refinement, declarationNamed: "TotalTarget")
+        let source = try CompiledModel(fixtureSource: Self.refinement, declarationNamed: "ListSource")
         let tla = try source.render(linking: [target]).tlaBundle.tla
         #expect(tla.contains("abstract == INSTANCE TotalTarget WITH value <- (FoldRight(LAMBDA item, total : (item + total), values, 0))\n"))
         #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base) ==\n", in: tla) == 1)

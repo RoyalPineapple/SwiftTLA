@@ -2,38 +2,35 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum ParameterizedAtomicSteps: Sendable {
-    package struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([0]), Set<Int>([0, 1])])) package let members: Set<Int>
+package struct ParameterizedAtomicSteps: Sendable {
+    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([0]), Set<Int>([0, 1])])) package let members: Set<Int>
+
+    package var value: Int = 0
+    package var copied: Int = 0
+
+    @Action("select") mutating func select(@In(\Self.members) member: Int) {
+        value = member
+        copied = value
+        assert(copied == member)
     }
 
-    package struct State {
-        package var value: Int = 0
-        package var copied: Int = 0
+    @Action("transfer") mutating func transfer(@In(\Self.members) source: Int, @In(\Self.members) destination: Int) {
+        require(source != destination && value == source)
+        value = destination
+        copied = value
+        assert(copied == destination)
     }
 
-    package enum Action: Hashable, Sendable {
-        case select(member: Int)
-        case transfer(source: Int, destination: Int)
-    }
+    @Invariant("ordered") var ordered: Bool { value == copied && value >= 0 && value <= 1 }
+}
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Do(Action.Label.select, over: config.members) { member in
-                Assign(state.value, to: member)
-                Assign(state.copied, to: state.value)
-                Assert(state.copied == member)
-            }
-            Do(Action.Label.transfer, over: config.members, config.members) { source, destination in
-                Guard(source != destination && state.value == source)
-                Assign(state.value, to: destination)
-                Assign(state.copied, to: state.value)
-                Assert(state.copied == destination)
-            }
-            Invariant("ordered") { state.value == state.copied && state.value >= 0 && state.value <= 1 }
-            SwiftTLA.Validation("Empty") { Bind(config.members, to: Set<Int>([])) }.expectDeadlock(.violated)
-            SwiftTLA.Validation("One") { Bind(config.members, to: Set<Int>([0])) }
-            SwiftTLA.Validation("Two") { Bind(config.members, to: Set<Int>([0, 1])) }
-        }
+extension ParameterizedAtomicSteps {
+    package static func scenarios() throws -> [Machine.ValidationScenario] {
+        let properties = Set(Machine.Property.allCases)
+        return [
+            .run("Empty", configuration: try .init(members: []), checking: properties, deadlock: .violated),
+            .run("One", configuration: try .init(members: [0]), checking: properties),
+            .run("Two", configuration: try .init(members: [0, 1]), checking: properties)
+        ]
     }
 }

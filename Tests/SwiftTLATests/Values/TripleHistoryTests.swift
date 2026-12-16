@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
@@ -19,9 +20,9 @@ struct TripleHistoryTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum TripleHistoryModel {
-    struct State {
+    @_FixtureState struct State {
         var history: Triple<Int, Int, FormalString>
     }
 

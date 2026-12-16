@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
@@ -28,7 +29,7 @@ struct TemporalPopulationTests {
 
     @Test("configured temporal members recur independently in generated native checking")
     func checksEachMember() throws {
-        for scenario in try RecurringPopulation.Machine.validationScenarios() {
+        for scenario in try RecurringPopulation.scenarios() {
             let graph = try scenario.explore(maximumStates: 20)
             #expect(graph.temporalResults[.EachRecurs]?.status ==
                 (scenario.configuration.members.contains(2) ? .violated : .satisfied))
@@ -38,8 +39,10 @@ struct TemporalPopulationTests {
             let native = try NativeScenarioRun(scenario, maximumStates: 20)
             try native.validateExpectations()
             let tla = try renderCorpusValidation(scenario).tlaBundle.tla
-            #expect(tla.contains("EachRecurs == (\\A _process \\in members: []<>(value = _process))"))
-            #expect(tla.contains("EachVisits == (\\A _process \\in members: <>visited[_process])"))
+            #expect(try normalizedMemberDefinition("EachRecurs", in: tla)
+                == "EachRecurs == (\\A _process \\in members: []<>(value = _process))")
+            #expect(try normalizedMemberDefinition("EachVisits", in: tla)
+                == "EachVisits == (\\A _process \\in members: <>visited[_process])")
         }
     }
 
@@ -62,16 +65,13 @@ struct TemporalPopulationTests {
 
     @Test("authored PlusCal exports the same quantified temporal properties")
     func exportsAuthoredProperties() throws {
-        for scenario in try RecurringPopulation.Machine.validationScenarios() {
+        for scenario in try RecurringPopulation.scenarios() {
             let rendered = try renderCorpusValidation(scenario)
             let plusCal = try rendered.plusCalBundle()
             #expect(plusCal.root.cfg == rendered.tlaBundle.cfg)
             #expect(plusCal.root.tla.contains("CONSTANTS members"))
-            for definition in [
-                "EachRecurs == (\\A _process \\in members: []<>(value = _process))",
-                "EachVisits == (\\A _process \\in members: <>visited[_process])"
-            ] {
-                #expect(rendered.tlaBundle.tla.contains(definition))
+            for name in ["EachRecurs", "EachVisits"] {
+                let (definition, _) = try memberQuantifier(name, in: rendered.tlaBundle.tla)
                 #expect(plusCal.root.tla.components(separatedBy: definition).count == 2)
             }
         }

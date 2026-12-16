@@ -5,8 +5,8 @@ import Testing
 
 @Suite(PublishedPortsScope())
 struct BoulangerCorpusRenderingTests {
-    @Test("Boulanger preserves its Algorithm source through parser and builder")
-    func parserBuilderFidelity() throws {
+    @Test("Boulanger exports its process labels, fairness, and published checks")
+    func processFormalExport() throws {
 
         let scenario = BoulangerChecks.mcBoulanger
         #expect(scenario.name == "MCBoulanger")

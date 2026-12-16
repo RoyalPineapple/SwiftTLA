@@ -14,6 +14,42 @@ struct EngineSourceLayoutTests {
         return expanded
     }
 
+    @Test("An engine struct expands its generated state, configuration and payload action")
+    func structModel() throws {
+        let expanded = try Self.expand("""
+            @TLAModel
+            struct EngineCounter {
+                enum Phase: String, CaseIterable, Sendable { case ready }
+                let bound: Int
+                var count = 0
+                var phase: Phase = .ready
+
+                @Action("Advance") mutating func advance(@In(1...2) delta: Int) {
+                    require(count < bound)
+                    count += delta
+                }
+            }
+
+            extension State {}
+            """)
+        for marker in ["@TLAModel", "@Action", "@_TLA", "@TLAName"] {
+            #expect(!expanded.contains(marker))
+        }
+        for declaration in ["struct State", "struct Machine", "struct Configuration", "case advance(delta: Int)"] {
+            #expect(expanded.contains(declaration))
+        }
+        let extensions = Parser.parse(source: expanded).statements.compactMap { $0.item.as(ExtensionDeclSyntax.self) }
+        func targets(conformingTo name: String) -> [String] {
+            extensions.filter { declaration in
+                declaration.inheritanceClause?.inheritedTypes.contains { $0.type.trimmedDescription == name } == true
+            }.map { $0.extendedType.trimmedDescription }
+        }
+        #expect(targets(conformingTo: "SwiftTLA._AuthoredModelState") == ["EngineCounter.State"])
+        #expect(targets(conformingTo: "SwiftTLA.GeneratedModelConfiguration") == ["EngineCounter.Configuration"])
+        #expect(targets(conformingTo: "SwiftTLA.FiniteTLAValueDomain") == ["EngineCounter.Phase"])
+        #expect(extensions.filter { $0.extendedType.trimmedDescription == "State" }.count == 1)
+    }
+
     @Test("a shared type and a library in one file become plain Swift that a plugin can link")
     func sharedDeclarations() throws {
         let expanded = try Self.expand("""

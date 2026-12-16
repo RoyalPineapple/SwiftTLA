@@ -1,7 +1,8 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 struct ConjunctiveFrameModel {
     static var spec: TLASpec {
         #spec("ConjunctiveFrameModel") {

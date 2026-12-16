@@ -1,10 +1,10 @@
-public enum ActionTarget: Hashable, Sendable {
+package enum ActionTarget: Hashable, Sendable {
     case named(String)
     case programCounter
     case procedureStack
 }
 
-public indirect enum ActionExpr: Hashable, Sendable {
+package indirect enum ActionExpr: Hashable, Sendable {
     case assign(ActionTarget, StateExpr)
     case unchanged(ActionTarget)
     case guard_(StateExpr)
@@ -167,35 +167,35 @@ extension ActionExpr {
 }
 
 extension ActionExpr {
-    @discardableResult public static func && (lhs: ActionExpr, rhs: ActionExpr) -> ActionExpr { .and(lhs, rhs) }
-    @discardableResult public static func || (lhs: ActionExpr, rhs: ActionExpr) -> ActionExpr { .or(lhs, rhs) }
+    @discardableResult package static func && (lhs: ActionExpr, rhs: ActionExpr) -> ActionExpr { .and(lhs, rhs) }
+    @discardableResult package static func || (lhs: ActionExpr, rhs: ActionExpr) -> ActionExpr { .or(lhs, rhs) }
 }
 
 extension ActionExpr {
-    @discardableResult public static func && (lhs: ActionExpr, rhs: StateExpr) -> ActionExpr { .and(lhs, .guard_(rhs)) }
-    @discardableResult public static func && (lhs: StateExpr, rhs: ActionExpr) -> ActionExpr { .and(.guard_(lhs), rhs) }
-    @discardableResult public static func || (lhs: ActionExpr, rhs: StateExpr) -> ActionExpr { .or(lhs, .guard_(rhs)) }
-    @discardableResult public static func || (lhs: StateExpr, rhs: ActionExpr) -> ActionExpr { .or(.guard_(lhs), rhs) }
+    @discardableResult package static func && (lhs: ActionExpr, rhs: StateExpr) -> ActionExpr { .and(lhs, .guard_(rhs)) }
+    @discardableResult package static func && (lhs: StateExpr, rhs: ActionExpr) -> ActionExpr { .and(.guard_(lhs), rhs) }
+    @discardableResult package static func || (lhs: ActionExpr, rhs: StateExpr) -> ActionExpr { .or(lhs, .guard_(rhs)) }
+    @discardableResult package static func || (lhs: StateExpr, rhs: ActionExpr) -> ActionExpr { .or(.guard_(lhs), rhs) }
 }
 
 extension ActionExpr {
     @discardableResult
-    public static func && (lhs: some TypedExpression<Bool>, rhs: ActionExpr) -> ActionExpr {
+    package static func && (lhs: some TypedExpression<Bool>, rhs: ActionExpr) -> ActionExpr {
         .and(.guard_(lhs.stateExpr), rhs)
     }
 
     @discardableResult
-    public static func && (lhs: ActionExpr, rhs: some TypedExpression<Bool>) -> ActionExpr {
+    package static func && (lhs: ActionExpr, rhs: some TypedExpression<Bool>) -> ActionExpr {
         .and(lhs, .guard_(rhs.stateExpr))
     }
 
     @discardableResult
-    public static func || (lhs: some TypedExpression<Bool>, rhs: ActionExpr) -> ActionExpr {
+    package static func || (lhs: some TypedExpression<Bool>, rhs: ActionExpr) -> ActionExpr {
         .or(.guard_(lhs.stateExpr), rhs)
     }
 
     @discardableResult
-    public static func || (lhs: ActionExpr, rhs: some TypedExpression<Bool>) -> ActionExpr {
+    package static func || (lhs: ActionExpr, rhs: some TypedExpression<Bool>) -> ActionExpr {
         .or(lhs, .guard_(rhs.stateExpr))
     }
 }

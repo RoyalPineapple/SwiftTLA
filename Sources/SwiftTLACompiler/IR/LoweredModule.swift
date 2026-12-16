@@ -35,6 +35,7 @@ package struct CompiledGeneratedModelRefinement: Sendable {
     package let name: String
     package let instanceName: String
     package let targetModelType: String
+    package let destination: RefinementDestination
     package let behavior: ModelBehavior
     package let parameters: [CompiledGeneratedModelBinding]
     package let state: [CompiledGeneratedModelBinding]
@@ -45,7 +46,7 @@ package struct CompiledGeneratedModelRefinement: Sendable {
 
     func mapBindings(_ transform: (CompiledGeneratedModelBinding) throws -> CompiledGeneratedModelBinding) rethrows -> Self {
         .init(id: id, name: name, instanceName: instanceName, targetModelType: targetModelType,
-            behavior: behavior,
+            destination: destination, behavior: behavior,
             parameters: try parameters.map(transform),
             state: try state.map(transform))
     }

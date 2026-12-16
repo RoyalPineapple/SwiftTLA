@@ -5,52 +5,44 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum BarrierModel {
+package struct BarrierModel {
     package enum Location: String, CaseIterable {
         case arriving = "b0"
         case waiting = "b1"
     }
 
-    package struct State {
-        @TLAName("pc") package var locations: [Int: Location]
+    @TLAName("N") package let processCount: Int
+    var processes: ClosedRange<Int> { 1...processCount }
+
+    @TLAName("pc") package var locations: [Int: Location]
+
+    init(processCount: Int) {
+        self.processCount = processCount
+        locations = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Location.arriving) })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("b0") case arrive(process: Int)
-        @TLAName("b1") case release
+    @Action("b0") mutating func arrive(@In(\Self.processes) process: Int) {
+        require(locations[process]! == .arriving)
+        locations[process] = .waiting
     }
 
-    package struct Configuration {
-        @TLAName("N") package let processCount: Int
+    @Action("b1") mutating func release() {
+        require(processes.allSatisfy { process in locations[process]! == .waiting })
+        locations = Dictionary(uniqueKeysWithValues: processes.map { process in (process, Location.arriving) })
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Barrier") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers)
-            let processes = IntRange(1, through: config.processCount)
-            let state = State.initially(in: scope, locations: .value(Dictionary<Int, Location>.mapping(over: processes) { _ in Location.arriving }))
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(locations.keys) == Set(processes)
+            && processes.allSatisfy { process in locations[process]! == .arriving || locations[process]! == .waiting }
+    }
 
-            Do(Action.Label.arrive, over: processes) { process in
-                Guard(state.locations[process] == Location.arriving)
-                state.locations[process].set(Location.waiting)
-            }
-            Do(Action.Label.release) {
-                Guard(processes.allSatisfy { process in state.locations[process] == Location.waiting })
-                state.locations.set(Dictionary<Int, Location>.mapping(over: processes) { _ in Location.arriving })
-            }
-
-            Invariant("TypeOK") {
-                state.locations.keys == processes
-                processes.allSatisfy { process in state.locations[process] == Location.arriving || state.locations[process] == Location.waiting }
-            }
-            Temporal("BarrierProperty", .alwaysStep(on: state.locations) { before, after in
-                processes.allSatisfy { p in
-                    processes.allSatisfy { q in
-                        before[p] != Location.arriving || before[q] != Location.waiting || after[q] == Location.waiting
-                    }
+    @Temporal("BarrierProperty") var barrierProperty: TemporalProperty {
+        .alwaysStep(on: locations) { before, after in
+            processes.allSatisfy { p in
+                processes.allSatisfy { q in
+                    before[p]! != .arriving || before[q]! != .waiting || after[q]! == .waiting
                 }
-            })
-
+            }
         }
     }
 }

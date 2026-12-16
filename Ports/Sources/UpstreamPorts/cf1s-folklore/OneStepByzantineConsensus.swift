@@ -4,103 +4,121 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum OneStepByzantineConsensusModel {
+@TLAModel(named: "cf1s_folklore")
+package struct OneStepByzantineConsensusModel {
     package enum Phase: String, CaseIterable, Sendable {
         case v0 = "V0", v1 = "V1", s0 = "S0", s1 = "S1", d0 = "D0", d1 = "D1", u0 = "U0", u1 = "U1", byz = "BYZ"
     }
 
-    package struct Configuration {
-        @TLAName("N") @TLADomain(IntRange(1, through: 4)) package let processCount: Int
-        @TLAName("T") @TLADomain(IntRange(0, through: 1)) package let faultTolerance: Int
-        @TLAName("F") @TLADomain(IntRange(0, through: 1)) package let faultCount: Int
+    enum Move: CaseIterable {
+        case receiveZero, receiveOne, proposeZero, proposeOne, decideZero, decideOne, fallback, becomeByzantine, stutter
     }
 
-    package struct State {
-        package var pc: [Int: Phase]
-        package var nSnt0: Int = 0
-        package var nSnt1: Int = 0
-        package var nSnt0F: Int = 0
-        package var nSnt1F: Int = 0
-        package var nFaulty: Int = 0
-        package var nRcvd0: [Int: Int]
-        package var nRcvd1: [Int: Int]
+    @TLAName("N") @TLADomain(IntRange(1, through: 4)) package let processCount: Int
+    @TLAName("T") @TLADomain(IntRange(0, through: 1)) package let faultTolerance: Int
+    @TLAName("F") @TLADomain(IntRange(0, through: 1)) package let faultCount: Int
+
+    package var pc: [Int: Phase]
+    package var nSnt0 = 0
+    package var nSnt1 = 0
+    package var nSnt0F = 0
+    package var nSnt1F = 0
+    package var nFaulty = 0
+    package var nRcvd0: [Int: Int]
+    package var nRcvd1: [Int: Int]
+
+    init(processCount: Int, faultTolerance: Int, faultCount: Int) {
+        self.processCount = processCount
+        self.faultTolerance = faultTolerance
+        self.faultCount = faultCount
+        pc = oneOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
+        nRcvd0 = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
+        nRcvd1 = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case next = "Next"
+    @Assumption var validFaultThreshold: Bool {
+        processCount > 3 * faultTolerance && faultTolerance >= faultCount && faultCount >= 0
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "cf1s_folklore") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let processCount = config.processCount
-            let faultTolerance = config.faultTolerance
-            let faultCount = config.faultCount
-            Assume(processCount > 3 * faultTolerance && faultTolerance >= faultCount && faultCount >= 0)
-            let processes = IntRange(1, through: processCount)
-            let quorum = processCount - faultTolerance
-            let state = State.initially(in: scope,
-                pc: .oneOf(Functions(from: processes, to: Set<Phase>([.v0, .v1]))),
-                nRcvd0: .value(Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }),
-                nRcvd1: .value(Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }))
+    var processes: Set<Int> { Set(1...processCount) }
+    var quorum: Int { processCount - faultTolerance }
+    var counts: ClosedRange<Int> { 0...processCount }
 
-            Do(Action.next) {
-                With(processes) { process in
-                    Let(state.pc[process]) { phase in
-                        Either {
-                            When(state.nRcvd0[process] < state.nSnt0 + state.nSnt0F) { state.nRcvd0[process] += 1 }
-                            When(state.nRcvd1[process] < state.nSnt1 + state.nSnt1F) { state.nRcvd1[process] += 1 }
-                            When(phase == Phase.v0) {
-                                state.pc[process].set(Phase.s0)
-                                state.nSnt0 += 1
-                            }
-                            When(phase == Phase.v1) {
-                                state.pc[process].set(Phase.s1)
-                                state.nSnt1 += 1
-                            }
-                            When((phase == Phase.s0 || phase == Phase.s1) && state.nRcvd0[process] + state.nRcvd1[process] >= quorum) {
-                                Either {
-                                    When(state.nRcvd0[process] >= quorum) { state.pc[process].set(Phase.d0) }
-                                    When(state.nRcvd1[process] >= quorum) { state.pc[process].set(Phase.d1) }
-                                    When(state.nRcvd0[process] < quorum && state.nRcvd1[process] < quorum) {
-                                        state.pc[process].set(If(phase == Phase.s0, then: Phase.u0, else: Phase.u1))
-                                    }
-                                }
-                            }
-                            // With at most one fault, the published V1 branch requires nSnt0F' to be both 0 and 1.
-                            When(state.nFaulty < faultCount && phase != Phase.byz && phase != Phase.v1) {
-                                state.pc[process].set(Phase.byz)
-                                state.nFaulty += 1
-                                state.nSnt0F.set(If(phase == Phase.v0, then: state.nSnt0F + 1, else: state.nSnt0F))
-                            }
-                            When(true) { Skip() }
-                        }
-                    }
-                }
+    @Action("Next") mutating func next() {
+        let process = oneOf(processes)
+        let phase = pc[process]!
+        let receivedZero = nRcvd0[process]!
+        let receivedOne = nRcvd1[process]!
+        let canDecide = (phase == .s0 || phase == .s1) && receivedZero + receivedOne >= quorum
+
+        let move = oneOf(Move.allCases)
+
+        switch move {
+        case .receiveZero:
+            require(receivedZero < nSnt0 + nSnt0F)
+            nRcvd0[process]! += 1
+        case .receiveOne:
+            require(receivedOne < nSnt1 + nSnt1F)
+            nRcvd1[process]! += 1
+        case .proposeZero:
+            require(phase == .v0)
+            pc[process] = .s0
+            nSnt0 += 1
+        case .proposeOne:
+            require(phase == .v1)
+            pc[process] = .s1
+            nSnt1 += 1
+        case .decideZero:
+            require(canDecide && receivedZero >= quorum)
+            pc[process] = .d0
+        case .decideOne:
+            require(canDecide && receivedOne >= quorum)
+            pc[process] = .d1
+        case .fallback:
+            require(canDecide && receivedZero < quorum && receivedOne < quorum)
+            pc[process] = phase == .s0 ? Phase.u0 : Phase.u1
+        case .becomeByzantine:
+            // With at most one fault, the published V1 branch requires nSnt0F' to be both 0 and 1.
+            require(nFaulty < faultCount && phase != .byz && phase != .v1)
+            pc[process] = .byz
+            nFaulty += 1
+            if phase == .v0 {
+                nSnt0F += 1
             }
-            // Faulty is the only branch that increments the fault count.
-            WeakFairnessNext(preserving: state.nFaulty)
-            let counts = IntRange(0, through: processCount)
-            let phases = Phase.all
-            Invariant("TypeOK") {
-                counts.contains(state.nSnt0) && counts.contains(state.nSnt1) && counts.contains(state.nSnt0F) && counts.contains(state.nSnt1F)
-                state.nFaulty >= 0 && state.nFaulty <= faultCount
-                state.pc.keys == processes && state.nRcvd0.keys == processes && state.nRcvd1.keys == processes
-                processes.allSatisfy { process in
-                    phases.contains(state.pc[process]) && counts.contains(state.nRcvd0[process]) && counts.contains(state.nRcvd1[process])
-                }
-            }
-            let zeroOnly = processes.allSatisfy { process in
-                state.pc[process] != Phase.u0 && state.pc[process] != Phase.u1 && state.pc[process] != Phase.d1
-            }
-            let oneOnly = processes.allSatisfy { process in
-                state.pc[process] != Phase.u0 && state.pc[process] != Phase.u1 && state.pc[process] != Phase.d0
-            }
-            Temporal("OneStep0_Ltl", .conditional(processes.allSatisfy { process in state.pc[process] == Phase.v0 },
-                then: .always(zeroOnly), else: .always(true)))
-            Temporal("OneStep1_Ltl", .conditional(processes.allSatisfy { process in state.pc[process] == Phase.v1 },
-                then: .eventually(oneOnly), else: .always(true)))
+        case .stutter:
+            break
         }
+    }
+
+    // Faulty is the only branch that increments the fault count.
+    @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: nFaulty) }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        counts.contains(nSnt0) && counts.contains(nSnt1) && counts.contains(nSnt0F) && counts.contains(nSnt1F)
+            && (0...faultCount).contains(nFaulty)
+            && Dictionary.all(from: processes, to: Phase.allCases).contains(pc)
+            && Dictionary.all(from: processes, to: counts).contains(nRcvd0)
+            && Dictionary.all(from: processes, to: counts).contains(nRcvd1)
+    }
+
+    var zeroOnly: Bool {
+        processes.allSatisfy { process in
+            pc[process]! != .u0 && pc[process]! != .u1 && pc[process]! != .d1
+        }
+    }
+    var oneOnly: Bool {
+        processes.allSatisfy { process in
+            pc[process]! != .u0 && pc[process]! != .u1 && pc[process]! != .d0
+        }
+    }
+
+    @Temporal("OneStep0_Ltl") var oneStepZero: TemporalProperty {
+        .conditional(processes.allSatisfy { process in pc[process]! == .v0 },
+            then: .always(zeroOnly), else: .always(true))
+    }
+    @Temporal("OneStep1_Ltl") var oneStepOne: TemporalProperty {
+        .conditional(processes.allSatisfy { process in pc[process]! == .v1 },
+            then: .eventually(oneOnly), else: .always(true))
     }
 }
 

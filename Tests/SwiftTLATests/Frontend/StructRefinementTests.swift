@@ -1,0 +1,73 @@
+import Testing
+@testable import SwiftTLA
+@testable import SwiftTLACompiler
+
+@Suite("Computed state projections link the generated machine and the exported instance")
+struct StructRefinementTests {
+    @Test("An invisible read preserves steps but cannot guarantee the target's weak fairness")
+    func progressAndSteps() throws {
+        let run = DelayedCounter.Machine.ValidationScenario.run("Delayed", checking: [.Steps],
+            expectingViolations: [.progress, .Wrong], deadlock: nil)
+        let graph = try run.explore(maximumStates: 6)
+        #expect(graph.transitions.count == 5)
+        guard case .satisfied = graph.refinementVerdict(for: .Steps),
+              case .fairness? = graph.refinementFailures[.progress],
+              case .transition(let from, let action, let to)? = graph.refinementFailures[.Wrong] else {
+            Issue.record("Expected an unfair stutter and a distinct invalid mapped transition")
+            return
+        }
+        #expect(from.state.count == 0 && action == .write && to.state.count == 1)
+        let model = try compiledFixture(DelayedCounter.self, in: "StructRefinementFixtures.swift")
+        let target = try compiledFixture(UnitCounter.self, in: "StructRefinementFixtures.swift")
+        #expect(throws: (any Error).self) { try model.render(validation: run) }
+        let text = try model.render(validation: run, linking: [target]).tlaBundle.tla
+        #expect(text.contains("INSTANCE UnitCounter"))
+        #expect(text.contains("Steps ==") && text.contains("Wrong =="))
+    }
+
+    @Test("A configured projection binds the abstract limit separately from the mapped value")
+    func configured() throws {
+        let run = ConfiguredProjection.Machine.ValidationScenario.run("Configured",
+            configuration: .init(bound: 3), checking: [.Bound], deadlock: nil)
+        let graph = try run.explore(maximumStates: 5)
+        #expect(graph.transitions.count == 4)
+        guard case .satisfied = graph.refinementVerdict(for: .Bound) else {
+            Issue.record("The projected steps must be legal for the configured target")
+            return
+        }
+        let model = try compiledFixture(ConfiguredProjection.self, in: "StructRefinementFixtures.swift")
+        let target = try compiledFixture(BoundedUnitCounter.self, in: "StructRefinementFixtures.swift")
+        let text = try model.render(validation: run, linking: [target]).tlaBundle.tla
+        #expect(text.contains("INSTANCE BoundedUnitCounter"))
+    }
+
+    @Test("Each projection constructs its declared destination, including execution control")
+    func completeAndPublicProjections() throws {
+        let run = MixedProjectionCounter.Machine.ValidationScenario.run("Mixed", checking: [.Plain, .Phased],
+            expectingViolations: [.OmittedRead], deadlock: nil)
+        let graph = try run.explore(maximumStates: 6)
+        guard case .satisfied = graph.refinementVerdict(for: .Plain),
+              case .satisfied = graph.refinementVerdict(for: .Phased),
+              case .transition? = graph.refinementFailures[.OmittedRead] else {
+            Issue.record("Dropping the read must invalidate only the control-sensitive projection")
+            return
+        }
+    }
+
+    @Test("The declared State and its constructor must refer to the same target")
+    func rejectsWrongTarget() {
+        let source = """
+        @TLAModel struct Bad {
+            var n = 0
+            @Action("Advance") mutating func advance() { n += 1 }
+            @Refinement var unit: UnitCounter.State { OtherCounter.State(count: n) }
+        }
+        """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "Bad")
+            Issue.record("A different target's State was accepted")
+        } catch {
+            #expect(String(describing: error).contains("Construct the declared refinement type"))
+        }
+    }
+}

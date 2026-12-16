@@ -29,6 +29,9 @@ package final class SourceTypeResolver {
             let qualified = Self.qualifiedName(of: declaration)
             if qualified != name { nominalNames[qualified, default: []].append(name) }
         }
+        for (qualified, name) in metadata.structQualifications where !nominalNames[qualified, default: []].contains(name) {
+            nominalNames[qualified, default: []].append(name)
+        }
         self.nominalNames = nominalNames
         enums = CompiledEnums(cases: cases, variants: resolvedVariants())
     }
@@ -48,7 +51,8 @@ package final class SourceTypeResolver {
             do {
                 variants[name] = CompiledVariantType(name: name, cases: try declaration.cases.map { item in
                     CompiledVariantCase(name: item.name, labels: item.labels,
-                        payload: try item.payload.map { try resolveType($0, resolving: []).type })
+                        payload: try item.payload.map { try resolveType($0, resolving: []).type },
+                        tag: item.tag, tagField: declaration.tagField)
                 })
             } catch let diagnostic as CompilationDiagnostic {
                 variantDiagnostics[name] = diagnostic

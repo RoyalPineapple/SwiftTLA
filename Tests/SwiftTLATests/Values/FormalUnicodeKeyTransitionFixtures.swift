@@ -1,10 +1,11 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// Strings are Unicode NFC, so a composed "é" and a decomposed "e\u{301}" are one dictionary key.
-@TLAModel
+@TLAModel(.fixture)
 enum FormalUnicodeKeyTransition {
-    struct State {
+    @_FixtureState struct State {
         var values: [String: Int]
         var updated: Bool = false
     }

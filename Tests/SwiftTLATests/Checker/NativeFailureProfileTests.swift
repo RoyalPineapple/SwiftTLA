@@ -17,9 +17,8 @@ struct NativeFailureProfileTests {
         #expect(CFGetTypeID(flag) == CFBooleanGetTypeID())
         #expect(flag.boolValue)
 
-        let integer = try #require(BranchwiseConjunctionFailureOrderModel.Machine.validationScenarios().first)
-        let initial = try #require(try integer.initialMachines().first { $0.state.divisor == 0 && $0.state.modulus == 0 })
-        let integerProfile = try profile(integer, initialMachines: [initial])
+        let integer = IntegerPrefixFailureModel.Machine.ValidationScenario.run("integerPrefix", checking: [], deadlock: nil)
+        let integerProfile = try profile(integer, initialMachines: integer.initialMachines())
         #expect(integerProfile.schema == "swifttla.native-validation-profile.v3")
         #expect(integerProfile.before.count == 1)
         let value = try #require(integerProfile.before.first)

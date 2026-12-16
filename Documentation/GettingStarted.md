@@ -13,17 +13,14 @@ Use a macOS or Linux Swift package with a Swift Testing target. The native check
 <details>
 <summary><strong>Set up the two package products</strong></summary>
 
-This walkthrough targets [SwiftTLA at dd045f31](https://github.com/RoyalPineapple/SwiftTLA/commit/dd045f31b72ec9e2e0dad6ff8d57d4138777d000). SwiftTLA is in development. The earlier SwiftTLA 0.1.0 release predates the reporting APIs used here.
+This walkthrough uses the struct-model authoring API in this checkout. Add the checkout as a local package dependency.
 
-In Xcode, add `https://github.com/RoyalPineapple/SwiftTLA.git` under Package Dependencies. Choose the commit below and add **SwiftTLA** and **SwiftTLAMacros** to your test target. Review the macro trust prompt when you build.
+In Xcode, select your local SwiftTLA checkout and add **SwiftTLA** and **SwiftTLAMacros** to your test target. Review the macro trust prompt when you build.
 
-For Swift Package Manager, add this entry to your package's `dependencies` array.
+For Swift Package Manager, add this entry to your package's `dependencies` array. Use the path from your package to the SwiftTLA checkout.
 
 ```swift
-.package(
-    url: "https://github.com/RoyalPineapple/SwiftTLA.git",
-    revision: "dd045f31b72ec9e2e0dad6ff8d57d4138777d000"
-)
+.package(name: "SwiftTLA", path: "../SwiftTLA")
 ```
 
 Add both products to the dependencies of the target containing the model.
@@ -43,52 +40,46 @@ Put this model in a new file in your test target. It deliberately contains the b
 
 The editor allows two edits and one save in flight at a time. That's enough to let a keystroke race a callback. We only need revision numbers to investigate this question, so the document text and the file system stay outside the model.
 
+**Example ID:** `save-badge-model`
+
 ```swift
 import SwiftTLA
 import SwiftTLAMacros
-import Testing
 
 @TLAModel
-enum SaveBadge {
-    struct State {
-        var edited: Int = 0  // The revision on screen
-        var sent: Int = 0    // The revision we asked to save
-        var saved: Int = 0   // The last revision confirmed on disk
-        var saving: Bool = false
-        var clean: Bool = true
+struct SaveBadge {
+    var edited: Int = 0  // The revision on screen
+    var sent: Int = 0    // The revision we asked to save
+    var saved: Int = 0   // The last revision confirmed on disk
+    var saving: Bool = false
+    var clean: Bool = true
+
+    @Action("edit") mutating func edit() {
+        require(edited < 2)
+        edited += 1
+        clean = false
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case edit, save, finished
+    @Action("save") mutating func save() {
+        require(!saving && !clean)
+        sent = edited
+        saving = true
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.edit, when: state.edited < 2) {
-                state.edited += 1
-                state.clean.set(false)
-            }
+    @Action("finished") mutating func finished() {
+        require(saving)
+        saved = sent
+        saving = false
+        clean = true  // Bug: which revision finished?
+    }
 
-            Do(Action.save, when: !state.saving && !state.clean) {
-                state.sent.set(state.edited)
-                state.saving.set(true)
-            }
-
-            Do(Action.finished, when: state.saving) {
-                state.saved.set(state.sent)
-                state.saving.set(false)
-                state.clean.set(true)  // Bug: which revision finished?
-            }
-
-            Invariant("honestBadge") {
-                !state.clean || state.saved == state.edited
-            }
-        }
+    @Invariant("honestBadge") var honestBadge: Bool {
+        !clean || saved == edited
     }
 }
 ```
 
-Each `Do` describes one step. Its `when:` condition tells the machine when that step is available. While the first save is in flight, both `.edit` and `.finished` can be available. The checker gets to try both orders.
+Each `@Action` method describes one step. Its `require` condition tells the generated machine when that step is available. While the first save is in flight, both `.edit` and `.finished` can be available. The checker gets to try both orders.
 
 An **invariant** is a rule that should hold at the start and after every step. Read `honestBadge` as “If the editor says Saved, the revision on disk must match the one on screen.”
 
@@ -98,7 +89,11 @@ Declaring an invariant gives the checker a question to ask. It doesn't prevent y
 
 Add this test below the model. Run it from Xcode's Test navigator or with `swift test` in your package.
 
+**Example ID:** `save-badge-exploration`
+
 ```swift
+import Testing
+
 @Test func theSavedBadgeTellsTheTruth() throws {
     let start = try SaveBadge.Machine.makeMachine()
     let report = try start.checkReport(
@@ -140,11 +135,13 @@ The replay calls the same public `send` your app uses. It checks the configurati
 
 ## 3. Fix the rule and run the same test
 
-A completion tells us which save succeeded. It says nothing about whether the user kept typing. In the `Do(Action.finished, …)` block, change one line.
+A completion tells us which save succeeded. It says nothing about whether the user kept typing. In the `finished()` method, change one line.
+
+**Example ID:** `save-badge-repair`
 
 ```diff
-- state.clean.set(true)
-+ state.clean.set(state.sent == state.edited)
+-        clean = true  // Bug: which revision finished?
++        clean = sent == edited
 ```
 
 Run the test again. It should finish exploring the reachable states and report that `honestBadge` held. Now try lowering `maximumStates` to `1`. The test should fail again, this time because the search couldn't finish. Restore the limit to `64`.
@@ -154,6 +151,8 @@ In a real editor, you could go one step further and derive the badge from `saved
 ## 4. Keep the regression
 
 Here's the ordinary Swift test you can keep alongside the exploration test.
+
+**Example ID:** `save-badge-regression`
 
 ```swift
 @Test func finishingAnOlderSaveLeavesNewEditsUnsaved() throws {
@@ -174,7 +173,7 @@ Run this test after fixing the completion handler. The regression protects the i
 
 ## Put the machine in your app
 
-Add the two products to your feature target and move `SaveBadge` there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name. Give the editor one owner for its machine. A SwiftUI view can read `editor.state.clean` to draw the badge.
+Add the two products to your feature target and move `SaveBadge` there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name and import SwiftTLA in the test file. Give the editor one owner for its machine. A SwiftUI view can read `editor.state.clean` to draw the badge.
 
 When the user taps Save, call `try editor.send(.save)` and capture the revision and document contents before starting the write. When the write succeeds, send `.finished` back to that same owner. The generated machine runs the transition code the checker explored. Your app handles the actual file write.
 
@@ -198,7 +197,7 @@ For larger models, a `VIEW` can group different snapshots under one search key. 
 
 ## Next steps
 
-- [Read the camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L80-L111) to see how an app distinguishes successive recording attempts and their callbacks.
+- [Read the camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L107-L117) to see how an app distinguishes successive recording attempts and their callbacks.
 - [Explore generated machines](GeneratedMachines.md) for action arguments, SwiftUI, actors and effects.
 - [Compare independent steps and algorithms](DSLDesign.md#independent-atomic-steps) to choose when order belongs in the model.
 - [Export a TLA+ module](GeneratedMachines.md#export-formal-artifacts) to explore the same rules with TLC.

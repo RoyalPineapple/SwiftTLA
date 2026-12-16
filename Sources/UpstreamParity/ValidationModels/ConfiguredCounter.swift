@@ -2,54 +2,46 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum ConfiguredCounter {
+package struct ConfiguredCounter {
     package enum Process: String, FiniteTLAValueDomain { case only }
 
-    package struct Configuration {
-        @TLADomain(IntRange(1, through: 100)) package let limit: Int
-        package let stopAtLimit: Bool
+    @TLADomain(IntRange(1, through: 100)) package let limit: Int
+    package let stopAtLimit: Bool
+
+    package var value = 0
+    package var previous = 0
+    package var copied = 0
+
+    @SwiftTLAMacros.Process("Counter")
+    mutating func count(@In(Set<Process>([.only])) id: Process) async {
+        await advance(id)
     }
 
-    package struct State {
-        package var value: Int = 0
-        package var previous: Int = 0
-        package var copied: Int = 0
-    }
-
-    package enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Algorithm("Counter") {
-                Each(Process.all) { _ in
-                    Do(Action.advance, when: state.value < config.limit) {
-                        let saved = state.value
-                        Assign(state.value, to: state.value + 1)
-                        Assign(state.previous, to: saved)
-                        Assign(state.copied, to: state.value)
-                        Assert(state.previous == saved && state.copied == saved + 1)
-                        If(config.stopAtLimit && state.value == config.limit) {
-                            Stop()
-                        } else: {
-                            Goto(Action.advance)
-                        }
-                    }
-                }
-            }
-            Invariant("OrderedCopy") { state.copied == state.value }
-            Invariant("Bounded") { state.value <= config.limit }
-            Reachable("AtLimit") { state.value == config.limit }
-            SwiftTLA.Validation("completesAtTwo", label: "Completes at two") {
-                Bind(config.limit, to: 2)
-                Bind(config.stopAtLimit, to: true)
-            }
-            SwiftTLA.Validation("deadlocksAtFour", label: "Deadlocks at four") {
-                Bind(config.limit, to: 4)
-                Bind(config.stopAtLimit, to: false)
-            }.expectDeadlock(.violated)
+    @TLAName("advance")
+    mutating func advance(_ id: Process) -> Progress<Void> {
+        require(value < limit)
+        let saved = value
+        value += 1
+        previous = saved
+        copied = value
+        assert(previous == saved && copied == saved + 1)
+        if stopAtLimit && value == limit {
+            return .completed()
+        } else {
+            return .pending
         }
+    }
+
+    @Invariant("OrderedCopy") var orderedCopy: Bool { copied == value }
+    @Invariant("Bounded") var bounded: Bool { value <= limit }
+    @Reachable("AtLimit") var atLimit: Bool { value == limit }
+
+    package static func scenarios() throws -> [Machine.ValidationScenario] {
+        let properties = Set(Machine.Property.allCases)
+        return [
+            .run("completesAtTwo", label: "Completes at two", configuration: try .init(limit: 2, stopAtLimit: true), checking: properties),
+            .run("deadlocksAtFour", label: "Deadlocks at four", configuration: try .init(limit: 4, stopAtLimit: false),
+                 checking: properties, deadlock: .violated)
+        ]
     }
 }

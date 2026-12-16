@@ -4,20 +4,13 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// The bounded three-node Echo spanning-tree algorithm from the upstream
-/// TLA+ Examples repository.
-///
-/// A record is the message on the network. The `inbox` finite function gives
-/// every node its own set of messages, while each `Each(Node)` body is an
-/// independently scheduled PlusCal process.
-@TLAModel
-package enum EchoModel {
-    package enum NodeID: String, CaseIterable {
+@TLAModel(named: "Echo")
+package struct EchoModel {
+    package enum NodeID: String, CaseIterable, Sendable {
         case a, b, c
-
     }
 
-    package enum MessageKind: String, CaseIterable {
+    package enum MessageKind: String, CaseIterable, Sendable {
         case message = "m"
         case acknowledgement = "c"
     }
@@ -27,173 +20,156 @@ package enum EchoModel {
         package let sndr: NodeID
     }
 
-    package enum NoNode: CaseIterable {
+    package enum NoNode: CaseIterable, Sendable {
         @TLAName("NoNode") case value
-
     }
 
-    package struct Configuration {
-        @TLAName("Node") package let nodes: Set<NodeID>
-        @TLADomain(from: \Configuration.nodes, { nodes in nodes })
-        package let initiator: NodeID
-        @TLAName("R")
-        @TLADomain(from: \Configuration.nodes, { nodes in
-            Subsets(of: nodes.flatMapping { (from: WithValue<NodeID>) in
-                nodes.mapping { (to: WithValue<NodeID>) in Pair<NodeID, NodeID>.literal(from, to) }
-            }.assuming(Set<Pair<NodeID, NodeID>>.self))
+    typealias Parent = OneOf<NodeID, NoNode>
+
+    @TLAName("Node") package let nodes: Set<NodeID>
+    @TLADomain(from: \Self.nodes, { nodes in nodes })
+    package let initiator: NodeID
+    @TLAName("R")
+    @TLADomain(from: \Self.nodes, { nodes in
+        Subsets(of: nodes.flatMapping { (from: WithValue<NodeID>) in
+            nodes.mapping { (to: WithValue<NodeID>) in Pair<NodeID, NodeID>.literal(from, to) }
+        }.assuming(Set<Pair<NodeID, NodeID>>.self))
+    })
+    package let edges: Set<Pair<NodeID, NodeID>>
+
+    package var inbox: [NodeID: Set<Message>]
+    @Control var parent: [NodeID: Parent]
+    @Control var children: [NodeID: Set<NodeID>]
+    @Control @TLAName("rcvd") var received: [NodeID: Int]
+    @Control @TLAName("nbrs") var neighbors: [NodeID: Set<NodeID>]
+
+    init(nodes: Set<NodeID>, initiator: NodeID, edges: Set<Pair<NodeID, NodeID>>) {
+        self.nodes = nodes
+        self.initiator = initiator
+        self.edges = edges
+        inbox = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Set<Message>()) })
+        parent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Parent.second(NoNode.value)) })
+        children = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Set<NodeID>()) })
+        received = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, 0) })
+        neighbors = Dictionary(uniqueKeysWithValues: nodes.map { node in
+            (node, Self.adjacentNodes(of: node, in: nodes, edges: edges))
         })
-        package let edges: Set<Pair<NodeID, NodeID>>
     }
 
-    package struct State {
-        package var inbox: [NodeID: Set<Message>]
+    @Assumption var validInitiator: Bool { nodes.contains(initiator) }
+
+    @Assumption var irreflexiveRelation: Bool {
+        nodes.allSatisfy { node in !edges.contains(Pair(first: node, second: node)) }
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("n0") case startBroadcast(process: NodeID)
-        @TLAName("n1") case receiveUntilAllNeighborsReply(process: NodeID)
-        @TLAName("n2") case acknowledgeParent(process: NodeID)
-        @TLAName("Terminating") case terminated
+    @Assumption var symmetricRelation: Bool {
+        edges.allSatisfy { edge in edges.contains(Pair(first: edge.second, second: edge.first)) }
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Echo") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.finiteSets)
-            let Node = config.nodes
-            let initiator = config.initiator
-            let pairs = Node.flatMapping { (from: WithValue<NodeID>) in
-                Node.mapping { (to: WithValue<NodeID>) in Pair<NodeID, NodeID>.literal(from, to) }
-            }
-            let R = config.edges
-            Assume(Node.contains(initiator))
-            Assume(Node.allSatisfy { node in !R.contains(Pair<NodeID, NodeID>.literal(node, node)) })
-            Assume(pairs.allSatisfy { edge in
-                R.contains(edge) == R.contains(Pair<NodeID, NodeID>.literal(edge.second(), edge.first()))
-            })
-            Assume(LetRec("echoConnectedPath", taking: Triple<NodeID, NodeID, Int>.self,
-                { (path: LocalRecursion<Triple<NodeID, NodeID, Int>, Bool>,
-                   endpoints: WithValue<Triple<NodeID, NodeID, Int>>) in
-                    endpoints.first() == endpoints.second()
-                        || (endpoints.third() > 0 && Node.contains { next in
-                            R.contains(Pair<NodeID, NodeID>.literal(endpoints.first(), next))
-                                && path(Triple<NodeID, NodeID, Int>.literal(
-                                    next, endpoints.second(), endpoints.third() - 1))
-                        })
-                }, in: { path in
-                    Node.allSatisfy { from in
-                        Node.allSatisfy { to in
-                            path(Triple<NodeID, NodeID, Int>.literal(from, to, Node.count))
-                        }
-                    }
-                }))
-
-            let state = State.initially(in: scope,
-                inbox: .value(Dictionary<NodeID, Set<Message>>.mapping(over: Node) { _ in Set<Message>() }))
-
-            Algorithm("Echo") {
-                Each(Node) { (selfID: ProcessIdentifier<NodeID>, scope: ProcessScope) in
-                    let parent: LocalVariable<OneOf<NodeID, NoNode>> = scope.localVar(
-                        initial: OneOf<NodeID, NoNode>.second(NoNode.value)
-                    )
-                    let children: LocalVariable<Set<NodeID>> = scope.localVar(initial: Set<NodeID>())
-                    let rcvd: LocalVariable<Int> = scope.localVar(initial: 0)
-                    let nbrs: LocalVariable<Set<NodeID>> = scope.localVar(
-                        initial: Node.filter { neighbor in
-                            R.contains(Pair<NodeID, NodeID>.literal(neighbor, selfID))
-                        }
-                    )
-
-                    Do(Action.Label.startBroadcast) {
-                        If(selfID == initiator) {
-                            state.inbox.set(
-                                Dictionary<NodeID, Set<Message>>.mapping(over: Node) { (destination: WithValue<NodeID>) -> Expr<Set<Message>> in
-                                    If(nbrs.expr.contains(destination),
-                                       then: state.inbox[destination].inserting(Message.expression(kind: MessageKind.message, sndr: selfID)),
-                                       else: state.inbox[destination])
-                                }
-                            )
-                        }
-                    }
-
-                    While(Action.Label.receiveUntilAllNeighborsReply, rcvd.expr < nbrs.expr.count) {
-                        With(state.inbox[selfID]) { (message: WithValue<Message>) in
-                            Let(state.inbox.updating(selfID, to: state.inbox[selfID].removing(message))) { (networkAfterReceive: WithValue<[NodeID: Set<Message>]>) in
-                                If(selfID != initiator && rcvd.expr == 0) {
-                                    Assert(message.kind == .message)
-                                    parent.set(OneOf<NodeID, NoNode>.first(message.sndr))
-                                    state.inbox.set(
-                                        Dictionary<NodeID, Set<Message>>.mapping(over: Node) { (destination: WithValue<NodeID>) -> Expr<Set<Message>> in
-                                            If(nbrs.expr.removing(message.sndr).contains(destination),
-                                               then: networkAfterReceive[destination].inserting(Message.expression(kind: MessageKind.message, sndr: selfID)),
-                                               else: networkAfterReceive[destination])
-                                        }
-                                    )
-                                } else: {
-                                    state.inbox.set(networkAfterReceive.expr)
-                                }
-                                rcvd += 1
-                                If(message.kind == .acknowledgement) {
-                                    children.insert(message.sndr)
-                                }
-                            }
-                        }
-                    }
-
-                    Do(Action.Label.acknowledgeParent) {
-                        If(selfID != initiator) {
-                            let destination = parent.expr.assuming(NodeID.self)
-                            Assert(nbrs.expr.contains(destination))
-                            state.inbox.set(state.inbox.updating(destination, to: state.inbox[destination].inserting(
-                                Message.expression(kind: MessageKind.acknowledgement, sndr: selfID)
-                            )))
-                        }
-                    }
-
-                    Invariant("TypeOK") {
-                        parent == OneOf<NodeID, NoNode>.second(NoNode.value)
-                            || Node.contains { node in
-                                parent == OneOf<NodeID, NoNode>.first(node)
-                            }
-                        children.isSubset(of: Node)
-                        rcvd >= 0 && rcvd <= nbrs.count
-                        nbrs == Node.filter { neighbor in
-                            R.contains(Pair<NodeID, NodeID>.literal(neighbor, selfID))
-                        }
-                        state.inbox.keys == Node.assuming(Set<NodeID>.self)
-                        state.inbox[selfID].allSatisfy { message in
-                            (message.kind == .message || message.kind == .acknowledgement)
-                                && Node.contains(message.sndr)
-                                && nbrs.contains(message.sndr)
-                        }
-                    }
-
-                    let parents = parent.family(for: NodeID.self)
-                    Invariant("AncestorProperties") {
-                        !Node.allSatisfy { node in Finished(node) }
-                            || LetRec("ancestor", taking: Triple<NodeID, NodeID, Int>.self,
-                                { (ancestor: LocalRecursion<Triple<NodeID, NodeID, Int>, Bool>,
-                                   path: WithValue<Triple<NodeID, NodeID, Int>>) in
-                                    If(path.third() == 0, then: false, else:
-                                        parents[path.first()] == OneOf<NodeID, NoNode>.first(path.second())
-                                            || Node.contains { next in
-                                                parents[path.first()] == OneOf<NodeID, NoNode>.first(next)
-                                                    && ancestor(Triple<NodeID, NodeID, Int>.literal(
-                                                        next, path.second(), path.third() - 1))
-                                            })
-                                }, in: { ancestor in
-                                    Node.allSatisfy { node in
-                                        node == initiator || ancestor(Triple<NodeID, NodeID, Int>.literal(
-                                            node, initiator, Node.count))
-                                    }
-                                        && Node.allSatisfy { node in
-                                            !ancestor(Triple<NodeID, NodeID, Int>.literal(
-                                                node, node, Node.count))
-                                        }
-                                })
-                    }
-                }
-            }
+    @Assumption var connectedRelation: Bool {
+        nodes.allSatisfy { from in
+            Self.reachable(from: Set([from]), in: nodes, edges: edges, remaining: nodes.count) == nodes
         }
+    }
+
+    private static func adjacentNodes(of node: NodeID, in nodes: Set<NodeID>, edges: Set<Pair<NodeID, NodeID>>) -> Set<NodeID> {
+        nodes.filter { neighbor in edges.contains(Pair(first: neighbor, second: node)) }
+    }
+
+    private static func reachable(
+        from reached: Set<NodeID>, in nodes: Set<NodeID>, edges: Set<Pair<NodeID, NodeID>>, remaining: Int
+    ) -> Set<NodeID> {
+        remaining == 0 ? reached : Self.reachable(from: nodes.filter { next in
+            reached.contains(next) || reached.contains { from in edges.contains(Pair(first: from, second: next)) }
+        }, in: nodes, edges: edges, remaining: remaining - 1)
+    }
+
+    @Process("Echo")
+    mutating func echo(@In(\Self.nodes) id: NodeID) async {
+        await startBroadcast(id)
+        await receiveUntilAllNeighborsReply(id)
+        await acknowledgeParent(id)
+    }
+
+    @TLAName("n0")
+    mutating func startBroadcast(_ id: NodeID) {
+        if id == initiator {
+            let message = Message(kind: MessageKind.message, sndr: id)
+            inbox = Self.multicast(message, to: neighbors[id]!, in: inbox)
+        }
+    }
+
+    @TLAName("n1")
+    mutating func receiveUntilAllNeighborsReply(_ id: NodeID) -> Progress<Void> {
+        if received[id]! < neighbors[id]!.count {
+            let message = oneOf(inbox[id]!)
+            let networkAfterReceive = Dictionary(uniqueKeysWithValues: inbox.keys.map { node in
+                (node, node == id ? inbox[node]!.subtracting(Set([message])) : inbox[node]!)
+            })
+            if id != initiator && received[id]! == 0 {
+                assert(message.kind == .message)
+                parent[id] = Parent.first(message.sndr)
+                let forwarded = Message(kind: MessageKind.message, sndr: id)
+                let destinations = neighbors[id]!.subtracting(Set([message.sndr]))
+                inbox = Self.multicast(forwarded, to: destinations, in: networkAfterReceive)
+            } else {
+                inbox = networkAfterReceive
+            }
+            received[id] = received[id]! + 1
+            if message.kind == .acknowledgement {
+                children[id]!.insert(message.sndr)
+            }
+            return .pending
+        } else {
+            return .completed()
+        }
+    }
+
+    @TLAName("n2")
+    mutating func acknowledgeParent(_ id: NodeID) {
+        if id != initiator {
+            assert(parent[id]! != Parent.second(NoNode.value) && neighbors[id]!.contains(parent[id]!.firstValue!))
+            let destination = parent[id]!.firstValue!
+            inbox[destination]!.insert(Message(kind: MessageKind.acknowledgement, sndr: id))
+        }
+    }
+
+    private static func multicast(
+        _ message: Message, to destinations: Set<NodeID>, in network: [NodeID: Set<Message>]
+    ) -> [NodeID: Set<Message>] {
+        Dictionary(uniqueKeysWithValues: network.keys.map { node in
+            (node, destinations.contains(node) ? network[node]!.union(Set([message])) : network[node]!)
+        })
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(inbox.keys) == nodes && nodes.allSatisfy { node in
+            let source = parent[node]!
+            return (source == Parent.second(NoNode.value) || nodes.contains { candidate in source == Parent.first(candidate) })
+                && children[node]!.isSubset(of: nodes)
+                && received[node]! >= 0 && received[node]! <= neighbors[node]!.count
+                && neighbors[node]! == Self.adjacentNodes(of: node, in: nodes, edges: edges)
+                && inbox[node]!.allSatisfy { message in
+                    (message.kind == .message || message.kind == .acknowledgement)
+                        && nodes.contains(message.sndr) && neighbors[node]!.contains(message.sndr)
+                }
+        }
+    }
+
+    @Invariant("AncestorProperties") var ancestorProperties: Bool {
+        !nodes.allSatisfy { node in isFinished(of: node) } || nodes.allSatisfy { node in
+            (node == initiator || Self.isAncestor(initiator, of: node, in: parent, nodes: nodes, remaining: nodes.count))
+                && !Self.isAncestor(node, of: node, in: parent, nodes: nodes, remaining: nodes.count)
+        }
+    }
+
+    private static func isAncestor(
+        _ ancestor: NodeID, of node: NodeID, in parent: [NodeID: Parent], nodes: Set<NodeID>, remaining: Int
+    ) -> Bool {
+        let entry = parent[node]!
+        return remaining > 0 && entry != Parent.second(NoNode.value)
+            && (entry.firstValue! == ancestor || (nodes.contains(entry.firstValue!)
+                && Self.isAncestor(ancestor, of: entry.firstValue!, in: parent, nodes: nodes, remaining: remaining - 1)))
     }
 }
 
@@ -202,9 +178,11 @@ package enum EchoChecks {
 
     package static var mcEcho: Run {
         get throws {
-            try .run("MCEcho",
-                     configuration: .init(nodes: [.a, .b, .c], initiator: .a, edges: [.init(first: .a, second: .b), .init(first: .b, second: .a), .init(first: .a, second: .c), .init(first: .c, second: .a), .init(first: .b, second: .c), .init(first: .c, second: .b)]),
-                     checking: [.TypeOK, .AncestorProperties, .__pcal_assert_0, .__pcal_assert_1])
+            try .run("MCEcho", configuration: .init(nodes: [.a, .b, .c], initiator: .a, edges: [
+                .init(first: .a, second: .b), .init(first: .b, second: .a),
+                .init(first: .a, second: .c), .init(first: .c, second: .a),
+                .init(first: .b, second: .c), .init(first: .c, second: .b)
+            ]), checking: [.TypeOK, .AncestorProperties, .__pcal_assert_0, .__pcal_assert_1])
         }
     }
 }

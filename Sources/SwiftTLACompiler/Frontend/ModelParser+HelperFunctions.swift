@@ -2,7 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 
-/// Helper functions: a `static func` of the model that `#spec` calls is one formal definition.
+/// Each pure model helper becomes a formal operator definition.
 ///
 /// A value parameter is a value parameter of the definition. A closure parameter is an operator parameter: the
 /// body calls it as `value(item)`, and each call passes a `LAMBDA`, another helper's name or a closure parameter
@@ -24,8 +24,10 @@ extension ParserSession {
             let typeName: String?
         }
         let name: String
+        let isInstance: Bool
         let generics: Set<String>
         let parameters: [Parameter]
+        let result: TypeSyntax
     }
 
     static func helperBodyRule(_ name: String) -> String {
@@ -38,31 +40,46 @@ extension ParserSession {
             + "helper's result, through recursion or otherwise."
     }
 
-    /// Reads every helper's signature, then each body, callees first. The signatures are the session's for the walk
-    /// of `#spec` that follows.
+    /// Reads signatures and bodies for the legacy fixture parser before it reads the fixture's behavior.
     func helperDefinitions(_ helpers: ModelHelperFunctions) throws(SourceParseDiagnostic) -> [FormalOperatorDefinition] {
+        try registerHelperSignatures(helpers)
+        return try helperDefinitions(helpers, modelScope: .empty)
+    }
+
+    func registerHelperSignatures(_ helpers: ModelHelperFunctions, forStructModel: Bool = false) throws(SourceParseDiagnostic) {
         var signatures: [String: HelperSignature] = [:]
+        var names = Set<String>()
         for helper in helpers.helpers {
-            signatures[helper.name] = try helperSignature(helper.declaration)
+            let signature = try helperSignature(helper.declaration, forStructModel: forStructModel)
+            guard names.insert(signature.name).inserted else {
+                throw SourceParseDiagnostic(message: "Two model helpers have the formal name '\(signature.name)'.",
+                    source: helper.declaration.name)
+            }
+            signatures[helper.name] = signature
         }
         helperSignatures = signatures
+    }
+
+    func helperDefinitions(_ helpers: ModelHelperFunctions, modelScope: TypedFacadeScope)
+        throws(SourceParseDiagnostic) -> [FormalOperatorDefinition] {
         let previousLibraryDependencies = helperLibraryDependencies
         defer { helperLibraryDependencies = previousLibraryDependencies }
         var libraryDependenciesByHelper: [String: Set<String>] = [:]
         var definitions: [FormalOperatorDefinition] = []
         for helper in helpers.helpers {
-            guard let signature = signatures[helper.name] else { continue }
+            guard let signature = helperSignatures[helper.name] else { continue }
             // A helper that uses a post-instance definition also needs to follow the instance.
             helperLibraryDependencies = Set(helper.callees.flatMap { libraryDependenciesByHelper[$0] ?? [] })
-            definitions.append(try helperDefinition(helper, signature: signature))
+            definitions.append(try helperDefinition(helper, signature: signature, modelScope: modelScope))
             libraryDependenciesByHelper[helper.name] = helperLibraryDependencies
         }
         return definitions
     }
 
-    private func helperSignature(_ declaration: FunctionDeclSyntax) throws(SourceParseDiagnostic) -> HelperSignature {
+    private func helperSignature(_ declaration: FunctionDeclSyntax, forStructModel: Bool)
+        throws(SourceParseDiagnostic) -> HelperSignature {
         let name = declaration.name.sourceIdentifierName
-        guard declaration.signature.returnClause != nil else {
+        guard let result = declaration.signature.returnClause?.type else {
             throw SourceParseDiagnostic(message: Self.helperResultRule(name), source: declaration.signature)
         }
         guard declaration.signature.effectSpecifiers == nil, declaration.body != nil else {
@@ -93,7 +110,10 @@ extension ParserSession {
                 shape: helperShape(parameter.type, generics: generics, bindings: [:]),
                 typeName: generic ? nil : parameter.type.trimmedDescription))
         }
-        return HelperSignature(name: name, generics: generics, parameters: parameters)
+        let isInstance = forStructModel && !declaration.modifiers.contains { $0.name.text == "static" }
+        let formalName = forStructModel ? try Self.structHelperName(declaration) : name
+        return HelperSignature(name: formalName, isInstance: isInstance, generics: generics,
+            parameters: parameters, result: result)
     }
 
     /// The shape of a helper's parameter type, with the helper's generic parameters bound where a call shows them.
@@ -143,17 +163,23 @@ extension ParserSession {
     }
 
     private func helperDefinition(_ helper: ModelHelperFunctions.Helper,
-                                  signature: HelperSignature) throws(SourceParseDiagnostic) -> FormalOperatorDefinition {
+                                  signature: HelperSignature, modelScope: TypedFacadeScope)
+        throws(SourceParseDiagnostic) -> FormalOperatorDefinition {
         let name = signature.name
         guard let body = helper.declaration.body else {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: helper.declaration)
         }
-        var scope = TypedFacadeScope.empty
+        var scope = signature.isInstance ? modelScope : .empty
+        var parameters: [FormalParameter] = []
         for parameter in signature.parameters {
+            let binder = signature.isInstance && parameter.arity == nil
+                ? scope.binderName(for: parameter.name, in: helper.declaration, ordinal: parameters.count) : parameter.name
             if let arity = parameter.arity {
                 scope = scope.extending(operatorParameter: parameter.name, arity: arity)
+                parameters.append(.operator(binder, arity: arity))
             } else {
-                scope = scope.extending(binding: parameter.name, to: .variable(parameter.name), shape: parameter.shape)
+                scope = scope.extending(binding: parameter.name, to: .variable(binder), shape: parameter.shape)
+                parameters.append(.value(binder, typeName: parameter.typeName))
             }
         }
         let result: StateExpr
@@ -166,12 +192,13 @@ extension ParserSession {
             result = try decodeHelperBody(body.statements, scope: scope, helper: name)
         }
         // The helper must follow its local callees and the instances it invokes.
-        let dependencies = helper.callees + (helperLibraryDependencies ?? []).sorted()
+        let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }
+            + (helperLibraryDependencies ?? []).sorted()
+        let resultType = helperShape(signature.result, generics: signature.generics, bindings: [:])
         return FormalOperatorDefinition(name: name,
-            parameters: signature.parameters.map { parameter in
-                parameter.arity.map { .operator(parameter.name, arity: $0) } ?? .value(parameter.name, typeName: parameter.typeName)
-            },
-            body: result, plusCalPhase: .define, plusCalDependencies: dependencies, evaluatesArgumentsEagerly: true)
+            parameters: parameters,
+            body: result, plusCalPhase: .define, plusCalDependencies: dependencies,
+            declaredResultType: resultType.flatMap { $0.resolved ? $0 : nil }, evaluatesArgumentsEagerly: true)
     }
 
     /// The local operator takes one value. Higher-order operands remain in the outer helper's lexical scope.
@@ -233,8 +260,9 @@ extension ParserSession {
                   let initializer = binding.initializer?.value else {
                 throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: statement)
             }
-            lets.append((local, try decodeHelperExpression(initializer, scope: scope, helper: name)))
-            scope = scope.extending(binding: local, to: .variable(local), shape: typedFacadeValueType(initializer, scope: scope))
+            let binder = authoredState.namesFieldsBare ? scope.binderName(for: local, in: binding) : local
+            lets.append((binder, try decodeHelperExpression(initializer, scope: scope, helper: name)))
+            scope = scope.extending(binding: local, to: .variable(binder), shape: typedFacadeValueType(initializer, scope: scope))
         }
         let resultSyntax: ExprSyntax
         if let returned = last.item.as(ReturnStmtSyntax.self), let expression = returned.expression {
@@ -242,8 +270,8 @@ extension ParserSession {
         } else if statements.count == 1, case .expr(let expression) = last.item {
             resultSyntax = expression
         } else if statements.count == 1, let choice = last.item.as(ExpressionStmtSyntax.self)?.expression,
-                  choice.is(SwitchExprSyntax.self) {
-            // A `switch` statement whose cases are single expressions is the helper's returned value.
+                  choice.is(SwitchExprSyntax.self) || choice.is(IfExprSyntax.self) {
+            // A `switch` or `if` statement whose branches are single expressions is the helper's returned value.
             resultSyntax = choice
         } else {
             throw SourceParseDiagnostic(message: Self.helperBodyRule(name), source: last)
@@ -269,12 +297,12 @@ extension ParserSession {
 
     // MARK: - Calls
 
-    /// `name(arguments)`, where `name` is a helper the model calls, or a closure parameter of the helper being read.
+    /// `name(arguments)` or `Self.name(arguments)` calls a helper. An unqualified name can also call a closure parameter.
     func decodeHelperFunctionCall(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
         guard !recordLinkedLibraryIssue(call, scope: scope) else { return nil }
         if let (library, function) = linkedLibraryFunction(call, scope: scope) {
             do {
-                let signature = try helperSignature(function)
+                let signature = try helperSignature(function, forStructModel: false)
                 guard let expression = decodeHelperApplication(call, signature: signature,
                     referenceName: "\(library)!\(signature.name)", scope: scope) else { return nil }
                 helperLibraryDependencies?.insert(library)
@@ -287,8 +315,8 @@ extension ParserSession {
                 return nil
             }
         }
-        guard let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) else { return nil }
-        if let parameter = scope.operatorParameter(for: reference) {
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
+           let parameter = scope.operatorParameter(for: reference) {
             guard call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
                   call.arguments.count == parameter.arity, call.arguments.allSatisfy({ $0.label == nil }) else { return nil }
             var values: [FormalCallArgument] = []
@@ -298,9 +326,33 @@ extension ParserSession {
             }
             return .operatorApplication(.reference(parameter.name, arity: parameter.arity), values)
         }
-        let name = reference.baseName.sourceIdentifierName
-        guard !scope.containsBinding(named: name), let helper = helperSignatures[name] else { return nil }
-        return decodeHelperApplication(call, signature: helper, referenceName: name, scope: scope)
+        guard let helper = modelHelper(namedBy: call.calledExpression, scope: scope) else { return nil }
+        return decodeHelperApplication(call, signature: helper, referenceName: helper.name, scope: scope)
+    }
+
+    private func modelHelper(namedBy expression: ExprSyntax, scope: TypedFacadeScope) -> HelperSignature? {
+        if let reference = ModelHelperFunctions.selfMember(in: expression) {
+            guard let helper = helperSignatures[reference.baseName.sourceIdentifierName], !helper.isInstance else { return nil }
+            return helper
+        }
+        if authoredState.namesFieldsBare, let reference = ModelHelperFunctions.instanceMember(in: expression) {
+            guard let helper = helperSignatures[reference.baseName.sourceIdentifierName], helper.isInstance else { return nil }
+            return helper
+        }
+        guard let name = expression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName,
+              !scope.containsBinding(named: name) else { return nil }
+        return helperSignatures[name]
+    }
+
+    func helperCallValueType(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> CompiledValueType? {
+        guard let helper = modelHelper(namedBy: call.calledExpression, scope: scope) else { return nil }
+        if helper.generics.isEmpty { return try? sourceTypeResolver.resolve(helper.result) }
+        var bindings: [String: CompiledValueType] = [:]
+        for (parameter, argument) in zip(helper.parameters, call.arguments) where parameter.arity == nil {
+            guard let type = parameter.types.first else { continue }
+            bindGenerics(type, to: typedFacadeValueType(argument.expression, scope: scope), generics: helper.generics, into: &bindings)
+        }
+        return helperShape(helper.result, generics: helper.generics, bindings: bindings)
     }
 
     private func decodeHelperApplication(
@@ -346,14 +398,13 @@ extension ParserSession {
     /// closure parameter of the enclosing helper.
     private func helperCallback(_ expression: ExprSyntax, arity: Int, inputs: [CompiledValueType?],
                                 scope: TypedFacadeScope) -> FormalOperator? {
-        if let reference = expression.as(DeclReferenceExprSyntax.self) {
-            if let parameter = scope.operatorParameter(for: reference) {
-                return parameter.arity == arity ? .reference(parameter.name, arity: arity) : nil
-            }
-            let name = reference.baseName.sourceIdentifierName
-            guard !scope.containsBinding(named: name), let helper = helperSignatures[name],
-                  helper.parameters.count == arity, helper.parameters.allSatisfy({ $0.arity == nil }) else { return nil }
-            return .reference(name, arity: arity)
+        if let reference = expression.as(DeclReferenceExprSyntax.self),
+           let parameter = scope.operatorParameter(for: reference) {
+            return parameter.arity == arity ? .reference(parameter.name, arity: arity) : nil
+        }
+        if let helper = modelHelper(namedBy: expression, scope: scope) {
+            guard helper.parameters.count == arity, helper.parameters.allSatisfy({ $0.arity == nil }) else { return nil }
+            return .reference(helper.name, arity: arity)
         }
         guard let closure = expression.as(ClosureExprSyntax.self) else { return nil }
         let names = closureParameterNames(in: closure)
@@ -403,7 +454,7 @@ extension ParserSession {
 }
 
 extension TLASpec {
-    /// Puts the helpers' definitions before the definitions `#spec` declares. A helper may not share a name with one.
+    /// Registers helpers before explicit formal definitions and rejects shared names.
     mutating func addHelperDefinitions(_ definitions: [FormalOperatorDefinition],
                                        declarations: ModelHelperFunctions) throws(SourceParseDiagnostic) {
         for (definition, helper) in zip(definitions, declarations.helpers)

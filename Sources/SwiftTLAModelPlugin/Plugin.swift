@@ -13,7 +13,6 @@ public struct ConfigurationDomainMacro: ConfigurationDomainExpansion {}
 public struct AuthoredStateMacro: AuthoredStateExpansion {}
 public struct FormalNameMacro: FormalNameExpansion {}
 public struct EffectsMacro: EffectsExpansion {}
-public struct SpecExpressionMacro: SpecExpressionExpansion {}
 
 @main
 struct SwiftTLAModelPlugin: CompilerPlugin {
@@ -23,7 +22,6 @@ struct SwiftTLAModelPlugin: CompilerPlugin {
         ConfigurationDomainMacro.self,
         AuthoredStateMacro.self,
         FormalNameMacro.self,
-        EffectsMacro.self,
-        SpecExpressionMacro.self
+        EffectsMacro.self
     ]
 }

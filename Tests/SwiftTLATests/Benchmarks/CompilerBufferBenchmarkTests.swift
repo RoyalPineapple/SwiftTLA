@@ -15,30 +15,27 @@ private func bufferModel(width: Int) -> String {
         import SwiftTLAMacros
 
         @TLAModel
-        enum BufferMachine {
-            struct State {
-                var left: [Int]
-                var right: [Int]
-                var ready: Bool = true
-                var limit: Int = 9223372036854775807
+        struct BufferMachine {
+            var left: [Int] = [\(entries)]
+            var right: [Int] = [\(entries)]
+            var ready: Bool = true
+            var limit: Int = 9_223_372_036_854_775_807
+
+            @Action("write") mutating func write() {
+                require(ready)
+                left[0] += 1
+                right[1] += 1
             }
-            enum Action: String, CaseIterable, Sendable { case write, refuse, overflow }
-            static let spec: TLASpec = #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-                let state = State.initially(in: scope, left: .value([\(entries)]), right: .value([\(entries)]))
-                Do(Action.write) {
-                    Guard(state.ready == true)
-                    state.left[1].set(state.left[1] + 1)
-                    state.right[2].set(state.right[2] + 1)
-                }
-                Do(Action.refuse) {
-                    Guard(state.ready == false)
-                    state.left[1].set(state.limit + 1)
-                    state.right[2].set(1)
-                }
-                Do(Action.overflow) {
-                    state.left[1].set(state.left[1] + 1)
-                    state.right[2].set(state.limit + 1)
-                }
+
+            @Action("refuse") mutating func refuse() {
+                require(!ready)
+                left[0] = limit + 1
+                right[1] = 1
+            }
+
+            @Action("overflow") mutating func overflow() {
+                left[0] += 1
+                right[1] = limit + 1
             }
         }
         """

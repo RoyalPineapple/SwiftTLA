@@ -11,7 +11,7 @@ struct StateDeclarationNamesTests {
     @Test("an authored initializer can read only a preceding state field")
     func requiresPrecedingInitialBinding() throws {
         func compile(reading field: String) throws -> CompiledModel {
-            try CompiledModel(source: #"""
+            try CompiledModel(fixtureSource: #"""
             @TLAModel
             enum InitialBindingModel {
                 struct State {
@@ -207,7 +207,7 @@ struct StateDeclarationNamesTests {
         }
         """
         do {
-            _ = try CompiledModel(source: source, declarationNamed: "MutableHandle")
+            _ = try CompiledModel(fixtureSource: source, declarationNamed: "MutableHandle")
             Issue.record("A mutable initial-state binding compiled")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message == "Bind the initial state once in the enclosing specification scope.")
@@ -238,7 +238,7 @@ struct StateDeclarationNamesTests {
             }
             """
             do {
-                _ = try CompiledModel(source: source, declarationNamed: "InvalidStateLabel")
+                _ = try CompiledModel(fixtureSource: source, declarationNamed: "InvalidStateLabel")
                 Issue.record("An invalid state display label compiled")
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.sourceSpan.location != .unavailable)
@@ -255,7 +255,7 @@ struct StateDeclarationNamesTests {
             $0.contains("Use a nonempty literal display label.")
         }
         #expect(!diagnostics.isEmpty, "Expected a state-label diagnostic: \(build.output)")
-        #expect(build.output.contains("InvalidStateDisplayLabel.swift:7:"))
+        #expect(build.output.contains("InvalidStateDisplayLabel.swift:6:"))
     }
 
     @Test("scoped state names derive from Swift bindings across builder scopes")

@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -5,7 +6,7 @@ import SwiftTLAMacros
 
 /// The smallest end-to-end witness: a finite map holds typed records, an
 /// atomic action updates one nested field, and generated state stays typed.
-@TLAModel
+@TLAModel(.fixture)
 private enum StructuredCarModel {
 
     enum Car: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
@@ -31,7 +32,7 @@ private enum StructuredCarModel {
         let door: Door
     }
 
-    struct State {
+    @_FixtureState struct State {
         var cars: FormalDictionary<Car, CarState> = [
             Car.north: CarState(floor: 1, door: .closed),
             Car.south: CarState(floor: 2, door: .closed)

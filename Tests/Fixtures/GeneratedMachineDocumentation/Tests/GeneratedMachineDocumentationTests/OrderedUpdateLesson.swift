@@ -2,45 +2,40 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum OrderedUpdateLesson {
-    struct State {
-        var left = 1
-        var right = 2
+struct OrderedUpdateLesson {
+    var left = 1
+    var right = 2
+
+    @Action("copy") mutating func copy() {
+        left = right
+        right = left
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case copy, swapWithNamedCapture, swapWithInlineCapture, alternatives, priority, refused
+    @Action("swapSavingLeft") mutating func swapSavingLeft() {
+        let originalLeft = left
+        left = right
+        right = originalLeft
     }
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        Do(Action.copy) {
-            state.left.set(state.right)
-            state.right.set(state.left)
-        }
-        Do(Action.swapWithNamedCapture) {
-            let originalLeft = state.left
-            state.left.set(state.right)
-            state.right.set(originalLeft)
-        }
-        Do(Action.swapWithInlineCapture) {
-            Let(state.left) { originalLeft in
-                state.left.set(state.right)
-                state.right.set(originalLeft)
-            }
-        }
-        Do(Action.alternatives) {
-            Either {
-                When(state.left < state.right) { state.left.set(3) }
-                When(state.right > 0) { state.left.set(4) }
-            }
-        }
-        Do(Action.priority) {
-            If(state.left < state.right) { state.left.set(3) }
-                .ElseIf(state.right > 0) { state.left.set(4) }
-        }
-        Do(Action.refused) {
-            state.left.set(3)
-            Guard(state.left < state.right)
-        }
+    @Action("swapSavingRight") mutating func swapSavingRight() {
+        let originalRight = right
+        right = left
+        left = originalRight
+    }
+
+    @Action("alternatives") mutating func alternatives() {
+        let option = oneOf(3...4)
+        require(option == 3 ? left < right : right > 0)
+        left = option
+    }
+
+    @Action("priority") mutating func priority() {
+        if left < right { left = 3 }
+        else if right > 0 { left = 4 }
+    }
+
+    @Action("refused") mutating func refused() {
+        left = 3
+        require(left < right)
     }
 }

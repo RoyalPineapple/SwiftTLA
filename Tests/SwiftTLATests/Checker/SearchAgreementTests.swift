@@ -7,6 +7,33 @@ import Testing
 /// behaviours where the graph-keeping search of before differed, and that the author routes and the
 /// streaming search see the same graph.
 struct SearchAgreementTests {
+    private struct CollidingIdentity: Hashable, Sendable {
+        let value: Int
+        func hash(into hasher: inout Hasher) { hasher.combine(0) }
+    }
+
+    @Test("Colliding caller identities preserve the path to the first invariant failure")
+    func constantHashIdentity() throws {
+        typealias Machine = HashCollisionCounter.Machine
+        let start = try Machine.makeMachine()
+        var values: [Int] = []
+        var failure: Int?
+        let result = try MachineValidator.run(
+            initialMachines: [start, start], maximumStates: 3,
+            checking: .init(properties: [.BelowTwo], checkDeadlock: false), stopOnViolation: true,
+            identity: { CollidingIdentity(value: $0.state.value) }
+        ) { event in
+            switch event {
+            case .state(_, let snapshot, _, _, _): values.append(snapshot.state.value)
+            case .invariantFailure(.BelowTwo, let snapshot, _, _): failure = snapshot.state.value
+            default: break
+            }
+        }
+        #expect(values == [0, 1])
+        #expect(failure == 2)
+        #expect(result.violatedInvariants == [.BelowTwo])
+    }
+
     @Test("The retained graph has exactly the states and edges the search reports")
     func ordinaryModelHasTheSameStatesAndEdges() throws {
         let initial = try SearchAgreementDiamond.Machine.makeMachine()

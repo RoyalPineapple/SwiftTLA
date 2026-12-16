@@ -20,7 +20,28 @@ extension IRProgram {
             declaredParameters: operators.definitions.mapValues(\.parameters),
             eagerOperators: Set(operators.definitions.values.filter(\.evaluatesArgumentsEagerly).map(\.id))).resolve()
         if !program.importedFunctionDefinitions.isEmpty { program.importedInstances = inputs.importedInstances() }
+        try program.validatePostconditions()
         self = program
+    }
+
+    private func validatePostconditions() throws {
+        for postcondition in behavior.validationPostconditions {
+            var pending = [postcondition.expression]
+            var visitedFunctions: Set<ResolvedFunctionID> = []
+            while let current = pending.popLast() {
+                switch current.operation {
+                case .stateVariable, .checkingLevel, .checkingRegister, .setCheckingRegister,
+                     .enabledAction, .nextState, .stutteringStep:
+                    throw CompiledValueType.diagnostic("postconditions.\(postcondition.name)",
+                        "A postcondition cannot read model state or a state-level checking value.")
+                case .call(let id) where visitedFunctions.insert(id).inserted:
+                    pending.append(self[id].body)
+                    if let guardExpression = self[id].domainGuard { pending.append(guardExpression) }
+                default: break
+                }
+                pending.append(contentsOf: current.children)
+            }
+        }
     }
 }
 

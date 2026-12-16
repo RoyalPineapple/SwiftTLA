@@ -78,6 +78,7 @@ final class CameraAdoptionProofTests: XCTestCase {
         XCTAssertTrue(try camera.isEnabled(.start))
         try camera.send(.start)
         try camera.send(.ready)
+        XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), [])
         try camera.send(.takePhoto)
         XCTAssertEqual(try camera.describeEffects(arrivingAt: camera.snapshot), ["capturePhoto"])
         XCTAssertFalse(try camera.isEnabled(.takePhoto))
@@ -85,6 +86,18 @@ final class CameraAdoptionProofTests: XCTestCase {
         try camera.send(.photoFinished)
         XCTAssertTrue(try camera.isEnabled(.takePhoto))
         XCTAssertTrue(try camera.isEnabled(.record))
+    }
+
+    func testZeroLimitsLeaveTheRecordingAndMediaDomainsEmpty() throws {
+        var camera = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 0, mediaLimit: 0))
+        try camera.send(.start)
+        try camera.send(.ready)
+
+        XCTAssertEqual(camera.state.phase, .live)
+        XCTAssertFalse(try camera.isEnabled(.record))
+        XCTAssertFalse(try camera.isEnabled(.preview(item: 1)))
+        XCTAssertFalse(try camera.isEnabled(.deleteItem(item: 1)))
+        XCTAssertTrue(try camera.isEnabled(.takePhoto))
     }
 
     func testDeletingThePreviewedItemDismissesItBeforeRemovingItsFile() throws {
@@ -107,6 +120,7 @@ final class CameraAdoptionProofTests: XCTestCase {
             try machine.send(.start)
             try machine.send(.ready)
             try machine.send(.record)
+            XCTAssertEqual(try machine.describeEffects(arrivingAt: machine.snapshot), ["startWriter(attempt: 1)"])
             try machine.send(cancel ? .cancelRecording : .stopRecording)
             try machine.send(.writerFinished(attempt: 1))
             XCTAssertEqual(try machine.describeEffects(arrivingAt: machine.snapshot), cancel ? ["discardClip(attempt: 1)"] : ["keepClip(attempt: 1)"])

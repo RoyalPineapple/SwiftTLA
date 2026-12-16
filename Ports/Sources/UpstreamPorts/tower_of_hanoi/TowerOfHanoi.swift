@@ -4,54 +4,57 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum TowerOfHanoiModel {
-    package struct State { package var towers: [Int] }
+@TLAModel(named: "Hanoi")
+package struct TowerOfHanoiModel {
+    @TLAName("D") package let diskCount: Int
+    @TLAName("N") package let pegCount: Int
+    package var towers: [Int]
 
-    package enum Action: String, CaseIterable, Sendable { case moveTopDisk = "Next" }
+    var pegs: ClosedRange<Int> { 1...pegCount }
+    var diskRanks: ClosedRange<Int> { 1...diskCount }
+    var diskBits: [Int] { Self.bits(diskCount) }
+    var allDisksMask: Int { Self.mask(diskCount) }
 
-    package struct Configuration {
-        @TLAName("D") package let diskCount: Int
-        @TLAName("N") package let pegCount: Int
+    init(diskCount: Int, pegCount: Int) {
+        self.diskCount = diskCount
+        self.pegCount = pegCount
+        towers = (1...pegCount).map { peg in peg == 1 ? Self.mask(diskCount) : 0 }
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Hanoi") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Import(FunctionsModule.module)
-            let pegs = IntRange(1, through: config.pegCount)
-            let diskRanks = IntRange(1, through: config.diskCount)
-            let diskBits = SequenceMapping(length: config.diskCount) { rank in
-                Fold(SequenceMapping(length: rank - 1) { _ in 2.expr }, startingWith: 1) { factor, total in
-                    factor * total
-                }
-            }
-            let allDisksMask = Fold(diskBits, startingWith: 0) { diskBit, total in diskBit + total }
-            let state = State.initially(in: scope, towers: .value(SequenceMapping(length: config.pegCount) { peg in
-                If(peg == 1, then: allDisksMask, else: 0)
-            }))
-
-            Do(Action.moveTopDisk) {
-                With(diskRanks, pegs, pegs) { rank, sourcePeg, destinationPeg in
-                    let diskBit = diskBits.at(rank)
-                    Guard(sourcePeg != destinationPeg)
-                    // Each disk is a single bit. A legal move leaves all smaller bits clear on both pegs.
-                    Guard(state.towers.at(sourcePeg).modulo(2 * diskBit) == diskBit && state.towers.at(destinationPeg).modulo(diskBit) == 0)
-                    state.towers.set(SequenceMapping(length: config.pegCount) { peg in
-                        If(peg == sourcePeg, then: state.towers.at(peg) - diskBit,
-                           else: If(peg == destinationPeg, then: state.towers.at(peg) + diskBit, else: state.towers.at(peg)))
-                    })
-                }
-            }
-            Invariant("Inv") {
-                Fold(state.towers, startingWith: 0) { tower, total in tower + total } == allDisksMask
-            }
-            Invariant("TypeOK") {
-                state.towers.allSatisfy { tower in tower >= 0 && tower <= allDisksMask }
-            }
-            // A counterexample to NotSolved is a solution: read its Next steps to see how the disks reached the last peg.
-            Invariant("NotSolved") { state.towers.at(config.pegCount) != allDisksMask }
+    static func bits(_ count: Int) -> [Int] {
+        (1...count).map { rank in
+            Array(repeating: 2, count: rank - 1).foldRight(1) { factor, total in factor * total }
         }
     }
+
+    static func mask(_ count: Int) -> Int {
+        bits(count).foldRight(0) { diskBit, total in diskBit + total }
+    }
+
+    @Action("Next") mutating func moveTopDisk() {
+        let rank = oneOf(diskRanks)
+        let sourcePeg = oneOf(pegs)
+        let destinationPeg = oneOf(pegs)
+        let diskBit = diskBits[rank - 1]
+        require(sourcePeg != destinationPeg)
+        // Both pegs must have every smaller bit clear, and the source must contain the moving disk.
+        require(towers[sourcePeg - 1] % (2 * diskBit) == diskBit && towers[destinationPeg - 1] % diskBit == 0)
+        towers = (1...pegCount).map { peg in
+            peg == sourcePeg ? towers[peg - 1] - diskBit
+                : (peg == destinationPeg ? towers[peg - 1] + diskBit : towers[peg - 1])
+        }
+    }
+
+    @Invariant("Inv") var conservedDisks: Bool {
+        towers.foldRight(0) { tower, total in tower + total } == allDisksMask
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        towers.allSatisfy { tower in tower >= 0 && tower <= allDisksMask }
+    }
+
+    // A counterexample gives the sequence of moves that assembles the last tower.
+    @Invariant("NotSolved") var notSolved: Bool { towers[pegCount - 1] != allDisksMask }
 }
 
 package enum TowerOfHanoiChecks {

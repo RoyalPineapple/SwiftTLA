@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SwiftHelperArgumentsModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var largest: Int = 9_223_372_036_854_775_807
         var divisor: Int = 0
         var result: Int = 0

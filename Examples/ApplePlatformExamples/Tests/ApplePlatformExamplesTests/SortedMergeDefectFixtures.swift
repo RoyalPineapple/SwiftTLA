@@ -1,76 +1,82 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// `SortedMerge` with one defect: the loop stops when either input is used up, so the rest of the
-/// other input is lost. It differs from the model in the loop condition only (`&&` for `||`).
+/// The sorted merge with one defect: using up either input ends the loop.
+/// The test checks and replays the generated machine on inputs that leave a tail.
 @TLAModel
-enum TailDroppingMerge {
-    struct Configuration: Sendable {
-        let left: [Int]
-        let right: [Int]
+struct TailDroppingMerge {
+    let left: [Int]
+    let right: [Int]
+    var leftTaken = 0
+    var rightTaken = 0
+    var candidate = 0
+    var merged: [Int] = []
+
+    @Assumption var sortedInputs: Bool {
+        (0..<left.count).allSatisfy { index in index == 0 || left[index - 1] <= left[index] }
+            && (0..<right.count).allSatisfy { index in index == 0 || right[index - 1] <= right[index] }
     }
 
-    struct State {
-        var leftTaken = 0
-        var rightTaken = 0
-        var candidate = 0
-        var merged: [Int] = [Int]()
+    @Process("TailDroppingMerge") mutating func merge() async {
+        while await pick() {
+            await append()
+        }
+        await finish()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case pick
-        case finish
-        case append
-        case Terminating
-    }
+    mutating func pick() -> Progress<Bool> {
+        if leftTaken == left.count || rightTaken == right.count {
+            return .completed(false)
+        } else {
+            if rightTaken == right.count {
+                candidate = left[leftTaken]
+                leftTaken += 1
+            } else if leftTaken == left.count {
+                candidate = right[rightTaken]
+                rightTaken += 1
+            } else if left[leftTaken] <= right[rightTaken] {
+                candidate = left[leftTaken]
+                leftTaken += 1
+            } else {
+                candidate = right[rightTaken]
+                rightTaken += 1
+            }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Algorithm("TailDroppingMerge", fairness: .weak) {
-                While(Action.pick, state.leftTaken < config.left.count && state.rightTaken < config.right.count) {
-                    If(state.rightTaken == config.right.count) {
-                        state.candidate.set(config.left[state.leftTaken + 1])
-                        state.leftTaken += 1
-                    }.ElseIf(state.leftTaken == config.left.count) {
-                        state.candidate.set(config.right[state.rightTaken + 1])
-                        state.rightTaken += 1
-                    }.ElseIf(config.left[state.leftTaken + 1] <= config.right[state.rightTaken + 1]) {
-                        state.candidate.set(config.left[state.leftTaken + 1])
-                        state.leftTaken += 1
-                    } else: {
-                        state.candidate.set(config.right[state.rightTaken + 1])
-                        state.rightTaken += 1
-                    }
-                    If(state.merged.isEmpty) {
-                        Goto(Action.append)
-                    }.ElseIf(state.merged[state.merged.count] != state.candidate) {
-                        Goto(Action.append)
-                    }
-                }
-                Do(Action.finish) {
-                    Stop()
-                }
-                Do(Action.append) {
-                    state.merged.append(state.candidate)
-                    Goto(Action.pick)
-                }
-
-                Invariant("mergedIsStrictlyIncreasing") {
-                    IntRange(1, through: state.merged.count - 1).allSatisfy { index in
-                        state.merged[index] < state.merged[index + 1]
-                    }
-                }
-                Invariant("finishedMergeHoldsEveryInputValue") {
-                    !Finished() || (
-                        IntRange(1, through: config.left.count).allSatisfy { index in
-                            state.merged.contains(config.left[index])
-                        }
-                        && IntRange(1, through: config.right.count).allSatisfy { index in
-                            state.merged.contains(config.right[index])
-                        }
-                    )
-                }
+            // A candidate equal to the last merged value is dropped: the loop picks again.
+            if merged.isEmpty || merged[merged.count - 1] != candidate {
+                return .completed(true)
+            } else {
+                return .pending
             }
         }
     }
+
+    mutating func append() {
+        merged.append(candidate)
+    }
+
+    func finish() {}
+
+    @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
+
+    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+        leftTaken >= 0 && leftTaken <= left.count
+            && rightTaken >= 0 && rightTaken <= right.count
+            && merged.count <= leftTaken + rightTaken
+    }
+
+    @Invariant("mergedIsStrictlyIncreasing") var mergedIsStrictlyIncreasing: Bool {
+        (0..<merged.count).allSatisfy { index in index == 0 || merged[index - 1] < merged[index] }
+    }
+
+    @Invariant("mergedHoldsOnlyInputValues") var mergedHoldsOnlyInputValues: Bool {
+        merged.allSatisfy { value in left.contains(value) || right.contains(value) }
+    }
+
+    @Invariant("finishedMergeHoldsEveryInputValue") var finishedMergeHoldsEveryInputValue: Bool {
+        !isFinished || (left.allSatisfy { value in merged.contains(value) }
+            && right.allSatisfy { value in merged.contains(value) })
+    }
+
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
 }

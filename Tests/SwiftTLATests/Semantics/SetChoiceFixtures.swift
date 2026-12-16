@@ -2,36 +2,24 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum SetChoiceMachine {
-    struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2])])) package let members: Set<Int>
-    }
+struct SetChoiceMachine {
+    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2])])) package let members: Set<Int>
+    var selected: Int = 0
 
-    struct State {
-        var selected: Int = 0
+    @Action("pick") mutating func pick() {
+        let member = oneOf(members)
+        selected = member
     }
+}
 
-    enum Action: String, CaseIterable, Sendable {
-        case pick
-    }
+enum SetChoiceScenarios {
+    typealias Run = SetChoiceMachine.Machine.ValidationScenario
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SetChoiceMachine") { state, config in
-            Do(Action.pick) {
-                With(config.members) { member in
-                    Assign(state.selected, to: member)
-                }
-            }
-            SwiftTLA.Validation("empty", label: "Empty") {
-                Bind(config.members, to: [])
-            }
-                .expectDeadlock(.violated)
-            SwiftTLA.Validation("singleton", label: "Singleton") {
-                Bind(config.members, to: [1])
-            }
-            SwiftTLA.Validation("multiple", label: "Multiple") {
-                Bind(config.members, to: [1, 2])
-            }
-        }
+    static func all() throws -> [Run] {
+        try [
+            .run("empty", label: "Empty", configuration: .init(members: []), checking: [], deadlock: .violated),
+            .run("singleton", label: "Singleton", configuration: .init(members: [1]), checking: []),
+            .run("multiple", label: "Multiple", configuration: .init(members: [1, 2]), checking: []),
+        ]
     }
 }

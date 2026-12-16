@@ -9,8 +9,9 @@ struct PreferredLevelStartTests {
     func storedAndPreferredDefaults() throws {
         typealias Model = PreferredLevelStart
         let level: WritableKeyPath<Model.State, Int> = \Model.State.level
-        let stored = Model.State(level: 1)
-        let preferredState = Model.State.initial
+        let stored = Model.State(level: 1, enabled: true)
+        #expect(Model.State(level: 1) == Model.initial)
+        let preferredState = Model.initial
         var edited = preferredState
         edited[keyPath: level] = 3
         #expect(stored == .init(level: 1, enabled: true))
@@ -41,17 +42,14 @@ struct PreferredLevelStartTests {
         }
     }
 
-    @Test("Scoped and header initial domains spell the same independent three-start Init")
+    @Test("Declaration and initializer choices give the same independent three-start Init")
     func initialDomainSourceFormsAgree() throws {
         let source = try modelSource()
-        let scoped = """
-            #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-                        let state = State.initially(in: scope, level: .oneOf(IntRange(0, through: 2)))
-            """
-        try #require(source.contains(scoped))
-        let header = source.replacingOccurrences(of: scoped,
-            with: "#spec(State.self, actions: Action.self, initially: .init(level: 0...2)) { state in")
-        let bundles = try [source, header].map {
+        let field = "var level: Int = oneOf(0...2)"
+        try #require(source.contains(field))
+        let initializer = source.replacingOccurrences(of: field,
+            with: "var level: Int\n    init() { level = oneOf(0...2) }")
+        let bundles = try [source, initializer].map {
             try CompiledModel(source: $0, declarationNamed: "PreferredLevelStart").render().tlaBundle
         }
         #expect(bundles[0].root == bundles[1].root)
@@ -66,21 +64,18 @@ struct PreferredLevelStartTests {
         #expect(!predicate.contains("enabled = TRUE"))
     }
 
-    @Test("Header and scoped initial domains cannot both register State", arguments: ["0...2", "1...2"])
-    func rejectsOverlappingInitialDomains(headerDomain: String) throws {
+    @Test("A declaration and an initializer cannot both set the same field", arguments: ["0...2", "1...2"])
+    func rejectsOverlappingInitialDomains(domain: String) throws {
         let source = try modelSource()
-        _ = try CompiledModel(source: source, declarationNamed: "PreferredLevelStart")
-        let header = "#spec(State.self, actions: Action.self)"
-        try #require(source.contains(header))
-        let conflicting = source.replacingOccurrences(of: header, with:
-            "#spec(State.self, actions: Action.self, initially: .init(level: \(headerDomain)))")
+        let field = "var level: Int = oneOf(0...2)"
+        try #require(source.contains(field))
+        let conflicting = source.replacingOccurrences(of: field,
+            with: "\(field)\n    init() { level = oneOf(\(domain)) }")
         do {
             _ = try CompiledModel(source: conflicting, declarationNamed: "PreferredLevelStart")
             Issue.record("Expected competing initial domain registrations to fail")
         } catch {
-            let diagnostic = String(describing: error)
-            #expect(diagnostic.contains("Bind the initial state once in the enclosing specification scope."))
-            #expect(diagnostic.contains("let state = State.initially"))
+            #expect(String(describing: error).contains("'level' starts at its declared value"))
         }
     }
 

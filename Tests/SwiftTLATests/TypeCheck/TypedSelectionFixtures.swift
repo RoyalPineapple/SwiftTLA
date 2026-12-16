@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum IncreasingSelection {
-    struct State {
+    @_FixtureState struct State {
         var position: Int = 0
     }
 
@@ -24,9 +25,9 @@ enum IncreasingSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ClosedMissingSelection {
-    struct State {
+    @_FixtureState struct State {
         var position: Int = 0
     }
 
@@ -46,9 +47,9 @@ enum ClosedMissingSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum MissingStringSelection {
-    struct State {
+    @_FixtureState struct State {
         var selected: FormalString = "none"
     }
 
@@ -68,9 +69,9 @@ enum MissingStringSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum NestedMissingSelection {
-    struct State {
+    @_FixtureState struct State {
         var position: Int = 0
     }
 
@@ -90,9 +91,9 @@ enum NestedMissingSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum AggregateMissingSelection {
-    struct State {
+    @_FixtureState struct State {
         var selected: [Int]
     }
 
@@ -114,9 +115,9 @@ enum AggregateMissingSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum NestedOverflowSelection {
-    struct State {
+    @_FixtureState struct State {
         var position: Int = 0
     }
 
@@ -136,9 +137,9 @@ enum NestedOverflowSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum BooleanSelection {
-    struct State {
+    @_FixtureState struct State {
         var flag: Bool = true
     }
 
@@ -158,7 +159,7 @@ enum BooleanSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum EnumSelection {
     enum Mode: String, CaseIterable, FiniteTLAValueDomain {
         case zed, alpha
@@ -166,7 +167,7 @@ enum EnumSelection {
         static let finiteValues = allCases
     }
 
-    struct State {
+    @_FixtureState struct State {
         var selected: Mode
     }
 
@@ -188,9 +189,9 @@ enum EnumSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum StringSelection {
-    struct State {
+    @_FixtureState struct State {
         var selected: FormalString = "zed"
     }
 
@@ -210,9 +211,9 @@ enum StringSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum CanonicalUnicodeStringSelection {
-    struct State {
+    @_FixtureState struct State {
         var selected: FormalString = "é"
     }
 
@@ -232,9 +233,9 @@ enum CanonicalUnicodeStringSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum StateDependentUnicodeStringSelection {
-    struct State {
+    @_FixtureState struct State {
         var candidates: Set<FormalString>
         var selected: FormalString = "é"
     }
@@ -255,9 +256,9 @@ enum StateDependentUnicodeStringSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SequenceSelection {
-    struct State {
+    @_FixtureState struct State {
         var selected: [Int]
     }
 
@@ -279,9 +280,9 @@ enum SequenceSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConditionalSelectionFailure {
-    struct State {
+    @_FixtureState struct State {
         var attempt: Bool
         var selected: Int = 0
     }
@@ -308,9 +309,9 @@ enum ConditionalSelectionFailure {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConditionalChoiceConditionFailure {
-    struct State {
+    @_FixtureState struct State {
         var selected: Int = 0
     }
 
@@ -334,9 +335,9 @@ enum ConditionalChoiceConditionFailure {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum DynamicSequenceSelection {
-    struct State {
+    @_FixtureState struct State {
         var candidates: Set<[Int]>
         var selected: [Int]
     }
@@ -360,9 +361,9 @@ enum DynamicSequenceSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum DynamicBooleanSequenceSelection {
-    struct State {
+    @_FixtureState struct State {
         var candidates: Set<[Bool]>
         var selected: [Bool]
     }

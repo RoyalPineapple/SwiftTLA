@@ -1,12 +1,13 @@
+import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
 
 // Public, non-frozen structs do not gain implicit Sendable conformance.
-@TLAModel
+@TLAModel(.fixture)
 public enum TransferableCounter {
 
-    public struct State {
+    @_FixtureState public struct State {
         public var count: Int = 0
     }
 
@@ -24,10 +25,10 @@ public enum TransferableCounter {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 public enum ExplicitlyTransferableCounter: Sendable {
 
-    public struct State {
+    @_FixtureState public struct State {
         public var count: Int = 0
     }
 

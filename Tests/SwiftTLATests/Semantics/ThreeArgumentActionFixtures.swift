@@ -2,27 +2,19 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum ThreeArgumentActionModel {
-    struct State {
-        var value: Int = 0
+struct ThreeArgumentActionModel {
+    var value: Int = 0
+
+    @Action("transfer")
+    mutating func transfer(@In(Set([2])) source: Int, @In(Set([10, 20])) destination: Int,
+                           @In(Set([100, 200, 300])) amount: Int) {
+        require(value == 0)
+        value = amount - destination + source
     }
 
-    enum Action: Hashable, Sendable {
-        case transfer(source: Int, destination: Int, amount: Int)
-        case blocked(source: Int, admitted: Bool)
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.Label.transfer, over: Set<Int>([2]), Set<Int>([10, 20]), Set<Int>([100, 200, 300])) {
-                source, destination, amount in
-                Guard(state.value == 0)
-                Assign(state.value, to: amount - destination + source)
-            }
-            Do(Action.Label.blocked, over: Set<Int>([2]), Set<Bool>([])) { source, admitted in
-                Guard(admitted)
-                Assign(state.value, to: source)
-            }
-        }
+    @Action("blocked")
+    mutating func blocked(@In(Set([2])) source: Int, @In(Set<Bool>([])) admitted: Bool) {
+        require(admitted)
+        value = source
     }
 }

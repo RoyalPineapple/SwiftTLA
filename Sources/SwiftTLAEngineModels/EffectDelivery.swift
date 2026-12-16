@@ -44,134 +44,145 @@ import SwiftTLAMacros
 /// in its step. `begin` keeps that true: a send cannot start between a commit and the first
 /// delivery, because no user code runs there.
 @TLAModel
-enum EffectDelivery {
+struct EffectDelivery {
     /// The phase of the innermost send in flight.
     enum Phase: String, CaseIterable, Sendable { case idle, stepping, delivering, released }
     /// How the send that ended last ended.
     enum Outcome: String, CaseIterable, Sendable { case none, delivered, rejected, cancelled }
 
-    struct State {
-        var phase: Phase = .idle
-        var outcome: Outcome = .none
-        /// Requests the innermost send's step has issued.
-        var issued: Int = 0
-        /// Requests of the innermost send that were handed to the receiver. The next one is number `delivered + 1`.
-        var delivered: Int = 0
-        /// The two counters of the send that ended last, as they were when it ended.
-        var lastIssued: Int = 0
-        var lastDelivered: Int = 0
-        /// The counters of each send that waits for a nested send to return, the outermost first.
-        var outerIssued: [Int] = []
-        var outerDelivered: [Int] = []
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case begin, issue, rejectStep, commit, deliver, finish, refuse, release
-    }
-
     /// The most requests one step may issue and the most sends that may wait for a nested one.
     /// A check instance binds small values; the session binds `Int.max`.
-    struct Configuration: Sendable {
-        let maximumRequests: Int
-        let maximumNesting: Int
+    let maximumRequests: Int
+    let maximumNesting: Int
+
+    var phase: Phase = .idle
+    var outcome: Outcome = .none
+    /// Requests the innermost send's step has issued.
+    var issued: Int = 0
+    /// Requests of the innermost send that were handed to the receiver. The next one is number `delivered + 1`.
+    var delivered: Int = 0
+    /// The two counters of the send that ended last, as they were when it ended.
+    var lastIssued: Int = 0
+    var lastDelivered: Int = 0
+    /// The counters of each send that waits for a nested send to return, the outermost first.
+    var outerIssued: [Int] = []
+    var outerDelivered: [Int] = []
+
+    @Assumption var positiveMaximumRequests: Bool { maximumRequests > 0 }
+    @Assumption var nonnegativeMaximumNesting: Bool { maximumNesting >= 0 }
+
+    @Action("begin") mutating func begin() {
+        require(phase == .idle || (outerIssued.count < maximumNesting
+            && (phase == .stepping || (phase == .delivering && delivered > 0))))
+        if phase != .idle {
+            outerIssued.append(issued)
+            outerDelivered.append(delivered)
+        }
+        phase = .stepping
+        issued = 0
+        delivered = 0
     }
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-        Assume(config.maximumRequests > 0)
-        Assume(config.maximumNesting >= 0)
+    @Action("issue") mutating func issue() {
+        require(phase == .stepping && issued < maximumRequests)
+        issued += 1
+    }
 
-        Do(Action.begin, when: state.phase == .idle
-            || (state.outerIssued.count < config.maximumNesting
-                && (state.phase == .stepping || (state.phase == .delivering && state.delivered > 0)))) {
-            If(state.phase != .idle) {
-                state.outerIssued.append(state.issued)
-                state.outerDelivered.append(state.delivered)
+    @Action("rejectStep") mutating func rejectStep() {
+        require(phase == .stepping)
+        outcome = .rejected
+        lastIssued = issued
+        lastDelivered = delivered
+        if outerIssued.isEmpty {
+            phase = .idle
+            issued = 0
+            delivered = 0
+        } else {
+            let issuedIndex = outerIssued.count - 1
+            issued = outerIssued[issuedIndex]
+            let deliveredIndex = outerDelivered.count - 1
+            delivered = outerDelivered[deliveredIndex]
+            if delivered > 0 {
+                phase = .delivering
             }
-            state.phase.set(.stepping)
-            state.issued.set(0)
-            state.delivered.set(0)
+            outerIssued.remove(at: issuedIndex)
+            outerDelivered.remove(at: deliveredIndex)
         }
-        Do(Action.issue, when: state.phase == .stepping && state.issued < config.maximumRequests) {
-            state.issued += 1
-        }
-        Do(Action.rejectStep, when: state.phase == .stepping) {
-            state.outcome.set(.rejected)
-            state.lastIssued.set(state.issued)
-            state.lastDelivered.set(state.delivered)
-            If(state.outerIssued.isEmpty) {
-                state.phase.set(.idle)
-                state.issued.set(0)
-                state.delivered.set(0)
-            } else: {
-                state.issued.set(state.outerIssued[state.outerIssued.count])
-                state.delivered.set(state.outerDelivered[state.outerDelivered.count])
-                If(state.delivered > 0) {
-                    state.phase.set(.delivering)
-                }
-                state.outerIssued.set(state.outerIssued.removing(at: state.outerIssued.count))
-                state.outerDelivered.set(state.outerDelivered.removing(at: state.outerDelivered.count))
-            }
-        }
-        Do(Action.commit, when: state.phase == .stepping) {
-            state.phase.set(.delivering)
-        }
-        Do(Action.deliver, when: state.phase == .delivering && state.delivered < state.issued) {
-            state.delivered += 1
-        }
-        Do(Action.finish, when: state.phase == .delivering && state.delivered == state.issued) {
-            state.outcome.set(.delivered)
-            state.lastIssued.set(state.issued)
-            state.lastDelivered.set(state.delivered)
-            If(state.outerIssued.isEmpty) {
-                state.phase.set(.idle)
-                state.issued.set(0)
-                state.delivered.set(0)
-            } else: {
-                state.issued.set(state.outerIssued[state.outerIssued.count])
-                state.delivered.set(state.outerDelivered[state.outerDelivered.count])
-                If(state.delivered == 0) {
-                    state.phase.set(.stepping)
-                }
-                state.outerIssued.set(state.outerIssued.removing(at: state.outerIssued.count))
-                state.outerDelivered.set(state.outerDelivered.removing(at: state.outerDelivered.count))
-            }
-        }
-        // A closed session refuses a send in any phase: a receiver can close it inside a delivery.
-        Do(Action.refuse) {
-            state.outcome.set(.cancelled)
-            state.lastIssued.set(0)
-            state.lastDelivered.set(0)
-        }
-        Do(Action.release, when: state.phase == .idle) {
-            state.phase.set(.released)
-        }
+    }
 
-        Invariant("bounded") {
-            state.issued <= config.maximumRequests
-            state.outerIssued.count <= config.maximumNesting
-            state.outerIssued.count == state.outerDelivered.count
+    @Action("commit") mutating func commit() {
+        require(phase == .stepping)
+        phase = .delivering
+    }
+
+    @Action("deliver") mutating func deliver() {
+        require(phase == .delivering && delivered < issued)
+        delivered += 1
+    }
+
+    @Action("finish") mutating func finish() {
+        require(phase == .delivering && delivered == issued)
+        outcome = .delivered
+        lastIssued = issued
+        lastDelivered = delivered
+        if outerIssued.isEmpty {
+            phase = .idle
+            issued = 0
+            delivered = 0
+        } else {
+            let issuedIndex = outerIssued.count - 1
+            issued = outerIssued[issuedIndex]
+            let deliveredIndex = outerDelivered.count - 1
+            delivered = outerDelivered[deliveredIndex]
+            if delivered == 0 {
+                phase = .stepping
+            }
+            outerIssued.remove(at: issuedIndex)
+            outerDelivered.remove(at: deliveredIndex)
         }
-        Invariant("deliveredInIssueOrder") {
-            state.delivered <= state.issued
-        }
-        Invariant("nothingIsDeliveredBeforeTheCommit") {
-            state.phase != .stepping || state.delivered == 0
-        }
-        Invariant("noSendInFlightOwesNothing") {
-            (state.phase != .idle && state.phase != .released)
-                || (state.issued == 0 && state.delivered == 0 && state.outerIssued.isEmpty)
-        }
-        Invariant("rejectedStepDeliveredNothing") {
-            state.outcome != .rejected || state.lastDelivered == 0
-        }
-        Invariant("returnedSendDeliveredEveryRequest") {
-            state.outcome != .delivered || state.lastDelivered == state.lastIssued
-        }
-        Invariant("refusedSendIssuedNothing") {
-            state.outcome != .cancelled || (state.lastIssued == 0 && state.lastDelivered == 0)
-        }
-        Invariant("nothingEndedMeansNothingRecorded") {
-            state.outcome != .none || (state.lastIssued == 0 && state.lastDelivered == 0)
-        }
+    }
+
+    // A closed session refuses a send in any phase: a receiver can close it inside a delivery.
+    @Action("refuse") mutating func refuse() {
+        outcome = .cancelled
+        lastIssued = 0
+        lastDelivered = 0
+    }
+
+    @Action("release") mutating func release() {
+        require(phase == .idle)
+        phase = .released
+    }
+
+    @Invariant("bounded") var bounded: Bool {
+        issued <= maximumRequests && outerIssued.count <= maximumNesting && outerIssued.count == outerDelivered.count
+    }
+
+    @Invariant("deliveredInIssueOrder") var deliveredInIssueOrder: Bool {
+        delivered <= issued
+    }
+
+    @Invariant("nothingIsDeliveredBeforeTheCommit") var nothingIsDeliveredBeforeTheCommit: Bool {
+        phase != .stepping || delivered == 0
+    }
+
+    @Invariant("noSendInFlightOwesNothing") var noSendInFlightOwesNothing: Bool {
+        (phase != .idle && phase != .released) || (issued == 0 && delivered == 0 && outerIssued.isEmpty)
+    }
+
+    @Invariant("rejectedStepDeliveredNothing") var rejectedStepDeliveredNothing: Bool {
+        outcome != .rejected || lastDelivered == 0
+    }
+
+    @Invariant("returnedSendDeliveredEveryRequest") var returnedSendDeliveredEveryRequest: Bool {
+        outcome != .delivered || lastDelivered == lastIssued
+    }
+
+    @Invariant("refusedSendIssuedNothing") var refusedSendIssuedNothing: Bool {
+        outcome != .cancelled || (lastIssued == 0 && lastDelivered == 0)
+    }
+
+    @Invariant("nothingEndedMeansNothingRecorded") var nothingEndedMeansNothingRecorded: Bool {
+        outcome != .none || (lastIssued == 0 && lastDelivered == 0)
     }
 }

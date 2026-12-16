@@ -1,11 +1,12 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ProcessFairnessExemptionModel: Sendable {
     enum Step: String, CaseIterable { case ncs, cs, missing }
 
-    struct State { var entered = false }
+    @_FixtureState struct State { var entered = false }
     enum Action: String, CaseIterable, Sendable { case ncs, cs, Terminating }
 
     static var spec: TLASpec {
@@ -25,9 +26,9 @@ enum ProcessFairnessExemptionModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ProcessFairnessGroupModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -52,9 +53,9 @@ enum ProcessFairnessGroupModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ScenarioFairnessSelectionModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var entered: Bool = false
     }
 
@@ -84,9 +85,9 @@ enum ScenarioFairnessSelectionModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum WaitingLockModel {
-    struct State {
+    @_FixtureState struct State {
         var bobOwns: Bool = false
     }
 

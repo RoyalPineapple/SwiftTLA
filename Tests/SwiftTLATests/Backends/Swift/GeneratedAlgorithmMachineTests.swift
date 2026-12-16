@@ -98,7 +98,7 @@ struct GeneratedAlgorithmMachineTests {
         let source = try String(contentsOf: testSourceFile("ImplicitTerminationFixtures.swift"), encoding: .utf8)
         let sameName = source.replacingOccurrences(of: "ExplicitTerminationCounter", with: "ImplicitTerminationCounter")
             .components(separatedBy: "@TLAModel").last ?? ""
-        let explicit = try CompiledModel(source: "@TLAModel" + sameName, declarationNamed: "ImplicitTerminationCounter")
+        let explicit = try CompiledModel(fixtureSource: "@TLAModel" + sameName, declarationNamed: "ImplicitTerminationCounter")
             .render().tlaBundle
         let implicit = try compiledFixture(ImplicitTerminationCounter.self, in: "ImplicitTerminationFixtures.swift")
             .render().tlaBundle

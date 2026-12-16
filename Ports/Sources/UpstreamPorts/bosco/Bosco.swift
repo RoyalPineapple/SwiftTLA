@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum BoscoModel {
+@TLAModel(named: "bosco")
+package struct BoscoModel {
     package enum Echo: String, CaseIterable, Sendable {
         case zero = "ECHO0", one = "ECHO1"
     }
@@ -19,88 +19,103 @@ package enum BoscoModel {
         package let echo: Echo
     }
 
-    package struct Configuration {
-        @TLAName("N") package let population: Int
-        @TLAName("T") package let tolerance: Int
-        @TLAName("F") package let faultyCount: Int
+    enum Move: CaseIterable {
+        case sendZero, sendOne, decideZero, decideOne, proposeZero, proposeOne, proposeOwn, receiveOnly
     }
 
-    package struct State {
-        @TLAName("pc") package var phase: [Int: Phase]
-        @TLAName("rcvd") package var received: [Int: Set<Vote>]
-        package var sent: Set<Vote> = Set<Vote>()
+    @TLAName("N") package let population: Int
+    @TLAName("T") package let tolerance: Int
+    @TLAName("F") package let faultyCount: Int
+
+    @TLAName("pc") package var phase: [Int: Phase]
+    @TLAName("rcvd") package var received: [Int: Set<Vote>]
+    package var sent: Set<Vote> = []
+
+    init(population: Int, tolerance: Int, faultyCount: Int) {
+        self.population = population
+        self.tolerance = tolerance
+        self.faultyCount = faultyCount
+        phase = oneOf(Dictionary.all(from: 1...(population - faultyCount), to: [Phase.v0, Phase.v1]))
+        received = Dictionary(uniqueKeysWithValues: (1...(population - faultyCount)).map { process in
+            (process, Set<Vote>())
+        })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Step") case receiveAndAdvance(process: Int)
+    @Assumption var validPopulation: Bool {
+        faultyCount >= 0 && tolerance >= faultyCount && population > 3 * tolerance
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "bosco") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let population = config.population
-            let tolerance = config.tolerance
-            let faultyCount = config.faultyCount
-            Assume(faultyCount >= 0 && tolerance >= faultyCount && population > 3 * tolerance)
-            let decideAt = (population + 3 * tolerance).integerDivided(by: 2) + 1
-            let proposeAt = (population - tolerance).integerDivided(by: 2) + 1
-            let senders = IntRange(1, through: population)
-            let correct = IntRange(1, through: population - faultyCount)
-            let faulty = IntRange(population - faultyCount + 1, through: population)
-            let echoes = Set<Echo>([.zero, .one])
-            let messages = senders.flatMapping { sender in echoes.mapping { echo in Vote.expression(sender: sender, echo: echo) } }
-            let byzantineVotes = faulty.flatMapping { sender in echoes.mapping { echo in Vote.expression(sender: sender, echo: echo) } }
+    var correct: Set<Int> { Set(1...(population - faultyCount)) }
+    var senders: Set<Int> { Set(1...population) }
+    var faulty: Set<Int> { senders.filter { sender in sender > population - faultyCount } }
+    var messages: Set<Vote> {
+        Set(senders.flatMap { sender in [Vote(sender: sender, echo: Echo.zero), Vote(sender: sender, echo: Echo.one)] })
+    }
+    var byzantineVotes: Set<Vote> {
+        Set(faulty.flatMap { sender in [Vote(sender: sender, echo: Echo.zero), Vote(sender: sender, echo: Echo.one)] })
+    }
+    var decideAt: Int { (population + 3 * tolerance) / 2 + 1 }
+    var proposeAt: Int { (population - tolerance) / 2 + 1 }
 
-            let state = State.initially(in: scope,
-                phase: .oneOf(Functions(from: correct, to: Set<Phase>([.v0, .v1]))),
-                received: .value(Dictionary<Int, Set<Vote>>.mapping(over: correct) { _ in Set<Vote>() }))
+    @Action("Step") mutating func receiveAndAdvance(@In(\Self.correct) process: Int) {
+        let inbox = oneOf(Set.all(subsetsOf: sent.union(byzantineVotes)))
+        require(received[process]!.isSubset(of: inbox))
+        received[process] = inbox
+        let zeros = inbox.filter { vote in vote.echo == Echo.zero }.count
+        let ones = inbox.filter { vote in vote.echo == Echo.one }.count
+        let reachedQuorum = Set(inbox.map { vote in vote.sender }).count >= population - tolerance
+        let previousPhase = phase[process]!
+        let canDecide = reachedQuorum && (previousPhase == .s0 || previousPhase == .s1)
+        let canPropose = canDecide && zeros < decideAt && ones < decideAt
 
-            Do(Action.Label.receiveAndAdvance, over: correct) { process in
-                With(Subsets(of: state.sent.union(byzantineVotes))) { inbox in
-                    Guard(state.received[process].isSubset(of: inbox))
-                    state.received[process].set(inbox)
-                    let zeros = inbox.filter { vote in vote.echo == Echo.zero }.count
-                    let ones = inbox.filter { vote in vote.echo == Echo.one }.count
-                    let reachedQuorum = inbox.mapping { vote in vote.sender }.count >= population - tolerance
-                    Either {
-                        When(state.phase[process] == Phase.v0) {
-                            state.sent.insert(Vote.expression(sender: process, echo: Echo.zero))
-                            state.phase[process].set(Phase.s0)
-                        }
-                        When(state.phase[process] == Phase.v1) {
-                            state.sent.insert(Vote.expression(sender: process, echo: Echo.one))
-                            state.phase[process].set(Phase.s1)
-                        }
-                        When(reachedQuorum && (state.phase[process] == Phase.s0 || state.phase[process] == Phase.s1)) {
-                            Either {
-                                When(zeros >= decideAt) { state.phase[process].set(Phase.d0) }
-                                When(ones >= decideAt) { state.phase[process].set(Phase.d1) }
-                                When(zeros < decideAt && ones < decideAt) {
-                                    Either {
-                                        When(zeros >= proposeAt && ones < proposeAt) { state.phase[process].set(Phase.u0) }
-                                        When(ones >= proposeAt && zeros < proposeAt) { state.phase[process].set(Phase.u1) }
-                                        When(zeros >= proposeAt && ones >= proposeAt) {
-                                            state.phase[process].set(If(state.phase[process] == Phase.s0, then: Phase.u0, else: Phase.u1))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        When(true) { Skip() }
-                    }
-                }
-            }
-            Invariant("TypeOK") {
-                state.sent.isSubset(of: messages)
-                Functions(from: correct, to: Phase.all).contains(state.phase)
-                state.received.keys == correct && correct.allSatisfy { process in state.received[process].isSubset(of: messages) }
-            }
-            let decidedZero = correct.contains { process in state.phase[process] == Phase.d0 }
-            let decidedOne = correct.contains { process in state.phase[process] == Phase.d1 }
-            Invariant("Lemma3_0") { !decidedZero || !decidedOne }
-            Invariant("Lemma3_1") { !decidedOne || !decidedZero }
-            Invariant("Lemma4_0") { !decidedZero || !correct.contains { process in state.phase[process] == Phase.u1 } }
-            Invariant("Lemma4_1") { !decidedOne || !correct.contains { process in state.phase[process] == Phase.u0 } }
+        let move = oneOf(Move.allCases)
+
+        switch move {
+        case .sendZero:
+            require(previousPhase == .v0)
+            sent.insert(Vote(sender: process, echo: Echo.zero))
+            phase[process] = .s0
+        case .sendOne:
+            require(previousPhase == .v1)
+            sent.insert(Vote(sender: process, echo: Echo.one))
+            phase[process] = .s1
+        case .decideZero:
+            require(canDecide && zeros >= decideAt)
+            phase[process] = .d0
+        case .decideOne:
+            require(canDecide && ones >= decideAt)
+            phase[process] = .d1
+        case .proposeZero:
+            require(canPropose && zeros >= proposeAt && ones < proposeAt)
+            phase[process] = .u0
+        case .proposeOne:
+            require(canPropose && ones >= proposeAt && zeros < proposeAt)
+            phase[process] = .u1
+        case .proposeOwn:
+            require(canPropose && zeros >= proposeAt && ones >= proposeAt)
+            phase[process] = previousPhase == .s0 ? Phase.u0 : Phase.u1
+        case .receiveOnly:
+            break
         }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        sent.isSubset(of: messages)
+            && Dictionary.all(from: correct, to: Phase.allCases).contains(phase)
+            && Set(received.keys) == correct
+            && correct.allSatisfy { process in received[process]!.isSubset(of: messages) }
+    }
+
+    var decidedZero: Bool { correct.contains { process in phase[process]! == .d0 } }
+    var decidedOne: Bool { correct.contains { process in phase[process]! == .d1 } }
+
+    @Invariant("Lemma3_0") var lemma3Zero: Bool { !decidedZero || !decidedOne }
+    @Invariant("Lemma3_1") var lemma3One: Bool { !decidedOne || !decidedZero }
+    @Invariant("Lemma4_0") var lemma4Zero: Bool {
+        !decidedZero || !correct.contains { process in phase[process]! == .u1 }
+    }
+    @Invariant("Lemma4_1") var lemma4One: Bool {
+        !decidedOne || !correct.contains { process in phase[process]! == .u0 }
     }
 }
 

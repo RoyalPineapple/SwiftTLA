@@ -24,210 +24,242 @@ protocol BorrowerEffects: Sendable {
 ///
 /// The rule of the pair: when no message waits, a borrower who is not idle needs an open desk.
 @TLAModel
-enum LendingDesk {
-    @TLAModel
-    enum Desk {
+struct LendingDesk {
+    @TLAModel(effects: DeskEffect.self)
+    struct Desk {
         enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case closed, open
             static var defaultValue: Self { .closed }
             static let finiteValues = allCases
         }
-        struct State { var phase: Phase = Phase.closed }
-        enum Action: String, CaseIterable, Sendable { case open, close, requested }
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: DeskEffect.self) { state, effects in
-                Do(Action.open, when: state.phase == .closed) { state.phase.set(Phase.open) }
-                Do(Action.close, when: state.phase == .open) {
-                    state.phase.set(Phase.closed)
-                    effects.notice()
-                    effects.recall()
-                }
-                Do(Action.requested) {
-                    If(state.phase == .open) { effects.lend() } else: { effects.recall() }
-                }
-                Reachable("canOpen") { state.phase == .open }
+        var phase: Phase = .closed
+
+        @Action("open") mutating func open() {
+            require(phase == .closed)
+            phase = .open
+        }
+
+        @Action("close") mutating func close() {
+            require(phase == .open)
+            phase = .closed
+            effects.notice()
+            effects.recall()
+        }
+
+        @Action("requested") mutating func requested() {
+            if phase == .open {
+                effects.lend()
+            } else {
+                effects.recall()
             }
         }
+
+        @Reachable("canOpen") var canOpen: Bool { phase == .open }
     }
 
-    @TLAModel
-    enum Borrower {
+    @TLAModel(effects: BorrowerEffects.self)
+    struct Borrower {
         enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case idle, waiting, holding
             static var defaultValue: Self { .idle }
             static let finiteValues = allCases
         }
-        struct State { var phase: Phase = Phase.idle }
-        enum Action: String, CaseIterable, Sendable { case request, received, giveBack }
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: BorrowerEffects.self) { state, effects in
-                Do(Action.request, when: state.phase == .idle) {
-                    state.phase.set(Phase.waiting)
-                    effects.request()
-                }
-                Do(Action.received, when: state.phase == .waiting) { state.phase.set(Phase.holding) }
-                Do(Action.giveBack, when: state.phase != .idle) {
-                    state.phase.set(Phase.idle)
-                    effects.dropOff()
-                }
-                Reachable("canHold") { state.phase == .holding }
-            }
+        var phase: Phase = .idle
+
+        @Action("request") mutating func request() {
+            require(phase == .idle)
+            phase = .waiting
+            effects.request()
         }
+
+        @Action("received") mutating func received() {
+            require(phase == .waiting)
+            phase = .holding
+        }
+
+        @Action("giveBack") mutating func giveBack() {
+            require(phase != .idle)
+            phase = .idle
+            effects.dropOff()
+        }
+
+        @Reachable("canHold") var canHold: Bool { phase == .holding }
     }
 
-    static var spec: TLASpec {
-        #spec(running: Desk.self, Borrower.self) { desk, borrower, link in
-            Deliver(borrower.effects.request, to: desk, as: .requested)
-            // A borrower who is already idle drops the recall.
-            Deliver(desk.effects.recall, to: borrower, as: .giveBack, unaccepted: .discard)
+    @PairBuilder
+    static func pair(desk: MachineInPair<Desk>, borrower: MachineInPair<Borrower>, link: PairLink) -> [any PairComponent] {
+        Deliver(borrower.effects.request, to: desk, as: .requested)
+        // A borrower who is already idle drops the recall.
+        Deliver(desk.effects.recall, to: borrower, as: .giveBack, unaccepted: .discard)
 
-            let live = borrower.state.phase != .idle
+        let live = borrower.state.phase != .idle
 
-            Always("HeldBookNeedsOpenDesk") { !link.isQuiet || !live || desk.state.phase == .open }
-            Reachable("messageWaits") { !link.isQuiet }
-            Reachable("holdsWhileOpen") { borrower.state.phase == .holding && desk.state.phase == .open }
-            // Passes because a waiting delivery does happen (deliveries are fair by default).
-            // Without that promise it fails: after `close`, the recall could wait forever while nothing else moves.
-            LeadsTo("RecallArrives", live && desk.state.phase == .closed, !live || desk.state.phase == .open)
-        }
+        Always("HeldBookNeedsOpenDesk") { !link.isQuiet || !live || desk.state.phase == .open }
+        Reachable("messageWaits") { !link.isQuiet }
+        Reachable("holdsWhileOpen") { borrower.state.phase == .holding && desk.state.phase == .open }
+        // Passes because a waiting delivery does happen (deliveries are fair by default).
+        // Without that promise it fails: after `close`, the recall could wait forever while nothing else moves.
+        LeadsTo("RecallArrives", live && desk.state.phase == .closed, !live || desk.state.phase == .open)
     }
 }
 
 /// THE SEEDED DEFECT: the same pair, but `close` does not recall the book.
 /// Each model alone still passes its own checks. Only the pair shows that a borrower keeps a book of a closed desk.
 @TLAModel
-enum LendingDeskWithoutRecall {
-    @TLAModel
-    enum Desk {
+struct LendingDeskWithoutRecall {
+    @TLAModel(effects: DeskEffect.self)
+    struct Desk {
         enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case closed, open
             static var defaultValue: Self { .closed }
             static let finiteValues = allCases
         }
-        struct State { var phase: Phase = Phase.closed }
-        enum Action: String, CaseIterable, Sendable { case open, close, requested }
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: DeskEffect.self) { state, effects in
-                Do(Action.open, when: state.phase == .closed) { state.phase.set(Phase.open) }
-                Do(Action.close, when: state.phase == .open) {
-                    state.phase.set(Phase.closed)
-                    effects.notice()
-                }
-                Do(Action.requested) {
-                    If(state.phase == .open) { effects.lend() } else: { effects.recall() }
-                }
-                Invariant("HasKnownPhase") { state.phase == .closed || state.phase == .open }
-                Reachable("canOpen") { state.phase == .open }
+        var phase: Phase = .closed
+
+        @Action("open") mutating func open() {
+            require(phase == .closed)
+            phase = .open
+        }
+
+        @Action("close") mutating func close() {
+            require(phase == .open)
+            phase = .closed
+            effects.notice()
+        }
+
+        @Action("requested") mutating func requested() {
+            if phase == .open {
+                effects.lend()
+            } else {
+                effects.recall()
             }
         }
+
+        @Invariant("HasKnownPhase") var knownPhase: Bool { phase == .closed || phase == .open }
+
+        @Reachable("canOpen") var canOpen: Bool { phase == .open }
     }
 
-    @TLAModel
-    enum Borrower {
+    @TLAModel(effects: BorrowerEffects.self)
+    struct Borrower {
         enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case idle, waiting, holding
             static var defaultValue: Self { .idle }
             static let finiteValues = allCases
         }
-        struct State { var phase: Phase = Phase.idle }
-        enum Action: String, CaseIterable, Sendable { case request, received, giveBack }
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: BorrowerEffects.self) { state, effects in
-                Do(Action.request, when: state.phase == .idle) {
-                    state.phase.set(Phase.waiting)
-                    effects.request()
-                }
-                Do(Action.received, when: state.phase == .waiting) { state.phase.set(Phase.holding) }
-                Do(Action.giveBack, when: state.phase != .idle) {
-                    state.phase.set(Phase.idle)
-                    effects.dropOff()
-                }
-                Invariant("HasKnownPhase") { state.phase == .idle || state.phase == .waiting || state.phase == .holding }
-                Reachable("canHold") { state.phase == .holding }
-            }
+        var phase: Phase = .idle
+
+        @Action("request") mutating func request() {
+            require(phase == .idle)
+            phase = .waiting
+            effects.request()
         }
+
+        @Action("received") mutating func received() {
+            require(phase == .waiting)
+            phase = .holding
+        }
+
+        @Action("giveBack") mutating func giveBack() {
+            require(phase != .idle)
+            phase = .idle
+            effects.dropOff()
+        }
+
+        @Invariant("HasKnownPhase") var knownPhase: Bool { phase == .idle || phase == .waiting || phase == .holding }
+
+        @Reachable("canHold") var canHold: Bool { phase == .holding }
     }
 
-    static var spec: TLASpec {
-        #spec(running: Desk.self, Borrower.self) { desk, borrower, link in
-            Deliver(borrower.effects.request, to: desk, as: .requested)
-            // A borrower who is already idle drops the recall.
-            Deliver(desk.effects.recall, to: borrower, as: .giveBack, unaccepted: .discard)
+    @PairBuilder
+    static func pair(desk: MachineInPair<Desk>, borrower: MachineInPair<Borrower>, link: PairLink) -> [any PairComponent] {
+        Deliver(borrower.effects.request, to: desk, as: .requested)
+        // A borrower who is already idle drops the recall.
+        Deliver(desk.effects.recall, to: borrower, as: .giveBack, unaccepted: .discard)
 
-            Always("HeldBookNeedsOpenDesk") {
-                !link.isQuiet || borrower.state.phase == .idle || desk.state.phase == .open
-            }
-            Invariant("DeskHasKnownPhase") { desk.state.phase == .closed || desk.state.phase == .open }
+        Always("HeldBookNeedsOpenDesk") {
+            !link.isQuiet || borrower.state.phase == .idle || desk.state.phase == .open
         }
+        Invariant("DeskHasKnownPhase") { desk.state.phase == .closed || desk.state.phase == .open }
     }
 }
 
 /// The same pair, but the recall wire does not discard: a recall that reaches an idle borrower is a failure.
 @TLAModel
-enum LendingDeskReportingUnaccepted {
-    @TLAModel
-    enum Desk {
+struct LendingDeskReportingUnaccepted {
+    @TLAModel(effects: DeskEffect.self)
+    struct Desk {
         enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case closed, open
             static var defaultValue: Self { .closed }
             static let finiteValues = allCases
         }
-        struct State { var phase: Phase = Phase.closed }
-        enum Action: String, CaseIterable, Sendable { case open, close, requested }
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: DeskEffect.self) { state, effects in
-                Do(Action.open, when: state.phase == .closed) { state.phase.set(Phase.open) }
-                Do(Action.close, when: state.phase == .open) {
-                    state.phase.set(Phase.closed)
-                    effects.notice()
-                    effects.recall()
-                }
-                Do(Action.requested) {
-                    If(state.phase == .open) { effects.lend() } else: { effects.recall() }
-                }
-                Reachable("canOpen") { state.phase == .open }
+        var phase: Phase = .closed
+
+        @Action("open") mutating func open() {
+            require(phase == .closed)
+            phase = .open
+        }
+
+        @Action("close") mutating func close() {
+            require(phase == .open)
+            phase = .closed
+            effects.notice()
+            effects.recall()
+        }
+
+        @Action("requested") mutating func requested() {
+            if phase == .open {
+                effects.lend()
+            } else {
+                effects.recall()
             }
         }
+
+        @Reachable("canOpen") var canOpen: Bool { phase == .open }
     }
 
-    @TLAModel
-    enum Borrower {
+    @TLAModel(effects: BorrowerEffects.self)
+    struct Borrower {
         enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case idle, waiting, holding
             static var defaultValue: Self { .idle }
             static let finiteValues = allCases
         }
-        struct State { var phase: Phase = Phase.idle }
-        enum Action: String, CaseIterable, Sendable { case request, received, giveBack }
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: BorrowerEffects.self) { state, effects in
-                Do(Action.request, when: state.phase == .idle) {
-                    state.phase.set(Phase.waiting)
-                    effects.request()
-                }
-                Do(Action.received, when: state.phase == .waiting) { state.phase.set(Phase.holding) }
-                Do(Action.giveBack, when: state.phase != .idle) {
-                    state.phase.set(Phase.idle)
-                    effects.dropOff()
-                }
-                Reachable("canHold") { state.phase == .holding }
-            }
+        var phase: Phase = .idle
+
+        @Action("request") mutating func request() {
+            require(phase == .idle)
+            phase = .waiting
+            effects.request()
         }
+
+        @Action("received") mutating func received() {
+            require(phase == .waiting)
+            phase = .holding
+        }
+
+        @Action("giveBack") mutating func giveBack() {
+            require(phase != .idle)
+            phase = .idle
+            effects.dropOff()
+        }
+
+        @Reachable("canHold") var canHold: Bool { phase == .holding }
     }
 
-    static var spec: TLASpec {
-        #spec(running: Desk.self, Borrower.self) { desk, borrower, link in
-            Deliver(borrower.effects.request, to: desk, as: .requested)
-            Deliver(desk.effects.recall, to: borrower, as: .giveBack)
+    @PairBuilder
+    static func pair(desk: MachineInPair<Desk>, borrower: MachineInPair<Borrower>, link: PairLink) -> [any PairComponent] {
+        Deliver(borrower.effects.request, to: desk, as: .requested)
+        Deliver(desk.effects.recall, to: borrower, as: .giveBack)
 
-            Reachable("messageWaits") { !link.isQuiet }
-        }
+        Reachable("messageWaits") { !link.isQuiet }
     }
 }
 
@@ -238,102 +270,76 @@ enum MeterEffect: Hashable, Sendable {
 
 /// A meter sends two readings in one step. The log keeps the last two readings it took, in order.
 @TLAModel
-enum MeterAndLog {
-    @TLAModel
-    enum Meter {
-        struct State { var ticks: Int = 0 }
-        enum Action: String, CaseIterable, Sendable { case tick }
+struct MeterAndLog {
+    @TLAModel(effects: MeterEffect.self)
+    struct Meter {
+        var ticks: Int = 0
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: MeterEffect.self) { state, effects in
-                Do(Action.tick, when: state.ticks < 2) {
-                    state.ticks.set(state.ticks + 1)
-                    effects.reading(value: state.ticks * 10 + 1)
-                    effects.reading(value: state.ticks * 10 + 2)
-                }
-            }
+        @Action("tick") mutating func tick() {
+            require(ticks < 2)
+            ticks += 1
+            effects.reading(value: ticks * 10 + 1)
+            effects.reading(value: ticks * 10 + 2)
         }
     }
 
     @TLAModel
-    enum Log {
-        struct State {
-            var previous: Int = 0
-            var last: Int = 0
-        }
-        enum Action: Hashable, Sendable { case record(value: Int) }
+    struct Log {
+        var previous: Int = 0
+        var last: Int = 0
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self) { state in
-                Do(Action.Label.record, over: IntRange(1, through: 22)) { value in
-                    state.previous.set(state.last)
-                    state.last.set(value)
-                }
-            }
+        @Action("record") mutating func record(@In(1...22) value: Int) {
+            previous = last
+            last = value
         }
     }
 
-    static var spec: TLASpec {
-        #spec(running: Meter.self, Log.self) { meter, log, link in
-            Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
-
-            Reachable("readInOrder") { log.state.previous == 21 && log.state.last == 22 && link.isQuiet }
-        }
+    @PairBuilder
+    static func pair(meter: MachineInPair<Meter>, log: MachineInPair<Log>, link: PairLink) -> [any PairComponent] {
+        Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
+        Reachable("readInOrder") { log.state.previous == 21 && log.state.last == 22 && link.isQuiet }
     }
 }
 
 @TLAModel
-enum MisleadingMeterAndLog {
-    @TLAModel
-    enum Meter {
-        struct State { var ticked = false }
-        enum Action: String, CaseIterable, Sendable { case tick }
+struct MisleadingMeterAndLog {
+    @TLAModel(effects: MeterEffect.self)
+    struct Meter {
+        var ticked: Bool = false
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: MeterEffect.self) { state, effects in
-                Do(Action.tick, when: !state.ticked) {
-                    state.ticked.set(true)
-                    effects.reading(value: 11)
-                    effects.reading(value: 12)
-                }
-            }
+        @Action("tick") mutating func tick() {
+            require(!ticked)
+            ticked = true
+            effects.reading(value: 11)
+            effects.reading(value: 12)
         }
     }
 
     @TLAModel
-    enum Log {
-        struct State {
-            var previous: Int = 0
-            var last: Int = 0
+    struct Log {
+        var previous: Int = 0
+        var last: Int = 0
+
+        @Action("StoreReading") mutating func record(@In(11...12) value: Int) {
+            previous = last
+            last = value
         }
 
-        enum Action: Hashable, Sendable, CustomStringConvertible {
-            @TLAName("StoreReading") case record(value: Int)
-            @TLAName("DiscardReading") case discard(value: Int)
-
-            var description: String { "DiscardReading(value: 0)" }
-        }
-
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self) { state in
-                Do(Action.Label.record, over: IntRange(11, through: 12)) { value in
-                    state.previous.set(state.last)
-                    state.last.set(value)
-                }
-                Do(Action.Label.discard, over: IntRange(11, through: 12)) { value in
-                    state.previous.set(state.last)
-                    state.last.set(0 - value)
-                }
-            }
+        @Action("DiscardReading") mutating func discard(@In(11...12) value: Int) {
+            previous = last
+            last = 0 - value
         }
     }
 
-    static var spec: TLASpec {
-        #spec(running: Meter.self, Log.self) { meter, log, link in
-            Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
-            Reachable("storedReadings") { link.isQuiet && log.state.previous == 11 && log.state.last == 12 }
-        }
+    @PairBuilder
+    static func pair(meter: MachineInPair<Meter>, log: MachineInPair<Log>, link: PairLink) -> [any PairComponent] {
+        Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
+        Reachable("storedReadings") { link.isQuiet && log.state.previous == 11 && log.state.last == 12 }
     }
+}
+
+extension MisleadingMeterAndLog.Log.Action: CustomStringConvertible {
+    var description: String { "DiscardReading(value: 0)" }
 }
 
 @TLAEffects
@@ -349,42 +355,41 @@ enum PriorityReceiverEffect: Hashable, Sendable {
 }
 
 @TLAModel
-enum QueuePriorityPair {
-    @TLAModel
-    enum Sender {
-        struct State { var started = false }
-        enum Action: String, CaseIterable, Sendable { case begin, accepted }
+struct QueuePriorityPair {
+    @TLAModel(effects: PrioritySenderEffect.self)
+    struct Sender {
+        var started: Bool = false
 
-        static let spec: TLASpec = #spec(State.self, actions: Action.self, effects: PrioritySenderEffect.self) { state, effects in
-            Do(Action.begin, when: !state.started) {
-                state.started.set(true)
-                effects.reading(value: 1)
-                effects.reading(value: 2)
-            }
-            Do(Action.accepted) { effects.observedAcknowledgment() }
+        @Action("begin") mutating func begin() {
+            require(!started)
+            started = true
+            effects.reading(value: 1)
+            effects.reading(value: 2)
+        }
+
+        @Action("accepted") mutating func accepted() {
+            effects.observedAcknowledgment()
         }
     }
 
-    @TLAModel
-    enum Receiver {
-        struct State { var latest = 0 }
-        enum Action: Hashable, Sendable { case record(value: Int) }
+    @TLAModel(effects: PriorityReceiverEffect.self)
+    struct Receiver {
+        var latest: Int = 0
 
-        static let spec: TLASpec = #spec(State.self, actions: Action.self, effects: PriorityReceiverEffect.self) { state, effects in
-            Do(Action.Label.record, over: IntRange(1, through: 2)) { value in
-                state.latest.set(value)
-                effects.observedReading(value: value)
-                If(value == 1) { effects.acknowledge() }
+        @Action("record") mutating func record(@In(1...2) value: Int) {
+            latest = value
+            effects.observedReading(value: value)
+            if value == 1 {
+                effects.acknowledge()
             }
         }
     }
 
-    static var spec: TLASpec {
-        #spec(running: Sender.self, Receiver.self) { sender, receiver, link in
-            Deliver(sender.effects.reading, to: receiver, as: Receiver.Action.Delivery.record)
-            Deliver(receiver.effects.acknowledge, to: sender, as: .accepted)
-            Reachable("allReadingsDelivered") { link.isQuiet && receiver.state.latest == 2 }
-        }
+    @PairBuilder
+    static func pair(sender: MachineInPair<Sender>, receiver: MachineInPair<Receiver>, link: PairLink) -> [any PairComponent] {
+        Deliver(sender.effects.reading, to: receiver, as: Receiver.Action.Delivery.record)
+        Deliver(receiver.effects.acknowledge, to: sender, as: .accepted)
+        Reachable("allReadingsDelivered") { link.isQuiet && receiver.state.latest == 2 }
     }
 }
 
@@ -395,42 +400,38 @@ enum RallyEffect: Hashable, Sendable {
 
 /// Each player returns every ball, so one serve starts a rally that never ends.
 @TLAModel
-enum EndlessRally {
-    @TLAModel
-    enum Server {
-        struct State { var serves: Int = 0 }
-        enum Action: String, CaseIterable, Sendable { case serve, hit }
+struct EndlessRally {
+    @TLAModel(effects: RallyEffect.self)
+    struct Server {
+        var serves: Int = 0
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: RallyEffect.self) { state, effects in
-                Do(Action.serve, when: state.serves < 1) {
-                    state.serves.set(state.serves + 1)
-                    effects.ball()
-                }
-                Do(Action.hit) { effects.ball() }
-            }
+        @Action("serve") mutating func serve() {
+            require(serves < 1)
+            serves += 1
+            effects.ball()
+        }
+
+        @Action("hit") mutating func hit() {
+            effects.ball()
         }
     }
 
-    @TLAModel
-    enum Returner {
-        struct State { var ready: Bool = true }
-        enum Action: String, CaseIterable, Sendable { case hit }
+    @TLAModel(effects: RallyEffect.self)
+    struct Returner {
+        var ready: Bool = true
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: RallyEffect.self) { state, effects in
-                Do(Action.hit, when: state.ready) { effects.ball() }
-            }
+        @Action("hit") mutating func hit() {
+            require(ready)
+            effects.ball()
         }
     }
 
-    static var spec: TLASpec {
-        #spec(running: Server.self, Returner.self) { server, returner, link in
-            Deliver(server.effects.ball, to: returner, as: .hit)
-            Deliver(returner.effects.ball, to: server, as: .hit)
+    @PairBuilder
+    static func pair(server: MachineInPair<Server>, returner: MachineInPair<Returner>, link: PairLink) -> [any PairComponent] {
+        Deliver(server.effects.ball, to: returner, as: .hit)
+        Deliver(returner.effects.ball, to: server, as: .hit)
 
-            Reachable("ballInPlay") { !link.isQuiet && server.state.serves == 1 }
-        }
+        Reachable("ballInPlay") { !link.isQuiet && server.state.serves == 1 }
     }
 }
 

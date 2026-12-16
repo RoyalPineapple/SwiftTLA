@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -6,16 +7,16 @@ import SwiftTLAMacros
 ///
 /// Nodes are numbered from one. The edges that leave node `n` are positions `offsets[n] + 1` through
 /// `offsets[n + 1]` of `targets`.
-@TLAModel
+@TLAModel(.fixture)
 enum NumberedClosure {
-    struct Configuration: Sendable {
+    @_FixtureConfiguration struct Configuration: Sendable {
         let count: Int
         let offsets: [Int]
         let targets: [Int]
         let seeds: [Int]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var reached: [Bool]
         var queue: [Int] = []
         var admitted: Int = 0
@@ -84,14 +85,14 @@ enum NumberedClosure {
 
 /// The same algorithm over keys: a set of reached keys and a dictionary from each key to its successors.
 /// Each step matches the step of the same name in `NumberedClosure`.
-@TLAModel
+@TLAModel(.fixture)
 enum KeyedClosure<Key: TLAKey> {
-    struct Configuration: Sendable {
+    @_FixtureConfiguration struct Configuration: Sendable {
         let successors: [Key: [Key]]
         let seeds: [Key]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var reached: Set<Key> = []
         var queue: [Key] = []
         var admitted: Int = 0

@@ -3,8 +3,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum BoundedBTree {
+@TLAModel(named: "MCbtree")
+package struct BoundedBTree {
     package enum Atom: CaseIterable {
         @TLAName("nil") case absent
         case missing, x, y, z, ready
@@ -24,253 +24,280 @@ package enum BoundedBTree {
     package typealias Arguments = [Entry]
     package typealias Argument = OneOf<Arguments,Atom>
     package typealias Reply = OneOf<String,Atom>
-    package struct Configuration {
-        @TLAName("MaxKey") package let maxKey: Int
-        @TLAName("MaxNode") package let maxNode: Int
-        @TLAName("MaxOccupancy") package let capacity: Int
-        @TLAName("Vals") package let values: Set<Atom>
+    @TLAName("MaxKey") package let maxKey: Int
+    @TLAName("MaxNode") package let maxNode: Int
+    @TLAName("MaxOccupancy") package let capacity: Int
+    @TLAName("Vals") package let values: Set<Atom>
+
+    package var isLeaf: [Int: Bool]
+    package var keysOf: [Int: Set<Int>]
+    package var childOf: [Index: Node]
+    package var lastOf: [Int: Node]
+    package var valOf: [Index: Atom]
+    package var root: Int
+    package var focus: Node = Node.second(Atom.absent)
+    package var toSplit: [Int] = [Int]()
+    package var op: Reply = Reply.second(Atom.absent)
+    package var args: Argument = Argument.second(Atom.absent)
+    package var ret: Reply = Reply.second(Atom.absent)
+    package var state: Atom = .ready
+
+    static let noNode: Node = Node.second(Atom.absent)
+    static let noReply: Reply = Reply.second(Atom.absent)
+    var keys: ClosedRange<Int> { 1...maxKey }
+    var nodes: Set<Int> { Set(1...maxNode) }
+    var indices: Set<Index> { Self.allIndices(maxNode, maxKey) }
+    var free: Set<Int> { nodes.filter { n in isLeaf[n]! && keysOf[n]!.isEmpty } }
+    var leaves: Set<Int> { nodes.filter { n in isLeaf[n]! } }
+    var inners: Set<Int> { nodes.subtracting(leaves) }
+
+    init(maxKey: Int, maxNode: Int, capacity: Int, values: Set<Atom>) {
+        self.maxKey = maxKey
+        self.maxNode = maxNode
+        self.capacity = capacity
+        self.values = values
+        isLeaf = Dictionary(uniqueKeysWithValues: (1...maxNode).map { n in (n, true) })
+        keysOf = Dictionary(uniqueKeysWithValues: (1...maxNode).map { n in (n, Set<Int>()) })
+        childOf = Dictionary(uniqueKeysWithValues: Self.allIndices(maxNode, maxKey).map { index in (index, Self.noNode) })
+        lastOf = Dictionary(uniqueKeysWithValues: (1...maxNode).map { n in (n, Self.noNode) })
+        valOf = Dictionary(uniqueKeysWithValues: Self.allIndices(maxNode, maxKey).map { index in (index, Atom.absent) })
+        // Every node starts as an empty leaf, so every node is eligible to become the root.
+        root = Set(1...maxNode).first(where: { _ in true })!
     }
 
-    package struct State {
-        package var isLeaf: [Int: Bool]
-        package var keysOf: [Int: Set<Int>]
-        package var childOf: [Index: Node]
-        package var lastOf: [Int: Node]
-        package var valOf: [Index: Atom]
-        package var root: Int
-        package var focus: Node
-        package var toSplit: [Int]
-        package var op: Reply
-        package var args: Argument
-        package var ret: Reply
-        package var state: Atom = Atom.ready
+    static func allIndices(_ maxNode: Int, _ maxKey: Int) -> Set<Index> {
+        Set((1...maxNode).flatMap { n in (1...maxKey).map { k in Pair(first: n, second: k) } })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("GetReq") case get(k: Int)
-        @TLAName("InsertReq") case insert(k: Int, v: Atom)
-        @TLAName("UpdateReq") case update(k: Int, v: Atom)
-        @TLAName("GetValue") case read
-        @TLAName("UpdateLeaf") case replace
-        @TLAName("FindLeafToAdd") case find
-        @TLAName("WhichToSplit") case split
-        @TLAName("AddToLeaf") case add
-        @TLAName("SplitLeaf") case leaf
-        @TLAName("SplitRootLeaf") case rootLeaf
-        @TLAName("SplitRootInner") case rootInner
+    static func ClosestLarger(_ keys: Set<Int>, _ key: Int) -> Int {
+        keys.first(where: { i in i > key && keys.allSatisfy { j in j <= key || i <= j } })!
     }
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCbtree") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let maxKey = config.maxKey
-            let maxNode = config.maxNode
-            let capacity = config.capacity
-            let values = config.values
-            let keys = IntRange(1,through:maxKey)
-            let nodes = IntRange(1,through:maxNode)
-            let indices = nodes.flatMapping { n in keys.mapping { k in Pair.literal(n, k).assuming(Index.self) } }
-            let noNode: Node = Node.second(Atom.absent)
-            let noReply: Reply = Reply.second(Atom.absent)
-            let machineState = State.initially(in: scope,
-                isLeaf: .value(Dictionary<Int,Bool>.mapping(over:nodes) { _ in true }),
-                keysOf: .value(Dictionary<Int,Set<Int>>.mapping(over:nodes) { _ in Set<Int>() }),
-                childOf: .value(Dictionary<Index,Node>.mapping(over:indices) { _ in noNode }),
-                lastOf: .value(Dictionary<Int,Node>.mapping(over:nodes) { _ in noNode }),
-                valOf: .value(Dictionary<Index,Atom>.mapping(over:indices) { _ in Atom.absent }),
-                root: .value(Select(from: nodes.filter { n in State.initial(\.isLeaf)[n] && State.initial(\.keysOf)[n].isEmpty }) { _ in true }),
-                focus: .value(noNode),
-                toSplit: .value([Int]()),
-                op: .value(noReply),
-                args: .value(Argument.second(Expr<Atom>(.absent))),
-                ret: .value(noReply))
-            let free = nodes.filter { n in machineState.isLeaf[n] && machineState.keysOf[n].isEmpty }
 
-            FormalDefinition("ClosestLarger", taking: Set<Int>.self, Int.self) { keys, key -> Expr<Int> in
-                Select(from: keys) { i in i > key && keys.allSatisfy { j in j <= key || i <= j } }
+    static func FindLeafNode(
+        _ key: Int, _ root: Int, _ isLeaf: [Int: Bool], _ keysOf: [Int: Set<Int>], _ childOf: [Index: Node], _ lastOf: [Int: Node]
+    ) -> Int {
+        func walk(_ n: Int) -> Int {
+            guard !isLeaf[n]! else { return n }
+            let keys = keysOf[n]!
+            let child = keys.contains { j in j > key }
+                ? childOf[Pair(first: n, second: ClosestLarger(keys, key))]! : lastOf[n]!
+            return walk(child.firstValue!)
+        }
+        return walk(root)
+    }
+
+    static func ParentOf(_ n: Int, _ nodes: Set<Int>, _ keys: Set<Int>, _ lastOf: [Int: Node], _ childOf: [Index: Node]) -> Int {
+        nodes.first(where: { p in lastOf[p]! == Node.first(n)
+            || keys.contains { k in childOf[Pair(first: p, second: k)]! == Node.first(n) } })!
+    }
+
+    static func PivotOf(_ keys: Set<Int>) -> Int {
+        keys.first(where: { k in keys.filter { x in x < k }.count == keys.count / 2 })!
+    }
+
+    static func splitValues(_ indices: Set<Index>, _ values: [Index: Atom], _ oldKeys: Set<Int>, _ left: Int, _ right: Int, _ pivot: Int)
+        -> [Index: Atom] {
+        Dictionary(uniqueKeysWithValues: indices.map { index in
+            (index, oldKeys.contains(index.second) && index.second >= pivot && index.first == left ? Atom.absent
+                : (oldKeys.contains(index.second) && index.second >= pivot && index.first == right
+                    ? values[Pair(first: left, second: index.second)]! : values[index]!))
+        })
+    }
+
+    @Action("GetReq") mutating func get(@In(\Self.keys) k: Int) {
+        require(state == .ready)
+        op = Reply.first("get")
+        args = Argument.first([Entry.first(k)])
+        ret = Self.noReply
+        state = .get
+    }
+
+    @Action("InsertReq") mutating func insert(@In(\Self.keys) k: Int, @In(\Self.values) v: Atom) {
+        require(state == .ready)
+        op = Reply.first("insert")
+        args = Argument.first([Entry.first(k), Entry.second(v)])
+        ret = Self.noReply
+        state = .find
+    }
+
+    @Action("UpdateReq") mutating func update(@In(\Self.keys) k: Int, @In(\Self.values) v: Atom) {
+        require(state == .ready)
+        op = Reply.first("update")
+        args = Argument.first([Entry.first(k), Entry.second(v)])
+        ret = Self.noReply
+        focus = Node.first(Self.FindLeafNode(k, root, isLeaf, keysOf, childOf, lastOf))
+        state = .update
+    }
+
+    @Action("GetValue") mutating func read() {
+        require(state == .get)
+        let k = args.firstValue![0].firstValue!
+        let leaf = Self.FindLeafNode(k, root, isLeaf, keysOf, childOf, lastOf)
+        ret = Reply.second(keysOf[leaf]!.contains(k) ? valOf[Pair(first: leaf, second: k)]! : Atom.missing)
+        state = .ready
+    }
+
+    @Action("UpdateLeaf") mutating func replace() {
+        require(state == .update)
+        let k = args.firstValue![0].firstValue!
+        let n = focus.firstValue!
+        if keysOf[n]!.contains(k) {
+            valOf[Pair(first: n, second: k)] = args.firstValue![1].secondValue!
+            ret = Reply.first("ok")
+        } else {
+            ret = Reply.first("error")
+        }
+        focus = Self.noNode
+        state = .ready
+    }
+
+    @Action("FindLeafToAdd") mutating func find() {
+        require(state == .find)
+        let n = Self.FindLeafNode(args.firstValue![0].firstValue!, root, isLeaf, keysOf, childOf, lastOf)
+        focus = Node.first(n)
+        toSplit = keysOf[n]!.count == capacity ? [n] : [Int]()
+        state = keysOf[n]!.count == capacity ? Atom.which : Atom.add
+    }
+
+    @Action("WhichToSplit") mutating func split() {
+        require(state == .which)
+        let n = toSplit[0]
+        if n == root {
+            state = isLeaf[n]! ? Atom.rootLeaf : Atom.rootInner
+        } else {
+            let parent = Self.ParentOf(n, nodes, Set(keys), lastOf, childOf)
+            if keysOf[parent]!.count == capacity {
+                toSplit = [parent] + toSplit
+            } else {
+                state = isLeaf[n]! ? Atom.splitLeaf : Atom.splitInner
             }
-            FormalDefinition("ChildNodeFor", taking: Int.self, Int.self) { n, key -> Expr<Int> in
-                If(machineState.keysOf[n].contains { j in j > key },
-                   then: machineState.childOf[Pair<Int, Int>.literal(n, FormalCall(as: Int.self, "ClosestLarger", machineState.keysOf[n], key))],
-                   else: machineState.lastOf[n]).assuming(Int.self)
-            }
-            FormalDefinition("FindLeafNode", taking:Int.self) { key -> Expr<Int> in
-                LetRec("Walk",over:nodes,taking:Int.self,{ walk,n in
-                    If(machineState.isLeaf[n],then:n,else:walk(FormalCall(as:Int.self,"ChildNodeFor",n,key)))
-                },in:{ walk in walk(machineState.root) })
-            }
-            FormalDefinition("ParentOf",taking:Int.self) { n -> Expr<Int> in
-                Select(from:nodes) { p in machineState.lastOf[p] == Node.first(n) || keys.contains { k in machineState.childOf[Pair.literal(p,k)] == Node.first(n) } }
-            }
-            let get = Do(Action.Label.get,over:keys) { k in
-                Guard(machineState.state == Atom.ready)
-                machineState.op.set(Reply.first("get")); machineState.args.set(Argument.first([Entry]().appending(Entry.first(k))))
-                machineState.ret.set(noReply); machineState.state.set(Atom.get)
-            }
-            WeakFairness(get,on:machineState.op)
-            Do(Action.Label.insert, over: keys, values) { k, v in
-                Guard(machineState.state == Atom.ready)
-                machineState.op.set(Reply.first("insert")); machineState.args.set(Argument.first(Pair<Int, Atom>.literal(k, v).assuming(Arguments.self)))
-                machineState.ret.set(noReply); machineState.state.set(Atom.find)
-            }
-            Do(Action.Label.update, over: keys, values) { k, v in
-                Guard(machineState.state == Atom.ready)
-                machineState.op.set(Reply.first("update")); machineState.args.set(Argument.first(Pair<Int, Atom>.literal(k, v).assuming(Arguments.self)))
-                machineState.ret.set(noReply); machineState.focus.set(Node.first(FormalCall(as:Int.self,"FindLeafNode",k))); machineState.state.set(Atom.update)
-            }
-            Do(Action.Label.read,when:machineState.state == Atom.get) {
-                let k = machineState.args.assuming(Arguments.self)[1].assuming(Int.self)
-                let leaf = FormalCall(as:Int.self,"FindLeafNode",k)
-                machineState.ret.set(Reply.second(If(machineState.keysOf[leaf].contains(k),then:machineState.valOf[Pair.literal(leaf,k)],else:Atom.missing)))
-                machineState.state.set(Atom.ready)
-            }
-            Do(Action.Label.replace,when:machineState.state == Atom.update) {
-                let k = machineState.args.assuming(Arguments.self)[1].assuming(Int.self)
-                let n = machineState.focus.assuming(Int.self)
-                If(machineState.keysOf[n].contains(k)) {
-                    machineState.valOf[Pair.literal(n,k)].set(machineState.args.assuming(Arguments.self)[2].assuming(Atom.self)); machineState.ret.set(Reply.first("ok"))
-                } else: { machineState.ret.set(Reply.first("error")) }
-                machineState.focus.set(noNode); machineState.state.set(Atom.ready)
-            }
-            Do(Action.Label.find,when:machineState.state == Atom.find) {
-                let n = FormalCall(as:Int.self,"FindLeafNode",machineState.args.assuming(Arguments.self)[1].assuming(Int.self))
-                machineState.focus.set(Node.first(n))
-                machineState.toSplit.set(If(machineState.keysOf[n].count == capacity,then:[Int]().appending(n),else:[Int]()))
-                machineState.state.set(If(machineState.keysOf[n].count == capacity,then:Atom.which,else:Atom.add))
-            }
-            Do(Action.Label.split,when:machineState.state == Atom.which) {
-                Let(machineState.toSplit.head()) { n in
-                    If(n == machineState.root) { machineState.state.set(If(machineState.isLeaf[n],then:Atom.rootLeaf,else:Atom.rootInner)) }
-                    else: {
-                        let parent = FormalCall(as:Int.self,"ParentOf",n)
-                        If(machineState.keysOf[parent].count == capacity) { machineState.toSplit.set(machineState.toSplit.prepending(parent)) }
-                        else: { machineState.state.set(If(machineState.isLeaf[n],then:Atom.splitLeaf,else:Atom.splitInner)) }
-                    }
-                }
-            }
-            Do(Action.Label.add,when:machineState.state == Atom.add) {
-                let k = machineState.args.assuming(Arguments.self)[1].assuming(Int.self)
-                let n = machineState.focus.assuming(Int.self)
-                If(!machineState.keysOf[n].contains(k)) {
-                    machineState.valOf[Pair.literal(n,k)].set(machineState.args.assuming(Arguments.self)[2].assuming(Atom.self))
-                    machineState.keysOf[n].insert(k); machineState.ret.set(Reply.first("ok"))
-                } else: { machineState.ret.set(Reply.first("error")) }
-                machineState.state.set(Atom.ready)
-            }
-            FormalDefinition("PivotOf",taking:Set<Int>.self) { ks -> Expr<Int> in
-                Select(from:ks) { k in
-                    ks.filter { x in x < k }.count == ks.count.integerDivided(by: 2)
-                }
-            }
-            // Pin source values before mutating the tree. SplitRootInner keeps focus and valOf.
-            Do(Action.Label.leaf,when:machineState.state == Atom.splitLeaf) {
-                let left = machineState.toSplit.head()
-                let right = Select(from:free) { _ in true }
-                let parent = FormalCall(as:Int.self,"ParentOf",left)
-                Let(machineState.keysOf[left]) { oldKeys in
-                    let pivot = FormalCall(as:Int.self,"PivotOf",oldKeys)
-                    Let(machineState.childOf) { oldChildren in
-                        Let(machineState.valOf) { oldValues in
-                            let wasLast = machineState.lastOf[parent] == Node.first(left)
-                            let parentKey = If(wasLast,then:pivot,else:Select(from:machineState.keysOf[parent]) { k in oldChildren[Pair.literal(parent,k)] == Node.first(left) })
-                            If(wasLast) { machineState.lastOf[parent].set(Node.first(right)) }
-                            else: { machineState.childOf[Pair.literal(parent,parentKey)].set(Node.first(right)) }
-                            machineState.isLeaf[right].set(true)
-                            machineState.keysOf[parent].insert(pivot)
-                            machineState.keysOf[left].set(oldKeys.filter { k in k < pivot })
-                            machineState.keysOf[right].set(oldKeys.filter { k in k >= pivot })
-                            machineState.childOf[Pair.literal(parent,pivot)].set(Node.first(left))
-                            machineState.valOf.set(Dictionary<Index,Atom>.mapping(over:indices) { i in
-                                let n = i.first()
-                                let k = i.second()
-                                return If(oldKeys.contains(k) && k >= pivot && n == left,then:Atom.absent,else:
-                                    If(oldKeys.contains(k) && k >= pivot && n == right,then:oldValues[Pair.literal(left,k)],else:oldValues[i]))
-                            })
-                            machineState.focus.set(Node.first(If(machineState.args.assuming(Arguments.self)[1].assuming(Int.self) < pivot,then:left,else:right)))
-                            machineState.state.set(Atom.add)
-                        }
-                    }
-                }
-            }
-            Do(Action.Label.rootLeaf,when:machineState.state == Atom.rootLeaf) {
-                let left = machineState.toSplit.head()
-                let right = Select(from:free) { _ in true }
-                let parent = Select(from:free.removing(right)) { _ in true }
-                Let(machineState.keysOf[left]) { oldKeys in
-                    let pivot = FormalCall(as:Int.self,"PivotOf",oldKeys)
-                    Let(machineState.childOf) { oldChildren in
-                        Let(machineState.valOf) { oldValues in
-                            machineState.root.set(parent)
-                            machineState.isLeaf[parent].set(false)
-                            machineState.lastOf[parent].set(Node.first(right))
-                            machineState.isLeaf[right].set(true)
-                            machineState.keysOf[parent].insert(pivot)
-                            machineState.keysOf[left].set(oldKeys.filter { k in k < pivot })
-                            machineState.keysOf[right].set(oldKeys.filter { k in k >= pivot })
-                            machineState.childOf[Pair.literal(parent,pivot)].set(Node.first(left))
-                            machineState.valOf.set(Dictionary<Index,Atom>.mapping(over:indices) { i in
-                                let n = i.first()
-                                let k = i.second()
-                                return If(oldKeys.contains(k) && k >= pivot && n == left,then:Atom.absent,else:
-                                    If(oldKeys.contains(k) && k >= pivot && n == right,then:oldValues[Pair.literal(left,k)],else:oldValues[i]))
-                            })
-                            machineState.focus.set(Node.first(If(machineState.args.assuming(Arguments.self)[1].assuming(Int.self) < pivot,then:left,else:right)))
-                            machineState.state.set(Atom.add)
-                        }
-                    }
-                }
-            }
-            Do(Action.Label.rootInner,when:machineState.state == Atom.rootInner) {
-                let left = machineState.toSplit.head()
-                let right = Select(from:free) { _ in true }
-                let parent = Select(from:free.removing(right)) { _ in true }
-                Let(machineState.keysOf[left]) { oldKeys in
-                    let pivot = FormalCall(as:Int.self,"PivotOf",oldKeys)
-                    Let(machineState.childOf) { oldChildren in
-                        Let(machineState.lastOf[left]) { oldLast in
-                            machineState.root.set(parent)
-                            machineState.isLeaf[parent].set(false)
-                            machineState.lastOf[parent].set(Node.first(right))
-                            machineState.isLeaf[right].set(false)
-                            machineState.keysOf[parent].insert(pivot)
-                            machineState.keysOf[left].set(oldKeys.filter { k in k < pivot })
-                            machineState.keysOf[right].set(oldKeys.filter { k in k > pivot })
-                            machineState.childOf.set(Dictionary<Index,Node>.mapping(over:indices) { i in
-                                let n = i.first()
-                                let k = i.second()
-                                return If(n == parent && k == pivot,then:Node.first(left),else:
-                                    If(oldKeys.contains(k) && k > pivot && n == left,then:noNode,else:
-                                        If(oldKeys.contains(k) && k > pivot && n == right,then:oldChildren[Pair.literal(left,k)],else:oldChildren[i])))
-                            })
-                            machineState.lastOf[left].set(oldChildren[Pair.literal(left,pivot)]); machineState.lastOf[right].set(oldLast)
-                            machineState.toSplit.set([Int]())
-                            machineState.state.set(Atom.add)
-                        }
-                    }
-                }
-            }
-            let leaves = nodes.filter { n in machineState.isLeaf[n] }
-            let inners = nodes.subtracting(leaves)
-            let nodeValues = nodes.mapping { n in Node.first(n) }.inserting(noNode)
-            Invariant("TypeOk") {
-                nodes.contains(machineState.root) && nodeValues.contains(machineState.focus) && machineState.isLeaf.keys == nodes && machineState.keysOf.keys == nodes
-                machineState.childOf.keys == indices && machineState.lastOf.keys == nodes && machineState.valOf.keys == indices
-                nodes.allSatisfy { n in machineState.keysOf[n].isSubset(of:keys) && nodeValues.contains(machineState.lastOf[n]) }
-                indices.allSatisfy { i in nodeValues.contains(machineState.childOf[i]) && values.inserting(Atom.absent).contains(machineState.valOf[i]) }
-                IntRange(1,through:machineState.toSplit.count).allSatisfy { i in nodes.contains(machineState.toSplit[i]) }
-                machineState.op == noReply || machineState.op == Reply.first("get") || machineState.op == Reply.first("insert") || machineState.op == Reply.first("update")
-                machineState.ret == noReply || machineState.ret == Reply.second(Atom.missing) || machineState.ret == Reply.first("ok") || machineState.ret == Reply.first("error") || values.contains { v in machineState.ret == Reply.second(v) }
-                Set<Atom>([.ready,.get,.find,.which,.add,.splitLeaf,.splitInner,.rootLeaf,.rootInner,.update]).contains(machineState.state)
-            }
-            Invariant("InnersMustHaveLast") { inners.allSatisfy { n in machineState.lastOf[n] != noNode } }
-            Invariant("LeavesCantHaveLast") { leaves.allSatisfy { n in machineState.lastOf[n] == noNode } }
-            Invariant("KeyOrderPreserved") { inners.allSatisfy { n in machineState.keysOf[n].allSatisfy { k in
-                machineState.keysOf[machineState.childOf[Pair.literal(n,k)].assuming(Int.self)].allSatisfy { j in j < k }
-            } } }
-            Invariant("KeysInLeavesAreUnique") {
-                leaves.allSatisfy { a in leaves.allSatisfy { b in a == b || machineState.keysOf[a].intersection(machineState.keysOf[b]).isEmpty } }
-            }
-            Invariant("FreeNodesRemain") { !free.isEmpty }
         }
     }
+
+    @Action("AddToLeaf") mutating func add() {
+        require(state == .add)
+        let k = args.firstValue![0].firstValue!
+        let n = focus.firstValue!
+        if !keysOf[n]!.contains(k) {
+            valOf[Pair(first: n, second: k)] = args.firstValue![1].secondValue!
+            keysOf[n]!.insert(k)
+            ret = Reply.first("ok")
+        } else {
+            ret = Reply.first("error")
+        }
+        state = .ready
+    }
+
+    @Action("SplitLeaf") mutating func leaf() {
+        require(state == .splitLeaf)
+        let left = toSplit[0]
+        let right = free.first(where: { _ in true })!
+        let parent = Self.ParentOf(left, nodes, Set(keys), lastOf, childOf)
+        let oldKeys = keysOf[left]!
+        let pivot = Self.PivotOf(oldKeys)
+        let wasLast = lastOf[parent]! == Node.first(left)
+        let parentKey = wasLast ? pivot : keysOf[parent]!.first(where: { key in
+            childOf[Pair(first: parent, second: key)]! == Node.first(left)
+        })!
+        if wasLast {
+            lastOf[parent] = Node.first(right)
+        } else {
+            childOf[Pair(first: parent, second: parentKey)] = Node.first(right)
+        }
+        isLeaf[right] = true
+        keysOf[parent]!.insert(pivot)
+        keysOf[left] = oldKeys.filter { k in k < pivot }
+        keysOf[right] = oldKeys.filter { k in k >= pivot }
+        childOf[Pair(first: parent, second: pivot)] = Node.first(left)
+        valOf = Self.splitValues(indices, valOf, oldKeys, left, right, pivot)
+        focus = Node.first(args.firstValue![0].firstValue! < pivot ? left : right)
+        state = .add
+    }
+
+    @Action("SplitRootLeaf") mutating func rootLeaf() {
+        require(state == .rootLeaf)
+        let left = toSplit[0]
+        let right = free.first(where: { _ in true })!
+        let parent = free.subtracting(Set([right])).first(where: { _ in true })!
+        let oldKeys = keysOf[left]!
+        let pivot = Self.PivotOf(oldKeys)
+        root = parent
+        isLeaf[parent] = false
+        lastOf[parent] = Node.first(right)
+        isLeaf[right] = true
+        keysOf[parent]!.insert(pivot)
+        keysOf[left] = oldKeys.filter { k in k < pivot }
+        keysOf[right] = oldKeys.filter { k in k >= pivot }
+        childOf[Pair(first: parent, second: pivot)] = Node.first(left)
+        valOf = Self.splitValues(indices, valOf, oldKeys, left, right, pivot)
+        focus = Node.first(args.firstValue![0].firstValue! < pivot ? left : right)
+        state = .add
+    }
+
+    @Action("SplitRootInner") mutating func rootInner() {
+        require(state == .rootInner)
+        let left = toSplit[0]
+        let right = free.first(where: { _ in true })!
+        let parent = free.subtracting(Set([right])).first(where: { _ in true })!
+        let oldKeys = keysOf[left]!
+        let pivot = Self.PivotOf(oldKeys)
+        let oldChildren = childOf
+        let oldLast = lastOf[left]!
+        root = parent
+        isLeaf[parent] = false
+        lastOf[parent] = Node.first(right)
+        isLeaf[right] = false
+        keysOf[parent]!.insert(pivot)
+        keysOf[left] = oldKeys.filter { k in k < pivot }
+        keysOf[right] = oldKeys.filter { k in k > pivot }
+        childOf = Dictionary(uniqueKeysWithValues: indices.map { index in
+            (index, index.first == parent && index.second == pivot ? Node.first(left)
+                : (oldKeys.contains(index.second) && index.second > pivot && index.first == left ? Self.noNode
+                    : (oldKeys.contains(index.second) && index.second > pivot && index.first == right
+                        ? oldChildren[Pair(first: left, second: index.second)]! : oldChildren[index]!)))
+        })
+        lastOf[left] = oldChildren[Pair(first: left, second: pivot)]!
+        lastOf[right] = oldLast
+        toSplit = [Int]()
+        state = .add
+    }
+
+    @Fairness var getProgress: FairnessRule<Action> { .weak(.get, on: op) }
+
+    var validNodes: Set<Node> { Set(nodes.map { n in Node.first(n) }).union(Set([Self.noNode])) }
+    var validRequest: Bool {
+        op == Self.noReply || op == Reply.first("get") || op == Reply.first("insert") || op == Reply.first("update")
+    }
+    var validResponse: Bool {
+        ret == Self.noReply || ret == Reply.second(Atom.missing) || ret == Reply.first("ok") || ret == Reply.first("error")
+            || values.contains { value in ret == Reply.second(value) }
+    }
+    static let phases = Set([
+        Atom.ready, Atom.get, Atom.find, Atom.which, Atom.add,
+        Atom.splitLeaf, Atom.splitInner, Atom.rootLeaf, Atom.rootInner, Atom.update,
+    ])
+
+    @Invariant("TypeOk") var typeOK: Bool {
+        nodes.contains(root) && validNodes.contains(focus) && Set(isLeaf.keys) == nodes && Set(keysOf.keys) == nodes
+            && Set(childOf.keys) == indices && Set(lastOf.keys) == nodes && Set(valOf.keys) == indices
+            && nodes.allSatisfy { n in keysOf[n]!.isSubset(of: Set(keys)) && validNodes.contains(lastOf[n]!) }
+            && indices.allSatisfy { index in validNodes.contains(childOf[index]!)
+                && values.union(Set([Atom.absent])).contains(valOf[index]!) }
+            && toSplit.allSatisfy { n in nodes.contains(n) } && validRequest && validResponse
+            && Self.phases.contains(state)
+    }
+
+    @Invariant("InnersMustHaveLast") var innerNodesHaveLast: Bool { inners.allSatisfy { n in lastOf[n]! != Self.noNode } }
+    @Invariant("LeavesCantHaveLast") var leavesHaveNoLast: Bool { leaves.allSatisfy { n in lastOf[n]! == Self.noNode } }
+    @Invariant("KeyOrderPreserved") var keyOrder: Bool {
+        inners.allSatisfy { n in keysOf[n]!.allSatisfy { k in
+            keysOf[childOf[Pair(first: n, second: k)]!.firstValue!]!.allSatisfy { j in j < k }
+        } }
+    }
+    @Invariant("KeysInLeavesAreUnique") var distinctLeafKeys: Bool {
+        leaves.allSatisfy { a in leaves.allSatisfy { b in a == b || keysOf[a]!.intersection(keysOf[b]!).isEmpty } }
+    }
+    @Invariant("FreeNodesRemain") var freeNodesRemain: Bool { !free.isEmpty }
 }
 
 package enum BoundedBTreeChecks {

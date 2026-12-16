@@ -7,6 +7,8 @@ package struct AuthoredStateField {
     package let name: String
     package let tlaName: String?
     package let displayLabel: String?
+    package let isControl: Bool
+    package let usesRefinementLabels: Bool
     private enum FieldType {
         case annotated(TypeSyntax), inferred(CompiledValueType)
     }
@@ -158,10 +160,19 @@ package struct AuthoredStateField {
     /// `typeParameters` are the model's key type parameters; a configuration input of a key type takes
     /// every key as its implicit domain.
     package static func read(_ state: StructDeclSyntax, configuration: Bool = false, typeParameters: [String] = []) throws -> [Self] {
+        try read(members: Array(state.memberBlock.members), ownerName: state.name.text, source: Syntax(state),
+            configuration: configuration, typeParameters: typeParameters)
+    }
+
+    /// Reads stored fields from members of `ownerName`, in place, so each identifier keeps its source position.
+    package static func read(
+        members: [MemberBlockItemSyntax], ownerName: String, source: Syntax, configuration: Bool = false,
+        typeParameters: [String] = [], allowsControl: Bool = false, initialType: String = "Self"
+    ) throws -> [Self] {
         var earlierFields: [String: Int] = [:]
         var preferred: [String: ExprSyntax]?
         var stored: [MemberBlockItemSyntax] = []
-        for member in state.memberBlock.members {
+        for member in members {
             guard !configuration, let variable = member.decl.as(VariableDeclSyntax.self),
                   variable.modifiers.contains(where: { $0.name.text == "static" }) else {
                 stored.append(member)
@@ -169,11 +180,12 @@ package struct AuthoredStateField {
             }
             guard preferred == nil, variable.bindingSpecifier.text == "var", variable.bindings.count == 1,
                   let binding = variable.bindings.first, binding.pattern.trimmedDescription == "initial",
-                  binding.typeAnnotation?.type.trimmedDescription == "Self",
+                  binding.typeAnnotation?.type.trimmedDescription == initialType,
                   let call = ModelSpecificationSyntax.singleGetterExpression(binding)?.as(FunctionCallExprSyntax.self),
-                  call.calledExpression.trimmedDescription == "Self" || call.calledExpression.trimmedDescription == ".init",
+                  call.calledExpression.trimmedDescription == initialType || call.calledExpression.trimmedDescription == ".init",
                   call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
-                throw SourceParseDiagnostic(message: "Declare static var initial: Self with a single memberwise initializer.", source: member)
+                throw SourceParseDiagnostic(
+                    message: "Declare static var initial: \(initialType) with a single memberwise initializer.", source: member)
             }
             var arguments: [String: ExprSyntax] = [:]
             for argument in call.arguments {
@@ -193,9 +205,26 @@ package struct AuthoredStateField {
             }
             var tlaName: String?
             var displayLabel: String?
+            var isControl = false
+            var usesRefinementLabels = false
             var domain: ExprSyntax?
             var dependency: DomainDependency?
             for entry in variable.attributes {
+                if let attribute = entry.as(AttributeSyntax.self), SourceDeclarationTypes.attributeName(attribute) == "Control" {
+                    guard allowsControl, !configuration, !isControl else {
+                        throw SourceParseDiagnostic(message: "Use one @Control on a stored var of a @TLAModel struct.", source: attribute)
+                    }
+                    if let options = attribute.arguments, options.as(LabeledExprListSyntax.self)?.isEmpty != true {
+                        guard let labels = options.as(LabeledExprListSyntax.self), labels.count == 1,
+                              let label = labels.first, label.label?.text == "refinementLabels",
+                              let choice = label.expression.as(BooleanLiteralExprSyntax.self) else {
+                            throw SourceParseDiagnostic(message: "Use a literal Boolean for @Control(refinementLabels:).", source: attribute)
+                        }
+                        usesRefinementLabels = choice.literal.text == "true"
+                    }
+                    isControl = true
+                    continue
+                }
                 guard let attribute = entry.as(AttributeSyntax.self),
                       let arguments = attribute.arguments?.as(LabeledExprListSyntax.self), let argument = arguments.first else {
                     throw SourceParseDiagnostic(message: "Expected a model field attribute with arguments.", source: entry)
@@ -217,7 +246,8 @@ package struct AuthoredStateField {
                         domain = argument.expression
                     } else if arguments.count == 2,
                               let path = argument.expression.as(KeyPathExprSyntax.self),
-                              path.root?.trimmedDescription == state.name.text, path.components.count == 1,
+                              path.root?.trimmedDescription == ownerName || path.root?.trimmedDescription == "Self",
+                              path.components.count == 1,
                               let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
                               let index = earlierFields[property.declName.baseName.sourceIdentifierName],
                               let last = arguments.last {
@@ -269,12 +299,13 @@ package struct AuthoredStateField {
                 }
             }
             earlierFields[identifier.sourceIdentifierName] = earlierFields.count
-            return Self(name: identifier.sourceIdentifierName, tlaName: tlaName, displayLabel: displayLabel, fieldType: type, initial: initial,
+            return Self(name: identifier.sourceIdentifierName, tlaName: tlaName, displayLabel: displayLabel,
+                        isControl: isControl, usesRefinementLabels: usesRefinementLabels, fieldType: type, initial: initial,
                         preferredInitial: preferred.flatMap { $0[identifier.identifier?.name ?? identifier.text] ?? initial },
                         configurationDomain: domain, domainDependency: dependency, implicitDomain: implicitDomain, identifier: identifier)
         }
         if let preferred, !Set(preferred.keys).isSubset(of: Set(fields.map(\.name))) || fields.contains(where: { $0.preferredInitial == nil }) {
-            throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: state)
+            throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: source)
         }
         return fields
     }
@@ -316,12 +347,13 @@ package struct SpecTypeHeader {
         parameterCount == (effects == nil ? 2 : 3)
     }
 
+    static func metatype(_ expr: ExprSyntax?) -> String? {
+        guard let member = expr?.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self"
+        else { return nil }
+        return member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
+    }
+
     package static func read(_ arguments: LabeledExprListSyntax) throws -> Self? {
-        func metatype(_ expr: ExprSyntax?) -> String? {
-            guard let member = expr?.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self"
-            else { return nil }
-            return member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
-        }
         guard let first = arguments.first else { return nil }
         if first.label?.text == "configuration" {
             guard metatype(first.expression) == "Configuration",

@@ -40,6 +40,8 @@ package struct SourceEnum: Sendable {
 package struct SourceTypeMetadata: Sendable {
     package let aliases: [String: TypeSyntax]
     package let structs: [String: StructDeclSyntax]
+    /// Qualified spellings of model-owned structs, keyed to their declaration entries.
+    package let structQualifications: [String: String]
     package let enums: [SourceEnum]
     /// The enums whose cases carry payloads, by name.
     package let variants: [String: SourceVariantEnum]
@@ -48,9 +50,11 @@ package struct SourceTypeMetadata: Sendable {
     package let typeParameters: [String]
     package init(aliases: [String: TypeSyntax] = [:],
                  structs: [String: StructDeclSyntax] = [:], enums: [SourceEnum] = [], actionNamespace: String? = nil,
-                 typeParameters: [String] = [], variants: [String: SourceVariantEnum] = [:]) {
+                 typeParameters: [String] = [], variants: [String: SourceVariantEnum] = [:],
+                 structQualifications: [String: String] = [:]) {
         self.aliases = aliases
         self.structs = structs
+        self.structQualifications = structQualifications
         self.enums = enums
         self.variants = variants
         self.actionNamespace = actionNamespace

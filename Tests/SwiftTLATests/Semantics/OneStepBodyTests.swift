@@ -15,30 +15,27 @@ private var stepGrowthBenchmarkRequested: Bool {
 private func stagedCounterSource(actions: [String], operation: String) -> String {
     let steps = actions.map { name in
         """
-        Do(Action.\(name)) {
-            Assign(state.written, to: true)
-            Assign(state.value, to: state.value \(operation) 1)
+        mutating func \(name)() {
+            written = true
+            value = value \(operation) 1
         }
         """
     }
+    let turns = actions.map { "await \($0)()" }.joined(separator: "\n")
     return """
         import SwiftTLA
         import SwiftTLAMacros
 
         @TLAModel
-        enum Counter {
-            struct State {
-                var value: Int
-                var written: Bool = false
+        struct Counter {
+            var value: Int = oneOf(Set([0, 9_223_372_036_854_775_807]))
+            var written: Bool = false
+
+            @Process("counter") mutating func run() async {
+                \(turns)
             }
-            enum Action: String, CaseIterable, Sendable { case \(actions.joined(separator: ", ")) }
-            static let spec: TLASpec = #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-                let state = State.initially(in: scope,
-                    value: .oneOf(SetExpr<Int>.literal(0, 9223372036854775807)))
-                Algorithm("counter") {
-                    \(steps.joined(separator: "\n"))
-                }
-            }
+
+            \(steps.joined(separator: "\n"))
         }
         """
 }
@@ -145,14 +142,14 @@ private struct MachineFunctions {
         self.functions = functions
     }
 
-    /// The machine struct nested in the first enum of a generated file.
+    /// The machine struct nested in the model struct of a generated file.
     ///
     /// SwiftSyntax's parser recurses once per nesting level, and a debug build of it overflows a Swift Testing worker
     /// thread (512 KB on macOS) on the engine machines' nested expressions. The compiler parses them on its own large
     /// stack, so the file is parsed here on a thread with the 8 MB a main thread has.
     init(file: String) async throws {
-        let source = await onGeneratorStack { Parser.parse(source: file) }
-        let model = try #require(source.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first)
+        let source = try await onGeneratorStack { Result { try MacroExpansionHost.parseEngineSource(file) } }.get()
+        let model = try #require(source.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
         let machine = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
             .first { $0.name.text == "Machine" })
         self.init(machine.memberBlock.members.map(\.decl))
@@ -227,17 +224,18 @@ struct OneStepBodyTests {
             let names = (0..<count).map { "advance\($0)" }
             let operation = recordsOverflow ? "+" : "-"
             // Keep the single-write control separate from the benchmark with a preceding Boolean write.
-            let steps = names.map { "Do(Action.\($0)) { Assign(state.value, to: state.value \(operation) 1) }" }
+            let steps = names.map { "mutating func \($0)() { value = value \(operation) 1 }" }
+            let turns = names.map { "await \($0)()" }.joined(separator: "\n")
             let source = """
                 @TLAModel
-                enum Counter {
-                    struct State { var value: Int = 0 }
-                    enum Action: String, CaseIterable, Sendable { case \(names.joined(separator: ", ")) }
-                    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-                        Algorithm("counter") {
-                            \(steps.joined(separator: "\n"))
-                        }
+                struct Counter {
+                    var value: Int = 0
+
+                    @Process("counter") mutating func run() async {
+                        \(turns)
                     }
+
+                    \(steps.joined(separator: "\n"))
                 }
                 """
             let model = try CompiledModel(source: source, declarationNamed: "Counter")

@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 import Testing
@@ -25,7 +26,7 @@ struct GeneratedFunctionStateTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum GeneratedFunctionStateModel {
     enum Key: Int, CaseIterable, FiniteTLAValueDomain {
         case one = 1, two = 2
@@ -34,7 +35,7 @@ private enum GeneratedFunctionStateModel {
         static var defaultValue: Self { .one }
     }
 
-    struct State {
+    @_FixtureState struct State {
         var clock: [Key: Int]
     }
 

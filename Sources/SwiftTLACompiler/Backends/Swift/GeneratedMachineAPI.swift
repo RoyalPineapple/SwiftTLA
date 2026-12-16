@@ -38,10 +38,8 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
     package let actions: [Action]
 
     package init(layout: DeclTable, actions: [CompiledAction], authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:]) throws {
-        let variables = try layout.variables.filter {
-            $0.declaration.origin == .source
-        }.map { variable in
-            return try Variable(
+        let variables = try layout.variables.filter(\.exposesPublicState).map { variable in
+            try Variable(
                 formalName: variable.declaration.name,
                 id: variable.id
             )

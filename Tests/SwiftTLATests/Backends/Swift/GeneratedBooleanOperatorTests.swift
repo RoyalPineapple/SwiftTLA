@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftParser
 import Testing
 @testable import SwiftTLA
@@ -93,9 +94,9 @@ struct GeneratedBooleanOperatorTests {
 }
 
 /// Each invariant guards or exposes a quotient by `divisor`, which is 0 or 1.
-@TLAModel
+@TLAModel(.fixture)
 private enum InvariantOperandFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int
     }
 

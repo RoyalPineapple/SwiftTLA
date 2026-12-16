@@ -1,0 +1,71 @@
+import PortTestScope
+import SwiftTLA
+import Testing
+@testable import UpstreamPorts
+
+@Suite(PublishedPortsScope())
+struct MultiPaxosSMRProcessCorpusTests {
+    @Test("Small replays a write then a read and completes the three replica positions")
+    func commitsWriteAndRead() throws {
+        let scenario = try MultiPaxosSMRChecks.small
+        let starts = try scenario.initialMachines()
+        try #require(starts.count == 1)
+        var machine = try #require(starts.first)
+        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let initial = try machine.formalProjection(of: machine.snapshot)
+        #expect(initial.entries.map(\.token.description) == ["msgs", "node", "observed", "pc", "pending"])
+        let first = try machine.formalCall(for: .rloop(process: .s1))
+        #expect(first.name == "rloop")
+        #expect(first.arguments == [MultiPaxosSMRModel.Atom.s1.tlaValue])
+
+        let candidates = try machine.successors()
+        #expect(candidates.count == 6)
+        #expect(Set(candidates.map(\.action)) == [.rloop(process: .s1), .rloop(process: .s2), .rloop(process: .s3)])
+        var ambiguous = machine
+        #expect(throws: GeneratedMachineError.ambiguousAction) { try ambiguous.send(.rloop(process: .s1)) }
+        #expect(ambiguous.snapshot == machine.snapshot)
+
+        try advance(&machine, .s1) { $0.node[.s1]?.leader == .second(.s1) && $0.node[.s1]?.balMaxKnown == 1 }
+        try advance(&machine, .s2) { $0.node[.s2]?.leader == .second(.s1) && $0.node[.s2]?.balMaxKnown == 1 }
+        try advance(&machine, .s1) { $0.node[.s1]?.balPrepared == 1 }
+        try advance(&machine, .s1) { $0.node[.s1]?.insts[0].cmd == .second(.w1) }
+        try advance(&machine, .s2) { $0.node[.s2]?.insts[0].cmd == .second(.w1) }
+        try advance(&machine, .s1) { $0.node[.s1]?.commitUpTo == 1 }
+        try advance(&machine, .s1) { $0.node[.s1]?.insts[1].cmd == .second(.r1) }
+        try advance(&machine, .s2) { $0.node[.s2]?.insts[1].cmd == .second(.r1) }
+        try advance(&machine, .s1) { $0.node[.s1]?.commitUpTo == 2 }
+        #expect(machine.state.pending.isEmpty)
+        #expect(machine.state.observed == [
+            .first(.init(type: "Req", cmd: .w1)), .second(.init(type: "Ack", cmd: .w1, val: .first("nil"))),
+            .first(.init(type: "Req", cmd: .r1)), .second(.init(type: "Ack", cmd: .r1, val: .second(.w1)))
+        ])
+
+        let committed = machine.state
+        for replica in [MultiPaxosSMRModel.Atom.s1, .s2, .s3] {
+            try machine.send(.rloop(process: replica))
+            #expect(machine.state == committed)
+        }
+        let completed = try machine.formalProjection(of: machine.snapshot)
+        let expected = Dictionary(uniqueKeysWithValues: [MultiPaxosSMRModel.Atom.s1, .s2, .s3].map { replica in
+            (replica.tlaValue, TLAValue.string("Done"))
+        })
+        #expect(completed.value(for: pc) == .function(expected))
+        let enabled = try machine.enabledActions()
+        #expect(enabled.count == 1)
+        let terminal = try #require(enabled.first)
+        #expect(try machine.formalCall(for: terminal).name == "Terminating")
+        let completedSnapshot = machine.snapshot
+        try machine.send(terminal)
+        #expect(machine.snapshot == completedSnapshot)
+    }
+
+    private func advance(
+        _ machine: inout MultiPaxosSMRModel.Machine,
+        _ replica: MultiPaxosSMRModel.Atom,
+        matching predicate: (MultiPaxosSMRModel.State) -> Bool
+    ) throws {
+        let matched = try machine.successors().filter { $0.action == .rloop(process: replica) && predicate($0.machine.state) }
+        try #require(matched.count == 1)
+        machine = try #require(matched.first).machine
+    }
+}

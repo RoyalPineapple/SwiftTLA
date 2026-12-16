@@ -161,7 +161,7 @@ struct MacroTableAgreementTests {
         let entries = Self.declarations(in: declarations).declared
         #expect(entries["TLALibrary"]?.plugin == Self.declarationPlugin)
         #expect(entries["TLAShared"]?.plugin == Self.declarationPlugin)
-        #expect(entries["spec"]?.plugin == Self.modelPlugin)
+        #expect(entries["spec"] == nil)
         #expect(entries["TLAModel"]?.plugin == Self.modelPlugin)
     }
 

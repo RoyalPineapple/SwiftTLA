@@ -3,8 +3,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum EWD998SequenceChannel {
+@TLAModel(named: "EWD998Chan")
+package struct EWD998SequenceChannel {
     package enum Color: String, CaseIterable, Sendable {
         case white, black
     }
@@ -13,108 +13,120 @@ package enum EWD998SequenceChannel {
     package struct Token: Hashable, Sendable { package let type: String; package let q: Int; package let color: Color }
     package typealias Message = OneOf<Payload, Token>
     package struct RingToken: Hashable, Sendable { package let pos: Int; package let q: Int; package let color: Color }
-    package struct Configuration {
-        @TLAName("N") package let n: Int
+    @TLAName("N") package let n: Int
+
+    package var active: [Int: Bool]
+    package var color: [Int: Color]
+    package var counter: [Int: Int]
+    package var inbox: [Int: [Message]]
+
+    init(n: Int) {
+        self.n = n
+        active = oneOf(Dictionary.all(from: 0..<n, to: [true, false]))
+        color = oneOf(Dictionary.all(from: 0..<n, to: Color.allCases))
+        counter = Dictionary(uniqueKeysWithValues: (0..<n).map { node in (node, 0) })
+        inbox = oneOf(Set((0..<n).map { holder in Self.initialInbox(n, tokenHolder: holder) }))
     }
 
-    package struct State {
-        package var active: [Int: Bool]
-        package var color: [Int: Color]
-        package var counter: [Int: Int]
-        package var inbox: [Int: [Message]]
+    static func initialInbox(_ count: Int, tokenHolder: Int) -> [Int: [Message]] {
+        let token: Message = OneOf<Payload, Token>.second(Token(type: "tok", q: 0, color: Color.black))
+        return Dictionary(uniqueKeysWithValues: (0..<count).map { node in
+            (node, node == tokenHolder ? [token] : [Message]())
+        })
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("InitiateProbe") case initiate
-        @TLAName("PassToken") case pass(i: Int)
-        @TLAName("SendMsg") case send(i: Int)
-        @TLAName("RecvMsg") case receive(i: Int)
-        @TLAName("Deactivate") case deactivate(i: Int)
-    }
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "EWD998Chan") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let n = config.n
-            Assume(n > 0)
-            let nodes = 0..<n
-            let colors = Color.all
-            let firstToken = Message.second(Token.expression(type: Expr<String>("tok"), q: 0, color: Color.black))
-            let state = State.initially(in: scope,
-                active: .oneOf(Functions(from: nodes, to: Bool.all)),
-                color: .oneOf(Functions(from: nodes, to: colors)),
-                counter: .value(Dictionary<Int, Int>.mapping(over: nodes) { _ in 0 }),
-                inbox: .oneOf(nodes.mapping { holder in
-                Dictionary<Int, [Message]>.mapping(over: nodes) { i in
-                    If(i == holder, then: [Message]().appending(firstToken), else: [Message]())
-                }
-            }))
+    var nodes: Range<Int> { 0..<n }
+    var passers: Range<Int> { 1..<n }
+    @Assumption var validPopulation: Bool { n > 0 }
 
-            let initiate = Do(Action.Label.initiate) {
-                With(IntRange(1, through: state.inbox[0].count)) { j in
-                    Guard(state.inbox[0][j].recordFields.contains("q"))
-                    let tok = state.inbox[0][j].assuming(Token.self)
-                    Guard(tok.color == Color.black || state.color[0] == Color.black || state.counter[0] + tok.q != 0)
-                    state.inbox[n - 1].append(Message.second(Token.expression(type: Expr<String>("tok"), q: 0, color: Color.white)))
-                    state.inbox[0].set(state.inbox[0].removing(at: j))
-                    state.color[0].set(Color.white)
-                }
+    @Action("InitiateProbe") mutating func initiate() {
+        let index = oneOf(0..<inbox[0]!.count)
+        let message = inbox[0]![index]
+        require(message.secondValue != nil)
+        let token = message.secondValue!
+        require(token.color == .black || color[0]! == .black || counter[0]! + token.q != 0)
+        inbox[n - 1]!.append(OneOf<Payload, Token>.second(Token(type: "tok", q: 0, color: .white)))
+        inbox[0]!.remove(at: index)
+        color[0] = .white
+    }
+
+    @Action("PassToken") mutating func pass(@In(\Self.passers) i: Int) {
+        require(!active[i]!)
+        let index = oneOf(0..<inbox[i]!.count)
+        let message = inbox[i]![index]
+        require(message.secondValue != nil)
+        let token = message.secondValue!
+        let forwarded = Token(type: "tok", q: token.q + counter[i]!, color: color[i]! == .black ? .black : token.color)
+        inbox[i - 1]!.append(OneOf<Payload, Token>.second(forwarded))
+        inbox[i]!.remove(at: index)
+        color[i] = .white
+    }
+
+    @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiate, .pass]) }
+
+    @Action("SendMsg") mutating func send(@In(\Self.nodes) i: Int) {
+        require(active[i]!)
+        let recipient = oneOf(nodes.filter { $0 != i })
+        counter[i] = counter[i]! + 1
+        inbox[recipient]!.append(OneOf<Payload, Token>.first(Payload(type: "pl")))
+    }
+
+    @Action("RecvMsg") mutating func receive(@In(\Self.nodes) i: Int) {
+        let index = oneOf(0..<inbox[i]!.count)
+        require(inbox[i]![index].firstValue != nil)
+        counter[i] = counter[i]! - 1
+        color[i] = .black
+        active[i] = true
+        inbox[i]!.remove(at: index)
+    }
+
+    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) i: Int) {
+        require(active[i]!)
+        active[i] = false
+    }
+
+    static func payloadCount(_ messages: [Message]) -> Int { messages.filter { $0.firstValue != nil }.count }
+
+    var pending: [Int: Int] {
+        Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Self.payloadCount(inbox[node]!)) })
+    }
+
+    var positions: Set<Pair<Int, Int>> {
+        Set(nodes.flatMap { node in (0..<inbox[node]!.count).map { index in Pair(first: node, second: index) } })
+    }
+    var tokenPositions: Set<Pair<Int, Int>> {
+        positions.filter { position in inbox[position.first]![position.second].secondValue != nil }
+    }
+
+    @Constraint var boundedMessages: Bool {
+        nodes.allSatisfy { node in Self.payloadCount(inbox[node]!) < 3 && counter[node]! <= 3 }
+    }
+
+    static func wellTyped(_ message: Message) -> Bool {
+        let carriesToken = message.secondValue != nil
+        return carriesToken
+            ? message.secondValue!.type == "tok" && Color.allCases.contains(message.secondValue!.color)
+            : message.firstValue!.type == "pl"
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(active.keys) == Set(nodes) && Set(counter.keys) == Set(nodes)
+            && Set(color.keys) == Set(nodes) && Set(inbox.keys) == Set(nodes)
+            && tokenPositions.count == 1 && nodes.allSatisfy { node in
+                Color.allCases.contains(color[node]!) && inbox[node]!.allSatisfy { message in Self.wellTyped(message) }
             }
-            let pass = Do(Action.Label.pass, over: 1..<n) { i in
-                Guard(!state.active[i])
-                With(IntRange(1, through: state.inbox[i].count)) { j in
-                    Guard(state.inbox[i][j].recordFields.contains("q"))
-                    let tok = state.inbox[i][j].assuming(Token.self)
-                    state.inbox[i - 1].append(Message.second(Token.expression(type: Expr<String>("tok"), q: tok.q + state.counter[i],
-                        color: If(state.color[i] == Color.black, then: Color.black, else: tok.color))))
-                    state.inbox[i].set(state.inbox[i].removing(at: j))
-                    state.color[i].set(Color.white)
-                }
-            }
-            WeakFairness(anyOf: [initiate, pass])
-            Do(Action.Label.send, over: nodes) { i in
-                Guard(state.active[i])
-                With(nodes.removing(i)) { j in
-                    state.counter[i] += 1
-                    state.inbox[j].append(Message.first(Payload.expression(type: Expr<String>("pl"))))
-                }
-            }
-            Do(Action.Label.receive, over: nodes) { i in
-                With(IntRange(1, through: state.inbox[i].count)) { j in
-                    Guard(!state.inbox[i][j].recordFields.contains("q"))
-                    state.counter[i].set(state.counter[i] - 1)
-                    state.color[i].set(Color.black)
-                    state.active[i].set(true)
-                    state.inbox[i].set(state.inbox[i].removing(at: j))
-                }
-            }
-            Do(Action.Label.deactivate, over: nodes) { i in Guard(state.active[i]); state.active[i].set(false) }
-            let pending = Dictionary<Int, Int>.mapping(over: nodes) { i in
-                IntRange(1, through: state.inbox[i].count).filter { j in !state.inbox[i][j].recordFields.contains("q") }.count
-            }
-            let tokens = nodes.flatMapping { i in IntRange(1, through: state.inbox[i].count).filter { j in
-                state.inbox[i][j].recordFields.contains("q")
-            }.mapping { j in Pair<Int, Int>.literal(i, j) } }
-            Constraint(nodes.allSatisfy { i in pending[i] < 3 && state.counter[i] <= 3 })
-            Invariant("TypeOK") {
-                state.active.keys == nodes && state.counter.keys == nodes && state.color.keys == nodes && state.inbox.keys == nodes
-                tokens.count == 1 && nodes.allSatisfy { i in colors.contains(state.color[i]) && IntRange(1, through: state.inbox[i].count).allSatisfy { j in
-                    let m = state.inbox[i][j]
-                    return If(m.recordFields.contains("q"),
-                              then: m.assuming(Token.self).type == "tok" && colors.contains(m.assuming(Token.self).color),
-                              else: m.assuming(Payload.self).type == "pl")
-                } }
-            }
-            let position = Select(from: tokens) { _ in true }
-            let tok = state.inbox[position.first()][position.second()].assuming(Token.self)
-            let projectedToken = RingToken.expression(pos: position.first(), q: tok.q, color: tok.color)
-            let abstract = Instance(of: SafraTerminationDetectionModel.Machine.self) { Bind(\.n, to: n) }
-            Refinement("EWD998Spec", instance: abstract) {
-                Map(\.active, from: state.active)
-                Map(\.color, projecting: state.color)
-                Map(\.counter, from: state.counter)
-                Map(\.pending, projecting: pending)
-                Map(\.token, projecting: projectedToken)
-            }
-        }
+    }
+
+    var tokenPosition: Pair<Int, Int> { tokenPositions.first { _ in true }! }
+    var token: Token { inbox[tokenPosition.first]![tokenPosition.second].secondValue! }
+    var projectedToken: RingToken { RingToken(pos: tokenPosition.first, q: token.q, color: token.color) }
+
+    @Refinement("EWD998Spec") var abstract: (
+        configuration: SafraTerminationDetectionModel.Configuration, state: SafraTerminationDetectionModel.State
+    ) {
+        (configuration: .init(n: n),
+         state: .init(active: active, color: SwiftTLA.formalProjection(color), counter: counter,
+                      pending: SwiftTLA.formalProjection(pending), token: SwiftTLA.formalProjection(projectedToken)))
     }
 }
 

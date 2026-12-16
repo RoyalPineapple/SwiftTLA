@@ -77,10 +77,13 @@ struct CheckingContextTests {
             return true
         }
         #expect(found)
-        #expect(application.map(\.action) == checking.map(\.action))
-        #expect(application.map { $0.machine.snapshot } == checking.map { $0.machine.snapshot })
-        #expect(streamed.map(\.action) == checking.map(\.action))
-        #expect(streamed.map(\.snapshot) == checking.map { $0.machine.snapshot })
+        // Each call iterates its own Swift sets, whose order is per instance, so the calls agree as collections.
+        func transitions(_ pairs: [(ConvergingFrontiers.Action, ConvergingFrontiers.Machine.Snapshot)]) -> [String] {
+            pairs.map { "\($0.0) -> \($0.1)" }.sorted()
+        }
+        let checked = transitions(checking.map { ($0.action, $0.machine.snapshot) })
+        #expect(transitions(application.map { ($0.action, $0.machine.snapshot) }) == checked)
+        #expect(transitions(streamed.map { ($0.action, $0.snapshot) }) == checked)
         var stoppedContext = CheckingContext(registers: try machine.initialCheckingRegisters())
         try stoppedContext.advanceLevel()
         var stoppedAfter: [ConvergingFrontiers.Machine.Snapshot] = []
@@ -90,7 +93,7 @@ struct CheckingContextTests {
         }
         #expect(stoppedWithSuccessor)
         #expect(checking.count > 1)
-        #expect(stoppedAfter == [checking[0].machine.snapshot])
+        #expect(stoppedAfter.count == 1 && checking.contains { $0.machine.snapshot == stoppedAfter[0] })
         #expect(machine.snapshot == (try ConvergingFrontiers.Machine.makeMachine(.init(node: 1))).snapshot)
     }
 

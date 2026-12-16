@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum ReadersWritersModel {
+@TLAModel(named: "ReadersWriters")
+package struct ReadersWritersModel {
     package enum RequestKind: String, CaseIterable {
         case read, write
     }
@@ -15,91 +15,64 @@ package enum ReadersWritersModel {
         package let actor: Int
     }
 
-    package struct Configuration: Sendable {
-        @TLAName("NumActors") package let actorCount: Int
-        // The AP instance exposes StopActivity(actor); MC observes the enclosing Stop action.
-        package let exposeStoppingActor: Bool
+    @TLAName("NumActors") package let actorCount: Int
+    // The AP instance exposes StopActivity(actor). MC observes the enclosing Stop action.
+    package let exposeStoppingActor: Bool
+
+    package var readers: Set<Int> = []
+    package var writers: Set<Int> = []
+    @TLAName("waiting") package var requestQueue: [Request] = []
+
+    var actors: ClosedRange<Int> { 1...actorCount }
+
+    // TryRead puts the actor in line. ReadOrWrite records when access begins.
+    @Action("TryRead", fairness: .weakForEach) mutating func enqueueReadRequest(@In(\Self.actors) actor: Int) {
+        let request = Request(kind: RequestKind.read, actor: actor)
+        require(!requestQueue.contains(request))
+        requestQueue.append(request)
     }
 
-    package struct State {
-        package var readers: Set<Int> = Set<Int>()
-        package var writers: Set<Int> = Set<Int>()
-        @TLAName("waiting") package var requestQueue: [Request] = [Request]()
+    @Action("TryWrite", fairness: .weakForEach) mutating func enqueueWriteRequest(@In(\Self.actors) actor: Int) {
+        let request = Request(kind: RequestKind.write, actor: actor)
+        require(!requestQueue.contains(request))
+        requestQueue.append(request)
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("TryRead") case enqueueReadRequest(actor: Int)
-        @TLAName("TryWrite") case enqueueWriteRequest(actor: Int)
-        @TLAName("ReadOrWrite") case grantNextRequest
-        @TLAName("Stop") case releaseAnyActiveActor
-        @TLAName("StopActivity") case releaseActor(actor: Int)
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ReadersWriters") { state, config in
-            Extends(.finiteSets, .naturals, .sequences)
-            let actors = IntRange(1, through: config.actorCount)
-            // TryRead puts the actor in line. Look for ReadOrWrite later in the trace to see when access begins.
-            let enqueueReadRequest = Do(Action.Label.enqueueReadRequest, over: actors) { actor in
-                let request = Request.expression(kind: RequestKind.read, actor: actor)
-                Guard(!state.requestQueue.contains(request))
-                state.requestQueue.append(request)
-            }
-            let enqueueWriteRequest = Do(Action.Label.enqueueWriteRequest, over: actors) { actor in
-                let request = Request.expression(kind: RequestKind.write, actor: actor)
-                Guard(!state.requestQueue.contains(request))
-                state.requestQueue.append(request)
-            }
-            // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
-            let grantNextRequest = Do(Action.Label.grantNextRequest, when: !state.requestQueue.isEmpty && state.writers.isEmpty) {
-                let request = state.requestQueue.head()
-                If(request.kind == RequestKind.read) {
-                    state.readers.insert(request.actor)
-                } else: {
-                    Guard(request.kind == RequestKind.write && state.readers.isEmpty)
-                    state.writers.insert(request.actor)
-                }
-                state.requestQueue.set(state.requestQueue.tail())
-            }
-            let finishActivity = Macro { (actor: MacroParameter<Int>) in
-                If(state.readers.contains(actor)) {
-                    state.readers.remove(actor)
-                } else: {
-                    state.writers.remove(actor)
-                }
-            }
-            let releaseAnyActiveActor = Do(Action.Label.releaseAnyActiveActor, when: !config.exposeStoppingActor) {
-                With(state.readers.union(state.writers)) { actor in
-                    finishActivity(actor)
-                }
-            }
-            Do(Action.Label.releaseActor, over: actors) { actor in
-                Guard(config.exposeStoppingActor && (state.readers.contains(actor) || state.writers.contains(actor)))
-                finishActivity(actor)
-            }
-
-            WeakFairness(each: enqueueReadRequest)
-            WeakFairness(each: enqueueWriteRequest)
-            WeakFairness(grantNextRequest)
-            WeakFairness(releaseAnyActiveActor)
-
-            Invariant("TypeOK") {
-                state.readers.isSubset(of: actors)
-                state.writers.isSubset(of: actors)
-                state.requestQueue.allSatisfy { request in
-                    (request.kind == RequestKind.read || request.kind == RequestKind.write)
-                        && actors.contains(request.actor)
-                }
-            }
-            Invariant("Safety") {
-                state.readers.isEmpty || state.writers.isEmpty
-                state.writers.count <= 1
-            }
-            Temporal("Liveness", forEach: actors) { actor in .all([
-                .alwaysEventually(state.readers.contains(actor)), .alwaysEventually(state.writers.contains(actor)),
-                .alwaysEventually(!state.readers.contains(actor)), .alwaysEventually(!state.writers.contains(actor)),
-            ]) }
+    // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
+    @Action("ReadOrWrite", fairness: .weak) mutating func grantNextRequest() {
+        require(!requestQueue.isEmpty && writers.isEmpty)
+        let request = requestQueue[0]
+        if request.kind == .read {
+            readers.insert(request.actor)
+        } else {
+            require(request.kind == .write && readers.isEmpty)
+            writers.insert(request.actor)
         }
+        requestQueue = Array(requestQueue.dropFirst())
+    }
+
+    @Action("Stop", fairness: .weak) mutating func releaseAnyActiveActor() {
+        require(!exposeStoppingActor)
+        let actor = oneOf(readers.union(writers))
+        if readers.contains(actor) { readers.remove(actor) } else { writers.remove(actor) }
+    }
+
+    @Action("StopActivity") mutating func releaseActor(@In(\Self.actors) actor: Int) {
+        require(exposeStoppingActor && (readers.contains(actor) || writers.contains(actor)))
+        if readers.contains(actor) { readers.remove(actor) } else { writers.remove(actor) }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        readers.isSubset(of: Set(actors)) && writers.isSubset(of: Set(actors))
+            && requestQueue.allSatisfy { request in actors.contains(request.actor) }
+    }
+    @Invariant("Safety") var safety: Bool { (readers.isEmpty || writers.isEmpty) && writers.count <= 1 }
+
+    @Temporal("Liveness") func liveness(@In(\Self.actors) actor: Int) -> TemporalProperty {
+        .all([
+            .alwaysEventually(readers.contains(actor)), .alwaysEventually(writers.contains(actor)),
+            .alwaysEventually(!readers.contains(actor)), .alwaysEventually(!writers.contains(actor))
+        ])
     }
 }
 

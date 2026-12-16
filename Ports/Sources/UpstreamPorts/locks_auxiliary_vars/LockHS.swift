@@ -6,8 +6,8 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// Lock acquisition takes two extra steps so observers can also see Peterson's intermediate states.
-@TLAModel
-package enum LockHSModel {
+@TLAModel(named: "LockHS")
+package struct LockHSModel {
     package enum HistoryTag: String, CaseIterable, Sendable {
         case idle = "top"
         case acquire = "l1"
@@ -20,99 +20,105 @@ package enum LockHSModel {
         package let val: Int
     }
     package typealias Stutter = OneOf<Idle, Pending>
-    package struct State {
-        @TLAName("pc") package var locations: [Int: String]
-        package var lock = 1
-        @TLAName("h_turn") package var turnHistory = 1
-        @TLAName("s") package var acquisition: Stutter
+
+    @TLAName("pc") package var locations: [Int: String] = [1: "l0", 2: "l0"]
+    package var lock = 1
+    @TLAName("h_turn") package var turnHistory = 1
+    @TLAName("s") package var acquisition: Stutter = OneOf<Idle, Pending>.first(Idle(top: HistoryTag.idle))
+
+    var idle: Bool { Self.isIdle(acquisition) }
+
+    @Action("NoStutter") mutating func advanceOutsideAcquisition() {
+        require(idle)
+        let process = oneOf(1...2)
+        let location = locations[process]!
+        require(location == "l0" || location == "cs" || location == "l2")
+        if location == "l0" {
+            locations[process] = "l1"
+        } else if location == "cs" {
+            locations[process] = "l2"
+        } else {
+            lock = 1
+            locations[process] = "l0"
+        }
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("NoStutter") case advanceOutsideAcquisition
-        @TLAName("l1HS") case acquireLockOrAdvanceHistory(process: Int)
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "LockHS") { (scope: SpecificationScope) in
-            let processes = IntRange(1, through: 2)
-            let state = State.initially(in: scope,
-                locations: .value(Dictionary<Int, String>.mapping(over: processes) { _ in "l0" }),
-                acquisition: .oneOf(Set<Stutter>([Stutter.first(Idle(top: HistoryTag.idle))])))
-            let idle = state.acquisition == Stutter.first(Idle(top: HistoryTag.idle))
-            let pending = state.acquisition.assuming(Pending.self)
-
-            Do(Action.Label.advanceOutsideAcquisition, when: idle) {
-                With(processes) { process in
-                    Guard(state.locations[process] == "l0" || state.locations[process] == "cs" || state.locations[process] == "l2")
-                    If(state.locations[process] == "l0") {
-                        state.locations[process].set("l1")
-                    }.ElseIf(state.locations[process] == "cs") {
-                        state.locations[process].set("l2")
-                    } else: {
-                        state.lock.set(1)
-                        state.locations[process].set("l0")
-                    }
-                }
-            }
-            Do(Action.Label.acquireLockOrAdvanceHistory, over: processes) { process in
-                If(idle) {
-                    Guard(state.locations[process] == "l1" && state.lock == 1)
-                    state.lock.set(0)
-                    state.locations[process].set("cs")
-                    Assign(state.acquisition, to: Stutter.second(Pending.expression(id: HistoryTag.acquire, ctxt: process, val: 2)))
-                } else: {
-                    Guard(pending.id == HistoryTag.acquire && pending.ctxt == process)
-                    If(pending.val == 1) {
-                        Assign(state.acquisition, to: Stutter.first(Idle(top: HistoryTag.idle)))
-                    } else: {
-                        If(pending.val == 2) { state.turnHistory.set(3 - process) }
-                        Assign(state.acquisition, to: Stutter.second(Pending.expression(id: HistoryTag.acquire, ctxt: process, val: pending.val - 1)))
-                    }
-                }
-            }
-
-            let holders = processes.filter { process in state.locations[process] == "cs" || state.locations[process] == "l2" }
-            Invariant("LockInv") {
-                holders.count <= 1
-                holders.isEmpty || state.lock == 0
-            }
-            Invariant("TypeOKHS") {
-                (0...1).contains(state.lock)
-                processes.contains(state.turnHistory)
-                state.locations.keys == processes
-                processes.allSatisfy { process in Set<String>(["l0", "l1", "cs", "l2"]).contains(state.locations[process]) }
-                idle || (pending.id == HistoryTag.acquire && processes.contains(pending.ctxt) && (1...2).contains(pending.val))
-            }
-            Invariant("InvHS") {
-                processes.allSatisfy { process in
-                    let waiting = !idle && pending.ctxt == process
-                    let mustYield = state.locations[process] == "l2" || (state.locations[process] == "cs" && idle) || (waiting && pending.val == 1)
-                    return (!waiting || state.locations[process] == "cs") && (!mustYield || state.turnHistory == 3 - process)
-                }
-            }
-            let L = Instance(of: LockModel.Machine.self) {}
-            Refinement("Spec", instance: L) {
-                Map(\.lock, from: state.lock)
-                Map(\.pc, projecting: state.locations)
-            }
-
-            let translatedPC = Dictionary<Int, String>.mapping(over: processes) { process in
-                let label = state.locations[process]
-                let inside = If(idle, then: "cs", else: If(pending.ctxt != process, then: "cs", else:
-                    If(pending.val == 2, then: "a2", else: If(pending.val == 1, then: "a3", else: "error"))))
-                return If(label == "l0", then: "a0", else: If(label == "l1", then: "a1", else:
-                    If(label == "l2", then: "a4", else: inside)))
-            }
-            let flags = Dictionary<Int, Bool>.mapping(over: processes) { process in
-                Set<String>(["a2", "a3", "cs", "a4"]).contains(translatedPC[process])
-            }
-            let P = Instance(of: PetersonModel.Machine.self) {}
-            Refinement("PSpec", instance: P) {
-                Map(\.interested, projecting: flags)
-                Map(\.turn, projecting: state.turnHistory)
-                Map(\.pc, projecting: translatedPC)
+    @Action("l1HS") mutating func acquireLockOrAdvanceHistory(@In(1...2) process: Int) {
+        if idle {
+            require(locations[process]! == "l1" && lock == 1)
+            lock = 0
+            locations[process] = "cs"
+            acquisition = OneOf<Idle, Pending>.second(Pending(id: HistoryTag.acquire, ctxt: process, val: 2))
+        } else {
+            let pending = acquisition.secondValue!
+            require(pending.id == .acquire && pending.ctxt == process)
+            if pending.val == 1 {
+                acquisition = OneOf<Idle, Pending>.first(Idle(top: HistoryTag.idle))
+            } else {
+                if pending.val == 2 { turnHistory = 3 - process }
+                acquisition = OneOf<Idle, Pending>.second(Pending(id: HistoryTag.acquire, ctxt: process, val: pending.val - 1))
             }
         }
+    }
+
+    var holders: Set<Int> { Set(1...2).filter { process in locations[process]! == "cs" || locations[process]! == "l2" } }
+
+    @Invariant("LockInv") var lockInvariant: Bool {
+        holders.count <= 1 && (holders.isEmpty || lock == 0)
+    }
+
+    @Invariant("TypeOKHS") var typeOK: Bool {
+        (0...1).contains(lock) && (1...2).contains(turnHistory)
+            && Dictionary.all(from: 1...2, to: Set(["l0", "l1", "cs", "l2"])).contains(locations)
+            && (idle || (acquisition.secondValue!.id == .acquire
+                && (1...2).contains(acquisition.secondValue!.ctxt) && (1...2).contains(acquisition.secondValue!.val)))
+    }
+
+    static func isIdle(_ history: Stutter) -> Bool {
+        history == OneOf<Idle, Pending>.first(Idle(top: HistoryTag.idle))
+    }
+
+    static func validHistory(_ history: Stutter, location: String, turn: Int, process: Int) -> Bool {
+        let idle = Self.isIdle(history)
+        let waiting = !idle && history.secondValue!.ctxt == process
+        let mustYield = location == "l2" || (location == "cs" && idle) || (waiting && history.secondValue!.val == 1)
+        return (!waiting || location == "cs") && (!mustYield || turn == 3 - process)
+    }
+
+    @Invariant("InvHS") var invariant: Bool {
+        (1...2).allSatisfy { process in
+            Self.validHistory(acquisition, location: locations[process]!, turn: turnHistory, process: process)
+        }
+    }
+
+    @Refinement("Spec") var lockRefinement: LockModel.Machine.RefinementState {
+        .init(lock: lock, pc: locations)
+    }
+
+    static func petersonLocation(_ label: String, history: Stutter, process: Int) -> String {
+        label == "l0" ? "a0" : (label == "l1" ? "a1" : (label == "l2" ? "a4"
+            : (label == "cs" ? Self.petersonInside(history, process: process) : "error")))
+    }
+
+    static func petersonInside(_ history: Stutter, process: Int) -> String {
+        Self.isIdle(history) || history.secondValue!.ctxt != process ? "cs"
+            : (history.secondValue!.val == 2 ? "a2" : (history.secondValue!.val == 1 ? "a3" : "error"))
+    }
+
+    var translatedPC: [Int: String] {
+        Dictionary(uniqueKeysWithValues: (1...2).map { process in
+            (process, Self.petersonLocation(locations[process]!, history: acquisition, process: process))
+        })
+    }
+
+    var flags: [Int: Bool] {
+        Dictionary(uniqueKeysWithValues: (1...2).map { process in
+            (process, Set(["a2", "a3", "cs", "a4"]).contains(translatedPC[process]!))
+        })
+    }
+
+    @Refinement("PSpec") var petersonRefinement: PetersonModel.Machine.RefinementState {
+        .init(interested: SwiftTLA.formalProjection(flags), turn: SwiftTLA.formalProjection(turnHistory), pc: translatedPC)
     }
 }
 

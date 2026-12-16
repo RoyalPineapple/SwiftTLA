@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler

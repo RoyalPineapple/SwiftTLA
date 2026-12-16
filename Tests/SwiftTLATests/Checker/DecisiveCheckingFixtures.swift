@@ -1,14 +1,15 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum DecisiveCounter {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(IntRange(0, through: 3)) package let start: Int
         let unbounded: Bool
     }
 
-    struct State {
+    @_FixtureState struct State {
         var value: Int
     }
 
@@ -26,22 +27,22 @@ enum DecisiveCounter {
             Do(Action.jump, when: state.value == 0) { Assign(state.value, to: 2) }
             let belowThree = Invariant { state.value < 3 }
             Temporal("nonnegative", .always(state.value >= 0))
-            SwiftTLA.Validation("infinite", label: "Infinite") {
+            Validation("infinite", label: "Infinite") {
                 Bind(config.start, to: 0)
                 Bind(config.unbounded, to: true)
             }
                 .expect(belowThree, .violated)
-            SwiftTLA.Validation("initialViolation", label: "Initial violation") {
+            Validation("initialViolation", label: "Initial violation") {
                 Bind(config.start, to: 3)
                 Bind(config.unbounded, to: true)
             }
                 .expect(belowThree, .violated)
-            SwiftTLA.Validation("deadlock", label: "Deadlock") {
+            Validation("deadlock", label: "Deadlock") {
                 Bind(config.start, to: 0)
                 Bind(config.unbounded, to: false)
             }
                 .expectDeadlock(.violated)
-            SwiftTLA.Validation("exhaustive", label: "Exhaustive") {
+            Validation("exhaustive", label: "Exhaustive") {
                 Bind(config.start, to: 0)
                 Bind(config.unbounded, to: false)
             }
@@ -50,9 +51,9 @@ enum DecisiveCounter {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum DecisiveConstraintCounter {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 

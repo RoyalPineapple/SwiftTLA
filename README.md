@@ -15,7 +15,7 @@ Explore reachable states, discover counterexamples and replay them through the s
 While the [Ticket Office actor](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketPurchaseSession.swift) waits for Alice’s payment, Bob starts a purchase. Can they both get a ticket?
 
 ```swift
-Invariant("oneSeat") { state.booked.count <= 1 }
+@Invariant("oneSeat") var oneSeat: Bool { booked.count <= 1 }
 ```
 
 With reservations disabled, the checker finds a double booking in four steps.
@@ -29,13 +29,13 @@ From booked: [], pending: [] [snapshot 0]
 .approve(buyer: 2) → booked: [1, 2], pending: [] [snapshot 4]
 ```
 
-The fix is one guard in [`begin`](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketOffice.swift#L25-L30). Turn on `reserveFirst` and Alice holds the seat while she pays.
+The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat while she pays. [Ticket Office model](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketOffice.swift#L13-L18)
 
 ```diff
- Guard(state.booked.isEmpty)
- Guard(!state.pending.contains(buyer))
-+Guard(!config.reserveFirst || state.pending.isEmpty)
- state.pending.set(state.pending.inserting(buyer))
+ require(booked.isEmpty)
+ require(!pending.contains(buyer))
++require(!reserveFirst || pending.isEmpty)
+ pending.insert(buyer)
 ```
 
 [Replay the failure on a live actor](Examples/ApplePlatformExamples/README.md#ticket-office) · [See the complete model and test](Documentation/SwiftTLAInPractice.md#ticket-office)
@@ -44,42 +44,44 @@ The fix is one guard in [`begin`](Examples/ApplePlatformExamples/Sources/TicketB
 
 ### Check that a loop finishes
 
-[Sorted Merge](Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L45-L103) combines two sorted lists, keeping each distinct value once. A labeled step appends the next value and jumps back to the loop. A temporal property requires the algorithm to finish.
+The `SumSequence` port adds one item per turn. Its process awaits `accumulate()`. A pending turn commits the sum and keeps the process there. A completed turn advances it to the end of the process. [SumSequence model](Ports/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift#L30-L55)
 
 ```swift
-Do(Action.append) {
-    state.merged.append(state.candidate)
-    Goto(Action.pick)
+@Process("SumSequence")
+mutating func sumSequence() async {
+    await accumulate()
 }
 
-Eventually("terminates", Finished())
+@TLAName("a")
+mutating func accumulate() -> Progress<Void> {
+    if n <= seq.count {
+        sum += seq[n - 1]
+        n += 1
+        return .pending
+    } else {
+        return .completed()
+    }
+}
+
+@Fairness var progress: FairnessRule<Action> { .weak(.next) }
+@Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
 ```
 
-Under weak fairness, the checker [confirmed termination for all 400 pairs](Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L126-L139) of sorted lists of length zero through three over `{0, 1, 2}`, including repeats.
+`@TLAName("a")` keeps the published TLA+ action label. The fairness rule supplies the scheduling assumption for the termination check.
 
 ### Check what an app asks the system to do
 
-A camera can enter the right state and still ask to save a clip you discarded. This [camera invariant](Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L167-L169) checks the request itself.
-
-```swift
-let cancellingDiscardsTheClip = Invariant {
-    state.phase != .discarding ||
-        effects.discardClip(attempt: state.currentAttempt).wasOnlyRequest
-}
-```
-
-We deliberately changed `discardClip` to `keepClip`. [Both SwiftTLA and TLC caught it](Documentation/SwiftTLAInPractice.md#camera).
+A camera can enter the discarding phase and still ask to save the clip. The `cancellingDiscardsTheClip` invariant checks that the only request in that phase is to discard the current clip. In the linked comparison, both SwiftTLA and TLC caught a deliberate change from `discardClip` to `keepClip`. [Camera walkthrough](Documentation/SwiftTLAInPractice.md#camera)
 
 ### Check every pair of concurrent processes
 
-In [Dijkstra’s mutual exclusion algorithm](Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L73-L88), each process runs the same code. `At` asks where a process is in that code. Can two different processes ever reach the critical section together?
+Dijkstra’s mutual exclusion model uses `position(of:)` to read each process’s location. Its invariant asks whether two different processes can reach the critical section together. [Dijkstra model](Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L150)
 
 ```swift
-Invariant("MutualExclusion") {
-    config.processes.allSatisfy { first in
-        config.processes.allSatisfy { second in
-            first == second ||
-                !(At(Action.Label.critical, first) && At(Action.Label.critical, second))
+@Invariant("MutualExclusion") var mutualExclusion: Bool {
+    processes.allSatisfy { first in
+        processes.allSatisfy { second in
+            first == second || !(position(of: first) == .critical && position(of: second) == .critical)
         }
     }
 }
@@ -91,12 +93,12 @@ A lock that never opens satisfies this rule. [Checking progress](Documentation/S
 
 The repaired ticket office has [five reachable states and six transitions](Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/TicketOfficePolicyTests.swift#L44-L57). Give the same native checker four processes competing for a lock and the search grows to **33 million states and 146 million labeled transitions**.
 
-We compared native Swift execution with TLC, the TLA+ model checker, running both the generated TLA+ and the [independently authored original](https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/dijkstra-mutex/DijkstraMutex.tla). **All three agreed** on which actions were possible in each state and where each action led.
+In the published comparisons, native Swift execution, TLC on generated TLA+, and TLC on the independently authored original agreed on each state’s enabled actions and destinations. Those comparisons predate the `@Process` migration, which requires its own parity checks. [Published Dijkstra specification](https://github.com/tlaplus/Examples/blob/ceeaa904140e3e03781cb2a79cd6c6d8b8b08e10/specifications/dijkstra-mutex/DijkstraMutex.tla)
 
 | Published comparison | Reachable states | Labeled transitions | Selected properties that held |
 |---|---:|---:|---|
-| [4 processes](Ports/Verification/UpstreamExamples/coverage.json#L2662-L2682) | 33,288,512 | 146,157,712 | Mutual exclusion |
-| [3 processes](Ports/Verification/UpstreamExamples/coverage.json#L2640-L2660) | 90,882 | 282,807 | Mutual exclusion and `DeadlockFreedom` |
+| [4 processes](Ports/Verification/UpstreamExamples/coverage.json#L2763-L2782) | 33,288,512 | 146,157,712 | Mutual exclusion |
+| [3 processes](Ports/Verification/UpstreamExamples/coverage.json#L2741-L2760) | 90,882 | 282,807 | Mutual exclusion and `DeadlockFreedom` |
 
 [How the comparisons work](Documentation/FiniteGraphComparison.md) · [Release qualification](Documentation/ProductionReadiness.md)
 
@@ -125,16 +127,13 @@ print(merge.state.merged)  // [1]
 
 ## Installation
 
-Use Swift 6.2 or newer. For SwiftPM, add this package dependency and include `SwiftTLA` and `SwiftTLAMacros` in your target.
+Use Swift 6.2 or newer. The examples on this page use the struct-model authoring API in this checkout. Add it as a local SwiftPM dependency and include `SwiftTLA` and `SwiftTLAMacros` in your target.
 
 ```swift
-.package(
-    url: "https://github.com/RoyalPineapple/SwiftTLA.git",
-    revision: "d11c2c033e66fa80a912e952582fccfddb33e680"
-)
+.package(name: "SwiftTLA", path: "../SwiftTLA")
 ```
 
-In Xcode, use **Add Package Dependencies** with the same URL, revision and products. SwiftTLA is in development. This [revision was tested on macOS and Ubuntu](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49145511503) and includes the public replay API.
+In Xcode, select your local SwiftTLA checkout and add both products. [Complete setup instructions](Documentation/GettingStarted.md#try-it-in-swift)
 
 ## Documentation
 

@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ViewIdentityCounter {
-    struct State {
+    @_FixtureState struct State {
         var phase: Int = 0
         var history: Int = 0
     }

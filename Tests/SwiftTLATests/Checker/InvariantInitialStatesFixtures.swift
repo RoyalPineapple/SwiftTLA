@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum InvariantInitialStatesModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var value: Int
     }
 

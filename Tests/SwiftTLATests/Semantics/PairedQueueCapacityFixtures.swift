@@ -5,93 +5,96 @@ import SwiftTLAMacros
 enum CapacityEffect: Hashable, Sendable { case message }
 
 @TLAModel
-enum CapacityOne {
-    @TLAModel
-    enum Sender {
-        struct State { var pushes = 0 }
-        enum Action: String, CaseIterable, Sendable { case push }
+struct CapacityOne {
+    static let queueCapacity = 1
 
-        static let spec: TLASpec = #spec(State.self, actions: Action.self, effects: CapacityEffect.self) { state, effects in
-            Do(Action.push, when: state.pushes < 3) {
-                state.pushes.set(state.pushes + 1)
-                effects.message()
-            }
+    @TLAModel(effects: CapacityEffect.self)
+    struct Sender {
+        var pushes: Int = 0
+
+        @Action("push") mutating func push() {
+            require(pushes < 3)
+            pushes += 1
+            effects.message()
         }
     }
 
     @TLAModel
-    enum Receiver {
-        struct State { var deliveries = 0 }
-        enum Action: String, CaseIterable, Sendable { case receive }
+    struct Receiver {
+        var deliveries: Int = 0
 
-        static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-            Do(Action.receive, when: state.deliveries < 3) { state.deliveries.set(state.deliveries + 1) }
+        @Action("receive") mutating func receive() {
+            require(deliveries < 3)
+            deliveries += 1
         }
     }
 
-    static let spec: TLASpec = #spec(running: Sender.self, Receiver.self, capacity: 1) { sender, receiver, link in
+    @PairBuilder
+    static func pair(sender: MachineInPair<Sender>, receiver: MachineInPair<Receiver>, link: PairLink) -> [any PairComponent] {
         Deliver(sender.effects.message, to: receiver, as: .receive)
         Invariant("NoThreeWaiting") { sender.state.pushes < 3 || receiver.state.deliveries > 0 }
     }
 }
 
 @TLAModel
-enum CapacityTwo {
-    @TLAModel
-    enum Sender {
-        struct State { var pushes = 0 }
-        enum Action: String, CaseIterable, Sendable { case push }
+struct CapacityTwo {
+    static let queueCapacity = 2
 
-        static let spec: TLASpec = #spec(State.self, actions: Action.self, effects: CapacityEffect.self) { state, effects in
-            Do(Action.push, when: state.pushes < 3) {
-                state.pushes.set(state.pushes + 1)
-                effects.message()
-            }
+    @TLAModel(effects: CapacityEffect.self)
+    struct Sender {
+        var pushes: Int = 0
+
+        @Action("push") mutating func push() {
+            require(pushes < 3)
+            pushes += 1
+            effects.message()
         }
     }
 
     @TLAModel
-    enum Receiver {
-        struct State { var deliveries = 0 }
-        enum Action: String, CaseIterable, Sendable { case receive }
+    struct Receiver {
+        var deliveries: Int = 0
 
-        static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-            Do(Action.receive, when: state.deliveries < 3) { state.deliveries.set(state.deliveries + 1) }
+        @Action("receive") mutating func receive() {
+            require(deliveries < 3)
+            deliveries += 1
         }
     }
 
-    static let spec: TLASpec = #spec(running: Sender.self, Receiver.self, capacity: 2) { sender, receiver, link in
+    @PairBuilder
+    static func pair(sender: MachineInPair<Sender>, receiver: MachineInPair<Receiver>, link: PairLink) -> [any PairComponent] {
         Deliver(sender.effects.message, to: receiver, as: .receive)
         Invariant("NoThreeWaiting") { sender.state.pushes < 3 || receiver.state.deliveries > 0 }
     }
 }
 
 @TLAModel
-enum CapacityThree {
-    @TLAModel
-    enum Sender {
-        struct State { var pushes = 0 }
-        enum Action: String, CaseIterable, Sendable { case push }
+struct CapacityThree {
+    static let queueCapacity = 3
 
-        static let spec: TLASpec = #spec(State.self, actions: Action.self, effects: CapacityEffect.self) { state, effects in
-            Do(Action.push, when: state.pushes < 3) {
-                state.pushes.set(state.pushes + 1)
-                effects.message()
-            }
+    @TLAModel(effects: CapacityEffect.self)
+    struct Sender {
+        var pushes: Int = 0
+
+        @Action("push") mutating func push() {
+            require(pushes < 3)
+            pushes += 1
+            effects.message()
         }
     }
 
     @TLAModel
-    enum Receiver {
-        struct State { var deliveries = 0 }
-        enum Action: String, CaseIterable, Sendable { case receive }
+    struct Receiver {
+        var deliveries: Int = 0
 
-        static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-            Do(Action.receive, when: state.deliveries < 3) { state.deliveries.set(state.deliveries + 1) }
+        @Action("receive") mutating func receive() {
+            require(deliveries < 3)
+            deliveries += 1
         }
     }
 
-    static let spec: TLASpec = #spec(running: Sender.self, Receiver.self, capacity: 3) { sender, receiver, link in
+    @PairBuilder
+    static func pair(sender: MachineInPair<Sender>, receiver: MachineInPair<Receiver>, link: PairLink) -> [any PairComponent] {
         Deliver(sender.effects.message, to: receiver, as: .receive)
         Invariant("NoThreeWaiting") { sender.state.pushes < 3 || receiver.state.deliveries > 0 }
     }

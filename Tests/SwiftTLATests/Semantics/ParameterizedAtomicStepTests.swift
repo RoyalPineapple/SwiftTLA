@@ -55,7 +55,7 @@ struct ParameterizedAtomicStepTests {
 
     @Test("configured domains retain all argument-labeled edges and default deadlock checks")
     func exploresConfiguredDomains() throws {
-        let scenarios = try ParameterizedAtomicSteps.Machine.validationScenarios()
+        let scenarios = try ParameterizedAtomicSteps.scenarios()
         #expect(scenarios.count == 3)
         for (index, scenario) in scenarios.enumerated() {
             let run = try NativeScenarioRun(scenario, maximumStates: 10)
@@ -85,11 +85,11 @@ struct ParameterizedAtomicStepTests {
     @Test("unequal action domains preserve positional bindings and an empty domain contributes no actions")
     func exploresThreeArgumentCartesianActions() throws {
         typealias Model = ThreeArgumentActionModel
-        let steps = Model.spec.sourceAtomicSteps
+        let steps = try syntaxSource(Model.self, in: "ThreeArgumentActionFixtures.swift").sourceAtomicSteps
         let transfer = try #require(steps.first { $0.model.label.name == "transfer" })
         #expect(transfer.bindings.map(\.name) == ["source", "destination", "amount"])
-        #expect(transfer.bindings.map(\.domain) == [
-            .value(.set([.int(2)])), .value(.set([.int(10), .int(20)])), .value(.set([.int(100), .int(200), .int(300)]))
+        #expect(try transfer.bindings.map { try evaluateClosed($0.domain) } == [
+            .set([.int(2)]), .set([.int(10), .int(20)]), .set([.int(100), .int(200), .int(300)])
         ])
         let write = AlgorithmStatementModel.set(target: .root("value"),
             value: .add(.subtract(.variable("amount"), .variable("destination")), .variable("source")))
@@ -97,7 +97,7 @@ struct ParameterizedAtomicStepTests {
         let blocked = try #require(steps.first { $0.model.label.name == "blocked" })
         #expect(blocked.bindings.map(\.name) == ["source", "admitted"])
         #expect(blocked.bindings.map(\.generatedSwiftType) == ["Int", "Bool"])
-        #expect(blocked.bindings.map(\.domain) == [.value(.set([.int(2)])), .value(.set([]))])
+        #expect(try blocked.bindings.map { try evaluateClosed($0.domain) } == [.set([.int(2)]), .set([])])
 
         let native = try ReachabilityGraph(initialMachines: Model.Machine.initialMachines(), maximumStates: 7)
         let zero = CanonicalState(bindings: ["value": .integer(0)])

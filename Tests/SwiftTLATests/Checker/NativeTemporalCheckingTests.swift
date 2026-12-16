@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 import Testing
@@ -29,9 +30,9 @@ struct NativeTemporalCheckingTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum UnreachableCounter {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 

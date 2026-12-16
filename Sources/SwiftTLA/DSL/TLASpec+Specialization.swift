@@ -16,12 +16,13 @@ extension TLASpec {
             .init(name: $0.name, initialization: initialization($0.initialization), tlaName: $0.tlaName,
                 displayLabel: $0.displayLabel, generatedSwiftType: $0.generatedSwiftType,
                 resolvedValueType: $0.resolvedValueType, authoredSwiftType: $0.authoredSwiftType,
-                origin: $0.origin)
+                origin: $0.origin, isControl: $0.isControl)
         }
         specialized.actions = actions.map { $0.substitutingVariables(parameters) }
         specialized.invariants = invariants.map { .init(name: $0.name, body: state($0.body), reference: $0.reference) }
         specialized.reachabilityProperties = reachabilityProperties.map { .init(name: $0.name, body: state($0.body), reference: $0.reference) }
         specialized.temporalProperties = temporalProperties.map { $0.substitutingVariables(parameters) }
+        specialized.namedPostconditions = namedPostconditions.map { ($0.swiftName, $0.name, state($0.expression)) }
         func fairness(_ condition: FairnessCondition) -> FairnessCondition {
             if case .projected(let base, let projection) = condition {
                 return .projected(fairness(base), state(projection))

@@ -65,7 +65,7 @@ struct DerivedKeySymmetryTLCTests {
         let configuration = KeyedVisit<Value>.Configuration(keys: Set(Value.first(4)))
         let scenario = KeyedVisit<Value>.Machine.ValidationScenario.run(
             "orbits", configuration: configuration, checking: [], deadlock: .violated)
-        let rendered = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let rendered = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
             .render(validation: scenario)
         let result = try Self.compareWithTLC(id: "derived-keyed-visit",
             initial: KeyedVisit<Value>.Machine.initialMachines(configuration: configuration), rendered: rendered)

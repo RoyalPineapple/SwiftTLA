@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum SimpleAllocatorModel {
+@TLAModel(named: "SimpleAllocator")
+package struct SimpleAllocatorModel {
     package enum Client: CaseIterable {
         case c1, c2, c3
     }
@@ -14,71 +14,76 @@ package enum SimpleAllocatorModel {
         case r1, r2
     }
 
-    package struct Configuration {
-        @TLAName("Clients") @TLADomain(Set<Set<Client>>([Set<Client>([.c1, .c2, .c3])])) package let clients: Set<Client>
-        @TLAName("Resources") @TLADomain(Set<Set<Resource>>([Set<Resource>([.r1, .r2])])) package let resources: Set<Resource>
+    @TLAName("Clients") @TLADomain(Set<Set<Client>>([Set<Client>([.c1, .c2, .c3])])) package let clients: Set<Client>
+    @TLAName("Resources") @TLADomain(Set<Set<Resource>>([Set<Resource>([.r1, .r2])])) package let resources: Set<Resource>
+
+    package var unsat: [Client: Set<Resource>]
+    package var alloc: [Client: Set<Resource>]
+
+    init(clients: Set<Client>, resources: Set<Resource>) {
+        self.clients = clients
+        self.resources = resources
+        unsat = Dictionary(uniqueKeysWithValues: clients.map { client in (client, Set<Resource>()) })
+        alloc = Dictionary(uniqueKeysWithValues: clients.map { client in (client, Set<Resource>()) })
     }
 
-    package struct State {
-        package var unsat: [Client: Set<Resource>]
-        package var alloc: [Client: Set<Resource>]
+    var choices: Set<Set<Resource>> { Set.all(subsetsOf: resources) }
+
+    @Action("Request")
+    mutating func request(@In(\Self.clients) client: Client, @In(\Self.choices) requested: Set<Resource>) {
+        require(unsat[client]!.isEmpty && alloc[client]!.isEmpty && !requested.isEmpty)
+        unsat[client] = requested
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Request") case request(client: Client, requested: Set<Resource>)
-        @TLAName("Allocate") case allocate(client: Client, granted: Set<Resource>)
-        @TLAName("Return") case giveBack(client: Client, returned: Set<Resource>)
+    @Action("Allocate")
+    mutating func allocate(@In(\Self.clients) client: Client, @In(\Self.choices) granted: Set<Resource>) {
+        require(!granted.isEmpty && granted.isSubset(of: unsat[client]!))
+        require(clients.allSatisfy { other in alloc[other]!.intersection(granted).isEmpty })
+        alloc[client] = alloc[client]!.union(granted)
+        unsat[client] = unsat[client]!.subtracting(granted)
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SimpleAllocator") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.finiteSets)
-            let clients = config.clients
-            let resources = config.resources
-            let choices = Subsets(of: resources)
-            let state = State.initially(in: scope,
-                unsat: .value(Dictionary<Client, Set<Resource>>.mapping(over: clients) { _ in Set<Resource>() }),
-                alloc: .value(Dictionary<Client, Set<Resource>>.mapping(over: clients) { _ in Set<Resource>() }))
-            Do(Action.Label.request, over: clients, choices) { client, requested in
-                Guard(state.unsat[client].isEmpty && state.alloc[client].isEmpty && !requested.isEmpty)
-                state.unsat[client].set(requested)
-            }
-            let allocate = Do(Action.Label.allocate, over: clients, choices) { client, granted in
-                Guard(!granted.isEmpty && granted.isSubset(of: state.unsat[client]))
-                Guard(clients.allSatisfy { other in state.alloc[other].intersection(granted).isEmpty })
-                state.alloc[client].formUnion(granted)
-                state.unsat[client].set(state.unsat[client].subtracting(granted))
-            }
-            let giveBack = Do(Action.Label.giveBack, over: clients, choices) { client, returned in
-                Guard(!returned.isEmpty && returned.isSubset(of: state.alloc[client]))
-                state.alloc[client].set(state.alloc[client].subtracting(returned))
-            }
+    @Action("Return")
+    mutating func giveBack(@In(\Self.clients) client: Client, @In(\Self.choices) returned: Set<Resource>) {
+        require(!returned.isEmpty && returned.isSubset(of: alloc[client]!))
+        alloc[client] = alloc[client]!.subtracting(returned)
+    }
 
-            // A Return changes a client's emptiness flag exactly when that client returns everything.
-            WeakFairness(giveBack, on: state.alloc[Client.c1].isEmpty)
-            WeakFairness(giveBack, on: state.alloc[Client.c2].isEmpty)
-            WeakFairness(giveBack, on: state.alloc[Client.c3].isEmpty)
-            StrongFairness(eachOf: [allocate])
+    // Only a full return changes this client's emptiness flag.
+    @Fairness func fullReturn(client: Client) -> FairnessRule<Action> {
+        .weak(.giveBack, on: alloc[client]!.isEmpty)
+    }
 
-            Invariant("TypeInvariant") {
-                state.unsat.keys == clients
-                state.alloc.keys == clients
-                clients.allSatisfy { client in
-                    state.unsat[client].isSubset(of: resources) && state.alloc[client].isSubset(of: resources)
-                }
+    @Fairness func allocation(@In(\Self.clients) client: Client) -> FairnessRule<Action> {
+        .strong(anyOf: [.allocate(client: client)])
+    }
+
+    @Invariant("TypeInvariant") var typed: Bool {
+        Set(unsat.keys) == clients && Set(alloc.keys) == clients
+            && clients.allSatisfy { client in
+                unsat[client]!.isSubset(of: resources) && alloc[client]!.isSubset(of: resources)
             }
-            Invariant("ResourceMutex") {
-                clients.allSatisfy { first in
-                    clients.allSatisfy { second in first == second || state.alloc[first].intersection(state.alloc[second]).isEmpty }
-                }
-            }
-            Temporal("ClientsWillReturn", forEach: clients) { client in .leadsTo(state.unsat[client].isEmpty, state.alloc[client].isEmpty) }
-            Temporal("ClientsWillObtain", forEach: clients) { client in .all([
-                .leadsTo(state.unsat[client].contains(Resource.r1), state.alloc[client].contains(Resource.r1)),
-                .leadsTo(state.unsat[client].contains(Resource.r2), state.alloc[client].contains(Resource.r2)),
-            ]) }
-            Temporal("InfOftenSatisfied", forEach: clients) { client in .alwaysEventually(state.unsat[client].isEmpty) }
+    }
+
+    @Invariant("ResourceMutex") var resourceMutex: Bool {
+        clients.allSatisfy { first in
+            clients.allSatisfy { second in first == second || alloc[first]!.intersection(alloc[second]!).isEmpty }
         }
+    }
+
+    @Temporal("ClientsWillReturn") func clientsWillReturn(@In(\Self.clients) client: Client) -> TemporalProperty {
+        .leadsTo(unsat[client]!.isEmpty, alloc[client]!.isEmpty)
+    }
+
+    @Temporal("ClientsWillObtain") func clientsWillObtain(@In(\Self.clients) client: Client) -> TemporalProperty {
+        .all([
+            .leadsTo(unsat[client]!.contains(Resource.r1), alloc[client]!.contains(Resource.r1)),
+            .leadsTo(unsat[client]!.contains(Resource.r2), alloc[client]!.contains(Resource.r2)),
+        ])
+    }
+
+    @Temporal("InfOftenSatisfied") func oftenSatisfied(@In(\Self.clients) client: Client) -> TemporalProperty {
+        .alwaysEventually(unsat[client]!.isEmpty)
     }
 }
 

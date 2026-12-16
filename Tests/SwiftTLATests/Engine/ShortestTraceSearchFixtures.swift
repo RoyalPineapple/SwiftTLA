@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 @testable import SwiftTLAEngineModels
@@ -58,9 +59,9 @@ struct SearchGraph: Sendable, CustomStringConvertible {
 
 /// `ShortestTraceSearch` with one defect: a discovered state gets the level of the state it was found
 /// from, not one more. It differs from the model in the first line of `discover` only.
-@TLAModel
+@TLAModel(.fixture)
 enum LevelKeepingTraceSearch {
-    struct Configuration: Sendable {
+    @_FixtureConfiguration struct Configuration: Sendable {
         let stateCount: Int
         let offsets: [Int]
         let targets: [Int]
@@ -68,7 +69,7 @@ enum LevelKeepingTraceSearch {
         let goal: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var level: [Int]
         var parent: [Int]
         var parentEdge: [Int]
@@ -324,15 +325,15 @@ enum LevelKeepingTraceSearch {
 /// `node`, action `followEdge1` follows edge `offsets[node] + 1`, `followEdge2` the edge after it, and so on, up to
 /// four edges for each state. Explored by `ReachabilityGraph`, it gives a graph whose shortest traces
 /// `ReachabilityGraph.trace(to:)` computes.
-@TLAModel
+@TLAModel(.fixture)
 enum EdgeListWalk {
-    struct Configuration: Sendable {
+    @_FixtureConfiguration struct Configuration: Sendable {
         let stateCount: Int
         let offsets: [Int]
         let targets: [Int]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var node: Int
     }
 

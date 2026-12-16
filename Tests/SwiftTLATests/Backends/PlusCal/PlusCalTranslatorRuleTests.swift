@@ -34,7 +34,7 @@ struct PlusCalTranslatorRuleTests {
             #expect(diagnostic.expected.contains("PlusCal rule"))
             #expect(diagnostic.path.contains("algorithms[\(algorithm.model.name)]"))
             if code == .plusCalRepeatedAssignment {
-                #expect(diagnostic.nextSafeAction.contains("Split the statements into separate Do steps"))
+                #expect(diagnostic.nextSafeAction.contains("assign it once to keep the update atomic"))
             }
         } catch {
             Issue.record("unexpected error \(error)")

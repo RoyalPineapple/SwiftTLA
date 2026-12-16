@@ -1,0 +1,24 @@
+import CompilerFixtures
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+struct StructTransitionCounter {
+    var count = 0
+    var flipped = false
+    var observation: Pair<Int, Bool> { Pair(first: count, second: flipped) }
+
+    @Action("Advance") mutating func advance() {
+        require(count < 2)
+        count += 1
+        flipped = !flipped
+    }
+
+    @Action("Stay") mutating func stay() { require(count == 1) }
+
+    @SwiftTLAMacros.ActionConstraint(on: \Self.observation)
+    func permits(_ before: Pair<Int, Bool>, _ after: Pair<Int, Bool>) -> Bool {
+        let advanced = after.first == before.first + 1
+        return advanced && before.second != after.second && after.first < 2
+    }
+}

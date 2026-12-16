@@ -6,13 +6,13 @@ import Testing
 struct BehaviorSelectionTests {
     @Test("INIT/NEXT omits weak specification fairness without changing the full graph")
     func selectsWeaklyFairBehavior() throws {
-        let scenarios = try WeaklyFairConfiguredProcessMachine.Machine.validationScenarios()
+        let scenarios = try WeaklyFairConfiguredProcessMachine.scenarios()
         try compare(scenarios[1], scenarios[3])
     }
 
     @Test("INIT/NEXT omits strong specification fairness without changing the full graph")
     func selectsStronglyFairBehavior() throws {
-        let scenarios = try StronglyFairConfiguredProcessMachine.Machine.validationScenarios()
+        let scenarios = try StronglyFairConfiguredProcessMachine.scenarios()
         try compare(scenarios[1], scenarios[3])
     }
 
@@ -51,12 +51,17 @@ struct BehaviorSelectionTests {
 
     @Test("duplicate behavior selections fail and selection affects compilation identity")
     func validatesBehaviorDeclaration() throws {
-        let original = try syntaxSource(WeaklyFairConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift")
+        var original = try syntaxSource(WeaklyFairConfiguredProcessMachine.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredProcesses.swift")
+        let population = try #require(original.parameters.first { $0.reference.name == "nodes" })
+        var declaration = ValidationDeclaration(name: "oneWithoutSpecificationFairness",
+            bindings: [.init(parameter: population.reference, value: .setLiteral([.int(1)]))])
+        declaration.behaviorSelections = [.initialAndNext]
+        original.validationScenarios = [declaration]
         var duplicate = original
-        duplicate.validationScenarios[3].behaviorSelections.append(.specification)
+        duplicate.validationScenarios[0].behaviorSelections.append(.specification)
         #expect(throws: CompilationDiagnostic.self) { try duplicate.compile() }
         var changed = original
-        changed.validationScenarios[3].behaviorSelections = [.specification]
+        changed.validationScenarios[0].behaviorSelections = [.specification]
         #expect(try original.compile().identity != changed.compile().identity)
     }
 }

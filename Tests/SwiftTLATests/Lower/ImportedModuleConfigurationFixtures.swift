@@ -1,13 +1,14 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConfiguredModuleMachine {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(IntRange(0, through: 3)) package let maximum: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var value: Int
     }
 
@@ -25,23 +26,23 @@ enum ConfiguredModuleMachine {
             Algorithm("worker", label: "Worker") {
                 Do(Action.keep) { Assign(state.value, to: state.value) }
             }
-            SwiftTLA.Validation("zero", label: "Zero") {
+            Validation("zero", label: "Zero") {
                 Bind(config.maximum, to: 0)
             }
-            SwiftTLA.Validation("three", label: "Three") {
+            Validation("three", label: "Three") {
                 Bind(config.maximum, to: 3)
             }
         }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConfiguredSequenceMachine {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(IntRange(0, through: 2)) package let maximum: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var sequence: ZeroBasedSequence<Int>
         var length: Int
     }
@@ -69,10 +70,10 @@ enum ConfiguredSequenceMachine {
                     }
                 }
             }
-            SwiftTLA.Validation("empty", label: "Empty") {
+            Validation("empty", label: "Empty") {
                 Bind(config.maximum, to: 0)
             }
-            SwiftTLA.Validation("pairs", label: "Pairs") {
+            Validation("pairs", label: "Pairs") {
                 Bind(config.maximum, to: 2)
             }
         }

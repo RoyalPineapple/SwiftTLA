@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum DependentInitializationOutputProofModel {
-    struct State {
+    @_FixtureState struct State {
         var seed: Int
         var choice: Int
     }

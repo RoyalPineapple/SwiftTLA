@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SignedModuloOutputModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var dividend: Int = -5
         var remainder: Int = 0
     }

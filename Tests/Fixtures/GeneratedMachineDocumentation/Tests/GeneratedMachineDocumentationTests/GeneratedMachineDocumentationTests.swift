@@ -11,17 +11,11 @@ struct GeneratedMachineDocumentationTests {
     func independentWriteBesideAlgorithm() throws {
         let rendered = try CompiledModel(source: #"""
             @TLAModel
-            enum IndependentWrite {
-                struct State { var value: Int = 0 }
-                enum Action: String, CaseIterable, Sendable { case copy, resetThenCopy, Terminating }
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Action.self) { state in
-                        Do(Action.copy) { Assign(state.value, to: 3) }
-                        Algorithm("control") {
-                            Do(Action.resetThenCopy) { Assign(state.value, to: 4) }
-                        }
-                    }
-                }
+            struct IndependentWrite {
+                var value = 0
+                @Action("copy") mutating func copy() { value = 3 }
+                @Process("control") mutating func control() async { await resetThenCopy() }
+                mutating func resetThenCopy() { value = 4 }
             }
             """#, declarationNamed: "IndependentWrite").render()
         let copy = try #require(rendered.actions.first { $0.sourceName == "copy" })
@@ -50,40 +44,15 @@ struct GeneratedMachineDocumentationTests {
         // The same model with explicit assignments: its export is the expected text.
         let reference = try CompiledModel(source: #"""
             @TLAModel
-            enum OrderedFieldCopyModel {
-                struct State {
-                    var x = 2
-                    var y = 3
-                    var z = 4
-                }
-                enum Action: String, CaseIterable, Sendable { case copy, copyThenReset, resetThenCopy, accumulate, overflow }
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Action.self) { state in
-                        Do(Action.copy) {
-                            Assign(state.y, to: state.x)
-                            Assign(state.x, to: state.z)
-                            Assign(state.z, to: state.y)
-                        }
-                        Do(Action.copyThenReset) {
-                            Assign(state.x, to: 7)
-                            Assign(state.y, to: state.x)
-                            Assign(state.x, to: 0)
-                        }
-                        Do(Action.resetThenCopy) {
-                            Assign(state.x, to: 7)
-                            Assign(state.x, to: 0)
-                            Assign(state.y, to: state.x)
-                        }
-                        Do(Action.accumulate) {
-                            Assign(state.y, to: state.y + 3)
-                            Assign(state.x, to: state.x + state.y)
-                        }
-                        Do(Action.overflow) {
-                            Assign(state.x, to: 9_223_372_036_854_775_807)
-                            Assign(state.x, to: state.x + state.y)
-                        }
-                    }
-                }
+            struct OrderedFieldCopyModel {
+                var x = 2
+                var y = 3
+                var z = 4
+                @Action("copy") mutating func copy() { y = x; x = z; z = y }
+                @Action("copyThenReset") mutating func copyThenReset() { x = 7; y = x; x = 0 }
+                @Action("resetThenCopy") mutating func resetThenCopy() { x = 7; x = 0; y = x }
+                @Action("accumulate") mutating func accumulate() { y = y + 3; x = x + y }
+                @Action("overflow") mutating func overflow() { x = 9_223_372_036_854_775_807; x = x + y }
             }
             """#, declarationNamed: "OrderedFieldCopyModel").render().tlaBundle
         let emitted = try compiledModel("OrderedFieldCopyModel", in: "OrderedFieldCopyModel.swift").render().tlaBundle
@@ -100,17 +69,10 @@ struct GeneratedMachineDocumentationTests {
 
         let expected = try CompiledModel(source: #"""
             @TLAModel
-            enum SequentialCounter {
-                struct State { var value: Int = 0 }
-                enum Action: String, CaseIterable, Sendable { case advance, Terminating }
-                static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-                    Algorithm("counter") {
-                        Do(Action.advance, when: state.value < 5) {
-                            Assign(state.value, to: state.value + 1)
-                            Stop()
-                        }
-                    }
-                }
+            struct SequentialCounter {
+                var value = 0
+                @Process("counter") mutating func count() async { await advance() }
+                mutating func advance() { require(value < 5); value = value + 1 }
             }
             """#, declarationNamed: "SequentialCounter").render().tlaBundle
         let actual = try compiledModel("SequentialCounter", in: "../../Sources/GeneratedMachineDocumentation/SequentialCounter.swift").render().tlaBundle
@@ -228,17 +190,11 @@ struct GeneratedMachineDocumentationTests {
     func hourRangePreservesBounds() throws {
         let expected = try CompiledModel(source: #"""
             @TLAModel
-            enum HourRangeFixture {
-                struct State { var hour: Int = -1 }
-                enum Action: String, CaseIterable, Sendable { case tick }
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Action.self, named: "HourRangeFixture") { state in
-                        Algorithm("clock") {
-                            Loop(Action.tick) { Assign(state.hour, to: state.hour + 1) }
-                            Invariant("ValidHour") { state.hour >= 0 && state.hour <= 23 }
-                        }
-                    }
-                }
+            struct HourRangeFixture {
+                var hour: Int = -1
+                @Process("clock") mutating func clock() async { while true { await tick() } }
+                mutating func tick() { hour = hour + 1 }
+                @Invariant("ValidHour") var validHour: Bool { hour >= 0 && hour <= 23 }
             }
             """#, declarationNamed: "HourRangeFixture").render().tlaBundle
         let generated = try compiledModel("HourRangeFixture", in: "HourRangeFixture.swift").render().tlaBundle

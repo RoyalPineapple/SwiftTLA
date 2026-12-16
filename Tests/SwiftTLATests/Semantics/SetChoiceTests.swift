@@ -16,7 +16,7 @@ struct SetChoiceTests {
 
     @Test("configured Swift sets retain nondeterministic choices under one action label")
     func completeGraphs() throws {
-        for scenario in try SetChoiceMachine.Machine.validationScenarios() {
+        for scenario in try SetChoiceScenarios.all() {
             let members = scenario.configuration.members
             let graph = try scenario.explore(maximumStates: 10)
             #expect(graph.initialStates.count == 1)

@@ -4,70 +4,64 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum AllGraphSpanTreesModel {
+@TLAModel(named: "SpanTreeTest")
+package struct AllGraphSpanTreesModel {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4, n5
     }
 
-    package struct Configuration {
-        @TLAName("Nodes") package let nodes: Set<Node>
-        @TLAName("Root") package let root: Node
-        @TLAName("MaxCardinality") package let maxCardinality: Int
+    @TLAName("Nodes") package let nodes: Set<Node>
+    @TLAName("Root") package let root: Node
+    @TLAName("MaxCardinality") package let maxCardinality: Int
+
+    @TLAName("Edges") package var edges: Set<Set<Node>>
+    @TLAName("mom") package var parent: [Node: Node]
+    @TLAName("dist") package var distanceFromRoot: [Node: Int]
+
+    init(nodes: Set<Node>, root: Node, maxCardinality: Int) {
+        self.nodes = nodes
+        self.root = root
+        self.maxCardinality = maxCardinality
+        edges = oneOf(Set.all(subsetsOf: Set.all(subsetsOf: nodes).filter { $0.count == 2 }))
+        parent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node) })
+        distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node == root ? 0 : maxCardinality) })
     }
 
-    package struct State {
-        @TLAName("Edges") package var edges: Set<Set<Node>>
-        @TLAName("mom") package var parent: [Node: Node]
-        @TLAName("dist") package var distanceFromRoot: [Node: Int]
+    @Assumption var validGraphInputs: Bool { nodes.contains(root) && maxCardinality >= nodes.count }
+
+    @Action("Next") mutating func relax() {
+        let node = oneOf(nodes)
+        let neighbor = oneOf(nodes)
+        require(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        let distance = oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
+        distanceFromRoot[node] = distance
+        parent[node] = neighbor
     }
 
-    package enum Action: String, CaseIterable, Sendable { case relax = "Next" }
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SpanTreeTest") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers, .finiteSets)
-            let nodes = config.nodes
-            let root = config.root
-            let maxCardinality = config.maxCardinality
-            Assume(nodes.contains(root) && maxCardinality >= nodes.count)
-            let possibleEdges = Subsets(of: nodes).filter { edge in edge.count == 2 }
-            let state = State.initially(in: scope,
-                edges: .oneOf(Subsets(of: possibleEdges.assuming(Set<Set<Node>>.self))),
-                parent: .value(Dictionary<Node, Node>.mapping(over: nodes) { n in n.expr }),
-                distanceFromRoot: .value(Dictionary<Node, Int>.mapping(over: nodes) { n in
-                    If(n == root, then: 0, else: maxCardinality)
-                }))
+    @Invariant("TypeOK") var typeOK: Bool {
+        Dictionary.all(from: nodes, to: nodes).contains(parent)
+            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node]! >= 0 }
+            && edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 }
+    }
 
-            let relax = Do(Action.relax) {
-                With(nodes, nodes) { n, m in
-                    Guard(state.edges.contains(Set<Node>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
-                    With(IntRange(state.distanceFromRoot[m] + 1, through: state.distanceFromRoot[n] - 1)) { distance in
-                        state.distanceFromRoot[n].set(distance)
-                        state.parent[n].set(m)
-                    }
-                }
+    var postCondition: Bool {
+        nodes.allSatisfy { node in
+            let distance = distanceFromRoot[node]!
+            let predecessor = parent[node]!
+            let rootIsCorrect = node == root && distance == 0 && predecessor == node
+            let unreachable = distance == maxCardinality && predecessor == node && nodes.allSatisfy { neighbor in
+                !edges.contains(Set([node, neighbor])) || distanceFromRoot[neighbor]! == maxCardinality
             }
-            WeakFairnessNext()
-            Invariant("TypeOK") {
-                Functions(from: nodes, to: nodes).contains(state.parent)
-                state.distanceFromRoot.keys == nodes && nodes.allSatisfy { n in state.distanceFromRoot[n] >= 0 }
-                state.edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 }
-            }
-
-            let postCondition = nodes.allSatisfy { n in
-                let rootIsCorrect = n == root && state.distanceFromRoot[n] == 0 && state.parent[n] == n
-                let unreachable = state.distanceFromRoot[n] == maxCardinality && state.parent[n] == n && nodes.allSatisfy { m in
-                    !state.edges.contains(Set<Node>().inserting(n).inserting(m)) || state.distanceFromRoot[m] == maxCardinality
-                }
-                let linked = state.distanceFromRoot[n] >= 1 && state.distanceFromRoot[n] < maxCardinality
-                    && state.edges.contains(Set<Node>().inserting(n).inserting(state.parent[n])) && state.distanceFromRoot[n] == state.distanceFromRoot[state.parent[n]] + 1
-                return rootIsCorrect || unreachable || linked
-            }
-            Always("Safety", relax.enabled || postCondition)
-            Eventually("Liveness", postCondition)
+            let linked = distance >= 1 && distance < maxCardinality
+                && edges.contains(Set([node, predecessor])) && distance == distanceFromRoot[predecessor]! + 1
+            return rootIsCorrect || unreachable || linked
         }
     }
+
+    @Temporal("Safety") var safety: TemporalProperty { .always(isEnabled(.next) || postCondition) }
+    @Temporal("Liveness") var liveness: TemporalProperty { .eventually(postCondition) }
 }
 
 package enum AllGraphSpanTreesChecks {

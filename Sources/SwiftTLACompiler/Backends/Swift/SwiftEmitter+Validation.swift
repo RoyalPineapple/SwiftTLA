@@ -156,26 +156,13 @@ extension SwiftEmitter {
             """)
         }
         if needsViewAdmission { viewDeclarations.append(viewAdmissionSource()) }
+        for postcondition in program.behavior.validationPostconditions {
+            let previousCheckingDiameterName = checkingDiameterName
+            checkingDiameterName = "summary.maximumLevel"
+            defer { checkingDiameterName = previousCheckingDiameterName }
+            postconditionCases.append("case \(postcondition.index): return \(try expression(postcondition.expression, state: ""))")
+        }
         for (index, scenario) in program.behavior.validationScenarios.enumerated() {
-            if let postcondition = scenario.postcondition {
-                var pending = [postcondition]
-                var visitedFunctions: Set<ResolvedFunctionID> = []
-                while let current = pending.popLast() {
-                    switch current.operation {
-                    case .stateVariable, .checkingLevel, .checkingRegister, .setCheckingRegister,
-                         .enabledAction, .nextState, .stutteringStep:
-                        throw unsupported("postcondition depends on model state or a state-level checking value")
-                    case .call(let id) where visitedFunctions.insert(id).inserted:
-                        pending.append(program[id].body)
-                    default: break
-                    }
-                    pending.append(contentsOf: current.children)
-                }
-                let previousCheckingDiameterName = checkingDiameterName
-                checkingDiameterName = "summary.maximumLevel"
-                defer { checkingDiameterName = previousCheckingDiameterName }
-                postconditionCases.append("case \(index): return \(try expression(postcondition, state: ""))")
-            }
             let bindings = try program.layout.parameters.map { parameter in
                 guard let value = scenario.bindings[parameter.binder] else {
                     throw unsupported("missing scenario binding: \(parameter.reference.name)")
@@ -297,10 +284,51 @@ extension SwiftEmitter {
             let profile = profiles.isEmpty ? "nil" : "fairness?.rawValue"
             let ordinal = profiles.isEmpty ? "nil" : "fairness.map { Fairness.allCases.firstIndex(of: $0)! }"
             let profileCases = profiles.map { "case `" + $0.name + "` = " + String(reflecting: $0.name) }.joined(separator: "\n")
+            let postconditions = program.behavior.namedPostconditions
+            let postconditionType: String
+            if postconditions.isEmpty {
+                postconditionType = ""
+            } else {
+                let cases = postconditions.enumerated().map {
+                    "case `\($0.element.swiftName)` = \(program.behavior.validationScenarios.count + $0.offset)"
+                }.joined(separator: "\n")
+                let names = postconditions.map {
+                    "case .`\($0.swiftName)`: return \(String(reflecting: $0.name))"
+                }.joined(separator: "\n")
+                postconditionType = """
+                public enum Postcondition: \(nativeIntType), Sendable {
+                    \(cases)
+                    fileprivate var formalName: \(nativeStringType) {
+                        switch self {
+                        \(names)
+                        }
+                    }
+                }
+                """
+            }
+            let postconditionOption = postconditions.isEmpty ? ""
+                : ", postcondition: Postcondition? = nil, expectingPostcondition: SwiftTLA.ValidationExpectation = .satisfied"
+            let postconditionSelection = postconditions.isEmpty
+                ? "selectedPostcondition: nil, postconditionName: nil"
+                : "selectedPostcondition: postcondition?.rawValue, postconditionName: postcondition?.formalName"
+            let postconditionExpectation = postconditions.isEmpty ? "nil" : "postcondition.map { _ in expectingPostcondition }"
+            let canFreeze = program.variableTypes.values.contains {
+                if case .dictionary(.string, .int) = $0 { return true }
+                return false
+            }
+            let searchParameter = canFreeze ? ", freezing: SwiftTLA.FreezeOnFirstHit<Machine.State>? = nil" : ""
+            let searchArgument = canFreeze ? ", globalFreeze: freezing?.policy" : ""
+            let options = (viewNames.isEmpty ? "" : ", view: View? = nil")
+                + (symmetries.isEmpty ? "" : ", symmetry: Symmetry? = nil")
+                + profileParameter + searchParameter
+                + (model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")
+            let fairnessDeclaration = profiles.isEmpty ? ""
+                : "public enum Fairness: \(nativeStringType), CaseIterable, Sendable { " + profileCases + " }"
+            let runOptions = options + postconditionOption
             peerAPI = """
             \(viewNames.isEmpty ? "" : "public enum View: \(nativeIntType), Sendable { " + viewCases + " }")
             \(symmetries.isEmpty ? "" : "public enum Symmetry: \(nativeStringType), Sendable { " + symmetryCases + " }")
-            \(profiles.isEmpty ? "" : "public enum Fairness: \(nativeStringType), CaseIterable, Sendable { " + profileCases + " }")
+            \(fairnessDeclaration)\(postconditionType.isEmpty ? "" : "\n" + postconditionType)
             fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
                 guard isExternal else { return nil }
@@ -308,14 +336,14 @@ extension SwiftEmitter {
             }
             public static func run(_ name: \(nativeStringType), label: \(nativeStringType)? = nil, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
                 expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
-                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(viewNames.isEmpty ? "" : ", view: View? = nil")\(symmetries.isEmpty ? "" : ", symmetry: Symmetry? = nil")\(profileParameter)\(model.supportsPublicActions ? ", expectations: [Machine.Expect] = []" : "")) -> Self {
+                checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(runOptions)) -> Self {
                 let selected = checking.union(expectingViolations)
                 return Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
-                    checking: .init(properties: selected, checkDeadlock: deadlock != nil), checkingMode: checkingMode,
+                    checking: .init(properties: selected, checkDeadlock: deadlock != nil\(searchArgument)), checkingMode: checkingMode,
                     behavior: behavior, selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"), selectedFairnessProfile: \(ordinal),
-                    selectedFairnessProfileName: \(profile), selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"), selectedPostcondition: nil, postconditionName: nil,
-                    postconditionExpectation: nil, expectations: \(expected),
+                    selectedFairnessProfileName: \(profile), selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"), \(postconditionSelection),
+                    postconditionExpectation: \(postconditionExpectation), expectations: \(expected),
                     deadlockExpectation: deadlock, isExternal: true)
             }
             """

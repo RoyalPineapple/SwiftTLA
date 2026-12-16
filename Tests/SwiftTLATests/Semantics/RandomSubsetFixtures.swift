@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum FiniteRandomSubsetInitialModel {
-    struct State {
+    @_FixtureState struct State {
         var chosen: Int
     }
 
@@ -26,9 +27,9 @@ enum FiniteRandomSubsetInitialModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum RandomSubsetFunctionModel {
-    struct State {
+    @_FixtureState struct State {
         var samples: [Int: Bool]
     }
 
@@ -52,9 +53,9 @@ enum RandomSubsetFunctionModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum RandomSubsetCountModel {
-    struct State {
+    @_FixtureState struct State {
         var limit: Int
         var chosen: Int
     }
@@ -82,9 +83,9 @@ enum RandomSubsetCountModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum MixedInitialEvaluationModel {
-    struct State {
+    @_FixtureState struct State {
         var limit: Int
         var chosen: Int
     }
@@ -113,9 +114,9 @@ enum MixedInitialEvaluationModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum RandomSubsetFailureOrderModel {
-    struct State {
+    @_FixtureState struct State {
         var limit: Int = -1
         var zero: Int = 0
         var chosen: Int

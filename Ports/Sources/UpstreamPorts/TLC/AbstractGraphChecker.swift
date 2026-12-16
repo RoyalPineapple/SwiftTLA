@@ -3,82 +3,81 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum AbstractGraphChecker {
-    package typealias Edge = Pair<Int,Int>
-    package typealias Pending = Triple<Int,Int,Int>
-    package struct Configuration {
-        package let initials: Set<Int>
-        package let violations: Set<Int>
-        package let graph: [Set<Int>]
+@TLAModel(named: "TestMCReachability")
+package struct AbstractGraphChecker {
+    package typealias Edge = Pair<Int, Int>
+    package typealias Pending = Triple<Int, Int, Int>
+
+    package let initials: Set<Int>
+    package let violations: Set<Int>
+    package let graph: [Set<Int>]
+
+    @TLAName("S") package var s: Set<Int>
+    @TLAName("C") package var c: Set<Int> = []
+    package var successors: Set<Pending> = []
+    package var done: Bool = false
+    @TLAName("T") package var tree: Set<Edge> = []
+    package var counterexample: [Int] = []
+    @TLAName("L") package var levels: [Int: Int] = [:]
+
+    init(initials: Set<Int>, violations: Set<Int>, graph: [Set<Int>]) {
+        self.initials = initials
+        self.violations = violations
+        self.graph = graph
+        s = initials
     }
 
-    package struct State {
-        @TLAName("S") package var s: Set<Int>
-        @TLAName("C") package var c: Set<Int> = Set<Int>()
-        package var successors: Set<Triple<Int, Int, Int>> = Set<Pending>()
-        package var done: Bool = false
-        @TLAName("T") package var tree: Set<Pair<Int, Int>> = Set<Edge>()
-        package var counterexample: [Int] = [Int]()
-        @TLAName("L") package var levels: [Int: Int]
+    @Action("InitCheck") mutating func initial() {
+        require(!done && successors.isEmpty)
+        let node = oneOf(s.subtracting(c))
+        c.insert(node)
+        levels.updateValue(0, forKey: node)
+        done = violations.contains(node)
+        if violations.contains(node) { counterexample = [node] }
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case initial = "InitCheck"
-        case explore = "Explore"
-        case each = "Each"
-        case trace = "Trc"
-        case stop = "Terminating"
+    @Action("Explore") mutating func explore() {
+        require(!done && successors.isEmpty && s.isSubset(of: c))
+        let node = oneOf(s)
+        // Node names remain one-based even though Swift arrays start at zero.
+        let neighbors = graph[node - 1].subtracting(Set([node]))
+        let fresh = neighbors.subtracting(c)
+        s.remove(node)
+        successors = Set(fresh.map { target in Triple(first: levels[node]! + 1, second: target, third: node) })
+        tree.formUnion(Set(fresh.map { target in Pair(first: node, second: target) }))
+        done = neighbors.isEmpty
+        if neighbors.isEmpty { counterexample = [node] }
     }
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TestMCReachability") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope,
-                s: .value(config.initials),
-                levels: .value(Dictionary<Int,Int>()))
-            Do(Action.initial) {
-                Guard(!state.done && state.successors.isEmpty)
-                With(state.s.subtracting(state.c)) { node in
-                    state.c.insert(node)
-                    state.levels.set(Dictionary<Int,Int>.mapping(over: state.levels.keys.inserting(node)) { k in If(k == node, then: 0, else: state.levels[k]) })
-                    state.done.set(config.violations.contains(node))
-                    If(config.violations.contains(node)) { state.counterexample.set([Int]().appending(node)) }
-                }
-            }
-            Do(Action.explore) {
-                Guard(!state.done && state.successors.isEmpty && state.s.isSubset(of: state.c))
-                With(state.s) { node in
-                    let neighbors = config.graph[node].removing(node)
-                    let fresh = neighbors.subtracting(state.c)
-                    state.s.remove(node)
-                    state.successors.set(fresh.mapping { target in Triple<Int,Int,Int>.literal(state.levels[node] + 1, target, node) })
-                    state.tree.formUnion(fresh.mapping { target in Pair<Int,Int>.literal(node,target) })
-                    state.done.set(neighbors.isEmpty)
-                    If(neighbors.isEmpty) { state.counterexample.set([Int]().appending(node)) }
-                }
-            }
-            Do(Action.each) {
-                Guard(!state.done)
-                With(state.successors) { item in
-                    let node = item.second()
-                    state.successors.remove(item)
-                    state.c.insert(node); state.s.insert(node)
-                    state.levels.set(Dictionary<Int,Int>.mapping(over: state.levels.keys.inserting(node)) { k in If(k == node, then: item.first(), else: state.levels[k]) })
-                    state.done.set(config.violations.contains(node))
-                    If(config.violations.contains(node)) { state.counterexample.set([Int]().appending(item.third()).appending(node)) }
-                }
-            }
-            Do(Action.trace) {
-                Guard(state.done && !state.counterexample.isEmpty && !config.initials.contains(state.counterexample.head()))
-                let parent = Select(from: state.tree) { e in e.second() == state.counterexample.head() }
-                state.counterexample.set(state.counterexample.prepending(parent.first()))
-            }
-            Do(Action.stop, when: state.done) { Skip() }
-            WeakFairnessNext()
-            Eventually("Termination", state.done || (state.s.isEmpty && state.successors.isEmpty))
-            Temporal("Live", .conditional(!config.violations.isEmpty, then: .eventuallyAlways(!state.counterexample.isEmpty
-                && config.violations.contains(state.counterexample[state.counterexample.count]) && config.initials.contains(state.counterexample[1])), else: .always(true)))
-            // The upstream runner selects graph 7 by default.
-        }
+
+    @Action("Each") mutating func each() {
+        require(!done)
+        let item = oneOf(successors)
+        let node = item.second
+        successors.remove(item)
+        c.insert(node)
+        s.insert(node)
+        levels.updateValue(item.first, forKey: node)
+        done = violations.contains(node)
+        if violations.contains(node) { counterexample = [item.third, node] }
+    }
+
+    @Action("Trc") mutating func trace() {
+        require(done && !counterexample.isEmpty && !initials.contains(counterexample[0]))
+        let parent = tree.first(where: { edge in edge.second == counterexample[0] })!
+        counterexample = [parent.first] + counterexample
+    }
+
+    @Action("Terminating") mutating func stop() { require(done) }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Temporal("Termination") var termination: TemporalProperty {
+        .eventually(done || (s.isEmpty && successors.isEmpty))
+    }
+
+    @Temporal("Live") var live: TemporalProperty {
+        .conditional(!violations.isEmpty, then: .eventuallyAlways(!counterexample.isEmpty
+            && violations.contains(counterexample[counterexample.count - 1]) && initials.contains(counterexample[0])), else: .always(true))
     }
 }
 

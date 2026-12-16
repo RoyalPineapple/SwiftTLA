@@ -1,28 +1,15 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-enum UnboundedSequenceModel: Sendable {
-    struct State {
-        var sequence: [Int]
-    }
+@TLAModel(named: "UnboundedSequence")
+struct UnboundedSequenceModel: Sendable {
+    var sequence: [Int] = oneOf(Array<Int>.all(of: Set([1, 2])))
 
-    enum Action: String, CaseIterable, Sendable {
-        case append
-        case Terminating
-    }
+    @Process("unboundedSequence", label: "UnboundedSequence")
+    mutating func run() async { await append() }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "UnboundedSequence") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                sequence: .oneOf(Sequences(of: Set<Int>([1, 2]))))
-            Algorithm("unboundedSequence", label: "UnboundedSequence") {
+    mutating func append() { sequence.append(1) }
 
-                Invariant("Elements") { Sequences(of: Set<Int>([1, 2])).contains(state.sequence) }
-                Do(Action.append) {
-                    Assign(state.sequence, to: state.sequence.appending(1))
-                }
-            }
-        }
-    }
+    @Invariant("Elements")
+    var elements: Bool { Array<Int>.all(of: Set([1, 2])).contains(sequence) }
 }

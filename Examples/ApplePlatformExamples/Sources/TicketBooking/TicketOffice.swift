@@ -3,42 +3,30 @@ import SwiftTLAMacros
 
 /// Two buyers, one seat. A payment can finish after another buyer has started.
 @TLAModel
-public enum TicketOffice {
-    public struct Configuration: Sendable {
-        public let reserveFirst: Bool
+public struct TicketOffice {
+    public let reserveFirst: Bool
+    public var pending: Set<Int> = []
+    public var booked: Set<Int> = []
+
+    static let buyers = 1...2
+
+    @Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) {
+        require(booked.isEmpty)
+        require(!pending.contains(buyer))
+        require(!reserveFirst || pending.isEmpty)
+        pending.insert(buyer)
     }
 
-    public struct State {
-        public var pending: Set<Int> = Set<Int>()
-        public var booked: Set<Int> = Set<Int>()
+    @Action("approve") mutating func approve(@In(Self.buyers) buyer: Int) {
+        require(pending.contains(buyer))
+        pending.remove(buyer)
+        booked.insert(buyer)
     }
 
-    public enum Action: Hashable, Sendable {
-        case begin(buyer: Int)
-        case approve(buyer: Int)
-        case decline(buyer: Int)
+    @Action("decline") mutating func decline(@In(Self.buyers) buyer: Int) {
+        require(pending.contains(buyer))
+        pending.remove(buyer)
     }
 
-    public static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            let buyers = IntRange(1, through: 2)
-            Do(Action.Label.begin, over: buyers) { buyer in
-                Guard(state.booked.isEmpty)
-                Guard(!state.pending.contains(buyer))
-                Guard(!config.reserveFirst || state.pending.isEmpty)
-                state.pending.set(state.pending.inserting(buyer))
-            }
-            Do(Action.Label.approve, over: buyers) { buyer in
-                Guard(state.pending.contains(buyer))
-                state.pending.set(state.pending.removing(buyer))
-                state.booked.set(state.booked.inserting(buyer))
-            }
-            Do(Action.Label.decline, over: buyers) { buyer in
-                Guard(state.pending.contains(buyer))
-                state.pending.set(state.pending.removing(buyer))
-            }
-
-            Invariant("oneSeat") { state.booked.count <= 1 }
-        }
-    }
+    @Invariant("oneSeat") var oneSeat: Bool { booked.count <= 1 }
 }

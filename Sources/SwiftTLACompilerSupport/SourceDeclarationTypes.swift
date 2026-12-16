@@ -77,7 +77,7 @@ package enum SourceDeclarationTypes {
     package static func metadata(
         in members: MemberBlockItemListSyntax,
         enums: [SourceEnum]? = nil, actionNamespace: String? = nil, typeParameters: [String] = [],
-        linked: [DeclSyntax] = []
+        linked: [DeclSyntax] = [], structOwner: String? = nil
     ) throws -> SourceTypeMetadata {
         var enums = try enums ?? collectEnumVariables(from: members)
         var typeNames = Set<String>()
@@ -98,6 +98,11 @@ package enum SourceDeclarationTypes {
         var structs = Dictionary(uniqueKeysWithValues: members.compactMap { member in
             member.decl.as(StructDeclSyntax.self).map { ($0.name.text, $0) }
         })
+        let structQualifications = structOwner.map { owner in
+            Dictionary(uniqueKeysWithValues: structs.map { name, declaration in
+                (owner + "." + declaration.name.sourceIdentifierName, name)
+            })
+        } ?? [:]
         // A shared declaration from a linked module is a top-level type. The model's own type of the same name
         // shadows it, as in Swift.
         let shared = linked.filter { declaration in
@@ -123,7 +128,7 @@ package enum SourceDeclarationTypes {
             collectVariantEnums(from: MemberBlockItemListSyntax(shared.map { MemberBlockItemSyntax(decl: $0) }), excluding: nil)
         ) { own, _ in own }
         return SourceTypeMetadata(aliases: aliases, structs: structs, enums: allEnums, actionNamespace: actionNamespace,
-            typeParameters: typeParameters, variants: variants)
+            typeParameters: typeParameters, variants: variants, structQualifications: structQualifications)
     }
 
     /// Qualified spellings must name the module that owns the recognized type.
@@ -414,13 +419,14 @@ package enum ModelMacroError: Error, CustomStringConvertible, Equatable {
 
     package var description: String {
         switch self {
-        case .invalidHost: "@TLAModel requires a struct or a case-less enum"
-        case .missingSpecification(let typeName): "\(typeName) must declare a static spec"
-        case .emptyState: "The specification must declare at least one state variable"
+        case .invalidHost: "A model declaration must be a struct. A legacy fixture may also use a case-less enum."
+        case .missingSpecification(let typeName): "\(typeName) has no specification in its legacy fixture declaration"
+        case .emptyState: "Declare at least one state property, or use @Assumption for an assumption-only model."
         case .dynamicFiniteDomain(let typeName): "Enum \(typeName).finiteValues must be an array of its declared cases or synthesized allCases; dynamic or computed domains are not supported"
-        case .multipleEffectDeclarations: "#spec accepts at most one effects declaration"
-        case .nonLiteralSpecification: "Use a direct #spec declaration in a static let initializer or a static getter with an inline builder closure and an optional literal module name"
-        case .dynamicModuleName: "#spec requires a literal module name"
+        case .multipleEffectDeclarations: "A legacy fixture accepts at most one effects declaration."
+        case .nonLiteralSpecification:
+            "The legacy fixture requires an inline specification closure in a static let initializer or getter. A module name must be literal."
+        case .dynamicModuleName: "The legacy fixture has a nonliteral module name."
         case .unsupportedEnumEncoding(let typeName): "Enum \(typeName).tlaValue must encode rawValue as .string, .constant, or .int matching its raw type, directly or through an exhaustive switch self; dynamic encodings are not supported"
         case .duplicateTypeDeclaration(let typeName): "Type '\(typeName)' is declared more than once in the model"
         case .duplicateEnumCase(let typeName, let caseName): "Enum \(typeName) declares case '\(caseName)' more than once"

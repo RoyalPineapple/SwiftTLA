@@ -7,22 +7,42 @@ import SwiftTLACompilerSupport
 // MARK: - Shared parsing and verification
 
 package enum ModelSourceCompiler {
+    package static func modelAttribute(in declaration: some DeclGroupSyntax) -> AttributeSyntax? {
+        declaration.attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }.first {
+            let name = SourceDeclarationTypes.attributeName($0)
+            return name == "TLAModel" || name == "PortModel"
+        }
+    }
+
     static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {
-        if let model = declaration.as(EnumDeclSyntax.self) {
-            return model.attributes.contains {
-                guard let attribute = $0.as(AttributeSyntax.self), attribute.attributeName.trimmedDescription == "TLAModel",
-                      let arguments = attribute.arguments?.as(LabeledExprListSyntax.self), let flag = arguments.first,
-                      flag.label?.text == "refinementTarget" else { return false }
-                return flag.expression.as(BooleanLiteralExprSyntax.self)?.literal.text == "true"
-            }
+        if declaration.is(EnumDeclSyntax.self) || isStructModel(declaration),
+           let attribute = modelAttribute(in: declaration),
+           let flag = attribute.arguments?.as(LabeledExprListSyntax.self)?.first(where: { $0.label?.text == "refinementTarget" }) {
+            return flag.expression.as(BooleanLiteralExprSyntax.self)?.literal.text == "true"
         }
         let parents = declaration.as(StructDeclSyntax.self)?.inheritanceClause?.inheritedTypes
         return parents?.contains { $0.type.trimmedDescription.split(separator: ".").last == "ParameterlessGeneratedModel" } == true
     }
 
-    package static let storedInstanceMessage = "@TLAModel models cannot declare instance stored properties; model state belongs in the static specification"
+    package static let storedInstanceMessage = "Declare an @Action or @Process method for a @TLAModel struct with stored state."
+
+    /// Identify the authoring form before checking its members so malformed clauses get their own diagnostic.
+    package static func isStructModel(_ declaration: some DeclGroupSyntax) -> Bool {
+        declaration.as(StructDeclSyntax.self).map(StructModelSyntax.recognizes) == true
+    }
+
+    /// The generated declaration names for a struct model, or the registered names from a legacy fixture header.
+    package static func modelHeader(in declaration: some DeclGroupSyntax) -> SpecTypeHeader? {
+        let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text
+        if let specification = try? ModelSpecificationSyntax.find(in: declaration.memberBlock.members, defaultName: name) {
+            return specification.header
+        }
+        return (try? StructModelSyntax.read(declaration))??.header
+    }
 
     package static func storedInstanceBinding(in declaration: some DeclGroupSyntax) -> PatternBindingSyntax? {
+        // A struct model's stored properties are its configuration and state.
+        if isStructModel(declaration) { return nil }
         for member in declaration.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                   !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
@@ -44,8 +64,8 @@ package enum ModelSourceCompiler {
 
     package static func parseAndVerify(
         _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
-        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
-        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil
+        armLocation: ((Syntax, Syntax) -> String?)? = nil,
+        invariantLocation: ((Syntax) -> String?)? = nil
     ) throws -> MacroCompilation {
         try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation,
             invariantLocation: invariantLocation) { parsed in
@@ -56,8 +76,8 @@ package enum ModelSourceCompiler {
     /// Also returns the specification the syntax parser read and the compilation the model was resolved from.
     package static func parseAndVerifyRetainingSpecification(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations = LinkedDeclarations(TLAStandardLibrary.linked),
-        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
-        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil
+        armLocation: ((Syntax, Syntax) -> String?)? = nil,
+        invariantLocation: ((Syntax) -> String?)? = nil
     ) throws -> (model: MacroCompilation, parsed: TLASpec, specification: LoweredModule) {
         let verified = try verifiedModel(declaration, linked: linked, armLocation: armLocation,
             invariantLocation: invariantLocation) { parsed in
@@ -82,8 +102,8 @@ package enum ModelSourceCompiler {
 
     static func parsedModel(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
-        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
-        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil
+        armLocation: ((Syntax, Syntax) -> String?)? = nil,
+        invariantLocation: ((Syntax) -> String?)? = nil
     ) throws -> ParsedModel {
         let typeName: String
         if let model = declaration.as(StructDeclSyntax.self) { typeName = model.name.text }
@@ -93,8 +113,29 @@ package enum ModelSourceCompiler {
         } else { throw ModelMacroError.invalidHost }
         let memberList = declaration.memberBlock.members
 
+        let arguments = modelAttribute(in: declaration)?.arguments?.as(LabeledExprListSyntax.self)
+        let named = arguments?.filter { $0.label?.text == "named" } ?? []
+        if let model = try StructModelSyntax.read(declaration) {
+            let moduleName = try structModuleName(named, defaultName: typeName)
+            return try parsedStructModel(model, moduleName: moduleName, linked: linked, armLocation: armLocation,
+                invariantLocation: invariantLocation)
+        }
         guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
+            if declaration.is(StructDeclSyntax.self) {
+                throw SourceParseDiagnostic(message: "'\(typeName)' declares no model actions, process, or assumptions.",
+                    source: declaration, expected: "a supported @TLAModel declaration",
+                    nextSafeAction: "Declare @Action methods or an @Process method. For an assumption-only model, "
+                        + "declare a Boolean @Assumption property.")
+            }
             throw ModelMacroError.missingSpecification(typeName: typeName)
+        }
+        if let effects = arguments?.first(where: { $0.label?.text == "effects" }),
+           !effects.expression.is(NilLiteralExprSyntax.self) {
+            throw SourceParseDiagnostic(message: "Use effects: on a struct model with independent @Action methods.", source: effects)
+        }
+        if let argument = named.first, !argument.expression.is(NilLiteralExprSyntax.self) {
+            throw SourceParseDiagnostic(message: "The legacy fixture supplies its module name in the specification header.",
+                source: argument)
         }
         try validateActionNamePlacement(in: memberList, registeredAction: source.header?.actions)
 
@@ -142,16 +183,108 @@ package enum ModelSourceCompiler {
             parsed: try ModelParser.parse(input))
     }
 
+    private static func structAuthoringDiagnostic(at source: some SyntaxProtocol) -> SourceParseDiagnostic {
+        SourceParseDiagnostic(message: "The #spec builder is no longer supported.", source: source,
+            expected: "a @TLAModel struct",
+            nextSafeAction: "Declare state on the struct and use @Action or @Process methods, "
+                + "or declare a Boolean @Assumption property for an assumption-only model.")
+    }
+
+    private static func modelHostDiagnostic(at source: some DeclGroupSyntax) -> SourceParseDiagnostic {
+        if source.is(EnumDeclSyntax.self) { return structAuthoringDiagnostic(at: source) }
+        return SourceParseDiagnostic(message: "@TLAModel requires a struct.", source: source,
+            expected: "a @TLAModel struct", nextSafeAction: "Declare the model as a struct. Use the generated Machine or Actor to execute it.")
+    }
+
+    package static func requireStructAuthoring(_ declaration: some DeclGroupSyntax) throws {
+        guard declaration.is(StructDeclSyntax.self) else { throw modelHostDiagnostic(at: declaration) }
+        // A pair reads both models from its members. Check nested declarations before any lowering.
+        var groups: [any DeclGroupSyntax] = [declaration]
+        while let group = groups.popLast() {
+            if modelAttribute(in: group) != nil, !group.is(StructDeclSyntax.self) {
+                throw modelHostDiagnostic(at: group)
+            }
+            for member in group.memberBlock.members {
+                if let nested = member.decl.asProtocol(DeclGroupSyntax.self) { groups.append(nested) }
+                guard let variable = member.decl.as(VariableDeclSyntax.self),
+                      variable.modifiers.contains(where: { $0.name.text == "static" }) else { continue }
+                for binding in variable.bindings where binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "spec" {
+                    let expression = binding.initializer?.value ?? ModelSpecificationSyntax.singleGetterExpression(binding)
+                    if let builder = expression?.as(MacroExpansionExprSyntax.self), builder.macroName.text == "spec" {
+                        throw structAuthoringDiagnostic(at: builder)
+                    }
+                }
+            }
+        }
+    }
+
+    private static func structModuleName(_ arguments: [LabeledExprSyntax], defaultName: String) throws -> String {
+        guard let argument = arguments.first else { return defaultName }
+        guard arguments.count == 1 else {
+            throw SourceParseDiagnostic(message: "Supply the @TLAModel module name once.", source: arguments[1])
+        }
+        if argument.expression.is(NilLiteralExprSyntax.self) { return defaultName }
+        guard let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+              TLAModuleSource.syntaxModuleName(name) != nil else {
+            throw SourceParseDiagnostic(message: "Use a string literal containing a valid TLA+ module name in @TLAModel(named:).",
+                source: argument.expression)
+        }
+        return name
+    }
+
+    /// Reads an authored struct's members and supplies the generated State, Configuration and Action
+    /// declarations to the shared source type resolver.
+    private static func parsedStructModel(
+        _ model: StructModelSyntax, moduleName: String, linked: LinkedDeclarations,
+        armLocation: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?
+    ) throws -> ParsedModel {
+        let declaration = model.model
+        let memberList = declaration.memberBlock.members
+        let header = model.header
+        try validateActionNamePlacement(in: memberList, registeredAction: header.actions)
+        let withGenerated = MemberBlockItemListSyntax(Array(memberList)
+            + model.generatedDeclarations().map { MemberBlockItemSyntax(decl: $0) })
+        let typeParameters = try ModelTypeParameters.read(declaration)
+        let shared = try linked.sharedDeclarations(namedIn: declaration, typeParameters: typeParameters,
+            actionNamespace: header.actions)
+        let sourceMetadata = try SourceDeclarationTypes.metadata(in: withGenerated, actionNamespace: header.actions,
+            typeParameters: typeParameters, linked: shared, structOwner: declaration.name.sourceIdentifierName)
+        let closure = ClosureExprSyntax(statements: [])
+        var input = ModelParser.ParseInput(name: moduleName, closure: closure)
+        input.modelTypeName = model.typeName
+        input.sourceTypes = sourceMetadata
+        input.importedModules = linked.modules
+        input.linkedLibrarySources = linked.librarySources
+        input.invariantLocation = invariantLocation
+        input.structModel = model
+        input.armLocation = armLocation
+        input.effectBinding = model.effectDeclaration.map { _ in "effects" }
+        input.observesTransitionEffects = model.effectDeclaration != nil
+        let source: ModelSpecificationSyntax.Specification = (
+            name: moduleName, closure: closure, effects: header.effects.map { $0 + "Requests" }, header: header)
+        return ParsedModel(typeName: model.typeName, members: withGenerated, source: source,
+            sourceMetadata: sourceMetadata,
+            sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
+                .subtracting(memberList.compactMap { $0.decl.asProtocol(NamedDeclSyntax.self)?.name.text }),
+            parsed: try ModelParser.parse(input))
+    }
+
     private static func validateActionNamePlacement(in members: MemberBlockItemListSyntax, registeredAction: String?) throws {
         for member in members {
             guard let enumeration = member.decl.as(EnumDeclSyntax.self), enumeration.name.text != registeredAction else { continue }
             // A model-value enum's case names its TLC model value.
             if SourceDeclarationTypes.isModelValueEnum(
                 SourceDeclarationTypes.inheritedTypeNames(in: enumeration.inheritanceClause)) { continue }
+            // A case of an enum with payloads names its tag.
+            if enumeration.memberBlock.members.contains(where: {
+                $0.decl.as(EnumCaseDeclSyntax.self)?.elements.contains { $0.parameterClause != nil } == true
+            }) { continue }
             for entry in enumeration.memberBlock.members {
                 guard let declaration = entry.decl.as(EnumCaseDeclSyntax.self),
                       let name = SourceDeclarationTypes.actionNameAttributes(in: declaration).first else { continue }
-                throw SourceParseDiagnostic(message: "Use @TLAName on a case of the action enum registered by #spec.", source: name)
+                throw SourceParseDiagnostic(message: "This enum case does not declare a model action, model value, or payload tag.",
+                    source: name, nextSafeAction: "Use @Action to name an independent action or @TLAName on an awaited turn "
+                        + "to name a process action.")
             }
         }
     }
@@ -178,8 +311,8 @@ package enum ModelSourceCompiler {
 
     private static func verifiedModel<Evidence>(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
-        armLocation: ((FunctionCallExprSyntax) -> String?)?,
-        invariantLocation: ((FunctionCallExprSyntax) -> String?)?,
+        armLocation: ((Syntax, Syntax) -> String?)?,
+        invariantLocation: ((Syntax) -> String?)?,
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         try AuthoredSwiftSource.requireComplete(declaration)
@@ -217,12 +350,12 @@ package enum ModelSourceCompiler {
     ) -> GeneratedSurface {
         let facts = read.parsed, source = read.source, metadata = read.sourceMetadata, parsed = read.specification
         var surface = GeneratedSurface(typeName: read.typeName)
-        surface.namespace = declaration.is(EnumDeclSyntax.self)
+        surface.namespace = declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
         surface.hasPublicActionDeclarations = !parsed.publicActionDeclarations.isEmpty
         surface.authoredActionNames = facts.authoredActionNames
         if let action = source.header?.actions,
            let labels = metadata.enums.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
-            // Implicit control steps have no Do site from which to recover their Swift spelling.
+            // Implicit control steps have no authored method from which to recover their Swift spelling.
             for entry in labels.cases {
                 switch entry.value {
                 case .string(let label), .constant(let label):
@@ -267,6 +400,7 @@ package enum ModelSourceCompiler {
             }
         }
         surface.isParameterlessRefinementTarget = isParameterlessRefinementTarget(declaration)
+        surface.refinementLabelFields = Set(facts.authoredStateFields.map(\.field).filter(\.usesRefinementLabels).map(\.name))
         surface.branchLocations = facts.branchLocations
         surface.invariantLocations = facts.invariantLocations
         surface.effectsType = source.effects
@@ -282,8 +416,7 @@ package enum ModelSourceCompiler {
 
     // MARK: - Helpers
 
-    /// The overloads that let Swift type-check the model's helper calls in `#spec`. Read from syntax alone, so the
-    /// macro emits them even when the model does not compile.
+    /// Expression overloads used to type-check helper calls in legacy builder fixtures, even before lowering.
     package static func helperOverloads(in declaration: some DeclGroupSyntax) -> [DeclSyntax] {
         let members = declaration.memberBlock.members
         let name = declaration.asProtocol(NamedDeclSyntax.self)?.name.text
@@ -336,6 +469,21 @@ public struct CompiledModel: Sendable {
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
         let declaration = try AuthoredSwiftSource.complete(original)
+        try ModelSourceCompiler.requireStructAuthoring(declaration)
+        try self.init(complete: declaration, original: original, fileName: fileName, fileID: fileID, linked: linked)
+    }
+
+    /// Compiles a declaration whose authoring form the caller has already selected.
+    package init<D: DeclGroupSyntax & NamedDeclSyntax>(
+        uncheckedDeclaration original: D, fileName: String, fileID: String?, linked: [any TLALinked.Type]
+    ) throws {
+        let declaration = try AuthoredSwiftSource.complete(original)
+        try self.init(complete: declaration, original: original, fileName: fileName, fileID: fileID, linked: linked)
+    }
+
+    private init<D: DeclGroupSyntax & NamedDeclSyntax>(
+        complete declaration: D, original: D, fileName: String, fileID: String?, linked: [any TLALinked.Type]
+    ) throws {
         if ModelSourceCompiler.storedInstanceBinding(in: declaration) != nil {
             throw CompiledValueType.diagnostic(declaration.name.text, ModelSourceCompiler.storedInstanceMessage)
         }
@@ -351,11 +499,8 @@ public struct CompiledModel: Sendable {
         // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
         let verified = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(declaration.detached,
             linked: LinkedDeclarations(linked),
-            armLocation: { arm in
-                guard let end = arm.rightParen else { return nil }
-                return location(from: arm.calledExpression, through: end)
-            },
-            invariantLocation: { call in location(from: call.calledExpression, through: call) })
+            armLocation: { location(from: $0, through: $1) },
+            invariantLocation: { location(from: $0, through: $0) })
         compilation = verified.model
         parsedSpecification = verified.parsed
         specification = verified.specification
@@ -370,22 +515,27 @@ public struct CompiledModel: Sendable {
         source: String, declarationNamed name: String, fileName: String = "<source>",
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
+        self = try AuthoredSwiftSource.withCompilerStack {
+            let declaration = try Self.sourceDeclaration(in: source, named: name)
+            return try Self(declaration: declaration, fileName: fileName, fileID: fileID, linked: linked)
+        }
+    }
+
+    package static func sourceDeclaration(in source: String, named name: String) throws -> any DeclGroupSyntax & NamedDeclSyntax {
         let file = try AuthoredSwiftSource.parse(source)
-        // Read each model through its statement in the file, so that its positions, and so the lines of the authored
-        // arms' locations, are the file's.
-        let enums = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.filter { $0.name.text == name }
-        let structs = file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.filter { $0.name.text == name }
-        guard enums.count + structs.count == 1 else {
+        // Keep the declaration attached so source locations still refer to the caller's file.
+        let models = file.statements.compactMap { item -> (any DeclGroupSyntax & NamedDeclSyntax)? in
+            if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model }
+            if let model = item.item.as(EnumDeclSyntax.self), model.name.text == name { return model }
+            return nil
+        }
+        guard models.count == 1, let declaration = models.first else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: name,
                 expected: "one model declaration in a valid Swift source file",
-                actual: "found \(enums.count + structs.count) matching declarations",
+                actual: "found \(models.count) matching declarations",
                 nextSafeAction: "Supply the model's source and Swift declaration name.")
         }
-        if let model = enums.first {
-            try self.init(declaration: model, fileName: fileName, fileID: fileID, linked: linked)
-        } else if let model = structs.first {
-            try self.init(declaration: model, fileName: fileName, fileID: fileID, linked: linked)
-        } else { throw ModelMacroError.invalidHost }
+        return declaration
     }
 
     public init(contentsOf file: URL, declarationNamed name: String,
@@ -487,8 +637,8 @@ public struct CompiledModel: Sendable {
                 nextSafeAction: "Supply a scenario generated from the same model declaration.")
         }
         if let parameters = try scenario.externalRunParameters() {
-            return try compilation.program.render(external: scenario, parameters: parameters, refinementTargets: linkedPrograms(targets),
-                sourceTargetPaths: sourceTargetPaths)
+            return try compilation.program.render(external: scenario, parameters: parameters,
+                refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)
         }
         return try compilation.program.render(validation: scenario.name, publicActions: scenario.formalInteractions(),
             refinementTargets: linkedPrograms(targets), sourceTargetPaths: sourceTargetPaths)

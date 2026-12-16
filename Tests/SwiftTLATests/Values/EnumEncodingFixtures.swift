@@ -1,7 +1,8 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum EncodedEnumDomain {
     enum Datum: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case first = "d1", second = "d2", text = "e\u{301}"
@@ -15,11 +16,11 @@ enum EncodedEnumDomain {
         }
     }
 
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(SetExpr<Datum>.literal(Datum.first, Datum.second)) package let nominal: Datum
     }
 
-    struct State {
+    @_FixtureState struct State {
         var chosen: Int
         var value: Datum
         var rawText: String
@@ -62,7 +63,7 @@ enum EncodedEnumDomain {
                 Dictionary<String, Int>.mapping(over: state.texts) { _ in 1 }.keys.cardinality == 1
                     && state.texts.cardinality == 1 && state.rawText == "é"
             }
-            SwiftTLA.Validation("all", label: "All") {
+            Validation("all", label: "All") {
                 Bind(config.nominal, to: Datum.first)
             }
         }

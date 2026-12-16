@@ -11,7 +11,7 @@
 ///
 /// A walk counts as done when it has a result, before that result is reported. `depth` counts
 /// completed steps, so a failure while a step is being taken is sent before the step.
-enum SimulationControl {
+struct SimulationControl {
     enum Phase: String, CaseIterable, Sendable { case admitting, ready, walking, finishing, reporting, done 
 
         private var _formalSetIndex: Swift.Int {
@@ -29,6 +29,14 @@ enum SimulationControl {
             case .done:
                 return 5
             }
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public func hash(into hasher: inout Swift.Hasher) {
+            hasher.combine(_formalSetIndex)
         }
 
         public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
@@ -67,6 +75,14 @@ enum SimulationControl {
             case .noInitialStates:
                 return 3
             }
+        }
+
+        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public func hash(into hasher: inout Swift.Hasher) {
+            hasher.combine(_formalSetIndex)
         }
 
         public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
@@ -113,6 +129,14 @@ enum SimulationControl {
             }
         }
 
+        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+            lhs._formalSetIndex == rhs._formalSetIndex
+        }
+
+        public func hash(into hasher: inout Swift.Hasher) {
+            hasher.combine(_formalSetIndex)
+        }
+
         public static func equal(_ lhs: Self, _ rhs: Self) -> Swift.Bool {
             lhs._formalSetIndex == rhs._formalSetIndex
         }
@@ -137,15 +161,194 @@ enum SimulationControl {
         }
     }
 
+    /// The number of walks requested and the most steps one walk may take.
+    let traceCount: Int
+    let maximumDepth: Int
+
+    var phase: Phase = .admitting
+    var outcome: Outcome = .running
+    var result: TraceResult = .none
+    /// At least one initial state passed its checks and the state constraint.
+    var eligible: Bool = false
+    /// Walks that have ended with a result.
+    var tracesDone: Int = 0
+    /// Steps taken in the current walk.
+    var depth: Int = 0
+
+    var positiveTraceCount: Bool { traceCount > 0 }
+    var positiveMaximumDepth: Bool { maximumDepth > 0 }
+
+    mutating func admitInitial() {
+        require(phase == .admitting)
+        eligible = true
+    }
+
+    mutating func initialViolation() {
+        require(phase == .admitting)
+        phase = .reporting
+        result = .violation
+    }
+
+    mutating func initialFailure() {
+        require(phase == .admitting)
+        phase = .done
+        outcome = .failed
+    }
+
+    mutating func finishAdmission() {
+        require(phase == .admitting && eligible)
+        phase = .ready
+    }
+
+    mutating func noInitialStates() {
+        require(phase == .admitting && !eligible)
+        phase = .done
+        outcome = .noInitialStates
+    }
+
+    mutating func startTrace() {
+        require(phase == .ready)
+        phase = .walking
+        result = .none
+        depth = 0
+    }
+
+    mutating func step() {
+        require(phase == .walking && depth < maximumDepth)
+        depth += 1
+    }
+
+    mutating func successorViolation() {
+        require(phase == .walking && depth < maximumDepth)
+        phase = .reporting
+        result = .violation
+        tracesDone += 1
+    }
+
+    mutating func deadlock() {
+        require(phase == .walking && depth < maximumDepth)
+        phase = .reporting
+        result = .deadlock
+        tracesDone += 1
+    }
+
+    mutating func deadEnd() {
+        require(phase == .walking && depth < maximumDepth)
+        phase = .finishing
+        result = .deadEnd
+    }
+
+    mutating func reachMaximumDepth() {
+        require(phase == .walking && depth == maximumDepth)
+        phase = .finishing
+        result = .maximumDepth
+    }
+
+    mutating func walkFailure() {
+        require(phase == .walking && depth < maximumDepth)
+        phase = .done
+        outcome = .failed
+    }
+
+    mutating func finishInconclusive() {
+        require(phase == .finishing)
+        phase = .reporting
+        tracesDone += 1
+    }
+
+    mutating func temporalViolation() {
+        require(phase == .finishing)
+        phase = .reporting
+        result = .temporalViolation
+        tracesDone += 1
+    }
+
+    mutating func finishFailure() {
+        require(phase == .finishing)
+        phase = .done
+        outcome = .failed
+    }
+
+    mutating func reportFailure() {
+        require(phase == .reporting)
+        phase = .done
+        outcome = .failed
+    }
+
+    mutating func continueRun() {
+        require(phase == .reporting && tracesDone < traceCount
+            && (result == .maximumDepth || result == .deadEnd))
+        phase = .ready
+    }
+
+    mutating func returnResult() {
+        require(phase == .reporting && (tracesDone == traceCount
+            || (result != .maximumDepth && result != .deadEnd)))
+        phase = .done
+        outcome = .returned
+    }
+
+    var bounded: Bool {
+        tracesDone <= traceCount && depth <= maximumDepth
+    }
+
+    var doneHasOutcome: Bool {
+        (phase == .done) == (outcome != .running)
+    }
+
+    var returnedHasResult: Bool {
+        outcome != .returned || result != .none
+    }
+
+    var inconclusiveReturnCompletedEveryTrace: Bool {
+        outcome != .returned || (result != .maximumDepth && result != .deadEnd)
+            || tracesDone == traceCount
+    }
+
+    var returnWithoutWalkIsInitialViolation: Bool {
+        outcome != .returned || tracesDone > 0 || result == .violation
+    }
+
+    var walkHasBudget: Bool {
+        (phase != .ready && phase != .walking && phase != .finishing)
+            || (eligible && tracesDone < traceCount)
+    }
+
+    var walkingHasNoResult: Bool {
+        phase != .walking || result == .none
+    }
+
+    var maximumDepthResultIsAtTheLimit: Bool {
+        result != .maximumDepth || depth == maximumDepth
+    }
+
+    var noInitialStatesMeansNoneEligible: Bool {
+        outcome != .noInitialStates || (!eligible && tracesDone == 0)
+    }
+
+    var nextWalkFollowsOnlyAnInconclusiveOne: Bool {
+        phase != .ready || result == .none || result == .maximumDepth || result == .deadEnd
+    }
+
+    var finishingHasStopReason: Bool {
+        phase != .finishing || result == .maximumDepth || result == .deadEnd
+    }
+
+    var stopBeforeTheLimitIsBelowTheLimit: Bool {
+        (result != .deadEnd && result != .deadlock && result != .violation)
+            || depth < maximumDepth
+    }
+
+    var reportFollowsAWalkOrAnInitialViolation: Bool {
+        phase != .reporting || tracesDone > 0 || (result == .violation && depth == 0)
+    }
+
     struct State {
         var phase: Phase = .admitting
         var outcome: Outcome = .running
         var result: TraceResult = .none
-        /// At least one initial state passed its checks and the state constraint.
         var eligible: Bool = false
-        /// Walks that have ended with a result.
         var tracesDone: Int = 0
-        /// Steps taken in the current walk.
         var depth: Int = 0
 
         public init(phase: Phase = .admitting, outcome: Outcome = .running, result: TraceResult = .none, eligible: Bool = false, tracesDone: Int = 0, depth: Int = 0) {
@@ -157,20 +360,7 @@ enum SimulationControl {
             self.depth = depth
         }
 
-        public struct Fields: Sendable {
-            public let phase: SwiftTLA.SharedVariable<Phase>
-            public let outcome: SwiftTLA.SharedVariable<Outcome>
-            public let result: SwiftTLA.SharedVariable<TraceResult>
-            public let eligible: SwiftTLA.SharedVariable<Bool>
-            public let tracesDone: SwiftTLA.SharedVariable<Int>
-            public let depth: SwiftTLA.SharedVariable<Int>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(phase: scope._registerField("phase", tlaName: nil, label: nil, fixedValue: .admitting), outcome: scope._registerField("outcome", tlaName: nil, label: nil, fixedValue: .running), result: scope._registerField("result", tlaName: nil, label: nil, fixedValue: .none), eligible: scope._registerField("eligible", tlaName: nil, label: nil, fixedValue: false), tracesDone: scope._registerField("tracesDone", tlaName: nil, label: nil, fixedValue: 0), depth: scope._registerField("depth", tlaName: nil, label: nil, fixedValue: 0))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.result: .init(swiftName: "result", formalName: "result"), \State.eligible: .init(swiftName: "eligible", formalName: "eligible"), \State.tracesDone: .init(swiftName: "tracesDone", formalName: "tracesDone"), \State.depth: .init(swiftName: "depth", formalName: "depth")]
@@ -179,50 +369,9 @@ enum SimulationControl {
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.phase: "phase", \State.outcome: "outcome", \State.result: "result", \State.eligible: "eligible", \State.tracesDone: "tracesDone", \State.depth: "depth"]
         }
-
-        public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
-            guard SwiftTLA._formalValuesEqual(lhs.`phase`, rhs.`phase`) else {
-                return false
-            }
-            guard SwiftTLA._formalValuesEqual(lhs.`outcome`, rhs.`outcome`) else {
-                return false
-            }
-            guard SwiftTLA._formalValuesEqual(lhs.`result`, rhs.`result`) else {
-                return false
-            }
-            guard lhs.`eligible` == rhs.`eligible` else {
-                return false
-            }
-            guard lhs.`tracesDone` == rhs.`tracesDone` else {
-                return false
-            }
-            guard lhs.`depth` == rhs.`depth` else {
-                return false
-            }
-            return true
-        }
-
-        public func hash(into hasher: inout SwiftTLA._NativeMachineOperations.StateHasher) {
-            SwiftTLA._combineFormalHash(self.`phase`, into: &hasher)
-            SwiftTLA._combineFormalHash(self.`outcome`, into: &hasher)
-            SwiftTLA._combineFormalHash(self.`result`, into: &hasher)
-            hasher.combine(self.`eligible`)
-            hasher.combine(self.`tracesDone`)
-            hasher.combine(self.`depth`)
-        }
-
-        public typealias InitialDomains = Void
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case admitInitial, initialViolation, initialFailure, finishAdmission, noInitialStates
-        case startTrace, step, successorViolation, deadlock, deadEnd, reachMaximumDepth, walkFailure
-        case finishInconclusive, temporalViolation, finishFailure
-        case reportFailure, continueRun, returnResult
-    }
-
-    /// The number of walks requested and the most steps one walk may take.
-    struct Configuration: Sendable {
+    struct Configuration {
         let traceCount: Int
         let maximumDepth: Int
 
@@ -235,17 +384,6 @@ enum SimulationControl {
             self.`maximumDepth` = `maximumDepth`
          }
 
-        public struct Fields: Sendable {
-            public let `traceCount`: SwiftTLA.ModelParameter<Int>
-            public let `maximumDepth`: SwiftTLA.ModelParameter<Int>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "traceCount", _sourceOffset: 182, _sourceLength: 10)
-            let _field1 = scope.parameter(as: Int.self, in: Int.all, _name: "maximumDepth", _sourceOffset: 210, _sourceLength: 12)
-            return Fields(traceCount: _field0, maximumDepth: _field1)
-        }
-
         public static var modelCompilationIdentity: String? {
             SimulationControl.Machine._configurationIdentity
         }
@@ -257,144 +395,37 @@ enum SimulationControl {
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try SimulationControl.Machine._projectConfiguration(self)
         }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`traceCount`, to: self.`traceCount`)
-                SwiftTLA.Bind(Self._parameters.fields.`maximumDepth`, to: self.`maximumDepth`)
-            }
-        }
     }
 
-    static let spec: TLASpec = SwiftTLA.TLASpec("SimulationControl", scoped: {
-            let config = Configuration._parameters.register(in: $0)
-            let state = State._fields(in: $0, initially: ())
+    enum Action: Swift.String, CaseIterable, Sendable {
+        case admitInitial = "admitInitial"
+        case initialViolation = "initialViolation"
+        case initialFailure = "initialFailure"
+        case finishAdmission = "finishAdmission"
+        case noInitialStates = "noInitialStates"
+        case startTrace = "startTrace"
+        case step = "step"
+        case successorViolation = "successorViolation"
+        case deadlock = "deadlock"
+        case deadEnd = "deadEnd"
+        case reachMaximumDepth = "reachMaximumDepth"
+        case walkFailure = "walkFailure"
+        case finishInconclusive = "finishInconclusive"
+        case temporalViolation = "temporalViolation"
+        case finishFailure = "finishFailure"
+        case reportFailure = "reportFailure"
+        case continueRun = "continueRun"
+        case returnResult = "returnResult"
+    }
 
-                    Assume(config.traceCount > 0)
-                    Assume(config.maximumDepth > 0)
+    private enum _EnabledStep: Swift.Sendable {
+        case next
+        case action(Action)
+    }
 
-                    Do(Action.admitInitial, when: state.phase == .admitting) {
-                        state.eligible.set(true)
-                    }
-                    Do(Action.initialViolation, when: state.phase == .admitting) {
-                        state.phase.set(.reporting)
-                        state.result.set(.violation)
-                    }
-                    Do(Action.initialFailure, when: state.phase == .admitting) {
-                        state.phase.set(.done)
-                        state.outcome.set(.failed)
-                    }
-                    Do(Action.finishAdmission, when: state.phase == .admitting && state.eligible) {
-                        state.phase.set(.ready)
-                    }
-                    Do(Action.noInitialStates, when: state.phase == .admitting && !state.eligible) {
-                        state.phase.set(.done)
-                        state.outcome.set(.noInitialStates)
-                    }
-
-                    Do(Action.startTrace, when: state.phase == .ready) {
-                        state.phase.set(.walking)
-                        state.result.set(.none)
-                        state.depth.set(0)
-                    }
-                    Do(Action.step, when: state.phase == .walking && state.depth < config.maximumDepth) {
-                        state.depth += 1
-                    }
-                    Do(Action.successorViolation, when: state.phase == .walking && state.depth < config.maximumDepth) {
-                        state.phase.set(.reporting)
-                        state.result.set(.violation)
-                        state.tracesDone += 1
-                    }
-                    Do(Action.deadlock, when: state.phase == .walking && state.depth < config.maximumDepth) {
-                        state.phase.set(.reporting)
-                        state.result.set(.deadlock)
-                        state.tracesDone += 1
-                    }
-                    Do(Action.deadEnd, when: state.phase == .walking && state.depth < config.maximumDepth) {
-                        state.phase.set(.finishing)
-                        state.result.set(.deadEnd)
-                    }
-                    Do(Action.reachMaximumDepth, when: state.phase == .walking && state.depth == config.maximumDepth) {
-                        state.phase.set(.finishing)
-                        state.result.set(.maximumDepth)
-                    }
-                    Do(Action.walkFailure, when: state.phase == .walking && state.depth < config.maximumDepth) {
-                        state.phase.set(.done)
-                        state.outcome.set(.failed)
-                    }
-
-                    Do(Action.finishInconclusive, when: state.phase == .finishing) {
-                        state.phase.set(.reporting)
-                        state.tracesDone += 1
-                    }
-                    Do(Action.temporalViolation, when: state.phase == .finishing) {
-                        state.phase.set(.reporting)
-                        state.result.set(.temporalViolation)
-                        state.tracesDone += 1
-                    }
-                    Do(Action.finishFailure, when: state.phase == .finishing) {
-                        state.phase.set(.done)
-                        state.outcome.set(.failed)
-                    }
-
-                    Do(Action.reportFailure, when: state.phase == .reporting) {
-                        state.phase.set(.done)
-                        state.outcome.set(.failed)
-                    }
-                    Do(Action.continueRun, when: state.phase == .reporting && state.tracesDone < config.traceCount
-                        && (state.result == .maximumDepth || state.result == .deadEnd)) {
-                        state.phase.set(.ready)
-                    }
-                    Do(Action.returnResult, when: state.phase == .reporting && (state.tracesDone == config.traceCount
-                        || (state.result != .maximumDepth && state.result != .deadEnd))) {
-                        state.phase.set(.done)
-                        state.outcome.set(.returned)
-                    }
-
-                    Invariant("bounded") {
-                        state.tracesDone <= config.traceCount
-                        state.depth <= config.maximumDepth
-                    }
-                    Invariant("doneHasOutcome") {
-                        (state.phase == .done) == (state.outcome != .running)
-                    }
-                    Invariant("returnedHasResult") {
-                        state.outcome != .returned || state.result != .none
-                    }
-                    Invariant("inconclusiveReturnCompletedEveryTrace") {
-                        state.outcome != .returned || (state.result != .maximumDepth && state.result != .deadEnd)
-                            || state.tracesDone == config.traceCount
-                    }
-                    Invariant("returnWithoutWalkIsInitialViolation") {
-                        state.outcome != .returned || state.tracesDone > 0 || state.result == .violation
-                    }
-                    Invariant("walkHasBudget") {
-                        (state.phase != .ready && state.phase != .walking && state.phase != .finishing)
-                            || (state.eligible && state.tracesDone < config.traceCount)
-                    }
-                    Invariant("walkingHasNoResult") {
-                        state.phase != .walking || state.result == .none
-                    }
-                    Invariant("maximumDepthResultIsAtTheLimit") {
-                        state.result != .maximumDepth || state.depth == config.maximumDepth
-                    }
-                    Invariant("noInitialStatesMeansNoneEligible") {
-                        state.outcome != .noInitialStates || (!state.eligible && state.tracesDone == 0)
-                    }
-                    Invariant("nextWalkFollowsOnlyAnInconclusiveOne") {
-                        state.phase != .ready || state.result == .none || state.result == .maximumDepth || state.result == .deadEnd
-                    }
-                    Invariant("finishingHasStopReason") {
-                        state.phase != .finishing || state.result == .maximumDepth || state.result == .deadEnd
-                    }
-                    Invariant("stopBeforeTheLimitIsBelowTheLimit") {
-                        (state.result != .deadEnd && state.result != .deadlock && state.result != .violation)
-                            || state.depth < config.maximumDepth
-                    }
-                    Invariant("reportFollowsAWalkOrAnInitialViolation") {
-                        state.phase != .reporting || state.tracesDone > 0 || (state.result == .violation && state.depth == 0)
-                    }
-        })
+    private func isEnabled(_ step: _EnabledStep) -> Swift.Bool {
+        Swift.preconditionFailure("Evaluate isEnabled(_:) through the generated machine.")
+    }
 
     public struct Machine: SwiftTLA.ConfiguredGeneratedModel, SwiftTLA.PublicDispatchMachine {
         public typealias State = SimulationControl.State
@@ -461,19 +492,19 @@ enum SimulationControl {
                 .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.bounded: .init(file: "SimulationControl.swift", line: 131, column: 9, endLine: 134, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .doneHasOutcome: .init(file: "SimulationControl.swift", line: 135, column: 9, endLine: 137, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .returnedHasResult: .init(file: "SimulationControl.swift", line: 138, column: 9, endLine: 140, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .inconclusiveReturnCompletedEveryTrace: .init(file: "SimulationControl.swift", line: 141, column: 9, endLine: 144, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .returnWithoutWalkIsInitialViolation: .init(file: "SimulationControl.swift", line: 145, column: 9, endLine: 147, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .walkHasBudget: .init(file: "SimulationControl.swift", line: 148, column: 9, endLine: 151, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .walkingHasNoResult: .init(file: "SimulationControl.swift", line: 152, column: 9, endLine: 154, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .maximumDepthResultIsAtTheLimit: .init(file: "SimulationControl.swift", line: 155, column: 9, endLine: 157, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .noInitialStatesMeansNoneEligible: .init(file: "SimulationControl.swift", line: 158, column: 9, endLine: 160, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .nextWalkFollowsOnlyAnInconclusiveOne: .init(file: "SimulationControl.swift", line: 161, column: 9, endLine: 163, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .finishingHasStopReason: .init(file: "SimulationControl.swift", line: 164, column: 9, endLine: 166, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .stopBeforeTheLimitIsBelowTheLimit: .init(file: "SimulationControl.swift", line: 167, column: 9, endLine: 170, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift"),
-                .reportFollowsAWalkOrAnInitialViolation: .init(file: "SimulationControl.swift", line: 171, column: 9, endLine: 173, endColumn: 10, fileID: "SwiftTLA/SimulationControl.swift")]
+            [.bounded: .init(file: "SimulationControl.swift", line: 151, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .doneHasOutcome: .init(file: "SimulationControl.swift", line: 155, column: 5, endLine: 157, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .returnedHasResult: .init(file: "SimulationControl.swift", line: 159, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .inconclusiveReturnCompletedEveryTrace: .init(file: "SimulationControl.swift", line: 163, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .returnWithoutWalkIsInitialViolation: .init(file: "SimulationControl.swift", line: 168, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .walkHasBudget: .init(file: "SimulationControl.swift", line: 172, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .walkingHasNoResult: .init(file: "SimulationControl.swift", line: 177, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .maximumDepthResultIsAtTheLimit: .init(file: "SimulationControl.swift", line: 181, column: 5, endLine: 183, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .noInitialStatesMeansNoneEligible: .init(file: "SimulationControl.swift", line: 185, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .nextWalkFollowsOnlyAnInconclusiveOne: .init(file: "SimulationControl.swift", line: 189, column: 5, endLine: 191, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .finishingHasStopReason: .init(file: "SimulationControl.swift", line: 193, column: 5, endLine: 195, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .stopBeforeTheLimitIsBelowTheLimit: .init(file: "SimulationControl.swift", line: 197, column: 5, endLine: 200, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .reportFollowsAWalkOrAnInitialViolation: .init(file: "SimulationControl.swift", line: 202, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = SimulationControl.Machine
@@ -699,12 +730,12 @@ enum SimulationControl {
         }
         public func _visitFormalProjection<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(
             of snapshot: Snapshot, into sink: inout __SwiftTLAProjectionSink) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.depth, SimulationControl.Machine._nativeFormalVisit6)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.eligible, SimulationControl.Machine._nativeFormalVisit7)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.outcome, SimulationControl.Machine._nativeFormalVisit12)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, SimulationControl.Machine._nativeFormalVisit19)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.result, SimulationControl.Machine._nativeFormalVisit26)
-            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.tracesDone, SimulationControl.Machine._nativeFormalVisit6)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 5), snapshot.state.depth, SimulationControl.Machine._nativeFormalVisit3)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 3), snapshot.state.eligible, SimulationControl.Machine._nativeFormalVisit4)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 1), snapshot.state.outcome, SimulationControl.Machine._nativeFormalVisit9)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 0), snapshot.state.phase, SimulationControl.Machine._nativeFormalVisit16)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 2), snapshot.state.result, SimulationControl.Machine._nativeFormalVisit23)
+            try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.tracesDone, SimulationControl.Machine._nativeFormalVisit3)
             return true
         }
         private struct _Updates: Sendable {
@@ -718,37 +749,13 @@ enum SimulationControl {
 
             func merging(_ other: Self) -> Self? {
                 var result = self
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_phase_0, other._value_phase_0, equivalent: { lhs, rhs in
-            let _mergeEqual__value_phase_0 = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            func _identityEqual0(_ lhs: Phase, _ rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return _nativeValueRank3(lhs) == _nativeValueRank3(rhs)
-                            }
-                            return _identityEqual0(lhs, rhs)
-                        }
-            return _mergeEqual__value_phase_0(lhs, rhs)
-                    }) else {
+                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_phase_0, other._value_phase_0) else {
                     return nil
                 }
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_outcome_1, other._value_outcome_1, equivalent: { lhs, rhs in
-                    let _mergeEqual__value_outcome_1 = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            func _identityEqual0(_ lhs: Outcome, _ rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return _nativeValueRank4(lhs) == _nativeValueRank4(rhs)
-                            }
-                            return _identityEqual0(lhs, rhs)
-                        }
-                    return _mergeEqual__value_outcome_1(lhs, rhs)
-                    }) else {
+                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_outcome_1, other._value_outcome_1) else {
                     return nil
                 }
-                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_result_2, other._value_result_2, equivalent: { lhs, rhs in
-                    let _mergeEqual__value_result_2 = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            func _identityEqual0(_ lhs: TraceResult, _ rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                return _nativeValueRank5(lhs) == _nativeValueRank5(rhs)
-                            }
-                            return _identityEqual0(lhs, rhs)
-                        }
-                    return _mergeEqual__value_result_2(lhs, rhs)
-                    }) else {
+                guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_result_2, other._value_result_2) else {
                     return nil
                 }
                 guard SwiftTLA._NativeMachineOperations.mergeUpdate(&result._value_eligible_3, other._value_eligible_3) else {
@@ -782,7 +789,7 @@ enum SimulationControl {
                     let _value_phase_0: Phase = Phase.`admitting`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder0 = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder0(_selectedInitial!.phase, _value_phase_0) || _initialValueOrder0(_value_phase_0, _selectedInitial!.phase)) else {
                         return
@@ -794,7 +801,7 @@ enum SimulationControl {
                     let _value_outcome_1: Outcome = Outcome.`running`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder1 = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return SimulationControl.Machine._nativeValueRank4(lhs) < SimulationControl.Machine._nativeValueRank4(rhs)
+                        return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder1(_selectedInitial!.outcome, _value_outcome_1) || _initialValueOrder1(_value_outcome_1, _selectedInitial!.outcome)) else {
                         return
@@ -806,7 +813,7 @@ enum SimulationControl {
                     let _value_result_2: TraceResult = TraceResult.`none`
                     evaluatingInitializerOrdinal = nil
                     let _initialValueOrder2 = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                        return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                     }
                     guard _selectedInitial == nil || !(_initialValueOrder2(_selectedInitial!.result, _value_result_2) || _initialValueOrder2(_value_result_2, _selectedInitial!.result)) else {
                         return
@@ -885,7 +892,7 @@ enum SimulationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`admitting`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -909,7 +916,7 @@ enum SimulationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`admitting`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -936,7 +943,7 @@ enum SimulationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`admitting`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -968,7 +975,7 @@ enum SimulationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`admitting`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1003,7 +1010,7 @@ enum SimulationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`admitting`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1039,7 +1046,7 @@ enum SimulationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`ready`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -1074,7 +1081,7 @@ enum SimulationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`walking`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1114,7 +1121,7 @@ enum SimulationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`walking`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1160,7 +1167,7 @@ enum SimulationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`walking`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1206,7 +1213,7 @@ enum SimulationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`walking`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1244,7 +1251,7 @@ enum SimulationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`walking`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1282,7 +1289,7 @@ enum SimulationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`walking`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1315,7 +1322,7 @@ enum SimulationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`finishing`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -1347,7 +1354,7 @@ enum SimulationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`finishing`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -1382,7 +1389,7 @@ enum SimulationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`finishing`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -1409,7 +1416,7 @@ enum SimulationControl {
             let _recordLeft: Phase = _value_phase_0
             let _recordRight: Phase = Phase.`reporting`
             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
@@ -1444,7 +1451,7 @@ enum SimulationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`reporting`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1460,7 +1467,7 @@ enum SimulationControl {
                             let _recordLeft: TraceResult = _value_result_2
                             let _recordRight: TraceResult = TraceResult.`maximumDepth`
                             let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                                        return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1470,7 +1477,7 @@ enum SimulationControl {
                             let _recordLeft: TraceResult = _value_result_2
                             let _recordRight: TraceResult = TraceResult.`deadEnd`
                             let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                                        return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1502,7 +1509,7 @@ enum SimulationControl {
                             let _recordLeft: Phase = _value_phase_0
                             let _recordRight: Phase = Phase.`reporting`
                             let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                                        return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                                     }
                             return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1521,7 +1528,7 @@ enum SimulationControl {
                             let _recordLeft: TraceResult = _value_result_2
                             let _recordRight: TraceResult = TraceResult.`maximumDepth`
                             let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                                        return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                                     }
                             return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -1531,7 +1538,7 @@ enum SimulationControl {
                             let _recordLeft: TraceResult = _value_result_2
                             let _recordRight: TraceResult = TraceResult.`deadEnd`
                             let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                                        return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                                     }
                             return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                                 }())
@@ -2431,14 +2438,14 @@ enum SimulationControl {
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`done`
                 let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) == (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                 let _recordLeft: Outcome = state.state.outcome
                 let _recordRight: Outcome = Outcome.`running`
                 let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank4(lhs) < SimulationControl.Machine._nativeValueRank4(rhs)
+                            return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()))
@@ -2452,7 +2459,7 @@ enum SimulationControl {
                 let _recordLeft: Outcome = state.state.outcome
                 let _recordRight: Outcome = Outcome.`returned`
                 let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank4(lhs) < SimulationControl.Machine._nativeValueRank4(rhs)
+                            return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2462,7 +2469,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`none`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2481,7 +2488,7 @@ enum SimulationControl {
                 let _recordLeft: Outcome = state.state.outcome
                 let _recordRight: Outcome = Outcome.`returned`
                 let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank4(lhs) < SimulationControl.Machine._nativeValueRank4(rhs)
+                            return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2494,7 +2501,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`maximumDepth`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2504,7 +2511,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`deadEnd`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2526,7 +2533,7 @@ enum SimulationControl {
                 let _recordLeft: Outcome = state.state.outcome
                 let _recordRight: Outcome = Outcome.`returned`
                 let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank4(lhs) < SimulationControl.Machine._nativeValueRank4(rhs)
+                            return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2539,7 +2546,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`violation`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2561,7 +2568,7 @@ enum SimulationControl {
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`ready`
                 let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2571,7 +2578,7 @@ enum SimulationControl {
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`walking`
                 let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2581,7 +2588,7 @@ enum SimulationControl {
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`finishing`
                 let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2606,7 +2613,7 @@ enum SimulationControl {
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`walking`
                 let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2616,7 +2623,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`none`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2632,7 +2639,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`maximumDepth`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2651,7 +2658,7 @@ enum SimulationControl {
                 let _recordLeft: Outcome = state.state.outcome
                 let _recordRight: Outcome = Outcome.`noInitialStates`
                 let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank4(lhs) < SimulationControl.Machine._nativeValueRank4(rhs)
+                            return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2685,7 +2692,7 @@ enum SimulationControl {
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`ready`
                 let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2695,7 +2702,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`none`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2705,7 +2712,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`maximumDepth`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2715,7 +2722,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`deadEnd`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2734,7 +2741,7 @@ enum SimulationControl {
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`finishing`
                 let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2744,7 +2751,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`maximumDepth`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2754,7 +2761,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`deadEnd`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2776,7 +2783,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`deadEnd`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2786,7 +2793,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`deadlock`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2796,7 +2803,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`violation`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2818,7 +2825,7 @@ enum SimulationControl {
                 let _recordLeft: Phase = state.state.phase
                 let _recordRight: Phase = Phase.`reporting`
                 let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank3(lhs) < SimulationControl.Machine._nativeValueRank3(rhs)
+                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
                         }
                 return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -2834,7 +2841,7 @@ enum SimulationControl {
                 let _recordLeft: TraceResult = state.state.result
                 let _recordRight: TraceResult = TraceResult.`violation`
                 let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank5(lhs) < SimulationControl.Machine._nativeValueRank5(rhs)
+                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
                         }
                 return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }())
@@ -3030,120 +3037,116 @@ enum SimulationControl {
                 }
             }()
         }
-        private static func _nativeValueRank3(_ value: Phase) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`admitting`:
-                return 0
-            case .`done`:
-                return 1
-            case .`finishing`:
-                return 2
-            case .`ready`:
-                return 3
-            case .`reporting`:
-                return 4
-            case .`walking`:
-                return 5
-            }
-        }
-        private static func _nativeValueRank4(_ value: Outcome) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`failed`:
-                return 0
-            case .`noInitialStates`:
-                return 1
-            case .`returned`:
-                return 2
-            case .`running`:
-                return 3
-            }
-        }
-        private static func _nativeValueRank5(_ value: TraceResult) -> SwiftTLA.TLAValue.IntegerLiteralType {
-            switch value {
-            case .`deadEnd`:
-                return 0
-            case .`deadlock`:
-                return 1
-            case .`maximumDepth`:
-                return 2
-            case .`none`:
-                return 3
-            case .`temporalViolation`:
-                return 4
-            case .`violation`:
-                return 5
-            }
-        }
-        private static func _nativeFormalVisit6<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit3<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.IntegerLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.integer(value)
         }
-        private static func _nativeFormalVisit7<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static func _nativeFormalVisit4<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: SwiftTLA.TLAValue.BooleanLiteralType, _ out: inout __SwiftTLAProjectionSink) throws {
             try out.boolean(value)
         }
-        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("failed"))
-        private static let _nativeFormalLiteral9: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noInitialStates"))
-        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("returned"))
-        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("running"))
-        private static func _nativeFormalVisit12<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Outcome, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral5: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("failed"))
+        private static let _nativeFormalLiteral6: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("noInitialStates"))
+        private static let _nativeFormalLiteral7: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("returned"))
+        private static let _nativeFormalLiteral8: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("running"))
+        private static func _nativeFormalVisit9<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Outcome, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
             case .`failed`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral8)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral5)
             case .`noInitialStates`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral9)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral6)
             case .`returned`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral10)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral7)
             case .`running`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral11)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral8)
             }
         }
-        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admitting"))
-        private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
-        private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("finishing"))
-        private static let _nativeFormalLiteral16: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("ready"))
-        private static let _nativeFormalLiteral17: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reporting"))
-        private static let _nativeFormalLiteral18: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walking"))
-        private static func _nativeFormalVisit19<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral10: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("admitting"))
+        private static let _nativeFormalLiteral11: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("done"))
+        private static let _nativeFormalLiteral12: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("finishing"))
+        private static let _nativeFormalLiteral13: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("ready"))
+        private static let _nativeFormalLiteral14: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("reporting"))
+        private static let _nativeFormalLiteral15: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("walking"))
+        private static func _nativeFormalVisit16<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: Phase, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
             case .`admitting`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral13)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral10)
             case .`done`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral14)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral11)
             case .`finishing`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral15)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral12)
             case .`ready`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral16)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral13)
             case .`reporting`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral17)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral14)
             case .`walking`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral18)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral15)
             }
         }
-        private static let _nativeFormalLiteral20: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("deadEnd"))
-        private static let _nativeFormalLiteral21: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("deadlock"))
-        private static let _nativeFormalLiteral22: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("maximumDepth"))
-        private static let _nativeFormalLiteral23: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("none"))
-        private static let _nativeFormalLiteral24: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("temporalViolation"))
-        private static let _nativeFormalLiteral25: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("violation"))
-        private static func _nativeFormalVisit26<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TraceResult, _ out: inout __SwiftTLAProjectionSink) throws {
+        private static let _nativeFormalLiteral17: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("deadEnd"))
+        private static let _nativeFormalLiteral18: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("deadlock"))
+        private static let _nativeFormalLiteral19: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("maximumDepth"))
+        private static let _nativeFormalLiteral20: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("none"))
+        private static let _nativeFormalLiteral21: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("temporalViolation"))
+        private static let _nativeFormalLiteral22: SwiftTLA._NativeFormalLiteral = SwiftTLA._NativeFormalLiteral(SwiftTLA._nativeFormalString("violation"))
+        private static func _nativeFormalVisit23<__SwiftTLAProjectionSink: SwiftTLA._NativeProjectionSink>(_ value: TraceResult, _ out: inout __SwiftTLAProjectionSink) throws {
             switch value {
             case .`deadEnd`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral20)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral17)
             case .`deadlock`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral21)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral18)
             case .`maximumDepth`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral22)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral19)
             case .`none`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral23)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral20)
             case .`temporalViolation`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral24)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral21)
             case .`violation`:
-                try out.literal(SimulationControl.Machine._nativeFormalLiteral25)
+                try out.literal(SimulationControl.Machine._nativeFormalLiteral22)
             }
         }
-    }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
+        private static func _nativeValueRank24(_ value: Phase) -> SwiftTLA.TLAValue.IntegerLiteralType {
+            switch value {
+            case .`admitting`:
+                return 0
+            case .`done`:
+                return 1
+            case .`finishing`:
+                return 2
+            case .`ready`:
+                return 3
+            case .`reporting`:
+                return 4
+            case .`walking`:
+                return 5
+            }
+        }
+        private static func _nativeValueRank25(_ value: Outcome) -> SwiftTLA.TLAValue.IntegerLiteralType {
+            switch value {
+            case .`failed`:
+                return 0
+            case .`noInitialStates`:
+                return 1
+            case .`returned`:
+                return 2
+            case .`running`:
+                return 3
+            }
+        }
+        private static func _nativeValueRank26(_ value: TraceResult) -> SwiftTLA.TLAValue.IntegerLiteralType {
+            switch value {
+            case .`deadEnd`:
+                return 0
+            case .`deadlock`:
+                return 1
+            case .`maximumDepth`:
+                return 2
+            case .`none`:
+                return 3
+            case .`temporalViolation`:
+                return 4
+            case .`violation`:
+                return 5
+            }
+        }
     }
 }
 
@@ -3159,7 +3162,7 @@ extension SimulationControl.TraceResult: SwiftTLA.FiniteTLAValueDomain, SwiftTLA
 extension SimulationControl.State: SwiftTLA._AuthoredModelState {
 }
 
-extension SimulationControl.Configuration: SwiftTLA._AuthoredConfiguration {
+extension SimulationControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension SimulationControl: SwiftTLA.ModelDefinition {

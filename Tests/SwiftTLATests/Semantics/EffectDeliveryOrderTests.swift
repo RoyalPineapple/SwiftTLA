@@ -39,6 +39,12 @@ struct EffectDeliveryOrderTests {
         let yields = context.finishRecordingBranchYields()
         #expect(yields.map(\.retained) == [true, false])
         #expect(Set(yields.compactMap(\.arm)).count == 2)
+        let locations = try yields.map { yield in
+            let arm = try #require(yield.arm)
+            return try #require(Model.Machine.authoredBranchLocations[arm])
+        }
+        #expect(Set(locations.map(\.line)).count == 2)
+        #expect(locations.allSatisfy { $0.fileID.hasSuffix("EffectDeliveryOrderFixtures.swift") })
         try #require(duplicate.count == 1)
         let destination = duplicate[0].snapshot
         #expect(duplicate[0].state.count == 7)

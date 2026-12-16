@@ -8,8 +8,12 @@ import SwiftSyntax
 func generatedMemberSources(of model: String, in file: String) throws -> [String: String] {
     let fixture = testSourceFile(file)
     let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-    guard let declaration = source.statements.compactMap({ $0.item.as(EnumDeclSyntax.self) })
-        .first(where: { $0.name.text == model }) else {
+    let matchingDeclarations: [any DeclGroupSyntax] = source.statements.compactMap { statement in
+        if let modelEnum = statement.item.as(EnumDeclSyntax.self), modelEnum.name.text == model { return modelEnum }
+        if let modelStruct = statement.item.as(StructDeclSyntax.self), modelStruct.name.text == model { return modelStruct }
+        return nil
+    }
+    guard matchingDeclarations.count == 1, let declaration = matchingDeclarations.first else {
         throw CocoaError(.fileReadCorruptFile)
     }
     var emitter = SwiftEmitter(model: try ModelSourceCompiler.parseAndVerify(declaration))

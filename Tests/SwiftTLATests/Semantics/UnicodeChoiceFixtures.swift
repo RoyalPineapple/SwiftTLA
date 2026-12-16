@@ -2,25 +2,14 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum UnicodeChoice {
-    struct State {
-        var candidates: Set<FormalString>
-        var selected: FormalString = ""
+struct UnicodeChoice {
+    var candidates: Set<FormalString> = Set<FormalString>(["é", "z"])
+    var selected: FormalString = ""
+
+    @Action("pick") mutating func pick() {
+        require(selected == "")
+        selected = candidates.first(where: { _ in true })!
     }
 
-    enum Action: String, CaseIterable, Sendable { case pick }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                candidates: .value(Set<FormalString>(["é", "z"])))
-            Do(Action.pick) {
-                Guard(state.selected == Expr<FormalString>(""))
-                state.selected.set(Select(from: state.candidates) { _ in true })
-            }
-            Invariant("SelectsZ") {
-                state.selected == Expr<FormalString>("") || state.selected == Expr<FormalString>("z")
-            }
-        }
-    }
+    @Invariant("SelectsZ") var selectsZ: Bool { selected == "" || selected == "z" }
 }

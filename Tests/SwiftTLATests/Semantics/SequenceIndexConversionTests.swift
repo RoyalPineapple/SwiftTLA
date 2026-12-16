@@ -88,9 +88,11 @@ struct SequenceIndexConversionTests {
         try machine.send(.reverse)
         #expect((0..<3).map { machine.state.zero.element(at: $0) } == [3, 3, 1])
         let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [1, Int.max])) {
+        // Indices 1 and 2 both overflow; which one is reached first follows the domain's hash order.
+        let error = #expect(throws: NativeMachineEvaluationError.self) {
             try machine.send(.overflowingRotation)
         }
+        #expect([1, 2].contains { error == .integerOverflow(.addition, operands: [$0, Int.max]) }, "\(String(describing: error))")
         #expect(machine.snapshot == before)
     }
 

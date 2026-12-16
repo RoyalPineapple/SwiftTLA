@@ -15,10 +15,10 @@ formal bundles from the generated export API.
 
 ## Generate a machine
 
-Import `SwiftTLA` and `SwiftTLAMacros`. Declare a case-less `@TLAModel` enum
-with one static `spec: TLASpec`. An unnamed `#spec` uses the enclosing model
-name for the TLA+ module. For an example with authored state and actions, see
-the [first counter](CounterAndClock.md#write-and-run-your-first-action).
+Import `SwiftTLA` and `SwiftTLAMacros`. Write a `@TLAModel` struct. Its stored
+variables describe state. Each method marked `@Action` or awaited from a
+`@Process` gives the generated machine an action. The struct name becomes the
+formal module name unless you supply `@TLAModel(named:)`.
 
 **Example ID:** `generated-machine-bounded-model`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/BoundedCounter.swift`
@@ -30,48 +30,41 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum BoundedCounter {
-    struct State { var value: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance, Terminating }
+struct BoundedCounter {
+    var value = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Algorithm("boundedCounter") {
-                Do(Action.advance, when: state.value < 1) {
-                    state.value += 1
-                    Stop()
-                }
-            }
-        }
+    @Process("boundedCounter") mutating func count() async {
+        await advance()
+    }
+
+    mutating func advance() {
+        require(value < 1)
+        value += 1
     }
 }
 ```
 
-This counter advances once. `when:` decides whether the step can start.
-`Stop()` finishes the process after that step. Raising the guard to
-`value < 5` still permits just one increment. This model declares its terminal
-case explicitly. The [first counter](CounterAndClock.md#write-and-run-your-first-action)
-lets the compiler add it. Both expose `.Terminating` and leave the complete
-snapshot unchanged when that action is sent after completion.
+This process awaits one increment and finishes. A second send fails even
+with a higher limit because execution has already reached the end of the
+process. The generated `.Terminating` action preserves the complete snapshot
+after completion.
 
-Choose the form that matches the rule you want to write.
-
-- **Run once.** Put `Do` and `Stop()` directly inside a sequential algorithm.
+- **Run once.** Await the method once in a `@Process`.
+- **Run whenever the guard holds.** Mark the method with `@Action`. A counter
+  starting at zero with `require(value < 5)` can advance five times.
   See the [first counter](CounterAndClock.md#write-and-run-your-first-action).
-- **Run whenever the guard holds.** Put `Do` directly inside `#spec`.
-  A counter starting at zero with guard `value < 5` can advance five times.
-  See [independent atomic steps](DSLDesign.md#independent-atomic-steps).
 
 ## State, actions, and transitions
 
 A caller uses three value types.
 
-- The authored `State` contains the application fields. Reading `machine.state` returns their current values.
+- The generated `State` contains the application fields. Reading `machine.state` returns their current values.
 - `Snapshot` retains the complete execution state, including compiler-owned control state.
 - `Action` contains declared actions and their typed parameters.
 
-A step’s Swift enum case names the generated action. Its raw value names the
-action in TLC. Readers–Writers declares `case enqueueReadRequest = "TryRead"`.
+The method name determines the generated action case. Readers–Writers marks
+`enqueueReadRequest` with `@Action("TryRead", fairness: .weakForEach)` to retain
+the published TLC label.
 
 | Swift machine call | TLC trace |
 | --- | --- |
@@ -104,7 +97,7 @@ returns every distinct successor machine for an action without changing the
 receiver. These values retain process control state and application collection
 bindings, so each branch can continue independently. A disabled action returns
 an empty array. `send(_:)` requires exactly one successor and rejects ambiguous
-actions. A computed `static var initial: Self` on the authored State gives
+actions. A computed `static var initial: State` on the model gives
 `makeMachine()` its default. When fields have explicit initial domains, the
 default must identify one legal snapshot, including its hidden control state.
 Validation explores every legal start in those domains. Without a default,
@@ -130,7 +123,7 @@ typed start when the model declares both.
 
 | Authored form | What the modeled operation does |
 | --- | --- |
-| `[Element]` sequence field | Uses indices `1...count` inside `#spec`. An out-of-range lookup or replacement fails. An ordinary Swift array read outside the model uses Swift indices. |
+| `[Element]` sequence field | Uses Swift indices `0..<count`. The compiler converts the offset to a one-based TLA+ sequence index. An out-of-range lookup or replacement fails. |
 | `ZeroBasedSequence<Element>` | Uses offsets `0..<count`. A value with a gap cannot be stored in this field. |
 | `[Key: Value]` | Looks up domain keys, including sparse integer keys. A modeled read of an absent key fails. Use `updateValue(_:forKey:)` to add or replace a mapping and `removeValue(forKey:)` to remove it. |
 | Dictionary literals and collection spelling | The compiler rejects duplicate literal keys in modeled function bindings. Use one spelling of a collection type throughout the model. |
@@ -185,21 +178,20 @@ location, has no such method.
 Start the [ordered-update exercise](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/OrderedUpdateLesson.swift)
 at `(left: 1, right: 2)`. Copying right to left and then left to right yields
 `(2, 2)` because the second operation reads the first write. For a swap, bind
-the old left value before either write. Both `let originalLeft = state.left`
-and `Let(state.left) { originalLeft in … }` yield `(2, 1)` when the last write
-uses the captured value. The inline form limits the name to its closure.
+either original value in a local `let` before writing that field. Both
+`swapSavingLeft` and `swapSavingRight` yield `(2, 1)`.
 
-Two true `When` arms in `Either` offer two successors. Public `send` refuses
-that action when the destinations differ. Use `If` and `ElseIf` when the first
-matching arm has priority. The exercise's late `Guard` reads the value already
-written by the step. When that guard fails, the whole snapshot stays at its
-starting value. The [exercise tests](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/OrderedUpdateLessonTests.swift)
+The exercise uses `oneOf` and `require` for two possible successors. Public
+`send` refuses that action when the destinations differ. Use `if` and `else if`
+when the first matching branch has priority. The final `require` in `refused`
+reads the preceding write. When that check fails, the whole snapshot stays at
+its starting value. The [exercise tests](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/OrderedUpdateLessonTests.swift)
 send each action and compare the results.
 
 An independent action can write one field twice. Moving that body unchanged
-into a sequential `Algorithm` yields `plusCalRepeatedAssignment` at the
+into one `@Process` turn yields `plusCalRepeatedAssignment` at the
 algorithm's validation scope. The diagnostic asks for a label between the
-writes. Put the writes in separate `Do` steps when the two control points are
+writes. Put the writes in separately awaited methods when the two control points are
 intended. If the operation must stay atomic, compute the result before its
 single write and preserve the original checks and evaluation order. The
 [PlusCal control test](../Tests/SwiftTLATests/Backends/PlusCal/PlusCalTranslatorRuleTests.swift)
@@ -307,15 +299,14 @@ In `MeterAndLog`, a tick issues readings 11 and 12. The pair names
 effect.
 
 ```swift
-static var spec: TLASpec {
-    #spec(running: Meter.self, Log.self) { meter, log, link in
-        Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
-    }
+@PairBuilder
+static func pair(meter: MachineInPair<Meter>, log: MachineInPair<Log>, link: PairLink) -> [any PairComponent] {
+    Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
 }
 ```
 
-The reference uses the action's declared identity, including its
-`@TLAName`. In the identity control, `record(value:)` and `discard(value:)`
+The reference uses the declared action and the formal name from
+`@Action`. In the identity control, `record(value:)` and `discard(value:)`
 both take an `Int` and describe themselves as `DiscardReading(value: 0)`.
 The wire still selects `record`, whose formal name is `StoreReading`. Choosing
 `Log.Action.Delivery.discard` selects a different action with the same
@@ -334,12 +325,10 @@ Checking and replay via `Interleaving` can observe each queued delivery
 as a separate step. In a connected session, unwired effects still go to
 the app's receivers. [Paired dispatch tests](../Tests/SwiftTLATests/Checker/PairedMachineCheckingTests.swift)
 
-The wire checks payload types in their declared order. Two values of the
-same type can still be swapped. In the standalone client, the receiver
-calls `store(state.last, value)` to move the last recorded reading to
-`previous` and store the incoming reading in `last`. Both arguments are
-`Int`. Swapping them would leave `last` at zero and fail the client's
-assertions. Use distinct values when testing positional arguments. [Standalone model](../Tests/Fixtures/IsolationClients/Sources/IsolationClient/MeterAndLog.swift) · [Client assertions](../Tests/Fixtures/IsolationClients/Tests/IsolationClientTests/MeterAndLogClientTests.swift)
+The wire checks payload types in their declared order. The receiver writes
+`previous = last` before `last = value`. The client checks both fields
+after a wire delivery and after sending an action directly. The readings
+differ, so reversing those writes would fail the assertions. [Standalone model](../Tests/Fixtures/IsolationClients/Sources/IsolationClient/MeterAndLog.swift) · [Client assertions](../Tests/Fixtures/IsolationClients/Tests/IsolationClientTests/MeterAndLogClientTests.swift)
 
 For an existing wire with a payload, change `as: Log.Action.record` to
 `as: Log.Action.Delivery.record`. A `String`-backed action with no payload
@@ -471,7 +460,16 @@ evaluation errors throw. Temporal checking and independent equivalence validatio
 remain separate; empty safety results do not establish liveness or equivalence.
 
 For a worked example, see [diagnose a midnight rollover](#diagnose-a-midnight-rollover).
-Declare a specific interaction with `let rollover = Expect(sending: .tick, from: start, toProduce: midnight)`. For rejection use `toFailWith: .noMatchingSuccessor`. Select the binding in `Validation(...).checking(only: [...])`. Each selected expectation initializes its own machine with the scenario configuration and calls public `send` once. An invalid start is reported separately. Rejection compares the complete execution snapshot, including control. Read `report.publicActions` beside the exploration outcome, or call `scenario.checkPublicActions()` to exercise only the interactions.
+Use the generated `Machine.Expect` to name an interaction and supply its action,
+starting state, and expected result. The clock declares
+`ClockModel.Machine.Expect("midnightRollover", sending: .tick, from: startingState, toProduce: midnightState)`.
+Use `toFailWith: .noMatchingSuccessor` to expect a rejection. Pass the
+interaction in the `expectations:` array of `Machine.ValidationScenario.run`.
+Each selected expectation initializes its own machine with the scenario
+configuration and calls public `send` once. An invalid start is reported
+separately. Rejection compares the complete execution snapshot, including
+control. Read `report.publicActions` beside the exploration outcome, or call
+`scenario.checkPublicActions()` to exercise only the interactions.
 
 For a successful send or `.noMatchingSuccessor`, `compiledModel.render(validation: scenario).publicActionChecks` exposes a companion TLA+ module and CFG per selected expectation. Each checks the configured model’s initial state and named action in a one-step run. The ordinary exploration keeps its own check selections. Export reports unsupported evaluation errors, ambiguous-action expectations, and initializers with formal failure predicates. Full-width Swift overflow needs an integer representation the pinned TLC can evaluate. Use `checkPublicActions()` for the native result in those cases.
 
@@ -499,7 +497,7 @@ starting at 1. An initial violation has no transitions. Read its snapshot from
 public dispatch cannot replay.
 
 Use `witness.invariantLocation(for:)` to locate the violated invariant and
-`witness.branch(at:)` to locate the recorded `When` guard when available. These
+`witness.branch(at:)` to locate the recorded authored branch when available. These
 are build-time source ranges with UTF-8 byte columns. Shared reports display
 the portable `fileID`. A local tool can use the separate `file` property to
 open the source revision that produced the machine. Moving a declaration can
@@ -580,8 +578,8 @@ same interaction still fails. Read these outcomes separately in `report.coverage
 [Broken clock fixture](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/NativeReportFixtures.swift) ·
 [External report test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/NativeCoverageClientTests.swift)
 
-To reproduce the bug in the app's `ClockModel`, change the midnight arm's
-`state.hour.set(0)` to `state.hour.set(23)`. Use the same public send as the
+To reproduce the bug in the app's `ClockModel`, change the midnight assignment
+from `hour = hour == 23 ? 0 : hour + 1` to `hour = hour == 23 ? 23 : hour + 1`. Use the same public send as the
 SwiftUI Tick button. `checkPublicActions()` runs only the named interaction
 from its declared 23:59:59 start. The separate report below selects `validTime`
 from one current snapshot, with deadlock checking off and a ten-state limit.
@@ -605,16 +603,16 @@ if case .counterexample(let witness) = report.outcome {
 }
 ```
 
-With `state.hour.set(23)` in the midnight arm, the send produces 23:00:00 and
-`midnightRollover` fails. Changing the arm to `state.hour += 1` instead
+With the hour left at 23, the send produces 23:00:00 and
+`midnightRollover` fails. Changing the assignment to `hour += 1`
 produces 24:00:00. That variant yields a one-tick safety counterexample.
-Use `witness.invariantLocation(for: .validTime)` and `witness.branch(at: 1)`
-to locate the failed declaration and the recorded guard. The external
+Use `witness.invariantLocation(for: .validTime)` to locate the failed
+declaration. The external
 hour-range test exercises a one-tick violation and checks the invariant source
 location, exact start and complete replayed snapshot.
 [External counterexample and replay test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/GeneratedMachineDocumentationTests.swift)
 
-Restore `state.hour.set(0)` and repeat from 23:59:59. The send produces 00:00:00
+Restore `hour = hour == 23 ? 0 : hour + 1` and repeat from 23:59:59. The send produces 00:00:00
 and `midnightRollover` passes. Both the 23:00:00 and 00:00:00 versions keep
 ticking, so their ten-state reports leave the range verdict undetermined for
 this start. The standalone Swift
@@ -645,13 +643,12 @@ Unsupported export operations produce a diagnostic rather than an interpreter fa
 The formal-core compilation API remains for explicit compiler and imported-module boundaries,
 not as the application export route.
 
-The inline specification is authoritative. Its getter must contain one direct
-`#spec` declaration (or return that declaration), with statically admitted model
-structure. Unsupported native operations produce build-time diagnostics.
+The model's struct declaration supplies the state, configuration, actions or
+process turns, and checking properties. Unsupported native operations produce
+build-time diagnostics.
 
 `violatedInvariants(atLevel:)` returns typed `Property` values for false invariants in the current state.
-Pass the behavior length (1 for an initial state, plus one per transition) for
-invariants using `scope.checkingLevel`.
+The behavior length is 1 at the initial state and increases by one per transition.
 `assumptionsHold()` evaluates the declared assumptions. These checks do not remove
 invariant violations from the transition relation.
 
@@ -661,29 +658,17 @@ outside the constraint, even though those states are absent from its transition 
 
 ## Evaluate a module without states
 
-A module with only constants and assumptions has no machine graph. Its model-owned
-`Validation` scenarios provide typed constant bindings. Each scenario has an
-`evaluateAssumptions()` method. Its formal artifact is available from the source compiler.
+A model with only configuration inputs and `@Assumption` predicates has no
+machine graph. A typed `ValidationScenario` supplies the configuration. Call
+`evaluateAssumptions()` to run it, or use the source compiler for its formal artifact.
 
 `evaluateAssumptions()` returns an `AssumptionEvaluation`. Its `satisfied` value
 reports the assumption result. Its `evaluatedValues` array contains each value
-recorded by an evaluated `PrintT` call, in evaluation order. `PrintT` returns
-true. A skipped branch does not record a value. These product APIs need no TLC
-installation or upstream corpus.
-
-The [printed-assumption fixture](../Tests/SwiftTLATests/Checker/AssumptionOnlyValidationFixtures.swift)
-shows both a solution branch and a fallback branch. The
-[Stones model](../Ports/Sources/UpstreamPorts/Stones/Stones.swift) uses the same API
-for a recursive puzzle. `LetRec(_:taking:_:in:)` defines a typed recursive
-operator without a domain restriction. If each call must satisfy a finite
-domain, use `LetRec(_:over:taking:_:in:)`. The recursion must terminate for
-each argument that the model reaches.
-
-`SequenceMapping(length:_:)` builds a one-based formal sequence. Its generated
-Swift value is an array in the same order. `prepending(_:)` puts one value at
-the start of a typed sequence. The
-[sequence test](../Tests/SwiftTLATests/Semantics/SequenceMappingTests.swift)
-compares the native value with its TLA+ output.
+recorded by `printValue(_:)` in evaluation order. A reached call records its
+operand and returns true for the predicate. The Stones model uses it in both
+a solution branch and a fallback branch. Its typed recursive helper computes
+candidate partitions for the configured puzzle.
+[Stones model and configurations](../Ports/Sources/UpstreamPorts/Stones/Stones.swift)
 
 ## API reference
 
@@ -700,6 +685,6 @@ compares the native value with its TLA+ output.
 | Generated `isEnabled(_:)` | Tests whether one typed action is currently permitted. |
 | Generated `Actor` | Serializes access to one generated machine. |
 | Generated `enabledActions()` | Lists the typed actions enabled by the current state. |
-| Generated `validationScenarios()` | Lists the model-owned configurations. |
+| Generated `Machine.ValidationScenario.run` | Builds a named validation from its typed configuration and check selections. |
 | Scenario `evaluateAssumptions()` | Returns the verdict and evaluated `PrintT` values for a state-free module. |
 | Compiler `render(validation:)` | Exports TLA+ and configuration from the same model. |

@@ -23,7 +23,7 @@ struct TLCConfigurationSelectionTests {
 
     @Test("validation selects declared checks without changing the emitted model")
     func selectsChecksFromRenderedModel() throws {
-        let rendered = try CompiledModel(source: """
+        let rendered = try CompiledModel(fixtureSource: """
         @TLAModel
         enum SelectedChecks {
             struct State { var x: Int = 0 }
@@ -65,7 +65,7 @@ struct TLCConfigurationSelectionTests {
 
     @Test("explicit TLC symmetry selection never silently becomes an unreduced check")
     func rejectsUnsupportedSymmetrySelection() throws {
-        let noSymmetry = try CompiledModel(source: """
+        let noSymmetry = try CompiledModel(fixtureSource: """
         @TLAModel
         enum NoSymmetry {
             struct State { var x: Int = 0 }
@@ -88,7 +88,7 @@ struct TLCConfigurationSelectionTests {
             _ = try noSymmetry.tlaBundle(symmetryReduction: .enabled(maximumPermutationCount: 2))
         }
 
-        let declared = try CompiledModel(source: """
+        let declared = try CompiledModel(fixtureSource: """
         @TLAModel
         enum DeclaredSymmetry {
             enum Member: String, CaseIterable, FiniteTLAValueDomain {

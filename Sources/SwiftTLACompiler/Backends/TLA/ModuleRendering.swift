@@ -53,10 +53,8 @@ extension IRProgram {
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
         let typeInvariant = try typeOK(configuredIntegers: false)
-        let postconditions = try behavior.validationScenarios.compactMap { scenario in
-            try scenario.postcondition.map {
-                "\(scenario.postconditionName!) == \(try renderer.state($0))"
-            }
+        let postconditions = try behavior.validationPostconditions.map {
+            "\($0.name) == \(try renderer.state($0.expression))"
         }
         let initialSelection = try plusCalInitialSelectionNames.map { names in
             guard let selected = declarations.selectedInitialPredicates else {
@@ -91,6 +89,10 @@ extension IRProgram {
     }
 
     package func renderModule() throws -> RenderedModule {
+        try renderModule(globalFreeze: nil)
+    }
+
+    func renderModule(globalFreeze: GlobalFreeze?) throws -> RenderedModule {
         // A module of definitions alone gives TLC nothing to check; it reaches TLA+ as an import of a model.
         guard !layout.variables.isEmpty || !behavior.actions.isEmpty || !behavior.invariants.isEmpty
                 || !behavior.reachabilityProperties.isEmpty || !behavior.temporalProperties.isEmpty
@@ -100,7 +102,8 @@ extension IRProgram {
                 actual: "a module that declares only definitions",
                 nextSafeAction: "Export the model that imports this module; its definitions are written where the model uses them.")
         }
-        return try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [])
+        return try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [],
+            globalFreeze: globalFreeze)
     }
 
     package func renderGeneratedModelValue(_ value: CompiledStateQuery) throws -> String {
@@ -153,7 +156,7 @@ extension IRProgram {
             .union(exportedModelValueNames).union(moduleMetadata.modelValueSymbols.values)
             .union(behavior.fairnessProfiles.map(\.operatorName))
             .union(moduleMetadata.symmetrySets.map { "Symm\($0.variableName)" })
-            .union(behavior.validationScenarios.compactMap(\.postconditionName))
+            .union(behavior.validationPostconditions.map(\.name))
             .union(modules.values).union([moduleName, layout.specificationName])
     }
 
@@ -374,7 +377,7 @@ extension IRProgram {
 
     private func renderModule(
         named name: String, owningRoot: String, structuralPath: [String],
-        reserving reservedModuleNames: Set<String>, allowConfiguredIntegers: Bool = true
+        reserving reservedModuleNames: Set<String>, allowConfiguredIntegers: Bool = true, globalFreeze: GlobalFreeze? = nil
     ) throws -> RenderedModule {
         guard moduleMetadata.formalParameters.isEmpty else {
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
@@ -540,16 +543,17 @@ extension IRProgram {
         // The root module states the types of its state variables, just before its assumptions; a module it
         // instances does not repeat them.
         let typeInvariant = structuralPath.isEmpty ? try typeOK(configuredIntegers: renderer.configuredInt64 != nil) : nil
+        let freeze = try globalFreeze.map { try globalFreezeClauses($0, renderer: renderer) }
         var result = try metadata.assembleModule(behavior: behavior, renderer: renderer,
             definitions: [], definitionsBeforeInstances: instanceLines + (typeInvariant.map { [.rendered($0.definition)] } ?? []),
             definitionsAfterInstances: [], instances: instances,
-            recursiveFunctions: renderer.resolvedFunctionDefinitions(), renderedRefinements: renderedRefinements,
+            recursiveFunctions: renderer.resolvedFunctionSections(), renderedRefinements: renderedRefinements,
             renderedFormalModuleReplacements: formalModuleReplacements.map(renderer.formalModuleReplacement),
             configuration: metadata.tlcConfiguration(specificationName: layout.specificationName, behavior: behavior, replacements: replacements,
                 refinementNames: refinements.map(\.name), hasState: !layout.variables.isEmpty)
                 .includingIntrinsicInvariant(typeInvariant?.name),
             requiredStandardModules: requiredStandardModules.union(typeInvariant?.modules ?? []),
-            importedNames: metadata.imports.map { moduleNames[$0] ?? $0 }, instancesAfterBehavior: true)
+            importedNames: metadata.imports.map { moduleNames[$0] ?? $0 }, instancesAfterBehavior: true, globalFreeze: freeze)
         result.moduleReplacements = replacements
         result.imports = imports
         result.importedOwnership = ownership
@@ -573,6 +577,58 @@ extension IRProgram {
         var owned: Set<String> = []
         result.importedOwnership = result.importedOwnership.filter { owned.insert($0.moduleName).inserted }
         return result
+    }
+
+    private func globalFreezeClauses(_ freeze: GlobalFreeze, renderer: TLAEmitter) throws -> GlobalFreezeClauses {
+        let path = "export.\(moduleName).globalFreeze"
+        guard !freeze.fields.isEmpty, Set(freeze.fields.map(\.formalName)).count == freeze.fields.count else {
+            throw CompiledValueType.diagnostic(path, "select distinct state fields to freeze")
+        }
+        let key = StateExpr.freshBoundName("j", avoiding: occupiedNames)
+        let goal = try renderer.stateSource(.value(.integer(freeze.goal)))
+        let level = try TLAExpressionSource.reference("TLCGet").applying([.literal(.string("level"))])
+        let nextLevel = level.infix(.add, .literal(.int(1)))
+        let unfrozen = TLAExpressionSource.literal(.int(0))
+        var clauses = GlobalFreezeClauses()
+        for (index, field) in freeze.fields.enumerated() {
+            guard let variable = layout.variables.first(where: {
+                $0.formalName == field.formalName && $0.declaration.name == field.sourceName && $0.exposesPublicState
+            }), variable.authoredSwiftType == .swiftDictionary(.swiftString, .int), variableTypes[variable.id] == .dictionary(.string, .int) else {
+                throw CompiledValueType.diagnostic(path + "." + field.formalName, "expected a [String: Int] state field")
+            }
+            let slot = index + 2
+            guard !layout.checkingRegisters.contains(where: { $0.id.ordinal == slot }) else {
+                throw CompiledValueType.diagnostic(path, "checking register \(slot) is already in use")
+            }
+            let id = TLAExpressionSource.literal(.int(slot))
+            let register = try TLAExpressionSource.reference("TLCGet").applying([id])
+            let set = TLAExpressionSource.reference("TLCSet")
+            let initial = try set.applying([id, unfrozen])
+            clauses.initializations.append(.declaration("ASSUME \(initial)"))
+
+            let current = TLAExpressionSource.reference(field.formalName)
+            let next = TLAExpressionSource.assembled("\(current)'")
+            let thresholdAllowsMove = register.equal(to: unfrozen).infix(.or, level.infix(.lessThan, register))
+            clauses.filters.append(thresholdAllowsMove.infix(.or, next.equal(to: current)).parenthesized())
+
+            let reachesGoal = try next[.reference(key)].equal(to: goal)
+                .quantified(.existential, name: key, in: next.domain, spacedColon: true)
+            let firstGoal = register.equal(to: unfrozen).infix(.and, reachesGoal).parenthesized()
+            let update = try set.applying([id, nextLevel])
+            clauses.updates.append(firstGoal.infix(.implies, update).parenthesized())
+        }
+        return clauses
+    }
+}
+
+struct GlobalFreezeClauses {
+    var initializations: [TLAModuleSource.Section] = []
+    var filters: [TLAExpressionSource] = []
+    var updates: [TLAExpressionSource] = []
+
+    func appending(to body: TLAExpressionSource) -> TLAExpressionSource {
+        // TLC must bind the successor and accept every frozen field before it may record a new threshold.
+        .joined([body.parenthesized()] + filters + updates, by: .and)
     }
 }
 
@@ -622,7 +678,7 @@ extension CompiledModuleMetadata {
             definitionsBeforeInstances: (formalRecursion + module.definitionsBeforeInstances.map { definitions[$0] })
                 .map(TLAModuleSource.Section.rendered),
             definitionsAfterInstances: module.definitionsAfterInstances.map { definitions[$0] },
-            instances: instances, recursiveFunctions: recursiveFunctions,
+            instances: instances, recursiveFunctions: recursiveFunctions.map(TLAModuleSource.Section.rendered),
             renderedRefinements: renderedRefinements,
             renderedFormalModuleReplacements: renderedFormalModuleReplacements,
             configuration: tlcConfiguration(specificationName: layout.specificationName, behavior: semantics.behavior,
@@ -634,9 +690,10 @@ extension CompiledModuleMetadata {
     func assembleModule(
         behavior: CompiledBehavior, renderer: TLAEmitter,
         definitions: [String], definitionsBeforeInstances: [TLAModuleSource.Section], definitionsAfterInstances: [String],
-        instances: [TLAModuleSource.Section], recursiveFunctions: [String], renderedRefinements: [String],
+        instances: [TLAModuleSource.Section], recursiveFunctions: [TLAModuleSource.Section], renderedRefinements: [String],
         renderedFormalModuleReplacements: [String], configuration: TLCConfiguration,
-        requiredStandardModules: Set<StandardModule>, importedNames: [String], instancesAfterBehavior: Bool = false
+        requiredStandardModules: Set<StandardModule>, importedNames: [String], instancesAfterBehavior: Bool = false,
+        globalFreeze: GlobalFreezeClauses? = nil
     ) throws -> RenderedModule {
         let layout = renderer.layout
         let functionLevels = renderer.functionLevels()
@@ -694,7 +751,8 @@ extension CompiledModuleMetadata {
             }
             var renderer = renderer
             let guardDefinitions = try renderer.outlineGuards(for: compiled)
-            let renderedBody = try renderer.actionSource(compiled.body)
+            let body = try renderer.actionSource(compiled.body)
+            let renderedBody = globalFreeze?.appending(to: body) ?? body
             return DirectModuleAction(
                 guardDefinitions: guardDefinitions,
                 sourceName: declaration.declaration.name,
@@ -714,7 +772,7 @@ extension CompiledModuleMetadata {
             )
         }
         let directOutput = try renderedDirectModuleSource(
-            definitionsBeforeInstances: definitionsBeforeInstances,
+            definitionsBeforeInstances: definitionsBeforeInstances + (globalFreeze?.initializations ?? []),
             definitionsAfterInstances: definitionsAfterInstances,
             renderedInstances: instances,
             recursiveFunctions: recursiveFunctions,
@@ -729,7 +787,7 @@ extension CompiledModuleMetadata {
             renderer: renderer,
             layout: layout,
             behavior: behavior,
-            requiredStandardModules: requiredStandardModules,
+            requiredStandardModules: requiredStandardModules.union(globalFreeze == nil ? [] : [.tlc, .naturals]),
             importedNames: importedNames,
             instancesAfterBehavior: instancesAfterBehavior
         )
@@ -764,7 +822,7 @@ extension CompiledModuleMetadata {
         definitionsBeforeInstances: [TLAModuleSource.Section],
         definitionsAfterInstances: [String],
         renderedInstances: [TLAModuleSource.Section],
-        recursiveFunctions: [String],
+        recursiveFunctions: [TLAModuleSource.Section],
         renderedInvariants: [TLAModuleSource.Section],
         renderedTemporalProperties: [TLAModuleSource.Section],
         renderedConstraint: TLAModuleSource.Section?,
@@ -830,7 +888,7 @@ extension CompiledModuleMetadata {
                 + renderer.checkedCallDeclarations())
             for replacement in renderedFormalModuleReplacements { group([replacement]) }
             for definition in definitionsBeforeInstances { completed += [definition, .blank] }
-            group(recursiveFunctions)
+            if !recursiveFunctions.isEmpty { completed += recursiveFunctions + [.blank] }
             if !instancesAfterBehavior {
                 for instance in instances { completed += [instance, .blank] }
             }
@@ -1456,12 +1514,10 @@ extension CompiledModuleMetadata {
         for view in behavior.validationViews {
             lines.append(try .definition("__SwiftTLAView\(view.index)", body: renderer.stateSource(view.expression)))
         }
-        for scenario in behavior.validationScenarios {
-            if let postcondition = scenario.postcondition {
-                lines.append(try .definition(scenario.postconditionName!, body: renderer.stateSource(postcondition)))
-            }
+        for postcondition in behavior.validationPostconditions {
+            lines.append(try .definition(postcondition.name, body: renderer.stateSource(postcondition.expression)))
         }
-        if !behavior.validationViews.isEmpty || behavior.validationScenarios.contains(where: { $0.postcondition != nil }) {
+        if !behavior.validationViews.isEmpty || !behavior.validationPostconditions.isEmpty {
             lines.append(.blank)
         }
         lines.append(contentsOf: renderedTemporalProperties)
@@ -1502,7 +1558,7 @@ extension CompiledModuleMetadata {
             refinements: refinementNames,
             symmetry: symmetrySets.map { "Symm\($0.variableName)" },
             viewOperators: behavior.validationViews.map { "__SwiftTLAView\($0.index)" },
-            postconditionOperators: behavior.validationScenarios.compactMap(\.postconditionName)
+            postconditionOperators: behavior.validationPostconditions.map(\.name)
         )
     }
 

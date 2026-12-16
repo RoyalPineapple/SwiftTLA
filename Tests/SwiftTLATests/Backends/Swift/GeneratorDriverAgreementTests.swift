@@ -37,7 +37,14 @@ struct GeneratorDriverAgreementTests {
             sourceFiles: [file: .init(moduleName: "Model", fullFilePath: absolutePath)])
         let generated = try MacroExpansionHost.expandEngineModel(file, in: context)
         #expect(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
-        return (generated, expand(file, uniqueNamePrefix: compilerNames))
+        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+        // The stock in-process expander can lose the enclosing name on a synthesized State.
+        // Require the real generator to target the nested State and correct only the simulated host.
+        let target = "extension \(model.name.text).State: SwiftTLA._AuthoredModelState"
+        #expect(generated.components(separatedBy: target).count == 2)
+        let compiler = expand(file, uniqueNamePrefix: compilerNames)
+            .replacingOccurrences(of: "extension State: SwiftTLA._AuthoredModelState", with: target)
+        return (generated, compiler)
     }
 
     /// Where two lists of members' tokens first differ, with the next tokens of each.
@@ -58,17 +65,17 @@ struct GeneratorDriverAgreementTests {
         let source = try String(contentsOf: Self.fixture, encoding: .utf8)
         let (generator, compiler) = try Self.expansions(source)
         #expect(generator.contains(".init(file: \"\(Self.absolutePath)\", line: "))
-        #expect(generator.contains("_swiftTLASaved_doubled"))
+        #expect(generator.contains("__atomic_"))
         #expect(!generator.contains("__macro_local_"))
         #expect(compiler == generator)
 
         // CompiledModel writes the member role's declarations; the expansion inserts them, re-indented, at the end of
         // the model's member block. Compare them token for token.
-        let members = try CompiledModel(source: source, declarationNamed: "SourceLayoutModel", fileName: Self.absolutePath,
+        let members = try CompiledModel(fixtureSource: source, declarationNamed: "SourceLayoutModel", fileName: Self.absolutePath,
             fileID: "Model/\(Self.fixture.lastPathComponent)")
             .nativeMembers()
         let expanded = try #require(Parser.parse(source: generator).statements.lazy
-            .compactMap { $0.item.as(EnumDeclSyntax.self) }.first { $0.name.text == "SourceLayoutModel" })
+            .compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == "SourceLayoutModel" })
         let inserted = expanded.memberBlock.members.suffix(members.count).map { Self.tokens($0.decl) }
         let written = members.map { Self.tokens($0) }
         #expect(inserted == written, "\(Self.firstDifference(inserted, written))")
@@ -77,7 +84,7 @@ struct GeneratorDriverAgreementTests {
     @Test("The generator retains an authored name that resembles a generated-member marker")
     func preservesAuthoredAlias() throws {
         let source = try String(contentsOf: Self.fixture, encoding: .utf8)
-        let anchor = "enum SourceLayoutModel {"
+        let anchor = "struct SourceLayoutModel {"
         try #require(source.components(separatedBy: anchor).count == 2)
         let alias = "typealias `__swiftTLAGeneratorMember0` = Swift.Void"
         let (generator, compiler) = try Self.expansions(source.replacingOccurrences(of: anchor, with: "\(anchor)\n    \(alias)"))
@@ -91,6 +98,11 @@ struct GeneratorDriverAgreementTests {
         let fixture = testSourceFile("GeneratorDriverAgreementFixtures.swift")
         let (generator, compiler) = try Self.expansions(try String(contentsOf: fixture, encoding: .utf8))
         #expect(generator.contains("_swiftTLAStateDefault_count()"))
+        let tokens = Self.tokens(Parser.parse(source: generator))
+        #expect(!tokens.contains("Fields"))
+        #expect(!tokens.contains("InitialDomains"))
+        #expect(!tokens.contains("initially"))
+        #expect(!tokens.contains("_fields"))
         #expect(!generator.contains("__macro_local_"))
         #expect(compiler == generator)
         // The plugin compiled the same helpers into this test target.

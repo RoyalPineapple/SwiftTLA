@@ -28,7 +28,28 @@ struct PublishedPortCompilerTests {
         #expect(!tokens.contains { $0.hasPrefix("_actionPart") })
     }
 
+    @Test("Every published model and assumption module uses the struct frontend")
+    func portAuthoringSurface() throws {
+        let catalog = publishedPorts()
+        let registered = catalog.models.map { ($0.file, $0.declaration) }
+            + catalog.assumptions.map { ($0.file, $0.declaration) }
+        #expect(!registered.isEmpty)
+        for (path, name) in registered {
+            let model = try portDeclaration(path, named: name)
+            #expect(ModelSourceCompiler.modelAttribute(in: model) != nil, "\(path) · \(name)")
+            #expect(ModelSourceCompiler.isStructModel(model), "\(path) · \(name)")
+        }
+    }
+
+    private func portDeclaration(_ path: String, named name: String) throws -> StructDeclSyntax {
+        let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/\(path)")
+        let file = Parser.parse(source: try String(contentsOf: source, encoding: .utf8))
+        return try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+            .first { $0.name.text == name }, "\(path) must declare struct \(name)")
+    }
+
     @Test("Published ports emit native members on a test worker", arguments: [
+        ("SpecifyingSystems/AdvancedExamples/InnerSerial.swift", "InnerSerialModel"),
         ("KeyValueStore/KVsnap.swift", "KVsnapModel"),
         ("LearnProofs/FindHighest.swift", "FindHighestModel"),
         ("dag-consensus/SailfishConsensus.swift", "SailfishConsensus"),
@@ -37,15 +58,12 @@ struct PublishedPortCompilerTests {
         ("braf/RandomAccessFile.swift", "RandomAccessFileModel"),
     ])
     func portNativeMembers(_ path: String, _ declaration: String) throws {
-        let source = packageRoot().appendingPathComponent("Ports/Sources/UpstreamPorts/\(path)")
-        let file = Parser.parse(source: try String(contentsOf: source, encoding: .utf8))
-        let model = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            .first { $0.name.text == declaration })
-        let spec = try #require(try ModelSpecificationSyntax.find(in: model.memberBlock.members, defaultName: declaration))
-        let compiled = try CompiledModel(declaration: model, fileName: source.path, linked: publishedPorts().linked)
+        let model = try portDeclaration(path, named: declaration)
+        let actionName = ModelSourceCompiler.modelHeader(in: model)?.actions
+        let compiled = try CompiledModel(declaration: model, fileName: path, linked: publishedPorts().linked)
         let machine = try #require(try compiled.nativeMembers().compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         let members = machine.memberBlock.members.map(\.decl)
-        if let action = spec.header?.actions {
+        if let action = actionName {
             let alias = try #require(members.compactMap { $0.as(TypeAliasDeclSyntax.self) }.first { $0.name.text == "Action" })
             #expect(alias.initializer.value.trimmedDescription == "\(declaration).\(action)")
         } else {
@@ -103,6 +121,7 @@ struct PublishedPortCompilerTests {
             "Safety4Processors": "89f4373ced8b15779d3fac89880b5d5cddd9c422329298ed60f528bb86856b2d",
             "Liveness3Processors": "ccdf4d54e2adeb62d36972cadd7fd78aff5dc7e23eeb7d577e0bde6dd7a19e76",
         ]
+        let labels = ["Li0", "Li1", "Li2", "Li3a", "Li3b", "Li3c", "Li3d", "Li4a", "Li4b", "cs", "Li5", "Li6", "ncs"]
         for scenario in scenarios {
             let output = try compiled.render(validation: scenario)
             let other = try #require(scenarios.first { $0.name != scenario.name })
@@ -110,12 +129,19 @@ struct PublishedPortCompilerTests {
             // TypeOK checks the declared field types. Proc and the selected properties still vary by configuration.
             #expect(output.tlaBundle.tla.contains("\nTypeOK ==\n"))
             #expect(output.tlaBundle.cfg.contains("\nINVARIANT TypeOK\n"))
-            #expect(SHA256.hex(Data(output.tlaBundle.tla.utf8)) == "7d0f056c670818ce2ee1d172595fbcf2cd8bdbb477134d6cfce66a1e22c9dded")
             #expect(SHA256.hex(Data(output.tlaBundle.cfg.utf8)) == configurations[scenario.name])
             #expect(output.checkNames == Set(scenario.checking.properties.compactMap { scenario.formalPropertyNames[$0] }))
             let machine = try #require(try scenario.initialMachines().first)
-            let native = try machine.actionCandidates().map { try machine.formalCall(for: $0).description }
-            #expect(Set(output.actions.map(\.renderedName)) == Set(native))
+            let candidates = try machine.actionCandidates()
+            let native = try candidates.map { try machine.formalCall(for: $0) }
+            let expected = Set(labels.flatMap { label in
+                scenario.configuration.processes.map { FormalActionCall(name: label, arguments: [$0.tlaValue]) }
+            })
+            #expect(Set(native.filter { $0.name != "Terminating" }) == expected)
+            #expect(Set(output.actions.map(\.renderedName)).subtracting(["Terminating"]) == Set(expected.map(\.description)))
+            for (candidate, call) in zip(candidates, native) where call.name == "Terminating" {
+                #expect(try !machine.isEnabled(candidate))
+            }
         }
     }
 

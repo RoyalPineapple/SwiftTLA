@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Foundation
 #if canImport(os)
 import os
@@ -13,7 +14,7 @@ import UpstreamParity
 struct PublicActionExpectationTests {
     @Test("a returned builder keeps the registered identity of its selected interaction")
     func returnedBuilderOwnsTheSelectedReference() throws {
-        final class CapturedCheck: PublicActionDeclaration {
+        final class CapturedCheck: PublicActionDeclaration, SpecComponent {
             #if canImport(os)
             let storage: OSAllocatedUnfairLock<PropertyReference>
             #else
@@ -70,44 +71,71 @@ struct PublicActionExpectationTests {
         import SwiftTLA
         import SwiftTLAMacros
         @TLAModel struct Branch {
-            struct State { var value = 0 }
-            enum Step: String, CaseIterable, Sendable { case choose, other, Terminating }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Step.self) { state in
-                    Algorithm("branch") {
-                        Do(Step.choose) {
-                            Either {
-                                When(state.value == 0) { Goto(Step.choose) }
-                                When(state.value == 1) { Goto(Step.other) }
-                            }
-                        }
-                        Do(Step.other) { Goto(Step.choose) }
-                    }
-                    let stays = Expect(sending: .choose, from: .init(value: 0), toProduce: .init(value: 0))
-                    Validation("selfLoop") {}.checking(only: [stays])
+            var value = 0
+
+            @Process("branch") mutating func run() async {
+                while true {
+                    while await choose() {}
+                    await other()
                 }
+            }
+
+            mutating func choose() -> Bool {
+                let repeatChoice = oneOf(Set([false, true]))
+                if repeatChoice {
+                    require(value == 0)
+                    return true
+                } else {
+                    require(value == 1)
+                    return false
+                }
+            }
+
+            mutating func other() {}
+        }
+
+        enum BranchChecks {
+            static let selfLoop = Branch.Machine.ValidationScenario.run("selfLoop", checking: [],
+                expectations: [.init("stays", sending: .choose, from: .init(value: 0), toProduce: .init(value: 0))])
+
+            static func checkRoutes(ambiguous: Bool) throws {
+                var machine = try Branch.Machine.makeMachine()
+                let before = machine.snapshot
+                let successors = try machine.successors(for: .choose)
+                precondition(successors.allSatisfy { $0.state == machine.state })
+                if ambiguous {
+                    precondition(Set(successors.map(\\.snapshot)).count == 2)
+                    do {
+                        try machine.send(.choose)
+                        preconditionFailure("distinct process positions must make public send ambiguous")
+                    } catch GeneratedMachineError.ambiguousAction {}
+                } else {
+                    precondition(successors.map(\\.snapshot) == [before])
+                    try machine.send(.choose)
+                }
+                precondition(machine.snapshot == before)
             }
         }
         """
         let cases = [
-            (clock, "ClockModel", "clockCorrectness", "toProduce: .init(hour: 0", "toProduce: .init(hour: 23"),
-            (camera, "CameraWorkflow", "cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0)"),
-            (branch, "Branch", "selfLoop", "When(state.value == 1)", "When(state.value == 0)")
+            (clock, "ClockModel", "ClockChecks.clockCorrectness", "toProduce: .init(hour: 0", "toProduce: .init(hour: 23"),
+            (camera, "CameraWorkflow", "CameraChecks.cameraStart", "toFailWith: .noMatchingSuccessor", "toProduce: .init(phase: .recording, previewedItem: 0, currentAttempt: 0, lastSavedAttempt: 0, lastFailedAttempt: 0)"),
+            (branch, "Branch", "BranchChecks.selfLoop", "require(value == 1)", "require(value == 0)")
         ]
-        for (source, model, scenario, original, wrong) in cases {
+        for (source, model, selection, original, wrong) in cases {
             try #require(source.components(separatedBy: original).count == 2)
             for correct in [true, false] {
                 let code = correct ? source : source.replacingOccurrences(of: original, with: wrong)
                 let output = work.appendingPathComponent("\(model)-\(correct)")
                 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
-                let selected = model == "CameraWorkflow" ? "CameraChecks.cameraStart" : model == "ClockModel" ? "ClockChecks.clockCorrectness" : "try \(model).validationScenarios().first { $0.name == \(String(reflecting: scenario)) }!"
+                let routeCheck = model == "Branch" ? "try BranchChecks.checkRoutes(ambiguous: \(!correct))" : ""
                 let client = try runExternalGeneratedConsumer(code + "\n" + #"""
                 import SwiftTLACompiler
                 import Foundation
-                import Foundation
                 @main struct Client {
                     static func main() throws {
-                        let scenario = \#(selected)
+                        \#(routeCheck)
+                        let scenario = \#(selection)
                         let native = try scenario.checkPublicActions()
                         let checks = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "\#(model)").render(validation: scenario).publicActionChecks
                         precondition(checks.count == 1 && native.map(\.name) == checks.map(\.name))
@@ -183,19 +211,23 @@ struct PublicActionExpectationTests {
     func clockMutations() throws {
         let url = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
         var clock = try String(contentsOf: url, encoding: .utf8)
-        for (before, after) in [("hour: 0...23, minute: 0...59, second: 0...59", "hour: 23...23, minute: 59...59, second: 59...59"),
+        for (before, after) in [("hour: Int = oneOf(0...23)", "hour: Int = oneOf(23...23)"),
+                                ("minute: Int = oneOf(0...59)", "minute: Int = oneOf(59...59)"),
+                                ("second: Int = oneOf(0...59)", "second: Int = oneOf(59...59)"),
+                                ("static var initial: State { .init(hour: 0, minute: 0, second: 0) }",
+                                 "static var initial: State { .init(hour: 23, minute: 59, second: 59) }"),
                                 ("expectations: [midnightRollover]", "deadlock: nil, expectations: [midnightRollover]")] {
             try #require(clock.components(separatedBy: before).count == 2)
             clock = clock.replacingOccurrences(of: before, with: after)
         }
-        let reset = "state.hour.set(0)"
-        let midnight = "When(state.second == 59, state.minute == 59, state.hour == 23)"
+        let reset = "hour = hour == 23 ? 0 : hour + 1"
+        let tick = "mutating func tick() {"
         try #require(clock.components(separatedBy: reset).count == 2)
-        try #require(clock.components(separatedBy: midnight).count == 2)
-        let wrong = clock.replacingOccurrences(of: reset, with: "state.hour.set(23)")
+        try #require(clock.components(separatedBy: tick).count == 2)
+        let wrong = clock.replacingOccurrences(of: reset, with: "hour = hour == 23 ? 23 : hour + 1")
         let disabled = clock.replacingOccurrences(of: "ClockModel", with: "DisabledClock")
             .replacingOccurrences(of: "ClockChecks", with: "DisabledClockChecks")
-            .replacingOccurrences(of: midnight, with: "When(state.second == 59, state.minute == 59, state.hour == 24)")
+            .replacingOccurrences(of: tick, with: tick + "\n        require(hour != 23 || minute != 59 || second != 59)")
         let client = try runExternalGeneratedConsumer([wrong, disabled, #"""
         @main struct Client {
             static func verify<S: ModelValidationScenario>(_ scenario: S, observed: String) throws {
@@ -408,32 +440,32 @@ struct PublicActionExpectationTests {
         let client = try runExternalGeneratedConsumer(#"""
         import SwiftTLACompiler
         import Foundation
-        import Foundation
         import SwiftTLA
         import SwiftTLAMacros
 
         @TLAModel struct Accumulator {
-            struct State { var value = 9223372036854775807 }
-            struct Configuration { @TLADomain(IntRange(1, through: 2)) let increment: Int }
-            enum Step: String, CaseIterable, Sendable { case add }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Step.self, configuration: Configuration.self) { (state: State.Fields, config: Configuration.Fields) in
-                    Algorithm("accumulate") { Loop(Step.add) { state.value += config.increment } }
-                    let overflow = Expect(sending: .add, from: .init(value: Int.max),
-                                          toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))
-                    let reversed = Expect(sending: .add, from: .init(value: Int.max),
-                                          toFailWith: .integerOverflow(.addition, operands: [2, Int.max]))
-                    SwiftTLA.Validation("one") { Bind(config.increment, to: 1) }.checking(only: [overflow])
-                    SwiftTLA.Validation("two") { Bind(config.increment, to: 2) }.checking(only: [overflow, reversed])
-                }
+            @TLADomain(IntRange(1, through: 2)) let increment: Int
+            var value: Int = 9_223_372_036_854_775_807
+
+            @Process("accumulate") mutating func run() async {
+                while true { await add() }
             }
+
+            mutating func add() { value += increment }
         }
         @main struct Client {
             static func main() throws {
-                let scenarios = try Accumulator.validationScenarios()
+                let overflow = Accumulator.Machine.Expect("overflow", sending: .add, from: .init(value: Int.max),
+                    toFailWith: .integerOverflow(.addition, operands: [Int.max, 2]))
+                let reversed = Accumulator.Machine.Expect("reversed", sending: .add, from: .init(value: Int.max),
+                    toFailWith: .integerOverflow(.addition, operands: [2, Int.max]))
+                let oneScenario = try Accumulator.Machine.ValidationScenario.run("one",
+                    configuration: .init(increment: 1), checking: [], expectations: [overflow])
+                let twoScenario = try Accumulator.Machine.ValidationScenario.run("two",
+                    configuration: .init(increment: 2), checking: [], expectations: [overflow, reversed])
                 let root = URL(fileURLWithPath: \#(String(reflecting: work.path)))
                 var projected: [[String]] = []
-                for scenario in scenarios where ["one", "two"].contains(scenario.name) {
+                for scenario in [oneScenario, twoScenario] {
                     let rendered = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "Accumulator").render(validation: scenario)
                     let native = try scenario.checkPublicActions()
                     precondition(native.map(\.name) == rendered.publicActionChecks.map(\.name))
@@ -471,8 +503,8 @@ struct PublicActionExpectationTests {
                         }
                     }
                 }
-                let one = try scenarios.first { $0.name == "one" }!.checkPublicActions()
-                let two = try scenarios.first { $0.name == "two" }!.checkPublicActions()
+                let one = try oneScenario.checkPublicActions()
+                let two = try twoScenario.checkPublicActions()
                 precondition(one.map(\.verdict) == [.failed] && two.map(\.verdict) == [.passed, .failed])
                 print(String(decoding: try JSONEncoder().encode(projected), as: UTF8.self))
             }

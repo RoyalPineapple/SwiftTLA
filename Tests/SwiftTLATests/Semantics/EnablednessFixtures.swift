@@ -1,51 +1,37 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 // Formal-boundary fixture: an invalid action exposes premature enabledness evaluation.
 @TLAModel
-enum GuardedEnabledness {
-    struct State {
-        var count: Int = 0
-    }
+struct GuardedEnabledness {
+    var count: Int = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case divide
-        case stay
-        case guardedStay
-        case blocked
-    }
+    @Action("divide") mutating func divide() { count = 1 / count }
+    @Action("stay") mutating func stay() { require(true) }
+    @Action("guardedStay") mutating func guardedStay() { require(count == 0 || isEnabled(.action(.divide))) }
+    @Action("blocked") mutating func blocked() { require(count > 0 && isEnabled(.action(.divide))) }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GuardedEnabledness") { state in
-            let divide = Do(Action.divide) { Assign(state.count, to: 1 / state.count) }
-            let stay = Do(Action.stay) { Skip() }
-            let guardedStay = Do(Action.guardedStay) {
-                Guard(state.count == 0 || divide.enabled)
-            }
-            Do(Action.blocked) {
-                Guard(state.count > 0 && divide.enabled)
-            }
-            Constraint(state.count == 0 || divide.enabled)
-            Invariant("guardedInvariant") { state.count == 0 || divide.enabled }
-            Invariant("demandedInvariant") { divide.enabled }
-            Reachable("guardedReachable") { state.count == 0 || divide.enabled }
-            Reachable("demandedReachable") { divide.enabled }
-            Temporal("stutter", .alwaysStep(on: state.count) { before, after in divide.enabled })
-            Temporal("guarded", .always(state.count == 0 || divide.enabled))
-            Temporal("alternative", .always(stay.enabled || divide.enabled))
-            Temporal("demanded", .always(divide.enabled))
-            Temporal("transitive", .always(guardedStay.enabled))
-        }
-    }
+    @Constraint var admissibleCount: Bool { count == 0 || isEnabled(.action(.divide)) }
+    @Invariant("guardedInvariant") var guardedInvariant: Bool { count == 0 || isEnabled(.action(.divide)) }
+    @Invariant("demandedInvariant") var demandedInvariant: Bool { isEnabled(.action(.divide)) }
+    @Reachable("guardedReachable") var guardedReachable: Bool { count == 0 || isEnabled(.action(.divide)) }
+    @Reachable("demandedReachable") var demandedReachable: Bool { isEnabled(.action(.divide)) }
+
+    @Temporal("stutter") var stutter: TemporalProperty { .alwaysStep(on: count) { before, after in isEnabled(.action(.divide)) } }
+    @Temporal("guarded") var guarded: TemporalProperty { .always(count == 0 || isEnabled(.action(.divide))) }
+    @Temporal("alternative") var alternative: TemporalProperty { .always(isEnabled(.action(.stay)) || isEnabled(.action(.divide))) }
+    @Temporal("demanded") var demanded: TemporalProperty { .always(isEnabled(.action(.divide))) }
+    @Temporal("transitive") var transitive: TemporalProperty { .always(isEnabled(.action(.guardedStay))) }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum BoundStepEnabledness {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) package let choices: Set<Int>
     }
 
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -68,7 +54,7 @@ enum BoundStepEnabledness {
                     && finish.enabled == (state.count >= 2)
             }
             Temporal("Finished", .eventually(finish.enabled))
-            SwiftTLA.Validation("choicesValidation", label: "Choices") {
+            Validation("choicesValidation", label: "Choices") {
                 Bind(config.choices, to: Set<Int>([1, 2]))
             }
         }

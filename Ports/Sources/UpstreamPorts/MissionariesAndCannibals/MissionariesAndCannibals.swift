@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 // Upstream: specifications/MissionariesAndCannibals/MissionariesAndCannibals.tla.
 @TLAModel
-package enum MissionariesAndCannibalsModel {
+package struct MissionariesAndCannibalsModel {
     package enum Person: String, CaseIterable {
         case m1, m2, m3, c1, c2, c3
         case apM1 = "m1_OF_PERSON", apM2 = "m2_OF_PERSON", apM3 = "m3_OF_PERSON"
@@ -24,56 +24,40 @@ package enum MissionariesAndCannibalsModel {
         case east = "E", west = "W"
     }
 
-    package struct Configuration {
-        @TLAName("Missionaries") package let missionaries: Set<Person>
-        @TLAName("Cannibals") package let cannibals: Set<Person>
+    @TLAName("Missionaries") package let missionaries: Set<Person>
+    @TLAName("Cannibals") package let cannibals: Set<Person>
+
+    @TLAName("bank_of_boat") package var boat: Bank = .east
+    @TLAName("who_is_on_bank") package var people: [Bank: Set<Person>]
+
+    init(missionaries: Set<Person>, cannibals: Set<Person>) {
+        self.missionaries = missionaries
+        self.cannibals = cannibals
+        people = [.east: missionaries.union(cannibals), .west: []]
     }
 
-    package struct State {
-        @TLAName("bank_of_boat") package var boat: Bank = .east
-        @TLAName("who_is_on_bank") package var people: [Bank: Set<Person>]
+    /// The banks are safe when cannibals there do not outnumber missionaries, unless no missionary is there.
+    @Action("Next") mutating func crossRiver() {
+        let passengers = oneOf(Set.all(subsetsOf: people[boat]!))
+        require((1...2).contains(passengers.count))
+        let other: Bank = boat == .east ? .west : .east
+        let departing = people[boat]!.subtracting(passengers)
+        let arriving = people[other]!.union(passengers)
+        require(departing.isSubset(of: cannibals)
+            || departing.intersection(cannibals).count <= departing.intersection(missionaries).count)
+        require(arriving.isSubset(of: cannibals)
+            || arriving.intersection(cannibals).count <= arriving.intersection(missionaries).count)
+        people[boat] = departing
+        people[other] = arriving
+        boat = other
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case crossRiver = "Next"
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set<Bank>([.east, .west]).contains(boat)
+            && Dictionary.all(from: Bank.allCases, to: Set.all(subsetsOf: missionaries.union(cannibals))).contains(people)
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MissionariesAndCannibals") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers, .finiteSets)
-            let banks = Bank.all
-            let people = config.missionaries.union(config.cannibals)
-            let state = State.initially(in: scope,
-                people: .value(Dictionary<Bank, Set<Person>>.mapping(over: banks) { bank in
-                    If(bank == Bank.east, then: people, else: Set<Person>())
-                }))
-
-            Do(Action.crossRiver) {
-                With(Subsets(of: state.people[state.boat])) { passengers in
-                    let other = If(state.boat == Bank.east, then: Bank.west, else: Bank.east)
-                    let departing = state.people[state.boat].subtracting(passengers)
-                    let arriving = state.people[other].union(passengers)
-                    Guard(SetExpr<Int>.literal(1, 2).contains(passengers.expr.count))
-                    Guard(departing.isSubset(of: config.cannibals)
-                        || departing.intersection(config.cannibals).count
-                            <= departing.intersection(config.missionaries).count)
-                    Guard(arriving.isSubset(of: config.cannibals)
-                        || arriving.intersection(config.cannibals).count
-                            <= arriving.intersection(config.missionaries).count)
-                    state.people.set(
-                        Dictionary<Bank, Set<Person>>.mapping(over: banks) { bank in
-                            If(bank == state.boat, then: departing, else: arriving)
-                        })
-                    state.boat.set(other)
-                }
-            }
-            Invariant("TypeOK") {
-                banks.contains(state.boat)
-                    && Functions(from: banks, to: Subsets(of: people)).contains(state.people)
-            }
-            Invariant("Solution") { !state.people[Bank.east].isEmpty }
-        }
-    }
+    @Invariant("Solution") var solution: Bool { !people[.east]!.isEmpty }
 }
 
 package enum MissionariesAndCannibalsChecks {

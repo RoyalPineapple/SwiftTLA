@@ -86,12 +86,17 @@ struct GuardedStepExecutionTests {
             let source = testSourceFile("GuardedStepExecutionFixtures.swift")
             let authored = try Data(contentsOf: source)
             let parsed = Parser.parse(source: String(decoding: authored, as: UTF8.self))
-            let declaration = try #require(parsed.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            let declaration = try #require(parsed.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
                 .first { $0.name.text == String(describing: GuardedProcesses.self) })
             _ = try ModelSourceCompiler.parseAndVerify(declaration)
             try checkBooleanProcedureGuard(in: declaration)
             let workers = rendered.actions.filter { $0.sourceName == "procedure.choose.prepare" }
             try #require(workers.count == 2)
+            let nativeCalls = try Set(GuardedProcesses.Node.allCases.map {
+                try initial.formalCall(for: .procedure_choose_prepare(process: $0)).description
+            })
+            #expect(Set(workers.map(\.emittedInvocationName)) == nativeCalls)
+            #expect(Set(workers.map(\.renderedName)) == nativeCalls)
             Attachment.record(Array(authored), named: source.lastPathComponent)
             Attachment.record(Array(module.tla.utf8), named: "\(module.name).tla")
             Attachment.record(Array(cfg.utf8), named: "\(module.name).cfg")
@@ -99,16 +104,15 @@ struct GuardedStepExecutionTests {
 #endif
     }
 
-    private func checkBooleanProcedureGuard(in declaration: EnumDeclSyntax) throws {
+    private func checkBooleanProcedureGuard(in declaration: StructDeclSyntax) throws {
         let booleanSource = declaration.description
-            .replacingOccurrences(of: "var bodyReady: Int", with: "var bodyReady = true")
-            .replacingOccurrences(of: ", bodyReady: .oneOf(IntRange(0, through: 1))", with: "")
-            .replacingOccurrences(of: "parameters: Int.self", with: "parameters: Bool.self")
+            .replacingOccurrences(of: "var bodyReady: Int = oneOf(0...1)", with: "var bodyReady = true")
+            .replacingOccurrences(of: "_ divisor: Int", with: "_ divisor: Bool")
             .replacingOccurrences(of: "divisor > 0", with: "divisor")
             .replacingOccurrences(of: "divisor && value == 1", with: "bodyReady && divisor && value == 1")
             .replacingOccurrences(of: "1 / divisor", with: "1")
         let parsed = Parser.parse(source: booleanSource)
-        let variant = try #require(parsed.statements.first?.item.as(EnumDeclSyntax.self))
+        let variant = try #require(parsed.statements.first?.item.as(StructDeclSyntax.self))
         let (compiled, source, _) = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(variant, linked: LinkedDeclarations(TLAStandardLibrary.linked))
         let procedure = try #require(source.sourceAlgorithms.first?.model.procedures.first)
         let localRoots = Set(procedure.parameters.map(\.root) + procedure.locals.map(\.root))

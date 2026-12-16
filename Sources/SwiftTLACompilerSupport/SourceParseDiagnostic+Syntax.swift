@@ -8,7 +8,7 @@ extension SourceParseDiagnostic {
         source: Node,
         expected: String = "a supported SwiftTLA declaration or expression",
         actual: String = "",
-        nextSafeAction: String = "Rewrite this source fragment using the supported SwiftTLA builder form, then compile again.",
+        nextSafeAction: String = "Rewrite this declaration or expression using supported SwiftTLA model syntax.",
         replacementExpression: String? = nil
     ) {
         let fragment = replacementExpression == nil

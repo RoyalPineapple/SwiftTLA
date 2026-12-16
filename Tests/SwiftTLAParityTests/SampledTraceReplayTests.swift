@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Foundation
 import Testing
 import SwiftTLA
@@ -95,7 +96,7 @@ struct SampledTraceReplayTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum RandomizedFunctionReplay {
     enum Color: String, TLAValueType {
         case white, black
@@ -107,7 +108,7 @@ private enum RandomizedFunctionReplay {
         let color: Color
     }
 
-    struct State {
+    @_FixtureState struct State {
         var samples: [Int: Bool]
         var mapping: [Int: Bool]
         var token: Token
@@ -136,9 +137,9 @@ private enum RandomizedFunctionReplay {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum RandomizedInitialReplay {
-    struct State {
+    @_FixtureState struct State {
         var x: Int
     }
 

@@ -35,7 +35,7 @@ struct ConfiguredCounterExecutionTests {
             for value in 1...limit {
                 let before = machine.state
                 let transitionBefore = machine.state
-                try machine.send(.advance)
+                try machine.send(.advance(process: .only))
                 #expect(transitionBefore == before)
                 let expected = try projection([
                     ("value", .int(value)), ("previous", .int(value - 1)), ("copied", .int(value)),
@@ -43,7 +43,8 @@ struct ConfiguredCounterExecutionTests {
                 ])
                 #expect(try machine.formalProjection(of: machine.snapshot) == expected)
             }
-            #expect(try !machine.isEnabled(.advance))
+            #expect(try !machine.isEnabled(.advance(process: .only)))
+            #expect(try machine.enabledActions() == [.Terminating])
             #expect(machine.configuration == configuration)
             let graph = try ReachabilityGraph(initialMachines: ConfiguredCounter.Machine.initialMachines(configuration: configuration), maximumStates: 10)
             #expect(graph.safetyViolations.isEmpty)

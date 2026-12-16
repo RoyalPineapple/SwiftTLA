@@ -73,8 +73,8 @@ struct NQueensCorpusStateGraphTests {
         }
         #expect(states == Set(native.transitions.keys))
         #expect(edges == checkedEdges)
-        let terminalEdges = native.transitions.flatMap { source, transitions in
-            transitions.filter { $0.action == .Terminating }.map { (source: source, target: $0.target) }
+        let terminalEdges = try native.transitions.flatMap { source, transitions in
+            try transitions.filter { try machine.formalCall(for: $0.action).name == "Terminating" }.map { (source: source, target: $0.target) }
         }
         #expect(terminalEdges.count == 1)
         let edge = try #require(terminalEdges.first)

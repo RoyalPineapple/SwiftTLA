@@ -110,7 +110,10 @@ private func runNativeCheck(arguments: [String]) -> Never {
                 let measured = try NativeValidationRunner.check(scenario: scenario, rendered: rendered,
                     maximumStates: maximumStates)
                 print("native check \(id): \(nativeCheckVerdicts(measured.report)); "
-                    + "states=\(measured.report.states) edges=\(measured.report.edges); "
+                    + "states=\(measured.report.states) edges=\(measured.report.edges) "
+                    + (scenario.usesView ? "identity=exact-view; " :
+                        "fingerprint-collision-estimate=\(fingerprintCollisionEstimate(states: measured.report.states)) "
+                            + "(uniform independent 64-bit hashes); ")
                     + "search=\(seconds(measured.searchNanoseconds)) s "
                     + "prepare=\(seconds(renderNanoseconds + measured.preparationNanoseconds)) s")
             } catch {
@@ -177,4 +180,11 @@ private func nativeCheckVerdicts(_ report: NativeValidationReport) -> String {
     }
     if let initial = report.initialEvaluationFailure { parts.append("initialEvaluationFailure=\(initial.rawValue)") }
     return parts.isEmpty ? "no checks selected" : parts.joined(separator: " ")
+}
+
+/// Birthday approximation for a sample this size under uniform independent hashing.
+/// Retained state counts cannot establish a bound on missed states.
+func fingerprintCollisionEstimate(states: Int) -> String {
+    let n = Double(states)
+    return String(format: "%.1e", -expm1(-n * (n - 1) / 0x1p65))
 }

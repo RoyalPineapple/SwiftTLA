@@ -2,136 +2,105 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum GuardedAlgorithm {
-    struct State {
-        var ready: Int
-        var value: Int = 0
+struct GuardedAlgorithm {
+    var ready: Int = oneOf(0...1)
+    var value = 0
+
+    @Process("guardedAlgorithm")
+    mutating func run() async {
+        await choose()
+        await finish()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case choose
-        case finish
-        case Terminating
+    mutating func choose() {
+        require(ready == 1)
+        let quotient = 1 / ready
+        let choice = oneOf(1...2)
+        value = quotient * choice
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GuardedAlgorithm") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                ready: .oneOf(IntRange(0, through: 1)))
-            Algorithm("guardedAlgorithm", label: "GuardedAlgorithm") {
-                Do(Action.choose, when: state.ready == 1) {
-                    let quotient = 1 / state.ready
-                    Choose(1...2) { choice in Assign(state.value, to: quotient * choice) }
-                    Goto(Action.finish)
-                }
-                Do(Action.finish) { Stop() }
-            }
+    func finish() {}
+}
+
+@TLAModel
+struct GuardedProcesses {
+    enum Node: String, CaseIterable, Sendable { case first, second }
+
+    var entryReady: Int = oneOf(0...1)
+    var bodyReady: Int = oneOf(0...1)
+    var value = 0
+    var nodes: Set<Node> { Set(Node.allCases) }
+
+    @Process("guardedProcesses")
+    mutating func run(@In(\Self.nodes) node: Node) async {
+        await enter(node)
+        await finish(node)
+    }
+
+    mutating func enter(_ node: Node) async {
+        require(entryReady == 1)
+        let quotient = 1 / entryReady
+        let choice = oneOf(0...1)
+        value = quotient * choice
+        require(value == 1)
+        await choose(bodyReady)
+    }
+
+    @Procedure
+    mutating func choose(_ divisor: Int) async {
+        while await prepare(divisor) {}
+        await body(divisor)
+    }
+
+    mutating func prepare(_ divisor: Int) -> Bool {
+        if divisor > 0 && value == 1 {
+            assert(divisor > 0 && value == 1)
+            value = 3
+            return true
+        } else {
+            return false
         }
+    }
+
+    mutating func body(_ divisor: Int) {
+        require(divisor > 0)
+        let quotient = 1 / divisor
+        let choice = oneOf(0...2)
+        value = quotient * choice
+        require(value > 0)
+    }
+
+    func finish(_ node: Node) {}
+}
+
+@TLAModel
+struct CheckedGuardOverflow {
+    var count: Int = oneOf(Set([1, 9_223_372_036_854_775_807]))
+
+    @Process("algorithm")
+    mutating func run() async { await advance() }
+
+    mutating func advance() {
+        require(count + 1 > 0)
+        count = 0
     }
 }
 
 @TLAModel
-enum GuardedProcesses {
-    enum Node: String, CaseIterable, FiniteTLAValueDomain { case first, second }
-    enum Step: String, CaseIterable { case enter, prepare, body, finish }
-    enum Routine: String, CaseIterable { case choose }
+struct PrioritizedStep {
+    var input: Int = oneOf(0...3)
+    var value = 0
 
-    struct State {
-        var entryReady: Int
-        var bodyReady: Int
-        var value = 0
-    }
-    enum Action: Hashable, Sendable {
-        case enter(process: Node), finish(process: Node)
-        case procedure_choose_prepare(process: Node), procedure_choose_body(process: Node)
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GuardedProcesses") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope, entryReady: .oneOf(IntRange(0, through: 1)), bodyReady: .oneOf(IntRange(0, through: 1)))
-            Algorithm("guardedProcesses", label: "GuardedProcesses") {
-                let entryReady = state.entryReady
-                let bodyReady = state.bodyReady
-                let value = state.value
-                Procedure(Routine.choose, parameters: Int.self) { divisor in
-                    While(Step.prepare, divisor > 0 && value == 1) {
-                        Assert(divisor > 0 && value == 1)
-                        Assign(value, to: 3)
-                    }
-                    Do(Step.body, when: divisor > 0) {
-                        let quotient = 1 / divisor
-                        Choose(0...2) { choice in
-                            Assign(value, to: quotient * choice)
-                            Guard(value > 0)
-                        }
-                        Return()
-                    }
-                }
-                Each(Node.all) { _ in
-                    Do(Step.enter, when: entryReady == 1) {
-                        let quotient = 1 / entryReady
-                        Choose(0...1) { choice in
-                            Assign(value, to: quotient * choice)
-                            Guard(value == 1)
-                        }
-                        Call(Routine.choose, with: bodyReady.expr)
-                    }
-                    Do(Step.finish) { Stop() }
-                }
-            }
+    @Action("select") mutating func select() {
+        if input == 0 {
+            value = 10
+        } else if 6 / input >= 3 {
+            value = 20
+        } else if input <= 2 {
+            value = 30
+        } else {
+            value = 40
         }
-    }
-}
-
-@TLAModel
-enum CheckedGuardOverflow {
-    struct State {
-        var count: Int
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "CheckedGuardOverflow") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                count: .oneOf(Set<Int>([1, 9_223_372_036_854_775_807])))
-            Algorithm("algorithm", label: "CheckedGuardOverflow") {
-                Do(Action.advance) {
-                    Guard(state.count + 1 > 0)
-                    Assign(state.count, to: 0)
-                }
-            }
-        }
-    }
-}
-
-@TLAModel
-enum PrioritizedStep {
-    struct State {
-        var input: Int
-        var value: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case select
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "PrioritizedStep") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                input: .oneOf(IntRange(0, through: 3)))
-
-            Do(Action.select) {
-                If(state.input == 0) { state.value.set(10) }
-                    .ElseIf(6 / state.input >= 3) { state.value.set(20) }
-                    .ElseIf(state.input <= 2) { state.value.set(30) }
-                    else: { state.value.set(40) }
-                Guard(state.value != 40)
-            }
-        }
+        require(value != 40)
     }
 }

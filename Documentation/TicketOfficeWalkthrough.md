@@ -66,7 +66,7 @@ Deadlock checking is off because a sold seat can legitimately be terminal.
 
 Read the first report from the starting snapshot to the violation. Both buyers
 start before the first approval. Follow the printed source location to
-`Invariant("oneSeat")` in your copy of `TicketOffice.swift`. The client replays
+`@Invariant("oneSeat")` in your copy of `TicketOffice.swift`. The client replays
 the recorded actions through public `send`, comparing complete snapshots with
 the witness. It then sends the same actions to a fresh purchase actor. A second
 exercise lets Bob complete his purchase while Alice's authorization awaits a
@@ -77,7 +77,7 @@ reply. Both end with two owners of the same seat.
 Find the guard in `begin`:
 
 ```swift
-Guard(!config.reserveFirst || state.pending.isEmpty)
+require(!reserveFirst || pending.isEmpty)
 ```
 
 With `reserveFirst: true`, checking for a hold and creating it happen in the
@@ -88,8 +88,8 @@ changing the existing hold. The first buyer can still approve. These results
 cover the two modeled buyers and payment outcomes. Authorization behavior or
 services outside the model have their own contracts.
 
-Try a regular authoring mistake. Change `state.booked.count` to
-`state.bookd.count` in `TicketOffice.swift` and rerun `swift run`. The build
+Try a regular authoring mistake. Change `booked.count` to
+`bookd.count` in `TicketOffice.swift` and rerun `swift run`. The build
 should flag the unrecognized field at the invariant. Restore `booked` and run
 again.
 

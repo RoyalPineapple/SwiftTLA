@@ -1,14 +1,15 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum RecordActionParameterModel {
     struct Packet: Hashable, Sendable {
         let count: Int
         let ready: Bool
     }
 
-    struct State {
+    @_FixtureState struct State {
         var packet: Packet
     }
 
@@ -42,36 +43,23 @@ enum RecordActionParameterModel {
     }
 }
 
-@TLAModel
-enum BoundedPacketActionModel {
+@TLAModel(named: "BoundedPacketActions")
+struct BoundedPacketActionModel {
     enum Symbol: CaseIterable {
         case first, second
     }
+
     struct Packet: Hashable, Sendable {
         let elements: [Symbol]
     }
 
-    struct Configuration {
-        @TLADomain(IntRange(1, through: 2)) package let limit: Int
-    }
+    @TLADomain(IntRange(1, through: 2)) package let limit: Int
+    var size: Int = 0
 
-    struct State {
-        var size: Int = 0
-    }
+    var lengths: ClosedRange<Int> { 1...limit }
+    var sequences: Set<[Symbol]> { Array.all(of: Symbol.allCases, counts: lengths) }
+    var packets: Set<Packet> { Set(sequences.map { elements in Packet(elements: elements) }) }
 
-    enum Action: Hashable, Sendable {
-        case write(packet: Packet)
-        case reset
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "BoundedPacketActions") { state, config in
-            let lengths = IntRange(1, through: config.limit)
-            let packets = Sequences(of: Set<Symbol>([.first, .second]), lengths: lengths).mapping { elements in
-                Packet.expression(elements: elements)
-            }
-            Do(Action.Label.write, over: packets) { packet in state.size.set(packet.elements.count) }
-            Do(Action.Label.reset) { state.size.set(0) }
-        }
-    }
+    @Action("write") mutating func write(@In(\Self.packets) packet: Packet) { size = packet.elements.count }
+    @Action("reset") mutating func reset() { size = 0 }
 }

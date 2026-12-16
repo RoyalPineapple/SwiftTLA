@@ -4,25 +4,16 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum PublishedHourClock2Model {
-    package struct State {
-        package var hr: Int
+@TLAModel(named: "PublishedHourClock2")
+package struct PublishedHourClock2Model {
+    package var hr: Int = oneOf(1...12)
+
+    @Action("HCnxt") mutating func tick() {
+        hr = hr == 12 ? 1 : hr + 1
     }
 
-    package enum Action: String, CaseIterable, Sendable { case tick = "HCnxt" }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "PublishedHourClock2", initially: .init(hr: 1...12)) { state in
-            Do(Action.tick) {
-                state.hr.set(If(state.hr != 12, then: state.hr + 1, else: 1))
-            }
-
-            let moduloClock = Instance(of: HourClock2Model.Machine.self) {}
-            Refinement("HC2", instance: moduloClock, behavior: .initialAndNext) {
-                Map(\.hr, from: state.hr)
-            }
-        }
+    @Refinement("HC2", behavior: .initialAndNext) var moduloClock: HourClock2Model.State {
+        .init(hr: hr)
     }
 }
 

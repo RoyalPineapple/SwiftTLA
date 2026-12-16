@@ -4,73 +4,70 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum ForkOrdering {
-    package struct Configuration {
-        @TLAName("N") package let seatCount: Int
+@TLAModel(named: "DiningPhilosophers")
+package struct ForkOrdering {
+    @TLAName("N") package let seatCount: Int
+
+    var seats: ClosedRange<Int> { 1...seatCount }
+
+    @Assumption var positiveSeatCount: Bool { seatCount > 0 }
+    @Assumption var distinctForks: Bool {
+        seats.allSatisfy { seat in seats.contains(seat % seatCount + 1) && seat % seatCount + 1 != seat }
+    }
+    @Assumption var forksCovered: Bool {
+        Set(seats.map { seat in seat % seatCount + 1 }) == Set(seats)
     }
 
-    package struct State {
-        @TLAName("philosophers") package var held: [Int: Set<Int>]
-        @TLAName("forks") package var available: Set<Int>
+    @TLAName("philosophers") package var held: [Int: Set<Int>]
+    @TLAName("forks") package var available: Set<Int>
+
+    init(seatCount: Int) {
+        self.seatCount = seatCount
+        held = Dictionary(uniqueKeysWithValues: (1...seatCount).map { seat in (seat, Set<Int>()) })
+        available = Set(1...seatCount)
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("TakeLeft") case takeLeft(seat: Int)
-        @TLAName("TakeRight") case takeRight(seat: Int)
-        @TLAName("Release") case release(seat: Int)
+    // A seat's number is also the number of its left fork.
+    @Action("TakeLeft") mutating func takeLeft(@In(\Self.seats) seat: Int) {
+        let right = seat % seatCount + 1
+        require(seat % 2 != 0 || held[seat]! == Set([right]))
+        require(available.contains(seat))
+        available.remove(seat)
+        held[seat] = held[seat]!.union(Set([seat]))
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DiningPhilosophers") {
-            (scope: SpecificationScope, config: Configuration.Fields) in
-            let seats = IntRange(1, through: config.seatCount)
-            Assume(config.seatCount > 0)
-            Assume(seats.allSatisfy { seat in
-                let right = seat.modulo(config.seatCount) + 1
-                return seats.contains(right) && right != seat
-            })
-            Assume(seats.mapping { seat in seat.modulo(config.seatCount) + 1 } == seats)
-            let state = State.initially(in: scope,
-                held: .value(Dictionary<Int, Set<Int>>.mapping(over: seats) { _ in Set<Int>() }),
-                available: .value(seats))
+    @Action("TakeRight") mutating func takeRight(@In(\Self.seats) seat: Int) {
+        let right = seat % seatCount + 1
+        require(seat % 2 != 1 || held[seat]! == Set([seat]))
+        require(available.contains(right))
+        available.remove(right)
+        held[seat] = held[seat]!.union(Set([right]))
+    }
 
-            // A seat's number is also the number of its left fork.
-            let takeLeft = Do(Action.Label.takeLeft, over: seats) { seat in
-                let right = seat.modulo(config.seatCount) + 1
-                Guard(seat.modulo(2) != 0 || state.held[seat] == Set<Int>().inserting(right))
-                Guard(state.available.contains(seat))
-                state.available.remove(seat)
-                state.held[seat].set(state.held[seat].inserting(seat))
-            }
-            let takeRight = Do(Action.Label.takeRight, over: seats) { seat in
-                let right = seat.modulo(config.seatCount) + 1
-                Guard(seat.modulo(2) != 1 || state.held[seat] == Set<Int>().inserting(seat))
-                Guard(state.available.contains(right))
-                state.available.remove(right)
-                state.held[seat].set(state.held[seat].inserting(right))
-            }
-            let release = Do(Action.Label.release, over: seats) { seat in
-                let right = seat.modulo(config.seatCount) + 1
-                let both = Set<Int>().inserting(seat).inserting(right)
-                Guard(state.held[seat] == both)
-                state.available.set(state.available.union(both))
-                state.held[seat].set(Set<Int>())
-            }
-            StrongFairness(eachOf: [takeLeft, takeRight, release])
+    @Action("Release") mutating func release(@In(\Self.seats) seat: Int) {
+        let both = Set([seat, seat % seatCount + 1])
+        require(held[seat]! == both)
+        available.formUnion(both)
+        held[seat] = Set<Int>()
+    }
 
-            Invariant("TypeOK") {
-                state.held.keys == seats && seats.allSatisfy { seat in state.held[seat].isSubset(of: seats) }
-                state.available.isSubset(of: seats)
-            }
-            Invariant("NoDeadlock") {
-                seats.contains { seat in
-                    takeLeft.isEnabled(for: seat) || takeRight.isEnabled(for: seat) || release.isEnabled(for: seat)
-                }
-            }
-            AlwaysEventually("NoLivelock", seats.contains { seat in state.held[seat].count == 2 })
-            Temporal("NoStarvation", forEach: seats) { seat in .alwaysEventually(state.held[seat].count == 2) }
-        }
+    @Fairness func progress(@In(\Self.seats) seat: Int) -> FairnessRule<Action> {
+        .strong(anyOf: [.takeLeft(seat: seat), .takeRight(seat: seat), .release(seat: seat)])
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(held.keys) == Set(seats) && seats.allSatisfy { seat in held[seat]!.isSubset(of: seats) }
+            && available.isSubset(of: seats)
+    }
+
+    @Invariant("NoDeadlock") var noDeadlock: Bool { isEnabled(.next) }
+
+    @Temporal("NoLivelock") var noLivelock: TemporalProperty {
+        .alwaysEventually(seats.contains { seat in held[seat]!.count == 2 })
+    }
+
+    @Temporal("NoStarvation") func noStarvation(@In(\Self.seats) seat: Int) -> TemporalProperty {
+        .alwaysEventually(held[seat]!.count == 2)
     }
 }
 

@@ -2,14 +2,14 @@ import SwiftTLA
 import Testing
 
 struct OrderedUpdateLessonTests {
-    @Test("Named and inline captures preserve the same pre-write value")
+    @Test("Saving either field preserves its pre-write value")
     func capturesPreserveAValueAcrossAWritingStep() throws {
         let start = try OrderedUpdateLesson.Machine.makeMachine()
         var copy = start
         try copy.send(.copy)
         #expect(copy.state.left == 2 && copy.state.right == 2)
 
-        for action in [OrderedUpdateLesson.Action.swapWithNamedCapture, .swapWithInlineCapture] {
+        for action in [OrderedUpdateLesson.Action.swapSavingLeft, .swapSavingRight] {
             var swap = start
             try swap.send(action)
             #expect(swap.state.left == 2 && swap.state.right == 1)

@@ -5,51 +5,42 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum APSpanTreeModel {
-    package struct Configuration {
-        @TLAName("Nodes") package let nodes: Set<String>
-        @TLAName("Root") package let root: String
-        @TLAName("MaxCardinality") package let maxCardinality: Int
-        @TLAName("Edges") package let edges: Set<Set<String>>
+@TLAModel(named: "APSpanTree")
+package struct APSpanTreeModel {
+    @TLAName("Nodes") package let nodes: Set<String>
+    @TLAName("Root") package let root: String
+    @TLAName("MaxCardinality") package let maxCardinality: Int
+    @TLAName("Edges") package let edges: Set<Set<String>>
+
+    @TLAName("mom") package var parent: [String: String]
+    @TLAName("dist") package var distanceFromRoot: [String: Int]
+
+    init(nodes: Set<String>, root: String, maxCardinality: Int, edges: Set<Set<String>>) {
+        self.nodes = nodes
+        self.root = root
+        self.maxCardinality = maxCardinality
+        self.edges = edges
+        parent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node) })
+        distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node == root ? 0 : maxCardinality) })
     }
 
-    package struct State {
-        @TLAName("mom") package var parent: [String: String]
-        @TLAName("dist") package var distanceFromRoot: [String: Int]
+    @Assumption var validRootAndBound: Bool { nodes.contains(root) && maxCardinality >= nodes.count }
+    @Assumption var validEdges: Bool { edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 } }
+
+    @Action("Next") mutating func relax() {
+        let node = oneOf(nodes)
+        let neighbor = oneOf(nodes)
+        require(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        let distance = oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
+        distanceFromRoot[node] = distance
+        parent[node] = neighbor
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case relax = "Next"
-    }
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "APSpanTree") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers, .finiteSets)
-            let nodes = config.nodes
-            Assume(nodes.contains(config.root) && config.maxCardinality >= nodes.count)
-            Assume(config.edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 })
-            let state = State.initially(in: scope,
-                parent: .value(Dictionary<String, String>.mapping(over: nodes) { n in n.expr }),
-                distanceFromRoot: .value(Dictionary<String, Int>.mapping(over: nodes) { n in
-                    If(n == config.root, then: 0, else: config.maxCardinality)
-                }))
-
-            Do(Action.relax) {
-                With(nodes, nodes) { n, m in
-                    Guard(config.edges.contains(Set<String>().inserting(n).inserting(m)) && state.distanceFromRoot[m] < 1 + state.distanceFromRoot[n])
-                    With(IntRange(state.distanceFromRoot[m] + 1, through: state.distanceFromRoot[n] - 1)) { distance in
-                        state.distanceFromRoot[n].set(distance)
-                        state.parent[n].set(m)
-                    }
-                }
-            }
-            WeakFairnessNext()
-            Invariant("TypeOK") {
-                Functions(from: nodes, to: nodes).contains(state.parent)
-                state.distanceFromRoot.keys == nodes && nodes.allSatisfy { n in state.distanceFromRoot[n] >= 0 }
-            }
-        }
+    @Invariant("TypeOK") var typeOK: Bool {
+        Dictionary.all(from: nodes, to: nodes).contains(parent)
+            && Set(distanceFromRoot.keys) == nodes && nodes.allSatisfy { node in distanceFromRoot[node]! >= 0 }
     }
 }
 

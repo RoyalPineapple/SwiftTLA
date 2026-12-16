@@ -4,8 +4,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum FlashWithMutexModel {
+@TLAModel(named: "FlashWithMutex")
+package struct FlashWithMutexModel {
     package enum Symbol: CaseIterable {
         case n1, n2, d1, d2
         @TLAName("Undefined") case undefined
@@ -22,533 +22,511 @@ package enum FlashWithMutexModel {
     package typealias Atom = OneOf<Symbol, Text>
 
     package struct Processor: Hashable, Sendable {
-        package let ProcCmd: String
-        package let InvMarked: Bool
-        package let CacheState: String
-        package let CacheData: Atom
+        package var ProcCmd: String
+        package var InvMarked: Bool
+        package var CacheState: String
+        package var CacheData: Atom
     }
 
     package struct Directory: Hashable, Sendable {
-        package let Pending: Bool
-        package let Local: Bool
-        package let Dirty: Bool
-        package let HeadVld: Bool
-        package let HeadPtr: Atom
-        package let ShrVld: Bool
-        package let ShrSet: Set<Atom>
-        package let InvSet: Set<Atom>
+        package var Pending: Bool
+        package var Local: Bool
+        package var Dirty: Bool
+        package var HeadVld: Bool
+        package var HeadPtr: Atom
+        package var ShrVld: Bool
+        package var ShrSet: Set<Atom>
+        package var InvSet: Set<Atom>
     }
 
     package struct Message: Hashable, Sendable {
-        package let Cmd: String
-        package let Proc: Atom
-        package let Data: Atom
+        package var Cmd: String
+        package var Proc: Atom
+        package var Data: Atom
     }
 
     package struct Signal: Hashable, Sendable {
-        package let Cmd: String
+        package var Cmd: String
     }
 
-    package struct Configuration {
-        @TLADomain(Set<Set<Atom>>([Set<Atom>([Atom.first(Symbol.n1), Atom.first(Symbol.n2)]), Set<Atom>([Atom.second(Text.n1), Atom.second(Text.n2)])])) package let nodes: Set<Atom>
-        @TLADomain(Set<Set<Atom>>([Set<Atom>([Atom.first(Symbol.d1), Atom.first(Symbol.d2)]), Set<Atom>([Atom.second(Text.d1), Atom.second(Text.d2)])])) package let data: Set<Atom>
-        @TLADomain(Set<Atom>([Atom.first(Symbol.undefined), Atom.second(Text.undefined)])) package let undefined: Atom
+    @TLADomain(Set<Set<Atom>>([Set<Atom>([Atom.first(Symbol.n1), Atom.first(Symbol.n2)]), Set<Atom>([Atom.second(Text.n1), Atom.second(Text.n2)])])) package let nodes: Set<Atom>
+    @TLADomain(Set<Set<Atom>>([Set<Atom>([Atom.first(Symbol.d1), Atom.first(Symbol.d2)]), Set<Atom>([Atom.second(Text.d1), Atom.second(Text.d2)])])) package let data: Set<Atom>
+    @TLADomain(Set<Atom>([Atom.first(Symbol.undefined), Atom.second(Text.undefined)])) package let undefined: Atom
+
+    @TLAName("Home") package var home: Atom
+    @TLAName("Proc") package var proc: [Atom: Processor]
+    @TLAName("Dir") package var dir: Directory
+    @TLAName("MemData") package var memData: Atom
+    @TLAName("UniMsg") package var uniMsg: [Atom: Message]
+    @TLAName("InvMsg") package var invMsg: [Atom: Signal]
+    @TLAName("RpMsg") package var rpMsg: [Atom: Signal]
+    @TLAName("WbMsg") package var wbMsg: Message
+    @TLAName("ShWbMsg") package var shWbMsg: Message
+    @TLAName("NakcMsg") package var nakcMsg: Signal
+    @TLAName("CurrData") package var currData: Atom
+    @TLAName("PrevData") package var prevData: Atom
+    @TLAName("PendReqSrc") package var pendReqSrc: Atom
+    @TLAName("PendReqCmd") package var pendReqCmd: Atom
+    @TLAName("Collecting") package var collecting: Bool = false
+    @TLAName("FwdCmd") package var fwdCmd: String
+    @TLAName("FwdSrc") package var fwdSrc: Atom
+
+    init(nodes: Set<Atom>, data: Set<Atom>, undefined: Atom) {
+        self.nodes = nodes
+        self.data = data
+        self.undefined = undefined
+        home = oneOf(nodes)
+        proc = Dictionary(uniqueKeysWithValues: nodes.map { node in
+            (node, Processor(ProcCmd: "NODE_None", InvMarked: false, CacheState: "CACHE_I", CacheData: undefined))
+        })
+        dir = Directory(Pending: false, Local: false, Dirty: false, HeadVld: false, HeadPtr: undefined,
+            ShrVld: false, ShrSet: Set<Atom>(), InvSet: Set<Atom>())
+        memData = oneOf(data)
+        uniMsg = Dictionary(uniqueKeysWithValues: nodes.map { node in
+            (node, Message(Cmd: "UNI_None", Proc: undefined, Data: undefined))
+        })
+        invMsg = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Signal(Cmd: "INV_None")) })
+        rpMsg = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Signal(Cmd: "RP_None")) })
+        wbMsg = Message(Cmd: "WB_None", Proc: undefined, Data: undefined)
+        shWbMsg = Message(Cmd: "SHWB_None", Proc: undefined, Data: undefined)
+        nakcMsg = Signal(Cmd: "NAKC_None")
+        currData = memData
+        prevData = memData
+        pendReqSrc = undefined
+        pendReqCmd = undefined
+        fwdCmd = "UNI_None"
+        fwdSrc = undefined
     }
 
-    package struct State {
-        @TLAName("Home") package var home: Atom
-        @TLAName("Proc") package var proc: [Atom: Processor]
-        @TLAName("Dir") package var dir: Directory
-        @TLAName("MemData") package var memData: Atom
-        @TLAName("UniMsg") package var uniMsg: [Atom: Message]
-        @TLAName("InvMsg") package var invMsg: [Atom: Signal]
-        @TLAName("RpMsg") package var rpMsg: [Atom: Signal]
-        @TLAName("WbMsg") package var wbMsg: Message
-        @TLAName("ShWbMsg") package var shWbMsg: Message
-        @TLAName("NakcMsg") package var nakcMsg: Signal
-        @TLAName("CurrData") package var currData: Atom
-        @TLAName("PrevData") package var prevData: Atom
-        @TLAName("PendReqSrc") package var pendReqSrc: Atom
-        @TLAName("PendReqCmd") package var pendReqCmd: Atom
-        @TLAName("Collecting") package var collecting: Bool = false
-        @TLAName("FwdCmd") package var fwdCmd: String
-        @TLAName("FwdSrc") package var fwdSrc: Atom
+    @Assumption var undefinedIsDistinct: Bool { !nodes.contains(undefined) && !data.contains(undefined) }
+    @Assumption var disjointNonemptyDomains: Bool {
+        nodes.intersection(data).isEmpty && !nodes.isEmpty && !data.isEmpty
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Store") case store(src: Atom, value: Atom)
-        @TLAName("PI_Remote") case piRemote(src: Atom, kind: String)
-        @TLAName("PI_Local_Get_Get") case piLocalGetGet
-        @TLAName("PI_Local_GetX_GetX") case piLocalGetXGetX
-        @TLAName("PI_Local_Get_Put") case piLocalGetPut
-        @TLAName("PI_Local_GetX_PutX") case piLocalGetXPutX
-        @TLAName("PI_Remote_PutX") case piRemotePutX(dst: Atom)
-        @TLAName("PI_Local_PutX") case piLocalPutX
-        @TLAName("PI_Remote_Replace") case piRemoteReplace(src: Atom)
-        @TLAName("PI_Local_Replace") case piLocalReplace
-        @TLAName("NI_Nak") case niNak(dst: Atom)
-        @TLAName("NI_Nak_Clear") case niNakClear
-        @TLAName("NI_Local_Get_Nak") case niLocalGetNak(src: Atom)
-        @TLAName("NI_Local_Get_Get") case niLocalGetGet(src: Atom)
-        @TLAName("NI_Local_GetX_Nak") case niLocalGetXNak(src: Atom)
-        @TLAName("NI_Local_GetX_GetX") case niLocalGetXGetX(src: Atom)
-        @TLAName("NI_Local_Get_Put") case niLocalGetPut(src: Atom)
-        @TLAName("NI_Remote_Nak") case niRemoteNak(src: Atom, dst: Atom)
-        @TLAName("NI_Remote_Get_Put") case niRemoteGetPut(src: Atom, dst: Atom)
-        @TLAName("NI_Remote_GetX_PutX") case niRemoteGetXPutX(src: Atom, dst: Atom)
-        @TLAName("NI_Local_GetX_PutX") case niLocalGetXPutX(src: Atom)
-        @TLAName("NI_Local_Put") case niLocalPut
-        @TLAName("NI_Remote_Put") case niRemotePut(dst: Atom)
-        @TLAName("NI_Local_PutXAcksDone") case niLocalPutXAcksDone
-        @TLAName("NI_Remote_PutX") case niRemotePutX(dst: Atom)
-        @TLAName("NI_Inv") case niInv(dst: Atom)
-        @TLAName("NI_InvAck") case niInvAck(src: Atom)
-        @TLAName("NI_Wb") case niWb
-        @TLAName("NI_FAck") case niFAck
-        @TLAName("NI_ShWb") case niShWb
-        @TLAName("NI_Replace") case niReplace(src: Atom)
+    static let requests = Set(["Get", "GetX"])
+    static let unicastRequests = Set(["UNI_Get", "UNI_GetX"])
+    static let invalidOrShared = Set(["CACHE_I", "CACHE_S"])
+    static let unicastCommands = Set(["UNI_None", "UNI_Get", "UNI_GetX", "UNI_Put", "UNI_PutX", "UNI_Nak"])
+
+    var nodeOrUndefined: Set<Atom> { nodes.union(Set([undefined])) }
+    var dataOrUndefined: Set<Atom> { data.union(Set([undefined])) }
+
+    @Action("Store") mutating func store(@In(\Self.nodes) src: Atom, @In(\Self.data) value: Atom) {
+        require(proc[src]!.CacheState == "CACHE_E")
+        proc[src]!.CacheData = value
+        currData = value
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "FlashWithMutex") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let nodes = config.nodes
-            let data = config.data
-            let undefined = config.undefined
-            Assume(!nodes.contains(undefined) && !data.contains(undefined))
-            Assume(nodes.intersection(data).isEmpty && !nodes.isEmpty && !data.isEmpty)
+    @Action("PI_Remote") mutating func piRemote(@In(\Self.nodes) src: Atom, @In(Self.requests) kind: String) {
+        require(src != home && proc[src]!.ProcCmd == "NODE_None" && proc[src]!.CacheState == "CACHE_I")
+        proc[src]!.ProcCmd = (kind == "Get" ? "NODE_Get" : "NODE_GetX")
+        uniMsg[src] = Message(Cmd: (kind == "Get" ? "UNI_Get" : "UNI_GetX"), Proc: home, Data: undefined)
+    }
 
-            let state = State.initially(in: scope,
-                home: .oneOf(nodes),
-                proc: .value(Dictionary<Atom, Processor>.mapping(over: nodes) { _ in
-                Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: Expr<String>("CACHE_I"), CacheData: undefined)
-            }),
-                dir: .value(Directory.expression(
-                Pending: false, Local: false, Dirty: false, HeadVld: false, HeadPtr: undefined,
-                ShrVld: false, ShrSet: Set<Atom>(), InvSet: Set<Atom>())),
-                memData: .oneOf(data),
-                uniMsg: .value(Dictionary<Atom, Message>.mapping(over: nodes) { _ in
-                Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined)
-            }),
-                invMsg: .value(Dictionary<Atom, Signal>.mapping(over: nodes) { _ in Signal.expression(Cmd: Expr<String>("INV_None")) }),
-                rpMsg: .value(Dictionary<Atom, Signal>.mapping(over: nodes) { _ in Signal.expression(Cmd: Expr<String>("RP_None")) }),
-                wbMsg: .value(Message.expression(Cmd: Expr<String>("WB_None"), Proc: undefined, Data: undefined)),
-                shWbMsg: .value(Message.expression(Cmd: Expr<String>("SHWB_None"), Proc: undefined, Data: undefined)),
-                nakcMsg: .value(Signal.expression(Cmd: Expr<String>("NAKC_None"))),
-                currData: .value(State.initial(\.memData)),
-                prevData: .value(State.initial(\.memData)),
-                pendReqSrc: .value(undefined),
-                pendReqCmd: .value(undefined),
-                fwdCmd: .value(Expr<String>("UNI_None")),
-                fwdSrc: .value(undefined))
+    @Action("PI_Local_Get_Get") mutating func piLocalGetGet() {
+        require(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_I")
+        require(!dir.Pending && dir.Dirty)
+        proc[home]!.ProcCmd = "NODE_Get"
+        dir.Pending = true
+        uniMsg[home] = Message(Cmd: "UNI_Get", Proc: dir.HeadPtr, Data: undefined)
+        fwdCmd = (dir.HeadPtr != home ? "UNI_Get" : fwdCmd)
+        pendReqSrc = home
+        pendReqCmd = Atom.second(Text.get)
+        collecting = false
+    }
 
-            let requests = Set<String>(["Get", "GetX"])
-            let unicastRequests = Set<String>(["UNI_Get", "UNI_GetX"])
-            let invalidOrShared = Set<String>(["CACHE_I", "CACHE_S"])
+    @Action("PI_Local_GetX_GetX") mutating func piLocalGetXGetX() {
+        require(proc[home]!.ProcCmd == "NODE_None" && Self.invalidOrShared.contains(proc[home]!.CacheState))
+        require(!dir.Pending && dir.Dirty)
+        proc[home]!.ProcCmd = "NODE_GetX"
+        dir.Pending = true
+        uniMsg[home] = Message(Cmd: "UNI_GetX", Proc: dir.HeadPtr, Data: undefined)
+        fwdCmd = (dir.HeadPtr != home ? "UNI_GetX" : fwdCmd)
+        pendReqSrc = home
+        pendReqCmd = Atom.second(Text.getX)
+        collecting = false
+    }
 
-            Do(Action.Label.store, over: nodes, data) { src, value in
-                Guard(state.proc[src].CacheState == "CACHE_E")
-                state.proc[src].CacheData.set(value)
-                state.currData.set(value)
-            }
+    @Action("PI_Local_Get_Put") mutating func piLocalGetPut() {
+        require(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_I")
+        require(!dir.Pending && !dir.Dirty)
+        dir.Local = true
+        proc[home] = Processor(ProcCmd: "NODE_None", InvMarked: false,
+            CacheState: (proc[home]!.InvMarked ? "CACHE_I" : "CACHE_S"),
+            CacheData: (proc[home]!.InvMarked ? undefined : memData))
+    }
 
-            Do(Action.Label.piRemote, over: nodes, requests) { src, kind in
-                Guard(src != state.home && state.proc[src].ProcCmd == "NODE_None" && state.proc[src].CacheState == "CACHE_I")
-                state.proc[src].ProcCmd.set(If(kind == "Get", then: "NODE_Get", else: "NODE_GetX"))
-                state.uniMsg[src].set(Message.expression(Cmd: If(kind == "Get", then: "UNI_Get", else: "UNI_GetX"), Proc: state.home, Data: undefined))
-            }
-
-            Do(Action.Label.piLocalGetGet) {
-                Guard(state.proc[state.home].ProcCmd == "NODE_None" && state.proc[state.home].CacheState == "CACHE_I")
-                Guard(!state.dir.Pending && state.dir.Dirty)
-                state.proc[state.home].ProcCmd.set("NODE_Get")
-                state.dir.Pending.set(true)
-                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<String>("UNI_Get"), Proc: state.dir.HeadPtr, Data: undefined))
-                state.fwdCmd.set(If(state.dir.HeadPtr != state.home, then: "UNI_Get", else: state.fwdCmd))
-                state.pendReqSrc.set(state.home)
-                state.pendReqCmd.set(Atom.second(Text.get))
-                state.collecting.set(false)
-            }
-
-            Do(Action.Label.piLocalGetXGetX) {
-                Guard(state.proc[state.home].ProcCmd == "NODE_None" && invalidOrShared.contains(state.proc[state.home].CacheState))
-                Guard(!state.dir.Pending && state.dir.Dirty)
-                state.proc[state.home].ProcCmd.set("NODE_GetX")
-                state.dir.Pending.set(true)
-                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<String>("UNI_GetX"), Proc: state.dir.HeadPtr, Data: undefined))
-                state.fwdCmd.set(If(state.dir.HeadPtr != state.home, then: "UNI_GetX", else: state.fwdCmd))
-                state.pendReqSrc.set(state.home)
-                state.pendReqCmd.set(Atom.second(Text.getX))
-                state.collecting.set(false)
-            }
-
-            Do(Action.Label.piLocalGetPut) {
-                Guard(state.proc[state.home].ProcCmd == "NODE_None" && state.proc[state.home].CacheState == "CACHE_I")
-                Guard(!state.dir.Pending && !state.dir.Dirty)
-                state.dir.Local.set(true)
-                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: If(state.proc[state.home].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(state.proc[state.home].InvMarked, then: undefined, else: state.memData)))
-            }
-
-            Do(Action.Label.piLocalGetXPutX) {
-                Guard(state.proc[state.home].ProcCmd == "NODE_None" && invalidOrShared.contains(state.proc[state.home].CacheState))
-                Guard(!state.dir.Pending && !state.dir.Dirty)
-                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: Expr<String>("CACHE_E"), CacheData: state.memData))
-                If(state.dir.HeadVld) {
-                    let invalidate = nodes.filter { p in p != state.home && ((state.dir.ShrVld && state.dir.ShrSet.contains(p)) || state.dir.HeadPtr == p) }
-                    state.invMsg.set(Dictionary<Atom, Signal>.mapping(over: nodes) { p in Signal.expression(Cmd: If(invalidate.contains(p), then: "INV_Inv", else: "INV_None")) })
-                    state.dir.set(Directory.expression(Pending: true, Local: true, Dirty: true, HeadVld: false, HeadPtr: undefined, ShrVld: false, ShrSet: Set<Atom>(), InvSet: invalidate))
-                    state.pendReqSrc.set(state.home)
-                    state.collecting.set(true)
-                    state.prevData.set(state.currData)
-                } else: {
-                    state.dir.Local.set(true)
-                    state.dir.Dirty.set(true)
-                }
-            }
-
-            Do(Action.Label.piRemotePutX, over: nodes) { dst in
-                Guard(dst != state.home && state.proc[dst].ProcCmd == "NODE_None" && state.proc[dst].CacheState == "CACHE_E")
-                state.wbMsg.set(Message.expression(Cmd: Expr<String>("WB_Wb"), Proc: dst, Data: state.proc[dst].CacheData))
-                state.proc[dst].CacheState.set("CACHE_I")
-                state.proc[dst].CacheData.set(undefined)
-            }
-
-            Do(Action.Label.piLocalPutX) {
-                Guard(state.proc[state.home].ProcCmd == "NODE_None" && state.proc[state.home].CacheState == "CACHE_E")
-                state.memData.set(state.proc[state.home].CacheData)
-                state.proc[state.home].CacheState.set("CACHE_I")
-                state.proc[state.home].CacheData.set(undefined)
-                state.dir.Dirty.set(false)
-                state.dir.Local.set(state.dir.Pending && state.dir.Local)
-            }
-
-            Do(Action.Label.piRemoteReplace, over: nodes) { src in
-                Guard(src != state.home && state.proc[src].ProcCmd == "NODE_None" && state.proc[src].CacheState == "CACHE_S")
-                state.proc[src].CacheState.set("CACHE_I")
-                state.proc[src].CacheData.set(undefined)
-                state.rpMsg[src].Cmd.set("RP_Replace")
-            }
-
-            Do(Action.Label.piLocalReplace) {
-                Guard(state.proc[state.home].ProcCmd == "NODE_None" && state.proc[state.home].CacheState == "CACHE_S")
-                state.dir.Local.set(false)
-                state.proc[state.home].CacheState.set("CACHE_I")
-                state.proc[state.home].CacheData.set(undefined)
-            }
-
-            Do(Action.Label.niNak, over: nodes) { dst in
-                Guard(state.uniMsg[dst].Cmd == "UNI_Nak")
-                state.uniMsg[dst].set(Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined))
-                state.proc[dst].ProcCmd.set("NODE_None")
-                state.proc[dst].InvMarked.set(false)
-            }
-
-            Do(Action.Label.niNakClear) {
-                Guard(state.nakcMsg.Cmd == "NAKC_Nakc")
-                state.nakcMsg.Cmd.set("NAKC_None")
-                state.dir.Pending.set(false)
-            }
-
-            Do(Action.Label.niLocalGetNak, over: nodes) { src in
-                Guard(src != state.home && state.uniMsg[src].Cmd == "UNI_Get" && state.uniMsg[src].Proc == state.home)
-                Guard(state.rpMsg[src].Cmd != "RP_Replace")
-                Guard(state.dir.Pending || (state.dir.Dirty && state.dir.Local && state.proc[state.home].CacheState != "CACHE_E") || (state.dir.Dirty && !state.dir.Local && state.dir.HeadPtr == src))
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Nak"), Proc: state.home, Data: undefined))
-            }
-
-            Do(Action.Label.niLocalGetGet, over: nodes) { src in
-                Guard(src != state.home && state.uniMsg[src].Cmd == "UNI_Get" && state.uniMsg[src].Proc == state.home)
-                Guard(state.rpMsg[src].Cmd != "RP_Replace")
-                Guard(!state.dir.Pending && state.dir.Dirty && !state.dir.Local && state.dir.HeadPtr != src)
-                state.dir.Pending.set(true)
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Get"), Proc: state.dir.HeadPtr, Data: undefined))
-                state.fwdCmd.set(If(state.dir.HeadPtr != state.home, then: "UNI_Get", else: state.fwdCmd))
-                state.pendReqSrc.set(src)
-                state.pendReqCmd.set(Atom.second(Text.get))
-                state.collecting.set(false)
-            }
-
-            Do(Action.Label.niLocalGetXNak, over: nodes) { src in
-                Guard(src != state.home && state.uniMsg[src].Cmd == "UNI_GetX" && state.uniMsg[src].Proc == state.home)
-                Guard(state.dir.Pending || (state.dir.Dirty && state.dir.Local && state.proc[state.home].CacheState != "CACHE_E") || (state.dir.Dirty && !state.dir.Local && state.dir.HeadPtr == src))
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Nak"), Proc: state.home, Data: undefined))
-            }
-
-            Do(Action.Label.niLocalGetXGetX, over: nodes) { src in
-                Guard(src != state.home && state.uniMsg[src].Cmd == "UNI_GetX" && state.uniMsg[src].Proc == state.home)
-                Guard(!state.dir.Pending && state.dir.Dirty && !state.dir.Local && state.dir.HeadPtr != src)
-                state.dir.Pending.set(true)
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_GetX"), Proc: state.dir.HeadPtr, Data: undefined))
-                state.fwdCmd.set(If(state.dir.HeadPtr != state.home, then: "UNI_GetX", else: state.fwdCmd))
-                state.pendReqSrc.set(src)
-                state.pendReqCmd.set(Atom.second(Text.getX))
-                state.collecting.set(false)
-            }
-
-            Do(Action.Label.niLocalGetPut, over: nodes) { src in
-                Guard(src != state.home && state.uniMsg[src].Cmd == "UNI_Get" && state.uniMsg[src].Proc == state.home)
-                Guard(state.rpMsg[src].Cmd != "RP_Replace" && !state.dir.Pending)
-                Guard(!state.dir.Dirty || (state.dir.Local && state.proc[state.home].CacheState == "CACHE_E"))
-                If(state.dir.Dirty) {
-                    state.memData.set(state.proc[state.home].CacheData)
-                    state.proc[state.home].CacheState.set("CACHE_S")
-                    state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Put"), Proc: state.home, Data: state.proc[state.home].CacheData))
-                    state.dir.Dirty.set(false)
-                    state.dir.HeadVld.set(true)
-                    state.dir.HeadPtr.set(src)
-                } else: {
-                    state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Put"), Proc: state.home, Data: state.memData))
-                    If(state.dir.HeadVld) {
-                        state.dir.ShrVld.set(true)
-                        state.dir.InvSet.set(state.dir.ShrSet.inserting(src))
-                        state.dir.ShrSet.insert(src)
-                    } else: {
-                        state.dir.HeadVld.set(true)
-                        state.dir.HeadPtr.set(src)
-                    }
-                }
-            }
-
-            Do(Action.Label.niRemoteNak, over: nodes, nodes) { src, dst in
-                Guard(src != dst && dst != state.home && unicastRequests.contains(state.uniMsg[src].Cmd))
-                Guard(state.uniMsg[src].Proc == dst && state.proc[dst].CacheState != "CACHE_E")
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Nak"), Proc: dst, Data: undefined))
-                state.nakcMsg.Cmd.set("NAKC_Nakc")
-                state.fwdCmd.set("UNI_None")
-                state.fwdSrc.set(src)
-            }
-
-            Do(Action.Label.niRemoteGetPut, over: nodes, nodes) { src, dst in
-                Guard(src != dst && dst != state.home && state.uniMsg[src].Cmd == "UNI_Get")
-                Guard(state.uniMsg[src].Proc == dst && state.proc[dst].CacheState == "CACHE_E")
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_Put"), Proc: dst, Data: state.proc[dst].CacheData))
-                If(src != state.home) {
-                    state.shWbMsg.set(Message.expression(Cmd: Expr<String>("SHWB_ShWb"), Proc: src, Data: state.proc[dst].CacheData))
-                }
-                state.proc[dst].CacheState.set("CACHE_S")
-                state.fwdCmd.set("UNI_None")
-                state.fwdSrc.set(src)
-            }
-
-            Do(Action.Label.niRemoteGetXPutX, over: nodes, nodes) { src, dst in
-                Guard(src != dst && dst != state.home && state.uniMsg[src].Cmd == "UNI_GetX")
-                Guard(state.uniMsg[src].Proc == dst && state.proc[dst].CacheState == "CACHE_E")
-                state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_PutX"), Proc: dst, Data: state.proc[dst].CacheData))
-                If(src != state.home) {
-                    state.shWbMsg.set(Message.expression(Cmd: Expr<String>("SHWB_FAck"), Proc: src, Data: undefined))
-                }
-                state.proc[dst].CacheState.set("CACHE_I")
-                state.proc[dst].CacheData.set(undefined)
-                state.fwdCmd.set("UNI_None")
-                state.fwdSrc.set(src)
-            }
-
-            Do(Action.Label.niLocalGetXPutX, over: nodes) { src in
-                Guard(src != state.home && state.uniMsg[src].Cmd == "UNI_GetX" && state.uniMsg[src].Proc == state.home)
-                Guard(!state.dir.Pending && (!state.dir.Dirty || (state.dir.Local && state.proc[state.home].CacheState == "CACHE_E")))
-                If(state.dir.Dirty) {
-                    state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_PutX"), Proc: state.home, Data: state.proc[state.home].CacheData))
-                    state.proc[state.home].CacheState.set("CACHE_I")
-                    state.proc[state.home].CacheData.set(undefined)
-                } else: {
-                    state.uniMsg[src].set(Message.expression(Cmd: Expr<String>("UNI_PutX"), Proc: state.home, Data: state.memData))
-                    let noOtherSharers = !state.dir.HeadVld || (state.dir.HeadPtr == src && state.dir.ShrSet.removing(src).isEmpty)
-                    If(state.dir.Local || noOtherSharers) {
-                        state.proc[state.home].CacheState.set("CACHE_I")
-                        state.proc[state.home].CacheData.set(undefined)
-                    }
-                    If(state.dir.Local && state.proc[state.home].ProcCmd == "NODE_Get") {
-                        state.proc[state.home].InvMarked.set(true)
-                    }
-                    If(!noOtherSharers) {
-                        let invalidate = nodes.filter { p in p != state.home && p != src && ((state.dir.ShrVld && state.dir.ShrSet.contains(p)) || (state.dir.HeadVld && state.dir.HeadPtr == p)) }
-                        state.invMsg.set(Dictionary<Atom, Signal>.mapping(over: nodes) { p in Signal.expression(Cmd: If(invalidate.contains(p), then: "INV_Inv", else: "INV_None")) })
-                        state.dir.InvSet.set(invalidate)
-                        state.dir.Pending.set(true)
-                        state.pendReqSrc.set(src)
-                        state.pendReqCmd.set(Atom.second(Text.getX))
-                        state.collecting.set(true)
-                        state.prevData.set(state.currData)
-                    } else: {
-                        state.dir.InvSet.set(Set<Atom>())
-                    }
-                }
-                If(state.dir.Dirty) {
-                    state.dir.InvSet.set(Set<Atom>())
-                }
-                state.dir.Local.set(false)
-                state.dir.Dirty.set(true)
-                state.dir.HeadVld.set(true)
-                state.dir.HeadPtr.set(src)
-                state.dir.ShrVld.set(false)
-                state.dir.ShrSet.set(Set<Atom>())
-            }
-
-            Do(Action.Label.niLocalPut) {
-                Guard(state.uniMsg[state.home].Cmd == "UNI_Put")
-                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: If(state.proc[state.home].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(state.proc[state.home].InvMarked, then: undefined, else: state.uniMsg[state.home].Data)))
-                state.dir.Dirty.set(false)
-                state.memData.set(state.uniMsg[state.home].Data)
-                state.dir.Pending.set(false)
-                state.dir.Local.set(true)
-                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined))
-            }
-
-            Do(Action.Label.niRemotePut, over: nodes) { dst in
-                Guard(dst != state.home)
-                Guard(state.uniMsg[dst].Cmd == "UNI_Put")
-                state.proc[dst].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: If(state.proc[dst].InvMarked, then: "CACHE_I", else: "CACHE_S"), CacheData: If(state.proc[dst].InvMarked, then: undefined, else: state.uniMsg[dst].Data)))
-                state.uniMsg[dst].set(Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined))
-            }
-
-            Do(Action.Label.niLocalPutXAcksDone) {
-                Guard(state.uniMsg[state.home].Cmd == "UNI_PutX")
-                state.proc[state.home].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: Expr<String>("CACHE_E"), CacheData: state.uniMsg[state.home].Data))
-                state.dir.HeadVld.set(false)
-                state.dir.HeadPtr.set(undefined)
-                state.dir.Pending.set(false)
-                state.dir.Local.set(true)
-                state.uniMsg[state.home].set(Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined))
-            }
-
-            Do(Action.Label.niRemotePutX, over: nodes) { dst in
-                Guard(dst != state.home)
-                Guard(state.uniMsg[dst].Cmd == "UNI_PutX")
-                Guard(state.proc[dst].ProcCmd == "NODE_GetX")
-                state.proc[dst].set(Processor.expression(ProcCmd: Expr<String>("NODE_None"), InvMarked: false, CacheState: Expr<String>("CACHE_E"), CacheData: state.uniMsg[dst].Data))
-                state.uniMsg[dst].set(Message.expression(Cmd: Expr<String>("UNI_None"), Proc: undefined, Data: undefined))
-            }
-
-            Do(Action.Label.niInv, over: nodes) { dst in
-                Guard(dst != state.home && state.invMsg[dst].Cmd == "INV_Inv")
-                state.invMsg[dst].Cmd.set("INV_InvAck")
-                state.proc[dst].CacheState.set("CACHE_I")
-                state.proc[dst].CacheData.set(undefined)
-                state.proc[dst].InvMarked.set(state.proc[dst].ProcCmd == "NODE_Get" || state.proc[dst].InvMarked)
-            }
-
-            Do(Action.Label.niInvAck, over: nodes) { src in
-                Guard(src != state.home && state.invMsg[src].Cmd == "INV_InvAck")
-                Guard(state.dir.Pending && state.dir.InvSet.contains(src))
-                If(state.dir.InvSet.removing(src).isEmpty) {
-                    state.dir.Pending.set(false)
-                    state.dir.Local.set(state.dir.Local && state.dir.Dirty)
-                    state.collecting.set(false)
-                }
-                state.dir.InvSet.remove(src)
-                state.invMsg[src].Cmd.set("INV_None")
-            }
-
-            Do(Action.Label.niWb) {
-                Guard(state.wbMsg.Cmd == "WB_Wb")
-                state.memData.set(state.wbMsg.Data)
-                state.wbMsg.set(Message.expression(Cmd: Expr<String>("WB_None"), Proc: undefined, Data: undefined))
-                state.dir.Dirty.set(false)
-                state.dir.HeadVld.set(false)
-                state.dir.HeadPtr.set(undefined)
-            }
-
-            Do(Action.Label.niFAck) {
-                Guard(state.shWbMsg.Cmd == "SHWB_FAck")
-                state.dir.Pending.set(false)
-                state.dir.HeadPtr.set(If(state.dir.Dirty, then: state.shWbMsg.Proc, else: state.dir.HeadPtr))
-                state.shWbMsg.set(Message.expression(Cmd: Expr<String>("SHWB_None"), Proc: undefined, Data: undefined))
-            }
-
-            Do(Action.Label.niShWb) {
-                Guard(state.shWbMsg.Cmd == "SHWB_ShWb")
-                state.dir.Pending.set(false)
-                state.dir.Dirty.set(false)
-                state.dir.ShrVld.set(true)
-                state.dir.InvSet.set(state.dir.ShrSet.inserting(state.shWbMsg.Proc))
-                state.dir.ShrSet.insert(state.shWbMsg.Proc)
-                state.memData.set(state.shWbMsg.Data)
-                state.shWbMsg.set(Message.expression(Cmd: Expr<String>("SHWB_None"), Proc: undefined, Data: undefined))
-            }
-
-            Do(Action.Label.niReplace, over: nodes) { src in
-                Guard(state.rpMsg[src].Cmd == "RP_Replace")
-                state.rpMsg[src].Cmd.set("RP_None")
-                If(state.dir.ShrVld) {
-                    state.dir.ShrSet.remove(src)
-                    state.dir.InvSet.remove(src)
-                }
-            }
-
-            let nodeOrUndefined = nodes.inserting(undefined)
-            let dataOrUndefined = data.inserting(undefined)
-            let unicastCommands = Set<String>(["UNI_None", "UNI_Get", "UNI_GetX", "UNI_Put", "UNI_PutX", "UNI_Nak"])
-            Invariant("TypeOK") {
-                nodes.contains(state.home) && state.proc.keys == nodes
-                nodes.allSatisfy { n in
-                    Set<String>(["NODE_None", "NODE_Get", "NODE_GetX"]).contains(state.proc[n].ProcCmd)
-                        && Set<String>(["CACHE_I", "CACHE_S", "CACHE_E"]).contains(state.proc[n].CacheState)
-                        && dataOrUndefined.contains(state.proc[n].CacheData)
-                }
-                nodeOrUndefined.contains(state.dir.HeadPtr) && state.dir.ShrSet.isSubset(of: nodes) && state.dir.InvSet.isSubset(of: nodes)
-                data.contains(state.memData) && data.contains(state.currData) && data.contains(state.prevData)
-                state.uniMsg.keys == nodes && state.invMsg.keys == nodes && state.rpMsg.keys == nodes
-                nodes.allSatisfy { n in
-                    unicastCommands.contains(state.uniMsg[n].Cmd) && nodeOrUndefined.contains(state.uniMsg[n].Proc)
-                        && dataOrUndefined.contains(state.uniMsg[n].Data)
-                        && Set<String>(["INV_None", "INV_Inv", "INV_InvAck"]).contains(state.invMsg[n].Cmd)
-                        && Set<String>(["RP_None", "RP_Replace"]).contains(state.rpMsg[n].Cmd)
-                }
-                Set<String>(["WB_None", "WB_Wb"]).contains(state.wbMsg.Cmd)
-                    && nodeOrUndefined.contains(state.wbMsg.Proc) && dataOrUndefined.contains(state.wbMsg.Data)
-                Set<String>(["SHWB_None", "SHWB_ShWb", "SHWB_FAck"]).contains(state.shWbMsg.Cmd)
-                    && nodeOrUndefined.contains(state.shWbMsg.Proc) && dataOrUndefined.contains(state.shWbMsg.Data)
-                Set<String>(["NAKC_None", "NAKC_Nakc"]).contains(state.nakcMsg.Cmd)
-                nodeOrUndefined.contains(state.pendReqSrc) && nodeOrUndefined.contains(state.fwdSrc)
-                Set<Atom>([Atom.second(Text.uniNone), Atom.second(Text.get), Atom.second(Text.getX), Atom.second(Text.put), Atom.second(Text.putX), Atom.second(Text.nak)]).inserting(undefined).contains(state.pendReqCmd)
-                    && unicastCommands.contains(state.fwdCmd)
-            }
-            Invariant("CacheStateProp") {
-                nodes.allSatisfy { p in nodes.allSatisfy { q in
-                    p == q || state.proc[p].CacheState != "CACHE_E" || state.proc[q].CacheState != "CACHE_E"
-                } }
-            }
-            Invariant("CacheDataProp") {
-                nodes.allSatisfy { p in
-                    (state.proc[p].CacheState != "CACHE_E" || state.proc[p].CacheData == state.currData)
-                        && (state.proc[p].CacheState != "CACHE_S" || state.proc[p].CacheData == If(state.collecting, then: state.prevData, else: state.currData))
-                }
-            }
-            Invariant("MemDataProp") { state.dir.Dirty || state.memData == state.currData }
-            Invariant("Lemma_1") {
-                nodes.allSatisfy { dst in state.proc[dst].CacheState != "CACHE_E" ||
-                    (state.dir.Dirty && state.wbMsg.Cmd != "WB_Wb" && state.shWbMsg.Cmd != "SHWB_ShWb" && state.uniMsg[state.home].Cmd != "UNI_Put"
-                        && nodes.allSatisfy { p in p == dst || state.proc[p].CacheState != "CACHE_E" }
-                        && nodes.allSatisfy { q in state.uniMsg[q].Cmd != "UNI_PutX" })
-                }
-            }
-            Invariant("Lemma_2") {
-                nodes.allSatisfy { src in nodes.allSatisfy { dst in
-                    src == dst || dst == state.home || state.uniMsg[src].Cmd != "UNI_Get" || state.uniMsg[src].Proc != dst
-                        || (state.dir.Pending && !state.dir.Local && state.pendReqSrc == src && state.fwdCmd == "UNI_Get")
-                } }
-            }
-            Invariant("Lemma_3") {
-                nodes.allSatisfy { src in nodes.allSatisfy { dst in
-                    src == dst || dst == state.home || state.uniMsg[src].Cmd != "UNI_GetX" || state.uniMsg[src].Proc != dst
-                        || (state.dir.Pending && !state.dir.Local && state.pendReqSrc == src && state.fwdCmd == "UNI_GetX")
-                } }
-            }
-            Invariant("Lemma_4") {
-                nodes.allSatisfy { p in p == state.home || state.invMsg[p].Cmd != "INV_InvAck" ||
-                    (state.dir.Pending && state.collecting && state.nakcMsg.Cmd == "NAKC_None" && state.shWbMsg.Cmd == "SHWB_None"
-                        && nodes.allSatisfy { q in
-                            (!unicastRequests.contains(state.uniMsg[q].Cmd) || state.uniMsg[q].Proc == state.home)
-                                && (state.uniMsg[q].Cmd != "UNI_PutX" || (state.uniMsg[q].Proc == state.home && state.pendReqSrc == q))
-                        })
-                }
-            }
-            Invariant("Lemma_5") {
-                nodes.allSatisfy { p in state.proc[p].CacheState != "CACHE_E" || state.proc[p].CacheData == state.currData }
-            }
-
-            Symmetry("cacheSymmetry", independently: nodes, data)
+    @Action("PI_Local_GetX_PutX") mutating func piLocalGetXPutX() {
+        require(proc[home]!.ProcCmd == "NODE_None" && Self.invalidOrShared.contains(proc[home]!.CacheState))
+        require(!dir.Pending && !dir.Dirty)
+        proc[home] = Processor(ProcCmd: "NODE_None", InvMarked: false,
+            CacheState: "CACHE_E",
+            CacheData: memData)
+        if dir.HeadVld {
+            let invalidate = nodes.filter { p in p != home && ((dir.ShrVld && dir.ShrSet.contains(p)) || dir.HeadPtr == p) }
+            invMsg = Dictionary(uniqueKeysWithValues: nodes.map { p in
+                (p, Signal(Cmd: invalidate.contains(p) ? "INV_Inv" : "INV_None"))
+            })
+            dir = Directory(Pending: true, Local: true, Dirty: true, HeadVld: false, HeadPtr: undefined, ShrVld: false, ShrSet: Set<Atom>(), InvSet: invalidate)
+            pendReqSrc = home
+            collecting = true
+            prevData = currData
+        } else {
+            dir.Local = true
+            dir.Dirty = true
         }
     }
+
+    @Action("PI_Remote_PutX") mutating func piRemotePutX(@In(\Self.nodes) dst: Atom) {
+        require(dst != home && proc[dst]!.ProcCmd == "NODE_None" && proc[dst]!.CacheState == "CACHE_E")
+        wbMsg = Message(Cmd: "WB_Wb", Proc: dst, Data: proc[dst]!.CacheData)
+        proc[dst]!.CacheState = "CACHE_I"
+        proc[dst]!.CacheData = undefined
+    }
+
+    @Action("PI_Local_PutX") mutating func piLocalPutX() {
+        require(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_E")
+        memData = proc[home]!.CacheData
+        proc[home]!.CacheState = "CACHE_I"
+        proc[home]!.CacheData = undefined
+        dir.Dirty = false
+        dir.Local = dir.Pending && dir.Local
+    }
+
+    @Action("PI_Remote_Replace") mutating func piRemoteReplace(@In(\Self.nodes) src: Atom) {
+        require(src != home && proc[src]!.ProcCmd == "NODE_None" && proc[src]!.CacheState == "CACHE_S")
+        proc[src]!.CacheState = "CACHE_I"
+        proc[src]!.CacheData = undefined
+        rpMsg[src]!.Cmd = "RP_Replace"
+    }
+
+    @Action("PI_Local_Replace") mutating func piLocalReplace() {
+        require(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_S")
+        dir.Local = false
+        proc[home]!.CacheState = "CACHE_I"
+        proc[home]!.CacheData = undefined
+    }
+
+    @Action("NI_Nak") mutating func niNak(@In(\Self.nodes) dst: Atom) {
+        require(uniMsg[dst]!.Cmd == "UNI_Nak")
+        uniMsg[dst] = Message(Cmd: "UNI_None", Proc: undefined, Data: undefined)
+        proc[dst]!.ProcCmd = "NODE_None"
+        proc[dst]!.InvMarked = false
+    }
+
+    @Action("NI_Nak_Clear") mutating func niNakClear() {
+        require(nakcMsg.Cmd == "NAKC_Nakc")
+        nakcMsg.Cmd = "NAKC_None"
+        dir.Pending = false
+    }
+
+    @Action("NI_Local_Get_Nak") mutating func niLocalGetNak(@In(\Self.nodes) src: Atom) {
+        require(src != home && uniMsg[src]!.Cmd == "UNI_Get" && uniMsg[src]!.Proc == home)
+        require(rpMsg[src]!.Cmd != "RP_Replace")
+        require(dir.Pending || (dir.Dirty && dir.Local && proc[home]!.CacheState != "CACHE_E") || (dir.Dirty && !dir.Local && dir.HeadPtr == src))
+        uniMsg[src] = Message(Cmd: "UNI_Nak", Proc: home, Data: undefined)
+    }
+
+    @Action("NI_Local_Get_Get") mutating func niLocalGetGet(@In(\Self.nodes) src: Atom) {
+        require(src != home && uniMsg[src]!.Cmd == "UNI_Get" && uniMsg[src]!.Proc == home)
+        require(rpMsg[src]!.Cmd != "RP_Replace")
+        require(!dir.Pending && dir.Dirty && !dir.Local && dir.HeadPtr != src)
+        dir.Pending = true
+        uniMsg[src] = Message(Cmd: "UNI_Get", Proc: dir.HeadPtr, Data: undefined)
+        fwdCmd = (dir.HeadPtr != home ? "UNI_Get" : fwdCmd)
+        pendReqSrc = src
+        pendReqCmd = Atom.second(Text.get)
+        collecting = false
+    }
+
+    @Action("NI_Local_GetX_Nak") mutating func niLocalGetXNak(@In(\Self.nodes) src: Atom) {
+        require(src != home && uniMsg[src]!.Cmd == "UNI_GetX" && uniMsg[src]!.Proc == home)
+        require(dir.Pending || (dir.Dirty && dir.Local && proc[home]!.CacheState != "CACHE_E") || (dir.Dirty && !dir.Local && dir.HeadPtr == src))
+        uniMsg[src] = Message(Cmd: "UNI_Nak", Proc: home, Data: undefined)
+    }
+
+    @Action("NI_Local_GetX_GetX") mutating func niLocalGetXGetX(@In(\Self.nodes) src: Atom) {
+        require(src != home && uniMsg[src]!.Cmd == "UNI_GetX" && uniMsg[src]!.Proc == home)
+        require(!dir.Pending && dir.Dirty && !dir.Local && dir.HeadPtr != src)
+        dir.Pending = true
+        uniMsg[src] = Message(Cmd: "UNI_GetX", Proc: dir.HeadPtr, Data: undefined)
+        fwdCmd = (dir.HeadPtr != home ? "UNI_GetX" : fwdCmd)
+        pendReqSrc = src
+        pendReqCmd = Atom.second(Text.getX)
+        collecting = false
+    }
+
+    @Action("NI_Local_Get_Put") mutating func niLocalGetPut(@In(\Self.nodes) src: Atom) {
+        require(src != home && uniMsg[src]!.Cmd == "UNI_Get" && uniMsg[src]!.Proc == home)
+        require(rpMsg[src]!.Cmd != "RP_Replace" && !dir.Pending)
+        require(!dir.Dirty || (dir.Local && proc[home]!.CacheState == "CACHE_E"))
+        if dir.Dirty {
+            memData = proc[home]!.CacheData
+            proc[home]!.CacheState = "CACHE_S"
+            uniMsg[src] = Message(Cmd: "UNI_Put", Proc: home, Data: proc[home]!.CacheData)
+            dir.Dirty = false
+            dir.HeadVld = true
+            dir.HeadPtr = src
+        } else {
+            uniMsg[src] = Message(Cmd: "UNI_Put", Proc: home, Data: memData)
+            if dir.HeadVld {
+                dir.ShrVld = true
+                dir.InvSet = dir.ShrSet.union(Set([src]))
+                dir.ShrSet.insert(src)
+            } else {
+                dir.HeadVld = true
+                dir.HeadPtr = src
+            }
+        }
+    }
+
+    @Action("NI_Remote_Nak") mutating func niRemoteNak(@In(\Self.nodes) src: Atom, @In(\Self.nodes) dst: Atom) {
+        require(src != dst && dst != home && Self.unicastRequests.contains(uniMsg[src]!.Cmd))
+        require(uniMsg[src]!.Proc == dst && proc[dst]!.CacheState != "CACHE_E")
+        uniMsg[src] = Message(Cmd: "UNI_Nak", Proc: dst, Data: undefined)
+        nakcMsg.Cmd = "NAKC_Nakc"
+        fwdCmd = "UNI_None"
+        fwdSrc = src
+    }
+
+    @Action("NI_Remote_Get_Put") mutating func niRemoteGetPut(@In(\Self.nodes) src: Atom, @In(\Self.nodes) dst: Atom) {
+        require(src != dst && dst != home && uniMsg[src]!.Cmd == "UNI_Get")
+        require(uniMsg[src]!.Proc == dst && proc[dst]!.CacheState == "CACHE_E")
+        uniMsg[src] = Message(Cmd: "UNI_Put", Proc: dst, Data: proc[dst]!.CacheData)
+        if src != home {
+            shWbMsg = Message(Cmd: "SHWB_ShWb", Proc: src, Data: proc[dst]!.CacheData)
+        }
+        proc[dst]!.CacheState = "CACHE_S"
+        fwdCmd = "UNI_None"
+        fwdSrc = src
+    }
+
+    @Action("NI_Remote_GetX_PutX") mutating func niRemoteGetXPutX(@In(\Self.nodes) src: Atom, @In(\Self.nodes) dst: Atom) {
+        require(src != dst && dst != home && uniMsg[src]!.Cmd == "UNI_GetX")
+        require(uniMsg[src]!.Proc == dst && proc[dst]!.CacheState == "CACHE_E")
+        uniMsg[src] = Message(Cmd: "UNI_PutX", Proc: dst, Data: proc[dst]!.CacheData)
+        if src != home {
+            shWbMsg = Message(Cmd: "SHWB_FAck", Proc: src, Data: undefined)
+        }
+        proc[dst]!.CacheState = "CACHE_I"
+        proc[dst]!.CacheData = undefined
+        fwdCmd = "UNI_None"
+        fwdSrc = src
+    }
+
+    @Action("NI_Local_GetX_PutX") mutating func niLocalGetXPutX(@In(\Self.nodes) src: Atom) {
+        require(src != home && uniMsg[src]!.Cmd == "UNI_GetX" && uniMsg[src]!.Proc == home)
+        require(!dir.Pending && (!dir.Dirty || (dir.Local && proc[home]!.CacheState == "CACHE_E")))
+        if dir.Dirty {
+            uniMsg[src] = Message(Cmd: "UNI_PutX", Proc: home, Data: proc[home]!.CacheData)
+            proc[home]!.CacheState = "CACHE_I"
+            proc[home]!.CacheData = undefined
+        } else {
+            uniMsg[src] = Message(Cmd: "UNI_PutX", Proc: home, Data: memData)
+            let noOtherSharers = !dir.HeadVld || (dir.HeadPtr == src && dir.ShrSet.subtracting(Set([src])).isEmpty)
+            if dir.Local || noOtherSharers {
+                proc[home]!.CacheState = "CACHE_I"
+                proc[home]!.CacheData = undefined
+            }
+            if dir.Local && proc[home]!.ProcCmd == "NODE_Get" {
+                proc[home]!.InvMarked = true
+            }
+            if !noOtherSharers {
+                let invalidate = nodes.filter { p in p != home && p != src && ((dir.ShrVld && dir.ShrSet.contains(p)) || (dir.HeadVld && dir.HeadPtr == p)) }
+                invMsg = Dictionary(uniqueKeysWithValues: nodes.map { p in
+                    (p, Signal(Cmd: invalidate.contains(p) ? "INV_Inv" : "INV_None"))
+                })
+                dir.InvSet = invalidate
+                dir.Pending = true
+                pendReqSrc = src
+                pendReqCmd = Atom.second(Text.getX)
+                collecting = true
+                prevData = currData
+            } else {
+                dir.InvSet = Set<Atom>()
+            }
+        }
+        if dir.Dirty {
+            dir.InvSet = Set<Atom>()
+        }
+        dir.Local = false
+        dir.Dirty = true
+        dir.HeadVld = true
+        dir.HeadPtr = src
+        dir.ShrVld = false
+        dir.ShrSet = Set<Atom>()
+    }
+
+    @Action("NI_Local_Put") mutating func niLocalPut() {
+        require(uniMsg[home]!.Cmd == "UNI_Put")
+        proc[home] = Processor(ProcCmd: "NODE_None", InvMarked: false,
+            CacheState: (proc[home]!.InvMarked ? "CACHE_I" : "CACHE_S"),
+            CacheData: (proc[home]!.InvMarked ? undefined : uniMsg[home]!.Data))
+        dir.Dirty = false
+        memData = uniMsg[home]!.Data
+        dir.Pending = false
+        dir.Local = true
+        uniMsg[home] = Message(Cmd: "UNI_None", Proc: undefined, Data: undefined)
+    }
+
+    @Action("NI_Remote_Put") mutating func niRemotePut(@In(\Self.nodes) dst: Atom) {
+        require(dst != home)
+        require(uniMsg[dst]!.Cmd == "UNI_Put")
+        proc[dst] = Processor(ProcCmd: "NODE_None", InvMarked: false,
+            CacheState: (proc[dst]!.InvMarked ? "CACHE_I" : "CACHE_S"),
+            CacheData: (proc[dst]!.InvMarked ? undefined : uniMsg[dst]!.Data))
+        uniMsg[dst] = Message(Cmd: "UNI_None", Proc: undefined, Data: undefined)
+    }
+
+    @Action("NI_Local_PutXAcksDone") mutating func niLocalPutXAcksDone() {
+        require(uniMsg[home]!.Cmd == "UNI_PutX")
+        proc[home] = Processor(ProcCmd: "NODE_None", InvMarked: false,
+            CacheState: "CACHE_E",
+            CacheData: uniMsg[home]!.Data)
+        dir.HeadVld = false
+        dir.HeadPtr = undefined
+        dir.Pending = false
+        dir.Local = true
+        uniMsg[home] = Message(Cmd: "UNI_None", Proc: undefined, Data: undefined)
+    }
+
+    @Action("NI_Remote_PutX") mutating func niRemotePutX(@In(\Self.nodes) dst: Atom) {
+        require(dst != home)
+        require(uniMsg[dst]!.Cmd == "UNI_PutX")
+        require(proc[dst]!.ProcCmd == "NODE_GetX")
+        proc[dst] = Processor(ProcCmd: "NODE_None", InvMarked: false,
+            CacheState: "CACHE_E",
+            CacheData: uniMsg[dst]!.Data)
+        uniMsg[dst] = Message(Cmd: "UNI_None", Proc: undefined, Data: undefined)
+    }
+
+    @Action("NI_Inv") mutating func niInv(@In(\Self.nodes) dst: Atom) {
+        require(dst != home && invMsg[dst]!.Cmd == "INV_Inv")
+        invMsg[dst]!.Cmd = "INV_InvAck"
+        proc[dst]!.CacheState = "CACHE_I"
+        proc[dst]!.CacheData = undefined
+        proc[dst]!.InvMarked = proc[dst]!.ProcCmd == "NODE_Get" || proc[dst]!.InvMarked
+    }
+
+    @Action("NI_InvAck") mutating func niInvAck(@In(\Self.nodes) src: Atom) {
+        require(src != home && invMsg[src]!.Cmd == "INV_InvAck")
+        require(dir.Pending && dir.InvSet.contains(src))
+        if dir.InvSet.subtracting(Set([src])).isEmpty {
+            dir.Pending = false
+            dir.Local = dir.Local && dir.Dirty
+            collecting = false
+        }
+        dir.InvSet.remove(src)
+        invMsg[src]!.Cmd = "INV_None"
+    }
+
+    @Action("NI_Wb") mutating func niWb() {
+        require(wbMsg.Cmd == "WB_Wb")
+        memData = wbMsg.Data
+        wbMsg = Message(Cmd: "WB_None", Proc: undefined, Data: undefined)
+        dir.Dirty = false
+        dir.HeadVld = false
+        dir.HeadPtr = undefined
+    }
+
+    @Action("NI_FAck") mutating func niFAck() {
+        require(shWbMsg.Cmd == "SHWB_FAck")
+        dir.Pending = false
+        dir.HeadPtr = (dir.Dirty ? shWbMsg.Proc : dir.HeadPtr)
+        shWbMsg = Message(Cmd: "SHWB_None", Proc: undefined, Data: undefined)
+    }
+
+    @Action("NI_ShWb") mutating func niShWb() {
+        require(shWbMsg.Cmd == "SHWB_ShWb")
+        dir.Pending = false
+        dir.Dirty = false
+        dir.ShrVld = true
+        dir.InvSet = dir.ShrSet.union(Set([shWbMsg.Proc]))
+        dir.ShrSet.insert(shWbMsg.Proc)
+        memData = shWbMsg.Data
+        shWbMsg = Message(Cmd: "SHWB_None", Proc: undefined, Data: undefined)
+    }
+
+    @Action("NI_Replace") mutating func niReplace(@In(\Self.nodes) src: Atom) {
+        require(rpMsg[src]!.Cmd == "RP_Replace")
+        rpMsg[src]!.Cmd = "RP_None"
+        if dir.ShrVld {
+            dir.ShrSet.remove(src)
+            dir.InvSet.remove(src)
+        }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        nodes.contains(home) && Set(proc.keys) == nodes
+            && nodes.allSatisfy { n in
+                Set<String>(["NODE_None", "NODE_Get", "NODE_GetX"]).contains(proc[n]!.ProcCmd)
+                    && Set<String>(["CACHE_I", "CACHE_S", "CACHE_E"]).contains(proc[n]!.CacheState)
+                    && dataOrUndefined.contains(proc[n]!.CacheData)
+            }
+            && nodeOrUndefined.contains(dir.HeadPtr) && dir.ShrSet.isSubset(of: nodes) && dir.InvSet.isSubset(of: nodes)
+            && data.contains(memData) && data.contains(currData) && data.contains(prevData)
+            && Set(uniMsg.keys) == nodes && Set(invMsg.keys) == nodes && Set(rpMsg.keys) == nodes
+            && nodes.allSatisfy { n in
+                Self.unicastCommands.contains(uniMsg[n]!.Cmd) && nodeOrUndefined.contains(uniMsg[n]!.Proc)
+                    && dataOrUndefined.contains(uniMsg[n]!.Data)
+                    && Set<String>(["INV_None", "INV_Inv", "INV_InvAck"]).contains(invMsg[n]!.Cmd)
+                    && Set<String>(["RP_None", "RP_Replace"]).contains(rpMsg[n]!.Cmd)
+            }
+            && Set<String>(["WB_None", "WB_Wb"]).contains(wbMsg.Cmd)
+                && nodeOrUndefined.contains(wbMsg.Proc) && dataOrUndefined.contains(wbMsg.Data)
+            && Set<String>(["SHWB_None", "SHWB_ShWb", "SHWB_FAck"]).contains(shWbMsg.Cmd)
+                && nodeOrUndefined.contains(shWbMsg.Proc) && dataOrUndefined.contains(shWbMsg.Data)
+            && Set<String>(["NAKC_None", "NAKC_Nakc"]).contains(nakcMsg.Cmd)
+            && nodeOrUndefined.contains(pendReqSrc) && nodeOrUndefined.contains(fwdSrc)
+            && Set<Atom>([Atom.second(Text.uniNone), Atom.second(Text.get), Atom.second(Text.getX), Atom.second(Text.put), Atom.second(Text.putX), Atom.second(Text.nak)]).union(Set([undefined])).contains(pendReqCmd)
+                && Self.unicastCommands.contains(fwdCmd)
+    }
+
+    @Invariant("CacheStateProp") var cacheState: Bool {
+        nodes.allSatisfy { p in nodes.allSatisfy { q in
+            p == q || proc[p]!.CacheState != "CACHE_E" || proc[q]!.CacheState != "CACHE_E"
+        } }
+    }
+    @Invariant("CacheDataProp") var cacheData: Bool {
+        nodes.allSatisfy { p in
+            (proc[p]!.CacheState != "CACHE_E" || proc[p]!.CacheData == currData)
+                && (proc[p]!.CacheState != "CACHE_S" || proc[p]!.CacheData == (collecting ? prevData : currData))
+        }
+    }
+    @Invariant("MemDataProp") var memoryData: Bool { dir.Dirty || memData == currData }
+    @Invariant("Lemma_1") var lemma1: Bool {
+        nodes.allSatisfy { dst in proc[dst]!.CacheState != "CACHE_E" ||
+            (dir.Dirty && wbMsg.Cmd != "WB_Wb" && shWbMsg.Cmd != "SHWB_ShWb" && uniMsg[home]!.Cmd != "UNI_Put"
+                && nodes.allSatisfy { p in p == dst || proc[p]!.CacheState != "CACHE_E" }
+                && nodes.allSatisfy { q in uniMsg[q]!.Cmd != "UNI_PutX" })
+        }
+    }
+    @Invariant("Lemma_2") var lemma2: Bool {
+        nodes.allSatisfy { src in nodes.allSatisfy { dst in
+            src == dst || dst == home || uniMsg[src]!.Cmd != "UNI_Get" || uniMsg[src]!.Proc != dst
+                || (dir.Pending && !dir.Local && pendReqSrc == src && fwdCmd == "UNI_Get")
+        } }
+    }
+    @Invariant("Lemma_3") var lemma3: Bool {
+        nodes.allSatisfy { src in nodes.allSatisfy { dst in
+            src == dst || dst == home || uniMsg[src]!.Cmd != "UNI_GetX" || uniMsg[src]!.Proc != dst
+                || (dir.Pending && !dir.Local && pendReqSrc == src && fwdCmd == "UNI_GetX")
+        } }
+    }
+    @Invariant("Lemma_4") var lemma4: Bool {
+        nodes.allSatisfy { p in p == home || invMsg[p]!.Cmd != "INV_InvAck" ||
+            (dir.Pending && collecting && nakcMsg.Cmd == "NAKC_None" && shWbMsg.Cmd == "SHWB_None"
+                && nodes.allSatisfy { q in
+                    (!Self.unicastRequests.contains(uniMsg[q]!.Cmd) || uniMsg[q]!.Proc == home)
+                        && (uniMsg[q]!.Cmd != "UNI_PutX" || (uniMsg[q]!.Proc == home && pendReqSrc == q))
+                })
+        }
+    }
+    @Invariant("Lemma_5") var lemma5: Bool {
+        nodes.allSatisfy { p in proc[p]!.CacheState != "CACHE_E" || proc[p]!.CacheData == currData }
+    }
+
+    @Symmetry("cacheSymmetry") var cacheSymmetry: (Set<Atom>, Set<Atom>) { (nodes, data) }
 }
 
 package enum FlashWithMutexChecks {

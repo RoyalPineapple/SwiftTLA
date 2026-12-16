@@ -3,7 +3,7 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 import SwiftTLACompilerSupport
 
-/// Carries an authored library to the model compiler and makes its Swift calls type-check inside `#spec`.
+/// Supplies a linked library's helper declarations and typed expressions to the model compiler.
 public protocol LibraryExpansion: MemberMacro, ExtensionMacro {}
 
 extension LibraryExpansion {
@@ -16,8 +16,7 @@ extension LibraryExpansion {
             throw LibraryDeclarationError()
         }
         let name = library.name.sourceIdentifierName
-        // A linked library contributes helper functions and their nested types. LinkedDeclarations
-        // gets the formal module as a TLASpec value. Reparsing its Swift builder can exhaust the stack.
+        // Retain helper functions and their nested types. LinkedDeclarations receives formal modules separately.
         var helpers = library
         helpers.memberBlock.members = library.memberBlock.members.filter { !$0.decl.is(VariableDeclSyntax.self) }
         let source = StringLiteralExprSyntax(content: sharedSource(of: helpers, dropping: "TLALibrary"))

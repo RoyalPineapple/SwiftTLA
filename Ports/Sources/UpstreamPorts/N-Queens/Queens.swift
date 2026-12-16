@@ -5,80 +5,61 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The upstream direct-TLA Queens model with its published FourQueens scenario.
-@TLAModel
-package enum QueensModel {
-    package struct State {
-        @TLAName("todo") package var pending: Set<[Int]> = Set<[Int]>([Array<Int>([])])
-        @TLAName("sols") package var solutions: Set<[Int]> = Set<[Int]>()
-    }
+@TLAModel(named: "Queens")
+package struct QueensModel {
+    @TLAName("N") package let boardSize: Int
+    @TLAName("todo") package var pending: Set<[Int]> = Set<[Int]>([[]])
+    @TLAName("sols") package var solutions: Set<[Int]> = Set<[Int]>()
 
-    package enum Action: String, CaseIterable, Sendable { case placeQueen = "PlaceQueen" }
-
-    package struct Configuration {
-        @TLAName("N") package let boardSize: Int
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Queens") { state, config in
-            Extends(.naturals, .sequences)
-            Assume(config.boardSize > 0)
-
-            Do(Action.placeQueen) {
-                With(state.pending) { queens in
-                    let nextQueen = queens.count + 1
-                    let columns = IntRange(1, through: config.boardSize).filter { column in
-                        !IntRange(1, through: queens.count).contains { row in
-                            queens.appending(column).at(row.expr) == queens.appending(column).at(nextQueen)
-                                || queens.appending(column).at(row.expr) - queens.appending(column).at(nextQueen)
-                                    == row.expr - nextQueen
-                                || queens.appending(column).at(nextQueen) - queens.appending(column).at(row.expr)
-                                    == row.expr - nextQueen
-                        }
-                    }
-                    let extensions = columns.mapping { column in queens.appending(column) }
-                    If(nextQueen == config.boardSize) {
-                        state.pending.remove(queens)
-                        state.solutions.formUnion(extensions)
-                    } else: {
-                        state.pending.set(state.pending.removing(queens).union(extensions))
-                    }
+    var columns: ClosedRange<Int> { 1...boardSize }
+    var completeSolutions: Set<[Int]> {
+        Array.all(of: columns, counts: [boardSize]).filter { placement in
+            (0..<(boardSize - 1)).allSatisfy { row in
+                ((row + 1)..<boardSize).allSatisfy { other in
+                    placement[row] != placement[other]
+                        && placement[row] - placement[other] != row - other
+                        && placement[other] - placement[row] != row - other
                 }
             }
-            WeakFairnessNext()
-
-            let solutions = Sequences(of: IntRange(1, through: config.boardSize), lengths: IntRange(config.boardSize, through: config.boardSize))
-                .filter { placement in
-                    IntRange(1, through: config.boardSize - 1).allSatisfy { row in
-                        IntRange(row + 1, through: config.boardSize).allSatisfy { other in
-                            let column = placement[row]
-                            let otherColumn = placement[other]
-                            let rowDifference = row - other
-                            return column != otherColumn
-                                && column - otherColumn != rowDifference
-                                && otherColumn - column != rowDifference
-                        }
-                    }
-                }
-            Invariant("TypeInvariant") {
-                state.pending.allSatisfy { placement in
-                    placement.count < config.boardSize && IntRange(1, through: placement.count).allSatisfy { row in
-                        IntRange(1, through: config.boardSize).contains(placement[row])
-                    }
-                }
-                state.solutions.allSatisfy { placement in
-                    placement.count == config.boardSize && IntRange(1, through: placement.count).allSatisfy { row in
-                        IntRange(1, through: config.boardSize).contains(placement[row])
-                    }
-                }
-            }
-            Invariant("Invariant") {
-                state.solutions.isSubset(of: solutions)
-                !state.pending.isEmpty || solutions.isSubset(of: state.solutions)
-            }
-            Invariant("NoSolutions") { state.solutions.isEmpty }
-            Eventually("Termination", state.pending.isEmpty)
         }
     }
+
+    @Assumption var positiveBoardSize: Bool { boardSize > 0 }
+
+    @Action("PlaceQueen") mutating func placeQueen() {
+        let queens = oneOf(pending)
+        let nextRow = queens.count
+        let freeColumns = Set(columns.filter { column in
+            !(0..<nextRow).contains { row in
+                queens[row] == column || queens[row] - column == row - nextRow
+                    || column - queens[row] == row - nextRow
+            }
+        })
+        let extensions = Set(freeColumns.map { column in queens + [column] })
+        if nextRow + 1 == boardSize {
+            pending.remove(queens)
+            solutions.formUnion(extensions)
+        } else {
+            pending = pending.subtracting(Set([queens])).union(extensions)
+        }
+    }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Invariant("TypeInvariant") var typeInvariant: Bool {
+        pending.allSatisfy { placement in
+            placement.count < boardSize && Array.all(of: columns).contains(placement)
+        } && solutions.allSatisfy { placement in
+            placement.count == boardSize && Array.all(of: columns).contains(placement)
+        }
+    }
+
+    @Invariant("Invariant") var correctSolutions: Bool {
+        solutions.isSubset(of: completeSolutions) && (!pending.isEmpty || completeSolutions.isSubset(of: solutions))
+    }
+
+    @Invariant("NoSolutions") var noSolutions: Bool { solutions.isEmpty }
+    @Temporal("Termination") var termination: TemporalProperty { .eventually(pending.isEmpty) }
 }
 
 package enum QueensChecks {

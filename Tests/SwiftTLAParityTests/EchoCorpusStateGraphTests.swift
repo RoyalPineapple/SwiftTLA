@@ -12,8 +12,12 @@ struct EchoCorpusStateGraphTests {
         let scenario = try EchoChecks.mcEcho
         let exported = try compiledFixture(EchoModel.self, in: "../../Ports/Sources/UpstreamPorts/echo/Echo.swift").render(configuration: scenario.configuration).plusCalBundle()
         let assumptions = try #require(exported.root.tla.components(separatedBy: "(*--algorithm").first)
-        #expect(assumptions.contains("RECURSIVE"))
-        #expect(assumptions.contains("\\A from \\in Node : (\\A to \\in Node"))
+        let recursive = assumptions.split(separator: "\n").filter { $0.hasPrefix("RECURSIVE ") }
+        #expect(recursive.contains { $0.contains(" reachable(_, _, _, _)") })
+        #expect(assumptions.contains("reachable(reached, nodes, edges, remaining) =="))
+        let lastAssumption = try #require(assumptions.components(separatedBy: "ASSUME").last)
+        #expect(lastAssumption.contains("reachable("))
+        #expect(lastAssumption.contains("\\in Node"))
         #expect(exported.cfg.contains("CONSTANT NoNode = NoNode"))
         #expect(exported.cfg.contains("INVARIANT TypeOK"))
         #expect(exported.cfg.contains("INVARIANT AncestorProperties"))
@@ -33,7 +37,7 @@ struct EchoCorpusStateGraphTests {
         #expect(run.coverage.coversCompleteScenario)
         #expect(run.native.checks.properties["TypeOK"] == .satisfied)
         #expect(run.native.checks.properties["AncestorProperties"] == .satisfied)
-        #expect(run.native.checks.properties.keys.contains { $0.hasPrefix("__pcal_assert_") })
+        #expect(run.native.checks.properties.keys.filter { $0.hasPrefix("__pcal_assert_") }.count == 2)
         #expect(run.native.checks.properties.values.allSatisfy { $0 == .satisfied })
         #expect(run.native.checks.deadlock == .satisfied)
         let configuredGraph = try #require(run.native.graph?.graph)
@@ -53,6 +57,41 @@ struct EchoCorpusStateGraphTests {
         )
         #expect(alternateRelation.safetyViolations.isEmpty)
         #expect(try CanonicalGraph(alternateRelation) != configuredGraph)
+    }
+
+    @Test("Echo advances the last receive and completion on separate labeled turns")
+    func receiveAndCompletionTurns() throws {
+        let configuration = try EchoModel.Configuration(nodes: [.a, .b], initiator: .a,
+            edges: [Pair(first: .a, second: .b), Pair(first: .b, second: .a)])
+        var machine = try #require(EchoModel.Machine.initialMachines(configuration: configuration).first)
+        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        try machine.send(.startBroadcast(process: .b))
+        #expect(try machine.enabledActions() == [.startBroadcast(process: .a)])
+
+        try machine.send(.startBroadcast(process: .a))
+        try machine.send(.receiveUntilAllNeighborsReply(process: .b))
+        let received = try machine.formalProjection(of: machine.snapshot)
+        #expect(received.value(for: pc) == .function([.string("a"): .string("n1"), .string("b"): .string("n1")]))
+        #expect(machine.state.inbox[.b]?.isEmpty == true)
+        let inboxAfterReceive = machine.state.inbox
+
+        try machine.send(.receiveUntilAllNeighborsReply(process: .b))
+        let readyToAcknowledge = try machine.formalProjection(of: machine.snapshot)
+        #expect(readyToAcknowledge.value(for: pc) == .function([.string("a"): .string("n1"), .string("b"): .string("n2")]))
+        #expect(machine.state.inbox == inboxAfterReceive)
+        try machine.send(.acknowledgeParent(process: .b))
+        #expect(try machine.enabledActions() == [.receiveUntilAllNeighborsReply(process: .a)])
+
+        try machine.send(.receiveUntilAllNeighborsReply(process: .a))
+        try machine.send(.receiveUntilAllNeighborsReply(process: .a))
+        try machine.send(.acknowledgeParent(process: .a))
+        let completed = try machine.formalProjection(of: machine.snapshot)
+        #expect(completed.value(for: pc) == .function([.string("a"): .string("Done"), .string("b"): .string("Done")]))
+        let machineActions = try machine.enabledActions()
+        let machineTerminal = try #require(machineActions.first)
+        #expect(machineActions.count == 1)
+        #expect(try machine.formalCall(for: machineTerminal).name == "Terminating")
+        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
     }
 
     @Test("Echo initial state preserves the upstream parent sentinel and neighbor domains")

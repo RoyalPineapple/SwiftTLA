@@ -1,12 +1,45 @@
+import Foundation
+import PortRegistry
 import UpstreamPorts
 import Testing
+@testable import SwiftTLACompiler
 @testable import UpstreamParity
 
 struct KVsnapCorpusRenderingTests {
-    @Test("replacing the PlusCal translation keeps the declared module dependencies")
+    @Test("the source compiler rejects swapped ClientCentric parameter values")
+    func rejectsSwappedModuleArguments() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let swapped = source.replacingOccurrences(of: "Keys: Self.keys, Values: Self.values",
+                                                   with: "Keys: Self.values, Values: Self.keys")
+        try #require(swapped != source)
+        do {
+            _ = try CompiledModel(source: swapped, declarationNamed: "KVsnapModel", linked: publishedPorts().linked)
+            Issue.record("Swapping the key and value sets must fail at the instance binding.")
+        } catch {
+            #expect(String(describing: error).contains("Formal parameter 'Keys' requires"))
+        }
+    }
+
+    @Test("KVsnap partitions its forward declarations and preserves imports through retranslation")
     func retranslatedModuleRetainsImportedClosure() throws {
         let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
         let original = try rendered.plusCalBundle()
+        let lines = original.tla.split(separator: "\n")
+        let algorithm = try #require(lines.firstIndex { $0.hasPrefix("(*--algorithm KVsnap {") })
+        let begin = try #require(lines.firstIndex(of: "\\* BEGIN TRANSLATION"))
+        let end = try #require(lines.firstIndex(of: "\\* END TRANSLATION"))
+        try #require(algorithm < begin && begin < end)
+
+        let before = try forwardDefinitions(in: lines[..<algorithm])
+        let translated = try forwardDefinitions(in: lines[(begin + 1)..<end])
+        let direct = try forwardDefinitions(in: rendered.tlaBundle.tla.split(separator: "\n")[...])
+        #expect(Set(before.keys).isSuperset(of: ["InitialState", "SnapshotIsolation_1", "perms"]))
+        #expect(Set(translated.keys) == ["sequence", "transactionValue"])
+        #expect(Set(before.keys).isDisjoint(with: translated.keys))
+        #expect(before.merging(translated, uniquingKeysWith: { before, _ in before }) == direct)
+
         let marker = "\\* BEGIN TRANSLATION\n"
         let translation = original.tla.replacingOccurrences(of: marker, with: marker + "\\* external translation\n")
         try #require(translation != original.tla)
@@ -29,6 +62,27 @@ struct KVsnapCorpusRenderingTests {
         }
     }
 
+    private func forwardDefinitions(in lines: ArraySlice<Substring>) throws -> [Substring: Substring] {
+        var definitions: [Substring: Substring] = [:]
+        for declaration in lines.indices where lines[declaration].hasPrefix("RECURSIVE ") {
+            // KVsnap uses ordinary operator names and underscore placeholders in its top-level signatures.
+            let names = lines[declaration].dropFirst("RECURSIVE ".count).split {
+                !$0.isLetter && !$0.isNumber && $0 != "_"
+            }
+            for name in names where name != "_" {
+                let bodies = lines.indices.filter {
+                    lines[$0].hasPrefix("\(name)(") || lines[$0].hasPrefix("\(name) ==")
+                }
+                try #require(bodies.count == 1, "Expected one definition of \(name) in the forward declaration's section.")
+                let body = try #require(bodies.first)
+                #expect(declaration < body, "Expected forward declaration of \(name) before its definition.")
+                let duplicate = definitions.updateValue(lines[body], forKey: name)
+                #expect(duplicate == nil, "Duplicate forward declaration of \(name).")
+            }
+        }
+        return definitions
+    }
+
     @Test("KVsnap compiled bundles preserve module closure and properties")
     func compiledBundlesPreserveModuleClosureAndProperties() throws {
         let rendered = try compiledFixture(KVsnapModel.self, in: "../../Ports/Sources/UpstreamPorts/KeyValueStore/KVsnap.swift").render()
@@ -41,9 +95,10 @@ struct KVsnapCorpusRenderingTests {
         let instance = "CC == INSTANCE ClientCentric WITH Keys <- {k1, k2}, Values <- {NoVal, t1, t2, t3}"
         #expect(bundle.root.tla.contains("\n\(instance)\n"))
         #expect(bundle.root.tla.contains("CC!SeqToSet(CC!executionStates(execution))"))
+        #expect(bundle.root.tla.contains("SymmTxId =="))
         #expect(bundle.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric", "FunctionOperators"])
         #expect(bundle.root.tla.contains("\nFunctionOperators == INSTANCE FunctionOperators\n"))
-        #expect(bundle.root.tla.contains("\nSnapshotIsolation == (\\A _process \\in {t1, t2, t3} : SnapshotIsolation_1(InitialState, FunctionOperators!range(ops)))\n"))
+        #expect(bundle.root.tla.contains("\nSnapshotIsolation == SnapshotIsolation_1(InitialState({k1, k2}), FunctionOperators!range(ops))\n"))
         #expect(bundle.root.tla.contains("CONSTANTS NoVal, k1, k2, t1, t2, t3"))
         #expect(bundle.cfg.contains("CONSTANT k1 = k1"))
         let plusCalBundle = try rendered.plusCalBundle()
@@ -58,9 +113,8 @@ struct KVsnapCorpusRenderingTests {
         #expect(plusCalBundle.imports.map(\.name) == ["Folds", "Functions", "Util", "ClientCentric", "FunctionOperators"])
         #expect(plusCal.contains("\n\(instance)\n"))
         #expect(plusCal.contains("\nFunctionOperators == INSTANCE FunctionOperators\n"))
-        #expect(plusCal.contains("InitialState =="))
-        #expect(plusCal.contains("SnapshotIsolation == (\\A "))
-        #expect(plusCal.contains("SnapshotIsolation_1(InitialState, FunctionOperators!range(ops))"))
+        #expect(plusCal.contains("InitialState(keys) =="))
+        #expect(plusCal.contains("SnapshotIsolation == SnapshotIsolation_1(InitialState({k1, k2}), FunctionOperators!range(ops))"))
         // The pinned upstream translation defines Termination within these markers. Re-translating
         // the fair process replaces our definition, so no copy may occur outside the translation.
         let lines = plusCal.split(separator: "\n")
@@ -83,7 +137,7 @@ struct KVsnapCorpusRenderingTests {
         let binder = termination[..<membership.lowerBound].dropFirst(quantified.count)
         try #require(!binder.isEmpty && binder.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" })
         #expect(termination == #"\#(quantified)\#(binder)\#(processDomain)(pc[\#(binder)] = "Done"))"#)
-        let initialState = try #require(plusCal.range(of: "InitialState =="))
+        let initialState = try #require(plusCal.range(of: "InitialState(keys) =="))
         let copy = try #require(plusCal.range(of: "\nSnapshotIsolation_1("))
         let instanceLine = try #require(plusCal.range(of: "\n\(instance)\n"))
         #expect(instanceLine.lowerBound < copy.lowerBound)
@@ -98,7 +152,7 @@ struct KVsnapCorpusRenderingTests {
         for bundle in [rendered.tlaBundle, try rendered.plusCalBundle()] {
             try bundle.validateDeclaredClosure()
             #expect(Set(bundle.imports.map(\.name)) == ["Folds", "Functions", "Util", "ClientCentric", "FunctionOperators"])
-            #expect(bundle.root.tla.contains("SnapshotIsolation == (\\A "))
+            #expect(bundle.root.tla.contains("SnapshotIsolation == SnapshotIsolation_1(InitialState({k1, k2}), FunctionOperators!range(ops))"))
             // ClientCentric's own text is called through the instance in both modules.
             #expect(bundle.root.tla.contains("CC!SeqToSet("))
             #expect(bundle.cfg.contains("INVARIANT SnapshotIsolation\n"))

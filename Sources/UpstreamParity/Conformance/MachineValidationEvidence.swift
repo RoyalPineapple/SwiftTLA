@@ -101,6 +101,7 @@ package enum MachineValidationEvidence {
             throw MachineValidationEvidenceError.invalidPropertyName
         }
         let checking = checking ?? scenario.checking
+        guard checking.globalFreeze == scenario.checking.globalFreeze else { throw ExplorationError.configurationMismatch }
         guard checking.properties.isSubset(of: scenario.checking.properties),
               !checking.checkDeadlock || scenario.checking.checkDeadlock else {
             throw MachineValidationEvidenceError.invalidPropertyName

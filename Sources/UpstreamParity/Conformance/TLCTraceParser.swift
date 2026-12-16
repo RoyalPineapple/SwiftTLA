@@ -34,9 +34,9 @@ package struct TLCTraceParser: Sendable {
     /// Replays the BFS prefix so exploration-wide effects include off-witness branches.
     package func replayCounterexample<Machine: StateMachine>(
         _ data: Data, initialMachines: [Machine], renderedActions: [RenderedAction],
-        maximumStates: Int, checkingDeadlock: Bool
+        maximumStates: Int, checkingDeadlock: Bool, globalFreeze: GlobalFreeze? = nil
     ) throws -> (trace: GraphTrace, final: Machine, finalIsDeadlocked: Bool?) {
-        var exploration = try ExplorationPrefix(initialMachines: initialMachines, maximumStates: maximumStates)
+        var exploration = try ExplorationPrefix(initialMachines: initialMachines, maximumStates: maximumStates, globalFreeze: globalFreeze)
         var machines: [Machine] = []
         var allowedActions: [Set<String>] = []
         let actionNames = Dictionary(uniqueKeysWithValues: renderedActions.map {

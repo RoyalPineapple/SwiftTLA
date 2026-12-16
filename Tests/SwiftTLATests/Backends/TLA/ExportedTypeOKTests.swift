@@ -89,7 +89,7 @@ struct ExportedTypeOKTests {
 
     @Test("TypeOK of a model generic over its keys states membership in the key set")
     func keyedVisitTypeOK() throws {
-        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
         let rendered = try model.render(configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(SwiftTLA.ModelValue.first(3))))
         let module = rendered.tlaBundle
         #expect(module.tla.contains("""
@@ -103,7 +103,7 @@ struct ExportedTypeOKTests {
 
     @Test("every scenario selects TypeOK, including one that selects no other check")
     func everyScenarioSelectsTypeOK() throws {
-        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
         let scenario = KeyedVisit<SwiftTLA.ModelValue>.Machine.ValidationScenario.run(
             "none", configuration: .init(keys: Set(SwiftTLA.ModelValue.first(2))), checking: [], deadlock: nil)
         let rendered = try model.render(validation: scenario)

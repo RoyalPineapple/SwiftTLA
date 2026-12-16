@@ -2,50 +2,90 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum First {
-    struct State { var count = 0 }
-    static var spec: TLASpec {
-        #spec(State.self) { state in
-            Invariant("Safe") { state.count == 0 }
-        }
-    }
+struct First {
+    var count = 0
+    @Action("step") mutating func step() { count += 1 }
+    @Invariant("Safe") var safe: Bool { count >= 0 }
 }
 
 @TLAModel
-enum Second {
-    struct State { var count = 0 }
-    static var spec: TLASpec {
-        #spec(State.self) { state in
-            Invariant("Safe") { state.count == 0 }
-        }
-    }
+struct Second {
+    var count = 0
+    @Action("step") mutating func step() { count += 1 }
+    @Invariant("Safe") var safe: Bool { count >= 0 }
 }
 
 let foreignProperty: First.Machine.Property = Second.Machine.Property.Safe
 let stringProperty: First.Machine.Property = "Safe"
 let missingProperty: First.Machine.Property = .Missing
 
-let excessArguments = Eventually("TooMany", true, false)
-let missingArgument = LeadsTo("TooFew", true)
-let wrongPredicate = Eventually("WrongType", 1)
-let undefinedProperty = Eventually()
+let excessArguments: TemporalProperty = .eventually(true, false)
+let missingArgument: TemporalProperty = .leadsTo(true)
+let wrongPredicate: TemporalProperty = .eventually(1)
 
-let wrongReachabilityPredicate = Reachable("WrongType") { 1 }
-let undefinedReachability = Reachable()
-
-let invalidLabels = #spec("InvalidLabels") {
-    Invariant("empty", label: "") { true }
-    Reachable("interpolated", label: "Goal \(1)") { true }
+@TLAModel
+struct UndefinedTemporalProperty {
+    var count = 0
+    @Action("step") mutating func step() { count += 1 }
+    @Temporal("Undefined") var temporal: TemporalProperty
 }
 
-let invalidRefinementLabels = #spec("InvalidRefinementLabels") {
-    let target = Instance("Target", of: TLASpec("Abstract") {})
-    let empty = Refinement(instance: target, mappings: [], label: "")
-    let interpolated = Refinement(instance: target, mappings: [], label: "Claim \(1)")
+@TLAModel
+struct WrongReachabilityPredicate {
+    var count = 0
+    @Action("step") mutating func step() { count += 1 }
+    @Reachable("WrongType") var reachable: Bool { 1 }
 }
 
-let undefinedComposedProperty = Temporal()
-let wrongConditionalGuard = Temporal("Invalid", .conditional(1, then: .always(true), else: .always(false)))
-let wrongConditionalBranch = Temporal("Invalid", .conditional(true, then: .eventually(1), else: .always(false)))
-let wrongComposedArity = Temporal("Invalid", .always(true), .always(false))
-let rawComposedPredicate = Temporal("Invalid", TemporalCondition<StateExpr>.always(.bool(true)))
+@TLAModel
+struct UndefinedReachability {
+    var count = 0
+    @Action("step") mutating func step() { count += 1 }
+    @Reachable("Undefined") var reachable: Bool
+}
+
+@TLAModel
+struct EmptyInvariantLabel {
+    var count = 0
+    @Action("step") mutating func step() { count += 1 }
+    @TLAName(label: "") @Invariant("Empty") var empty: Bool { true }
+}
+
+@TLAModel
+struct InterpolatedReachabilityLabel {
+    var count = 0
+    @Action("step") mutating func step() { count += 1 }
+    @TLAName(label: "Goal \(1)") @Reachable("Interpolated") var interpolated: Bool { true }
+}
+
+@TLAModel(refinementTarget: true)
+struct AbstractLabelTarget {
+    var value = 0
+    @Action("stay") mutating func stay() {}
+}
+
+@TLAModel
+struct EmptyRefinementLabel {
+    var count = 0
+    @Action("step") mutating func step() { count += 1 }
+    @TLAName(label: "") @Refinement("Empty") var abstract: AbstractLabelTarget.State { .init(value: count) }
+}
+
+@TLAModel
+struct InterpolatedRefinementLabel {
+    var count = 0
+    @Action("step") mutating func step() { count += 1 }
+    @TLAName(label: "Claim \(1)") @Refinement("Interpolated") var abstract: AbstractLabelTarget.State { .init(value: count) }
+}
+
+@TLAModel
+struct UndefinedComposedProperty {
+    var count = 0
+    @Action("step") mutating func step() { count += 1 }
+    @Temporal("Undefined") var temporal: TemporalProperty { .conditional(true, then: .always(true)) }
+}
+
+let wrongConditionalGuard: TemporalProperty = .conditional(1, then: .always(true), else: .always(false))
+let wrongConditionalBranch: TemporalProperty = .conditional(true, then: .eventually(1), else: .always(false))
+let wrongComposedArity: TemporalProperty = .conditional(true, then: .always(true), else: .always(false), .always(true))
+let rawComposedPredicate: TemporalProperty = TemporalCondition<StateExpr>.always(.bool(true))

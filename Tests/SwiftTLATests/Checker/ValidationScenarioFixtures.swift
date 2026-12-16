@@ -1,13 +1,14 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ScenarioExpectations {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(IntRange(1, through: 2)) package let limit: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -26,10 +27,10 @@ enum ScenarioExpectations {
             }
             Invariant("Bounded") { state.value <= config.limit }
             let beyondLimit = Reachable("BeyondLimit") { state.value > config.limit }
-            SwiftTLA.Validation("expectedUnreachableGoal", label: "Expected unreachable goal") {
+            Validation("expectedUnreachableGoal", label: "Expected unreachable goal") {
                 Bind(config.limit, to: 2)
             }.expect(beyondLimit, .violated).expectDeadlock(.violated)
-            SwiftTLA.Validation("derivedLimit") {
+            Validation("derivedLimit") {
                 Bind(config.limit, to: IntRange(1, through: 2).cardinality)
             }
         }

@@ -72,6 +72,7 @@ extension EffectsExpansion {
             modifiers.contains { $0.name.text == "package" } ? "package " :
             modifiers.contains { ["private", "fileprivate"].contains($0.name.text) } ? "fileprivate " : ""
         var builders: [String] = [], cases: [String] = [], decoders: [String] = [], deliveries: [String] = []
+        var modelMethods: [String] = []
         var signatures: Set<String> = []
         for (methodName, parameters) in operations {
             var inputs: [String] = [], payload: [String] = [], operands: [String] = []
@@ -109,6 +110,11 @@ extension EffectsExpansion {
                 .init(\(String(reflecting: signature)), arguments: [\(operands.joined(separator: ", "))])
             }
             """)
+            modelMethods.append("""
+            @discardableResult \(access)func \(caseName)(\(payload.joined(separator: ", "))) -> _Request {
+                Swift.preconditionFailure("Issue transition effects through the generated machine.")
+            }
+            """)
         }
         let receiver = isProtocol ? "any \(name)" : "(\(name)) -> Void"
         let receiverParameter = isProtocol ? "Receiver" : "@escaping Receiver"
@@ -129,6 +135,16 @@ extension EffectsExpansion {
             \(access)init() {}
             \(access)typealias Declaration = \(isProtocol ? "any " : "")\(name)
             \(access)typealias Receiver = \(receiver)
+            \(access)struct _ModelBinding {
+                private init() {}
+                \(access)struct _Request {
+                    private init() {}
+                    \(access)var wasOnlyRequest: Swift.Bool {
+                        Swift.preconditionFailure("Check transition effects through the generated machine.")
+                    }
+                }
+                \(modelMethods.joined(separator: "\n"))
+            }
             \(requestDeclaration)
             \(builders.joined(separator: "\n"))
             private static func decode(_ row: SwiftTLA.TransitionEffectObservation) throws -> \(requestType) {

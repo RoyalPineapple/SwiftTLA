@@ -4,161 +4,163 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// Dijkstra's algorithm with the published three- and four-process populations.
-///
-/// `temp` begins as the upstream model's opaque `defaultInitValue`.
-/// It then holds either the current owner or the set of peers still to
-/// inspect. `OneOf` keeps that source-level TLA+ union explicit in Swift and
-/// preserves its formal representation.
-@TLAModel
-package enum DijkstraMutexModel {
+@TLAModel(named: "DijkstraMutex")
+package struct DijkstraMutexModel {
     package enum Process: CaseIterable {
         @TLAName("p1") case one
         @TLAName("p2") case two
         @TLAName("p3") case three
         @TLAName("p4") case four
-
-
     }
 
-    package struct Configuration {
-        @TLAName("Proc") package let processes: Set<Process>
-    }
-
-    package struct State {
-        @TLAName("b") package var outsideProtocol: [Process: Bool]
-        @TLAName("c") package var outsideFinalCheck: [Process: Bool]
-        @TLAName("k") package var preferredProcess: Process
-    }
-
-    package enum Action: Hashable, Sendable {
-        @TLAName("Li0") case announceIntent(process: Process)
-        @TLAName("Li1") case checkTurn(process: Process)
-        @TLAName("Li2") case withdrawClaim(process: Process)
-        @TLAName("Li3a") case readOwner(process: Process)
-        @TLAName("Li3b") case checkOwnerIntent(process: Process)
-        @TLAName("Li3c") case takeTurn(process: Process)
-        @TLAName("Li3d") case retryTurn(process: Process)
-        @TLAName("Li4a") case beginPeerCheck(process: Process)
-        @TLAName("Li4b") case checkNextPeer(process: Process)
-        @TLAName("cs") case critical(process: Process)
-        @TLAName("Li5") case releaseClaim(process: Process)
-        @TLAName("Li6") case withdrawIntent(process: Process)
-        @TLAName("ncs") case nonCritical(process: Process)
-    }
-
-    /// The published model's value before a process first writes `temp`.
-    /// It is distinct from every process and set value.
-    enum TemporaryInitial: CaseIterable {
+    /// The published value before a process writes `temp`, distinct from each peer and peer set.
+    package enum TemporaryInitial: CaseIterable {
         @TLAName("defaultInitValue") case notAssigned
-
     }
 
-    private typealias ActiveTemporary = OneOf<Process, Set<Process>>
+    package typealias ActiveTemporary = OneOf<Process, Set<Process>>
+    package typealias Temporary = OneOf<TemporaryInitial, ActiveTemporary>
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DijkstraMutex") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers)
-            let flags = Dictionary<Process, Bool>.mapping(over: config.processes) { _ in true }
-            let state = State.initially(in: scope,
-                outsideProtocol: .value(flags), outsideFinalCheck: .value(flags),
-                preferredProcess: .oneOf(config.processes))
+    @TLAName("Proc") package let processes: Set<Process>
 
-            FairnessProfile("NonCriticalMayStutter", excluding: [Action.Label.nonCritical])
-            Algorithm("Mutex") {
-                Invariant("MutualExclusion") {
-                    config.processes.allSatisfy { first in
-                        config.processes.allSatisfy { second in
-                            first == second || !(At(Action.Label.critical, first) && At(Action.Label.critical, second))
-                        }
+    @TLAName("b") package var outsideProtocol: [Process: Bool]
+    @TLAName("c") package var outsideFinalCheck: [Process: Bool]
+    @TLAName("k") package var preferredProcess: Process
+    @Control @TLAName("temp") package var temporary: [Process: Temporary]
+
+    init(processes: Set<Process>) {
+        self.processes = processes
+        outsideProtocol = Dictionary(uniqueKeysWithValues: processes.map { process in (process, true) })
+        outsideFinalCheck = Dictionary(uniqueKeysWithValues: processes.map { process in (process, true) })
+        preferredProcess = oneOf(processes)
+        temporary = Dictionary(uniqueKeysWithValues: processes.map { process in
+            (process, OneOf<TemporaryInitial, ActiveTemporary>.first(TemporaryInitial.notAssigned))
+        })
+    }
+
+    @Process("DijkstraMutex")
+    mutating func compete(@In(\Self.processes) process: Process) async {
+        while true {
+            await announceIntent(process)
+            while true {
+                while await checkTurn(process) {
+                    await withdrawClaim(process)
+                    await readOwner(process)
+                    if await checkOwnerIntent(process) {
+                        await takeTurn(process)
                     }
+                    await retryTurn(process)
                 }
-                Each(config.processes, fairness: .weak) { (selfID: ProcessIdentifier<Process>, scope: ProcessScope) in
-                    let temp = scope.localVar(initial: OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.first(.notAssigned)
-                    )
+                await beginPeerCheck(process)
+                if await checkNextPeer(process) { break }
+            }
+            await critical(process)
+            await releaseClaim(process)
+            await withdrawIntent(process)
+            await nonCritical(process)
+        }
+    }
 
-                    Do(Action.Label.announceIntent) {
-                        state.outsideProtocol[selfID].set(false)
-                    }
+    @TLAName("Li0")
+    mutating func announceIntent(_ process: Process) {
+        outsideProtocol[process] = false
+    }
 
-                    Do(Action.Label.checkTurn) {
-                        If(state.preferredProcess != selfID) {
-                            Goto(Action.Label.withdrawClaim)
-                        } else: {
-                            Goto(Action.Label.beginPeerCheck)
-                        }
-                    }
+    @TLAName("Li1")
+    func checkTurn(_ process: Process) -> Bool {
+        preferredProcess != process
+    }
 
-                    Do(Action.Label.withdrawClaim) {
-                        state.outsideFinalCheck[selfID].set(true)
-                    }
+    @TLAName("Li2")
+    mutating func withdrawClaim(_ process: Process) {
+        outsideFinalCheck[process] = true
+    }
 
-                    Do(Action.Label.readOwner) {
-                        temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(
-                                OneOf<Process, Set<Process>>.first(state.preferredProcess.expr)
-                            ))
-                    }
+    @TLAName("Li3a")
+    mutating func readOwner(_ process: Process) {
+        let owner: ActiveTemporary = OneOf<Process, Set<Process>>.first(preferredProcess)
+        temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(owner)
+    }
 
-                    Do(Action.Label.checkOwnerIntent) {
-                        let active = temp.expr.assuming(ActiveTemporary.self)
-                        let owner = active.assuming(Process.self)
-                        If(state.outsideProtocol[owner]) {
-                            Goto(Action.Label.takeTurn)
-                        } else: {
-                            Goto(Action.Label.retryTurn)
-                        }
-                    }
+    @TLAName("Li3b")
+    func checkOwnerIntent(_ process: Process) -> Bool {
+        let owner = temporary[process]!.secondValue!.firstValue!
+        return outsideProtocol[owner]!
+    }
 
-                    Do(Action.Label.takeTurn) {
-                        state.preferredProcess.set(selfID.expr)
-                    }
+    @TLAName("Li3c")
+    mutating func takeTurn(_ process: Process) {
+        preferredProcess = process
+    }
 
-                    Do(Action.Label.retryTurn) {
-                        Goto(Action.Label.checkTurn)
-                    }
+    @TLAName("Li3d")
+    func retryTurn(_ process: Process) {}
 
-                    Do(Action.Label.beginPeerCheck) {
-                        state.outsideFinalCheck[selfID].set(false)
-                        temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(OneOf<Process, Set<Process>>.second(
-                                config.processes.removing(selfID)
-                            )
-                        ))
-                    }
+    @TLAName("Li4a")
+    mutating func beginPeerCheck(_ process: Process) {
+        outsideFinalCheck[process] = false
+        let peers = processes.subtracting(Set([process]))
+        let pending: ActiveTemporary = OneOf<Process, Set<Process>>.second(peers)
+        temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(pending)
+    }
 
-                    Do(Action.Label.checkNextPeer) {
-                        let active = temp.expr.assuming(ActiveTemporary.self)
-                        let remaining = active.assuming(Set<Process>.self)
-                        If(!remaining.isEmpty) {
-                            With(remaining) { process in
-                                temp.set(OneOf<TemporaryInitial, OneOf<Process, Set<Process>>>.second(OneOf<Process, Set<Process>>.second(
-                                        remaining.removing(process)
-                                    )
-                                ))
-                                If(!state.outsideFinalCheck[process]) {
-                                    Goto(Action.Label.checkTurn)
-                                } else: {
-                                    Goto(Action.Label.checkNextPeer)
-                                }
-                            }
-                        } else: {
-                            Goto(Action.Label.critical)
-                        }
-                    }
-
-                    Do(Action.Label.critical) { Skip() }
-                    Do(Action.Label.releaseClaim) { state.outsideFinalCheck[selfID].set(true) }
-                    Do(Action.Label.withdrawIntent) { state.outsideProtocol[selfID].set(true) }
-                    Do(Action.Label.nonCritical) { Goto(Action.Label.announceIntent) }
-                    LeadsTo("DeadlockFree", At(Action.Label.announceIntent, selfID),
-                        config.processes.contains { member in At(Action.Label.critical, member) }
-                    )
-                    LeadsTo("StarvationFree", At(Action.Label.announceIntent, selfID), At(Action.Label.critical, selfID))
-                    LeadsTo("DeadlockFreedom",
-                        !At(Action.Label.releaseClaim, selfID) && !At(Action.Label.withdrawIntent, selfID) && !At(Action.Label.nonCritical, selfID),
-                        config.processes.contains { member in At(Action.Label.critical, member) }
-                    )
-                }
+    @TLAName("Li4b")
+    mutating func checkNextPeer(_ process: Process) -> Progress<Bool> {
+        let remaining = temporary[process]!.secondValue!.secondValue!
+        if remaining.isEmpty {
+            return .completed(true)
+        } else {
+            let peer = oneOf(remaining)
+            let peers = remaining.subtracting(Set([peer]))
+            let pending: ActiveTemporary = OneOf<Process, Set<Process>>.second(peers)
+            temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(pending)
+            if outsideFinalCheck[peer]! {
+                return .pending
+            } else {
+                return .completed(false)
             }
         }
+    }
+
+    @TLAName("cs")
+    func critical(_ process: Process) {}
+
+    @TLAName("Li5")
+    mutating func releaseClaim(_ process: Process) {
+        outsideFinalCheck[process] = true
+    }
+
+    @TLAName("Li6")
+    mutating func withdrawIntent(_ process: Process) {
+        outsideProtocol[process] = true
+    }
+
+    @TLAName("ncs")
+    func nonCritical(_ process: Process) {}
+
+    @Fairness var progress: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
+    @Fairness var NonCriticalMayStutter: FairnessRule<Action> { .excluding([.nonCritical]) }
+
+    @Invariant("MutualExclusion") var mutualExclusion: Bool {
+        processes.allSatisfy { first in
+            processes.allSatisfy { second in
+                first == second || !(position(of: first) == .critical && position(of: second) == .critical)
+            }
+        }
+    }
+
+    var anyoneCritical: Bool { processes.contains { process in position(of: process) == .critical } }
+
+    @Temporal("DeadlockFree") func deadlockFree(@In(\Self.processes) process: Process) -> TemporalProperty {
+        .leadsTo(position(of: process) == .announceIntent, anyoneCritical)
+    }
+
+    @Temporal("StarvationFree") func starvationFree(@In(\Self.processes) process: Process) -> TemporalProperty {
+        .leadsTo(position(of: process) == .announceIntent, position(of: process) == .critical)
+    }
+
+    @Temporal("DeadlockFreedom") func deadlockFreedom(@In(\Self.processes) process: Process) -> TemporalProperty {
+        .leadsTo(position(of: process) != .releaseClaim && position(of: process) != .withdrawIntent
+            && position(of: process) != .nonCritical, anyoneCritical)
     }
 }

@@ -69,4 +69,41 @@ struct KVsnapCorpusExecutionTests {
             }
         }
     }
+
+    @Test("a conflicting commit finishes without publishing the transaction’s snapshot")
+    func conflictingCommitFinishesWithoutWrites() throws {
+        typealias Model = KVsnapModel
+        let writeKeys = try #require(TLAStateProjection.Token(validating: "write_keys"))
+        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        enum StartError: Error { case noWriterOfFirstKey(Model.Transaction) }
+        func start(_ transaction: Model.Transaction, from machine: Model.Machine) throws -> Model.Machine {
+            let starts = try machine.successors().filter { $0.action == .start(process: transaction) }
+            let selected = try starts.first { successor in
+                let projection = try successor.machine.formalProjection(of: successor.machine.snapshot)
+                guard case .function(let keys) = projection.value(for: writeKeys) else { return false }
+                return keys[transaction.tlaValue] == .set([.constant("k1")])
+            }
+            guard let selected else { throw StartError.noWriterOfFirstKey(transaction) }
+            return selected.machine
+        }
+
+        var machine = try start(.t1, from: Model.Machine.makeMachine())
+        machine = try start(.t2, from: machine)
+        for transaction in [Model.Transaction.t1, .t2] {
+            try machine.send(.read(process: transaction))
+            try machine.send(.update(process: transaction))
+        }
+        try machine.send(.commit(process: .t1))
+        #expect(machine.state.store[.k1] == .first(.t1))
+        #expect(machine.state.missed[.t2] == [.k1])
+        let beforeConflict = machine.state
+        try machine.send(.commit(process: .t2))
+        #expect(machine.state == beforeConflict)
+        let completed = try machine.formalProjection(of: machine.snapshot)
+        guard case .function(let positions) = completed.value(for: pc) else {
+            Issue.record("The complete snapshot must retain the transaction positions.")
+            return
+        }
+        #expect(positions[.constant("t2")] == .string("Done"))
+    }
 }

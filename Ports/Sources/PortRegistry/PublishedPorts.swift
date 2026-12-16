@@ -65,7 +65,7 @@ private let models: [PortModel] = [
     .init(id: "die-hard", file: "DieHard/DieHard.swift", scenarios: { DieHardChecks.scenarios }),
     .init(id: "die-harder", file: "DieHard/DieHarder.swift", scenarios: { try DieHarderChecks.scenarios }),
     .init(id: "die-hardest", file: "DieHard/DieHardest.swift", scenarios: { try [DieHardestChecks.mcDieHardest] }),
-    .init(id: "die-hardest-global-freeze", file: "DieHard/DieHardestGlobalFreeze.swift", scenarios: { try [DieHardestGlobalFreezeChecks.nextParallelGlobalFreeze] }),
+    .init(id: "die-hardest-global-freeze", file: "DieHard/DieHardestParallel.swift", scenarios: { try [DieHardestParallelChecks.nextParallelGlobalFreeze] }),
     .init(id: "die-hardest-parallel", file: "DieHard/DieHardestParallel.swift", scenarios: { try DieHardestParallelChecks.scenarios }),
     .init(id: "channel", file: "SpecifyingSystems/Composing/Channel.swift", scenarios: { ChannelChecks.scenarios }),
     .init(id: "moving-cat", file: "Moving_Cat_Puzzle/Cat.swift", scenarios: { CatChecks.scenarios }),

@@ -5,46 +5,29 @@ import SwiftTLAMacros
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
-private macro LibraryFixtureModel() = #externalMacro(module: "LibraryFixturePlugin", type: "LibraryFixturePlugin.ModelMacro")
+private macro PortModel() = #externalMacro(module: "LibraryFixturePlugin", type: "LibraryFixturePlugin.ModelMacro")
 
-@LibraryFixtureModel
-enum LibraryCounterModel {
-    struct State { var count: Int }
-    enum Action: String, CaseIterable, Sendable { case advance }
+@PortModel
+struct LibraryCounterModel {
+    var count: Int = oneOf(Set([0, Int.max]))
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, count: .oneOf(SetExpr<Int>.literal(0, 9_223_372_036_854_775_807)))
-            Do(Action.advance) { state.count.set(CounterLibrary.advance(state.count)) }
-        }
+    @Action("advance") mutating func advance() { count = CounterLibrary.advance(count) }
+}
+
+@PortModel
+struct NestedLibraryModel {
+    var flag = false
+
+    @Action("advance") mutating func advance() {
+        require(!flag)
+        flag = NestedOuterLibrary.outer(flag)
     }
 }
 
-@LibraryFixtureModel
-enum NestedLibraryModel {
-    struct State { var flag: Bool }
-    enum Action: String, CaseIterable, Sendable { case advance }
+@PortModel
+struct ConfiguredLibraryModel {
+    let amount: Int
+    var count = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, flag: .value(false))
-            Do(Action.advance) {
-                Guard(state.flag == false)
-                state.flag.set(NestedOuterLibrary.outer(state.flag))
-            }
-        }
-    }
-}
-
-@LibraryFixtureModel
-enum ConfiguredLibraryModel {
-    struct Configuration { let amount: Int }
-    struct State { var count = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Do(Action.advance) { state.count.set(CounterLibrary.advance(config.amount)) }
-        }
-    }
+    @Action("advance") mutating func advance() { count = CounterLibrary.advance(amount) }
 }

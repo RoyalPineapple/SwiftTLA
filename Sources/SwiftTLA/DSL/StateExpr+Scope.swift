@@ -4,14 +4,26 @@ extension StateExpr {
     /// Quantifiers, functions, local operators, and formal lambdas remove their
     /// bound names. Substitution uses this set to avoid binder capture.
     package var freeVariableNames: Set<String> {
+        scopeReferences(includingOperators: false).variables
+    }
+
+    package var referencedOperatorNames: Set<String> {
+        scopeReferences(includingOperators: true).operators
+    }
+
+    private func scopeReferences(includingOperators: Bool) -> (variables: Set<String>, operators: Set<String>) {
         var pending: [(StateExpr, Set<String>)] = [(self, [])]
         var names: Set<String> = []
+        var operators: Set<String> = []
         func schedule(_ values: [StateExpr], bound: Set<String>) {
             pending.append(contentsOf: values.map { ($0, bound) })
         }
         func schedule(_ operation: FormalOperator, bound: Set<String>) {
-            if case .lambda(let lambda) = operation {
+            switch operation {
+            case .lambda(let lambda):
                 pending.append((lambda.body, bound.union(lambda.parameters)))
+            case .reference(let name, _):
+                if includingOperators { operators.insert(name) }
             }
         }
         while let (expression, bound) = pending.popLast() {
@@ -116,7 +128,7 @@ extension StateExpr {
                 pending.append((body, bound))
             }
         }
-        return names
+        return (names, operators)
     }
 
     package static func freshBoundName(_ preferred: String, avoiding names: Set<String>) -> String {

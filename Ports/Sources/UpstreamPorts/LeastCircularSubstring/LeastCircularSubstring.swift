@@ -4,109 +4,107 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum LeastCircularSubstringModel {
-    package struct Configuration {
-        @TLAName("CharSetSize") package let alphabetSize: Int
-        @TLAName("MaxStringLength") package let maximumLength: Int
+@TLAModel(named: "MCLeastCircularSubstring")
+package struct LeastCircularSubstringModel {
+    @TLAName("CharSetSize") package let alphabetSize: Int
+    @TLAName("MaxStringLength") package let maximumLength: Int
+
+    @TLAName("b") package var input: [Int: Int]
+    @TLAName("n") package var length: Int
+    @TLAName("f") package var failureLinks: [Int: Int]
+    @TLAName("i") package var matched = -1
+    @TLAName("j") package var cursor = 1
+    @TLAName("k") package var bestStart = 0
+
+    init(alphabetSize: Int, maximumLength: Int) {
+        self.alphabetSize = alphabetSize
+        self.maximumLength = maximumLength
+        input = oneOf(ZSequences.words(over: 0..<alphabetSize, maximumLength: maximumLength))
+        length = input.count
+        failureLinks = Dictionary(uniqueKeysWithValues: (0...(length * 2)).map { ($0, -1) })
     }
 
-    package struct State {
-        @TLAName("b") package var input: [Int: Int]
-        @TLAName("n") package var length: Int
-        @TLAName("f") package var failureLinks: [Int: Int]
-        @TLAName("i") package var matched: Int
-        @TLAName("j") package var cursor: Int
-        @TLAName("k") package var bestStart: Int
-    }
-
-    package enum Action: String, CaseIterable, Sendable {
-        case checkCursor = "L3"
-        case readFailureLink = "L5"
-        case compareAfterMatch = "L6"
-        case compareRotations = "L7"
-        case shiftCandidate = "L8"
-        case followFailureLink = "L9"
-        case compareFirstCharacter = "L10"
-        case compareStarts = "L11"
-        case replaceCandidate = "L12"
-        case clearFailureLink = "L13"
-        case extendMatch = "L14"
-        case advanceCursor = "LVR"
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCLeastCircularSubstring") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Import(ZSequences.module, configuring: ZSequences.boundedNaturalNumbers(through: config.maximumLength))
-            let alphabet = IntRange(0, through: config.alphabetSize - 1)
-            let inputs = FormalCall(as: Set<[Int: Int]>.self, "ZSeq", alphabet)
-            let state = State.initially(in: scope,
-                input: .oneOf(inputs),
-                length: .value(State.initial(\.input).keys.count),
-                failureLinks: .value(Dictionary<Int, Int>.mapping(
-                    over: IntRange(0, through: State.initial(\.length) * 2)) { _ in -1 }),
-                matched: .value(-1), cursor: .value(1), bestStart: .value(0))
-            Algorithm("LeastCircularSubstring") {
-                Do(Action.checkCursor) {
-                    If(state.cursor < state.length * 2) { Goto(Action.readFailureLink) } else: { Stop() }
+    @Process("LeastCircularSubstring")
+    mutating func search() async {
+        while await checkCursor() {
+            await readFailureLink()
+            while await compareAfterMatch() {
+                if await compareRotations() {
+                    await shiftCandidate()
                 }
-                Do(Action.readFailureLink) { state.matched.set(state.failureLinks[state.cursor - state.bestStart - 1]) }
-                Do(Action.compareAfterMatch) {
-                    If(state.input[state.cursor.modulo(state.length)] != state.input[(state.bestStart + state.matched + 1).modulo(state.length)] && state.matched != -1) {
-                        Goto(Action.compareRotations)
-                    } else: { Goto(Action.compareFirstCharacter) }
-                }
-                Do(Action.compareRotations) {
-                    If(state.input[state.cursor.modulo(state.length)] < state.input[(state.bestStart + state.matched + 1).modulo(state.length)]) {
-                        Goto(Action.shiftCandidate)
-                    } else: { Goto(Action.followFailureLink) }
-                }
-                Do(Action.shiftCandidate) { state.bestStart.set(state.cursor - state.matched - 1) }
-                Do(Action.followFailureLink) {
-                    state.matched.set(state.failureLinks[state.matched])
-                    Goto(Action.compareAfterMatch)
-                }
-                Do(Action.compareFirstCharacter) {
-                    If(state.input[state.cursor.modulo(state.length)] != state.input[(state.bestStart + state.matched + 1).modulo(state.length)] && state.matched == -1) {
-                        Goto(Action.compareStarts)
-                    } else: { Goto(Action.extendMatch) }
-                }
-                Do(Action.compareStarts) {
-                    If(state.input[state.cursor.modulo(state.length)] < state.input[(state.bestStart + state.matched + 1).modulo(state.length)]) {
-                        Goto(Action.replaceCandidate)
-                    } else: { Goto(Action.clearFailureLink) }
-                }
-                Do(Action.replaceCandidate) { state.bestStart.set(state.cursor) }
-                Do(Action.clearFailureLink) {
-                    state.failureLinks[state.cursor - state.bestStart].set(-1)
-                    Goto(Action.advanceCursor)
-                }
-                Do(Action.extendMatch) { state.failureLinks[state.cursor - state.bestStart].set(state.matched + 1) }
-                Do(Action.advanceCursor) {
-                    state.cursor += 1
-                    Goto(Action.checkCursor)
-                }
-
-                Invariant("TypeInvariant") {
-                    inputs.contains(state.input)
-                        && state.length == state.input.keys.count
-                        && Functions(from: IntRange(0, through: state.length * 2),
-                            to: IntRange(0, through: state.length * 2).inserting(-1)).contains(state.failureLinks)
-                        && IntRange(0, through: state.length * 2).inserting(-1).contains(state.matched)
-                        && IntRange(0, through: state.length * 2).inserting(1).contains(state.cursor)
-                        && state.input.keys.inserting(0).contains(state.bestStart)
-                }
-                Invariant("Correctness") {
-                    !Finished() || state.input.keys.allSatisfy { shift in
-                        // ZSeq supplies the zero-based domain, and the algorithm never assigns to input.
-                        let input = Expr<ZeroBasedSequence<Int>>(state.input.stateExpr)
-                        let candidate = ZeroBasedSequenceOperators.rotation(of: input, leftBy: state.bestStart)
-                        let other = ZeroBasedSequenceOperators.rotation(of: input, leftBy: shift)
-                        return ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(candidate, other)
-                            && (candidate != other || state.bestStart <= shift)
-                    }
-                }
+                await followFailureLink()
             }
+            if await compareFirstCharacter() {
+                if await compareStarts() {
+                    await replaceCandidate()
+                }
+                await clearFailureLink()
+            } else {
+                await extendMatch()
+            }
+            await advanceCursor()
+        }
+    }
+
+    // An empty input exits at L3 before either comparison evaluates an index.
+    private var currentCharacter: Int { input[cursor % length]! }
+    private var candidateCharacter: Int { input[(bestStart + matched + 1) % length]! }
+
+    @TLAName("L3")
+    func checkCursor() -> Bool { cursor < length * 2 }
+
+    @TLAName("L5")
+    mutating func readFailureLink() { matched = failureLinks[cursor - bestStart - 1]! }
+
+    @TLAName("L6")
+    func compareAfterMatch() -> Bool { currentCharacter != candidateCharacter && matched != -1 }
+
+    @TLAName("L7")
+    func compareRotations() -> Bool { currentCharacter < candidateCharacter }
+
+    @TLAName("L8")
+    mutating func shiftCandidate() { bestStart = cursor - matched - 1 }
+
+    @TLAName("L9")
+    mutating func followFailureLink() { matched = failureLinks[matched]! }
+
+    @TLAName("L10")
+    func compareFirstCharacter() -> Bool { currentCharacter != candidateCharacter && matched == -1 }
+
+    @TLAName("L11")
+    func compareStarts() -> Bool { currentCharacter < candidateCharacter }
+
+    @TLAName("L12")
+    mutating func replaceCandidate() { bestStart = cursor }
+
+    @TLAName("L13")
+    mutating func clearFailureLink() { failureLinks[cursor - bestStart] = -1 }
+
+    @TLAName("L14")
+    mutating func extendMatch() { failureLinks[cursor - bestStart] = matched + 1 }
+
+    @TLAName("LVR")
+    mutating func advanceCursor() { cursor += 1 }
+
+    @Invariant("TypeInvariant") var validState: Bool {
+        let positions = 0...(length * 2)
+        return ZSequences.words(over: 0..<alphabetSize, maximumLength: maximumLength).contains(input)
+            && length == input.count
+            && Set(failureLinks.keys) == Set(positions)
+            && failureLinks.values.allSatisfy { $0 == -1 || positions.contains($0) }
+            && (matched == -1 || positions.contains(matched))
+            && (cursor == 1 || positions.contains(cursor))
+            && (bestStart == 0 || input.keys.contains(bestStart))
+    }
+
+    @Invariant("Correctness") var foundLeastRotation: Bool {
+        // The configured corpus supplies the contiguous zero-based domain.
+        let sequence = ZeroBasedSequence<Int>(uniqueKeysWithValues: input.keys.map { index in (index, input[index]!) })
+        let candidate = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: bestStart)
+        return !isFinished || input.keys.allSatisfy { shift in
+            let other = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: shift)
+            return ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(candidate, other)
+                && (candidate != other || bestStart <= shift)
         }
     }
 }

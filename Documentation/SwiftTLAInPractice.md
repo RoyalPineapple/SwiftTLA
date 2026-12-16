@@ -32,7 +32,7 @@ While Alice’s payment is being authorized, the actor is free to handle Bob’s
 What must always be true, no matter who pays first?
 
 ```swift
-Invariant("oneSeat") { state.booked.count <= 1 }
+@Invariant("oneSeat") var oneSeat: Bool { booked.count <= 1 }
 ```
 
 At most one person can own the seat. That’s an *invariant*, a rule that must hold at the start and after every step.
@@ -99,11 +99,11 @@ The mistake was treating an unsold seat as an available seat. Alice needs to hol
 We can make that decision in the same actor step that starts the purchase. With `reserveFirst` enabled, the third guard turns Bob away while Alice’s payment is pending.
 
 ```swift
-Do(Action.Label.begin, over: buyers) { buyer in
-    Guard(state.booked.isEmpty)
-    Guard(!state.pending.contains(buyer))
-    Guard(!config.reserveFirst || state.pending.isEmpty)
-    state.pending.set(state.pending.inserting(buyer))
+@Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) {
+    require(booked.isEmpty)
+    require(!pending.contains(buyer))
+    require(!reserveFirst || pending.isEmpty)
+    pending.insert(buyer)
 }
 ```
 
@@ -122,22 +122,7 @@ For these two buyers and one seat, [there are no other reachable states left to 
 
 Suppose you’ve checked a model of your booking system. How do you keep the implementation in sync as the design changes?
 
-In SwiftTLA the ticket office’s state is a struct. Its actions are cases of an enum.
-
-```swift
-public struct State {
-    public var pending: Set<Int> = Set<Int>()
-    public var booked: Set<Int> = Set<Int>()
-}
-
-public enum Action: Hashable, Sendable {
-    case begin(buyer: Int)
-    case approve(buyer: Int)
-    case decline(buyer: Int)
-}
-```
-
-You write the behavior in a `#spec`. The `@TLAModel` macro generates a typed Swift machine from that description.
+Write the configuration, state, and transitions on one `@TLAModel` struct. The macro generates `Configuration`, `State`, `Action`, and `Machine`. Each `@Action` method becomes one atomic transition. `@In(Self.buyers)` limits the generated `buyer` argument to the two buyers.
 
 When the checker tries to book A1 for Bob, **it runs the same Swift code** that handles his purchase in the [ticket office actor](../Examples/ApplePlatformExamples/Sources/TicketBooking/TicketPurchaseSession.swift).
 
@@ -150,44 +135,32 @@ import SwiftTLAMacros
 
 /// Two buyers, one seat. A payment can finish after another buyer has started.
 @TLAModel
-public enum TicketOffice {
-    public struct Configuration: Sendable {
-        public let reserveFirst: Bool
+public struct TicketOffice {
+    public let reserveFirst: Bool
+    public var pending: Set<Int> = []
+    public var booked: Set<Int> = []
+
+    static let buyers = 1...2
+
+    @Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) {
+        require(booked.isEmpty)
+        require(!pending.contains(buyer))
+        require(!reserveFirst || pending.isEmpty)
+        pending.insert(buyer)
     }
 
-    public struct State {
-        public var pending: Set<Int> = Set<Int>()
-        public var booked: Set<Int> = Set<Int>()
+    @Action("approve") mutating func approve(@In(Self.buyers) buyer: Int) {
+        require(pending.contains(buyer))
+        pending.remove(buyer)
+        booked.insert(buyer)
     }
 
-    public enum Action: Hashable, Sendable {
-        case begin(buyer: Int)
-        case approve(buyer: Int)
-        case decline(buyer: Int)
+    @Action("decline") mutating func decline(@In(Self.buyers) buyer: Int) {
+        require(pending.contains(buyer))
+        pending.remove(buyer)
     }
 
-    public static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            let buyers = IntRange(1, through: 2)
-            Do(Action.Label.begin, over: buyers) { buyer in
-                Guard(state.booked.isEmpty)
-                Guard(!state.pending.contains(buyer))
-                Guard(!config.reserveFirst || state.pending.isEmpty)
-                state.pending.set(state.pending.inserting(buyer))
-            }
-            Do(Action.Label.approve, over: buyers) { buyer in
-                Guard(state.pending.contains(buyer))
-                state.pending.set(state.pending.removing(buyer))
-                state.booked.set(state.booked.inserting(buyer))
-            }
-            Do(Action.Label.decline, over: buyers) { buyer in
-                Guard(state.pending.contains(buyer))
-                state.pending.set(state.pending.removing(buyer))
-            }
-
-            Invariant("oneSeat") { state.booked.count <= 1 }
-        }
-    }
+    @Invariant("oneSeat") var oneSeat: Bool { booked.count <= 1 }
 }
 ```
 
@@ -195,7 +168,7 @@ public enum TicketOffice {
 
 ```mermaid
 flowchart TD
-    Model["Your Swift #spec"] --> Swift["Generated Swift machine"]
+    Model["Your @TLAModel struct"] --> Swift["Generated Swift machine"]
     Swift --> App["Your application"]
     Swift --> Native["Native model checker"]
     Model --> Formal["TLA+ module and configuration"]
@@ -228,15 +201,15 @@ Consider [Dijkstra’s mutual exclusion algorithm](https://github.com/tlaplus/Ex
 
 Two machines can have exactly the same number of states and still behave quite differently. We compared which actions were possible in each state and where each action led.
 
-**[All three agreed.](../Ports/Verification/UpstreamExamples/coverage.json#L2662-L2682)**
+All three agreed on the earlier port. Those results are tied to the listed revisions. The `@Process` port requires fresh comparisons. [Four-process comparison](../Ports/Verification/UpstreamExamples/coverage.json#L2763-L2782)
 
 <details>
 <summary>Inspect the published results for safety and progress</summary>
 
 | Published comparison | Reachable states | Labeled transitions | Selected properties that held |
 |---|---:|---:|---|
-| [4 processes · safety](../Ports/Verification/UpstreamExamples/coverage.json#L2662-L2682) | 33,288,512 | 146,157,712 | Mutual exclusion |
-| [3 processes · safety and progress](../Ports/Verification/UpstreamExamples/coverage.json#L2640-L2660) | 90,882 | 282,807 | Mutual exclusion and `DeadlockFreedom` |
+| [4 processes · safety](../Ports/Verification/UpstreamExamples/coverage.json#L2763-L2782) | 33,288,512 | 146,157,712 | Mutual exclusion |
+| [3 processes · safety and progress](../Ports/Verification/UpstreamExamples/coverage.json#L2741-L2760) | 90,882 | 282,807 | Mutual exclusion and `DeadlockFreedom` |
 
 The four-process run checked safety. The three-process run also checked [progress under weak fairness](#a-lock-that-never-opens). Each record links to the revision and runs for that configuration.
 
@@ -252,24 +225,9 @@ Imagine tapping **Discard Recording** and finding the video in your library late
 
 In our [SwiftUI camera app](../Examples/ApplePlatformExamples/Sources/AVPipelineExample/AVPipelineExampleApp.swift), saving and discarding a recording both start by asking AVFoundation to stop the writer. When the writer finishes, the app has to decide what to do with the file.
 
-In SwiftTLA you can check what an action asks the outside world to do. When the camera enters the discarding phase, its only request should be to discard the current clip.
+SwiftTLA can check what an action asks the outside world to do. The `cancellingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its typed effect family on the model and makes each request at the action line that issues it. [Camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L192-L194)
 
-```swift
-let cancellingDiscardsTheClip = Invariant {
-    state.phase != .discarding ||
-        effects.discardClip(attempt: state.currentAttempt).wasOnlyRequest
-}
-```
-
-To see whether that rule earns its keep, we [introduced a one-line bug](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L54-L82).
-
-```diff
- state.phase.set(Phase.discarding)
-- effects.discardClip(attempt: attempt)
-+ effects.keepClip(attempt: attempt)
-```
-
-The camera is in exactly the right phase. It’s asking to do exactly the wrong thing.
+The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L100-L106)
 
 ```text
 Swift: .writerFinished(attempt: 1)
@@ -278,66 +236,44 @@ Swift: .writerFinished(attempt: 1)
   · requested keepClip(attempt: 1)
 ```
 
-The native checker caught it. So did TLC. Both identified the same broken invariant, the same writer callback and the same request to keep clip 1.
+In the recorded comparison, the native checker and TLC both identified the broken invariant, the writer callback and the request to keep clip 1.
 
 <details>
 <summary>Follow the writer callback and compare the two counterexamples</summary>
 
-The first guard [rejects a late callback from recording 7 during recording 8](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/CameraAdoptionProofTests.swift#L121-L170). The second checks the phase. Here’s the original [camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L93-L103).
-
-```swift
-let writerFinished = Do(Action.Label.writerFinished, over: attempts) { attempt in
-    Guard(attempt == state.currentAttempt)
-    Guard(state.phase == .recording || state.phase == .stopping || state.phase == .cancelling)
-    If(state.phase == .cancelling) {
-        state.phase.set(Phase.discarding)
-        effects.discardClip(attempt: attempt)
-    } else: {
-        state.phase.set(Phase.saving)
-        effects.keepClip(attempt: attempt)
-    }
-}
-```
+The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L107-L117) · [Late-callback tests](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/CameraAdoptionProofTests.swift#L136-L185)
 
 | Camera model | Native Swift | TLC |
 |---|---|---|
 | Original | Search exhausted | Check completed |
 | One-line change | `cancellingDiscardsTheClip` violated | Same invariant violated |
 
-The test reads the final action and requested effect from TLC's counterexample. These are the two lines it printed for the protocol-based camera, with CI timestamps removed.
+The test reads the final action and requested effect from TLC's counterexample. These lines come from the earlier protocol-based camera comparison, with CI timestamps removed.
 
 ```text
 Swift: .writerFinished(attempt: 1) → currentAttempt: 1, lastFailedAttempt: 0, lastSavedAttempt: 0, phase: discarding, previewedItem: 0 [snapshot 8] · requested keepClip(attempt: 1)
 TLC: ["location": ["beginLine": 28, "endColumn": 3373, "beginColumn": 770, "endLine": 28, "module": "CameraWorkflow"], "name": "writerFinished", "context": ["attempt": 1], "parameters": ["attempt"]] requested [["keepClip(attempt:)", [[0, 1, "", 0]]]]
 ```
 
-The [test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L149-L172) checks the invariant, writer action, request count, name and attempt. [Run 49094861804](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49094861804/job/151019467790) exercised both protocol and enum effect declarations.
+The [test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L177-L200) checks the invariant, writer action, request count, name and attempt. [Run 49094861804](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49094861804/job/151019467790) exercised both protocol and enum effect declarations.
 
 The [native check](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/CameraAdoptionProofTests.swift#L31-L54) explored every reachable state for two attempt IDs and two media IDs, reached all five goals and satisfied the rule for returning to live preview. The [live camera](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraLiveMachine.swift) runs the same transitions with larger limits. SwiftTLA checks the request. The [AVFoundation driver](../Examples/ApplePlatformExamples/Sources/AVPipelineExample/CameraDriver.swift) and the file system carry out the deletion.
 
 </details>
 
 <details>
-<summary>See a camera rule in Swift and the generated TLA+ side by side</summary>
+<summary>See the generated TLA+ rule for saving and discarding</summary>
 
-While recording, the user should be able to choose either **Stop and Save** or **Discard Recording**. Here’s that rule in [Swift](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L158-L160) and in the exported TLA+ module.
+While recording, the user should be able to choose either **Stop and Save** or **Discard Recording**. The Swift invariant requires both actions to be enabled in the recording phase. [Camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L175-L177)
 
-<table>
-<tr><th align="left">Authored Swift</th><th align="left">Generated TLA+</th></tr>
-<tr>
-<td valign="top"><pre><code>let recordingOffersSaveAndDiscard = Invariant {
-    state.phase != .recording ||
-        (stopRecording.enabled &amp;&amp;
-         cancelRecording.enabled)
-}</code></pre></td>
-<td valign="top"><pre><code>recordingOffersSaveAndDiscard ==
-    (IF (phase /= &quot;recording&quot;)
+```tla
+recordingOffersSaveAndDiscard ==
+    (IF (phase /= "recording")
      THEN TRUE
      ELSE (IF ENABLED stopRecording
            THEN ENABLED cancelRecording
-           ELSE FALSE))</code></pre></td>
-</tr>
-</table>
+           ELSE FALSE))
+```
 
 `ENABLED` asks whether an action is possible. The rule leaves the choice to the user. The [exported configuration](GeneratedMachines.md#export-formal-artifacts) tells TLC which behavior and properties to check.
 
@@ -351,11 +287,11 @@ While recording, the user should be able to choose either **Stop and Save** or *
 
 Merge `[1]` and `[2]`. Suppose the result is `[1]`. It’s sorted. It has no duplicates. **It’s missing the 2.**
 
-[Sorted Merge](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift) takes two sorted lists and emits each distinct value once. A single operator decides whether the loop keeps going when one list runs out.
+Sorted Merge takes two sorted lists and emits each distinct value once. Its `pick` turn exits the loop only when both inputs are exhausted. The defective version exits as soon as either input runs out. [Sorted Merge model](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L32-L57)
 
 ```diff
-- While(Action.pick, state.leftTaken < config.left.count || state.rightTaken < config.right.count) {
-+ While(Action.pick, state.leftTaken < config.left.count && state.rightTaken < config.right.count) {
+- if leftTaken == left.count && rightTaken == right.count {
++ if leftTaken == left.count || rightTaken == right.count {
 ```
 
 ```mermaid
@@ -367,13 +303,15 @@ flowchart TD
     style Bad fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
 ```
 
-The [broken version](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L160-L173) still passes the ordering check. To catch the missing value, we need a rule about the *finished* result. And there’s one more thing we’d like to know. Will the algorithm ever finish?
+The defective result can satisfy the ordering invariant. The test checks a second invariant for missing values after completion. A temporal property asks whether the loop ever finishes. [Tail-dropping test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L160-L173)
 
 ```swift
-Eventually("terminates", Finished())
+@Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
 ```
 
-With the original loop, SwiftTLA **explored every reachable state for all 400 input pairs** and reported termination for each. That covers every pair of sorted lists of length zero through three over `{0, 1, 2}`, including repeats.
+The bounded test requires an exhausted search and satisfied termination for all 400 pairs of sorted lists of length zero through three over `{0, 1, 2}`, including repeats. [Exhaustive merge test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L126-L139)
+
+The compiler derives the control location from the `@Process` method. `pick` returns `.pending` to commit a duplicate skip and stay at `pick`. It returns `.completed(true)` to enter the loop body or `.completed(false)` to exit it. [Sorted Merge process](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L25-L57)
 
 [Step through the algorithm in SwiftUI →](../Examples/ApplePlatformExamples/README.md#merge-two-sorted-lists)
 
@@ -381,24 +319,17 @@ With the original loop, SwiftTLA **explored every reachable state for all 400 in
 <summary>Inspect the completion rule, fairness assumption and larger execution tests</summary>
 
 ```swift
-Invariant("finishedMergeHoldsEveryInputValue") {
-    !Finished() || (
-        IntRange(1, through: config.left.count).allSatisfy { index in
-            state.merged.contains(config.left[index])
-        }
-        && IntRange(1, through: config.right.count).allSatisfy { index in
-            state.merged.contains(config.right[index])
-        }
-    )
+@Invariant("finishedMergeHoldsEveryInputValue") var finishedMergeHoldsEveryInputValue: Bool {
+    !isFinished || (left.allSatisfy { value in merged.contains(value) }
+        && right.allSatisfy { value in merged.contains(value) })
 }
-Eventually("terminates", Finished())
+
+@Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
 ```
 
-The first rule lets an unfinished merge omit values it hasn’t reached yet. The second requires it to finish. Under [weak fairness](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L45-L46), an algorithm that stays enabled eventually gets to take a step.
+The invariant checks input coverage when the process finishes. The fairness rule supplies the scheduling assumption for the termination property. If a non-stuttering step from the group remains enabled, some step from that group must eventually occur. [Sorted Merge fairness declaration](../Examples/ApplePlatformExamples/Sources/MergeAlgorithm/SortedMerge.swift#L65)
 
-The [exhaustive test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L126-L139) tries all 20 × 20 combinations.
-
-The [execution tests](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L22-L63) separately compare the generated result with `Set(left).union(right).sorted()`, including a run with 5,000 elements on one side and 4,000 on the other. The [stepping test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L65-L86) checks that individual calls to `send` reach the same snapshot as `runToCompletion`. [See the test run →](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49094861804/job/151019467667)
+The execution tests compare the generated result with `Set(left).union(right).sorted()`, including a run with 5,000 elements on one side and 4,000 on the other. The stepping test checks that calls to `send` reach the same snapshot as `runToCompletion`. [Execution tests](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L22-L63) · [Stepping test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L65-L86) · [Published test run](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49094861804/job/151019467667)
 
 </details>
 
@@ -408,28 +339,25 @@ The [execution tests](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamp
 
 **At most one process may be in the critical section.** A lock that never lets anyone in satisfies that rule.
 
-In [Dijkstra’s mutual exclusion algorithm](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L73-L88), each process follows the same code. The checker can switch between processes at each modeled step. `At` asks where a process is in its code.
+In Dijkstra’s mutual exclusion model, each process follows the same code. The checker can switch between processes at each modeled step. `position(of:)` reads the control location derived from the process’s awaited turns. [Dijkstra model](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L166)
 
 ```swift
-Invariant("MutualExclusion") {
-    config.processes.allSatisfy { first in
-        config.processes.allSatisfy { second in
-            first == second ||
-                !(At(Action.Label.critical, first) && At(Action.Label.critical, second))
+@Invariant("MutualExclusion") var mutualExclusion: Bool {
+    processes.allSatisfy { first in
+        processes.allSatisfy { second in
+            first == second || !(position(of: first) == .critical && position(of: second) == .critical)
         }
     }
 }
 ```
 
-That’s **safety**. What about **progress**? When a process is trying to enter, [this rule](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L155-L166) requires that *some* process eventually reach the critical section.
+When a process is trying to enter, `DeadlockFreedom` requires that *some* process eventually reach the critical section. `anyoneCritical` checks whether any process is there.
 
 ```swift
-LeadsTo("DeadlockFreedom",
-    !At(Action.Label.releaseClaim, selfID)
-        && !At(Action.Label.withdrawIntent, selfID)
-        && !At(Action.Label.nonCritical, selfID),
-    config.processes.contains { member in At(Action.Label.critical, member) }
-)
+@Temporal("DeadlockFreedom") func deadlockFreedom(@In(\Self.processes) process: Process) -> TemporalProperty {
+    .leadsTo(position(of: process) != .releaseClaim && position(of: process) != .withdrawIntent
+        && position(of: process) != .nonCritical, anyoneCritical)
+}
 ```
 
 That word *some* matters. This rule alone allows one process to starve while others take turns.

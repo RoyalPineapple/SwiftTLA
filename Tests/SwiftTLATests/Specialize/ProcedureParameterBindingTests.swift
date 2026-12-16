@@ -110,7 +110,7 @@ struct ProcedureParameterBindingTests {
             }
             """
         do {
-            _ = try CompiledModel(source: source, declarationNamed: "ProcedureBindings")
+            _ = try CompiledModel(fixtureSource: source, declarationNamed: "ProcedureBindings")
             Issue.record("Expected the procedure parameter diagnostic.")
         } catch {
             #expect(String(describing: error).contains(expected))

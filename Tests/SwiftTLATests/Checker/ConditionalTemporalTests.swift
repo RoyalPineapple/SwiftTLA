@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
@@ -62,7 +63,7 @@ struct ConditionalTemporalTests {
 
     @Test("generated conditional claims preserve typed identities, fairness, export, and actionable traces")
     func generatedClaims() throws {
-        let scenario = try #require(try ConditionalTemporalClaims.Machine.validationScenarios().first)
+        let scenario = try #require(ConditionalTemporalClaims.scenarios().first)
         let run = try NativeScenarioRun(scenario, maximumStates: 20)
         try run.validateExpectations()
         let graph = try scenario.explore(maximumStates: 20)
@@ -111,12 +112,12 @@ struct ConditionalTemporalTests {
         #expect(throws: (any Error).self) { try spec.compile() }
     }
 
-    @Test("Swift rejects a bare composed handle and non-Boolean temporal predicates")
+    @Test("Swift rejects incomplete composed properties and non-Boolean temporal predicates")
     func rejectsInvalidSwiftUsage() throws {
         let build = try buildExternalConsumer("InvalidModelProperty")
         #expect(build.status != 0)
         let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in [47, 48, 49, 50, 51] {
+        for line in [85, 88, 89, 90, 91] {
             #expect(errors.contains { $0.contains("InvalidModelProperty.swift:\(line):") },
                 "Missing composed temporal rejection: \(errors.joined(separator: "\n"))")
         }

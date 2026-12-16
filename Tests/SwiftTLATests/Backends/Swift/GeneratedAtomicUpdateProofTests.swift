@@ -19,39 +19,36 @@ struct GeneratedAtomicUpdateProofTests {
         let original = try String(contentsOf: owner, encoding: .utf8)
         let originalName = "GeneratedScalarConditionalProofModel"
         let modelName = "GeneratedScalarConditionalSharedPrefixProofModel"
-        try #require(original.components(separatedBy: originalName).count == 3)
-        let authored = original.replacingOccurrences(of: originalName, with: modelName)
-        let prefix = "If(state.left < state.right) {"
-        let field = "var selected: Bool = false"
-        let trueWrite = "Assign(state.selected, to: true)"
-        let falseWrite = "Assign(state.selected, to: false)"
-        for marker in [prefix, field, trueWrite, falseWrite] {
-            try #require(authored.components(separatedBy: marker).count == 2)
+        let prefix = "if left < right {"
+        let field = "var selected = false"
+        let trueWrite = "selected = true"
+        let falseWrite = "selected = false"
+        for marker in [originalName, prefix, field, "            " + trueWrite, "            " + falseWrite] {
+            try #require(original.components(separatedBy: marker).count == 2)
         }
-        let variant = authored
+        let variant = original
+            .replacingOccurrences(of: originalName, with: modelName)
             .replacingOccurrences(of: field, with: """
                 \(field)
-                package var increment: Int
+                    package var increment: Int = oneOf(Set([-2, 0, 9223372036854775807]))
                 """)
-            .replacingOccurrences(of: "left: .oneOf(SetExpr<Int>.literal(2, 4)))",
-                with: "left: .oneOf(SetExpr<Int>.literal(2, 4)), increment: .oneOf(SetExpr<Int>.literal(-2, 0, 9223372036854775807)))")
-            .replacingOccurrences(of: trueWrite, with: """
-                Assign(state.right, to: 9223372036854775807 + state.right)
-                \(trueWrite)
+            .replacingOccurrences(of: "            " + trueWrite, with: """
+                            right = 9223372036854775807 + right
+                            \(trueWrite)
                 """)
-            .replacingOccurrences(of: falseWrite, with: """
-                Assign(state.right, to: 4)
-                Assign(state.right, to: state.right)
-                \(falseWrite)
+            .replacingOccurrences(of: "            " + falseWrite, with: """
+                            right = 4
+                            left = right
+                            \(falseWrite)
                 """)
             .replacingOccurrences(of: prefix, with: """
-                Assign(state.selected, to: true)
-                Assign(state.right, to: 3)
-                Assign(state.left, to: state.left + state.increment)
-                \(prefix)
+                selected = true
+                        right = 3
+                        left = left + increment
+                        \(prefix)
                 """)
         let declaration = try #require(Parser.parse(source: variant).statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
+            $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == modelName })
         let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
         let program = compilation.program
@@ -142,37 +139,36 @@ struct GeneratedAtomicUpdateProofTests {
 
     @Test("Nested alternatives retain both reached failures with their own mixed prefixes")
     func nestedAlternativesKeepSeparateFailureHistories() throws {
-        let fixture = packageRoot().appendingPathComponent(
-            "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
-        let original = try String(contentsOf: fixture, encoding: .utf8)
         let model = "GeneratedNestedAlternativeOverflowModel"
-        let firstWrite = "Assign(state.selected, to: true)"
-        try #require(original.components(separatedBy: firstWrite).count == 2)
-        let selected = "var selected: Bool = false"
-        try #require(original.components(separatedBy: selected).count == 2)
-        let authored = original
-            .replacingOccurrences(of: "GeneratedScalarConditionalProofModel", with: model)
-            .replacingOccurrences(of: selected, with: selected + "\n        package var increment: Int")
-            .replacingOccurrences(of: "left: .oneOf(SetExpr<Int>.literal(2, 4)))",
-                with: "left: .value(2), increment: .oneOf(SetExpr<Int>.literal(1, 2)))")
-            .replacingOccurrences(of: firstWrite, with: """
-                Either {
-                    Assign(state.selected, to: true)
-                    Assign(state.left, to: 7)
-                    Guard(state.increment == 1)
-                    Assign(state.right, to: 9223372036854775807 + state.increment)
-                } or: {
-                    Assign(state.left, to: 9)
-                    Assign(state.selected, to: false)
-                    Guard(state.increment == 1)
-                    Assign(state.right, to: 9223372036854775807 + state.increment)
-                }
-                """)
-        let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
-        }.first)
-        let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
-        let program = compilation.program
+        let incrementRead = StateExpr.variable("increment")
+        let ready = AlgorithmStatementModel.when(.equal(incrementRead, .int(1)))
+        let overflow = AlgorithmStatementModel.set(target: .root("right"), value: .add(.int(Int.max), incrementRead))
+        let left: [AlgorithmStatementModel] = [
+            .set(target: .root("selected"), value: .value(.bool(true))),
+            .set(target: .root("left"), value: .int(7)), ready, overflow
+        ]
+        let right: [AlgorithmStatementModel] = [
+            .set(target: .root("left"), value: .int(9)),
+            .set(target: .root("selected"), value: .value(.bool(false))), ready, overflow
+        ]
+        let branch = AlgorithmStatementModel.ifElse(.lessThan(.variable("left"), .variable("right")), [.either(left, right)], [
+            .set(target: .root("selected"), value: .value(.bool(false)))
+        ])
+        // Supply the disjunction at the formal core boundary. One choice with a conditional body would
+        // use one candidate scope and would leave the independent alternative regions untested.
+        var spec = TLASpec(name: model, variables: [
+            .init(name: "left", initial: .int(2)),
+            .init(name: "right", initial: .int(3)),
+            .init(name: "selected", initial: .bool(false)),
+            .init(name: "increment", initialization: .memberOf(.setLiteral([.int(1), .int(2)])), origin: .source)
+        ], actions: [], invariants: [])
+        spec.sourceAtomicSteps = [.init(model: .init(label: .init(name: "choose"), statements: [branch]))]
+        let program = try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
+        var surface = GeneratedSurface(typeName: model)
+        surface.namespace = true
+        let compilation = try MacroCompilation(program: program, surface: surface)
+        let members = try generatedMemberSource(for: compilation)
+        let generated = "import SwiftTLA\nenum \(model) {\n\(members)\n}\n"
         let rendered = try program.renderModule()
         let action = try #require(program.behavior.actions.first)
         let name = "__SwiftTLAActionFailureHistory\(action.id.ordinal)"
@@ -180,7 +176,7 @@ struct GeneratedAtomicUpdateProofTests {
         let history = String(try #require(module.split(separator: "\n").first { $0.hasPrefix(name + " == ") }))
         #expect(history.components(separatedBy: "[source |-> ").count == 3)
 
-        let run = try runExternalGeneratedConsumer(authored + #"""
+        let run = try runExternalGeneratedConsumer(generated + #"""
 
         @main struct ObserveNestedAlternatives {
             static func main() throws {
@@ -289,31 +285,30 @@ struct GeneratedAtomicUpdateProofTests {
         let original = try String(contentsOf: owner, encoding: .utf8)
         let modelName = "GeneratedScalarConditionalOverflowProofModel"
         let originalName = "GeneratedScalarConditionalProofModel"
-        try #require(original.components(separatedBy: originalName).count == 3)
+        try #require(original.components(separatedBy: originalName).count == 2)
         var authored = original.replacingOccurrences(of: originalName, with: modelName)
-        let stepCase = "case choose"
-        try #require(original.components(separatedBy: stepCase).count == 2)
-        let renamedLabelControl = original.replacingOccurrences(of: stepCase, with: #"case choose = "rawValue""#)
-        let selectedField = "var selected: Bool = false"
+        let actionLabel = #"@Action("choose")"#
+        try #require(original.components(separatedBy: actionLabel).count == 2)
+        let renamedLabelControl = original.replacingOccurrences(of: actionLabel, with: #"@Action("rawValue")"#)
+        let selectedField = "var selected = false"
         try #require(authored.components(separatedBy: selectedField).count == 2)
         authored = authored.replacingOccurrences(of: selectedField, with: """
             \(selectedField)
-            package var increment: Int
-            """).replacingOccurrences(of: "left: .oneOf(SetExpr<Int>.literal(2, 4)))",
-                with: "left: .oneOf(SetExpr<Int>.literal(2, 4)), increment: .oneOf(SetExpr<Int>.literal(0, 1)))")
+                package var increment: Int = oneOf(Set([0, 1]))
+            """)
         for (flag, prefix, local, target, expression) in [
-            ("true", ["Assign(state.left, to: 13)"], "left", "right", "state.left + state.increment"),
-            ("false", ["Assign(state.right, to: 9223372036854775807)", "Assign(state.left, to: state.increment + 17)"],
-             "right", "left", "(state.right + state.increment) + 2"),
+            ("true", ["left = 13"], "left", "right", "left + increment"),
+            ("false", ["right = 9223372036854775807", "left = increment + 17"], "right", "left", "(right + increment) + 2"),
         ] {
-            let finalWrite = "Assign(state.selected, to: \(flag))"
-            try #require(authored.components(separatedBy: finalWrite).count == 2)
-            let arithmetic = ["Assign(state.\(local), to: 9223372036854775807)", "Assign(state.\(target), to: \(expression))"]
+            let finalWrite = "selected = \(flag)"
+            let marker = "            " + finalWrite
+            try #require(authored.components(separatedBy: marker).count == 2)
+            let arithmetic = ["\(local) = 9223372036854775807", "\(target) = \(expression)"]
             let writes = flag == "true" ? prefix + [finalWrite] + arithmetic : prefix + arithmetic + [finalWrite]
-            authored = authored.replacingOccurrences(of: finalWrite, with: writes.joined(separator: "\n                    "))
+            authored = authored.replacingOccurrences(of: marker, with: "            " + writes.joined(separator: "\n            "))
         }
         let declaration = try #require(Parser.parse(source: authored).statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
+            $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == modelName })
         let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
         let tla = try compilation.program.renderModule().renderedModuleSource

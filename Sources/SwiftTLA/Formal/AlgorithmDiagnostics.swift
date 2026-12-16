@@ -7,8 +7,8 @@ extension AtomicStep {
                 throw CompilationDiagnostic(code: .invalidAlgorithm, stage: .validation,
                     path: "steps.\(model.label.name)",
                     expected: "an atomic step without algorithm control transfers",
-                    actual: "Goto, Call, Return, and Stop require an enclosing Algorithm",
-                    nextSafeAction: "Use guards for independent steps or move the step into Algorithm.")
+                    actual: "a control transfer in an independent action",
+                    nextSafeAction: "Use an `@Process` to sequence turns that transfer control.")
             case .letBinding(_, _, let body), .with(_, _, let body), .choose(_, _, let body):
                 pending += body
             case .ifElse(_, let first, let second), .either(let first, let second):
@@ -60,8 +60,10 @@ package enum AlgorithmDiagnosticCode: String, Sendable, Hashable {
 
     package var nextSafeAction: String {
         switch self {
-        case .plusCalRepeatedAssignment, .plusCalStatementAfterTransfer:
-            "Split the statements into separate Do steps, so that a label separates them as PlusCal requires."
+        case .plusCalRepeatedAssignment:
+            "Compute the new value and assign it once to keep the update atomic. Use separate steps only if other actions may interleave."
+        case .plusCalStatementAfterTransfer:
+            "Move the statement after the control transfer to a separate labeled step."
         case .plusCalMacroControlTransfer:
             "Move the control transfer out of the macro into the Do step that calls it."
         case .plusCalProcedureLocalChoice:

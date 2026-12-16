@@ -1675,22 +1675,22 @@ extension TypedExpression {
 }
 
 extension Var {
-  public func inserting<Element: TLAValueType>(_ element: Element) -> ActionExpr
+  package func inserting<Element: TLAValueType>(_ element: Element) -> ActionExpr
   where T == SetExpr<Element> {
     inserting(element.expr)
   }
 
-  public func inserting<Element: TLAValueType>(_ element: some TypedExpression<Element>) -> ActionExpr
+  package func inserting<Element: TLAValueType>(_ element: some TypedExpression<Element>) -> ActionExpr
   where T == SetExpr<Element> {
     .assign(.named(name), .union(stateExpr, .setLiteral([element.stateExpr])))
   }
 
-  public func removing<Element: TLAValueType>(_ element: Element) -> ActionExpr
+  package func removing<Element: TLAValueType>(_ element: Element) -> ActionExpr
   where T == SetExpr<Element> {
     .assign(.named(name), .setDifference(stateExpr, .setLiteral([element.stateExpr])))
   }
 
-  public func removing<Element: TLAValueType>(_ element: some TypedExpression<Element>) -> ActionExpr
+  package func removing<Element: TLAValueType>(_ element: some TypedExpression<Element>) -> ActionExpr
   where T == SetExpr<Element> {
     .assign(.named(name), .setDifference(stateExpr, .setLiteral([element.stateExpr])))
   }

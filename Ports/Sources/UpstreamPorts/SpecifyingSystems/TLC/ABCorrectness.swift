@@ -5,59 +5,49 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum ABCorrectnessModel {
+package struct ABCorrectnessModel {
     package enum Datum: CaseIterable {
         case d1, d2
     }
 
-    package struct Configuration {
-        @TLAName("Data") package let dataValues: Set<Datum>
+    @TLAName("Data") package let dataValues: Set<Datum>
+
+    @TLAName("sBit") package var senderBit: Int
+    @TLAName("sAck") package var acknowledgedBit: Int
+    @TLAName("rBit") package var receiverBit: Int
+    package var sent: Datum
+    @TLAName("rcvd") package var receivedValue: Datum
+
+    init(dataValues: Set<Datum>) {
+        self.dataValues = dataValues
+        senderBit = oneOf(0...1)
+        acknowledgedBit = senderBit
+        receiverBit = senderBit
+        sent = oneOf(dataValues)
+        receivedValue = oneOf(dataValues)
     }
 
-    package struct State {
-        @TLAName("sBit") package var senderBit: Int
-        @TLAName("sAck") package var acknowledgedBit: Int
-        @TLAName("rBit") package var receiverBit: Int
-        package var sent: Datum
-        @TLAName("rcvd") package var receivedValue: Datum
+    @Action("CSndNewValue") mutating func send(value: Datum) {
+        require(dataValues.contains(value))
+        require(acknowledgedBit == senderBit)
+        sent = value
+        senderBit = 1 - senderBit
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("CSndNewValue") case send(value: Datum)
-        @TLAName("CRcvMsg") case receive
-        @TLAName("CRcvAck") case acknowledge
+    @Action("CRcvMsg", fairness: .weak) mutating func receive() {
+        require(receiverBit != senderBit)
+        receiverBit = senderBit
+        receivedValue = sent
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ABCorrectness") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals)
-            let state = State.initially(in: scope,
-                senderBit: .oneOf(IntRange(0, through: 1)),
-                acknowledgedBit: .value(State.initial(\.senderBit)),
-                receiverBit: .value(State.initial(\.senderBit)),
-                sent: .oneOf(config.dataValues),
-                receivedValue: .oneOf(config.dataValues))
+    @Action("CRcvAck", fairness: .weak) mutating func acknowledge() {
+        require(receiverBit != acknowledgedBit)
+        acknowledgedBit = receiverBit
+    }
 
-            Do(Action.Label.send, over: config.dataValues) { value in
-                Guard(state.acknowledgedBit == state.senderBit)
-                state.sent.set(value)
-                state.senderBit.set(1 - state.senderBit)
-            }
-            let receive = Do(Action.Label.receive, when: state.receiverBit != state.senderBit) {
-                state.receiverBit.set(state.senderBit)
-                state.receivedValue.set(state.sent)
-            }
-            let acknowledge = Do(Action.Label.acknowledge, when: state.receiverBit != state.acknowledgedBit) {
-                state.acknowledgedBit.set(state.receiverBit)
-            }
-            WeakFairness(receive)
-            WeakFairness(acknowledge)
-
-            Invariant("TypeInv") {
-                (0...1).contains(state.senderBit) && (0...1).contains(state.acknowledgedBit) && (0...1).contains(state.receiverBit)
-                    && config.dataValues.contains(state.sent) && config.dataValues.contains(state.receivedValue)
-            }
-        }
+    @Invariant("TypeInv") var typeInvariant: Bool {
+        (0...1).contains(senderBit) && (0...1).contains(acknowledgedBit) && (0...1).contains(receiverBit)
+            && dataValues.contains(sent) && dataValues.contains(receivedValue)
     }
 }
 

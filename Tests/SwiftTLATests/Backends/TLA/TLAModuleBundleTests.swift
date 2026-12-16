@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -16,9 +17,9 @@ private func parseExpression(_ source: String) throws -> ExprSyntax {
   try #require(Parser.parse(source: source).statements.first?.item.as(ExprSyntax.self))
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum ImportedFormalModuleGeneratedModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -37,9 +38,9 @@ private enum ImportedFormalModuleGeneratedModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum InstancedFormalModuleGeneratedModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 

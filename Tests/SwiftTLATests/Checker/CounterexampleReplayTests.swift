@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -245,13 +246,13 @@ struct CounterexampleReplayTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum PublicReplayCounter {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Int>([0, 1, 2])) let route: Int
     }
 
-    struct State { var value: Int }
+    @_FixtureState struct State { var value: Int }
     enum Action: String, CaseIterable, Sendable { case enter, advance, alternate }
 
     static var spec: TLASpec {

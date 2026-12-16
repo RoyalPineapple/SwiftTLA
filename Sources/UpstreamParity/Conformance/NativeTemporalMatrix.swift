@@ -3,97 +3,100 @@ import SwiftTLACompiler
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-private enum UnfairTemporalMatrix {
-    struct State {
-        var x: Int = 0
+@TLAModel(named: "TemporalMatrix")
+private struct UnfairTemporalMatrix {
+    var x: Int = 0
+
+    @Action("A") mutating func reachTwo() {
+        require(x == 0)
+        x = 2
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case A
-        case B
-        case C
-        case Stay
+    @Action("B") mutating func enterCycle() {
+        require(x == 0)
+        x = 1
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TemporalMatrix") { state in
-
-            Do(Action.A, when: state.x == 0) { Assign(state.x, to: 2) }
-            Do(Action.B, when: state.x == 0) { Assign(state.x, to: 1) }
-            Do(Action.C, when: state.x == 1) { Assign(state.x, to: 0) }
-            Do(Action.Stay, when: state.x == 2) { Assign(state.x, to: 2) }
-
-            Always("AlwaysP", state.x == 2)
-            Eventually("EventuallyP", state.x == 2)
-            AlwaysEventually("AlwaysEventuallyP", state.x == 2)
-            EventuallyAlways("EventuallyAlwaysP", state.x == 2)
-            LeadsTo("LeadsToPQ", state.x == 2, state.x == 1)
-            LeadsTo("LeavesZero", state.x == 0, state.x != 0)
-        }
+    @Action("C") mutating func returnToZero() {
+        require(x == 1)
+        x = 0
     }
+
+    @Action("Stay") mutating func stay() {
+        require(x == 2)
+        x = 2
+    }
+
+    @Temporal("AlwaysP") var alwaysTwo: TemporalProperty { .always(x == 2) }
+    @Temporal("EventuallyP") var eventuallyTwo: TemporalProperty { .eventually(x == 2) }
+    @Temporal("AlwaysEventuallyP") var alwaysEventuallyTwo: TemporalProperty { .alwaysEventually(x == 2) }
+    @Temporal("EventuallyAlwaysP") var eventuallyAlwaysTwo: TemporalProperty { .eventuallyAlways(x == 2) }
+    @Temporal("LeadsToPQ") var twoLeadsToOne: TemporalProperty { .leadsTo(x == 2, x == 1) }
+    @Temporal("LeavesZero") var leavesZero: TemporalProperty { .leadsTo(x == 0, x != 0) }
 }
 
-@TLAModel
-private enum WeaklyFairTemporalMatrix {
-    struct State {
-        var x: Int = 0
+@TLAModel(named: "TemporalMatrix")
+private struct WeaklyFairTemporalMatrix {
+    var x: Int = 0
+
+    @Action("A", fairness: .weak) mutating func reachTwo() {
+        require(x == 0)
+        x = 2
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case A
-        case B
-        case C
-        case Stay
+    @Action("B") mutating func enterCycle() {
+        require(x == 0)
+        x = 1
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TemporalMatrix") { state in
-
-            let a = Do(Action.A, when: state.x == 0) { Assign(state.x, to: 2) }
-            Do(Action.B, when: state.x == 0) { Assign(state.x, to: 1) }
-            Do(Action.C, when: state.x == 1) { Assign(state.x, to: 0) }
-            Do(Action.Stay, when: state.x == 2) { Assign(state.x, to: 2) }
-            WeakFairness(a)
-            Always("AlwaysP", state.x == 2)
-            Eventually("EventuallyP", state.x == 2)
-            AlwaysEventually("AlwaysEventuallyP", state.x == 2)
-            EventuallyAlways("EventuallyAlwaysP", state.x == 2)
-            LeadsTo("LeadsToPQ", state.x == 2, state.x == 1)
-            LeadsTo("LeavesZero", state.x == 0, state.x != 0)
-        }
+    @Action("C") mutating func returnToZero() {
+        require(x == 1)
+        x = 0
     }
+
+    @Action("Stay") mutating func stay() {
+        require(x == 2)
+        x = 2
+    }
+
+    @Temporal("AlwaysP") var alwaysTwo: TemporalProperty { .always(x == 2) }
+    @Temporal("EventuallyP") var eventuallyTwo: TemporalProperty { .eventually(x == 2) }
+    @Temporal("AlwaysEventuallyP") var alwaysEventuallyTwo: TemporalProperty { .alwaysEventually(x == 2) }
+    @Temporal("EventuallyAlwaysP") var eventuallyAlwaysTwo: TemporalProperty { .eventuallyAlways(x == 2) }
+    @Temporal("LeadsToPQ") var twoLeadsToOne: TemporalProperty { .leadsTo(x == 2, x == 1) }
+    @Temporal("LeavesZero") var leavesZero: TemporalProperty { .leadsTo(x == 0, x != 0) }
 }
 
-@TLAModel
-private enum StronglyFairTemporalMatrix {
-    struct State {
-        var x: Int = 0
+@TLAModel(named: "TemporalMatrix")
+private struct StronglyFairTemporalMatrix {
+    var x: Int = 0
+
+    @Action("A", fairness: .strong) mutating func reachTwo() {
+        require(x == 0)
+        x = 2
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case A
-        case B
-        case C
-        case Stay
+    @Action("B") mutating func enterCycle() {
+        require(x == 0)
+        x = 1
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TemporalMatrix") { state in
-
-            let a = Do(Action.A, when: state.x == 0) { Assign(state.x, to: 2) }
-            Do(Action.B, when: state.x == 0) { Assign(state.x, to: 1) }
-            Do(Action.C, when: state.x == 1) { Assign(state.x, to: 0) }
-            Do(Action.Stay, when: state.x == 2) { Assign(state.x, to: 2) }
-            StrongFairness(a)
-            Always("AlwaysP", state.x == 2)
-            Eventually("EventuallyP", state.x == 2)
-            AlwaysEventually("AlwaysEventuallyP", state.x == 2)
-            EventuallyAlways("EventuallyAlwaysP", state.x == 2)
-            LeadsTo("LeadsToPQ", state.x == 2, state.x == 1)
-            LeadsTo("LeavesZero", state.x == 0, state.x != 0)
-        }
+    @Action("C") mutating func returnToZero() {
+        require(x == 1)
+        x = 0
     }
+
+    @Action("Stay") mutating func stay() {
+        require(x == 2)
+        x = 2
+    }
+
+    @Temporal("AlwaysP") var alwaysTwo: TemporalProperty { .always(x == 2) }
+    @Temporal("EventuallyP") var eventuallyTwo: TemporalProperty { .eventually(x == 2) }
+    @Temporal("AlwaysEventuallyP") var alwaysEventuallyTwo: TemporalProperty { .alwaysEventually(x == 2) }
+    @Temporal("EventuallyAlwaysP") var eventuallyAlwaysTwo: TemporalProperty { .eventuallyAlways(x == 2) }
+    @Temporal("LeadsToPQ") var twoLeadsToOne: TemporalProperty { .leadsTo(x == 2, x == 1) }
+    @Temporal("LeavesZero") var leavesZero: TemporalProperty { .leadsTo(x == 0, x != 0) }
 }
 
 package func temporalConformanceRun(

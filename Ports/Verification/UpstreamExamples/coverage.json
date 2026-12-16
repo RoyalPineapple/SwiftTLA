@@ -2271,7 +2271,7 @@
         "reproducer": "The pinned operator uses TLCGet(level), TLCGet(2), TLCGet(3), and TLCSet to freeze copies after global BFS discovery. Its running example binds Goal=2 and capacities 9/10 versus 1/3.",
         "nativeBoundary": "Typed run-owned registers preserve the source-defined global-freeze behavior at 6563d8d0. Registers remain outside model state. Hosted evidence compares the unchanged operator through a local configuration harness.",
         "implementation": {
-          "file": "Sources/UpstreamPorts/DieHard/DieHardestGlobalFreeze.swift",
+          "file": "Sources/UpstreamPorts/DieHard/DieHardestParallel.swift",
           "caseID": "die-hardest-global-freeze",
           "scenario": "NextParallelGlobalFreeze"
         },
@@ -2433,7 +2433,6 @@
           "reason": "All four source-defined next-state operators have intended-DSL implementations and audited independent hosted matches. MCDieHardest selects NextInterleaved with unbounded counters and single-worker BFS. The Section 3 global-freeze running example matches at 5d3025dd. NextParallel and NextParallelFreeze complete graphs and properties match at 26574bc0. The three source-defined parallel harnesses use the source running example and do not increase the published CFG count. Helpers and assumptions introduce no separate configured transition system.",
           "implementations": [
             "Sources/UpstreamPorts/DieHard/DieHardest.swift",
-            "Sources/UpstreamPorts/DieHard/DieHardestGlobalFreeze.swift",
             "Sources/UpstreamPorts/DieHard/DieHardestParallel.swift"
           ],
           "dispositionComplete": true

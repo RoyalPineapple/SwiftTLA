@@ -4,7 +4,7 @@ import Testing
 struct ConfigurationDomainLoweringTests {
     @Test func inferredNestedSetDomainAgreesWithTheAuthoredDomain() throws {
         func render(attribute: String) throws -> String {
-            let model = try CompiledModel(source: """
+            let model = try CompiledModel(fixtureSource: """
                 enum Membership {
                     struct State { var count = 0 }
                     struct Configuration { \(attribute) let groups: Set<Set<Int>> }

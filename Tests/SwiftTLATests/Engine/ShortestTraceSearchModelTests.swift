@@ -220,14 +220,13 @@ struct ShortestTraceSearchModelTests {
     @Test("the search can run to completion, and each step that writes an array writes it in place")
     func reportsExecution() throws {
         let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/ShortestTraceSearch.swift")
-        let program = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch").program
-        let report = SwiftBackend.executionReport(
-            for: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "ShortestTraceSearch")))
+        let model = try CompiledModel(contentsOf: source, declarationNamed: "ShortestTraceSearch")
+        let report = model.executionReport
         #expect(report.runToCompletion == .available)
         // startTrace makes the two trace arrays anew; the steps that write one element write it in place.
         let inPlace: Set = ["admitState", "discover", "extendTrace"]
         for action in report.actions {
-            // The compiler adds the action that ends the algorithm.
+            // The terminal stutter has no collection writes.
             guard action.name != "Terminating" else { continue }
             let expected: MachineExecutionReport.StepPath = inPlace.contains(action.name)
                 ? .inPlace : .straightLine(commitsInPlace: true)
@@ -243,10 +242,14 @@ struct ShortestTraceSearchModelTests {
             .render(validation: scenario(fixedGraphs[7], goal: 4))
         let bundle = try rendered.tlaBundle(checking: rendered.checkNames, checkDeadlock: true)
         let module = bundle.files.map(\.tla).joined(separator: "\n")
-        #expect(module.contains("[level EXCEPT ![candidate] = (level[current] + 1)]"))
-        #expect(module.contains("[parent EXCEPT ![candidate] = current]"))
-        #expect(module.contains("[level EXCEPT ![candidate] = 1]"))
-        #expect(module.contains("[trace EXCEPT ![level[walker]] = walker]"))
+        let candidateIndex = "((candidate - 1) + 1)"
+        let currentIndex = "((current - 1) + 1)"
+        let walkerLevel = "level[((walker - 1) + 1)]"
+        let traceIndex = "((\(walkerLevel) - 1) + 1)"
+        #expect(module.contains("[level EXCEPT ![\(candidateIndex)] = (level[\(currentIndex)] + 1)]"))
+        #expect(module.contains("[parent EXCEPT ![\(candidateIndex)] = current]"))
+        #expect(module.contains("[level EXCEPT ![\(candidateIndex)] = 1]"))
+        #expect(module.contains("[trace EXCEPT ![\(traceIndex)] = walker]"))
     }
 
     @Test("a check catches a search that gives a discovered state the level of the state it was found from")

@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
@@ -22,9 +23,9 @@ struct QuintupleValueTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum QuintupleValueModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Quintuple<Int, Bool, FormalString, Int, Bool>
     }
 

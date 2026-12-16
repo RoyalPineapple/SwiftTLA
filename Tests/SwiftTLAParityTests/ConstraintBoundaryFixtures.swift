@@ -2,83 +2,41 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum ConstraintReachabilityCounter {
-    struct State {
-        var count: Int = 0
+struct ConstraintReachabilityCounter {
+    var count = 0
+
+    @Process("counter", label: "Counter") mutating func run() async {
+        while true { await advance() }
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ConstraintReachabilityCounter") { state in
-            Algorithm("counter", label: "Counter") {
-                Do(Action.advance) {
-                    Assign(state.count, to: state.count + 1)
-                    Goto(Action.advance)
-                }
-                StateConstraint(state.count < 2)
-                Reachable("excluded") { state.count == 2 }
-            }
-        }
-    }
+    @TLAName("advance") mutating func advance() { count += 1 }
+    @Constraint var admitted: Bool { count < 2 }
+    @Reachable("excluded") var excluded: Bool { count == 2 }
 }
 
 @TLAModel
-enum ConstraintBoundaryCounter {
-    struct Configuration {
-        @TLADomain(IntRange(2, through: 3)) let safetyLimit: Int
+struct ConstraintBoundaryCounter {
+    @TLADomain(IntRange(2, through: 3)) let safetyLimit: Int
+    var count = 0
+
+    @Process("counter", label: "Counter") mutating func run() async {
+        while true { await advance() }
     }
 
-    struct State {
-        var count: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConstraintBoundaryCounter") { state, config in
-            Algorithm("counter", label: "Counter") {
-                Do(Action.advance) {
-                    Assign(state.count, to: state.count + 1)
-                    Goto(Action.advance)
-                }
-                StateConstraint(state.count < 2)
-            }
-            Invariant("Bounded") { state.count < config.safetyLimit }
-        }
-    }
+    @TLAName("advance") mutating func advance() { count += 1 }
+    @Constraint var admitted: Bool { count < 2 }
+    @Invariant("Bounded") var bounded: Bool { count < safetyLimit }
 }
 
 @TLAModel
-enum ConstraintInitialCounter {
-    struct State {
-        var count: Int
+struct ConstraintInitialCounter {
+    var count: Int = oneOf(0...2)
+
+    @Process("counter", label: "Counter") mutating func run() async {
+        while true { await stay() }
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case stay
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ConstraintInitialCounter") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                count: .oneOf(IntRange(0, through: 2)))
-
-            Algorithm("counter", label: "Counter") {
-                Do(Action.stay) {
-                    Skip()
-                    Goto(Action.stay)
-                }
-                StateConstraint(state.count < 2)
-            }
-            Invariant("Bounded") { state.count < 2 }
-        }
-    }
+    @TLAName("stay") mutating func stay() {}
+    @Constraint var admitted: Bool { count < 2 }
+    @Invariant("Bounded") var bounded: Bool { count < 2 }
 }

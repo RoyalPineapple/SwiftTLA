@@ -5,51 +5,45 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/GameOfLife/GameOfLife.tla
-@TLAModel
-package enum GameOfLifeModel {
+@TLAModel(named: "GameOfLife")
+package struct GameOfLifeModel {
     package typealias Position = Pair<Int, Int>
-    package struct Configuration: Sendable {
-        @TLAName("N") package let gridSize: Int
+
+    @TLAName("N") package let gridSize: Int
+    package var grid: [Position: Bool]
+
+    var positions: Set<Position> { Self.boardPositions(gridSize) }
+
+    init(gridSize: Int) {
+        self.gridSize = gridSize
+        grid = oneOf(Dictionary.all(from: Self.boardPositions(gridSize), to: [false, true]))
     }
 
-    package struct State {
-        package var grid: [Position: Bool]
+    static func boardPositions(_ size: Int) -> Set<Position> {
+        Set((1...size).flatMap { column in
+            (1...size).map { row in Pair(first: column, second: row) }
+        })
     }
 
-    package enum Action: String, CaseIterable, Sendable { case advanceGeneration = "Next" }
+    @Assumption var naturalGridSize: Bool { gridSize >= 0 }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "GameOfLife") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Assume(config.gridSize >= 0)
+    @Action("Next") mutating func advanceGeneration() {
+        grid = Dictionary(uniqueKeysWithValues: positions.map { cell in
+            (cell, Self.aliveInNextGeneration(cell, positions, grid))
+        })
+    }
 
-            let positions = IntRange(1, through: config.gridSize).flatMapping { column in
-                IntRange(1, through: config.gridSize).mapping { row in
-                    Pair<Int, Int>.literal(column.expr, row.expr)
-                }
-            }
-            let grids = Functions(from: positions, to: Bool.all)
+    static func aliveInNextGeneration(_ cell: Position, _ positions: Set<Position>, _ grid: [Position: Bool]) -> Bool {
+        let liveNeighborCount = positions.filter { neighbor in
+            ((cell.first - 1)...(cell.first + 1)).contains(neighbor.first)
+                && ((cell.second - 1)...(cell.second + 1)).contains(neighbor.second)
+                && neighbor != cell && grid[neighbor]!
+        }.count
+        return liveNeighborCount == 3 || (grid[cell]! && liveNeighborCount == 2)
+    }
 
-            let state = State.initially(in: scope, grid: .oneOf(grids))
-
-            Do(Action.advanceGeneration) {
-                state.grid.set(
-                    Dictionary<Position, Bool>.mapping(over: positions) { cell in
-                        let liveNeighborCount = positions.filter { neighbor in
-                            IntRange(cell.expr.first() - 1, through: cell.expr.first() + 1)
-                                .contains(neighbor.expr.first())
-                                && IntRange(cell.expr.second() - 1, through: cell.expr.second() + 1)
-                                    .contains(neighbor.expr.second())
-                                && (neighbor.expr.first() != cell.expr.first()
-                                    || neighbor.expr.second() != cell.expr.second())
-                                && state.grid[neighbor.expr]
-                        }.count
-                        return liveNeighborCount == 3 || (state.grid[cell.expr] && liveNeighborCount == 2)
-                    }
-                )
-            }
-
-            Invariant("TypeOK") { grids.contains(state.grid) }
-        }
+    @Invariant("TypeOK") var typeOK: Bool {
+        Dictionary.all(from: positions, to: [false, true]).contains(grid)
     }
 }
 

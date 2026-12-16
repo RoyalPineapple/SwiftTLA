@@ -30,221 +30,241 @@ import SwiftTLAMacros
 ///         current = declarationOrder.first { remaining.contains($0)
 ///             && dependencies[variable].contains($0) }         -> `follow`, one dependency a step
 @TLAModel
-package enum DependencyOrder {
-    package struct Configuration: Sendable {
-        package let count: Int
-        /// One entry for each declaration and one more: the number of dependencies of earlier declarations.
-        package let offsets: [Int]
-        package let targets: [Int]
+package struct DependencyOrder {
+    package enum Location: String, CaseIterable, Sendable {
+        case scan, finish, check, place, advance, startCycle, enterPath, follow, copy
+        case done = "Done"
     }
 
-    package struct State {
-        /// The position of each declaration in `order`, or zero for a declaration not placed.
-        package var rank: [Int]
-        /// Each declaration on the cycle walk: its position in `path`, or zero.
-        package var onPath: [Int]
-        package var order: [Int] = []
-        /// The first declaration that is not placed, or `count + 1`, after each `advance`.
-        package var lowest: Int = 1
-        /// The declaration being looked at.
-        package var candidate: Int = 0
-        /// The position in `targets` of the dependency read last.
-        package var edge: Int = 0
-        package var path: [Int] = []
-        /// The position in `path` copied next into `cycle`.
-        package var cursor: Int = 0
-        package var cycle: [Int] = []
+    package let count: Int
+    /// One entry for each declaration and one more: the number of dependencies of earlier declarations.
+    package let offsets: [Int]
+    package let targets: [Int]
+
+    /// The position of each declaration in `order`, or zero for a declaration not placed.
+    package var rank: [Int]
+    /// Each declaration on the cycle walk: its position in `path`, or zero.
+    package var onPath: [Int]
+    package var order: [Int] = []
+    /// The first declaration that is not placed, or `count + 1`, after each `advance`.
+    package var lowest: Int = 1
+    /// The declaration being looked at.
+    package var candidate: Int = 0
+    /// The position in `targets` of the dependency read last.
+    package var edge: Int = 0
+    package var path: [Int] = []
+    /// The position in `path` copied next into `cycle`.
+    package var cursor: Int = 0
+    package var cycle: [Int] = []
+    package var pc: Location = .scan
+
+    init(count: Int, offsets: [Int], targets: [Int]) {
+        self.count = count
+        self.offsets = offsets
+        self.targets = targets
+        rank = Array(repeating: 0, count: count)
+        onPath = Array(repeating: 0, count: count)
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case scan
-        case finish
-        case check
-        case place
-        case advance
-        case startCycle
-        case enterPath
-        case follow
-        case copy
-        // The compiler names the action that ends an algorithm.
-        // swiftlint:disable:next identifier_name
-        case Terminating
+    // One run of dependencies for each declaration, in declaration order; each run increases.
+    @Assumption var validConfiguration: Bool {
+        count >= 0 && offsets.count == count + 1
+            && offsets[0] == 0 && offsets[count] == targets.count
+            && (0..<count).allSatisfy { number in
+                offsets[number] <= offsets[(number + 1)]
+                    && (offsets[number] == offsets[(number + 1)]
+                        || (offsets[number] + 1..<offsets[(number + 1)]).allSatisfy { position in
+                            targets[position - 1] < targets[position]
+                        })
+            }
+            && (0..<targets.count).allSatisfy { position in
+                targets[position] >= 1 && targets[position] <= count
+            }
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "DependencyOrder") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                rank: .value(SequenceMapping(length: config.count) { _ in 0 }),
-                onPath: .value(SequenceMapping(length: config.count) { _ in 0 }))
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-            // One run of dependencies for each declaration, in declaration order; each run increases.
-            Assume(
-                config.count >= 0 && config.offsets.count == config.count + 1
-                    && config.offsets[1] == 0 && config.offsets[config.count + 1] == config.targets.count
-                    && IntRange(1, through: config.count).allSatisfy { number in
-                        config.offsets[number] <= config.offsets[number + 1]
-                            && IntRange(config.offsets[number] + 1, through: config.offsets[number + 1] - 1)
-                                .allSatisfy { position in config.targets[position] < config.targets[position + 1] }
-                    }
-                    && IntRange(1, through: config.targets.count).allSatisfy { position in
-                        config.targets[position] >= 1 && config.targets[position] <= config.count
-                    }
-            )
+    @Action("scan") mutating func scan() {
+        require(pc == .scan)
+        if order.count < count {
+            candidate = lowest
+            pc = .check
+        } else {
+            pc = .finish
+        }
+    }
 
-            Algorithm("DependencyOrder", fairness: .weak) {
-                While(Action.scan, state.order.count < config.count) {
-                    state.candidate.set(state.lowest)
-                    Goto(Action.check)
-                }
-                Do(Action.finish) {
-                    Stop()
-                }
-                Do(Action.check) {
-                    If(state.candidate > config.count) {
-                        Goto(Action.startCycle)
-                    }.ElseIf(state.rank[state.candidate] == 0
-                        && IntRange(config.offsets[state.candidate] + 1, through: config.offsets[state.candidate + 1])
-                            .allSatisfy { position in state.rank[config.targets[position]] > 0 }) {
-                        Goto(Action.place)
-                    } else: {
-                        state.candidate += 1
-                        Goto(Action.check)
-                    }
-                }
-                Do(Action.place) {
-                    state.rank[state.candidate].set(state.order.count + 1)
-                    state.order.append(state.candidate)
-                    Goto(Action.advance)
-                }
-                Do(Action.advance) {
-                    If(state.lowest <= config.count && state.rank[state.lowest] > 0) {
-                        state.lowest += 1
-                        Goto(Action.advance)
-                    } else: {
-                        Goto(Action.scan)
-                    }
-                }
-                Do(Action.startCycle) {
-                    state.candidate.set(state.lowest)
-                    Goto(Action.enterPath)
-                }
-                Do(Action.enterPath) {
-                    If(state.onPath[state.candidate] > 0) {
-                        state.cursor.set(state.onPath[state.candidate])
-                        Goto(Action.copy)
-                    } else: {
-                        state.onPath[state.candidate].set(state.path.count + 1)
-                        state.path.append(state.candidate)
-                        state.edge.set(config.offsets[state.candidate])
-                        Goto(Action.follow)
-                    }
-                }
-                Do(Action.follow) {
-                    If(state.rank[config.targets[state.edge + 1]] > 0) {
-                        state.edge += 1
-                        Goto(Action.follow)
-                    } else: {
-                        state.candidate.set(config.targets[state.edge + 1])
-                        Goto(Action.enterPath)
-                    }
-                }
-                Do(Action.copy) {
-                    If(state.cursor <= state.path.count) {
-                        state.cycle.append(state.path[state.cursor])
-                        state.cursor += 1
-                        Goto(Action.copy)
-                    } else: {
-                        state.cycle.append(state.candidate)
-                        Goto(Action.finish)
-                    }
-                }
+    @Action("finish") mutating func finish() {
+        require(pc == .finish)
+        pc = .done
+    }
 
-                Invariant("cursorsStayInRange") {
-                    state.rank.count == config.count && state.onPath.count == config.count
-                        && state.lowest >= 1 && state.lowest <= config.count + 1
-                        && state.candidate >= 0 && state.candidate <= config.count + 1
-                        && state.order.count <= config.count
-                        && state.path.count <= config.count && state.cycle.count <= config.count + 1
-                }
-                // Each placed declaration is in the order once, at its rank.
-                Invariant("orderHoldsEachPlacedDeclarationOnce") {
-                    IntRange(1, through: state.order.count).allSatisfy { position in
-                        state.rank[state.order[position]] == position
-                    }
-                    && IntRange(1, through: config.count).allSatisfy { number in
-                        state.rank[number] >= 0 && state.rank[number] <= state.order.count
-                    }
-                }
-                // Everything a declaration depends on comes before it.
-                Invariant("everyDependencyComesFirst") {
-                    IntRange(1, through: state.order.count).allSatisfy { position in
-                        IntRange(config.offsets[state.order[position]] + 1,
-                                 through: config.offsets[state.order[position] + 1]).allSatisfy { edge in
-                            state.rank[config.targets[edge]] > 0 && state.rank[config.targets[edge]] < position
-                        }
-                    }
-                }
-                // The tie-break: no earlier declaration was ready when a later one was placed.
-                Invariant("eachPlacedDeclarationIsTheFirstReadyOne") {
-                    IntRange(1, through: state.order.count).allSatisfy { position in
-                        IntRange(1, through: state.order[position] - 1).allSatisfy { earlier in
-                            (state.rank[earlier] > 0 && state.rank[earlier] < position)
-                                || !IntRange(config.offsets[earlier] + 1, through: config.offsets[earlier + 1])
-                                    .allSatisfy { edge in
-                                        state.rank[config.targets[edge]] > 0 && state.rank[config.targets[edge]] < position
-                                    }
-                        }
-                    }
-                }
-                // Every declaration before `lowest` is placed. `place` can place `lowest` itself; `advance`
-                // then moves past it before the next `scan` reads it.
-                Invariant("everyDeclarationBeforeLowestIsPlaced") {
-                    IntRange(1, through: state.lowest - 1).allSatisfy { number in state.rank[number] > 0 }
-                }
-                // The walk starts at the first unplaced declaration and each next declaration is the first
-                // unplaced dependency of the one before. It only starts when no declaration is ready.
-                Invariant("pathFollowsTheFirstUnplacedDependency") {
-                    state.path.count == 0 || (
-                        state.path[1] == state.lowest
-                            && IntRange(1, through: config.count).allSatisfy { number in
-                                state.rank[number] > 0
-                                    || !IntRange(config.offsets[number] + 1, through: config.offsets[number + 1])
-                                        .allSatisfy { edge in state.rank[config.targets[edge]] > 0 }
-                            }
-                            && IntRange(1, through: state.path.count).allSatisfy { position in
-                                state.rank[state.path[position]] == 0 && state.onPath[state.path[position]] == position
-                            }
-                            && IntRange(1, through: state.path.count - 1).allSatisfy { position in
-                                IntRange(config.offsets[state.path[position]] + 1,
-                                         through: config.offsets[state.path[position] + 1]).contains { edge in
-                                    config.targets[edge] == state.path[position + 1]
-                                        && IntRange(config.offsets[state.path[position]] + 1, through: edge - 1)
-                                            .allSatisfy { before in state.rank[config.targets[before]] > 0 }
-                                }
-                            }
-                    )
-                }
-                // A finished run placed every declaration, or found a cycle of unplaced declarations: it
-                // starts and ends at the same one, and each next one is a dependency of the one before.
-                Invariant("finishedRunHasAnOrderOrACycle") {
-                    !Finished() || (state.cycle.count == 0 && state.order.count == config.count)
-                        || (state.cycle.count >= 2 && state.order.count < config.count
-                            && state.cycle[1] == state.cycle[state.cycle.count]
-                            && IntRange(1, through: state.cycle.count).allSatisfy { position in
-                                state.rank[state.cycle[position]] == 0
-                            }
-                            && IntRange(1, through: state.cycle.count - 1).allSatisfy { position in
-                                IntRange(config.offsets[state.cycle[position]] + 1,
-                                         through: config.offsets[state.cycle[position] + 1]).contains { edge in
-                                    config.targets[edge] == state.cycle[position + 1]
-                                }
-                            })
-                }
-                Eventually("terminates", Finished())
+    @Action("check") mutating func check() {
+        require(pc == .check)
+        if candidate > count {
+            pc = .startCycle
+        } else if rank[candidate - 1] == 0
+            && (offsets[candidate - 1]..<offsets[candidate])
+                .allSatisfy({ position in rank[targets[position] - 1] > 0 }) {
+            pc = .place
+        } else {
+            candidate += 1
+            pc = .check
+        }
+    }
+
+    @Action("place") mutating func place() {
+        require(pc == .place)
+        rank[candidate - 1] = order.count + 1
+        order.append(candidate)
+        pc = .advance
+    }
+
+    @Action("advance") mutating func advance() {
+        require(pc == .advance)
+        if lowest <= count && rank[lowest - 1] > 0 {
+            lowest += 1
+            pc = .advance
+        } else {
+            pc = .scan
+        }
+    }
+
+    @Action("startCycle") mutating func startCycle() {
+        require(pc == .startCycle)
+        candidate = lowest
+        pc = .enterPath
+    }
+
+    @Action("enterPath") mutating func enterPath() {
+        require(pc == .enterPath)
+        if onPath[candidate - 1] > 0 {
+            cursor = onPath[candidate - 1]
+            pc = .copy
+        } else {
+            onPath[candidate - 1] = path.count + 1
+            path.append(candidate)
+            edge = offsets[candidate - 1]
+            pc = .follow
+        }
+    }
+
+    @Action("follow") mutating func follow() {
+        require(pc == .follow)
+        if rank[targets[edge] - 1] > 0 {
+            edge += 1
+            pc = .follow
+        } else {
+            candidate = targets[edge]
+            pc = .enterPath
+        }
+    }
+
+    @Action("copy") mutating func copy() {
+        require(pc == .copy)
+        if cursor <= path.count {
+            cycle.append(path[cursor - 1])
+            cursor += 1
+            pc = .copy
+        } else {
+            cycle.append(candidate)
+            pc = .finish
+        }
+    }
+
+    // swiftlint:disable:next identifier_name
+    @Action("Terminating") mutating func Terminating() {
+        require(pc == .done)
+    }
+
+    @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
+        rank.count == count && onPath.count == count
+            && lowest >= 1 && lowest <= count + 1
+            && candidate >= 0 && candidate <= count + 1
+            && order.count <= count
+            && path.count <= count && cycle.count <= count + 1
+    }
+
+    // Each placed declaration is in the order once, at its rank.
+    @Invariant("orderHoldsEachPlacedDeclarationOnce") var orderHoldsEachPlacedDeclarationOnce: Bool {
+        (0..<order.count).allSatisfy { position in
+            rank[order[position] - 1] == (position + 1)
+        }
+        && (0..<count).allSatisfy { number in
+            rank[number] >= 0 && rank[number] <= order.count
+        }
+    }
+
+    // Everything a declaration depends on comes before it.
+    @Invariant("everyDependencyComesFirst") var everyDependencyComesFirst: Bool {
+        (0..<order.count).allSatisfy { position in
+            (offsets[order[position] - 1]..<offsets[order[position]]).allSatisfy { edge in
+                rank[targets[edge] - 1] > 0 && rank[targets[edge] - 1] < (position + 1)
             }
         }
     }
+
+    // The tie-break: no earlier declaration was ready when a later one was placed.
+    @Invariant("eachPlacedDeclarationIsTheFirstReadyOne") var eachPlacedDeclarationIsTheFirstReadyOne: Bool {
+        (0..<order.count).allSatisfy { index in
+            let placed = order[index]
+            return (0..<placed - 1).allSatisfy { earlier in
+                let earlierRank = rank[earlier]
+                return (earlierRank > 0 && earlierRank <= index)
+                    || !(offsets[earlier]..<offsets[earlier + 1]).allSatisfy { edge in
+                        let dependencyRank = rank[targets[edge] - 1]
+                        return dependencyRank > 0 && dependencyRank <= index
+                    }
+            }
+        }
+    }
+
+    // Every declaration before `lowest` is placed. `place` can place `lowest` itself; `advance`
+    // then moves past it before the next `scan` reads it.
+    @Invariant("everyDeclarationBeforeLowestIsPlaced") var everyDeclarationBeforeLowestIsPlaced: Bool {
+        (1..<lowest).allSatisfy { number in rank[number - 1] > 0 }
+    }
+
+    // The walk starts at the first unplaced declaration and each next declaration is the first
+    // unplaced dependency of the one before. It only starts when no declaration is ready.
+    @Invariant("pathFollowsTheFirstUnplacedDependency") var pathFollowsTheFirstUnplacedDependency: Bool {
+        path.count == 0 || (
+            path[0] == lowest
+                && (0..<count).allSatisfy { number in
+                    rank[number] > 0
+                        || !(offsets[number]..<offsets[(number + 1)])
+                            .allSatisfy { edge in rank[targets[edge] - 1] > 0 }
+                }
+                && (0..<path.count).allSatisfy { position in
+                    rank[path[position] - 1] == 0 && onPath[path[position] - 1] == (position + 1)
+                }
+                && (1..<path.count).allSatisfy { position in
+                    (offsets[path[position - 1] - 1]..<offsets[path[position - 1]]).contains { edge in
+                        targets[edge] == path[position]
+                            && (offsets[path[position - 1] - 1] + 1..<(edge + 1))
+                                .allSatisfy { before in rank[targets[before - 1] - 1] > 0 }
+                    }
+                }
+        )
+    }
+
+    // A finished run placed every declaration, or found a cycle of unplaced declarations: it
+    // starts and ends at the same one, and each next one is a dependency of the one before.
+    @Invariant("finishedRunHasAnOrderOrACycle") var finishedRunHasAnOrderOrACycle: Bool {
+        pc != .done || (cycle.count == 0 && order.count == count)
+            || (cycle.count >= 2 && order.count < count
+                && cycle[0] == cycle[cycle.count - 1]
+                && (0..<cycle.count).allSatisfy { position in
+                    rank[cycle[position] - 1] == 0
+                }
+                && (1..<cycle.count).allSatisfy { position in
+                    (offsets[cycle[position - 1] - 1]..<offsets[cycle[position - 1]]).contains { edge in
+                        targets[edge] == cycle[position]
+                    }
+                })
+    }
+
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
 }
 
 extension DependencyOrder.Configuration {

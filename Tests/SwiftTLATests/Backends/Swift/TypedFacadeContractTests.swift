@@ -184,12 +184,25 @@ struct TypedFacadeContractTests {
     #expect(build.status != 0)
     #expect(build.output.contains("requires that 'StateExpr' conform to 'TypedExpression'"))
     let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
+    let hiddenTypes = [(162, "Var"), (163, "ActionExpr"), (164, "ActionTarget"), (165, "CheckingRegister")]
+    for (line, type) in hiddenTypes {
+      #expect(errors.contains {
+        $0.contains("InvalidTypedFacade.swift:\(line):")
+          && $0.contains("'\(type)'")
+          && ($0.contains("cannot find") || $0.contains("inaccessible"))
+      }, "Expected the legacy type \(type) to be unavailable to a client.")
+    }
     let rawAssignmentErrors = errors.filter { $0.contains("InvalidTypedFacade.swift:24:") }
     #expect(rawAssignmentErrors.contains {
       $0.contains("requires that 'TLAValue' conform to '_GeneratedRecordValue'")
         || $0.contains("has no dynamic member 'becomes' using key path from root type 'TLAValue'")
     }, "Unexpected raw assignment diagnostic: \(rawAssignmentErrors)")
-    let rejectedLines = [18, 135, 136, 138, 139, 140, 143, 144, 146, 147, 149, 152, 155, 158, 159, 160]
+    // With no statement macro builder, Swift rejects the declarations before checking their calls.
+    for line in [134, 137, 149] {
+      #expect(errors.contains { $0.contains("InvalidTypedFacade.swift:\(line):") && $0.contains("cannot find 'Macro' in scope") })
+      #expect(errors.contains { $0.contains("InvalidTypedFacade.swift:\(line):") && $0.contains("cannot find type 'MacroParameter' in scope") })
+    }
+    let rejectedLines = [18, 139, 140, 143, 144, 146, 147, 154, 155, 158, 159, 160]
       + Array(123...133) + Array(23...26) + Array(28...41) + Array(43...58) + Array(60...71)
     for line in rejectedLines {
       #expect(errors.contains { $0.contains("InvalidTypedFacade.swift:\(line):") },
@@ -197,27 +210,22 @@ struct TypedFacadeContractTests {
     }
   }
 
-  @Test("typed DSL invalid fixture reports each source-local diagnostic")
+  @Test("removed typed builders and malformed struct operations report source-local errors")
   func invalidTypedDSLReportsSourceLocalDiagnostics() throws {
     let build = try buildExternalConsumer("InvalidTypedDSL")
 
     #expect(build.status != 0)
-    for expected in [
-      "InvalidTypedDSL.swift:27:",
-      "parameter 'person' requires an explicitly written finite values array",
-      "InvalidTypedDSL.swift:44:",
-      "parameter 'car' requires a non-empty finite values array",
-      "InvalidTypedDSL.swift:61:",
-      "parameter 'direction' has duplicate finite-domain values"
-    ] {
-      #expect(build.output.contains(expected))
+    let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
+    for line in 4...6 {
+      #expect(errors.contains { $0.contains("InvalidTypedDSL.swift:\(line):") && $0.contains("no macro named 'spec'") })
     }
+    #expect(build.output.contains("The domain of 'person' is a finite collection of the parameter's type."))
+    #expect(build.output.contains("'person' has infinitely many values: write its domain"))
 
     let unknownField = try buildExternalConsumer("InvalidTypedDSLUnknownField")
     #expect(unknownField.status != 0)
-    #expect(unknownField.output.contains("InvalidTypedDSLUnknownField.swift:24:"))
-    #expect(unknownField.output.contains("Statement 1 could not be decoded"))
-    #expect(unknownField.output.contains("Assign(state.cars[.one].person, to: 2)"))
+    let fieldErrors = unknownField.output.split(separator: "\n").filter { $0.contains(": error:") }
+    #expect(fieldErrors.contains { $0.contains("InvalidTypedDSLUnknownField.swift:12:") && $0.contains("has no member 'person'") })
   }
 
   @Test("formal AST construction is explicit")

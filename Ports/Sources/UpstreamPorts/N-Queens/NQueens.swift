@@ -5,95 +5,72 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The upstream N-Queens PlusCal algorithm with its published FourQueens scenario.
-@TLAModel
-package enum NQueensModel {
-    package struct State {
-        @TLAName("todo") package var pending: Set<[Int]> = Set<[Int]>([Array<Int>([])])
-        @TLAName("sols") package var solutions: Set<[Int]> = Set<[Int]>()
-    }
+@TLAModel(named: "QueensPluscal")
+package struct NQueensModel {
+    @TLAName("N") package let boardSize: Int
+    @TLAName("todo") package var pending: Set<[Int]> = [[]]
+    @TLAName("sols") package var solutions: Set<[Int]> = []
 
-    package enum Action: String, CaseIterable, Sendable {
-        case nextQueen = "nxtQ"
-    }
-
-    package struct Configuration {
-        @TLAName("N") package let boardSize: Int
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "QueensPluscal") { state, config in
-            Extends(.naturals)
-            Assume(config.boardSize > 0)
-
-            Algorithm("Queens", fairness: .weak) {
-
-                While(Action.nextQueen, !state.pending.expr.isEmpty) {
-                    With(state.pending) { queens in
-                        Let(queens.expr.count + 1) { nextQueen in
-                            Let(
-                                IntRange(1, through: config.boardSize).filter { column in
-                                    !IntRange(1, through: queens.expr.count).contains { row in
-                                        let placement = queens.expr.appending(column.expr)
-                                        let priorColumn = placement[row]
-                                        let newColumn = placement[nextQueen]
-                                        let rowDifference = row.expr - nextQueen.expr
-                                        return priorColumn == newColumn
-                                            || priorColumn - newColumn == rowDifference
-                                            || newColumn - priorColumn == rowDifference
-                                    }
-                                }
-                            ) { columns in
-                                Let(columns.expr.mapping { column in
-                                    queens.expr.appending(column.expr)
-                                }) { extensions in
-                                    If(nextQueen.expr == config.boardSize) {
-                                        state.pending.remove(queens)
-                                        state.solutions.formUnion(extensions.expr)
-                                    } else: {
-                                        state.pending.set(state.pending.expr.removing(queens).union(extensions.expr))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                let validSolutions = Sequences(
-                    of: IntRange(1, through: config.boardSize), lengths: IntRange(config.boardSize, through: config.boardSize)
-                ).filter { placement in
-                    IntRange(1, through: config.boardSize - 1).allSatisfy { row in
-                        IntRange(row + 1, through: config.boardSize).allSatisfy { other in
-                            let column = placement[row]
-                            let otherColumn = placement[other]
-                            let rowDifference = row - other
-                            return column != otherColumn
-                                && column - otherColumn != rowDifference
-                                && otherColumn - column != rowDifference
-                        }
-                    }
-                }
-                Invariant("Invariant") {
-                    state.solutions.expr.isSubset(of: validSolutions)
-                        && (!state.pending.expr.isEmpty || validSolutions.isSubset(of: state.solutions.expr))
-                }
-                Invariant("NoSolutions") { state.solutions.expr.isEmpty }
-                Eventually("Termination", Finished())
-
-                Invariant("TypeInvariant") {
-                    state.pending.allSatisfy { placement in
-                        placement.count < config.boardSize && IntRange(1, through: placement.count).allSatisfy { row in
-                            IntRange(1, through: config.boardSize).contains(placement[row])
-                        }
-                    }
-                    state.solutions.allSatisfy { placement in
-                        placement.count == config.boardSize && IntRange(1, through: placement.count).allSatisfy { row in
-                            IntRange(1, through: config.boardSize).contains(placement[row])
-                        }
-                    }
+    var columns: ClosedRange<Int> { 1...boardSize }
+    var completeSolutions: Set<[Int]> {
+        Array.all(of: columns, counts: [boardSize]).filter { placement in
+            (0..<(boardSize - 1)).allSatisfy { row in
+                ((row + 1)..<boardSize).allSatisfy { other in
+                    placement[row] != placement[other]
+                        && placement[row] - placement[other] != row - other
+                        && placement[other] - placement[row] != row - other
                 }
             }
         }
     }
+
+    @Assumption var positiveBoardSize: Bool { boardSize > 0 }
+
+    @Process("QueensPluscal")
+    mutating func placeQueens() async {
+        await nextQueen()
+    }
+
+    @TLAName("nxtQ")
+    mutating func nextQueen() -> Progress<Void> {
+        if pending.isEmpty {
+            return .completed()
+        } else {
+            let queens = oneOf(pending)
+            let nextRow = queens.count
+            let freeColumns = Set(columns.filter { column in
+                !(0..<nextRow).contains { row in
+                    queens[row] == column || queens[row] - column == row - nextRow
+                        || column - queens[row] == row - nextRow
+                }
+            })
+            let extensions = Set(freeColumns.map { column in queens + [column] })
+            if nextRow + 1 == boardSize {
+                pending.remove(queens)
+                solutions.formUnion(extensions)
+            } else {
+                pending = pending.subtracting(Set([queens])).union(extensions)
+            }
+            return .pending
+        }
+    }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+
+    @Invariant("TypeInvariant") var typeInvariant: Bool {
+        pending.allSatisfy { placement in
+            placement.count < boardSize && Array.all(of: columns).contains(placement)
+        } && solutions.allSatisfy { placement in
+            placement.count == boardSize && Array.all(of: columns).contains(placement)
+        }
+    }
+
+    @Invariant("Invariant") var correctSolutions: Bool {
+        solutions.isSubset(of: completeSolutions) && (!pending.isEmpty || completeSolutions.isSubset(of: solutions))
+    }
+
+    @Invariant("NoSolutions") var noSolutions: Bool { solutions.isEmpty }
+    @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
 }
 
 package enum NQueensChecks {

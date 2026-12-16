@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConstrainedReplayCounter {
-    struct State { var value: Int = 0 }
+    @_FixtureState struct State { var value: Int = 0 }
 
     enum Action: String, CaseIterable, Sendable {
         case probe

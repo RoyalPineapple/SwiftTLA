@@ -64,8 +64,8 @@ public struct TicketOfficeView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text("TicketOffice.Configuration(reserveFirst: " + (demo.reserveFirst ? "true" : "false") + ")")
                     .foregroundStyle(Color.accentColor)
-                Text("Guard(!config.reserveFirst || state.pending.isEmpty)")
-                Text(demo.reserveFirst ? "→ Guard(state.pending.isEmpty)" : "→ Guard(true)")
+                Text("require(!reserveFirst || pending.isEmpty)")
+                Text(demo.reserveFirst ? "→ require(pending.isEmpty)" : "→ require(true)")
                     .bold()
             }
             .font(.system(.body, design: .monospaced))

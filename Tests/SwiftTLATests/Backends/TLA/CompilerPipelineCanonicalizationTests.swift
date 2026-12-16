@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLAModelExpansion
@@ -33,9 +34,9 @@ private enum SecondGeneratedSurfaceValue: String, FiniteTLAValueDomain {
     static let finiteValues = [Self.value]
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CompilerPipelineGeneratedModel {
-    struct State {
+    @_FixtureState struct State {
         var counter: Int = 0
     }
 
@@ -55,9 +56,9 @@ private enum CompilerPipelineGeneratedModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CompilerPipelineExplicitFormalNameModel {
-    struct State {
+    @_FixtureState struct State {
         var counter: Int = 0
     }
 
@@ -77,9 +78,9 @@ private enum CompilerPipelineExplicitFormalNameModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CompilerPipelineAlgorithmModel {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -99,9 +100,9 @@ private enum CompilerPipelineAlgorithmModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CompilerPipelineInitializationModel {
-    struct State {
+    @_FixtureState struct State {
         var seed: Int = 0
         var computed: Int
         var choice: Int

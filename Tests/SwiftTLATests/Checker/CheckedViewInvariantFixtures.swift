@@ -1,13 +1,14 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum CheckedViewInvariantMachine {
 
     struct Entry: Hashable, Sendable { let id: Int; let limit: Int }
     typealias Slot = OneOf<Int, Entry>
 
-    struct State {
+    @_FixtureState struct State {
         var slot: OneOf<Int, Entry>
     }
 

@@ -7,49 +7,33 @@ enum MeterEffect: Hashable, Sendable {
 }
 
 @TLAModel
-enum MeterAndLog {
-    @TLAModel
-    enum Meter {
-        struct State { var sent = false }
-        enum Action: String, CaseIterable, Sendable { case tick }
+struct MeterAndLog {
+    @TLAModel(effects: MeterEffect.self)
+    struct Meter {
+        var sent: Bool = false
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: MeterEffect.self) { state, effects in
-                Do(Action.tick, when: !state.sent) {
-                    state.sent.set(true)
-                    effects.reading(value: 11)
-                    effects.reading(value: 12)
-                }
-            }
+        @Action("tick") mutating func tick() {
+            require(!sent)
+            sent = true
+            effects.reading(value: 11)
+            effects.reading(value: 12)
         }
     }
 
     @TLAModel
-    enum Log {
-        struct State {
-            var previous: Int = 0
-            var last: Int = 0
-        }
+    struct Log {
+        var previous: Int = 0
+        var last: Int = 0
 
-        enum Step: Hashable, Sendable { case record(value: Int) }
-
-        static var spec: TLASpec {
-            #spec(State.self, actions: Step.self) { state in
-                let store = Macro { (previous: MacroParameter<Int>, incoming: MacroParameter<Int>) in
-                    state.previous.set(previous.expr)
-                    state.last.set(incoming.expr)
-                }
-                Do(Step.Label.record, over: IntRange(1, through: 12)) { value in
-                    store(state.last, value)
-                }
-            }
+        @Action("record") mutating func record(@In(1...12) value: Int) {
+            previous = last
+            last = value
         }
     }
 
-    static var spec: TLASpec {
-        #spec(running: Meter.self, Log.self) { meter, log, link in
-            Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
-        }
+    @PairBuilder
+    static func pair(meter: MachineInPair<Meter>, log: MachineInPair<Log>, link: PairLink) -> [any PairComponent] {
+        Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
     }
 }
 

@@ -44,9 +44,9 @@ legacy spelling is retained in the migration diagnostic controls.
 Deliver(meter.effects.reading, to: log, as: Log.Action.record)
 ```
 
-The standalone client uses the generated delivery reference. `Log` registers
-its authored `Step` enum, and `Log.Action` is the generated alias for that type.
-`Log.Step.Delivery.record` also names that declaration. [Client model](Sources/IsolationClient/MeterAndLog.swift)
+The standalone client declares `@Action("record")` on `Log.record(value:)`.
+That method supplies the generated `Log.Action` case and its typed delivery
+reference. [Client model](Sources/IsolationClient/MeterAndLog.swift)
 
 ```swift
 Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
@@ -54,6 +54,6 @@ Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
 
 `try pair.send(.log(.record(value: 5)))` still sends a concrete action value.
 The paired test first sends `.meter(.tick)`, which delivers readings `11` and
-`12` in order. The receiver uses `store(state.last, value)` to retain the previous
-reading. Both arguments are `Int`, so the test checks the actual pair `(11, 12)`
-and then `(12, 5)` after the direct `send`. [Paired test](Tests/IsolationClientTests/MeterAndLogClientTests.swift)
+`12` in order. The receiver assigns `previous = last` before `last = value`.
+Both fields are `Int`, so the test checks the actual pair `(11, 12)` and then
+`(12, 5)` after the direct `send`. [Paired test](Tests/IsolationClientTests/MeterAndLogClientTests.swift)

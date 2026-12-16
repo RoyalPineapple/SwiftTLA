@@ -4,97 +4,106 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum GuerraouiAtomicCommitModel {
+@TLAModel(named: "nbacg_guer01")
+package struct GuerraouiAtomicCommitModel {
     package enum Phase: String, CaseIterable, Sendable {
         case yes = "YES", no = "NO", sent = "SENT", abort = "ABORT", commit = "COMMIT", byz = "BYZ"
     }
 
-    package struct Configuration {
-        @TLAName("N") package let processCount: Int
+    enum Move: CaseIterable {
+        case crash, receiveYes, receiveNo, sendYes, sendNo, suspectFailure, abortOnNo, commit, stutter
     }
 
-    package struct State {
-        @TLAName("nSntYes") package var yesVotesSent: Int = 0
-        @TLAName("nSntNo") package var noVotesSent: Int = 0
-        @TLAName("nSntYesF") package var faultyYesVotes: Int = 0
-        @TLAName("nSntNoF") package var faultyNoVotes: Int = 0
-        @TLAName("nRcvdYes") package var yesVotesReceived: [Int: Int]
-        @TLAName("nRcvdNo") package var noVotesReceived: [Int: Int]
-        @TLAName("pc") package var phases: [Int: Phase]
-        @TLAName("someFail") package var suspectsFailure: [Int: Bool]
+    @TLAName("N") package let processCount: Int
+
+    @TLAName("nSntYes") package var yesVotesSent = 0
+    @TLAName("nSntNo") package var noVotesSent = 0
+    @TLAName("nSntYesF") package var faultyYesVotes = 0
+    @TLAName("nSntNoF") package var faultyNoVotes = 0
+    @TLAName("nRcvdYes") package var yesVotesReceived: [Int: Int]
+    @TLAName("nRcvdNo") package var noVotesReceived: [Int: Int]
+    @TLAName("pc") package var phases: [Int: Phase]
+    @TLAName("someFail") package var suspectsFailure: [Int: Bool]
+
+    var processes: ClosedRange<Int> { 1...processCount }
+    var crashed: Set<Int> { Set(processes.filter { process in phases[process]! == .byz }) }
+    var committed: Bool { processes.contains { process in phases[process]! == .commit } }
+    var aborted: Bool { processes.contains { process in phases[process]! == .abort } }
+
+    init(processCount: Int) {
+        self.processCount = processCount
+        yesVotesReceived = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
+        noVotesReceived = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
+        phases = oneOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
+        suspectsFailure = oneOf(Dictionary.all(from: 1...processCount, to: [false, true]))
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case advanceOneProcess = "Next"
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "nbacg_guer01") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let processes = IntRange(1, through: config.processCount)
-            let zero = Dictionary<Int, Int>.mapping(over: processes) { _ in 0 }
-            let votes = Set<Phase>([.yes, .no])
-            let state = State.initially(in: scope,
-                yesVotesReceived: .value(zero),
-                noVotesReceived: .value(zero),
-                phases: .oneOf(Functions(from: processes, to: votes)),
-                suspectsFailure: .oneOf(Functions(from: processes, to: Bool.all)))
-
-            Do(Action.advanceOneProcess) {
-                With(processes) { process in
-                    let phase = state.phases[process]
-                    Either {
-                        When(phase != Phase.byz) {
-                            state.faultyYesVotes.set(If(phase == Phase.yes, then: state.faultyYesVotes + 1, else: state.faultyYesVotes))
-                            state.faultyNoVotes.set(If(phase == Phase.no, then: state.faultyNoVotes + 1, else: state.faultyNoVotes))
-                            state.phases[process].set(Phase.byz)
-                        }
-                        When(phase == Phase.sent && state.yesVotesReceived[process] < state.yesVotesSent + state.faultyYesVotes) {
-                            state.yesVotesReceived[process] += 1
-                        }
-                        When(phase == Phase.sent && state.noVotesReceived[process] < state.noVotesSent + state.faultyNoVotes) {
-                            state.noVotesReceived[process] += 1
-                        }
-                        When(phase == Phase.yes && !state.suspectsFailure[process]) {
-                            state.yesVotesSent += 1
-                            state.phases[process].set(Phase.sent)
-                        }
-                        When(phase == Phase.no && !state.suspectsFailure[process]) {
-                            state.noVotesSent += 1
-                            state.phases[process].set(Phase.sent)
-                        }
-                        When(votes.contains(phase) && state.suspectsFailure[process]) { state.phases[process].set(Phase.abort) }
-                        When(phase == Phase.sent && state.noVotesReceived[process] > 0) { state.phases[process].set(Phase.abort) }
-                        When(phase == Phase.sent && state.noVotesReceived[process] == 0 && state.yesVotesReceived[process] >= config.processCount) {
-                            state.phases[process].set(Phase.commit)
-                        }
-                        When(true) { Skip() }
-                    }
-                }
-            }
-
-            // Exactly the Crash branch adds a process to this set.
-            let crashed = processes.filter { process in state.phases[process] == Phase.byz }
-            WeakFairnessNext(preserving: crashed)
-            let counts = IntRange(0, through: config.processCount)
-            let phases = Phase.all
-            Invariant("TypeOK") {
-                counts.contains(state.yesVotesSent) && counts.contains(state.noVotesSent) && counts.contains(state.faultyYesVotes) && counts.contains(state.faultyNoVotes)
-                Functions(from: processes, to: IntRange(0, through: state.yesVotesSent + state.faultyYesVotes)).contains(state.yesVotesReceived)
-                Functions(from: processes, to: IntRange(0, through: state.noVotesSent + state.faultyNoVotes)).contains(state.noVotesReceived)
-                Functions(from: processes, to: phases).contains(state.phases)
-                Functions(from: processes, to: Bool.all).contains(state.suspectsFailure)
-            }
-            let committed = processes.contains { p in state.phases[p] == Phase.commit }
-            let aborted = processes.contains { p in state.phases[p] == Phase.abort }
-            Always("AgrrLtl", !(committed && aborted))
-            Temporal("AbortValidityLtl", .conditional(processes.contains { p in state.phases[p] == Phase.no }, then: .always(!committed), else: .always(true)))
-            Temporal("CommitValidityLtl", .conditional(processes.allSatisfy { p in state.phases[p] == Phase.yes && !state.suspectsFailure[p] },
-                then: .always(!aborted), else: .always(true)))
-            // ([] healthy) => (<> decided) is equivalent to <> (!healthy || decided).
-            Temporal("TerminationLtl", .eventually(processes.contains { p in state.phases[p] == Phase.byz || state.suspectsFailure[p] }
-                || processes.allSatisfy { p in state.phases[p] == Phase.commit || state.phases[p] == Phase.abort }))
+    @Action("Next") mutating func advanceOneProcess() {
+        let process = oneOf(processes)
+        let phase = phases[process]!
+        let move = oneOf(Move.allCases)
+        switch move {
+        case .crash:
+            require(phase != .byz)
+            faultyYesVotes = phase == .yes ? faultyYesVotes + 1 : faultyYesVotes
+            faultyNoVotes = phase == .no ? faultyNoVotes + 1 : faultyNoVotes
+            phases[process] = .byz
+        case .receiveYes:
+            require(phase == .sent && yesVotesReceived[process]! < yesVotesSent + faultyYesVotes)
+            yesVotesReceived[process] = yesVotesReceived[process]! + 1
+        case .receiveNo:
+            require(phase == .sent && noVotesReceived[process]! < noVotesSent + faultyNoVotes)
+            noVotesReceived[process] = noVotesReceived[process]! + 1
+        case .sendYes:
+            require(phase == .yes && !suspectsFailure[process]!)
+            yesVotesSent += 1
+            phases[process] = .sent
+        case .sendNo:
+            require(phase == .no && !suspectsFailure[process]!)
+            noVotesSent += 1
+            phases[process] = .sent
+        case .suspectFailure:
+            require((phase == .yes || phase == .no) && suspectsFailure[process]!)
+            phases[process] = .abort
+        case .abortOnNo:
+            require(phase == .sent && noVotesReceived[process]! > 0)
+            phases[process] = .abort
+        case .commit:
+            require(phase == .sent && noVotesReceived[process]! == 0 && yesVotesReceived[process]! >= processCount)
+            phases[process] = .commit
+        case .stutter:
+            break
         }
+    }
+
+    // Exactly the crash branch adds a process to this set.
+    @Fairness var progress: FairnessRule<Action> { .weak(.next, preserving: crashed) }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        let counts = 0...processCount
+        return counts.contains(yesVotesSent) && counts.contains(noVotesSent)
+            && counts.contains(faultyYesVotes) && counts.contains(faultyNoVotes)
+            && Dictionary.all(from: processes, to: 0...(yesVotesSent + faultyYesVotes)).contains(yesVotesReceived)
+            && Dictionary.all(from: processes, to: 0...(noVotesSent + faultyNoVotes)).contains(noVotesReceived)
+            && Dictionary.all(from: processes, to: Phase.allCases).contains(phases)
+            && Dictionary.all(from: processes, to: [false, true]).contains(suspectsFailure)
+    }
+
+    @Temporal("AgrrLtl") var agreement: TemporalProperty { .always(!(committed && aborted)) }
+
+    @Temporal("AbortValidityLtl") var abortValidity: TemporalProperty {
+        .conditional(processes.contains { process in phases[process]! == .no }, then: .always(!committed), else: .always(true))
+    }
+
+    @Temporal("CommitValidityLtl") var commitValidity: TemporalProperty {
+        .conditional(processes.allSatisfy { process in phases[process]! == .yes && !suspectsFailure[process]! },
+            then: .always(!aborted), else: .always(true))
+    }
+
+    // ([] healthy) => (<> decided) is equivalent to <> (!healthy || decided).
+    @Temporal("TerminationLtl") var termination: TemporalProperty {
+        .eventually(processes.contains { process in phases[process]! == .byz || suspectsFailure[process]! }
+            || processes.allSatisfy { process in phases[process]! == .commit || phases[process]! == .abort })
     }
 }
 

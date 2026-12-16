@@ -6,98 +6,94 @@ import SwiftTLA
 import SwiftTLAMacros
 
 // Upstream: specifications/chang_roberts/ChangRoberts.tla.
-@TLAModel
-package enum ChangRobertsModel {
+@TLAModel(named: "ChangRoberts")
+package struct ChangRobertsModel {
     package enum ProcessState: String, CaseIterable {
         case candidate = "cand"
         case lost
         case won
     }
 
-    package struct State {
-        @TLAName("msgs") package var messages: [Int: Set<Int>]
+    @TLAName("N") package let nodeCount: Int
+    @TLAName("Id") package let nodeIDs: [Int]
+
+    @TLAName("msgs") package var messages: [Int: Set<Int>]
+    @TLAName("initiator") package var initiators: [Int: Bool]
+    @TLAName("state") package var status: [Int: ProcessState]
+
+    init(nodeCount: Int, nodeIDs: [Int]) {
+        self.nodeCount = nodeCount
+        self.nodeIDs = nodeIDs
+        messages = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, Set<Int>()) })
+        initiators = oneOf(Dictionary.all(from: 1...nodeCount, to: [true, false]))
+        status = initiators.mapValues { $0 ? ProcessState.candidate : ProcessState.lost }
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("n0") case sendIDIfInitiator(process: Int)
-        @TLAName("n1") case processIncomingID(process: Int)
-    }
-
-    package struct Configuration {
-        @TLAName("N") package let nodeCount: Int
-        @TLAName("Id") package let nodeIDs: [Int]
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ChangRoberts") { (model: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals, .sequences)
-            let nodes = IntRange(1, through: config.nodeCount)
-            Assume(config.nodeCount > 0 && config.nodeIDs.count == config.nodeCount
-                && nodes.allSatisfy { node in config.nodeIDs[node] >= 0
-                    && nodes.allSatisfy { other in node == other || config.nodeIDs[node] != config.nodeIDs[other] }
-                })
-
-            let ring = State.initially(in: model,
-                messages: .value(Dictionary<Int, Set<Int>>.mapping(over: nodes) { _ in Set<Int>() }))
-            Algorithm("ChangRoberts") {
-                Each(nodes, fairness: .weak) { (node: ProcessIdentifier<Int>, process: ProcessScope) in
-                    let initiator: LocalVariable<Bool> = process.localVar(in: Bool.all)
-                    let state: LocalVariable<ProcessState> = process.localVar(
-                        initial: If(initiator, then: ProcessState.candidate, else: ProcessState.lost))
-                    let initiators = initiator.family(for: Int.self)
-                    let states = state.family(for: Int.self)
-                    let successor = If(node == config.nodeCount, then: 1, else: node + 1)
-                    Do(Action.Label.sendIDIfInitiator) {
-                        If(initiator) {
-                            ring.messages[successor].set(ring.messages[successor].inserting(config.nodeIDs[node]))
-                        }
-                    }
-                    Loop(Action.Label.processIncomingID) {
-                        With(ring.messages[node]) { candidate in
-                            // A step assigns `msgs` once, as a PlusCal label does: the receive and the relay are one write.
-                            Let(ring.messages.updating(node, to: ring.messages[node].removing(candidate))) {
-                                (received: WithValue<[Int: Set<Int>]>) in
-                                // The smaller ID survives a contest. A node that has already lost relays every ID it receives.
-                                If(state == ProcessState.lost || candidate < config.nodeIDs[node]) {
-                                    ring.messages.set(received.updating(successor, to: received[successor].inserting(candidate)))
-                                    If(state != ProcessState.lost) {
-                                        state.set(ProcessState.lost)
-                                    }
-                                } else: {
-                                    ring.messages.set(received.expr)
-                                    // Seeing its own ID again tells this contender that the ID made it all the way around the ring.
-                                    If(candidate == config.nodeIDs[node]) {
-                                        state.set(ProcessState.won)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Invariant("TypeOK") {
-                        ring.messages.keys == nodes && initiators.keys == nodes && states.keys == nodes
-                        nodes.allSatisfy { node in
-                            ProcessState.all.contains(states[node])
-                                && ring.messages[node].allSatisfy { message in
-                                    nodes.contains { owner in message == config.nodeIDs[owner] }
-                                }
-                        }
-                    }
-                    Invariant("Correctness") {
-                        nodes.allSatisfy { node in
-                            states[node] != ProcessState.won || (initiators[node]
-                                && nodes.allSatisfy { other in
-                                    other == node || (states[other] == ProcessState.lost
-                                        && (!initiators[other] || config.nodeIDs[other] > config.nodeIDs[node]))
-                                })
-                        }
-                    }
-                    let hasCandidate = nodes.contains { node in states[node] == ProcessState.candidate }
-                    let hasWinner = nodes.contains { node in states[node] == ProcessState.won }
-                    Temporal("Liveness", .conditional(hasCandidate, then: .eventually(hasWinner), else: .always(true)))
-                }
+    var nodes: ClosedRange<Int> { 1...nodeCount }
+    @Assumption var validIdentities: Bool {
+        nodeCount > 0 && nodeIDs.count == nodeCount && nodes.allSatisfy { node in
+            nodeIDs[node - 1] >= 0 && nodes.allSatisfy { other in
+                node == other || nodeIDs[node - 1] != nodeIDs[other - 1]
             }
         }
+    }
+
+    @Process("ChangRoberts")
+    mutating func electLeader(@In(\Self.nodes) process: Int) async {
+        await sendIDIfInitiator(process)
+        while true { await processIncomingID(process) }
+    }
+
+    @TLAName("n0") mutating func sendIDIfInitiator(_ process: Int) {
+        if initiators[process]! {
+            let successor = process == nodeCount ? 1 : process + 1
+            messages[successor] = messages[successor]!.union([nodeIDs[process - 1]])
+        }
+    }
+
+    @TLAName("n1") mutating func processIncomingID(_ process: Int) {
+        let candidate = oneOf(messages[process]!)
+        let ownID = nodeIDs[process - 1]
+        let remaining = messages[process]!.subtracting(Set([candidate]))
+        if status[process]! == .lost || candidate < ownID {
+            let successor = process == nodeCount ? 1 : process + 1
+            // Self-relay removes and reinserts the same member in this turn.
+            if successor != process {
+                messages = Dictionary(uniqueKeysWithValues: nodes.map { node in
+                    (node, node == process ? remaining
+                        : (node == successor ? messages[node]!.union(Set([candidate])) : messages[node]!))
+                })
+            }
+            if status[process]! != .lost { status[process] = .lost }
+        } else {
+            messages[process] = remaining
+            if candidate == ownID { status[process] = .won }
+        }
+    }
+
+    @Fairness func progress(@In(\Self.nodes) process: Int) -> FairnessRule<Action> {
+        .weak(anyOf: [.sendIDIfInitiator(process: process), .processIncomingID(process: process)])
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(messages.keys) == Set(nodes) && Set(initiators.keys) == Set(nodes) && Set(status.keys) == Set(nodes)
+            && nodes.allSatisfy { node in
+                messages[node]!.allSatisfy { message in nodes.contains { owner in message == nodeIDs[owner - 1] } }
+            }
+    }
+
+    @Invariant("Correctness") var correctness: Bool {
+        nodes.allSatisfy { node in
+            status[node]! != .won || (initiators[node]! && nodes.allSatisfy { other in
+                other == node || (status[other]! == .lost && (!initiators[other]! || nodeIDs[other - 1] > nodeIDs[node - 1]))
+            })
+        }
+    }
+
+    var hasCandidate: Bool { nodes.contains { node in status[node]! == .candidate } }
+    var hasWinner: Bool { nodes.contains { node in status[node]! == .won } }
+    @Temporal("Liveness") var liveness: TemporalProperty {
+        .conditional(hasCandidate, then: .eventually(hasWinner), else: .always(true))
     }
 }
 

@@ -4,7 +4,7 @@ SwiftTLA uses one term for each compiler concept.
 
 | Term | Meaning |
 | --- | --- |
-| source model | Typed declarations that the syntax parser produces from `#spec` source. |
+| source model | Typed declarations that the syntax parser produces from a Swift model struct. |
 | declaration | One authored variable, action, property, import, procedure, or definition. |
 | parse | Convert accepted SwiftSyntax into source declarations. |
 | bind | Resolve a lexical name to a declaration identity. |
@@ -50,11 +50,9 @@ source model → resolution and type checking → resolved program
                                                └→ TLA+ module + configuration → rendered bundle
 ```
 
-The syntax parser (`ModelParser`) defines what a `#spec` source model means.
-It is the producer of the source model: `@TLAModel` and `CompiledModel` parse
-the closure from source. `#spec` also expands to runtime result-builder
-calls, but the value they build is not a product input and is not kept in
-agreement with the parser.
+`@TLAModel` and `CompiledModel` read a Swift declaration through the same
+parser. Resolution assigns the identities and types used by the Swift and
+formal emitters.
 
 Source names serve authoring and diagnostics. Private identities and slots
 serve execution. Rendered names serve TLA+, PlusCal, and TLC.

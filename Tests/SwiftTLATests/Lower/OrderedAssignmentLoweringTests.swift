@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Foundation
 import UpstreamParity
 import Testing
@@ -14,16 +15,27 @@ private enum OrderedAssignmentStep: String, CaseIterable, Sendable {
 }
 
 @_TLAState
-private struct OrderedTestFields {
+@_FixtureState private struct OrderedTestFields {
     var first: Int
     var second: Int
+}
+
+@_TLAState
+@_FixtureState private struct DependentInitializerFixtureState {
+    var first: Int = 1
+    var second: Int
+}
+
+@_TLAState
+@_FixtureState private struct OrderedValidationFixtureState {
+    var value: Int = 0
 }
 
 @Suite("Ordered assignment lowering")
 struct OrderedAssignmentLoweringTests {
     @Test("An unrelated initializer preserves an ordered action output check")
     func otherIntInitializerRetainsActionCheck() throws {
-        typealias State = SequentialDependentIntInitialProofModel.State
+        typealias State = DependentInitializerFixtureState
         let spec = #spec(State.self, actions: OrderedAssignmentStep.self, named: "OtherIntInitializer") { (scope: SpecificationScope) in
             let state = State.initially(in: scope, second: .value(State.initial(\.first) * 2))
             Algorithm("algorithm") {
@@ -279,6 +291,128 @@ struct OrderedAssignmentLoweringTests {
         let root = packageRoot()
         let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
         try OrderedIntSourceWitness.verify(source: source, declarationNamed: name)
+    }
+
+    @Test("The struct witness rejects changed initializers, ordered writes and one-based operands")
+    func authoredStructIntSyntaxRejectsDrift() throws {
+        let authored = """
+        @TLAModel
+        struct IndexedInt {
+            var row: [Int] = [7, 7]
+            var cursor = 0
+            var result = 0
+
+            @Action("Copy") mutating func copy() {
+                require(cursor < row.count)
+                if cursor == 0 {
+                    let saved = row[cursor]
+                    let other = row[1]
+                    result = saved
+                    cursor += 1
+                } else {
+                    result = row[0]
+                }
+            }
+        }
+        """
+        let parsed = try CompiledModel(source: authored, declarationNamed: "IndexedInt").parsedSpecification
+        try OrderedIntSourceWitness.verify(source: authored, declarationNamed: "IndexedInt")
+        let mutations = [
+            ("var result = 0", "var result = 1", "variables.authoredIntInitializers"),
+            ("@Action(\"Copy\")", "@Action(\"Moved\")", "actions.authoredLabels"),
+            ("result = saved", "result = other", "actions.Copy.authoredSyntax"),
+            ("result = row[0]", "result = row[1]", "actions.Copy.authoredSyntax"),
+            ("result = saved\n            cursor += 1", "cursor += 1\n            result = saved", "actions.Copy.authoredSyntax"),
+        ]
+        for (before, after, path) in mutations {
+            let changed = authored.replacingOccurrences(of: before, with: after)
+            try #require(changed != authored)
+            let syntax = try #require(Parser.parse(source: changed).statements.first?.item.as(StructDeclSyntax.self))
+            do {
+                try OrderedIntSourceWitness.verifyStruct(syntax, parsed: parsed)
+                Issue.record("The struct witness accepted \(before) changed to \(after)")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.path == path)
+            }
+        }
+    }
+
+    @Test("The process witness rejects changed initializers, await order, writes and physical array operands")
+    func authoredProcessIntSyntaxRejectsDrift() throws {
+        let authored = """
+        @TLAModel
+        struct ProcessOrderControl {
+            let input: [Int]
+            let otherInput: [Int]
+            var items: [Int]
+            var copied: [Int]
+            var marker: [Int] = [7, 9]
+            var limit: Int
+            var cursor = 1
+            var result = 0
+
+            init(input: [Int], otherInput: [Int]) {
+                self.input = input
+                self.otherInput = otherInput
+                items = input
+                copied = otherInput
+                limit = input.count
+            }
+
+            @Process("Order") mutating func run() async {
+                while await readNext() { await exchange() }
+                await finish()
+            }
+
+            @TLAName("Read") mutating func readNext() -> Progress<Bool> {
+                if limit > 1 {
+                    cursor = limit - 1
+                    limit -= 1
+                    return .completed(true)
+                } else {
+                    return .completed(false)
+                }
+            }
+
+            @TLAName("Exchange") mutating func exchange() {
+                let left = items[cursor - 1]
+                let right = items[cursor]
+                items.swapAt(cursor - 1, cursor)
+                copied[cursor - 1] = left
+                result = right * 2
+            }
+
+            func finish() {}
+        }
+        """
+        let parsed = try CompiledModel(source: authored, declarationNamed: "ProcessOrderControl").parsedSpecification
+        try OrderedIntSourceWitness.verify(source: authored, declarationNamed: "ProcessOrderControl")
+        let mutations = [
+            ("self.input = input", "self.input = otherInput", "variables.authoredInputs"),
+            ("items = input", "items = otherInput", "variables.authoredArrayInitializers"),
+            ("[7, 9]", "[9, 7]", "variables.authoredArrayInitializers"),
+            ("limit = input.count", "limit = otherInput.count", "variables.authoredIntInitializers"),
+            ("@Process(\"Order\") ", "", "algorithms.authoredProcess"),
+            ("{ await exchange() }", "{}", "algorithms.Order.authoredLabels"),
+            ("{ await exchange() }\n        await finish()", "{ await finish() }\n        await exchange()", "algorithms.Order.authoredLabels"),
+            ("@TLAName(\"Exchange\")", "@TLAName(\"Moved\")", "algorithms.Order.authoredLabels"),
+            ("cursor = limit - 1\n            limit -= 1", "limit -= 1\n            cursor = limit - 1", "actions.Read.authoredSyntax"),
+            (".completed(true)", ".pending", "actions.Read.authoredSyntax"),
+            ("items.swapAt(cursor - 1, cursor)", "items.swapAt(cursor, cursor - 1)", "actions.Exchange.authoredSyntax"),
+            ("copied[cursor - 1] = left", "copied[cursor] = left", "actions.Exchange.authoredSyntax"),
+            ("result = right * 2", "result = left * 2", "actions.Exchange.authoredSyntax"),
+        ]
+        for (before, after, path) in mutations {
+            let changed = authored.replacingOccurrences(of: before, with: after)
+            try #require(changed != authored)
+            let syntax = try #require(Parser.parse(source: changed).statements.first?.item.as(StructDeclSyntax.self))
+            do {
+                try OrderedIntSourceWitness.verifyStruct(syntax, parsed: parsed)
+                Issue.record("The process witness accepted \(before) changed to \(after)")
+            } catch let diagnostic as CompilationDiagnostic {
+                #expect(diagnostic.path == path)
+            }
+        }
     }
 
     @Test("Authored sequential Int syntax agrees with its parsed initial values and ordered steps")
@@ -820,7 +954,7 @@ struct OrderedAssignmentLoweringTests {
 
     @Test("Generated ordered Int validation retains initial failures and selected checks")
     func orderedIntValidationKeepsInitialOutcomes() throws {
-        typealias State = OrderedBlockedModel.State
+        typealias State = OrderedValidationFixtureState
         let specification = #spec(State.self, actions: OrderedAssignmentStep.self, named: "OrderedIntValidationOutput") { state in
             Algorithm("algorithm") {
                 Do(OrderedAssignmentStep.`switch`) { Assign(state.value, to: state.value + 1) }

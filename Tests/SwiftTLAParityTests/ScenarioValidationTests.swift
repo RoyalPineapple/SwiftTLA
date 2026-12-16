@@ -107,6 +107,10 @@ private func exhaustSafety<Scenario: ModelValidationScenario>(
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("\(view) == ") }
         try #require(definitions.map(String.init) == ["\(view) == <<distributedLedger, received>>"])
     }
+    if id.hasPrefix("nano-") {
+        let definitions = rendered.tlaBundle.root.tla.split(separator: "\n").filter { $0.hasPrefix("HashOf(b) ==") }
+        try #require(definitions.count == 1)
+    }
     try #require(budget.maximumStates <= entry.exploration.maximumStateLimit)
     try #require(rendered.checkNames == budget.properties)
     try #require(rendered.checksDeadlock)

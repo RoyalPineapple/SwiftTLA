@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLACompiler
 import SwiftTLAMacros
@@ -114,9 +115,9 @@ struct ConstantProjectionRefinementTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConstantProjectionRefinement {
-    struct State { var stage: Int = 0 }
+    @_FixtureState struct State { var stage: Int = 0 }
     enum Action: String, CaseIterable, Sendable { case advance }
 
     static var spec: TLASpec {

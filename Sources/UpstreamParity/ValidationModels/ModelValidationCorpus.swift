@@ -3,37 +3,60 @@ import SwiftTLA
 import SwiftTLACompiler
 
 private let fixtureModelRegistrations: [PortModel] = [
-    .init(id: "checking-postcondition", file: "ValidationModels/CheckingPostcondition.swift", scenarios: { try CheckingPostconditionModel.Machine.validationScenarios() }),
-    .init(id: "counter", file: "ValidationModels/ConfiguredCounter.swift", scenarios: { try ConfiguredCounter.Machine.validationScenarios() }),
-    .init(id: "configured-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try ConfiguredProcessMachine.Machine.validationScenarios() }),
-    .init(id: "weakly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try WeaklyFairConfiguredProcessMachine.Machine.validationScenarios() }),
-    .init(id: "strongly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try StronglyFairConfiguredProcessMachine.Machine.validationScenarios() }),
-    .init(id: "recurring-population", file: "ValidationModels/RecurringPopulation.swift", scenarios: { try RecurringPopulation.Machine.validationScenarios() }),
-    .init(id: "scoped-temporal-claims", file: "ValidationModels/ScopedTemporalClaims.swift", scenarios: { try ScopedTemporalClaims.Machine.validationScenarios() }),
-    .init(id: "conditional-temporal-claims", file: "ValidationModels/ConditionalTemporalClaims.swift", scenarios: { try ConditionalTemporalClaims.Machine.validationScenarios() }),
-    .init(id: "transition-property-claims", file: "ValidationModels/TransitionPropertyClaims.swift", scenarios: { try TransitionPropertyClaims.Machine.validationScenarios() }),
-    .init(id: "independent-atomic-steps", file: "ValidationModels/IndependentAtomicSteps.swift", scenarios: { try IndependentAtomicSteps.Machine.validationScenarios() }),
-    .init(id: "mixed-step-composition", file: "ValidationModels/MixedStepComposition.swift", scenarios: { try MixedStepComposition.Machine.validationScenarios() }),
-    .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { try OrderedCallModel.Machine.validationScenarios() }),
-    .init(id: "recursive-step", file: "ValidationModels/RecursiveStep.swift", scenarios: { try RecursiveStep.Machine.validationScenarios() }),
-    .init(id: "parameterized-atomic-steps", file: "ValidationModels/ParameterizedAtomicSteps.swift", scenarios: { try ParameterizedAtomicSteps.Machine.validationScenarios() }),
-    .init(id: "configured-dictionary-values", file: "ValidationModels/ConfiguredDictionaryValues.swift", scenarios: { try ConfiguredDictionaryValues.Machine.validationScenarios() }),
-    .init(id: "nonempty-subset-selection", file: "ValidationModels/NonEmptySubsetSelection.swift", scenarios: { try NonEmptySubsetSelectionModel.Machine.validationScenarios() }),
-    .init(id: "record-union-ordering", file: "ValidationModels/RecordUnionValues.swift", scenarios: { try RecordUnionOrderingModel.Machine.validationScenarios() }),
-    .init(id: "record-union-field-domains", file: "ValidationModels/RecordUnionValues.swift", scenarios: { try RecordUnionFieldDomainModel.Machine.validationScenarios() }),
-    .init(id: "record-union-sentinel", file: "ValidationModels/RecordUnionValues.swift", scenarios: { try RecordUnionSentinelModel.Machine.validationScenarios() }),
-    .init(id: "scoped-reachability-claims", file: "ValidationModels/ScopedReachabilityClaims.swift", scenarios: { try ScopedReachabilityClaims.Machine.validationScenarios() }),
-    .init(id: "constant-state-claims", file: "ValidationModels/ConstantStateClaims.swift", scenarios: { try ConstantStateClaims.Machine.validationScenarios() }),
-    .init(id: "labelled-property-claims", file: "ValidationModels/LabelledPropertyClaims.swift", scenarios: { try LabelledPropertyClaims.Machine.validationScenarios() }),
-    .init(id: "refinement-counter", file: "ValidationModels/RefinementScenarioCounter.swift", scenarios: { try RefinementScenarioCounter.Machine.validationScenarios() }),
-    .init(id: "parameterized-refinement-counter", file: "ValidationModels/ParameterizedRefinementCounter.swift", scenarios: { try ParameterizedRefinementCounter.Machine.validationScenarios() }),
-    .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { try SelectedChecksModel.Machine.validationScenarios() }),
-    .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { try UnselectedPredicateModel.Machine.validationScenarios() })
+    .init(id: "checking-postcondition", file: "ValidationModels/CheckingPostcondition.swift", scenarios: { CheckingPostconditionModel.scenarios() }),
+    .init(id: "counter", file: "ValidationModels/ConfiguredCounter.swift", scenarios: { try ConfiguredCounter.scenarios() }),
+    .init(id: "configured-processes", file: "ValidationModels/ConfiguredProcesses.swift", scenarios: { try ConfiguredProcessMachine.scenarios() }),
+    .init(id: "weakly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift",
+          scenarios: { try WeaklyFairConfiguredProcessMachine.scenarios() }),
+    .init(id: "strongly-fair-processes", file: "ValidationModels/ConfiguredProcesses.swift",
+          scenarios: { try StronglyFairConfiguredProcessMachine.scenarios() }),
+    .init(id: "recurring-population", file: "ValidationModels/RecurringPopulation.swift", scenarios: { try RecurringPopulation.scenarios() }),
+    .init(id: "scoped-temporal-claims", file: "ValidationModels/ScopedTemporalClaims.swift",
+          scenarios: { try ScopedTemporalClaims.scenarios() }),
+    .init(id: "conditional-temporal-claims", file: "ValidationModels/ConditionalTemporalClaims.swift",
+          scenarios: { ConditionalTemporalClaims.scenarios() }),
+    .init(id: "transition-property-claims", file: "ValidationModels/TransitionPropertyClaims.swift",
+          scenarios: { try TransitionPropertyClaims.scenarios() }),
+    .init(id: "independent-atomic-steps", file: "ValidationModels/IndependentAtomicSteps.swift", scenarios: { IndependentAtomicSteps.scenarios() }),
+    .init(id: "mixed-step-composition", file: "ValidationModels/MixedStepComposition.swift", scenarios: { MixedStepComposition.scenarios() }),
+    .init(id: "ordered-procedure-call", file: "ValidationModels/OrderedCallModel.swift", scenarios: { [OrderedCallChecks.complete] }),
+    .init(id: "recursive-step", file: "ValidationModels/RecursiveStep.swift", scenarios: { RecursiveStep.scenarios() }),
+    .init(id: "parameterized-atomic-steps", file: "ValidationModels/ParameterizedAtomicSteps.swift",
+          scenarios: { try ParameterizedAtomicSteps.scenarios() }),
+    .init(id: "configured-dictionary-values", file: "ValidationModels/ConfiguredDictionaryValues.swift",
+          scenarios: { try ConfiguredDictionaryValues.scenarios() }),
+    .init(id: "nonempty-subset-selection", file: "ValidationModels/NonEmptySubsetSelection.swift",
+          scenarios: { try NonEmptySubsetSelectionModel.scenarios() }),
+    .init(id: "record-union-ordering", file: "ValidationModels/RecordUnionValues.swift", scenarios: { RecordUnionOrderingModel.scenarios() }),
+    .init(id: "record-union-field-domains", file: "ValidationModels/RecordUnionValues.swift",
+          scenarios: { RecordUnionFieldDomainModel.scenarios() }),
+    .init(id: "record-union-sentinel", file: "ValidationModels/RecordUnionValues.swift", scenarios: { RecordUnionSentinelModel.scenarios() }),
+    .init(id: "scoped-reachability-claims", file: "ValidationModels/ScopedReachabilityClaims.swift",
+          scenarios: { try ScopedReachabilityClaims.scenarios() }),
+    .init(id: "constant-state-claims", file: "ValidationModels/ConstantStateClaims.swift", scenarios: { ConstantStateClaims.scenarios() }),
+    .init(id: "labelled-property-claims", file: "ValidationModels/LabelledPropertyClaims.swift", scenarios: { LabelledPropertyClaims.scenarios() }),
+    .init(id: "refinement-counter", file: "ValidationModels/RefinementScenarioCounter.swift",
+          scenarios: { try RefinementScenarioCounter.scenarios() }),
+    .init(id: "parameterized-refinement-counter", file: "ValidationModels/ParameterizedRefinementCounter.swift",
+          scenarios: { try ParameterizedRefinementCounter.scenarios() }),
+    .init(id: "selected-checks", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { SelectedChecksModel.scenarios() }),
+    .init(id: "unselected-predicates", file: "ValidationModels/CheckSelectionModels.swift", scenarios: { UnselectedPredicateModel.scenarios() })
+]
+
+private let fixtureRefinementSources = [
+    "ParameterizedAbstractCounter": "ValidationModels/ParameterizedRefinementCounter.swift",
+    "RefinementUnitCounter": "ValidationModels/RefinementScenarioCounter.swift"
 ]
 
 private let comparisonFixtures: [PortModel] = [
-    .init(id: "string-literals", file: "ValidationModels/StringLiteralModel.swift", scenarios: { try StringLiteralModel.Machine.validationScenarios() }),
-    .init(id: "action-references", file: "ValidationModels/ActionReferencesModel.swift", scenarios: { try ActionReferencesModel.Machine.validationScenarios() }),
+    .init(id: "string-literals", file: "ValidationModels/StringLiteralModel.swift", scenarios: {
+        typealias Machine = StringLiteralModel.Machine
+        return [Machine.ValidationScenario.run("StringLiterals", checking: Set(Machine.Property.allCases))]
+    }),
+    .init(id: "action-references", file: "ValidationModels/ActionReferencesModel.swift", scenarios: {
+        typealias Machine = ActionReferencesModel.Machine
+        return [Machine.ValidationScenario.run("ActionReferences", checking: Set(Machine.Property.allCases))]
+    })
 ]
 private var upstreamModelRegistrations: [PortModel] { comparisonFixtures + PortCatalog.current.models }
 private var modelRegistrations: [PortModel] { fixtureModelRegistrations + upstreamModelRegistrations }
@@ -71,6 +94,7 @@ package struct CorpusRenderBatch {
     private mutating func loadRegisteredModel(_ name: String) throws -> CompiledModel {
         let declaration = name.hasSuffix(".Machine") ? String(name.dropLast(".Machine".count)) : name
         let file = registrations.first { $0.declaration == declaration }?.file
+            ?? fixtureRefinementSources[declaration]
             ?? catalog.refinements[declaration]
         guard let file else { throw EvidenceFormatError.invalidField(record: name, field: "authored model source") }
         let directory: URL
@@ -117,6 +141,7 @@ package func renderCorpusValidation<Scenario: ModelValidationScenario>(_ scenari
     if let rendered {
         guard let selection = rendered.compiledValidation, selection.name == scenario.name,
               selection.model.value == scenario.compilationIdentity,
+              rendered.postconditionName == scenario.postconditionName,
               case .compiled = rendered.tlaBundle.provenance else {
             throw EvidenceFormatError.invalidField(record: scenario.name, field: "compiled validation identity")
         }

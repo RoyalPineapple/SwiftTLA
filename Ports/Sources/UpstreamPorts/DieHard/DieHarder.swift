@@ -5,49 +5,52 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum DieHarderModel {
-    package struct Configuration {
-        @TLAName("Jug") package let jugs: Set<String>
-        @TLAName("Capacity") @TLADomain(keys: \Configuration.jugs, values: Int.all)
-        package let capacities: [String: Int]
-        @TLAName("Goal") package let goal: Int
+@TLAModel(named: "DieHarder")
+package struct DieHarderModel {
+    @TLAName("Jug") package let jugs: Set<String>
+    @TLAName("Capacity") @TLADomain(keys: \Self.jugs, values: Int.all)
+    package let capacities: [String: Int]
+    @TLAName("Goal") package let goal: Int
+
+    package var contents: [String: Int]
+
+    init(jugs: Set<String>, capacities: [String: Int], goal: Int) {
+        self.jugs = jugs
+        self.capacities = capacities
+        self.goal = goal
+        contents = Dictionary(uniqueKeysWithValues: jugs.map { jug in (jug, 0) })
     }
 
-    package struct State {
-        package var contents: [String: Int]
+    @Assumption var validCapacityAndGoal: Bool {
+        Set(capacities.keys) == jugs && goal >= 0 && jugs.allSatisfy { jug in capacities[jug]! > 0 }
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("FillJug") case fillJug(j: String)
-        @TLAName("EmptyJug") case emptyJug(j: String)
-        @TLAName("JugToJug") case jugToJug(j: String, k: String)
+    @Action("FillJug") mutating func fillJug(@In(\Self.jugs) j: String) {
+        contents[j] = capacities[j]!
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DieHarder") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals)
-            let state = State.initially(in: scope,
-                contents: .value(Dictionary<String, Int>.mapping(over: config.jugs) { _ in 0 }))
-            Assume(config.capacities.keys == config.jugs && config.goal >= 0 && config.jugs.allSatisfy { j in config.capacities[j] > 0 })
-            Do(Action.Label.fillJug, over: config.jugs) { j in state.contents[j].set(config.capacities[j]) }
-            Do(Action.Label.emptyJug, over: config.jugs) { j in state.contents[j].set(0) }
-            Do(Action.Label.jugToJug, over: config.jugs, config.jugs) { j, k in
-                Guard(j != k)
-                If(state.contents[j] < config.capacities[k] - state.contents[k]) {
-                    let amountPoured = state.contents[j]
-                    state.contents[j].set(0)
-                    state.contents[k] += amountPoured
-                } else: {
-                    let amountPoured = config.capacities[k] - state.contents[k]
-                    state.contents[j].set(state.contents[j] - amountPoured)
-                    state.contents[k].set(config.capacities[k])
-                }
-            }
-            Invariant("TypeOK") { state.contents.keys == config.jugs && config.jugs.allSatisfy { j in state.contents[j] >= 0 } }
-            Invariant("NotSolved") { config.jugs.allSatisfy { j in state.contents[j] != config.goal } }
+    @Action("EmptyJug") mutating func emptyJug(@In(\Self.jugs) j: String) {
+        contents[j] = 0
+    }
+
+    @Action("JugToJug") mutating func jugToJug(@In(\Self.jugs) j: String, @In(\Self.jugs) k: String) {
+        require(j != k)
+        if contents[j]! < capacities[k]! - contents[k]! {
+            let amountPoured = contents[j]!
+            contents[j] = 0
+            contents[k] = contents[k]! + amountPoured
+        } else {
+            let amountPoured = capacities[k]! - contents[k]!
+            contents[j] = contents[j]! - amountPoured
+            contents[k] = capacities[k]!
         }
     }
+
+    @Invariant("TypeOK") var typeOK: Bool {
+        Set(contents.keys) == jugs && jugs.allSatisfy { jug in contents[jug]! >= 0 }
+    }
+
+    @Invariant("NotSolved") var notSolved: Bool { jugs.allSatisfy { jug in contents[jug]! != goal } }
 }
 
 package enum DieHarderChecks {

@@ -2,48 +2,57 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum TransitionPropertyClaims {
+package struct TransitionPropertyClaims {
     package struct Value: Hashable, Sendable { package let count: Int; package let marker: Int }
 
-    package struct Configuration {
-        @TLADomain(IntRange(2, through: 3)) package let limit: Int
+    @TLADomain(IntRange(2, through: 3)) package let limit: Int
+    package var value: Value = oneOf(Set((0...1).map { count in Value(count: count, marker: 7) }))
+
+    @Action("advance") mutating func advance() {
+        require(value.count < limit)
+        value = Value(count: value.count + 1, marker: value.marker)
     }
 
-    package struct State {
-        package var value: Value
+    @Action("stay") mutating func stay() {
+        require(value.count == limit)
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case advance
-        case stay
-    }
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope,
-                value: .oneOf(IntRange(0, through: 1).mapping { count in
-                Value.expression(count: count, marker: 7)
-            }))
-
-            Do(Action.advance, when: state.value.count < config.limit) {
-                Assign(state.value, to: Value.expression(count: state.value.count + 1, marker: state.value.marker))
-            }
-            Do(Action.stay, when: state.value.count == config.limit) { Assign(state.value, to: state.value) }
-            WeakFairnessNext()
-            Temporal("increases", .alwaysStep(on: state.value) { before, after in
-                1 / (after.count - before.count) > 0 && after.count > before.count
-            })
-            Temporal("preservesMarker", .alwaysStep(on: state.value) { before, after in before.marker == after.marker })
-            let preservesParity = Temporal(.alwaysStep(on: state.value.count) { before, after in before % 2 == after % 2 })
-            Temporal("selectedStuttering", .alwaysStep(on: state.value.marker) { before, after in before != after })
-            Temporal("composed", .conditional(state.value.count == 0,
-                then: .all([
-                    .alwaysStep(on: state.value.count + 1) { before, after in after > before },
-                    .eventually(state.value.count == config.limit)
-                ]),
-                else: .eventually(state.value.count == 1)))
-            SwiftTLA.Validation("Two") { Bind(config.limit, to: 2) }.expect(preservesParity, .violated)
-            SwiftTLA.Validation("Three") { Bind(config.limit, to: 3) }.expect(preservesParity, .violated)
+    @Temporal("increases") var increases: TemporalProperty {
+        .alwaysStep(on: value) { before, after in
+            1 / (after.count - before.count) > 0 && after.count > before.count
         }
+    }
+
+    @Temporal("preservesMarker") var preservesMarker: TemporalProperty {
+        .alwaysStep(on: value) { before, after in before.marker == after.marker }
+    }
+
+    @Temporal("preservesParity") var preservesParity: TemporalProperty {
+        .alwaysStep(on: value.count) { before, after in before % 2 == after % 2 }
+    }
+
+    @Temporal("selectedStuttering") var selectedStuttering: TemporalProperty {
+        .alwaysStep(on: value.marker) { before, after in before != after }
+    }
+
+    @Temporal("composed") var composed: TemporalProperty {
+        .conditional(value.count == 0,
+            then: .all([
+                .alwaysStep(on: value.count + 1) { before, after in after > before },
+                .eventually(value.count == limit)
+            ]),
+            else: .eventually(value.count == 1))
+    }
+}
+
+extension TransitionPropertyClaims {
+    package static func scenarios() throws -> [Machine.ValidationScenario] {
+        let properties = Set(Machine.Property.allCases)
+        return [
+            .run("Two", configuration: try .init(limit: 2), checking: properties, expectingViolations: [.preservesParity]),
+            .run("Three", configuration: try .init(limit: 3), checking: properties, expectingViolations: [.preservesParity])
+        ]
     }
 }

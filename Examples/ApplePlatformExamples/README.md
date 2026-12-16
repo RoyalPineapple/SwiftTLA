@@ -52,7 +52,7 @@ display and enabled actions for the buttons.
 The policy changes one guard in `begin`:
 
 ```swift
-Guard(!config.reserveFirst || state.pending.isEmpty)
+require(!reserveFirst || pending.isEmpty)
 ```
 
 With **No reservation**, this guard always passes. With **Reserve before payment**, nobody else can start
@@ -68,7 +68,7 @@ A sale is an expected terminal state, so this check leaves deadlock detection of
 ## Accessory Reset
 
 Run the `AccessoryResetDemo` scheme in the workspace or `accessory-reset-example` in the package.
-The [model](Sources/AccessoryReset/AccessoryResetPair.swift) runs a hub and an accessory.
+The [model](Sources/AccessoryReset/AccessoryResetPair.swift) pairs a hub and an accessory in a typed `@PairBuilder` method.
 No Bluetooth hardware is involved.
 
 A hub reset can leave the accessory reporting a connection after the hub loses power.
@@ -88,8 +88,9 @@ Run **bluetooth-example**. Scan, pick a nearby peripheral, connect, and discover
 Start in [BluetoothLink.swift](Sources/Bluetooth/BluetoothLink.swift), at the model `Device`. One declaration describes when service discovery can start and what changes when it does:
 
 ```swift
-Do(Action.beginDiscovery, when: state.phase == .connected) {
-    state.phase.set(Phase.discovering)
+@Action("beginDiscovery") mutating func beginDiscovery() {
+    require(phase == .connected)
+    phase = .discovering
     effects.discoverServices()
 }
 ```
@@ -115,7 +116,7 @@ The first command prints nearby peripherals. The second walks through the same g
 
 ### The central and a device, checked together
 
-`BluetoothLink` holds both models and two wires. A device does not open its own connection: it issues `requestLink`, which arrives at the central as `linkRequested`. The central opens the connection, or answers `connectionsLost`, which arrives at the device as `disconnect`. Each step that takes the radio away also issues `connectionsLost`.
+`BluetoothLink` holds both struct models and declares two wires in its `@PairBuilder` method. A device does not open its own connection: it issues `requestLink`, which arrives at the central as `linkRequested`. The central opens the connection, or answers `connectionsLost`, which arrives at the device as `disconnect`. Each step that takes the radio away also issues `connectionsLost`.
 
 ```swift
 Deliver(device.effects.requestLink, to: central, as: .linkRequested)
@@ -138,18 +139,19 @@ The [`cameraStart` validation](Sources/AVPipeline/CameraChecks.swift) checks the
 
 Run **sorted-merge-example**. Type two lists of integers in ascending order. **Run** builds a machine from the lists and calls `runToCompletion(maximumSteps:)` off the main actor. The window shows the merged list and the number of steps. **Cancel** stops a long run; the window then shows the reason and the state the machine kept. **Step** takes one step with `send` and lists each step with the control location and state after it. Both buttons drive the same generated machine. **Random Lists** fills in inputs of up to 200,000 values each.
 
-[SortedMerge.swift](Sources/MergeAlgorithm/SortedMerge.swift) is the model. Its Swift configuration stores both inputs
-as `[Int]`. The DSL sequence expressions are one-based, so `config.left[state.leftTaken + 1]` reads
-the next element before the cursor advances. The sequential algorithm has three steps:
+[SortedMerge.swift](Sources/MergeAlgorithm/SortedMerge.swift) is the model. Its configuration supplies both inputs
+as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances. The process has three turns.
 
-- `pick` takes the smaller next element of the two inputs as the candidate. It goes to `append` when the candidate differs from the last merged value. Otherwise it picks again.
-- `append` adds the candidate to the merged list and returns to `pick`. This step has no condition, so the generated machine appends in place.
-- `finish` ends the algorithm after `pick` finds both inputs used up.
+- `pick` takes the smaller next element of the two inputs as the candidate. It returns `.completed(true)` to append a new value, `.pending` to pick again after a duplicate, and `.completed(false)` when both inputs are exhausted.
+- `append` adds the candidate to the merged list. The process then loops back to `pick`.
+- `finish` ends the process after the loop exits.
 
 ```swift
-Do(Action.append) {
-    state.merged.append(state.candidate)
-    Goto(Action.pick)
+@Process("SortedMerge") mutating func merge() async {
+    while await pick() {
+        await append()
+    }
+    await finish()
 }
 ```
 

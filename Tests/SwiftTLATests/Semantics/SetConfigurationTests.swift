@@ -1,3 +1,5 @@
+import CompilerFixtures
+import SwiftTLAMacros
 import SwiftTLACompilerSupport
 import Testing
 import SwiftParser
@@ -6,12 +8,17 @@ import SwiftSyntax
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 
+@_TLAState
+@_FixtureState private struct SetDomainFixtureState {
+    var value: Int
+}
+
 struct SetConfigurationTests {
     @Test("An authored field accepts an empty, singleton, or multiple-value initial domain")
     func acceptsFieldDomains() throws {
         for values: Set<Int> in [[], [1], [1, 2]] {
             let scope = SpecificationScope()
-            _ = FiniteSetInitialStateModel.State.initially(in: scope, value: .oneOf(values))
+            _ = SetDomainFixtureState.initially(in: scope, value: .oneOf(values))
             let declarations = scope.declarations
             try #require(declarations.count == 1)
             let declaration = declarations[0]

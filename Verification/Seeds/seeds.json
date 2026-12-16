@@ -173,8 +173,8 @@
     "id": "bluetooth-central-reset-keeps-connections",
     "construct": "pair of example machines: coordination effect",
     "file": "Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift",
-    "find": "state.phase.set(Phase.resetting)\n                    effects.connectionsLost()\n",
-    "replace": "state.phase.set(Phase.resetting)\n",
+    "find": "            phase = .resetting\n            effects.connectionsLost()\n",
+    "replace": "            phase = .resetting\n",
     "expect_layer": "example-tests",
     "expect_test": "ApplePlatformExamplesTests/GeneratedAppleModelTests",
     "why": "The central resets its radio and does not tell the device that its connections are lost. Each model alone still passes its tests; only the check of the central and a device together fails, with LiveDeviceNeedsRadio violated.",
@@ -335,8 +335,8 @@
     "id": "mapped-sequence-binder-named-by-offset",
     "construct": "compiler-generated binder name",
     "file": "Sources/SwiftTLACompiler/Frontend/ModelParser.swift",
-    "find": "let binder = structuralBinderName(.expression, of: closure)",
-    "replace": "let binder = \"__binder_\\(closure.positionAfterSkippingLeadingTrivia.utf8Offset)_e0\"",
+    "find": "let proposed = structuralBinderName(.expression, of: context, ordinal: ordinal)",
+    "replace": "let proposed = \"__binder_\\(context.positionAfterSkippingLeadingTrivia.utf8Offset)_e\\(ordinal)\"",
     "expect_layer": "tests",
     "expect_test": "SourceLayoutIndependentOutputTests",
     "why": "A mapped sequence's binder is named from its byte offset, so a comment earlier in the model changes the exported TLA+."
@@ -445,41 +445,41 @@
     "id": "compiled-model-arm-lines-from-the-declaration",
     "construct": "authored arm source location",
     "file": "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift",
-    "find": "let enums = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.filter { $0.name.text == name }",
-    "replace": "let enums = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self)?.detached }.filter { $0.name.text == name }",
+    "find": "if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model }",
+    "replace": "if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model.detached }",
     "expect_layer": "tests",
     "expect_test": "GeneratorDriverAgreementTests",
     "why": "CompiledModel(source:) reads the model detached from its file, so an authored arm's line is counted from the model's first line and differs from the macro plugin's and swifttla-generate's."
   },
   {
     "id": "saved-step-value-named-by-the-host",
-    "construct": "macro-local name",
-    "file": "Sources/SwiftTLAModelExpansion/SpecExpressionMacro.swift",
-    "find": "let temporary = TokenSyntax.identifier(\"_swiftTLASaved_\" + name.identifier.sourceIdentifierName)",
-    "replace": "let temporary = context.makeUniqueName(\"savedValue\")",
+    "construct": "generated State default helper name",
+    "file": "Sources/SwiftTLAModelExpansion/AuthoredStateMacro.swift",
+    "find": "let name = prefix + field.name",
+    "replace": "let name = context.makeUniqueName(prefix + field.name).text",
     "expect_layer": "tests",
     "expect_test": "GeneratorDriverAgreementTests",
-    "why": "A saved step value's temporary takes the host's unique name, so the compiler plugin and swifttla-generate write different Swift for one model."
+    "why": "A default helper and its generated references take the host's unique name. The compiler plugin and swifttla-generate then write different Swift for the same public State."
   },
   {
     "id": "module-closure-cycle-left-open-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: post-order closure",
     "file": "Sources/SwiftTLA/Engine/PostOrderClosure.swift",
-    "find": "                let _element1 = _pending\n                _value_cycle_12.append(_element1)\n            }\n            return true\n        }\n        private static func _visitUpdates6(",
-    "replace": "                let _element1 = _pending\n                _ = _element1\n            }\n            return true\n        }\n        private static func _visitUpdates6(",
+    "find": "            if let _pending = _pending1 {\n                let _element1 = _pending\n                _value_cycle_12.append(_element1)\n            }",
+    "replace": "            if let _pending = _pending1 {\n                _ = _pending\n            }",
     "expect_layer": "tests",
     "expect_test": "PostOrderClosureModelTests",
-    "why": "The single step body of the committed machine the module closures run (the one body the checker, send and the run share, a third copy of every step) does not close the cycle it reports: a bundle or module cycle is reported as `A -> B` instead of `A -> B -> A`. Valid models still compile; the run disagrees with the recursive-search witness and with the bundle test. The model's check does not see it (it explores the successor code, which is not edited); generate-engine-machines.sh --check does."
+    "why": "The generated copy step omits the repeated candidate that closes a cycle. The generated engine reports A -> B instead of A -> B -> A, which disagrees with the recursive-search witness."
   },
   {
     "id": "visible-symbols-local-not-recorded-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: visible symbol fold",
     "file": "Sources/SwiftTLA/Engine/VisibleSymbols.swift",
-    "find": "                        _next1 = ___atomic_28_39\n                        _next14 = _ControlLocation.location2",
-    "replace": "                        _next1 = Array(___atomic_28_39.dropLast())\n                        _next14 = _ControlLocation.location2",
+    "find": "                        _next1 = ___atomic_4_58\n                        _next14 = ___atomic_5_59",
+    "replace": "                        _next1 = Array(___atomic_4_58.dropLast())\n                        _next14 = ___atomic_5_59",
     "expect_layer": "tests",
     "expect_test": "VisibleSymbolsModelTests",
-    "why": "The in-place run of the committed machine the module linker runs (runToCompletion) forgets each local symbol it adds: a module that declares a symbol twice, or imports one it declares, links without the duplicate-symbol diagnostic. The run disagrees with the hand-written fold kept as witness. The model's check does not see it (the successor code is not edited)."
+    "why": "The generated insert step drops the appended symbol on the local-declaration branch. A duplicate local or imported symbol can then go undetected, contrary to the independent symbol fold."
   },
   {
     "id": "pluscal-module-omits-called-instance",
@@ -635,8 +635,8 @@
     "id": "emitter-computes-swift-collections-with-formal-identity",
     "construct": "authored collection: a Swift Set or Dictionary of the model's own types is computed as the author spelled it",
     "file": "Sources/SwiftTLACompiler/Driver/MacroCompilation.swift",
-    "find": "            if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { swift.insert(type) }\n",
-    "replace": "            if members.allSatisfy({ swiftEqualityIsFormal($0, program: program, surface: surface) }) { formal.insert(type) }\n",
+    "find": "            swift.insert(type)",
+    "replace": "            switch type {\n            case .set(.named), .dictionary(.named, .set(.named)):\n                formal.insert(type)\n            default:\n                swift.insert(type)\n            }",
     "expect_layer": "tests",
     "expect_test": "AuthoredStorageTests",
     "why": "An authored [Node: Set<Node>] is computed as FormalDictionary of FormalSet again, so every read and write of the State field is projected between the two dictionary types."
@@ -815,8 +815,8 @@
     "id": "call-cycles-forget-self-calls",
     "construct": "compile-time algorithm run by the compiler: recursive functions (CallCycles)",
     "file": "Sources/SwiftTLACompiler/Specialize/CallCycles.swift",
-    "find": "members[state.component[node] - 1].count > 1 || successors[node].contains(node)",
-    "replace": "members[state.component[node] - 1].count > 1",
+    "find": "components.members(of: components.component(of: NodeID(node))).count > 1 || successors[node].contains(node)",
+    "replace": "components.members(of: components.component(of: NodeID(node))).count > 1",
     "expect_layer": "tests",
     "expect_test": "CallCycleTests",
     "why": "A node that calls only itself is a component of one node, so the adapter reports it as not recursive: a self-recursive LET operator loses its RECURSIVE, and a self-recursive definition with an operator parameter is exported as written. CallCycleTests compares the recursive nodes with the deleted hand-written searches on every graph of up to four nodes, self-calls included."
@@ -865,11 +865,11 @@
     "id": "variant-case-exported-without-tag",
     "construct": "enum with payloads: a case's tagged record",
     "file": "Sources/SwiftTLACompiler/Frontend/ModelParser+RecursiveData.swift",
-    "find": "var fields: [StateRecordExpression.Field] = [.init(name: CompiledVariantCase.tagField, value: .value(.string(caseName)))]",
+    "find": "var fields: [StateRecordExpression.Field] = [.init(name: declared.tagField, value: .value(.string(declared.tag)))]",
     "replace": "var fields: [StateRecordExpression.Field] = []",
     "expect_layer": "tests",
     "expect_test": "RecursiveDataContractTests",
-    "why": "A payload case is exported without its tag, so two cases with payloads of one shape are the same TLA+ value (the type checker rejects the untagged record, so the fixture does not build)."
+    "why": "The payload constructor omits the declaration tag. The compiler loses the field that distinguishes cases with the same payload shape."
   },
   {
     "id": "variant-switch-reads-wrong-payload-position",
@@ -1185,8 +1185,8 @@
     "id": "linked-library-helper-loses-instance-dependency",
     "construct": "authored library calls across module instances",
     "file": "Sources/SwiftTLACompiler/Frontend/ModelParser+HelperFunctions.swift",
-    "find": "let dependencies = helper.callees + (helperLibraryDependencies ?? []).sorted()",
-    "replace": "let dependencies = helper.callees",
+    "find": "let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }\n            + (helperLibraryDependencies ?? []).sorted()",
+    "replace": "let dependencies = helper.callees.compactMap { helperSignatures[$0]?.name }",
     "expect_layer": "tests",
     "expect_test": "LibraryDeclarationTests/nestedLibraryInstancePrecedesConsumers",
     "why": "The call still names the correct linked operator, but the emitted private helper appears before its INSTANCE. The test checks the qualified call and both local and instance ordering in the imported module. It needs no TLC and does not check other library dependency shapes."
@@ -1385,11 +1385,11 @@
     "id": "authored-dictionary-string-keys-skip-canonicalization",
     "construct": "Read an authored Swift dictionary with String keys",
     "file": "Sources/SwiftTLA/Runtime/NativeMachineOperations.swift",
-    "find": "try projectingDictionaryKeys(source) { FormalString(sourceString: $0) }",
-    "replace": "try projectingDictionaryKeys(source) { FormalString(formalString: $0) }",
+    "find": "try projectingDictionaryKeys(source) { _NativeString(sourceString: $0) }",
+    "replace": "try projectingDictionaryKeys(source) { _NativeString(formalString: $0) }",
     "expect_layer": "tests",
-    "expect_test": "DictionaryKeyIdentityTests/authoredStringDictionaryPreservesKeysAcrossStorage",
-    "why": "The canonically equivalent spelling in the selected initial dictionary no longer reads back as the declared model value."
+    "expect_test": "FormalStringRenderingTests/readsAuthoredDictionaryKeysInNFC",
+    "why": "A decomposed authored key enters formal storage with its original bytes instead of the composed key. The test checks the exact stored key and the authored round trip."
   },
   {
     "id": "authored-dictionary-string-keys-allow-lossy-storage",
@@ -1398,8 +1398,8 @@
     "find": "try projectingDictionaryKeys(source) { try? authoredString($0) }",
     "replace": "try projectingDictionaryKeys(source) { $0.formalString }",
     "expect_layer": "tests",
-    "expect_test": "DictionaryKeyIdentityTests/authoredStringDictionaryPreservesKeysAcrossStorage",
-    "why": "A lone decomposed formal key no longer preserves its spelling on conversion to Swift String, even when there is no second key to collide with it."
+    "expect_test": "FormalStringRenderingTests/rejectsLossyAuthoredDictionaryKey",
+    "why": "The authored storage projection admits a lone decomposed formal key whose bytes the round trip would change. The test isolates that key without a second entry to trigger collision detection."
   },
   {
     "id": "native-report-labels-view-as-full-snapshot",
@@ -1594,12 +1594,12 @@
   {
     "id": "preferred-initializer-loses-field-type",
     "construct": "Preferred initial values retain the authored field type",
-    "file": "Sources/SwiftTLAModelExpansion/AuthoredStateMacro.swift",
-    "find": "\".value((\\(expression)) as \\(field.emittedType))\"",
-    "replace": "\".value(\\(expression))\"",
+    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",
+    "find": "let native = needsType ? \"(\\(value) as \\(try swiftType(type)))\" : value",
+    "replace": "let native: String\n            if case .dictionary(let key, let element) = type, typeDeclarations.usesFormalIdentity(type) {\n                native = \"(\\(value) as [\\(try swiftType(key)): \\(try swiftType(element))])\"\n            } else {\n                native = needsType ? \"(\\(value) as \\(try swiftType(type)))\" : value\n            }",
     "expect_layer": "tests",
     "expect_test": "NestedComposableMacroConformanceTests/generatedTypedSurfaceCompilesExternally",
-    "why": "Without the field's contextual type, Swift infers the formal dictionary alias's literal as an ordinary dictionary. The external client fails to compile."
+    "why": "The generated preferred-start call gives a FormalDictionary alias field an ordinary Swift dictionary. The external client exercises a nonempty preferred value and checks that both legal starts and a typed dictionary update are available."
   },
   {
     "id": "preferred-zero-based-sequence-loses-native-type",
@@ -1658,8 +1658,8 @@
     "find": "let bytes = value.utf8",
     "replace": "let bytes = value.precomposedStringWithCanonicalMapping.utf8",
     "expect_layer": "tests",
-    "expect_test": "FormalUnicodeKeyTransitionTests/keepsExactUnicodeKeys",
-    "why": "Normalizing the rendered key collapses two exact UTF-8 spellings to the same TLA string. The test requires both physical invariant operands and the decomposed EXCEPT target, even when native storage retains the two entries."
+    "expect_test": "FormalStringRenderingTests/keepsExactUnicodeKeys",
+    "why": "Normalizing the rendered key collapses two exact UTF-8 spellings to the same TLA string. The test supplies raw formal keys and requires both physical invariant operands and the decomposed EXCEPT target."
   },
   {
     "id": "native-overflow-event-drops-unread-prefix-write",

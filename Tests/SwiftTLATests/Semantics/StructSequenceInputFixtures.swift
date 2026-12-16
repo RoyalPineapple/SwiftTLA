@@ -1,0 +1,35 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+struct SortedSequenceInput {
+    let alphabet: Set<Int>
+    var row: [Int]
+    var difference = 0
+    var repeatedProduct = 1
+
+    init(alphabet: Set<Int>) {
+        self.alphabet = alphabet
+        row = oneOf(Array.allSorted(of: alphabet, counts: [2]))
+    }
+
+    @Action("Fold") mutating func fold() {
+        difference = row.foldRight(0) { number, suffix in number - suffix }
+        repeatedProduct = Array(repeating: 2, count: row.count).foldRight(1) { factor, suffix in factor * suffix }
+    }
+
+    @Invariant("Prefix") var oneElement: Bool { row.prefix(length: 1).count == 1 }
+}
+
+@TLAModel
+struct UnboundedSequenceInput {
+    let alphabet: Set<Int>
+    var row: [Int]
+
+    init(alphabet: Set<Int>) {
+        self.alphabet = alphabet
+        row = oneOf(Array.all(of: alphabet))
+    }
+
+    @Action("Keep") mutating func keep() { require(true) }
+}

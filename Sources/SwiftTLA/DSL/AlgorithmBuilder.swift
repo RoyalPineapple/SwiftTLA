@@ -59,7 +59,7 @@ extension FiniteDomain {
 }
 
 @dynamicMemberLookup
-public struct ProcessIdentifier<Value: TLAValueType>: TypedExpression {
+package struct ProcessIdentifier<Value: TLAValueType>: TypedExpression {
     fileprivate let expression: StateExpr
 
     public var stateExpr: StateExpr {
@@ -135,7 +135,7 @@ extension Function where Domain: FiniteTLAValueDomain {
 }
 
 @dynamicMemberLookup
-public struct AlgorithmLValue<Value: TLAValueType>: TypedExpression {
+package struct AlgorithmLValue<Value: TLAValueType>: TypedExpression {
     fileprivate let model: AlgorithmLValueModel
     fileprivate var sourceIssue: SourceModelIssue? = nil
     public var stateExpr: StateExpr { sourceIssue.map(StateExpr.sourceIssue) ?? model.expression }
@@ -147,31 +147,31 @@ public struct AlgorithmLValue<Value: TLAValueType>: TypedExpression {
 /// Its body is substituted into the surrounding `Do` block before the
 /// algorithm lowers.
 @dynamicMemberLookup
-public struct MacroParameter<Value: TLAValueType>: TypedExpression {
+package struct MacroParameter<Value: TLAValueType>: TypedExpression {
     fileprivate let name: String
 
     public var stateExpr: StateExpr { .variable(name) }
     public var expr: Expr<Value> { Expr(stateExpr) }
 
-    public var algorithmLValue: AlgorithmLValue<Value> {
+    package var algorithmLValue: AlgorithmLValue<Value> {
         AlgorithmLValue(model: .root(name))
     }
 }
 
 /// A typed formal input of a PlusCal procedure.
 @dynamicMemberLookup
-public struct ProcedureParameter<Value: TLAValueType>: TypedExpression {
+package struct ProcedureParameter<Value: TLAValueType>: TypedExpression {
     fileprivate let name: String
     public var stateExpr: StateExpr { .variable(name) }
     public var expr: Expr<Value> { Expr(stateExpr) }
-    public var algorithmLValue: AlgorithmLValue<Value> { AlgorithmLValue(model: .root(name)) }
+    package var algorithmLValue: AlgorithmLValue<Value> { AlgorithmLValue(model: .root(name)) }
 }
 
 /// A PlusCal statement macro.
 ///
 /// Declare it inside `Algorithm`, then call it inside a `Do` body. The macro
 /// expands to formal statements in the same atomic step.
-public struct StatementMacro<Arguments: Sendable>: Sendable {
+package struct StatementMacro<Arguments: Sendable>: Sendable {
     private let parameterNames: [String]
     private let statements: [AlgorithmStatementModel]
 
@@ -187,13 +187,13 @@ public struct StatementMacro<Arguments: Sendable>: Sendable {
         statements = AlgorithmStatementModel.plusCalMacroBody(body(repeat each parameters).map(\.model))
     }
 
-    public func callAsFunction() -> [StepStatement] where Arguments == Void {
+    package func callAsFunction() -> [StepStatement] where Arguments == Void {
         expand()
     }
 
     /// Arguments retain the declaration's types through substitution.
     /// Assigned parameters still require variable expressions.
-    public func callAsFunction(_ argument: some TypedExpression<Arguments>) -> [StepStatement]
+    package func callAsFunction(_ argument: some TypedExpression<Arguments>) -> [StepStatement]
     where Arguments: TLAValueType {
         expand(argument)
     }
@@ -215,7 +215,7 @@ public struct StatementMacro<Arguments: Sendable>: Sendable {
 }
 
 /// Declares a one-argument PlusCal statement macro.
-public func Macro<Value: TLAValueType>(
+package func Macro<Value: TLAValueType>(
     @DoBuilder _ body: (MacroParameter<Value>) -> [StepStatement]
 ) -> StatementMacro<Value> {
     StatementMacro(body, MacroParameter(name: "__pcal_macro_parameter"))
@@ -223,20 +223,20 @@ public func Macro<Value: TLAValueType>(
 
 /// Declares a two-argument PlusCal statement macro. Both parameters remain
 /// formal handles until expansion inside the caller's atomic `Do` block.
-public func Macro<First: TLAValueType, Second: TLAValueType>(
+package func Macro<First: TLAValueType, Second: TLAValueType>(
     @DoBuilder _ body: (MacroParameter<First>, MacroParameter<Second>) -> [StepStatement]
 ) -> StatementMacro<(First, Second)> {
     StatementMacro(body, MacroParameter(name: "__pcal_macro_parameter_0"), MacroParameter(name: "__pcal_macro_parameter_1"))
 }
 
 /// Declares a parameterless PlusCal statement macro.
-public func Macro(@DoBuilder _ body: () -> [StepStatement]) -> StatementMacro<Void> {
+package func Macro(@DoBuilder _ body: () -> [StepStatement]) -> StatementMacro<Void> {
     StatementMacro(body)
 }
 
 /// A typed handle for an authored State field.
 @dynamicMemberLookup
-public struct SharedVariable<Value: TLAValueType>: TypedExpression {
+package struct SharedVariable<Value: TLAValueType>: TypedExpression {
     fileprivate let name: String
     fileprivate let initialization: VariableInitialization
     fileprivate let displayLabel: String?
@@ -260,28 +260,28 @@ public struct SharedVariable<Value: TLAValueType>: TypedExpression {
     /// The typed expression for the current formal value.
     public var expr: Expr<Value> { Expr(stateExpr) }
 
-    public var algorithmLValue: AlgorithmLValue<Value> {
+    package var algorithmLValue: AlgorithmLValue<Value> {
         AlgorithmLValue(model: .root(name))
     }
 
     @discardableResult
-    public func becomes(_ value: Value) -> ActionExpr {
+    package func becomes(_ value: Value) -> ActionExpr {
         .assign(.named(name), value.stateExpr)
     }
 
     @discardableResult
-    public func becomes(_ value: some TypedExpression<Value>) -> ActionExpr {
+    package func becomes(_ value: some TypedExpression<Value>) -> ActionExpr {
         .assign(.named(name), value.stateExpr)
     }
 
-    public var stays: ActionExpr { .unchanged(.named(name)) }
+    package var stays: ActionExpr { .unchanged(.named(name)) }
 }
 
 /// A typed process-local algorithm variable.
 ///
 /// Declare it through the scope supplied by `Each` or `Procedure`.
 @dynamicMemberLookup
-public struct LocalVariable<Value: TLAValueType>: TypedExpression {
+package struct LocalVariable<Value: TLAValueType>: TypedExpression {
     fileprivate let name: String
     fileprivate let initialization: VariableInitialization
     fileprivate let displayLabel: String?
@@ -334,28 +334,28 @@ public struct LocalVariable<Value: TLAValueType>: TypedExpression {
         Expr(.processLocalFamily(name))
     }
 
-    public var algorithmLValue: AlgorithmLValue<Value> {
+    package var algorithmLValue: AlgorithmLValue<Value> {
         AlgorithmLValue(model: .root(name))
     }
 
     @discardableResult
-    public func becomes(_ value: Value) -> ActionExpr {
+    package func becomes(_ value: Value) -> ActionExpr {
         .assign(.named(name), value.stateExpr)
     }
 
     @discardableResult
-    public func becomes(_ value: some TypedExpression<Value>) -> ActionExpr {
+    package func becomes(_ value: some TypedExpression<Value>) -> ActionExpr {
         .assign(.named(name), value.stateExpr)
     }
 
-    public var stays: ActionExpr { .unchanged(.named(name)) }
+    package var stays: ActionExpr { .unchanged(.named(name)) }
 }
 
 /// Scheduling policy for one `Each` process family.
 ///
 /// `.weak` is the PlusCal `fair process` spelling. The lowerer emits one
 /// obligation per process identifier over its eligible atomic-step disjunction.
-public struct ProcessFairness: Sendable {
+package struct ProcessFairness: Sendable {
     fileprivate let model: AlgorithmFairness
     fileprivate let excludedLabels: [AlgorithmLabelModel]
 
@@ -384,18 +384,18 @@ public struct ProcessFairness: Sendable {
 /// Scheduling policy for a sequential `Algorithm` body.
 ///
 /// `.weak` preserves scalar control state and lowers to `WF(Next)`.
-public enum SequentialAlgorithmFairness: Sendable, Equatable {
+package enum SequentialAlgorithmFairness: Sendable, Equatable {
     case none
     case weak
 }
 
 extension Var {
-    public var algorithmLValue: AlgorithmLValue<T> {
+    package var algorithmLValue: AlgorithmLValue<T> {
         AlgorithmLValue(model: .root(name))
     }
 }
 
-public struct AlgorithmElement: Sendable {
+package struct AlgorithmElement: Sendable {
     fileprivate let model: AlgorithmComponentModel
     fileprivate var processInitialStates: [InitialStatesDecl] = []
     fileprivate var processValidations: [ValidationDeclaration] = []
@@ -403,7 +403,7 @@ public struct AlgorithmElement: Sendable {
     fileprivate var initialStates: InitialStatesDecl?
 }
 
-public struct AtomicStep: SpecComponent {
+package struct AtomicStep: SpecComponent {
     package let model: AlgorithmStepModel
     package let bindings: [ActionBinding]
 
@@ -428,7 +428,7 @@ private extension SharedVariable {
 }
 
 /// The starting value or possible starting values of one authored field.
-public struct FieldInitialValue<Value: TLAValueType>: Sendable {
+package struct FieldInitialValue<Value: TLAValueType>: Sendable {
     fileprivate let initialization: VariableInitialization
 
     public static func value(_ value: some TypedExpression<Value>) -> Self {
@@ -448,7 +448,7 @@ public struct FieldInitialValue<Value: TLAValueType>: Sendable {
     }
 }
 
-public final class SpecificationScope {
+package final class SpecificationScope {
     package var declarations: [VarDecl] = []
     package var parameters: [ModelParameterDeclaration] = []
     package var checkingRegisters: [CheckingRegisterDeclaration] = []
@@ -457,17 +457,6 @@ public final class SpecificationScope {
 
     public var checkingLevel: Expr<Int> { Expr(.checkingLevel) }
     public var checkingDiameter: Expr<Int> { Expr(.checkingDiameter) }
-
-    public func checkingRegister<Value: TLAValueType>(
-        as: Value.Type, initial: some TypedExpression<Value>, _name: String = "",
-        _sourceOffset: Int? = nil, _sourceLength: Int = 0
-    ) -> CheckingRegister<Value> {
-        let reference = CheckingRegisterReference(name: _name,
-            sourceOffset: _sourceOffset, sourceLength: _sourceLength)
-        checkingRegisters.append(.init(reference: reference,
-            swiftType: swiftSurfaceTypeName(for: Value.self), initial: initial.stateExpr))
-        return CheckingRegister(reference: reference)
-    }
 
     public func parameter<Value: TLAValueType, Domain: FormalSetValue>(
         tlaName: String? = nil, as: Value.Type, in domain: some TypedExpression<Domain>, label: String? = nil, _name: String = "",
@@ -517,11 +506,11 @@ public final class SpecificationScope {
     }
 }
 
-public final class AlgorithmScope {
+package final class AlgorithmScope {
     package init() {}
 }
 
-public final class ProcessScope {
+package final class ProcessScope {
     fileprivate var declarations: [AlgorithmElement] = []
 
     package init() {}
@@ -555,7 +544,7 @@ public final class ProcessScope {
     }
 }
 
-public final class ProcedureScope {
+package final class ProcedureScope {
     fileprivate var declarations: [AlgorithmElement] = []
 
     package init() {}
@@ -570,7 +559,7 @@ public final class ProcedureScope {
         return variable
     }
 
-    public func localVar<Value: TLAValueType>(_name name: String = "", label: String? = nil, initial: some TypedExpression<Value>) -> LocalVariable<Value> {
+    package func localVar<Value: TLAValueType>(_name name: String = "", label: String? = nil, initial: some TypedExpression<Value>) -> LocalVariable<Value> {
         let variable = LocalVariable(name: name, initial: initial, displayLabel: label)
         declarations.append(localDeclaration(variable))
         return variable
@@ -587,17 +576,17 @@ private func localDeclaration<Value>(_ variable: LocalVariable<Value>) -> Algori
     )))
 }
 
-public struct StepStatement: Sendable {
+package struct StepStatement: Sendable {
     fileprivate let model: AlgorithmStatementModel
 }
 
 @resultBuilder
-public enum AlgorithmBuilder {
-    public static func buildBlock(_ components: [AlgorithmElement]...) -> [AlgorithmElement] {
+package enum AlgorithmBuilder {
+    package static func buildBlock(_ components: [AlgorithmElement]...) -> [AlgorithmElement] {
         buildArray(components)
     }
 
-    public static func buildPartialBlock(first component: [AlgorithmElement]) -> [AlgorithmElement] {
+    package static func buildPartialBlock(first component: [AlgorithmElement]) -> [AlgorithmElement] {
         component
     }
 
@@ -608,70 +597,70 @@ public enum AlgorithmBuilder {
         accumulated + component
     }
 
-    public static func buildOptional(_ component: [AlgorithmElement]?) -> [AlgorithmElement] {
+    package static func buildOptional(_ component: [AlgorithmElement]?) -> [AlgorithmElement] {
         component ?? []
     }
 
-    public static func buildEither(first component: [AlgorithmElement]) -> [AlgorithmElement] {
+    package static func buildEither(first component: [AlgorithmElement]) -> [AlgorithmElement] {
         component
     }
 
-    public static func buildEither(second component: [AlgorithmElement]) -> [AlgorithmElement] {
+    package static func buildEither(second component: [AlgorithmElement]) -> [AlgorithmElement] {
         component
     }
 
-    public static func buildArray(_ components: [[AlgorithmElement]]) -> [AlgorithmElement] {
+    package static func buildArray(_ components: [[AlgorithmElement]]) -> [AlgorithmElement] {
         components.flatMap { $0 }
     }
 
-    public static func buildExpression(_ component: AlgorithmElement) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: AlgorithmElement) -> [AlgorithmElement] {
         [component]
     }
 
-    public static func buildExpression(_ component: AtomicStep) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: AtomicStep) -> [AlgorithmElement] {
         guard component.bindings.isEmpty else {
             return [AlgorithmElement(model: .invalidPlacement(.parameterizedStep))]
         }
         return [AlgorithmElement(model: .step(component.model))]
     }
 
-    public static func buildExpression(_ component: InvDecl) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: InvDecl) -> [AlgorithmElement] {
         [AlgorithmElement(model: .invariant(.init(name: component.name, body: component.body, reference: component.reference)))]
     }
 
-    public static func buildExpression(_ component: ReachableDecl) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: ReachableDecl) -> [AlgorithmElement] {
         [AlgorithmElement(model: .reachable(.init(name: component.name, body: component.body, reference: component.reference)))]
     }
 
-    public static func buildExpression(_ component: ValidationDeclaration) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: ValidationDeclaration) -> [AlgorithmElement] {
         [.init(model: .invalidPlacement(.nestedCheckSelection), validation: component)]
     }
 
-    public static func buildExpression(_ component: InitialStatesDecl) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: InitialStatesDecl) -> [AlgorithmElement] {
         [.init(model: .invalidPlacement(.nestedCheckSelection), initialStates: component)]
     }
 
-    public static func buildExpression(_ component: TemporalDecl) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: TemporalDecl) -> [AlgorithmElement] {
         [AlgorithmElement(model: .temporal(.init(name: component.name, expr: component.expr, bindings: component.bindings, reference: component.reference)))]
     }
 
-    public static func buildExpression(_ component: FairnessDecl) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: FairnessDecl) -> [AlgorithmElement] {
         [AlgorithmElement(model: .invalidPlacement(.genericFairness))]
     }
 
-    public static func buildExpression(_ component: AssumeDecl) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: AssumeDecl) -> [AlgorithmElement] {
         [AlgorithmElement(model: .invalidPlacement(.assumption))]
     }
 
-    public static func buildExpression(_ component: ConstraintDecl) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: ConstraintDecl) -> [AlgorithmElement] {
         [AlgorithmElement(model: .stateConstraint(.init(component.body)))]
     }
 
-    public static func buildExpression(_ component: ActionConstraintDecl) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: ActionConstraintDecl) -> [AlgorithmElement] {
         [AlgorithmElement(model: .actionConstraint(.init(component.body)))]
     }
 
-    public static func buildExpression(_ component: FormalOperatorDecl) -> [AlgorithmElement] {
+    package static func buildExpression(_ component: FormalOperatorDecl) -> [AlgorithmElement] {
         [AlgorithmElement(model: .formalOperator(component.definition))]
     }
 }
@@ -681,46 +670,46 @@ public enum AlgorithmBuilder {
 /// Put this beside the algorithm state it refers to. It is deliberately named
 /// differently from a correctness `Invariant`: a state constraint limits
 /// exploration, while an invariant is checked in every retained state.
-public func StateConstraint(_ expression: some TypedExpression<Bool>) -> AlgorithmElement {
+package func StateConstraint(_ expression: some TypedExpression<Bool>) -> AlgorithmElement {
     AlgorithmElement(model: .stateConstraint(.init(expression.stateExpr)))
 }
 
 @resultBuilder
-public enum DoBuilder {
-    public static func buildBlock(_ statements: [StepStatement]...) -> [StepStatement] {
+package enum DoBuilder {
+    package static func buildBlock(_ statements: [StepStatement]...) -> [StepStatement] {
         buildArray(statements)
     }
 
-    public static func buildOptional(_ component: [StepStatement]?) -> [StepStatement] {
+    package static func buildOptional(_ component: [StepStatement]?) -> [StepStatement] {
         component ?? []
     }
 
-    public static func buildEither(first component: [StepStatement]) -> [StepStatement] {
+    package static func buildEither(first component: [StepStatement]) -> [StepStatement] {
         component
     }
 
-    public static func buildEither(second component: [StepStatement]) -> [StepStatement] {
+    package static func buildEither(second component: [StepStatement]) -> [StepStatement] {
         component
     }
 
-    public static func buildArray(_ components: [[StepStatement]]) -> [StepStatement] {
+    package static func buildArray(_ components: [[StepStatement]]) -> [StepStatement] {
         components.flatMap { $0 }
     }
 
-    public static func buildExpression(_ conditional: ConditionalStep) -> [StepStatement] {
+    package static func buildExpression(_ conditional: ConditionalStep) -> [StepStatement] {
         buildExpression(conditional.ending(with: []))
     }
 
-    public static func buildExpression(_ statement: StepStatement) -> [StepStatement] {
+    package static func buildExpression(_ statement: StepStatement) -> [StepStatement] {
         [statement]
     }
 
-    public static func buildExpression(_ statements: [StepStatement]) -> [StepStatement] {
+    package static func buildExpression(_ statements: [StepStatement]) -> [StepStatement] {
         statements
     }
 }
 
-public struct Algorithm: Sendable, SpecComponent {
+package struct Algorithm: Sendable, SpecComponent {
     package private(set) var model: AlgorithmModel
     package private(set) var validations: [ValidationDeclaration] = []
     package private(set) var initialSelections: [InitialStatesDecl] = []
@@ -850,7 +839,7 @@ private func processElement(
 }
 
 /// Declares one independently scheduled process identified by a literal or model parameter.
-public func Process<ID: TLAValueType>(
+package func Process<ID: TLAValueType>(
     id: some TypedExpression<ID>,
     fairness: ProcessFairness = .none,
     @AlgorithmBuilder _ body: () -> [AlgorithmElement]
@@ -865,7 +854,7 @@ public func Process<ID: TLAValueType>(
 }
 
 /// Declares one independently scheduled process for every member of `domain`.
-public func Each<Domain: FormalSetValue>(
+package func Each<Domain: FormalSetValue>(
     _ domain: some TypedExpression<Domain>,
     fairness: ProcessFairness = .none,
     @AlgorithmBuilder _ body: (ProcessIdentifier<Domain.Element>) -> [AlgorithmElement]
@@ -873,7 +862,7 @@ public func Each<Domain: FormalSetValue>(
     process(domain, name: nil, fairness: fairness, body)
 }
 
-public func Each<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalSetValue>(
+package func Each<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalSetValue>(
     _ domain: some TypedExpression<Domain>,
     named name: Name,
     fairness: ProcessFairness = .none,
@@ -882,7 +871,7 @@ public func Each<Name: CaseIterable & RawRepresentable & Sendable, Domain: Forma
     process(domain, name: name.rawValue, fairness: fairness, body)
 }
 
-public func Each<Domain: FormalSetValue>(
+package func Each<Domain: FormalSetValue>(
     _ domain: some TypedExpression<Domain>,
     fairness: ProcessFairness = .none,
     @AlgorithmBuilder scoped body: (ProcessIdentifier<Domain.Element>, ProcessScope) -> [AlgorithmElement]
@@ -899,7 +888,7 @@ public func Each<Domain: FormalSetValue>(
     ) }
 }
 
-public func Each<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalSetValue>(
+package func Each<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalSetValue>(
     _ domain: some TypedExpression<Domain>,
     named name: Name,
     fairness: ProcessFairness = .none,
@@ -937,7 +926,7 @@ private func process<Domain: FormalSetValue>(
 /// Statements read earlier updates in source order and produce one atomic
 /// transition. No intermediate state is visible to another process.
 /// Inside an algorithm, the label is the program-counter destination for `Goto`.
-public func Do<Name: CaseIterable & RawRepresentable & Sendable>(
+package func Do<Name: CaseIterable & RawRepresentable & Sendable>(
     _ label: Name,
     @DoBuilder _ body: () -> [StepStatement]
 ) -> AtomicStep where Name.RawValue == String {
@@ -945,7 +934,7 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable>(
 }
 
 /// Defines an atomic step whose entire body is guarded by `condition`.
-public func Do<Name: CaseIterable & RawRepresentable & Sendable>(
+package func Do<Name: CaseIterable & RawRepresentable & Sendable>(
     _ label: Name,
     when condition: some TypedExpression<Bool>,
     @DoBuilder _ body: () -> [StepStatement]
@@ -958,7 +947,7 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable>(
 
 /// Records field assignments in source order within one atomic step.
 @dynamicMemberLookup
-public struct StepCopyFields<Fields: GeneratedModelFields>: Sendable {
+package struct StepCopyFields<Fields: GeneratedModelFields>: Sendable {
     fileprivate var statements: [StepStatement] = []
 
     fileprivate init(_ copies: (inout Self) -> Void) {
@@ -1010,13 +999,13 @@ public struct StepCopyFields<Fields: GeneratedModelFields>: Sendable {
 }
 
 /// Writes whole fields from another field of the same type or from an integer literal.
-public func Do<Name: CaseIterable & RawRepresentable & Sendable, Fields: GeneratedModelFields>(
+package func Do<Name: CaseIterable & RawRepresentable & Sendable, Fields: GeneratedModelFields>(
     _ label: Name, in _: Fields.Type, _ copies: (inout StepCopyFields<Fields>) -> Void
 ) -> AtomicStep where Name.RawValue == String {
     Do(label) { StepCopyFields<Fields>(copies).statements }
 }
 
-public func Do<Name: CaseIterable & RawRepresentable & Sendable, Fields: GeneratedModelFields>(
+package func Do<Name: CaseIterable & RawRepresentable & Sendable, Fields: GeneratedModelFields>(
     _ label: Name, when condition: some TypedExpression<Bool>, in _: Fields.Type,
     _ copies: (inout StepCopyFields<Fields>) -> Void
 ) -> AtomicStep where Name.RawValue == String {
@@ -1049,7 +1038,7 @@ private func actionDomainBinding<Domain: FormalSetValue>(
 }
 
 /// Defines an independent action with one typed argument from a finite domain.
-public func Do<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalSetValue>(
+package func Do<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalSetValue>(
     _ label: Name,
     over domain: some TypedExpression<Domain>,
     _name: String = "member",
@@ -1059,7 +1048,7 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, Domain: FormalS
 }
 
 /// Defines an independent action over the Cartesian product of two finite domains.
-public func Do<Name: CaseIterable & RawRepresentable & Sendable, First: FormalSetValue, Second: FormalSetValue>(
+package func Do<Name: CaseIterable & RawRepresentable & Sendable, First: FormalSetValue, Second: FormalSetValue>(
     _ label: Name,
     over first: some TypedExpression<First>,
     _ second: some TypedExpression<Second>,
@@ -1072,7 +1061,7 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, First: FormalSe
 }
 
 /// Defines an independent action over the Cartesian product of three finite domains.
-public func Do<Name: CaseIterable & RawRepresentable & Sendable, First: FormalSetValue, Second: FormalSetValue, Third: FormalSetValue>(
+package func Do<Name: CaseIterable & RawRepresentable & Sendable, First: FormalSetValue, Second: FormalSetValue, Third: FormalSetValue>(
     _ label: Name,
     over first: some TypedExpression<First>,
     _ second: some TypedExpression<Second>,
@@ -1088,7 +1077,7 @@ public func Do<Name: CaseIterable & RawRepresentable & Sendable, First: FormalSe
 }
 
 /// Repeats a labeled atomic step without a loop condition.
-public func Loop<Name: CaseIterable & RawRepresentable & Sendable>(
+package func Loop<Name: CaseIterable & RawRepresentable & Sendable>(
     _ label: Name,
     @DoBuilder _ body: () -> [StepStatement]
 ) -> AlgorithmElement where Name.RawValue == String {
@@ -1099,7 +1088,7 @@ public func Loop<Name: CaseIterable & RawRepresentable & Sendable>(
 ///
 /// Each execution of the body is one atomic transition. When `condition` is
 /// false, control advances to the next labeled step.
-public func While<Name: CaseIterable & RawRepresentable & Sendable>(
+package func While<Name: CaseIterable & RawRepresentable & Sendable>(
     _ label: Name,
     _ condition: some TypedExpression<Bool>,
     @DoBuilder _ body: () -> [StepStatement]
@@ -1112,19 +1101,19 @@ public func While<Name: CaseIterable & RawRepresentable & Sendable>(
 }
 
 /// Enables the enclosing branch only when the condition holds.
-public func Guard(_ condition: some TypedExpression<Bool>) -> StepStatement {
+package func Guard(_ condition: some TypedExpression<Bool>) -> StepStatement {
     StepStatement(model: .when(condition.stateExpr))
 }
 
 /// A PlusCal assertion. A false assertion creates a compiled safety
 /// check at this atomic program-counter location.
-public func Assert(_ condition: some TypedExpression<Bool>) -> StepStatement {
+package func Assert(_ condition: some TypedExpression<Bool>) -> StepStatement {
     StepStatement(model: .assert(condition.stateExpr))
 }
 
 /// Invokes a declared PlusCal procedure from a sequential algorithm step.
 /// Arguments read the caller's values at the call, including earlier updates.
-public func Call<Name: CaseIterable & RawRepresentable & Sendable>(
+package func Call<Name: CaseIterable & RawRepresentable & Sendable>(
     _ target: Name,
     with arguments: (any StateExprConvertible)...
 ) -> StepStatement where Name.RawValue == String {
@@ -1132,18 +1121,18 @@ public func Call<Name: CaseIterable & RawRepresentable & Sendable>(
 }
 
 /// Returns from the enclosing PlusCal procedure.
-public func Return() -> StepStatement {
+package func Return() -> StepStatement {
     StepStatement(model: .return)
 }
 
-public func Procedure<Name: CaseIterable & RawRepresentable & Sendable>(
+package func Procedure<Name: CaseIterable & RawRepresentable & Sendable>(
     _ name: Name,
     @AlgorithmBuilder _ body: () -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
     procedure(name: name.rawValue, body: body)
 }
 
-public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
+package func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
     _ name: Name,
     parameters: Value.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<Value>) -> [AlgorithmElement]
@@ -1151,7 +1140,7 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: T
     procedure(name: name.rawValue, body: body, parameters)
 }
 
-public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
+package func Procedure<Name: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
     _ name: Name,
     parameters: Value.Type,
     @AlgorithmBuilder scoped body: (ProcedureParameter<Value>, ProcedureScope) -> [AlgorithmElement]
@@ -1199,21 +1188,21 @@ private func procedure(
     )))
 }
 
-public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, First: TLAValueType, Second: TLAValueType>(
+package func Procedure<Name: CaseIterable & RawRepresentable & Sendable, First: TLAValueType, Second: TLAValueType>(
     _ name: Name, parameters: First.Type, _ second: Second.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<First>, ProcedureParameter<Second>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
     procedure(name: name.rawValue, body: body, parameters, second)
 }
 
-public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAValueType, B: TLAValueType, C: TLAValueType>(
+package func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAValueType, B: TLAValueType, C: TLAValueType>(
     _ name: Name, parameters: A.Type, _ b: B.Type, _ c: C.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<A>, ProcedureParameter<B>, ProcedureParameter<C>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
     procedure(name: name.rawValue, body: body, parameters, b, c)
 }
 
-public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAValueType, B: TLAValueType, C: TLAValueType, D: TLAValueType>(
+package func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAValueType, B: TLAValueType, C: TLAValueType, D: TLAValueType>(
     _ name: Name, parameters: A.Type, _ b: B.Type, _ c: C.Type, _ d: D.Type,
     @AlgorithmBuilder _ body: (ProcedureParameter<A>, ProcedureParameter<B>, ProcedureParameter<C>, ProcedureParameter<D>) -> [AlgorithmElement]
 ) -> AlgorithmElement where Name.RawValue == String {
@@ -1222,7 +1211,7 @@ public func Procedure<Name: CaseIterable & RawRepresentable & Sendable, A: TLAVa
 
 /// Binds a nondeterministically chosen member of a bounded formal set for one
 /// atomic block. An empty set disables that block, as PlusCal `with (x \in S)`.
-public func With<Domain: FormalSetValue>(
+package func With<Domain: FormalSetValue>(
     _ source: some TypedExpression<Domain>,
     file: StaticString = #fileID,
     line: UInt = #line,
@@ -1239,7 +1228,7 @@ public func With<Domain: FormalSetValue>(
 /// This is the Swift spelling of PlusCal's `with (left \in Left; right \in Right)`.
 /// It lowers to nested formal binders, so each choice remains independently
 /// scoped and an empty source disables the whole block.
-public func With<First: FormalSetValue, Second: FormalSetValue>(
+package func With<First: FormalSetValue, Second: FormalSetValue>(
     _ first: some TypedExpression<First>,
     _ second: some TypedExpression<Second>,
     file: StaticString = #fileID,
@@ -1255,7 +1244,7 @@ public func With<First: FormalSetValue, Second: FormalSetValue>(
 }
 
 /// Binds three independent members in formal left-to-right scope order.
-public func With<First: FormalSetValue, Second: FormalSetValue, Third: FormalSetValue>(
+package func With<First: FormalSetValue, Second: FormalSetValue, Third: FormalSetValue>(
     _ first: some TypedExpression<First>,
     _ second: some TypedExpression<Second>,
     _ third: some TypedExpression<Third>,
@@ -1274,7 +1263,7 @@ public func With<First: FormalSetValue, Second: FormalSetValue, Third: FormalSet
 }
 
 /// Binds four independent members in formal left-to-right scope order.
-public func With<First: FormalSetValue, Second: FormalSetValue, Third: FormalSetValue, Fourth: FormalSetValue>(
+package func With<First: FormalSetValue, Second: FormalSetValue, Third: FormalSetValue, Fourth: FormalSetValue>(
     _ first: some TypedExpression<First>,
     _ second: some TypedExpression<Second>,
     _ third: some TypedExpression<Third>,
@@ -1296,7 +1285,7 @@ public func With<First: FormalSetValue, Second: FormalSetValue, Third: FormalSet
 /// This is the typed Swift spelling of PlusCal's
 /// `with <<first, second>> \in Pairs`. The generated bindings are formal
 /// expressions.
-public func With<Domain: FormalSetValue, First: TLAValueType, Second: TLAValueType>(
+package func With<Domain: FormalSetValue, First: TLAValueType, Second: TLAValueType>(
     _ pairs: some TypedExpression<Domain>,
     file: StaticString = #fileID,
     line: UInt = #line,
@@ -1315,7 +1304,7 @@ public func With<Domain: FormalSetValue, First: TLAValueType, Second: TLAValueTy
 /// Binds PlusCal's deterministic `with name = expression` form for one atomic
 /// block. It lowers to a scoped TLA+ `LET name == expression IN ...`
 /// expression.
-public func Let<Value: TLAValueType>(
+package func Let<Value: TLAValueType>(
     _ value: some TypedExpression<Value>,
     file: StaticString = #fileID,
     line: UInt = #line,
@@ -1327,7 +1316,7 @@ public func Let<Value: TLAValueType>(
     return StepStatement(model: .letBinding(variable: variable, value: value.stateExpr, body(bound).map(\.model)))
 }
 
-public func Let<Value: TLAValueType>(
+package func Let<Value: TLAValueType>(
     _ value: Value,
     file: StaticString = #fileID,
     line: UInt = #line,
@@ -1423,14 +1412,14 @@ public func ForAll<Value: FiniteTLAValueDomain, Predicate: TypedExpression<Bool>
 /// True when a process in the surrounding `Algorithm` has reached `Done`.
 /// The program counter remains lowerer-owned; this avoids raw string-keyed
 /// inspection of generated control state.
-public func Finished() -> Expr<Bool> {
+package func Finished() -> Expr<Bool> {
     Expr(.equal(.programCounter, .controlLocation(.done)))
 }
 
 /// True when one member of a process family has reached `Done`.
 /// The program counter remains lowerer-owned; this avoids raw string-keyed
 /// inspection of generated control state.
-public func Finished<Value: TLAValueType>(_ process: some TypedExpression<Value>) -> Expr<Bool> {
+package func Finished<Value: TLAValueType>(_ process: some TypedExpression<Value>) -> Expr<Bool> {
     Expr(.equal(
         .functionApply(.programCounter, process.stateExpr),
         .controlLocation(.done)
@@ -1441,7 +1430,7 @@ public func Finished<Value: TLAValueType>(_ process: some TypedExpression<Value>
 ///
 /// This is the typed way to state properties about algorithm control flow.
 /// The generated program counter remains an implementation detail.
-public func At<Label: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
+package func At<Label: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
     _ label: Label,
     _ process: some TypedExpression<Value>
 ) -> Expr<Bool> where Label.RawValue == String {
@@ -1453,7 +1442,7 @@ public func At<Label: CaseIterable & RawRepresentable & Sendable, Value: TLAValu
 
 extension TypedExpression {
     /// True when the process is at any of the named algorithm steps.
-    public func isAt<Label: CaseIterable & RawRepresentable & Sendable>(
+    package func isAt<Label: CaseIterable & RawRepresentable & Sendable>(
         anyOf first: Label, _ rest: Label...
     ) -> Expr<Bool> where Label.RawValue == String {
         rest.reduce(At(first, self)) { $0 || At($1, self) }
@@ -1461,7 +1450,7 @@ extension TypedExpression {
 }
 
 /// A writable model location with a statically known value type.
-public protocol AssignmentTarget<Value>: TypedExpression where ExpressionValue == Value {
+package protocol AssignmentTarget<Value>: TypedExpression where ExpressionValue == Value {
     associatedtype Value: TLAValueType
     var algorithmLValue: AlgorithmLValue<Value> { get }
 }
@@ -1476,36 +1465,36 @@ extension MacroParameter: AssignmentTarget {}
 
 extension AssignmentTarget {
     /// Writes the new value when the modeled step executes.
-    public func set(_ value: Value) -> StepStatement { Assign(self, to: value) }
+    package func set(_ value: Value) -> StepStatement { Assign(self, to: value) }
 
-    public func set<Element: NoneEncodedOptionalElement & TLAValueType>(_ expression: some TypedExpression<Element>) -> StepStatement where Value == Element? {
+    package func set<Element: NoneEncodedOptionalElement & TLAValueType>(_ expression: some TypedExpression<Element>) -> StepStatement where Value == Element? {
         Assign(self, to: Expr<Value>(.assertView(expression.stateExpr, Element.presentValueShape)))
     }
 
-    public func set(_ expression: some TypedExpression<Value>) -> StepStatement {
+    package func set(_ expression: some TypedExpression<Value>) -> StepStatement {
         Assign(self, to: expression)
     }
 
-    public subscript(
+    package subscript(
         _ index: Value.Key
     ) -> AlgorithmLValue<Value.Value> where Value: FormalDictionaryValue {
         self[index.expr]
     }
 
-    public subscript(
+    package subscript(
         _ index: some TypedExpression<Value.Key>
     ) -> AlgorithmLValue<Value.Value> where Value: FormalDictionaryValue {
         let base = algorithmLValue
         return AlgorithmLValue(model: .function(base: base.model, key: index.stateExpr), sourceIssue: base.sourceIssue)
     }
 
-    public subscript<Domain: FiniteTLAValueDomain, Range: TLAValueType>(_ index: Domain) -> AlgorithmLValue<Range>
+    package subscript<Domain: FiniteTLAValueDomain, Range: TLAValueType>(_ index: Domain) -> AlgorithmLValue<Range>
     where Value == Function<Domain, Range> {
         let base = algorithmLValue
         return AlgorithmLValue(model: .function(base: base.model, key: finiteDomainIndex(index)), sourceIssue: base.sourceIssue)
     }
 
-    public subscript<Domain: FiniteTLAValueDomain, Range: TLAValueType>(_ index: some TypedExpression<Domain>) -> AlgorithmLValue<Range>
+    package subscript<Domain: FiniteTLAValueDomain, Range: TLAValueType>(_ index: some TypedExpression<Domain>) -> AlgorithmLValue<Range>
     where Value == Function<Domain, Range> {
         let base = algorithmLValue
         return AlgorithmLValue(model: .function(base: base.model, key: index.stateExpr), sourceIssue: base.sourceIssue)
@@ -1516,37 +1505,37 @@ extension AssignmentTarget where Value: FormalSequenceValue {
     /// The element at a one-based index, as a location a step can write.
     ///
     /// A write to an index outside `1...count` fails the same way a read does. It never leaves the sequence unchanged.
-    public subscript(_ index: some TypedExpression<Int>) -> AlgorithmLValue<Value.Element> {
+    package subscript(_ index: some TypedExpression<Int>) -> AlgorithmLValue<Value.Element> {
         let base = algorithmLValue
         return AlgorithmLValue(model: .element(base: base.model, index: index.stateExpr), sourceIssue: base.sourceIssue)
     }
 
     /// Exchanges the elements at two one-based indices in one step. Both indices must be in `1...count`.
-    public func swapAt(_ first: some TypedExpression<Int>, _ second: some TypedExpression<Int>) -> StepStatement {
+    package func swapAt(_ first: some TypedExpression<Int>, _ second: some TypedExpression<Int>) -> StepStatement {
         set(Expr<Value>(.tupleSwapping(stateExpr, first.stateExpr, second.stateExpr)))
     }
 
-    public func append(_ element: some TypedExpression<Value.Element>) -> StepStatement {
+    package func append(_ element: some TypedExpression<Value.Element>) -> StepStatement {
         set(appending(element))
     }
 
-    public func append(_ element: Value.Element) -> StepStatement { append(element.expr) }
+    package func append(_ element: Value.Element) -> StepStatement { append(element.expr) }
 }
 
 extension AssignmentTarget where Value: FormalSetValue {
-    public func insert(_ member: some TypedExpression<Value.Element>) -> StepStatement {
+    package func insert(_ member: some TypedExpression<Value.Element>) -> StepStatement {
         set(inserting(member))
     }
 
-    public func insert(_ member: Value.Element) -> StepStatement { insert(member.expr) }
+    package func insert(_ member: Value.Element) -> StepStatement { insert(member.expr) }
 
-    public func remove(_ member: some TypedExpression<Value.Element>) -> StepStatement {
+    package func remove(_ member: some TypedExpression<Value.Element>) -> StepStatement {
         set(removing(member))
     }
 
-    public func remove(_ member: Value.Element) -> StepStatement { remove(member.expr) }
+    package func remove(_ member: Value.Element) -> StepStatement { remove(member.expr) }
 
-    public func formUnion<Other: FormalSetValue>(_ other: some TypedExpression<Other>) -> StepStatement
+    package func formUnion<Other: FormalSetValue>(_ other: some TypedExpression<Other>) -> StepStatement
     where Other.Element == Value.Element {
         set(union(other))
     }
@@ -1554,34 +1543,34 @@ extension AssignmentTarget where Value: FormalSetValue {
 
 extension AssignmentTarget where Value: FormalDictionaryValue {
     /// Maps `key` to `value`, adding the key if it is absent.
-    public func updateValue(
+    package func updateValue(
         _ value: some TypedExpression<Value.Value>, forKey key: some TypedExpression<Value.Key>
     ) -> StepStatement {
         set(updatingValue(value, forKey: key))
     }
 
     /// Removes `key`. An absent key leaves the dictionary unchanged.
-    public func removeValue(forKey key: some TypedExpression<Value.Key>) -> StepStatement {
+    package func removeValue(forKey key: some TypedExpression<Value.Key>) -> StepStatement {
         set(removingValue(forKey: key))
     }
 
-    public func updateValue(_ value: Value.Value, forKey key: some TypedExpression<Value.Key>) -> StepStatement {
+    package func updateValue(_ value: Value.Value, forKey key: some TypedExpression<Value.Key>) -> StepStatement {
         set(updatingValue(value, forKey: key))
     }
 
-    public func updateValue(_ value: some TypedExpression<Value.Value>, forKey key: Value.Key) -> StepStatement {
+    package func updateValue(_ value: some TypedExpression<Value.Value>, forKey key: Value.Key) -> StepStatement {
         set(updatingValue(value, forKey: key))
     }
 
-    public func updateValue(_ value: Value.Value, forKey key: Value.Key) -> StepStatement {
+    package func updateValue(_ value: Value.Value, forKey key: Value.Key) -> StepStatement {
         set(updatingValue(value, forKey: key))
     }
 
-    public func removeValue(forKey key: Value.Key) -> StepStatement { set(removingValue(forKey: key)) }
+    package func removeValue(forKey key: Value.Key) -> StepStatement { set(removingValue(forKey: key)) }
 }
 
 extension AssignmentTarget where Value: _GeneratedRecordValue {
-    public subscript<Field: TLAValueType>(dynamicMember keyPath: KeyPath<Value, Field>) -> AlgorithmLValue<Field> {
+    package subscript<Field: TLAValueType>(dynamicMember keyPath: KeyPath<Value, Field>) -> AlgorithmLValue<Field> {
         let base = algorithmLValue
         guard let name = Value._formalRecordFieldName(keyPath) else {
             return AlgorithmLValue(model: base.model, sourceIssue: .recordField(type: String(reflecting: Value.self)))
@@ -1590,7 +1579,7 @@ extension AssignmentTarget where Value: _GeneratedRecordValue {
     }
 }
 
-public func Assign<Target: AssignmentTarget, Expression: TypedExpression>(
+package func Assign<Target: AssignmentTarget, Expression: TypedExpression>(
     _ target: Target,
     to value: Expression
 ) -> StepStatement where Target.Value == Expression.ExpressionValue {
@@ -1599,28 +1588,28 @@ public func Assign<Target: AssignmentTarget, Expression: TypedExpression>(
     return StepStatement(model: .set(target: location.model, value: value.stateExpr))
 }
 
-public func Assign<Target: AssignmentTarget>(_ target: Target, to value: Target.Value) -> StepStatement {
+package func Assign<Target: AssignmentTarget>(_ target: Target, to value: Target.Value) -> StepStatement {
     Assign(target, to: value.expr)
 }
 
 /// Adds to an integer location when the modeled step executes.
-public func += (target: some AssignmentTarget<Int>, amount: some TypedExpression<Int>) -> StepStatement {
+package func += (target: some AssignmentTarget<Int>, amount: some TypedExpression<Int>) -> StepStatement {
     let location = target.algorithmLValue
     return Assign(location, to: location + amount)
 }
 
 /// Ordered alternatives. Only the first true condition executes.
-public struct ConditionalStep: Sendable {
+package struct ConditionalStep: Sendable {
     fileprivate var arms: [(StateExpr, [AlgorithmStatementModel])]
 
-    public func ElseIf(_ condition: some TypedExpression<Bool>, @DoBuilder _ body: () -> [StepStatement]) -> Self {
+    package func ElseIf(_ condition: some TypedExpression<Bool>, @DoBuilder _ body: () -> [StepStatement]) -> Self {
         var next = self
         next.arms.append((condition.stateExpr, body().map(\.model)))
         return next
     }
 
-    public func ElseIf(_ condition: some TypedExpression<Bool>, @DoBuilder _ body: () -> [StepStatement],
-                       @DoBuilder else fallback: () -> [StepStatement]) -> StepStatement {
+    package func ElseIf(_ condition: some TypedExpression<Bool>, @DoBuilder _ body: () -> [StepStatement],
+                        @DoBuilder else fallback: () -> [StepStatement]) -> StepStatement {
         ElseIf(condition, body).ending(with: fallback())
     }
 
@@ -1629,13 +1618,13 @@ public struct ConditionalStep: Sendable {
     }
 }
 
-public func If(_ condition: some TypedExpression<Bool>, @DoBuilder _ then: () -> [StepStatement]) -> ConditionalStep {
+package func If(_ condition: some TypedExpression<Bool>, @DoBuilder _ then: () -> [StepStatement]) -> ConditionalStep {
     ConditionalStep(arms: [(condition.stateExpr, then().map(\.model))])
 }
 
 // Keep explicitly StepStatement-typed callers while inferring the chainable form inside Do.
 @_disfavoredOverload
-public func If(
+package func If(
     _ condition: some TypedExpression<Bool>,
     @DoBuilder _ then: () -> [StepStatement],
     @DoBuilder else otherwise: @escaping () -> [StepStatement] = { [] }
@@ -1672,12 +1661,12 @@ public func If<Expression: TypedExpression>(
     If(condition, then: then, else: otherwise.expr)
 }
 
-public struct GuardedAlternative: Sendable {
+package struct GuardedAlternative: Sendable {
     fileprivate let statements: [AlgorithmStatementModel]
 }
 
 @resultBuilder
-public enum GuardedChoiceBuilder {
+package enum GuardedChoiceBuilder {
     public static func buildBlock(
         _ first: GuardedAlternative, _ second: GuardedAlternative, _ remaining: GuardedAlternative...
     ) -> StepStatement {
@@ -1686,12 +1675,12 @@ public enum GuardedChoiceBuilder {
 }
 
 /// Every enabled alternative contributes successors, in declaration order.
-public func Either(@GuardedChoiceBuilder _ alternatives: () -> StepStatement) -> StepStatement {
+package func Either(@GuardedChoiceBuilder _ alternatives: () -> StepStatement) -> StepStatement {
     alternatives()
 }
 
 /// Guards run from left to right before the branch's first update.
-public func When(
+package func When(
     _ condition: some TypedExpression<Bool>, _ rest: any TypedExpression<Bool>...,
     @DoBuilder then body: () -> [StepStatement]
 ) -> GuardedAlternative {
@@ -1699,14 +1688,14 @@ public func When(
     return GuardedAlternative(statements: guards + body().map(\.model))
 }
 
-public func Either(
+package func Either(
     @DoBuilder _ first: () -> [StepStatement],
     @DoBuilder or second: @escaping () -> [StepStatement]
 ) -> StepStatement {
     StepStatement(model: .either(first().map(\.model), second().map(\.model)))
 }
 
-public func Choose<Value: FiniteTLAValueDomain>(
+package func Choose<Value: FiniteTLAValueDomain>(
     _ domain: FiniteDomain<Value>,
     file: StaticString = #fileID,
     line: UInt = #line,
@@ -1720,7 +1709,7 @@ public func Choose<Value: FiniteTLAValueDomain>(
 
 /// Binds an ordered pair of values from finite domains. This lowers to nested
 /// PlusCal choices, so the second binder is scoped inside the first.
-public func Choose<First: FiniteTLAValueDomain, Second: FiniteTLAValueDomain>(
+package func Choose<First: FiniteTLAValueDomain, Second: FiniteTLAValueDomain>(
     _ firstDomain: FiniteDomain<First>,
     _ secondDomain: FiniteDomain<Second>,
     file: StaticString = #fileID,
@@ -1744,7 +1733,7 @@ public func Choose<First: FiniteTLAValueDomain, Second: FiniteTLAValueDomain>(
 /// This is the natural bounded spelling of PlusCal `with (value \in Nat)`
 /// when a TLC configuration supplies the finite range. The range defines the
 /// formal choice branches explored by the runtime.
-public func Choose(
+package func Choose(
     _ domain: ClosedRange<Int>,
     file: StaticString = #fileID,
     line: UInt = #line,
@@ -1761,7 +1750,7 @@ public func Choose(
 }
 
 /// Binds an ordered pair of integers from explicit finite ranges.
-public func Choose(
+package func Choose(
     _ firstDomain: ClosedRange<Int>,
     _ secondDomain: ClosedRange<Int>,
     file: StaticString = #fileID,
@@ -1780,16 +1769,16 @@ public func Choose(
     ))
 }
 
-public func Goto<Label: CaseIterable & RawRepresentable & Sendable>(_ label: Label) -> StepStatement where Label.RawValue == String {
+package func Goto<Label: CaseIterable & RawRepresentable & Sendable>(_ label: Label) -> StepStatement where Label.RawValue == String {
     StepStatement(model: .goto(AlgorithmLabelModel(name: label.rawValue)))
 }
 
-public func Stop() -> StepStatement {
+package func Stop() -> StepStatement {
     StepStatement(model: .stop)
 }
 
 /// A PlusCal no-op. It changes no user state but still advances control.
-public func Skip() -> StepStatement {
+package func Skip() -> StepStatement {
     StepStatement(model: .skip)
 }
 
@@ -2284,7 +2273,7 @@ package enum AlgorithmValidator {
 }
 
 extension DoBuilder {
-    public static func buildExpression(_ call: TransitionEffectCall) -> [StepStatement] {
+    package static func buildExpression(_ call: TransitionEffectCall) -> [StepStatement] {
         [StepStatement(model: call.append)]
     }
 }

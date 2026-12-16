@@ -1,3 +1,4 @@
+import CompilerFixtures
 @testable import SwiftTLAModelExpansion
 import Foundation
 import Testing
@@ -7,7 +8,7 @@ import SwiftTLAMacros
 import SwiftParser
 import SwiftSyntax
 
-@TLAModel
+@TLAModel(.fixture)
 enum SanitizedActionModel {
     static var spec: TLASpec {
         #spec("SanitizedActionModel") {
@@ -21,7 +22,7 @@ enum SanitizedActionModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum InvocationNamedActionModel {
     static var spec: TLASpec {
         #spec("InvocationNamedActionModel") {
@@ -32,7 +33,7 @@ enum InvocationNamedActionModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedAlgorithmCounter {
 
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
@@ -43,7 +44,7 @@ enum GeneratedAlgorithmCounter {
         static let finiteValues = allCases
     }
 
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -67,9 +68,9 @@ enum GeneratedAlgorithmCounter {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SeededCounterMachine {
-    struct State {
+    @_FixtureState struct State {
         var value: Int
     }
 
@@ -96,7 +97,7 @@ enum SeededCounterMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedRestrictedProcessDomain {
 
     enum Member: Int, CaseIterable, FiniteTLAValueDomain {
@@ -106,7 +107,7 @@ enum GeneratedRestrictedProcessDomain {
         static let finiteValues = allCases
     }
 
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -128,9 +129,9 @@ enum GeneratedRestrictedProcessDomain {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedSequentialCounter {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -156,9 +157,9 @@ enum GeneratedSequentialCounter {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedSavedValueSwap {
-    struct State {
+    @_FixtureState struct State {
         var left: Int = 1
         var right: Int = 2
     }
@@ -181,9 +182,9 @@ enum GeneratedSavedValueSwap {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedPairPattern {
-    struct State {
+    @_FixtureState struct State {
         var selected: Int = 0
     }
 
@@ -209,9 +210,9 @@ enum GeneratedPairPattern {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedDuplicateSuccessor {
-    struct State {
+    @_FixtureState struct State {
         var selected: Int = 0
     }
 
@@ -233,7 +234,7 @@ enum GeneratedDuplicateSuccessor {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedRangeInitializedAlgorithm {
 
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
@@ -243,7 +244,7 @@ enum GeneratedRangeInitializedAlgorithm {
         static let finiteValues = allCases
     }
 
-    struct State {
+    @_FixtureState struct State {
         var hour: Int
     }
 
@@ -267,7 +268,7 @@ enum GeneratedRangeInitializedAlgorithm {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedIntegerChoiceAlgorithm {
 
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
@@ -277,7 +278,7 @@ enum GeneratedIntegerChoiceAlgorithm {
         static let finiteValues = allCases
     }
 
-    struct State {
+    @_FixtureState struct State {
         var selected: Int = 0
     }
 
@@ -301,7 +302,7 @@ enum GeneratedIntegerChoiceAlgorithm {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedProcessLocalInvariant {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case left
@@ -333,7 +334,7 @@ enum GeneratedProcessLocalInvariant {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedDependentInitialAlgorithm {
     enum Node: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case left
@@ -351,7 +352,7 @@ enum GeneratedDependentInitialAlgorithm {
         static let finiteValues = allCases
     }
 
-    struct State {
+    @_FixtureState struct State {
         var seed: Bool
         var mirrors: FormalDictionary<Node, Phase>
     }
@@ -376,11 +377,11 @@ enum GeneratedDependentInitialAlgorithm {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedAlgorithmMachine {
     enum Step: String, CaseIterable { case tick }
 
-    struct State { var pc = 1 }
+    @_FixtureState struct State { var pc = 1 }
     enum Action: String, CaseIterable, Sendable { case tick, Terminating }
 
     static var spec: TLASpec {
@@ -400,7 +401,7 @@ enum GeneratedAlgorithmMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SingleParameterActionMachine {
     static var spec: TLASpec {
         #spec("SingleParameterActionMachine") {
@@ -414,7 +415,7 @@ enum SingleParameterActionMachine {
 
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ThreeParameterActionMachine {
     static var spec: TLASpec {
         #spec("ThreeParameterActionMachine") {
@@ -432,7 +433,7 @@ enum ThreeParameterActionMachine {
 
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum EndToEndThreeParameterActionMachine {
     static var spec: TLASpec {
         #spec("EndToEndThreeParameterActionMachine") {
@@ -452,7 +453,7 @@ enum EndToEndThreeParameterActionMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum NestedComposedCounter {
     static var spec: TLASpec {
         #spec("NestedComposedCounter") {

@@ -201,8 +201,40 @@ import SwiftSyntax
 
     @Test("Procedure arguments capture earlier writes in the caller")
     func callReadsUpdatedValue() throws {
-        let scenario = try #require(OrderedCallModel.Machine.validationScenarios().first)
+        let scenario = OrderedCallChecks.complete
+        var machine = try #require(try scenario.initialMachines().first)
+        let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+        let stack = try #require(TLAStateProjection.Token(validating: "stack"))
+        let parameter = try #require(TLAStateProjection.Token(validating: "parameter0"))
+        let start = try machine.formalProjection(of: machine.snapshot)
+        #expect(start.value(for: pc) == .string("start"))
+        #expect(start.value(for: stack) == .tuple([]))
+        try machine.send(.start)
+        let entered = try machine.formalProjection(of: machine.snapshot)
+        #expect(machine.state.input == 7 && machine.state.output == 0)
+        #expect(entered.value(for: pc) == .string("enter"))
+        #expect(entered.value(for: parameter) == .int(7))
+        #expect(entered.value(for: stack) == .tuple([.record([
+            "procedure": .string("copy"), "pc": .string("finished"), "parameter0": .int(0)
+        ])]))
+        #expect(try !machine.isEnabled(.finished))
+        let actions = try machine.enabledActions()
+        #expect(actions.count == 1)
+        let enter = try #require(actions.first)
+        #expect(try machine.formalCall(for: enter).name == "enter")
+        try machine.send(enter)
+        let returned = try machine.formalProjection(of: machine.snapshot)
+        #expect(machine.state.output == 7)
+        #expect(returned.value(for: parameter) == .int(0))
+        #expect(returned.value(for: stack) == .tuple([]))
+        #expect(returned.value(for: pc) == .string("finished"))
+        #expect(try machine.enabledActions() == [.finished])
+        try machine.send(.finished)
+        let stopped = try machine.formalProjection(of: machine.snapshot)
+        #expect(stopped.value(for: pc) == .string("Done"))
+
         let graph = try scenario.explore(maximumStates: 8)
+        #expect(graph.transitions.count == 4)
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.transitions.keys.contains { $0.state.output == 7 })
         #expect(graph.transitions.keys.allSatisfy { $0.state.output == 0 || $0.state.output == 7 })
@@ -217,6 +249,49 @@ import SwiftSyntax
             }
         }
         _ = try rendered.plusCalBundle()
+    }
+
+    @Test("An authored procedure call cannot move a subsequent write into the transfer")
+    func procedureCallEndsTheCaller() throws {
+        let path = testSourceFile("../../Sources/UpstreamParity/ValidationModels/OrderedCallModel.swift")
+        let source = try String(contentsOf: path, encoding: .utf8)
+        let changed = source.replacingOccurrences(of: "copy(input)", with: "copy(input)\n        input = 8")
+        try #require(changed != source)
+        do {
+            _ = try CompiledModel(source: changed, declarationNamed: "OrderedCallModel")
+            Issue.record("Accepted a statement after the procedure transfer")
+        } catch {
+            #expect(String(describing: error).contains("A @Procedure call ends its caller's labeled turn."))
+        }
+    }
+
+    @Test("A procedure call cannot use a different continuation from the next physical turn")
+    func rejectsNonAdjacentProcedureContinuation() throws {
+        let source = """
+        @TLAModel
+        struct BranchingCall {
+            var value = 0
+            @Process mutating func run() async {
+                if await choose() {
+                    await start()
+                } else {
+                    await skip()
+                }
+                await finished()
+            }
+            func choose() -> Bool { value == 0 }
+            mutating func start() { copy(7) }
+            @Procedure mutating func copy(_ input: Int) { value = input }
+            func skip() {}
+            func finished() {}
+        }
+        """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "BranchingCall")
+            Issue.record("Accepted a procedure call that would return to the other branch")
+        } catch {
+            #expect(String(describing: error).contains("A @Procedure must return to the next labeled process turn."))
+        }
     }
 
     @Test("Ordinary let captures at its declaration and preserves shadowed values")

@@ -29,6 +29,8 @@ struct CanonicalSpecificationEncoder {
         let layout = DeclTable(source: spec)
         field("declarationLayout", layout.canonicalEncoding)
         list("variables", spec.variables, canonicalVariable)
+        let controlFields = spec.variables.filter(\.isControl).map(\.name)
+        if !controlFields.isEmpty { list("controlFields", controlFields) { $0 } }
         let constants = spec.constants.sorted { $0.name < $1.name }.map {
             node("constant", [$0.name, canonicalValue($0.value)])
         }
@@ -51,6 +53,12 @@ struct CanonicalSpecificationEncoder {
         if !spec.stateViews.isEmpty {
             let views = spec.stateViews.map { node("view", [$0.name, canonicalExpression($0.expression)]) }
             list("views", views) { $0 }
+        }
+        if !spec.namedPostconditions.isEmpty {
+            let postconditions = spec.namedPostconditions.map {
+                node("postcondition", [$0.swiftName, $0.name, canonicalExpression($0.expression)])
+            }
+            list("postconditions", postconditions) { $0 }
         }
         if !spec.validationScenarios.isEmpty {
             let properties = layout.properties
@@ -308,11 +316,12 @@ struct CanonicalSpecificationEncoder {
             }
         }
         let tag = definition.evaluatesArgumentsEagerly ? "swift-operator-definition" : "operator-definition"
+        let result = definition.declaredResultType.map { [node("result-type", [nativeTypeKey($0)])] } ?? []
         return node(tag, [
             definition.name,
             canonicalList(parameters),
             node("expression", [stateKey(definition.body, environment: environment, next: &next)])
-        ])
+        ] + result)
     }
     private func canonicalActionCall(_ value: FormalActionCall) -> String { node("actionCall", [value.name, canonicalList(value.arguments.map(canonicalValue))]) }
     private func canonicalList(_ values: [String]) -> String { node("list", values) }

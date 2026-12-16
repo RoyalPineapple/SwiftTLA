@@ -5,86 +5,74 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum DieHardestModel {
-    package struct Configuration {
-        @TLAName("Capacities") @TLADomain(Set<[[String: Int]]>([[["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]]])) package let capacities: [[String: Int]]
-        @TLAName("Goal") package let goal: Int
+package struct DieHardestModel {
+    @TLAName("Capacities") @TLADomain(Set<[[String: Int]]>([[["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]]])) package let capacities: [[String: Int]]
+    @TLAName("Goal") package let goal: Int
+    static let copies = 1...2
+    /// 0 fills a jug, 1 empties it, 2 pours it into another.
+    static let operations = 0...2
+
+    package var c1: [String: Int]
+    package var c2: [String: Int]
+    package var s1: Int = 0
+    package var s2: Int = 0
+
+    init(capacities: [[String: Int]], goal: Int) {
+        self.capacities = capacities
+        self.goal = goal
+        c1 = Dictionary(uniqueKeysWithValues: capacities[0].keys.map { j in (j, 0) })
+        c2 = Dictionary(uniqueKeysWithValues: capacities[1].keys.map { j in (j, 0) })
     }
 
-    package struct State {
-        package var c1: [String: Int]
-        package var c2: [String: Int]
-        package var s1: Int = 0
-        package var s2: Int = 0
-    }
-
-    package enum Action: String, CaseIterable, Sendable {
-        case nextInterleaved = "NextInterleaved"
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "DieHardest") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals)
-            let capacities = config.capacities
-            let goal = config.goal
-            let state = State.initially(in: scope,
-                c1: .value(Dictionary<String, Int>.mapping(over: capacities[1].keys) { _ in 0 }),
-                c2: .value(Dictionary<String, Int>.mapping(over: capacities[2].keys) { _ in 0 }))
-
-            Do(Action.nextInterleaved) {
-                With(Set<Int>([1, 2]), Set<Int>([0, 1, 2])) { copy, operation in
-                    If(copy == 1) {
-                        With(capacities[1].keys) { j in
-                            If(operation == 0) {
-                                state.c1[j].set(capacities[1][j])
-                            }.ElseIf(operation == 1) {
-                                state.c1[j].set(0)
-                            } else: {
-                                With(capacities[1].keys) { k in
-                                    Guard(j != k)
-                                    If(state.c1[j] < capacities[1][k] - state.c1[k]) {
-                                        let amount = state.c1[j]
-                                        state.c1[j].set(0)
-                                        state.c1[k] += amount
-                                    } else: {
-                                        let amount = capacities[1][k] - state.c1[k]
-                                        state.c1[j].set(state.c1[j] - amount)
-                                        state.c1[k].set(capacities[1][k])
-                                    }
-                                }
-                            }
-                        }
-                        state.s1 += 1
-                    } else: {
-                        With(capacities[2].keys) { j in
-                            If(operation == 0) {
-                                state.c2[j].set(capacities[2][j])
-                            }.ElseIf(operation == 1) {
-                                state.c2[j].set(0)
-                            } else: {
-                                With(capacities[2].keys) { k in
-                                    Guard(j != k)
-                                    If(state.c2[j] < capacities[2][k] - state.c2[k]) {
-                                        let amount = state.c2[j]
-                                        state.c2[j].set(0)
-                                        state.c2[k] += amount
-                                    } else: {
-                                        let amount = capacities[2][k] - state.c2[k]
-                                        state.c2[j].set(state.c2[j] - amount)
-                                        state.c2[k].set(capacities[2][k])
-                                    }
-                                }
-                            }
-                        }
-                        state.s2 += 1
-                    }
+    /// Upstream `NextInterleaved`: pick a copy of the puzzle and one fill, empty or pour step on its jugs.
+    @Action("NextInterleaved") mutating func nextInterleaved() {
+        let copy = oneOf(Self.copies)
+        let operation = oneOf(Self.operations)
+        if copy == 1 {
+            let j = oneOf(Set(capacities[0].keys))
+            if operation == 0 {
+                c1[j] = capacities[0][j]!
+            } else if operation == 1 {
+                c1[j] = 0
+            } else {
+                let k = oneOf(Set(capacities[0].keys))
+                require(j != k)
+                if c1[j]! < capacities[0][k]! - c1[k]! {
+                    let amount = c1[j]!
+                    c1[j] = 0
+                    c1[k] = c1[k]! + amount
+                } else {
+                    let amount = capacities[0][k]! - c1[k]!
+                    c1[j] = c1[j]! - amount
+                    c1[k] = capacities[0][k]!
                 }
             }
-            Invariant("NotSolved") {
-                !(state.c1.keys.contains { j in state.c1[j] == goal }
-                    && state.c2.keys.contains { j in state.c2[j] == goal })
+            s1 = s1 + 1
+        } else {
+            let j = oneOf(Set(capacities[1].keys))
+            if operation == 0 {
+                c2[j] = capacities[1][j]!
+            } else if operation == 1 {
+                c2[j] = 0
+            } else {
+                let k = oneOf(Set(capacities[1].keys))
+                require(j != k)
+                if c2[j]! < capacities[1][k]! - c2[k]! {
+                    let amount = c2[j]!
+                    c2[j] = 0
+                    c2[k] = c2[k]! + amount
+                } else {
+                    let amount = capacities[1][k]! - c2[k]!
+                    c2[j] = c2[j]! - amount
+                    c2[k] = capacities[1][k]!
+                }
             }
+            s2 = s2 + 1
         }
+    }
+
+    @Invariant("NotSolved") var notSolved: Bool {
+        !(c1.keys.contains { j in c1[j]! == goal } && c2.keys.contains { j in c2[j]! == goal })
     }
 }
 

@@ -1,0 +1,103 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+@TLAModel
+struct UnitCounter {
+    var count = 0
+
+    @Action("Increment", fairness: .weak)
+    mutating func increment() {
+        require(count < 2)
+        count += 1
+    }
+}
+
+@TLAModel
+struct DelayedCounter {
+    var count = 0
+    var pending = false
+
+    @Action("Read") mutating func read() {
+        require(!pending && count < 2)
+        pending = true
+    }
+
+    @Action("Write") mutating func write() {
+        require(pending)
+        count += 1
+        pending = false
+    }
+
+    @Refinement var progress: UnitCounter.State { .init(count: count) }
+
+    @Refinement("Steps", behavior: .initialAndNext)
+    var steps: UnitCounter.State { UnitCounter.State(count: count) }
+
+    @Refinement("Wrong", behavior: .initialAndNext)
+    var wrong: UnitCounter.State { .init(count: count * 2) }
+}
+
+@TLAModel
+struct BoundedUnitCounter {
+    let limit: Int
+    var value = 0
+
+    @Action("Advance") mutating func advance() {
+        require(value < limit)
+        value += 1
+    }
+}
+
+@TLAModel
+struct ConfiguredProjection {
+    let bound: Int
+    var number = 0
+
+    @Action("Tick") mutating func tick() {
+        require(number < bound)
+        number += 1
+    }
+
+    @Refinement("Bound")
+    var bounded: (configuration: BoundedUnitCounter.Configuration, state: BoundedUnitCounter.State) {
+        (configuration: .init(limit: bound), state: .init(value: number))
+    }
+}
+
+@TLAModel(refinementTarget: true)
+struct PhasedUnitCounter {
+    var count = 0
+    @Control var ready = false
+
+    @Action("Read") mutating func read() {
+        require(!ready && count < 2)
+        ready = true
+    }
+
+    @Action("Write") mutating func write() {
+        require(ready)
+        ready = false
+        count += 1
+    }
+}
+
+@TLAModel
+struct MixedProjectionCounter {
+    var number = 0
+    var pending = false
+
+    @Action("Tick") mutating func tick() {
+        require(number < 2)
+        if pending { number += 1 }
+        pending = !pending
+    }
+
+    @Refinement("Plain", behavior: .initialAndNext)
+    var plain: UnitCounter.State { .init(count: number) }
+
+    @Refinement("Phased", behavior: .initialAndNext)
+    var phased: PhasedUnitCounter.Machine.RefinementState { .init(count: number, ready: pending) }
+
+    @Refinement("OmittedRead", behavior: .initialAndNext)
+    var omittedRead: PhasedUnitCounter.Machine.RefinementState { .init(count: number, ready: false) }
+}

@@ -5,49 +5,50 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum TokenRingModel {
-    package struct Configuration: Sendable {
-        @TLAName("N") package let nodeCount: Int
-        @TLAName("M") package let counterModulus: Int
+package struct TokenRingModel {
+    @TLAName("N") package let nodeCount: Int
+    @TLAName("M") package let counterModulus: Int
+
+    @Assumption var positiveNodeCount: Bool { nodeCount > 0 }
+    @Assumption var positiveModulus: Bool { counterModulus > 0 }
+    @Assumption var sufficientValues: Bool { nodeCount <= counterModulus + 1 }
+
+    var nodes: Range<Int> { 0..<nodeCount }
+    var passers: Range<Int> { 1..<nodeCount }
+
+    @TLAName("c") package var counters: [Int: Int]
+
+    init(nodeCount: Int, counterModulus: Int) {
+        self.nodeCount = nodeCount
+        self.counterModulus = counterModulus
+        counters = oneOf(Dictionary.all(from: 0..<nodeCount, to: 0..<counterModulus))
     }
 
-    package struct State {
-        @TLAName("c") package var counters: [Int: Int]
+    @Action("CreateToken") mutating func createToken() {
+        require(counters[0]! == counters[nodeCount - 1]!)
+        counters[0] = (counters[nodeCount - 1]! + 1) % counterModulus
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("CreateToken") case createToken
-        @TLAName("PassToken") case passToken(i: Int)
+    @Action("PassToken") mutating func passToken(@In(\Self.passers) i: Int) {
+        require(counters[i]! != counters[i - 1]!)
+        counters[i] = counters[i - 1]!
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TokenRing") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.naturals, .finiteSets)
-            Assume(config.nodeCount > 0)
-            Assume(config.counterModulus > 0)
-            Assume(config.nodeCount <= config.counterModulus + 1)
+    @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.createToken, .passToken]) }
 
-            let nodes = 0..<config.nodeCount
-            let values = 0..<config.counterModulus
-            let state = State.initially(in: scope, counters: .oneOf(Functions(from: nodes, to: values)))
+    @Invariant("TypeOK") var typeOK: Bool {
+        Dictionary.all(from: nodes, to: 0..<counterModulus).contains(counters)
+    }
 
-            let createToken = Do(Action.Label.createToken, when: state.counters[0] == state.counters[config.nodeCount - 1]) {
-                state.counters[0].set((state.counters[config.nodeCount - 1] + 1).modulo(config.counterModulus))
-            }
-            let passToken = Do(Action.Label.passToken, over: 1..<config.nodeCount) { i in
-                Guard(state.counters[i] != state.counters[i - 1])
-                state.counters[i].set(state.counters[i - 1])
-            }
-            WeakFairness(anyOf: [createToken, passToken])
-
-            Invariant("TypeOK") { Functions(from: nodes, to: values).contains(state.counters) }
-            let uniqueToken = IntRange(0, through: config.nodeCount).contains { split in
-                (0..<split).allSatisfy { i in state.counters[i] == state.counters[0] }
-                    && (split..<config.nodeCount).allSatisfy { i in state.counters[i] == (state.counters[0] - 1).modulo(config.counterModulus) }
-            }
-            EventuallyAlways("Stab", uniqueToken)
+    /// Upstream `UniqueToken`: the counters read c, ..., c, c - 1, ..., c - 1 for some split, modulo M.
+    var uniqueToken: Bool {
+        (0...nodeCount).contains { split in
+            (0..<split).allSatisfy { i in counters[i]! == counters[0]! }
+                && (split..<nodeCount).allSatisfy { i in counters[i]! == (counters[0]! - 1 + counterModulus) % counterModulus }
         }
     }
+
+    @Temporal("Stab") var stabilizes: TemporalProperty { .eventuallyAlways(uniqueToken) }
 }
 
 package enum TokenRingChecks {

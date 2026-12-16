@@ -539,6 +539,9 @@ package struct TypeChecker: Sendable {
             parameterDomains: parameterDomains,
             checkingRegisterInitializations: checkingRegisterInitializations,
             namedViews: try inputs.semantics.behavior.namedViews.map { ($0.name, try checkView($0.expression, at: "views.\($0.name)")) },
+            namedPostconditions: try inputs.semantics.behavior.namedPostconditions.map { postcondition in
+                try postcondition.map { try checkOperand($0, expected: .bool) }
+            },
             validationScenarios: scenarios,
             initializations: initializations,
             initialInvariant: inputs.semantics.behavior.initialInvariant,
@@ -792,7 +795,7 @@ package struct TypeChecker: Sendable {
 
     /// The fields of a variant case's record and their types: the tag, then the payload tuple or labelled values.
     private static func variantFields(_ declared: CompiledVariantCase) -> [CompiledFieldType] {
-        var fields = [CompiledFieldType(name: CompiledVariantCase.tagField, type: .string)]
+        var fields = [CompiledFieldType(name: declared.tagField, type: .string)]
         if let labels = declared.labels {
             fields += zip(labels, declared.payload).map { CompiledFieldType(name: $0, type: $1) }
         } else if !declared.payload.isEmpty {
@@ -1091,8 +1094,9 @@ package struct TypeChecker: Sendable {
             }
         }
         let parameters = formalParameters.compactMap(\.valueBinder)
+        let resultContext = definition.declaredResultType ?? expected
         let key = CheckedOperatorSpecialization(operation: operation, arguments: valueTypes,
-            resultContext: expected, captures: captured.bindings, callbacks: identities)
+            resultContext: resultContext, captures: captured.bindings, callbacks: identities)
         if activeOperators.contains(where: { active in
             guard active.operation == key.operation, active.arguments.count == key.arguments.count else { return false }
             let pairs = Array(zip(active.arguments, key.arguments))
@@ -1108,7 +1112,7 @@ package struct TypeChecker: Sendable {
         if !activeOperators.contains(key), activeOperators.count >= Self.maximumActiveSpecializations {
             throw CompiledValueType.diagnostic("operator", "native specialization exceeds the compiler limit of \(Self.maximumActiveSpecializations) active function shapes")
         }
-        let context = try Self.operandContext(specializationResults[key] ?? .unknown, expected)
+        let context = try Self.operandContext(specializationResults[key] ?? .unknown, resultContext)
         if activeOperators.contains(key) {
             return .recursive(.init(specialization: key, parameters: parameters, implementation: .recursive,
                 result: context, bindings: bindings, boundOperators: boundOperators, callbackUses: callbackUses, callbackArguments: callbackArguments))
@@ -1161,7 +1165,7 @@ package struct TypeChecker: Sendable {
              .integerDivide, .modulo, .swiftQuotient, .swiftRemainder, .negate, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
              .integerRange, .equal, .notEqual, .subset, .union, .intersection, .setDifference, .setLiteral, .cardinality, .powerSet,
              .sequenceSet, .unionAll, .sequenceFromSet, .functionSet, .tupleAppend, .tupleConcatenate, .operatorApplication, .functionApply,
-             .domain, .sequenceFromFunction:
+             .domain, .sequenceFromFunction, .variantSwitch:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
         case .operatorReference:
             return try checkWorklist(startingWith: .check(expression, expected: expected))
@@ -1201,6 +1205,11 @@ package struct TypeChecker: Sendable {
         // representation. Later raw scalar reads must not erase enum identity.
         if inputs.types.canProjectRead(existing, to: expected) {
             return .checked(.init(type: expected, computationType: existing))
+        }
+        // A shape-only use, such as Cardinality asking for a set of unknown elements,
+        // must not recheck a source whose element representation has already been resolved.
+        if !expected.resolved, (try? CompiledValueType.merge(existing, expected)) == existing {
+            return .checked(.init(type: existing, computationType: existing))
         }
         if expected != .unknown, existing != expected, let source = argumentSources[id] {
             let refinement = ArgumentRefinement(expression: source.expression, bindings: source.scope.bindings, expected: expected)
@@ -1347,7 +1356,7 @@ package struct TypeChecker: Sendable {
                     try expression.validateOperandArity()
                     if let alternatives = expected.unionAlternatives {
                         switch expression.operation {
-                        case .value, .functionLiteral, .setLiteral, .recordLiteral, .union, .intersection, .setDifference:
+                        case .value, .functionLiteral, .setLiteral, .tupleLiteral, .recordLiteral, .union, .intersection, .setDifference:
                             ancestors.append(expression)
                             operandFrames.append([:])
                             trials.append(UnionTrial(expression: expression, expected: expected,
@@ -1469,8 +1478,8 @@ package struct TypeChecker: Sendable {
                         let record = zip(declarations, expression.children).map { CompiledRecordEntry(name: $0, value: $1) }
                         if case .named(let name) = expression.resultType, let variant = enums.variants[name] {
                             // A case of an enum with payloads: the tag names the case, the other fields its payload.
-                            guard case .value(.string(let caseName)) = expression.children.first?.operation,
-                                  let declared = variant.variantCase(named: caseName),
+                            guard case .value(.string(let tag)) = expression.children.first?.operation,
+                                  let declared = variant.variantCase(tagged: tag),
                                   declarations == declared.recordFieldNames else {
                                 throw CompiledValueType.diagnostic("variant.\(name)", "a case of \(name) is a tagged record of its declared case")
                             }
@@ -2778,8 +2787,8 @@ package struct TypeChecker: Sendable {
                         return .init(name: name, type: child.resultType)
                     }
                     if case .named(let name) = expected, let variant = enums.variants[name],
-                       case .value(.string(let caseName))? = ancestors.last?.children.first?.operation,
-                       let declared = variant.variantCase(named: caseName) {
+                       case .value(.string(let tag))? = ancestors.last?.children.first?.operation,
+                       let declared = variant.variantCase(tagged: tag) {
                         let declaredFields = Self.variantFields(declared)
                         for (field, declaration) in zip(fields, declaredFields) {
                             _ = try CompiledValueType.merge(declaration.type, field.type)

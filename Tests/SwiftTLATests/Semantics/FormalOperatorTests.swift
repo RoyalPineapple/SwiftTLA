@@ -1,11 +1,12 @@
+import CompilerFixtures
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 import Testing
 
-@TLAModel
+@TLAModel(.fixture)
 private enum GeneratedHigherOrderFormalModel {
-    struct State {
+    @_FixtureState struct State {
         var counter: Int = 0
     }
 

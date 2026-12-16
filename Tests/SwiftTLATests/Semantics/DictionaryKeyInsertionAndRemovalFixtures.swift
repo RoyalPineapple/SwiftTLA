@@ -1,10 +1,11 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// One-key dictionary changes. `cursor` walks up and down so a long walk meets every key present and absent.
-@TLAModel
+@TLAModel(.fixture)
 enum DictionaryKeySteps {
-    struct State {
+    @_FixtureState struct State {
         var table: [Int: Int]
         var flags: [Bool: Int]
         var cursor: Int
@@ -95,9 +96,9 @@ enum DictionaryKeySteps {
 /// A dictionary that grows and shrinks one key at a time. `count` is the number of keys.
 ///
 /// Each of the three keys is absent, or maps to 0 or 1: 27 reachable states.
-@TLAModel
+@TLAModel(.fixture)
 enum GrowingDictionary {
-    struct State {
+    @_FixtureState struct State {
         var entries: [Int: Int]
         var count: Int
     }
@@ -140,13 +141,13 @@ enum GrowingDictionary {
 }
 
 /// Counts how often each value occurs in the configured input, then forgets the values that occurred once.
-@TLAModel
+@TLAModel(.fixture)
 enum SequentialTally {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Sequences(of: IntRange(0, through: 2))) package let input: [Int]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var pending: [Int]
         var tally: [Int: Int]
         var cursor: Int = 0

@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedAtomicCopyProofModel {
-    struct State {
+    @_FixtureState struct State {
         var first: Int = 0
         var second: Int = 1
     }
@@ -22,9 +23,9 @@ enum GeneratedAtomicCopyProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum RenamedAtomicCopyProofModel {
-    struct State {
+    @_FixtureState struct State {
         var left: Int = 0
         var right: Int = 1
     }
@@ -43,9 +44,9 @@ enum RenamedAtomicCopyProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedBooleanCaptureProofModel {
-    struct State {
+    @_FixtureState struct State {
         var flag: Bool = false
         var mirror: Bool = true
     }
@@ -65,9 +66,9 @@ enum GeneratedBooleanCaptureProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedBooleanEqualityProofModel {
-    struct State {
+    @_FixtureState struct State {
         var flag: Bool = false
         var mirror: Bool = false
     }
@@ -87,9 +88,9 @@ enum GeneratedBooleanEqualityProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedCheckedEqualityProofModel {
-    struct State {
+    @_FixtureState struct State {
         var left: Int
         var right: Int = 3
         var matched: Bool = false
@@ -113,9 +114,9 @@ enum GeneratedCheckedEqualityProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedPredicateCaptureProofModel {
-    struct State {
+    @_FixtureState struct State {
         var left: Int = 2
         var right: Int = 3
         var matched: Bool = false
@@ -136,9 +137,9 @@ enum GeneratedPredicateCaptureProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedScalarGuardProofModel {
-    struct State {
+    @_FixtureState struct State {
         var left: Int
         var right: Int = 3
         var advanced: Bool = false
@@ -161,9 +162,9 @@ enum GeneratedScalarGuardProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedStringGuardProofModel {
-    struct State {
+    @_FixtureState struct State {
         var left: FormalString
         var right: FormalString = "alpha"
         var advanced: Bool = false
@@ -186,9 +187,9 @@ enum GeneratedStringGuardProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedMixedPrefixOverflowModel {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
         var flag: Bool = false
         var limit: Int = 9_223_372_036_854_775_807

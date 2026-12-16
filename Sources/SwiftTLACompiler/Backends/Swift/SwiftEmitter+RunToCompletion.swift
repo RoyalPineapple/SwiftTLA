@@ -78,8 +78,9 @@ enum RunToCompletionSupport {
 struct RunToCompletionPlan {
     let counter: VariableID
     /// The location of the terminating action.
-    let end: ControlLocationID
-    let steps: [ControlLocationID: GeneratedMachineAPI.Action]
+    let end: CompiledValue
+    let steps: [CompiledValue: GeneratedMachineAPI.Action]
+    let locations: [(value: CompiledValue, pattern: String, label: String)]
 }
 
 extension SwiftEmitter {
@@ -122,49 +123,83 @@ extension SwiftEmitter {
 
     private func actionName(_ id: ActionID) -> String { program.layout.actions[id.ordinal].declaration.name }
 
-    /// The control location an action is guarded on: the first conjunct of its body, `counter == location`.
-    private func controlEntry(of action: CompiledAction, counter: VariableID) -> ControlLocationID? {
+    /// Each step must start with a test of exactly one location. The terminating
+    /// step may only frame state after that test, since the runner returns there.
+    private func controlEntry(of action: CompiledAction, counter: VariableID, terminal: Bool) -> CompiledValue? {
         var node = action.body
-        while case .and(let first, _) = node { node = first }
+        while case .and(let first, let rest) = node {
+            if terminal {
+                var pending = [rest]
+                while let item = pending.popLast() {
+                    switch item {
+                    case .unchanged: break
+                    // AlgorithmLowerer seeds the conjunction of terminal writes with TRUE,
+                    // including the empty conjunction of a guard-only stutter.
+                    case .guard_(let guardValue) where guardValue.operation == .value(.boolean(true)): break
+                    case .and(let left, let right): pending += [left, right]
+                    default: return nil
+                    }
+                }
+            }
+            node = first
+        }
         guard case .guard_(let entry) = node, entry.operation == .equal, entry.children.count == 2,
               entry.children[0].operation == .stateVariable(counter) else { return nil }
         switch entry.children[1].operation {
-        case .controlLocation(let location), .value(.controlLocation(let location)): return location
+        case .controlLocation(let location): return .controlLocation(location)
+        case .value(let value): return value
         default: return nil
         }
     }
 
-    /// Every action is disabled away from its own control location, so the action in the plan is
-    /// the only one that can step there.
+    /// The legacy algorithm counter and a Swift enum guarding a complete set
+    /// of methods share one dispatch plan. No case spelling determines an edge.
     func runToCompletionSupport() -> RunToCompletionSupport {
         let counters = program.layout.variables.filter { $0.declaration.origin == .programCounter }
-        guard let counter = counters.first?.id else { return .unavailable(.noControlLocation) }
-        guard counters.count == 1, program.variableTypes[counter] == .controlLocation else {
-            return .unavailable(.controlLocationPerProcess)
+        let counter: VariableID
+        let locations: [(value: CompiledValue, pattern: String, label: String)]
+        if let hidden = counters.first {
+            guard counters.count == 1, program.variableTypes[hidden.id] == .controlLocation else {
+                return .unavailable(.controlLocationPerProcess)
+            }
+            counter = hidden.id
+            locations = program.layout.controlLocations.map {
+                (.controlLocation($0.id), ".location\($0.id.ordinal)", $0.renderedName)
+            }
+        } else {
+            guard let field = program.layout.variables.first(where: { $0.declaration.name == "pc" }),
+                  case .named(let type) = program.variableTypes[field.id],
+                  let cases = program.enums.cases[type], !cases.isEmpty,
+                  Set(cases.map(\.value)).count == cases.count else { return .unavailable(.noControlLocation) }
+            counter = field.id
+            locations = cases.map { ($0.value, "." + enumMember($0.name, of: type), $0.name) }
         }
-        var end: ControlLocationID?
-        var steps: [ControlLocationID: GeneratedMachineAPI.Action] = [:]
-        var owners: [ControlLocationID: String] = [:]
+        var end: CompiledValue?
+        var steps: [CompiledValue: GeneratedMachineAPI.Action] = [:]
+        var owners: [CompiledValue: String] = [:]
         for action in program.behavior.actions {
             let name = actionName(action.id)
-            guard let location = controlEntry(of: action, counter: counter),
+            let terminal = program.layout.actions[action.id.ordinal].isTermination
+                || (counters.isEmpty && name == CompilerControlSymbol.terminatingAction.rawValue)
+            guard let location = controlEntry(of: action, counter: counter, terminal: terminal && counters.isEmpty),
+                  let entry = locations.first(where: { $0.value == location }),
                   let api = model.api.actions.first(where: { $0.compiledAction == action.id }) else {
                 return .unavailable(.actionOutsideControl(name))
             }
             if let owner = owners[location] {
-                let label = program.layout.controlLocations.first { $0.id == location }?.renderedName ?? ""
-                return .unavailable(.sharedControlLocation(location: label, actions: [owner, name]))
+                return .unavailable(.sharedControlLocation(location: entry.label, actions: [owner, name]))
             }
             owners[location] = name
-            if program.layout.actions[action.id.ordinal].isTermination {
+            guard action.bindings.isEmpty else { return .unavailable(.actionTakesPayload(name)) }
+            if terminal {
+                guard end == nil else { return .unavailable(.actionOutsideControl(name)) }
                 end = location
             } else {
-                guard action.bindings.isEmpty else { return .unavailable(.actionTakesPayload(name)) }
                 steps[location] = api
             }
         }
         guard let end else { return .unavailable(.noTermination) }
-        return .plan(.init(counter: counter, end: end, steps: steps))
+        return .plan(.init(counter: counter, end: end, steps: steps, locations: locations))
     }
 
     /// `runToCompletion(maximumSteps:)`, for a program that is one sequential algorithm.
@@ -184,14 +219,14 @@ extension SwiftEmitter {
         var usesContext = false
         var tracksArm = false
         var cases: [String] = []
-        for location in program.layout.controlLocations {
-            let label = String(reflecting: location.renderedName)
-            let pattern = "case .location\(location.id.ordinal):"
-            if location.id == plan.end {
+        for location in plan.locations {
+            let label = String(reflecting: location.label)
+            let pattern = "case \(location.pattern):"
+            if location.value == plan.end {
                 cases.append("\(pattern) return steps")
                 continue
             }
-            guard let action = plan.steps[location.id] else {
+            guard let action = plan.steps[location.value] else {
                 cases.append("\(pattern) throw SwiftTLA.RunToCompletionError.deadlock(location: \(label))")
                 continue
             }
@@ -280,7 +315,7 @@ extension SwiftEmitter {
             \(setup.joined(separator: "\n"))
             var steps: \(nativeIntType) = 0
             while true {
-                switch \(usesLocals ? variable(plan.counter) : "_execution." + variable(plan.counter)) {
+                switch \(try usesLocals ? variable(plan.counter) : stateValue(plan.counter, prefix: "_execution.")) {
                 \(cased)
                 }
                 steps += 1

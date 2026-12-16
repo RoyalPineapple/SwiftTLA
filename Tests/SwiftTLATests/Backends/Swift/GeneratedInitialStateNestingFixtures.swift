@@ -1,12 +1,13 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// Sixteen variables: thirteen with one initial value each and three chosen from a set, the last
 /// one from a set that depends on the first. Each kind used to add a level of nesting to the
 /// generated initial-state code.
-@TLAModel
+@TLAModel(.fixture)
 enum ManyVariableInitialStateModel {
-    struct State {
+    @_FixtureState struct State {
         var c0: Int
         var v0: Int = 0
         var v1: Int = 0

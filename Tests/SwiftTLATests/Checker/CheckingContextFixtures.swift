@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -74,15 +75,15 @@ struct CheckingContextProbe: GeneratedModelMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum TraversalSiblingOrder {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Bool>([false, true])) package let rightFirst: Bool
         @TLADomain(Set<Bool>([false, true])) package let pathLocal: Bool
         @TLADomain(Set<Bool>([false, true])) package let recordInspection: Bool
     }
 
-    struct State {
+    @_FixtureState struct State {
         var phase: Int
         var localReady: Bool
     }
@@ -118,9 +119,9 @@ enum TraversalSiblingOrder {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum TraversalDepthRead {
-    struct State { var phase: Int = 0 }
+    @_FixtureState struct State { var phase: Int = 0 }
     enum Action: String, CaseIterable, Sendable { case advance }
 
     static var spec: TLASpec {

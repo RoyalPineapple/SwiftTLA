@@ -57,7 +57,7 @@ package struct NativeCounterexampleRun: Sendable {
             }
             let replay = try TLCTraceParser(decodesConfiguredInt64: rendered.tlaBundle.usesConfiguredInt64).replayCounterexample(data,
                 initialMachines: initialMachines, renderedActions: rendered.actions,
-                maximumStates: maximumStates, checkingDeadlock: outcome == .deadlock)
+                maximumStates: maximumStates, checkingDeadlock: outcome == .deadlock, globalFreeze: result.checking.globalFreeze)
             let check: ModelCheck
             let nativeResult: PropertyResult?
             switch outcome {

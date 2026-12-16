@@ -4,88 +4,88 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum ReachableModel {
+@TLAModel(named: "MCReachable")
+package struct ReachableModel {
     package enum Node: CaseIterable {
         case n1, n2, n3, n4
     }
 
-    package struct Configuration {
-        @TLAName("Nodes") package let nodes: Set<Node>
-        @TLAName("Root") package let start: Node
+    package enum Location: String, CaseIterable {
+        case explore = "a"
+        case done = "Done"
     }
 
-    package struct State {
-        package var marked: Set<Node>
-        @TLAName("vroot") package var frontier: Set<Node>
-        @TLAName("pc") package var location: String = "a"
+    @TLAName("Nodes") package let nodes: Set<Node>
+    @TLAName("Root") package let start: Node
+
+    package var marked: Set<Node> = []
+    @TLAName("vroot") package var frontier: Set<Node>
+    @TLAName("pc") package var location: Location = .explore
+
+    init(nodes: Set<Node>, start: Node) {
+        self.nodes = nodes
+        self.start = start
+        frontier = Set([start])
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case processFrontierOrFinish = "a"
-        case terminating = "Terminating"
+    @Assumption var validRoot: Bool { nodes.contains(start) }
+
+    var root: Set<Node> { Set([start]) }
+    var successors: [Node: Set<Node>] {
+        Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 }).first { _ in true }!
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "MCReachable") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let nodes = config.nodes
-            let start = config.start
-            let root = Set<Node>().inserting(start)
-            let pairs = Subsets(of: nodes).filter { neighbors in neighbors.count == 2 }
-            let successors = Select(from: Functions(from: nodes, to: pairs)) { _ in true }
+    static func followsEdges(_ path: [Node], in graph: [Node: Set<Node>]) -> Bool {
+        (1..<path.count).allSatisfy { index in graph[path[index - 1]]!.contains(path[index]) }
+    }
 
-            FormalDefinition("FollowsEdges", taking: [Node].self, Dictionary<Node, Set<Node>>.self) { path, graph -> Expr<Bool> in
-                IntRange(1, through: path.count - 1).allSatisfy { i in
-                    graph[path[i]].contains(path[i + 1])
-                }
+    static func reachableFrom(_ starts: Set<Node>, in graph: [Node: Set<Node>], nodes: Set<Node>) -> Set<Node> {
+        let paths = Array.all(of: nodes, counts: 1...nodes.count)
+        return nodes.filter { end in
+            paths.contains { path in
+                starts.contains(path[0]) && path[path.count - 1] == end && Self.followsEdges(path, in: graph)
             }
-            let paths = Sequences(of: nodes, lengths: IntRange(1, through: nodes.count))
-            FormalDefinition("ReachableFrom", taking: Set<Node>.self, Dictionary<Node, Set<Node>>.self) { starts, graph -> Expr<Set<Node>> in
-                nodes.filter { end in
-                    paths.contains { path in
-                        starts.contains(path[1]) && path[path.count] == end
-                            && FormalCall(as: Bool.self, "FollowsEdges", path, graph)
-                    }
-                }
-            }
-
-            let state = State.initially(in: scope,
-                marked: .value(Set<Node>()), frontier: .value(root))
-
-            let processFrontierOrFinish = Do(Action.processFrontierOrFinish) {
-                Guard(state.location == "a")
-                If(state.frontier.isEmpty) {
-                    state.location.set("Done")
-                } else: {
-                    With(state.frontier) { node in
-                        If(state.marked.contains(node)) {
-                            state.frontier.remove(node)
-                        } else: {
-                            state.marked.insert(node)
-                            state.frontier.formUnion(successors[node])
-                        }
-                    }
-                }
-            }
-            let terminating = Do(Action.terminating) {
-                Guard(state.location == "Done")
-                Skip()
-            }
-            WeakFairness(anyOf: [processFrontierOrFinish, terminating])
-
-            let wellTyped = state.marked.isSubset(of: nodes) && state.frontier.isSubset(of: nodes)
-                && Set<String>(["a", "Done"]).contains(state.location) && (state.location != "Done" || state.frontier.isEmpty)
-            let discovered = state.marked.union(state.frontier)
-            let reachable = FormalCall(as: Set<Node>.self, "ReachableFrom", root, successors)
-            let remaining = FormalCall(as: Set<Node>.self, "ReachableFrom", state.frontier, successors)
-            Invariant("TypeOK") { wellTyped }
-            Invariant("Inv1") { wellTyped && state.marked.allSatisfy { node in successors[node].isSubset(of: discovered) } }
-            Invariant("Inv2") { state.marked.union(remaining) == FormalCall(as: Set<Node>.self, "ReachableFrom", discovered, successors) }
-            Invariant("Inv3") { reachable == state.marked.union(remaining) }
-            Invariant("PartialCorrectness") { state.location != "Done" || state.marked == reachable }
-            Eventually("Termination", state.location == "Done")
         }
     }
+
+    @Action("a") mutating func processFrontierOrFinish() {
+        require(location == .explore)
+        if frontier.isEmpty {
+            location = .done
+        } else {
+            let node = oneOf(frontier)
+            if marked.contains(node) {
+                frontier.remove(node)
+            } else {
+                marked.insert(node)
+                frontier.formUnion(successors[node]!)
+            }
+        }
+    }
+
+    @Action("Terminating") mutating func terminating() {
+        require(location == .done)
+    }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.processFrontierOrFinish, .terminating]) }
+
+    var discovered: Set<Node> { marked.union(frontier) }
+    var reachable: Set<Node> { Self.reachableFrom(root, in: successors, nodes: nodes) }
+    var remaining: Set<Node> { Self.reachableFrom(frontier, in: successors, nodes: nodes) }
+    var wellTyped: Bool {
+        marked.isSubset(of: nodes) && frontier.isSubset(of: nodes) && (location != .done || frontier.isEmpty)
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool { wellTyped }
+    @Invariant("Inv1") var markedSuccessors: Bool {
+        wellTyped && marked.allSatisfy { node in successors[node]!.isSubset(of: discovered) }
+    }
+    @Invariant("Inv2") var discoveredReachability: Bool {
+        marked.union(remaining) == Self.reachableFrom(discovered, in: successors, nodes: nodes)
+    }
+    @Invariant("Inv3") var rootReachability: Bool { reachable == marked.union(remaining) }
+    @Invariant("PartialCorrectness") var partialCorrectness: Bool { location != .done || marked == reachable }
+    @Temporal("Termination") var termination: TemporalProperty { .eventually(location == .done) }
 }
 
 package enum ReachableChecks {

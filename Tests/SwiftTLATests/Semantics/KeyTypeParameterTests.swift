@@ -118,7 +118,7 @@ struct KeyTypeParameterTests {
 
     @Test("the TLA+ export declares the key set and binds it to the configured model values")
     func exportDeclaresKeys() throws {
-        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
         let rendered = try model.render(configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(SwiftTLA.ModelValue.first(3))))
         let module = rendered.tlaBundle
         #expect(module.tla.contains("CONSTANTS Key, keys"), "\(module.tla)")
@@ -135,7 +135,7 @@ struct KeyTypeParameterTests {
         try machine.send(.insert(key: key))
         #expect(machine.state.last == [key] && machine.state.seen == [key])
 
-        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
         let bundle = try model.render(configuration: configuration).tlaBundle
         #expect(bundle.cfg.contains("CONSTANT Key = {NEXT}\n"))
         #expect(bundle.cfg.contains("CONSTANT keys = {NEXT}\n"))
@@ -144,7 +144,7 @@ struct KeyTypeParameterTests {
     @Test("TLC finds the states counted by hand, including keys with directive spellings",
           .enabled(if: pinnedTLCIsInstalled), arguments: [["k1", "k2", "k3"], ["NEXT"]])
     func tlcCountsTheStates(names: [String]) throws {
-        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
         let configuration = KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(names.map(SwiftTLA.ModelValue.init)))
         let rendered = try model.render(configuration: configuration)
         let id = names == ["NEXT"] ? "keyed-visit-directive-key" : "keyed-visit"
@@ -171,7 +171,7 @@ struct KeyTypeParameterTests {
         #expect(chains.domain == .sequenceSet(sequences))
         #expect(distinct.domain == .powerSet(sequences))
 
-        let program = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains").program
+        let program = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains").program
         let parameter = try #require(program.layout.parameters.first { $0.reference.name == "expectedDistinct" })
         let domain = try #require(program.behavior.parameterDomains[parameter.binder])
         #expect(program.bindingTypes[parameter.binder] == .set(.array(.parameter("Key"))))
@@ -185,7 +185,7 @@ struct KeyTypeParameterTests {
     func exportsModelValuesInCompositeKeys(last: String) throws {
         let keys = [SwiftTLA.ModelValue("qualify"), SwiftTLA.ModelValue("k2"), SwiftTLA.ModelValue(last)]
         let configuration = chainConfiguration(keys[0], keys[1], keys[2], emptyNamespace: false)
-        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
+        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
         let rendered = try model.render(configuration: configuration)
         let bundle = rendered.tlaBundle
         let cfg = bundle.cfg.split(separator: "\n")
@@ -217,7 +217,7 @@ struct KeyTypeParameterTests {
     func tlcChecksNestedKeyChains(emptyNamespace: Bool) throws {
         let configuration = chainConfiguration(SwiftTLA.ModelValue("k1"), SwiftTLA.ModelValue("k2"),
             SwiftTLA.ModelValue("k3"), emptyNamespace: emptyNamespace)
-        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
+        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains")
         let rendered = try model.render(configuration: configuration)
         let checks: Set<String> = ["InputChains", "QualificationOrder", "DistinctQualifications"]
         try #require(checks.isSubset(of: rendered.checkNames), "\(rendered.checkNames)")

@@ -5,99 +5,82 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum StaleShrink {
+package struct StaleShrink {
     package typealias PastView = Pair<Set<Int>, Set<Int>>
 
-    package struct Configuration {
-        @TLAName("Nodes") package let nodes: Set<Int>
-        @TLAName("R") package let minimumHolders: Int
-        @TLAName("L") package let maximumLag: Int
-        @TLAName("D") package let waitTicks: Int
-        @TLAName("Rule") package let rule: String
+    @TLAName("Nodes") package let nodes: Set<Int>
+    @TLAName("R") package let minimumHolders: Int
+    @TLAName("L") package let maximumLag: Int
+    @TLAName("D") package let waitTicks: Int
+    @TLAName("Rule") package let rule: String
+
+    package var now = 0
+    package var holds: Set<Int>
+    package var intent: [Int: Int]
+    package var announced: Set<Int> = []
+    package var snapshots: [PastView] = []
+
+    init(nodes: Set<Int>, minimumHolders: Int, maximumLag: Int, waitTicks: Int, rule: String) {
+        self.nodes = nodes
+        self.minimumHolders = minimumHolders
+        self.maximumLag = maximumLag
+        self.waitTicks = waitTicks
+        self.rule = rule
+        holds = nodes
+        intent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, 0) })
     }
 
-    package struct State {
-        package var now = 0
-        package var holds: Set<Int>
-        package var intent: [Int: Int]
-        package var announced: Set<Int> = []
-        package var snapshots: [PastView] = []
+    var isPatient: Bool { rule == "patient" }
+    var announcementWindow: Int { waitTicks + 2 * maximumLag + 1 }
+    var horizon: Int { announcementWindow + waitTicks + 2 + (isPatient ? nodes.count * (announcementWindow + 1) : 0) }
+
+    @Assumption var validNodes: Bool { !nodes.isEmpty && nodes.allSatisfy { $0 >= 0 } }
+    @Assumption var validBounds: Bool { minimumHolders >= 0 && maximumLag > 0 && waitTicks > 0 }
+    @Assumption var validRule: Bool { isPatient || rule == "tb" }
+
+    @Action("Announce") mutating func announce(@In(\Self.nodes) node: Int) {
+        require(now < announcementWindow && holds.contains(node) && !announced.contains(node))
+        intent[node] = now + waitTicks
+        announced.insert(node)
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Announce") case announce(node: Int)
-        @TLAName("Recheck") case recheck(node: Int)
-        @TLAName("AdvanceTime") case advanceTime
-        @TLAName("Done") case done
+    @Action("Recheck") mutating func recheck(@In(\Self.nodes) node: Int) {
+        require(holds.contains(node) && intent[node]! == now && intent[node]! != 0)
+        let age = oneOf(1...maximumLag)
+        let view = now >= age ? snapshots[snapshots.count - age] : Pair(first: nodes, second: Set<Int>())
+        let holders = view.first.subtracting(Set([node]))
+        let announcers = view.second
+        let lowerIDs = announcers.filter { $0 < node }
+        let higherIDs = announcers.filter { $0 > node }
+        // V3 discounts lower IDs only. V6 discounts every other announcer.
+        let discounted = isPatient ? announcers.subtracting(Set([node])) : lowerIDs
+        let canLeave = holders.subtracting(discounted).count >= minimumHolders
+        let shouldWait = isPatient && !canLeave && !higherIDs.isEmpty && lowerIDs.isEmpty
+        if canLeave { holds.remove(node) }
+        intent[node] = shouldWait ? now + 1 : 0
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "StaleShrink") {
-            (scope: SpecificationScope, config: Configuration.Fields) in
-            let nodes = config.nodes
-            let isPatient = config.rule == "patient"
-            Assume(!nodes.isEmpty && nodes.allSatisfy { n in n >= 0 })
-            Assume(config.minimumHolders >= 0 && config.maximumLag > 0 && config.waitTicks > 0)
-            Assume(isPatient || config.rule == "tb")
-            let announcementWindow = config.waitTicks + 2 * config.maximumLag + 1
-            let horizon = announcementWindow + config.waitTicks + 2 + If(isPatient, then: nodes.count * (announcementWindow + 1), else: 0)
-            let state = State.initially(in: scope,
-                holds: .value(nodes),
-                intent: .value(Dictionary<Int, Int>.mapping(over: nodes) { _ in 0 }))
+    @Action("AdvanceTime") mutating func advanceTime() {
+        require(now < horizon)
+        require(holds.allSatisfy { node in intent[node]! != now || intent[node]! == 0 })
+        let announcers = nodes.filter { node in intent[node]! != 0 }
+        snapshots.append(Pair(first: holds, second: announcers))
+        if snapshots.count > maximumLag { snapshots = Array(snapshots.dropFirst()) }
+        now += 1
+    }
 
-            Do(Action.Label.announce, over: nodes) { node in
-                Guard(state.now < announcementWindow && state.holds.contains(node) && !state.announced.contains(node))
-                state.intent[node].set(state.now + config.waitTicks)
-                state.announced.insert(node)
-            }
+    @Action("Done") mutating func done() { require(now == horizon) }
 
-            Do(Action.Label.recheck, over: nodes) { node in
-                Guard(state.holds.contains(node) && state.intent[node] == state.now && state.intent[node] != 0)
-                With(IntRange(1, through: config.maximumLag)) { age in
-                    let view = If(state.now >= age,
-                        then: state.snapshots.at(state.snapshots.count - age + 1),
-                        else: Pair<Set<Int>, Set<Int>>.literal(nodes, Set<Int>()))
-                    let holders = view.first().removing(node)
-                    let announcersInView = view.second()
-                    let lowerIDs = announcersInView.filter { other in other < node }
-                    let higherIDs = announcersInView.filter { other in other > node }
-                    // V3 discounts lower IDs only. V6 discounts every other announcer.
-                    let discounted = If(isPatient, then: announcersInView.removing(node), else: lowerIDs)
-                    let canLeave = holders.subtracting(discounted).count >= config.minimumHolders
-                    let shouldWait = isPatient && !canLeave && !higherIDs.isEmpty && lowerIDs.isEmpty
-                    If(canLeave) { state.holds.remove(node) }
-                    state.intent[node].set(If(shouldWait, then: state.now + 1, else: 0))
-                }
+    @Invariant("TypeOK") var typeOK: Bool {
+        now >= 0 && now <= horizon && holds.isSubset(of: nodes) && announced.isSubset(of: nodes)
+            && Set(intent.keys) == nodes && nodes.allSatisfy { node in intent[node]! >= 0 && intent[node]! <= horizon + waitTicks }
+            && snapshots.count <= maximumLag && snapshots.allSatisfy { view in
+                view.first.isSubset(of: nodes) && view.second.isSubset(of: nodes)
             }
-
-            Do(Action.Label.advanceTime) {
-                Guard(state.now < horizon)
-                Guard(state.holds.allSatisfy { n in state.intent[n] != state.now || state.intent[n] == 0 })
-                let announcers = nodes.filter { n in state.intent[n] != 0 }
-                let history = state.snapshots.appending(Pair<Set<Int>, Set<Int>>.literal(state.holds, announcers))
-                state.snapshots.set(If(history.count > config.maximumLag, then: history.tail(), else: history))
-                state.now += 1
-            }
-            Do(Action.Label.done) {
-                Guard(state.now == horizon)
-            }
-
-            Invariant("TypeOK") {
-                state.now >= 0 && state.now <= horizon
-                state.holds.isSubset(of: nodes) && state.announced.isSubset(of: nodes)
-                state.intent.keys == nodes
-                nodes.allSatisfy { n in state.intent[n] >= 0 && state.intent[n] <= horizon + config.waitTicks }
-                state.snapshots.count <= config.maximumLag
-                IntRange(1, through: state.snapshots.count).allSatisfy { i in
-                    let view = state.snapshots.at(i)
-                    return view.first().isSubset(of: nodes) && view.second().isSubset(of: nodes)
-                }
-            }
-            Invariant("Safety") { state.holds.count >= config.minimumHolders }
-            Invariant("Progress") {
-                state.now != horizon || state.announced.isEmpty || nodes.count <= config.minimumHolders || state.holds != nodes
-            }
-        }
+    }
+    @Invariant("Safety") var safety: Bool { holds.count >= minimumHolders }
+    @Invariant("Progress") var progress: Bool {
+        now != horizon || announced.isEmpty || nodes.count <= minimumHolders || holds != nodes
     }
 }
 

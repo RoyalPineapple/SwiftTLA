@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum EvaluatedNumericEnumProjectionFixture {
-    struct State {
+    @_FixtureState struct State {
         var number: Number = Number.one
         var sum: Int = 0
     }

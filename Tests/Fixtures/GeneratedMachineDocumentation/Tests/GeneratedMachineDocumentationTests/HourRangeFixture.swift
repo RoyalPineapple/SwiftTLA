@@ -2,21 +2,14 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum HourRangeFixture {
-    struct State {
-        var hour: Int = -1
+struct HourRangeFixture {
+    var hour: Int = -1
+
+    @Process("clock") mutating func clock() async {
+        while true { await tick() }
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case tick
-    }
+    mutating func tick() { hour += 1 }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "HourRangeFixture") { state in
-            Algorithm("clock") {
-                Loop(Action.tick) { state.hour += 1 }
-                Invariant("ValidHour") { (0...23).contains(state.hour) }
-            }
-        }
-    }
+    @Invariant("ValidHour") var validHour: Bool { (0...23).contains(hour) }
 }

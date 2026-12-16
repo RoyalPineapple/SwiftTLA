@@ -129,6 +129,7 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
     public let body: StateExpr
     public let plusCalPhase: AuthoredPlusCalDeclarationPhase
     public let plusCalDependencies: [String]
+    package let declaredResultType: CompiledValueType?
     package let evaluatesArgumentsEagerly: Bool
     package let sourceIssue: SourceModelIssue?
 
@@ -145,7 +146,9 @@ public struct FormalOperatorDefinition: Hashable, Sendable {
 
     package init(name: String, parameters: [FormalParameter], body: StateExpr,
                  plusCalPhase: AuthoredPlusCalDeclarationPhase = .prelude, plusCalDependencies: [String] = [],
+                 declaredResultType: CompiledValueType? = nil,
                  evaluatesArgumentsEagerly: Bool) {
+        self.declaredResultType = declaredResultType
         self.evaluatesArgumentsEagerly = evaluatesArgumentsEagerly
         self.name = name
         self.parameters = parameters
@@ -392,7 +395,8 @@ public indirect enum StateExpr: Hashable, Sendable {
     case swiftLetValue(String, StateExpr, StateExpr)
     case letIn([LocalOperator], StateExpr)
     /// A `switch` over a value of an enum whose cases carry payloads: one arm for each case, in declaration order.
-    /// TLA+ reads it as a `CASE` on the record's tag with a `LET` for each bound payload value.
+    /// TLA+ reads it as a `CASE` on the record's tag with a `LET` for each bound payload value. A value read from a
+    /// payload where a case pattern has matched (`if case`) has the matching arm alone, and is not read elsewhere.
     case variantSwitch(StateExpr, [StateVariantArm])
 
     package var isSwiftLetValue: Bool {
@@ -408,9 +412,15 @@ public struct StateVariantArm: Hashable, Sendable {
     public let labels: [String]?
     public let bindings: [String?]
     public let body: StateExpr
+    /// The string the subject's tag field holds in this case, and that field's name (`CompiledVariantCase`).
+    package let tag: String
+    package let tagField: String
 
-    package init(caseName: String, labels: [String]?, bindings: [String?], body: StateExpr) {
+    package init(caseName: String, labels: [String]?, bindings: [String?], body: StateExpr,
+                 tag: String, tagField: String) {
         self.caseName = caseName
+        self.tag = tag
+        self.tagField = tagField
         self.labels = labels
         self.bindings = bindings
         self.body = body

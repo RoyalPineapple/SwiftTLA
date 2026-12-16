@@ -13,7 +13,15 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = "Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/"
+GETTING_STARTED = "Documentation/GettingStarted.md"
+SAVE_BADGE_TESTS = (
+    "Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/SaveBadgeWalkthroughTests.swift"
+)
+SAVE_BADGE_TEST_EXAMPLES = ("save-badge-exploration", "save-badge-regression")
 EXAMPLES = {
+    GETTING_STARTED: {
+        "save-badge-model": "SaveBadge.swift",
+    },
     "Documentation/DraftSaveWalkthrough.md": {
         "draft-save-walkthrough": "DraftSaveWalkthrough.swift",
     },
@@ -31,23 +39,31 @@ EXAMPLES = {
         "generated-machine-testing": "GeneratedMachineTests.swift",
     },
 }
-LINKED_DOCUMENTS = ["Documentation/GettingStarted.md", "Documentation/Adoption.md", *EXAMPLES]
+LINKED_DOCUMENTS = ["Documentation/Adoption.md", *EXAMPLES]
 
 failures = []
 
 
-def snippet(identifier, text):
+def snippet(identifier, text, language="swift"):
     marker = text.find(f"**Example ID:** `{identifier}`")
     if marker < 0:
         return None
-    opening = text.find("```swift", marker)
+    fence = f"```{language}"
+    opening = text.find(fence, marker)
     if opening < 0:
         return None
-    start = opening + len("```swift")
+    start = opening + len(fence)
     closing = text.find("```", start)
     if closing < 0:
         return None
     return text[start:closing].strip("\n")
+
+
+def check_example(document, identifier, actual, expected, source):
+    if actual is None:
+        failures.append(f"{document}: no Swift example with Example ID `{identifier}`")
+    elif actual != expected:
+        failures.append(f"{document}: example `{identifier}` differs from {source}")
 
 
 def anchors(text):
@@ -66,11 +82,30 @@ for document, examples in EXAMPLES.items():
     text = (ROOT / document).read_text(encoding="utf-8")
     for identifier, source in examples.items():
         expected = (ROOT / SOURCES / source).read_text(encoding="utf-8").strip("\n")
-        actual = snippet(identifier, text)
-        if actual is None:
-            failures.append(f"{document}: no Swift example with Example ID `{identifier}`")
-        elif actual != expected:
-            failures.append(f"{document}: example `{identifier}` differs from {SOURCES}{source}")
+        check_example(document, identifier, snippet(identifier, text), expected, SOURCES + source)
+
+guide = (ROOT / GETTING_STARTED).read_text(encoding="utf-8")
+save_badge_tests = (ROOT / SAVE_BADGE_TESTS).read_text(encoding="utf-8")
+for identifier in SAVE_BADGE_TEST_EXAMPLES:
+    _, begin, tail = save_badge_tests.partition(f"// BEGIN {identifier}\n")
+    expected, end, _ = tail.partition(f"\n// END {identifier}")
+    if not begin or not end:
+        failures.append(f"{SAVE_BADGE_TESTS}: missing fixture region for `{identifier}`")
+    else:
+        check_example(GETTING_STARTED, identifier, snippet(identifier, guide), expected, SAVE_BADGE_TESTS)
+
+broken = (ROOT / SOURCES / "SaveBadge.swift").read_text(encoding="utf-8")
+repaired_source = SOURCES + "RepairedSaveBadge.swift"
+repaired = (ROOT / repaired_source).read_text(encoding="utf-8")
+repair = (snippet("save-badge-repair", guide, "diff") or "").splitlines()
+if len(repair) != 2 or not (repair[0].startswith("-") and repair[1].startswith("+")):
+    failures.append(f"{GETTING_STARTED}: expected a one-line diff with Example ID `save-badge-repair`")
+else:
+    previous, replacement = repair[0][1:] + "\n", repair[1][1:] + "\n"
+    if broken.count(previous) != 1 or broken.count("struct SaveBadge {") != 1:
+        failures.append(f"{GETTING_STARTED}: the documented repair must match one line of SaveBadge.swift")
+    elif broken.replace(previous, replacement).replace("struct SaveBadge {", "struct RepairedSaveBadge {") != repaired:
+        failures.append(f"{GETTING_STARTED}: the documented repair differs from {repaired_source}")
 
 for document in LINKED_DOCUMENTS:
     path = ROOT / document
@@ -90,4 +125,5 @@ for failure in failures:
     print(failure, file=sys.stderr)
 if failures:
     sys.exit(1)
-print(f"documentation: {sum(map(len, EXAMPLES.values()))} examples and local guide links are consistent")
+count = sum(map(len, EXAMPLES.values())) + len(SAVE_BADGE_TEST_EXAMPLES) + 1
+print(f"documentation: {count} examples and local guide links are consistent")

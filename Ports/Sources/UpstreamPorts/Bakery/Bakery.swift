@@ -1,180 +1,205 @@
-// Processes choose numbered tickets and wait their turn to enter a critical section.
+// Lamport's Bakery algorithm, checked from all states satisfying its inductive invariant.
 // https://github.com/tlaplus/Examples/blob/e49bb98b42b19f73a9b9f449e6b6563a44156406/specifications/Bakery-Boulangerie/Bakery.tla
 
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum BakeryModel {
-    package struct State {
-        package var num: [Int: Int]
-        package var flag: [Int: Bool]
+@TLAModel(named: "Bakery")
+package struct BakeryModel {
+    @TLAName("N") package let processCount: Int
+    @TLAName("MaxNat") package let maximumNatural: Int
+
+    @TLAName("num") package var numbers: [Int: Int]
+    @TLAName("flag") package var choosing: [Int: Bool]
+    @Control var unchecked: [Int: Set<Int>]
+    @Control @TLAName("max") var maxima: [Int: Int]
+    @Control @TLAName("nxt") var nextMembers: [Int: Int]
+
+    init(processCount: Int, maximumNatural: Int) {
+        self.processCount = processCount
+        self.maximumNatural = maximumNatural
+        numbers = oneOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
+        choosing = oneOf(Dictionary.all(from: 1...processCount, to: Set([false, true])))
+        unchecked = oneOf(Dictionary.all(from: 1...processCount, to: Set.all(subsetsOf: 1...processCount)))
+        maxima = oneOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
+        nextMembers = oneOf(Dictionary.all(from: 1...processCount, to: 1...processCount))
     }
 
-    package enum Action: Hashable, Sendable {
-        case ncs(process: Int)
-        case e1(process: Int)
-        case e2(process: Int)
-        case e3(process: Int)
-        case e4(process: Int)
-        case w1(process: Int)
-        case w2(process: Int)
-        case cs(process: Int)
-        case exit(process: Int)
-    }
+    var processes: ClosedRange<Int> { 1...processCount }
+    var tickets: ClosedRange<Int> { 0...maximumNatural }
 
-    package struct Configuration {
-        @TLAName("N") package let processCount: Int
-        @TLAName("MaxNat") package let maximumNatural: Int
-    }
+    @Assumption var validMaximum: Bool { maximumNatural >= 0 }
+    @Assumption var validPopulation: Bool { tickets.contains(processCount) }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Bakery") { (scope: SpecificationScope, config: Configuration.Fields) in
-            Extends(.integers)
-            Assume(config.maximumNatural >= 0)
-            Assume(IntRange(0, through: config.maximumNatural).contains(config.processCount))
-            let Procs: Expr<Set<Int>> = IntRange(1, through: config.processCount)
-            let Nat: Expr<Set<Int>> = IntRange(0, through: config.maximumNatural)
-
-            let state = State.initially(in: scope,
-                num: .oneOf(Functions(from: Procs, to: Nat)),
-                flag: .oneOf(Functions(from: Procs, to: Set<Bool>([false, true]))))
-            Algorithm("Bakery") {
-                Each(Procs, fairness: .weak(excluding: [Action.Label.ncs])) { (selfID: ProcessIdentifier<Int>, scope: ProcessScope) in
-                    let unchecked: LocalVariable<Set<Int>> = scope.localVar(in: Subsets(of: Procs))
-                    let max: LocalVariable<Int> = scope.localVar(in: Nat)
-                    let nxt: LocalVariable<Int> = scope.localVar(in: Procs)
-                    let uncheckeds = unchecked.family(for: Int.self)
-                    let maxima = max.family(for: Int.self)
-                    let nextMembers = nxt.family(for: Int.self)
-
-                    Do(Action.Label.ncs) { Skip() }
-
-                    Do(Action.Label.e1) {
-                        Either {
-                            state.flag[selfID].set(!state.flag[selfID])
-                            Goto(Action.Label.e1)
-                        } or: {
-                            state.flag[selfID].set(true)
-                            unchecked.set(Procs.removing(selfID))
-                            max.set(0)
-                        }
-                    }
-
-                    While(Action.Label.e2, !unchecked.isEmpty) {
-                        With(unchecked) { process in
-                            unchecked.remove(process)
-                            If(state.num[process] > max) { max.set(state.num[process]) }
-                        }
-                    }
-
-                    Do(Action.Label.e3) {
-                        Either {
-                            With(Nat) { ticket in
-                                state.num[selfID].set(ticket.expr)
-                                Goto(Action.Label.e3)
-                            }
-                        } or: {
-                            With(Nat) { ticket in
-                                Guard(ticket.expr > max)
-                                state.num[selfID].set(ticket.expr)
-                            }
-                        }
-                    }
-
-                    Do(Action.Label.e4) {
-                        Either {
-                            state.flag[selfID].set(!state.flag[selfID])
-                            Goto(Action.Label.e4)
-                        } or: {
-                            state.flag[selfID].set(false)
-                            unchecked.set(Procs.removing(selfID))
-                        }
-                    }
-
-                    Do(Action.Label.w1) {
-                        If(!unchecked.isEmpty) {
-                            With(unchecked) { process in
-                                nxt.set(process.expr)
-                                Guard(!state.flag[process])
-                                Goto(Action.Label.w2)
-                            }
-                        } else: { Goto(Action.Label.cs) }
-                    }
-
-                    Do(Action.Label.w2) {
-                        Guard(state.num[nxt] == 0 || state.num[selfID] < state.num[nxt]
-                            || (state.num[selfID] == state.num[nxt] && selfID < nxt))
-                        unchecked.remove(nxt.expr)
-                        Goto(Action.Label.w1)
-                    }
-
-                    Do(Action.Label.cs) { Skip() }
-
-                    Do(Action.Label.exit) {
-                        Either {
-                            With(Nat) { ticket in
-                                state.num[selfID].set(ticket.expr)
-                                Goto(Action.Label.exit)
-                            }
-                        } or: {
-                            state.num[selfID].set(0)
-                            Goto(Action.Label.ncs)
-                        }
-                    }
-
-                    let domainsOK: Expr<Bool> = state.num.keys == Procs && state.flag.keys == Procs
-                        && uncheckeds.keys == Procs && maxima.keys == Procs && nextMembers.keys == Procs
-                    let valuesOK: Expr<Bool> = Nat.contains(state.num[selfID])
-                        && Set<Bool>([false, true]).contains(state.flag[selfID])
-                        && unchecked.isSubset(of: Procs) && Nat.contains(max) && Procs.contains(nxt)
-                    let locationOK: Expr<Bool> = At(Action.Label.ncs, selfID) || At(Action.Label.e1, selfID)
-                        || At(Action.Label.e2, selfID) || At(Action.Label.e3, selfID) || At(Action.Label.e4, selfID)
-                        || At(Action.Label.w1, selfID) || At(Action.Label.w2, selfID) || At(Action.Label.cs, selfID)
-                        || At(Action.Label.exit, selfID)
-                    let typeOK: Expr<Bool> = domainsOK && valuesOK && locationOK
-                    let activeTicket: Expr<Bool> = !(At(Action.Label.e4, selfID) || At(Action.Label.w1, selfID)
-                        || At(Action.Label.w2, selfID) || At(Action.Label.cs, selfID)) || state.num[selfID] != 0
-                    let choosingFlag: Expr<Bool> = !(At(Action.Label.e2, selfID) || At(Action.Label.e3, selfID)) || state.flag[selfID]
-                    let distinctNext: Expr<Bool> = !At(Action.Label.w2, selfID) || nxt != selfID
-                    let excludesSelf: Expr<Bool> = !(At(Action.Label.w1, selfID) || At(Action.Label.w2, selfID))
-                        || !unchecked.contains(selfID)
-                    let observedMaximum: Expr<Bool> = !(At(Action.Label.w2, selfID)
-                        && ((At(Action.Label.e2, nxt) && !uncheckeds[nxt].contains(selfID)) || At(Action.Label.e3, nxt)))
-                        || maxima[nxt] >= state.num[selfID]
-
-                    Invariant("TypeOK") { typeOK }
-                    let Inv = Invariant {
-                        typeOK && activeTicket && choosingFlag && distinctNext
-                            && excludesSelf && observedMaximum
-                            && Procs.allSatisfy { (other: WithValue<Int>) -> Expr<Bool> in
-                                let passedMember = (At(Action.Label.w1, selfID) || At(Action.Label.w2, selfID))
-                                    && !unchecked.contains(other) && other != selfID
-                                let criticalMember = At(Action.Label.cs, selfID) && other != selfID
-                                let idle = At(Action.Label.ncs, other) || At(Action.Label.e1, other) || At(Action.Label.exit, other)
-                                let scanning = At(Action.Label.e2, other)
-                                    && (uncheckeds[other].contains(selfID) || maxima[other] >= state.num[selfID])
-                                let choosing = At(Action.Label.e3, other) && maxima[other] >= state.num[selfID]
-                                let waiting = At(Action.Label.w1, other) || At(Action.Label.w2, other)
-                                let laterTicket = state.num[selfID] < state.num[other]
-                                    || (state.num[selfID] == state.num[other] && selfID < other)
-                                let competing = (At(Action.Label.e4, other) || waiting) && laterTicket
-                                    && (!waiting || uncheckeds[other].contains(selfID))
-                                let before = state.num[selfID] > 0 && (idle || scanning || choosing || competing)
-                                return !(passedMember || criticalMember) || before
-                            }
-                    }
-                    InitialStates(satisfying: Inv)
-                }
-
-                Invariant("MutualExclusion") {
-                    Procs.allSatisfy { first in
-                        Procs.allSatisfy { second in
-                            first == second || !(At(Action.Label.cs, first) && At(Action.Label.cs, second))
-                        }
-                    }
-                }
+    @Process("Bakery")
+    mutating func baker(@In(\Self.processes) id: Int) async {
+        while true {
+            await outside(id)
+            await beginChoosing(id)
+            let maximum = await findMaximum(id)
+            await chooseTicket(id, above: maximum)
+            await finishChoosing(id)
+            while let peer = await selectPeer(id) {
+                await waitForTicket(id, peer: peer)
             }
+            await criticalSection(id)
+            await releaseTicket(id)
+        }
+    }
+
+    @TLAName("ncs")
+    func outside(_ id: Int) {}
+
+    @TLAName("e1")
+    mutating func beginChoosing(_ id: Int) -> Progress<Void> {
+        let retry = oneOf(Set([false, true]))
+        if retry {
+            choosing[id] = !choosing[id]!
+            return .pending
+        } else {
+            choosing[id] = true
+            unchecked[id] = Set(processes).subtracting(Set([id]))
+            maxima[id] = 0
+            return .completed()
+        }
+    }
+
+    @TLAName("e2")
+    mutating func findMaximum(_ id: Int) -> Progress<Int> {
+        if unchecked[id]!.isEmpty {
+            return .completed(maxima[id]!)
+        } else {
+            let other = oneOf(unchecked[id]!)
+            unchecked[id]!.remove(other)
+            if numbers[other]! > maxima[id]! {
+                maxima[id] = numbers[other]!
+            }
+            return .pending
+        }
+    }
+
+    @TLAName("e3")
+    mutating func chooseTicket(_ id: Int, above maximum: Int) -> Progress<Void> {
+        let retry = oneOf(Set([false, true]))
+        let ticket = oneOf(tickets)
+        if retry {
+            numbers[id] = ticket
+            return .pending
+        } else {
+            require(ticket > maximum)
+            numbers[id] = ticket
+            return .completed()
+        }
+    }
+
+    @TLAName("e4")
+    mutating func finishChoosing(_ id: Int) -> Progress<Void> {
+        let retry = oneOf(Set([false, true]))
+        if retry {
+            choosing[id] = !choosing[id]!
+            return .pending
+        } else {
+            choosing[id] = false
+            unchecked[id] = Set(processes).subtracting(Set([id]))
+            return .completed()
+        }
+    }
+
+    @TLAName("w1")
+    mutating func selectPeer(_ id: Int) -> Int? {
+        if unchecked[id]!.isEmpty {
+            return nil
+        } else {
+            let other = oneOf(unchecked[id]!)
+            nextMembers[id] = other
+            require(!choosing[other]!)
+            return nextMembers[id]!
+        }
+    }
+
+    @TLAName("w2")
+    mutating func waitForTicket(_ id: Int, peer other: Int) {
+        let mine = numbers[id]!
+        let theirs = numbers[other]!
+        require(theirs == 0 || mine < theirs || (mine == theirs && id < other))
+        unchecked[id]!.remove(other)
+    }
+
+    @TLAName("cs")
+    func criticalSection(_ id: Int) {}
+
+    @TLAName("exit")
+    mutating func releaseTicket(_ id: Int) -> Progress<Void> {
+        let retry = oneOf(Set([false, true]))
+        if retry {
+            let ticket = oneOf(tickets)
+            numbers[id] = ticket
+            return .pending
+        } else {
+            numbers[id] = 0
+            return .completed()
+        }
+    }
+
+    @Fairness var fairScheduling: FairnessRule<Action> {
+        .weakForEachProcess(excluding: [.outside])
+    }
+
+    @Invariant("MutualExclusion") var mutualExclusion: Bool {
+        processes.allSatisfy { first in
+            processes.allSatisfy { second in
+                first == second || !(position(of: first) == .criticalSection && position(of: second) == .criticalSection)
+            }
+        }
+    }
+
+    var validState: Bool {
+        Dictionary.all(from: processes, to: tickets).contains(numbers)
+            && Dictionary.all(from: processes, to: Set([false, true])).contains(choosing)
+            && Dictionary.all(from: processes, to: Set.all(subsetsOf: processes)).contains(unchecked)
+            && Dictionary.all(from: processes, to: tickets).contains(maxima)
+            && Dictionary.all(from: processes, to: processes).contains(nextMembers)
+            && processes.allSatisfy { id in
+                position(of: id) == .outside || position(of: id) == .beginChoosing
+                    || position(of: id) == .findMaximum || position(of: id) == .chooseTicket
+                    || position(of: id) == .finishChoosing || position(of: id) == .selectPeer
+                    || position(of: id) == .waitForTicket || position(of: id) == .criticalSection
+                    || position(of: id) == .releaseTicket
+            }
+    }
+
+    @Invariant("TypeOK") var typeOK: Bool { validState }
+
+    @SwiftTLAMacros.Initial
+    @Invariant("Inv") var inductiveInvariant: Bool {
+        validState && processes.allSatisfy { id in
+            let waiting = position(of: id) == .selectPeer || position(of: id) == .waitForTicket
+            let critical = position(of: id) == .criticalSection
+            let activeTicket = !(position(of: id) == .finishChoosing || waiting || critical) || numbers[id]! != 0
+            let choosingFlag = !(position(of: id) == .findMaximum || position(of: id) == .chooseTicket) || choosing[id]!
+            let next = nextMembers[id]!
+            let distinctNext = position(of: id) != .waitForTicket || next != id
+            let excludesSelf = !waiting || !unchecked[id]!.contains(id)
+            let peerObserved = (position(of: next) == .findMaximum && !unchecked[next]!.contains(id))
+                || position(of: next) == .chooseTicket
+            let observedMaximum = !(position(of: id) == .waitForTicket && peerObserved) || maxima[next]! >= numbers[id]!
+            return activeTicket && choosingFlag && distinctNext && excludesSelf && observedMaximum
+                && processes.allSatisfy { other in
+                    let passed = waiting && !unchecked[id]!.contains(other)
+                    let mine = numbers[id]!
+                    let theirs = numbers[other]!
+                    let idle = position(of: other) == .outside || position(of: other) == .beginChoosing
+                        || position(of: other) == .releaseTicket
+                    let scanning = position(of: other) == .findMaximum
+                        && (unchecked[other]!.contains(id) || maxima[other]! >= mine)
+                    let selecting = position(of: other) == .chooseTicket && maxima[other]! >= mine
+                    let peerWaiting = position(of: other) == .selectPeer || position(of: other) == .waitForTicket
+                    let laterTicket = mine < theirs || (mine == theirs && id < other)
+                    let competing = (position(of: other) == .finishChoosing || peerWaiting) && laterTicket
+                        && (!peerWaiting || unchecked[other]!.contains(id))
+                    let before = mine > 0 && (idle || scanning || selecting || competing)
+                    return !(other != id && (critical || passed)) || before
+                }
         }
     }
 }

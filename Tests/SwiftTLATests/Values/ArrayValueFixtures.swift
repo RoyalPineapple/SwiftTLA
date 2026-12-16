@@ -1,17 +1,18 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ArrayValueMachine {
     enum Choice: CaseIterable {
         case one, two
     }
 
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<[Int]>([[Int](), [Int]([2, 1, 2])])) package let input: [Int]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var row: [Int] = [Int]()
         var choices: [Choice]
     }
@@ -34,15 +35,15 @@ enum ArrayValueMachine {
             }
             Do(Action.select) { Assign(state.row, to: state.row.selecting { element in element != 2 }) }
             Invariant("Shape") { state.row.count <= 4 && state.choices.count == 3 && state.choices[1.expr] == Choice.one }
-            SwiftTLA.Validation("empty", label: "Empty") { Bind(config.input, to: Array<Int>([])) }
-            SwiftTLA.Validation("repeated", label: "Repeated") { Bind(config.input, to: Array<Int>([2, 1, 2])) }
+            Validation("empty", label: "Empty") { Bind(config.input, to: Array<Int>([])) }
+            Validation("repeated", label: "Repeated") { Bind(config.input, to: Array<Int>([2, 1, 2])) }
         }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ArrayAppendReadMachine {
-    struct State {
+    @_FixtureState struct State {
         var sequence: [Int] = [Int]()
         var result: Int = 0
     }
@@ -66,9 +67,9 @@ enum ArrayAppendReadMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ArrayReadOutsideDomainMachine {
-    struct State {
+    @_FixtureState struct State {
         var sequence: [Int] = [Int]()
         var result: Int = 0
     }
@@ -84,9 +85,9 @@ enum ArrayReadOutsideDomainMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SequenceEditBoundsMachine {
-    struct State {
+    @_FixtureState struct State {
         var row: [Int]
         var position: Int
     }
@@ -108,9 +109,9 @@ enum SequenceEditBoundsMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum EmptySequenceReadMachine {
-    struct State {
+    @_FixtureState struct State {
         var sequence: [Int] = [Int]()
         var head: Int = 0
         var tail: [Int] = [Int]()
@@ -129,13 +130,13 @@ enum EmptySequenceReadMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ArrayPredicateSearchMachine {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Sequences(of: IntRange(-1, through: 3))) package let input: [Int]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var values: [Int]
         var found: Bool = false
         var kept: [Int] = [Int]()
@@ -167,9 +168,9 @@ enum ArrayPredicateSearchMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SequenceDirectionMachine {
-    struct State {
+    @_FixtureState struct State {
         var values: [Int] = [1, 2, 3]
         var result: Int = 0
     }
@@ -190,9 +191,9 @@ enum SequenceDirectionMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SequenceModuloDirectionMachine {
-    struct State {
+    @_FixtureState struct State {
         var values: [Int] = [1, 2, 3]
         var result: Int = -1
     }
@@ -211,9 +212,9 @@ enum SequenceModuloDirectionMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum FlagFoldMachine {
-    struct State {
+    @_FixtureState struct State {
         var flags: [Bool] = [true, false]
         var forward: Bool = false
         var backward: Bool = false
@@ -234,13 +235,13 @@ enum FlagFoldMachine {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum CheckedSequenceFoldMachine {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Sequences(of: IntRange(8, through: 11))) let input: [Int]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var values: [Int]
         var result: Int = 0
     }

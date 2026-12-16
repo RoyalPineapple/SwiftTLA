@@ -48,7 +48,7 @@ package struct SourceParseDiagnostic: Error, Sendable, Hashable, CustomStringCon
         source: String,
         expected: String = "a supported SwiftTLA declaration or expression",
         actual: String = "",
-        nextSafeAction: String = "Rewrite this source fragment using the supported SwiftTLA builder form, then compile again."
+        nextSafeAction: String = "Rewrite this declaration or expression using supported SwiftTLA model syntax."
     ) {
         self.init(
             code: nil,
@@ -70,7 +70,7 @@ package struct SourceParseDiagnostic: Error, Sendable, Hashable, CustomStringCon
         sourceSpan: CompilerSourceSpan,
         expected: String = "a supported SwiftTLA declaration or expression",
         actual: String = "",
-        nextSafeAction: String = "Rewrite this source fragment using the supported SwiftTLA builder form, then compile again.",
+        nextSafeAction: String = "Rewrite this declaration or expression using supported SwiftTLA model syntax.",
         replacementExpression: String? = nil
     ) {
         self.code = code

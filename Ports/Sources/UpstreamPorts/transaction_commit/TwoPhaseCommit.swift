@@ -6,7 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum TwoPhaseCommitModel {
+package struct TwoPhaseCommitModel {
     package enum Manager: CaseIterable {
         case r1, r2, r3
     }
@@ -20,95 +20,79 @@ package enum TwoPhaseCommitModel {
         case committed, aborted
     }
 
-    package enum MessageKind: String, CaseIterable, Sendable {
-        case prepared = "Prepared"
-        case commit = "Commit"
-        case abort = "Abort"
+    /// A message, tagged with its upstream `type`: `[type |-> "Prepared", rm |-> r1]`, `[type |-> "Commit"]`.
+    @TLATag("type")
+    package enum Message: Hashable {
+        @TLAName("Prepared") case prepared(rm: Manager)
+        @TLAName("Commit") case commit
+        @TLAName("Abort") case abort
     }
 
-    package struct Prepared: Hashable, Sendable {
-        package let type: MessageKind
-        package let rm: Manager
+    @TLAName("RM") package let resourceManagers: Set<Manager>
+
+    @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
+    @TLAName("tmState") package var coordinatorState: Coordinator = .undecided
+    @TLAName("tmPrepared") package var preparedManagers: Set<Manager> = []
+    @TLAName("msgs") package var messages: Set<Message> = []
+
+    init(resourceManagers: Set<Manager>) {
+        self.resourceManagers = resourceManagers
+        resourceManagerStates = Dictionary(uniqueKeysWithValues: resourceManagers.map { manager in (manager, Phase.working) })
     }
 
-    package struct Broadcast: Hashable, Sendable {
-        package let type: MessageKind
+    @Action("TMRcvPrepared") mutating func recordPreparedManager(manager: Manager) {
+        require(resourceManagers.contains(manager))
+        require(coordinatorState == .undecided)
+        require(messages.contains(.prepared(rm: manager)))
+        preparedManagers.insert(manager)
     }
 
-    package typealias Message = OneOf<Prepared, Broadcast>
-
-    package struct State {
-        @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
-        @TLAName("tmState") package var coordinatorState: Coordinator = Coordinator.undecided
-        @TLAName("tmPrepared") package var preparedManagers: Set<Manager>
-        @TLAName("msgs") package var messages: Set<Message>
+    @Action("TMCommit") mutating func broadcastCommit() {
+        require(coordinatorState == .undecided && preparedManagers == resourceManagers)
+        coordinatorState = .committed
+        messages.insert(.commit)
     }
 
-    package struct Configuration {
-        @TLAName("RM") package let resourceManagers: Set<Manager>
+    @Action("TMAbort") mutating func broadcastAbort() {
+        require(coordinatorState == .undecided)
+        coordinatorState = .aborted
+        messages.insert(.abort)
     }
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("TMRcvPrepared") case recordPreparedManager(manager: Manager)
-        @TLAName("TMCommit") case broadcastCommit
-        @TLAName("TMAbort") case broadcastAbort
-        @TLAName("RMPrepare") case prepareAndNotifyCoordinator(manager: Manager)
-        @TLAName("RMChooseToAbort") case abortLocally(manager: Manager)
-        @TLAName("RMRcvCommitMsg") case applyCommitMessage(manager: Manager)
-        @TLAName("RMRcvAbortMsg") case applyAbortMessage(manager: Manager)
+    @Action("RMPrepare") mutating func prepareAndNotifyCoordinator(manager: Manager) {
+        require(resourceManagers.contains(manager))
+        require(resourceManagerStates[manager] == .working)
+        resourceManagerStates[manager] = .prepared
+        messages.insert(.prepared(rm: manager))
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "TwoPhase") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let resourceManagers = config.resourceManagers
-            let state = State.initially(in: scope,
-                resourceManagerStates: .value(Dictionary<Manager, Phase>.mapping(over: resourceManagers) { _ in Phase.working }),
-                preparedManagers: .value(Set<Manager>()), messages: .value(Set<Message>()))
-            let commitMessage: Message = Message.second(Broadcast(type: MessageKind.commit))
-            let abortMessage: Message = Message.second(Broadcast(type: MessageKind.abort))
+    @Action("RMChooseToAbort") mutating func abortLocally(manager: Manager) {
+        require(resourceManagers.contains(manager))
+        require(resourceManagerStates[manager] == .working)
+        resourceManagerStates[manager] = .aborted
+    }
 
-            Do(Action.Label.recordPreparedManager, over: resourceManagers) { manager in
-                Guard(state.coordinatorState == Coordinator.undecided)
-                Guard(state.messages.contains(Message.first(Prepared.expression(type: MessageKind.prepared, rm: manager))))
-                state.preparedManagers.insert(manager)
-            }
-            Do(Action.Label.broadcastCommit, when: state.coordinatorState == Coordinator.undecided && state.preparedManagers == resourceManagers) {
-                state.coordinatorState.set(Coordinator.committed)
-                state.messages.insert(commitMessage)
-            }
-            Do(Action.Label.broadcastAbort, when: state.coordinatorState == Coordinator.undecided) {
-                state.coordinatorState.set(Coordinator.aborted)
-                state.messages.insert(abortMessage)
-            }
-            Do(Action.Label.prepareAndNotifyCoordinator, over: resourceManagers) { manager in
-                Guard(state.resourceManagerStates[manager] == Phase.working)
-                state.resourceManagerStates[manager].set(Phase.prepared)
-                state.messages.insert(Message.first(Prepared.expression(type: MessageKind.prepared, rm: manager)))
-            }
-            Do(Action.Label.abortLocally, over: resourceManagers) { manager in
-                Guard(state.resourceManagerStates[manager] == Phase.working)
-                state.resourceManagerStates[manager].set(Phase.aborted)
-            }
-            Do(Action.Label.applyCommitMessage, over: resourceManagers) { manager in
-                Guard(state.messages.contains(commitMessage))
-                state.resourceManagerStates[manager].set(Phase.committed)
-            }
-            Do(Action.Label.applyAbortMessage, over: resourceManagers) { manager in
-                Guard(state.messages.contains(abortMessage))
-                state.resourceManagerStates[manager].set(Phase.aborted)
-            }
+    @Action("RMRcvCommitMsg") mutating func applyCommitMessage(manager: Manager) {
+        require(resourceManagers.contains(manager))
+        require(messages.contains(.commit))
+        resourceManagerStates[manager] = .committed
+    }
 
-            Invariant("TPTypeOK") {
-                Functions(from: resourceManagers, to: SetExpr<Phase>.literal(.working, .prepared, .committed, .aborted)).contains(state.resourceManagerStates)
-                SetExpr<Coordinator>.literal(.undecided, .committed, .aborted).contains(state.coordinatorState)
-                state.preparedManagers.isSubset(of: resourceManagers)
-                state.messages.allSatisfy { message in
-                    message == commitMessage || message == abortMessage || resourceManagers.contains { manager in
-                        message == Message.first(Prepared.expression(type: MessageKind.prepared, rm: manager))
-                    }
+    @Action("RMRcvAbortMsg") mutating func applyAbortMessage(manager: Manager) {
+        require(resourceManagers.contains(manager))
+        require(messages.contains(.abort))
+        resourceManagerStates[manager] = .aborted
+    }
+
+    @Invariant("TPTypeOK") var wellTyped: Bool {
+        Set(resourceManagerStates.keys) == resourceManagers
+            && preparedManagers.isSubset(of: resourceManagers)
+            && messages.allSatisfy { message in
+                switch message {
+                case .prepared(let manager): resourceManagers.contains(manager)
+                case .commit, .abort: true
                 }
             }
-        }
     }
 }
 

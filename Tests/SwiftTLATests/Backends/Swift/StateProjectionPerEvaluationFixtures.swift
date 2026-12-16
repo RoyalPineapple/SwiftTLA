@@ -1,12 +1,13 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// Authored `[String: Int]` storage keys its values by Swift strings, which compare canonically equivalent
 /// spellings as equal; generated code computes with formal strings. Every read of `values` is a projection,
 /// and each evaluation reads it several times.
-@TLAModel
+@TLAModel(.fixture)
 enum ProjectedStatePerEvaluationModel {
-    struct State {
+    @_FixtureState struct State {
         var values: [String: Int] = ["a": 0, "b": 1]
         var rounds: Int = 0
     }

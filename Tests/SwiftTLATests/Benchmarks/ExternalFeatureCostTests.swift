@@ -37,14 +37,12 @@ private enum FeatureShape: String {
             import SwiftTLAMacros
 
             @TLAModel
-            enum Counter {
-                struct State { var value: Int = 0 }
-                enum Action: String, CaseIterable, Sendable { case advance }
-                static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-                    Do(Action.advance) {
-                        Guard(state.value < \(limit))
-                        Assign(state.value, to: state.value + 1)
-                    }
+            struct Counter {
+                var value: Int = 0
+
+                @Action("advance") mutating func advance() {
+                    require(value < \(limit))
+                    value += 1
                 }
             }
             """

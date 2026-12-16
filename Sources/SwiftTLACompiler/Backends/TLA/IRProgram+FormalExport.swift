@@ -1,4 +1,6 @@
 import SwiftTLA
+import SwiftTLACompilerSupport
+
 package struct CompiledRefinementLink: Sendable {
     package let program: IRProgram
     package let includesControl: Bool
@@ -26,11 +28,14 @@ extension IRProgram {
         refinementTargets: [String: CompiledRefinementLink],
         sourceTargetPaths: [String: String]
     ) throws -> RenderedSpecification {
+        if scenario.checking.globalFreeze != nil, case .simulation = scenario.checkingMode {
+            throw CompiledValueType.diagnostic("validation", "global freeze requires breadth-first exploration")
+        }
         let base = try render(validation: nil, configuration: parameters, refinementTargets: refinementTargets,
-            sourceTargetPaths: sourceTargetPaths)
+            sourceTargetPaths: sourceTargetPaths, globalFreeze: scenario.checking.globalFreeze)
         var selected = try base.selectingChecks(scenario.checking, formalPropertyNames: Scenario.Machine.formalPropertyNames,
             behavior: scenario.behavior, symmetry: scenario.selectedSymmetry, fairnessProfile: scenario.selectedFairnessProfileName,
-            view: scenario.selectedViewOperator, publicActions: scenario.formalInteractions())
+            view: scenario.selectedViewOperator, postcondition: scenario.postconditionName, publicActions: scenario.formalInteractions())
         selected.compiledValidation = (scenario.name, identity)
         return selected
     }
@@ -39,7 +44,7 @@ extension IRProgram {
                         publicActions: [FormalPublicActionContract] = [],
                         refinementTargets: [String: CompiledRefinementLink] = [:],
                         sourceTargetPaths: [String: String] = [:],
-                        derivingKeySymmetry: Bool = true) throws -> RenderedSpecification {
+                        derivingKeySymmetry: Bool = true, globalFreeze: GlobalFreeze? = nil) throws -> RenderedSpecification {
         let selection = try name.map { name in
             guard let index = behavior.validationScenarios.firstIndex(where: { $0.name == name }) else {
                 throw CompiledValueType.diagnostic("validation", "unknown validation \(name)")
@@ -55,8 +60,11 @@ extension IRProgram {
                 throw CompiledValueType.diagnostic("configuration", "supply the declared parameters exactly once or select a validation")
             }
         }
-        let rendered = try renderUnlinked(scenario: scenario, configuration: configuration,
-                                          derivingKeySymmetry: derivingKeySymmetry)
+        // PlusCal export parses nested expressions even when the caller supplied only a configuration.
+        let rendered = try AuthoredSwiftSource.withCompilerStack {
+            try renderUnlinked(scenario: scenario, configuration: configuration,
+                derivingKeySymmetry: derivingKeySymmetry, globalFreeze: globalFreeze)
+        }
         var result = rendered.specification
         let bindings = rendered.bindings
         for refinement in generatedRefinements {
@@ -124,7 +132,8 @@ extension IRProgram {
 
     // Release the module and PlusCal rendering temporaries before descending into a refinement target.
     private func renderUnlinked(
-        scenario: CompiledValidationScenario?, configuration: TLAStateProjection?, derivingKeySymmetry: Bool
+        scenario: CompiledValidationScenario?, configuration: TLAStateProjection?, derivingKeySymmetry: Bool,
+        globalFreeze: GlobalFreeze?
     ) throws -> (specification: RenderedSpecification, bindings: CompiledBindings, assumptionsOnly: Bool) {
         var bindings = CompiledBindings()
         var parameters: [(name: String, value: TLAValue)] = []
@@ -156,7 +165,7 @@ extension IRProgram {
         for name in typeParameters {
             parameters.append((name, .set(keys[name, default: []])))
         }
-        let module = try renderModule()
+        let module = try renderModule(globalFreeze: globalFreeze)
         func visit(_ parameters: ArraySlice<CompiledActionBinding>, _ scope: CompiledBindings, _ values: [TLAValue],
                    _ emit: ([TLAValue]) throws -> Void) throws {
             guard let binding = parameters.first else { try emit(values); return }
@@ -170,9 +179,10 @@ extension IRProgram {
         }
         var actions = module.renderedActions
         for id in module.symbolicActions {
-            let name = layout.actions[id.ordinal].renderedName
+            let declaration = layout.actions[id.ordinal]
+            let name = declaration.renderedName
             try visit(self[id].bindings[...], bindings, []) { values in
-                actions.append(RenderedAction(sourceName: name, arguments: values,
+                actions.append(RenderedAction(sourceName: declaration.declaration.name, emittedBaseName: name, arguments: values,
                     renderedName: FormalActionCall(name: name, arguments: values).description))
             }
         }
@@ -192,9 +202,11 @@ extension IRProgram {
                 }
             }
         }
+        let plusCalDeclarations = try globalFreeze != nil && authoredAlgorithm != nil ? renderModule() : module
         func plusCal(_ profile: CompiledFairnessProfile?) throws -> Result<TLAModuleSource, CompilationDiagnostic>? {
-            do { return try renderAuthoredPlusCal(declarations: module, fairnessProfile: profile).map { .success($0) } }
-            catch let diagnostic as CompilationDiagnostic { return .failure(diagnostic) }
+            do {
+                return try renderAuthoredPlusCal(declarations: plusCalDeclarations, fairnessProfile: profile).map { .success($0) }
+            } catch let diagnostic as CompilationDiagnostic { return .failure(diagnostic) }
         }
         var plusCalModule = try plusCal(nil)
         var profiles: [String: Result<TLAModuleSource, CompilationDiagnostic>] = [:]

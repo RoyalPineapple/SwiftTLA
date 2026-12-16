@@ -304,7 +304,7 @@ struct IndependentAtomicStepTests {
 
     @Test("native exploration retains all choices, guards, and compiler-owned assertions")
     func completeScenario() throws {
-        let scenario = try #require(try IndependentAtomicSteps.Machine.validationScenarios().first)
+        let scenario = try #require(IndependentAtomicSteps.scenarios().first)
         let run = try NativeScenarioRun(scenario, maximumStates: 20)
         try run.validateExpectations()
         let graph = try scenario.explore(maximumStates: 20)
@@ -335,8 +335,12 @@ struct IndependentAtomicStepTests {
             Do(Step.next) { \(body) }
         }
         """), sourceTypes: sourceTypes)
-        #expect(!spec.diagnostics.isEmpty)
-        #expect(spec.diagnostics.contains { $0.description.contains("require an enclosing Algorithm") })
+        try #require(spec.diagnostics.count == 1)
+        let diagnostic = try #require(spec.diagnostics.first)
+        #expect(diagnostic.source == "Do(Step.next) { \(body) }")
+        #expect(diagnostic.message.contains("Compilation failed [invalidAlgorithm] at validation steps.next."))
+        #expect(diagnostic.message.contains("a control transfer in an independent action"))
+        #expect(diagnostic.message.contains("Use an `@Process` to sequence turns that transfer control."))
         #expect(throws: (any Error).self) { try spec.compile() }
     }
 

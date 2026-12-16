@@ -4,29 +4,15 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(refinementTarget: true)
-package enum AtomicCounter {
-    package struct State {
-        @TLAName("pc") package var phase: [Int: String]
-        package var counter: Int = 0
-    }
+@TLAModel(named: "abstract")
+package struct AtomicCounter {
+    @TLAName("pc") package var phase: [Int: String] = [1: "start", 2: "start"]
+    package var counter = 0
 
-    package enum Action: Hashable, Sendable {
-        @TLAName("Next") case increment(thread: Int)
-    }
-
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "abstract") { (scope: SpecificationScope) in
-            let threads = IntRange(1, through: 2)
-            let state = State.initially(in: scope,
-                phase: .value(Dictionary<Int, String>.mapping(over: threads) { _ in "start" }))
-
-            Do(Action.Label.increment, over: threads) { thread in
-                Guard(state.phase[thread] == "start")
-                state.phase[thread].set("done")
-                state.counter += 1
-            }
-        }
+    @Action("Next") mutating func increment(@In(1...2) thread: Int) {
+        require(phase[thread]! == "start")
+        phase[thread] = "done"
+        counter += 1
     }
 }
 

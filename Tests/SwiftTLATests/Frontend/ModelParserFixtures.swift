@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 import Testing
 @testable import SwiftTLAModelExpansion
@@ -44,7 +45,7 @@ let cameraModeDefinition = parserTestEnum(
     ]
 )
 
-@TLAModel
+@TLAModel(.fixture)
 enum DefinePhaseGeneratedModel {
 
     enum Mode: String, FiniteTLAValueDomain {
@@ -54,7 +55,7 @@ enum DefinePhaseGeneratedModel {
         static let finiteValues = [Self.define]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var mode: Mode
     }
 
@@ -76,7 +77,7 @@ enum DefinePhaseGeneratedModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum FormalDefinitionFidelityMacro {
     static var spec: TLASpec {
         #spec("FormalDefinitionFidelityMacro") {
@@ -88,7 +89,7 @@ enum FormalDefinitionFidelityMacro {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum TypedFacadeEnumDomainMacro {
     enum PersonID: String, FiniteTLAValueDomain {
         case alice, bob

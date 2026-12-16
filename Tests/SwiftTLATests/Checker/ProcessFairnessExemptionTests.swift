@@ -1,3 +1,4 @@
+import CompilerFixtures
 import UpstreamParity
 import SwiftTLACompilerSupport
 import Testing

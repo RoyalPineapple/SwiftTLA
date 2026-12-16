@@ -42,10 +42,10 @@ struct GeneratorHostNestingLimitTests {
         #expect(generated == committed)
     }
 
-    @Test("the engine generator rejects a nested model explicitly")
-    func nestedModelDoesNotMatchTheEngineLayout() async {
+    @Test("the engine generator rejects a nested model explicitly", arguments: ["enum", "struct"])
+    func nestedModelDoesNotMatchTheEngineLayout(_ kind: String) async {
         let message = await onGeneratorStack {
-            let file = Parser.parse(source: "@TLAModel enum Wrapper { @TLAModel enum Nested {} }")
+            let file = Parser.parse(source: "@TLAModel \(kind) Wrapper { @TLAModel enum Nested {} }")
             do {
                 _ = try MacroExpansionHost.expandEngineModel(file, in: BasicMacroExpansionContext())
                 return ""
@@ -53,7 +53,7 @@ struct GeneratorHostNestingLimitTests {
                 return String(describing: error)
             }
         }
-        #expect(message.contains("one top-level enum with a bare @TLAModel"))
+        #expect(message == "Expected imports, one top-level @TLAModel, and optional extensions.")
     }
 
     @Test("the engine generator preserves the attached model diagnostic")
@@ -67,6 +67,6 @@ struct GeneratorHostNestingLimitTests {
             }
         }
         let messages = try diagnostics.get()
-        #expect(messages.contains { $0.contains("models cannot declare instance stored properties") })
+        #expect(messages.contains { $0.contains("#spec builder is no longer supported") })
     }
 }

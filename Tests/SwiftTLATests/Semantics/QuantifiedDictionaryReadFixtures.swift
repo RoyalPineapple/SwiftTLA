@@ -1,59 +1,43 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum QuantifiedDictionaryReadModel {
-    typealias Row = Dictionary<Int, Int>
+struct QuantifiedDictionaryReadModel {
+    var values: [Int: Int] = Dictionary(uniqueKeysWithValues: (0...1).map { k in (k, k) })
+    var grid: [Int: [Int: Int]] = Dictionary(uniqueKeysWithValues: (0...1).map { row in
+        (row, Dictionary(uniqueKeysWithValues: (0...1).map { column in (column, row * 10 + column) }))
+    })
+    var zero: Int = 0
 
-    struct State {
-        var values: [Int: Int]
-        var grid: [Int: [Int: Int]]
-        var zero: Int = 0
+    var keys: ClosedRange<Int> { 0...1 }
+    var missing: ClosedRange<Int> { 2...2 }
+
+    @Action("stay") mutating func stay() { require(true) }
+
+    @Invariant("guarded") var guarded: Bool {
+        (0...2).allSatisfy { k in k == 2 || (values[k]! >= 0 && values[k]! == k) }
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case stay
+    @Invariant("cells") var cells: Bool {
+        keys.allSatisfy { row in keys.allSatisfy { column in
+            grid[row]![column]! == row * 10 + column && grid[column]![row]! == column * 10 + row
+                && grid[row]![column]! >= 0 && grid[column]![row]! >= 0
+        } }
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "QuantifiedDictionaryReadModel") { (initialScope: SpecificationScope) in
-            let keys = IntRange(0, through: 1)
-            let state = State.initially(in: initialScope,
-                values: .value(Dictionary<Int, Int>.mapping(over: keys) { k in k.expr }),
-                grid: .value(Dictionary<Int, Row>.mapping(over: keys) { row in
-                Dictionary<Int, Int>.mapping(over: keys) { column in row * 10 + column }
-            }))
-            let missing = IntRange(2, through: 2)
+    @Invariant("arithmeticFirst") var arithmeticFirst: Bool {
+        missing.allSatisfy { k in 1 / zero == 1 && (values[k]! >= 0 && values[k]! == k) }
+    }
 
-            Do(Action.stay) { Skip() }
-            Invariant("guarded") {
-                IntRange(0, through: 2).allSatisfy { k in
-                    k == 2 || (state.values[k] >= 0 && state.values[k] == k)
-                }
-            }
-            Invariant("cells") {
-                keys.allSatisfy { row in keys.allSatisfy { column in
-                    state.grid[row][column] == row * 10 + column && state.grid[column][row] == column * 10 + row
-                        && state.grid[row][column] >= 0 && state.grid[column][row] >= 0
-                } }
-            }
-            Invariant("arithmeticFirst") {
-                missing.allSatisfy { k in
-                    1 / state.zero == 1 && (state.values[k] >= 0 && state.values[k] == k)
-                }
-            }
-            Invariant("lookupFirst") {
-                missing.allSatisfy { k in
-                    (state.values[k] >= 0 && state.values[k] == k) && 1 / state.zero == 1
-                }
-            }
-        }
+    @Invariant("lookupFirst") var lookupFirst: Bool {
+        missing.allSatisfy { k in (values[k]! >= 0 && values[k]! == k) && 1 / zero == 1 }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum QualifiedFieldRead {
-    struct State { var value: Int = 2 }
+    @_FixtureState struct State { var value: Int = 2 }
     enum Action: String, CaseIterable, Sendable { case stay }
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in

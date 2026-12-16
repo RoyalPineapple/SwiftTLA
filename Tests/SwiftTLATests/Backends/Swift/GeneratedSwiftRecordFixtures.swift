@@ -1,7 +1,8 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedSwiftRecord {
     struct Packet: Hashable, FormalCollectionElement {
         let count: Int
@@ -17,7 +18,7 @@ enum GeneratedSwiftRecord {
     typealias Swift = UnusedHelper
     typealias Array = UnusedHelper
 
-    struct State {
+    @_FixtureState struct State {
         var packet: Packet = Packet(count: 0, ready: false)
         var previousCount = -1
         var history: [Packet] = [Packet(count: 0, ready: false)]

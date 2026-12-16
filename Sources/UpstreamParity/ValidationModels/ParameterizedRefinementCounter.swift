@@ -2,46 +2,48 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum ParameterizedRefinementCounter {
-    package struct Configuration {
-        @TLADomain(IntRange(1, through: 2)) package let limit: Int
+package struct ParameterizedAbstractCounter {
+    @TLAName("Limit") package let limit: Int
+    package var abstractValue: Int
+
+    init(limit: Int) {
+        self.limit = limit
+        abstractValue = limit
     }
 
-    package struct State {
-        package var count: Int
+    @Action("advance") mutating func advance() {
+        require(abstractValue < limit + 1)
+        abstractValue += 1
+    }
+}
+
+@TLAModel
+package struct ParameterizedRefinementCounter {
+    @TLADomain(IntRange(1, through: 2)) package let limit: Int
+    package var count: Int
+
+    init(limit: Int) {
+        self.limit = limit
+        count = limit + 1
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case advance
+    @Action("advance") mutating func advance() {
+        require(count < limit + 2)
+        count += 1
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ParameterizedRefinementCounter") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope,
-                count: .value(config.limit + 1))
+    @Refinement("Refines") var target: (
+        configuration: ParameterizedAbstractCounter.Configuration, state: ParameterizedAbstractCounter.State
+    ) {
+        (configuration: .init(limit: limit + 1), state: .init(abstractValue: count))
+    }
+}
 
-            let abstract = TLASpec("ParameterizedAbstractCounter") {
-                let abstractValue = Var<Int>("abstractValue")
-                Parameter("Limit")
-                let abstractLimit = Var<Int>("Limit")
-                Variable(abstractValue, abstractLimit)
-                SwiftTLA.Action("advance") {
-                    abstractValue.becomes(abstractValue + 1).when(abstractValue < abstractLimit + 1)
-                }
-            }
-
-            Do(Action.advance, when: state.count < config.limit + 2) {
-                Assign(state.count, to: state.count + 1)
-            }
-            let target = Instance("Target", of: abstract)
-            Refinement("Refines", instance: target, mappings: [
-                .init(FormalModuleParameter("Limit"), from: config.limit + 1),
-                .init(Var<Int>("abstractValue"), from: state.count)
-            ])
-            SwiftTLA.Validation("limitOne", label: "Limit one") { Bind(config.limit, to: 1) }
-                .expectDeadlock(.violated)
-            SwiftTLA.Validation("limitTwo", label: "Limit two") { Bind(config.limit, to: 2) }
-                .expectDeadlock(.violated)
-        }
+extension ParameterizedRefinementCounter {
+    package static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("limitOne", label: "Limit one", configuration: try .init(limit: 1), checking: [.Refines], deadlock: .violated),
+            .run("limitTwo", label: "Limit two", configuration: try .init(limit: 2), checking: [.Refines], deadlock: .violated)
+        ]
     }
 }
