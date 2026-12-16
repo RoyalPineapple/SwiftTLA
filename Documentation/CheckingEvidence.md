@@ -56,7 +56,15 @@ number of states missed. Exact comparison checks equality on hash hits.
 Caller-supplied identities also use equality, so even a constant hash
 can distinguish unequal values.
 
-For an exhaustive port scenario, append `--comparison exact` or
-`--comparison fingerprint64` to `tlc-validate native check --case <id>
---maximum-states <limit>`. Read the comparison the run reports. A VIEW
-uses equality even when the requested comparison was fingerprinting.
+For an exhaustive port scenario, compare the same inputs with both policies.
+The detailed report also shows starts, omitted checks, expectations and the
+stopping reason.
+
+```sh
+tlc-validate native check --case token-ring --maximum-states 1000000 --comparison exact
+tlc-validate native check --case token-ring --maximum-states 1000000 --comparison fingerprint64
+tlc-validate native report --case token-ring --maximum-states 1000000 --comparison exact
+```
+
+Read the comparison the run reports. A VIEW uses equality even when the
+requested comparison was fingerprinting.

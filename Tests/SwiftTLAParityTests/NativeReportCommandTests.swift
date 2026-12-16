@@ -5,6 +5,33 @@ import Testing
 import UpstreamParity
 
 struct NativeReportCommandTests {
+    @Test("The detailed command distinguishes the requested comparison from the effective one")
+    func reportComparison() throws {
+        let id = "diagnostic-report-history-full"
+        let exact = try report(id, limit: 3, allStarts: true, comparison: "exact")
+        #expect(exact.contains("State comparison · exact equality\n"))
+        #expect(exact.contains("historyBelowTwo  VIOLATED · expected to hold"))
+        #expect(exact.contains("All starting candidates\n"))
+        let hashed = try report(id, limit: 1, comparison: "fingerprint64")
+        #expect(hashed.contains("State comparison · 64-bit fingerprints\n"))
+        #expect(hashed.contains("historyBelowTwo  UNDETERMINED · state limit"))
+        let view = try report("diagnostic-report-history-byphase", limit: 3, comparison: "fingerprint64")
+        #expect(view.contains("Search identity · VIEW\n"))
+        #expect(view.contains("State comparison · exact equality\n"))
+    }
+
+    @Test("Invalid comparison options cannot silently select the default search")
+    func invalidComparison() {
+        for options in [["--comparison"], ["--comparison", "unknown"], ["--comparison", "exact", "--comparison", "fingerprint64"]] {
+            let arguments = ["report", "--case", "diagnostic-report-history-full", "--maximum-states", "3"] + options
+            var diagnostics = ""
+            let status = runNativeReport(arguments: arguments, output: { Issue.record("Unexpected search result \($0)") },
+                                         diagnostic: { diagnostics += $0 })
+            #expect(status == 2)
+            #expect(diagnostics.contains("--comparison exact|fingerprint64"))
+        }
+    }
+
     @Test("The plain check describes the comparison actually used by the search")
     func reportsMeasuredComparison() throws {
         let compiled = try compiledFixture(ReportCommandHistory.self, in: "NativeReportCommandFixtures.swift")
@@ -98,10 +125,12 @@ struct NativeReportCommandTests {
         }
     }
 
-    private func report(_ id: String, limit: Int, allStarts: Bool = false) throws -> String {
+    private func report(_ id: String, limit: Int, allStarts: Bool = false, comparison: String? = nil) throws -> String {
         var output: [String] = []
         var diagnostics: [String] = []
-        let arguments = ["report", "--case", id, "--maximum-states", String(limit)] + (allStarts ? ["--all-starts"] : [])
+        var arguments = ["report", "--case", id, "--maximum-states", String(limit)]
+        if allStarts { arguments.append("--all-starts") }
+        if let comparison { arguments += ["--comparison", comparison] }
         let status = PortCatalog.$current.withValue(nativeReportCommandCatalog) {
             runNativeReport(arguments: arguments, output: { output.append($0) }, diagnostic: { diagnostics.append($0) })
         }
