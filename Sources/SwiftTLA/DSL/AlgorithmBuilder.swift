@@ -265,16 +265,16 @@ package struct SharedVariable<Value: TLAValueType>: TypedExpression {
     }
 
     @discardableResult
-    public func becomes(_ value: Value) -> ActionExpr {
+    package func becomes(_ value: Value) -> ActionExpr {
         .assign(.named(name), value.stateExpr)
     }
 
     @discardableResult
-    public func becomes(_ value: some TypedExpression<Value>) -> ActionExpr {
+    package func becomes(_ value: some TypedExpression<Value>) -> ActionExpr {
         .assign(.named(name), value.stateExpr)
     }
 
-    public var stays: ActionExpr { .unchanged(.named(name)) }
+    package var stays: ActionExpr { .unchanged(.named(name)) }
 }
 
 /// A typed process-local algorithm variable.
@@ -339,16 +339,16 @@ package struct LocalVariable<Value: TLAValueType>: TypedExpression {
     }
 
     @discardableResult
-    public func becomes(_ value: Value) -> ActionExpr {
+    package func becomes(_ value: Value) -> ActionExpr {
         .assign(.named(name), value.stateExpr)
     }
 
     @discardableResult
-    public func becomes(_ value: some TypedExpression<Value>) -> ActionExpr {
+    package func becomes(_ value: some TypedExpression<Value>) -> ActionExpr {
         .assign(.named(name), value.stateExpr)
     }
 
-    public var stays: ActionExpr { .unchanged(.named(name)) }
+    package var stays: ActionExpr { .unchanged(.named(name)) }
 }
 
 /// Scheduling policy for one `Each` process family.
@@ -1423,14 +1423,14 @@ public func ForAll<Value: FiniteTLAValueDomain, Predicate: TypedExpression<Bool>
 /// True when a process in the surrounding `Algorithm` has reached `Done`.
 /// The program counter remains lowerer-owned; this avoids raw string-keyed
 /// inspection of generated control state.
-public func Finished() -> Expr<Bool> {
+package func Finished() -> Expr<Bool> {
     Expr(.equal(.programCounter, .controlLocation(.done)))
 }
 
 /// True when one member of a process family has reached `Done`.
 /// The program counter remains lowerer-owned; this avoids raw string-keyed
 /// inspection of generated control state.
-public func Finished<Value: TLAValueType>(_ process: some TypedExpression<Value>) -> Expr<Bool> {
+package func Finished<Value: TLAValueType>(_ process: some TypedExpression<Value>) -> Expr<Bool> {
     Expr(.equal(
         .functionApply(.programCounter, process.stateExpr),
         .controlLocation(.done)
@@ -1441,7 +1441,7 @@ public func Finished<Value: TLAValueType>(_ process: some TypedExpression<Value>
 ///
 /// This is the typed way to state properties about algorithm control flow.
 /// The generated program counter remains an implementation detail.
-public func At<Label: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
+package func At<Label: CaseIterable & RawRepresentable & Sendable, Value: TLAValueType>(
     _ label: Label,
     _ process: some TypedExpression<Value>
 ) -> Expr<Bool> where Label.RawValue == String {
@@ -1453,7 +1453,7 @@ public func At<Label: CaseIterable & RawRepresentable & Sendable, Value: TLAValu
 
 extension TypedExpression {
     /// True when the process is at any of the named algorithm steps.
-    public func isAt<Label: CaseIterable & RawRepresentable & Sendable>(
+    package func isAt<Label: CaseIterable & RawRepresentable & Sendable>(
         anyOf first: Label, _ rest: Label...
     ) -> Expr<Bool> where Label.RawValue == String {
         rest.reduce(At(first, self)) { $0 || At($1, self) }

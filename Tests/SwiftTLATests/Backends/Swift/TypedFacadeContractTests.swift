@@ -184,6 +184,13 @@ struct TypedFacadeContractTests {
     #expect(build.status != 0)
     #expect(build.output.contains("requires that 'StateExpr' conform to 'TypedExpression'"))
     let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
+    for (line, type) in [(162, "Var"), (163, "ActionExpr"), (164, "ActionTarget")] {
+      #expect(errors.contains {
+        $0.contains("InvalidTypedFacade.swift:\(line):")
+          && $0.contains("'\(type)'")
+          && ($0.contains("cannot find") || $0.contains("inaccessible"))
+      }, "Expected the legacy type \(type) to be unavailable to a client.")
+    }
     let rawAssignmentErrors = errors.filter { $0.contains("InvalidTypedFacade.swift:24:") }
     #expect(rawAssignmentErrors.contains {
       $0.contains("requires that 'TLAValue' conform to '_GeneratedRecordValue'")

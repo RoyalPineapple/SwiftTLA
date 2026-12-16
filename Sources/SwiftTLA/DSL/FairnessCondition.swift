@@ -1,4 +1,4 @@
-public enum FairnessCondition: Hashable, Sendable, CustomStringConvertible {
+package enum FairnessCondition: Hashable, Sendable, CustomStringConvertible {
     indirect case projected(FairnessCondition, StateExpr)
     case weakFairness(String)
     case strongFairness(String)
@@ -18,7 +18,7 @@ public enum FairnessCondition: Hashable, Sendable, CustomStringConvertible {
     case weakFairnessEachActionGroup([String])
     case strongFairnessEachActionGroup([String])
 
-    public var description: String {
+    package var description: String {
         switch self {
         case .projected(let condition, let projection): return "\(condition) on \(projection)"
         case .weakFairness(let a): return "WF(\(a))"

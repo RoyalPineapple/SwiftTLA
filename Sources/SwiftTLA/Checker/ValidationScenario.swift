@@ -467,7 +467,7 @@ package struct ValidationDeclaration: SpecComponent {
         checkingMode(.simulation(traces: traces, maximumDepth: maximumDepth))
     }
 
-    public func usingSymmetry(_ symmetry: SymmetrySetDecl) -> Self {
+    package func usingSymmetry(_ symmetry: SymmetrySetDecl) -> Self {
         var copy = self
         copy.symmetrySelections.append(symmetry.reference)
         return copy

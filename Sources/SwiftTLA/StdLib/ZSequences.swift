@@ -206,7 +206,7 @@ public enum ZSequences {
   }
 
   /// Gives the imported module's `Nat` operator a finite TLC model domain.
-  public static func boundedNaturalNumbers(
+  package static func boundedNaturalNumbers(
     through upperBound: some TypedExpression<Int>
   ) -> FormalModuleConfiguration {
     FormalModuleConfiguration(
@@ -221,7 +221,7 @@ public enum ZSequences {
     )
   }
 
-  public static func boundedNaturalNumbers(through upperBound: Int) -> FormalModuleConfiguration {
+  package static func boundedNaturalNumbers(through upperBound: Int) -> FormalModuleConfiguration {
     boundedNaturalNumbers(through: Expr(upperBound))
   }
 }

@@ -1,10 +1,10 @@
 import Foundation
 
-public struct SymmetryReference: Hashable, Sendable {
+package struct SymmetryReference: Hashable, Sendable {
   private let identity = UUID()
 }
 
-public enum SymmetryDomain: Hashable, Sendable {
+package enum SymmetryDomain: Hashable, Sendable {
   case finite(Set<TLAValue>)
   case parameter(ParameterReference)
   case independentParameters(ParameterReference, ParameterReference)
@@ -22,8 +22,8 @@ public enum SymmetryDomain: Hashable, Sendable {
   }
 }
 
-public struct SymmetrySetDecl: SpecComponent, Sendable {
-  public let variableName: String
+package struct SymmetrySetDecl: SpecComponent, Sendable {
+  package let variableName: String
   package let reference: SymmetryReference
   package let domain: SymmetryDomain
   package let sourceIssue: SourceModelIssue?
@@ -44,11 +44,11 @@ public struct SymmetrySetDecl: SpecComponent, Sendable {
   }
 }
 
-public func Symmetry(_ variableName: String, _ values: Set<some TLAValueConvertible>) -> SymmetrySetDecl {
+package func Symmetry(_ variableName: String, _ values: Set<some TLAValueConvertible>) -> SymmetrySetDecl {
   finiteSymmetryDeclaration(variableName, values)
 }
 
-public func Symmetry(_name: String = "", _ values: Set<some TLAValueConvertible>) -> SymmetrySetDecl {
+package func Symmetry(_name: String = "", _ values: Set<some TLAValueConvertible>) -> SymmetrySetDecl {
   finiteSymmetryDeclaration(_name, values)
 }
 
@@ -62,23 +62,23 @@ private func finiteSymmetryDeclaration<Member: TLAValueConvertible & Hashable>(
   return SymmetrySetDecl(name, converted, sourceIssue: issue)
 }
 
-public func Symmetry<Domain: FormalSetValue>(_ name: String, _ members: ModelParameter<Domain>) -> SymmetrySetDecl {
+package func Symmetry<Domain: FormalSetValue>(_ name: String, _ members: ModelParameter<Domain>) -> SymmetrySetDecl {
   SymmetrySetDecl(name, domain: .parameter(members.reference))
 }
 
-public func Symmetry<Domain: FormalSetValue>(_name: String = "", _ members: ModelParameter<Domain>) -> SymmetrySetDecl {
+package func Symmetry<Domain: FormalSetValue>(_name: String = "", _ members: ModelParameter<Domain>) -> SymmetrySetDecl {
   SymmetrySetDecl(_name, domain: .parameter(members.reference))
 }
 
 /// Permute values within each set independently.
-public func Symmetry<A: FormalSetValue, B: FormalSetValue>(
+package func Symmetry<A: FormalSetValue, B: FormalSetValue>(
   _name: String = "", independently first: ModelParameter<A>, _ second: ModelParameter<B>
 ) -> SymmetrySetDecl {
   SymmetrySetDecl(_name, domain: .independentParameters(first.reference, second.reference))
 }
 
 /// Permute values within each set independently, registered under a literal name.
-public func Symmetry<A: FormalSetValue, B: FormalSetValue>(
+package func Symmetry<A: FormalSetValue, B: FormalSetValue>(
   _ name: String, independently first: ModelParameter<A>, _ second: ModelParameter<B>
 ) -> SymmetrySetDecl {
   SymmetrySetDecl(name, domain: .independentParameters(first.reference, second.reference))

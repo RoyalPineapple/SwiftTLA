@@ -48,8 +48,8 @@
 /// So the model chooses the same trace as `trace(to:)`: initial states in order, sources in queue order,
 /// edges in list order, and the first way found to each state.
 ///
-/// Each step that writes an array element is a `Do` step with no condition, so the generated machine
-/// writes the array's own buffer.
+/// Each `@Action` that writes an array element first checks its program counter.
+/// The generated machine then updates the array in place.
 package struct ShortestTraceSearch {
     package enum Location: String, CaseIterable, Sendable {
         case admit, take, endSearch, finish, admitState, scan, discover, startTrace, walk, extendTrace

@@ -460,7 +460,16 @@ evaluation errors throw. Temporal checking and independent equivalence validatio
 remain separate; empty safety results do not establish liveness or equivalence.
 
 For a worked example, see [diagnose a midnight rollover](#diagnose-a-midnight-rollover).
-Declare a specific interaction with `let rollover = Expect(sending: .tick, from: start, toProduce: midnight)`. For rejection use `toFailWith: .noMatchingSuccessor`. Select the binding in `Validation(...).checking(only: [...])`. Each selected expectation initializes its own machine with the scenario configuration and calls public `send` once. An invalid start is reported separately. Rejection compares the complete execution snapshot, including control. Read `report.publicActions` beside the exploration outcome, or call `scenario.checkPublicActions()` to exercise only the interactions.
+Use the generated `Machine.Expect` to name an interaction and supply its action,
+starting state, and expected result. The clock declares
+`ClockModel.Machine.Expect("midnightRollover", sending: .tick, from: startingState, toProduce: midnightState)`.
+Use `toFailWith: .noMatchingSuccessor` to expect a rejection. Pass the
+interaction in the `expectations:` array of `Machine.ValidationScenario.run`.
+Each selected expectation initializes its own machine with the scenario
+configuration and calls public `send` once. An invalid start is reported
+separately. Rejection compares the complete execution snapshot, including
+control. Read `report.publicActions` beside the exploration outcome, or call
+`scenario.checkPublicActions()` to exercise only the interactions.
 
 For a successful send or `.noMatchingSuccessor`, `compiledModel.render(validation: scenario).publicActionChecks` exposes a companion TLA+ module and CFG per selected expectation. Each checks the configured model’s initial state and named action in a one-step run. The ordinary exploration keeps its own check selections. Export reports unsupported evaluation errors, ambiguous-action expectations, and initializers with formal failure predicates. Full-width Swift overflow needs an integer representation the pinned TLC can evaluate. Use `checkPublicActions()` for the native result in those cases.
 
@@ -676,6 +685,6 @@ candidate partitions for the configured puzzle.
 | Generated `isEnabled(_:)` | Tests whether one typed action is currently permitted. |
 | Generated `Actor` | Serializes access to one generated machine. |
 | Generated `enabledActions()` | Lists the typed actions enabled by the current state. |
-| Generated `validationScenarios()` | Lists the model-owned configurations. |
+| Generated `Machine.ValidationScenario.run` | Builds a named validation from its typed configuration and check selections. |
 | Scenario `evaluateAssumptions()` | Returns the verdict and evaluated `PrintT` values for a state-free module. |
 | Compiler `render(validation:)` | Exports TLA+ and configuration from the same model. |

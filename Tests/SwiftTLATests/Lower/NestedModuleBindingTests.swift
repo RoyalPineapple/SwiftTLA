@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompiler
 import Testing
 
