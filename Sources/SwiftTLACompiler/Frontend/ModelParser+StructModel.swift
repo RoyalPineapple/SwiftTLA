@@ -35,6 +35,7 @@ extension ModelParser {
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields, swiftOperationAssumptions: parser.swiftOperationAssumptions,
+            fieldIdentitySourceActions: parser.fieldIdentitySourceActions,
             preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)
@@ -376,6 +377,9 @@ extension ParserSession {
         } catch {
             components.diagnostics.append(.init(message: String(describing: error), source: action.function))
             return nil
+        }
+        if let source = FieldIdentitySourceAction(action, ordinal: components.sourceAtomicSteps.count, statements: statements) {
+            fieldIdentitySourceActions.append(source)
         }
         authoredActionNames[action.formalName] = action.swiftName
         declarationLocations.actions[action.formalName, default: []].append(

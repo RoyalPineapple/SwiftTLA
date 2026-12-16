@@ -543,6 +543,7 @@ package final class ParserSession {
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
     var swiftAssumptionAction: String?
     var swiftOperationAssumptions: [SwiftOperationAssumption] = []
+    var fieldIdentitySourceActions: [FieldIdentitySourceAction] = []
     /// The helper functions the model calls, by name. Set before the walk starts and not changed by it.
     var helperSignatures: [String: HelperSignature] = [:]
     /// The linked instances called by the helper currently being decoded, or nil outside a helper body.
@@ -3952,6 +3953,7 @@ package enum ModelParser {
         package let configurationParameters: [String: (reference: ParameterReference, type: CompiledValueType)]
         package let authoredStateFields: [ParserSession.AuthoredStateBinding.Field]
         let swiftOperationAssumptions: [SwiftOperationAssumption]
+        let fieldIdentitySourceActions: [FieldIdentitySourceAction]
         /// The type of each field of the default start, whose values the specification carries.
         package let preferredStart: [(field: String, type: CompiledValueType)]?
         /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
@@ -4003,7 +4005,7 @@ package enum ModelParser {
         specification.preferredStart = authoredState.preferredStart?.map { ($0.field, $0.value) }
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields, swiftOperationAssumptions: [],
+            authoredStateFields: authoredState.fields, swiftOperationAssumptions: [], fieldIdentitySourceActions: [],
             preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)

@@ -18,6 +18,8 @@ struct StepBody {
     let usesContext: Bool
     /// The body tells which authored arm it took, for the checker's branch evidence.
     let tracksArm: Bool
+    /// The step consumes a whole generated State through its field projections.
+    let usesTypedState: Bool
     let declaration: DeclSyntax
 
     var written: Set<VariableID> { Set(variables.filter(\.writes).map(\.id)) }
@@ -39,6 +41,7 @@ extension SwiftEmitter {
         _ body: StepBody, action: CompiledAction, value: (VariableID, Bool) throws -> String,
         payload: [String]? = nil, context: String, arm: String
     ) rethrows -> String {
+        precondition(!body.usesTypedState)
         var arguments = try body.variables.map { try ($0.writes ? "&" : "") + value($0.id, $0.writes) }
         arguments += payload ?? action.bindings.map { "\(binder($0.binder)): \(binder($0.binder))" }
         if !machineArguments.isEmpty { arguments.append(machineArguments) }
@@ -285,6 +288,6 @@ extension SwiftEmitter {
         let assembled = operands.assemble(skeleton)
         guard !assembled.hasError else { throw unsupported("invalid generated step operand") }
         return StepBody(variables: variables, empties: empties, usesContext: usesContext, tracksArm: tracksArm,
-            declaration: guards?.outlining(assembled) ?? assembled)
+            usesTypedState: false, declaration: guards?.outlining(assembled) ?? assembled)
     }
 }

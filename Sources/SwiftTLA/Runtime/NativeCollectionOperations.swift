@@ -19,24 +19,24 @@
 
 /// An EXCEPT replacement only changes a key the dictionary already maps.
 @_documentation(visibility: internal)
-@inlinable public func _nativeDictionaryReplaceInPlace<Key: Hashable, Value>(
-    _ buffer: inout [Key: Value], at key: Key, with value: Value
+@inlinable public func _nativeDictionaryReplaceInPlace<Storage: _NativeFunctionStorage>(
+    _ buffer: inout Storage, at key: Storage.Key, with value: Storage.Value
 ) {
     buffer.replaceValue(value, forKey: key)
 }
 
 /// A key insertion adds a mapping or replaces its value while retaining the existing key.
 @_documentation(visibility: internal)
-@inlinable public func _nativeDictionaryInsertInPlace<Key: Hashable, Value>(
-    _ buffer: inout [Key: Value], at key: Key, with value: Value
+@inlinable public func _nativeDictionaryInsertInPlace<Storage: _NativeFunctionStorage>(
+    _ buffer: inout Storage, at key: Storage.Key, with value: Storage.Value
 ) {
     buffer.updateValue(value, forKey: key)
 }
 
 /// Removing an absent dictionary key preserves the dictionary.
 @_documentation(visibility: internal)
-@inlinable public func _nativeDictionaryRemoveInPlace<Key: Hashable, Value>(_ buffer: inout [Key: Value], at key: Key) {
-    buffer.removeValue(forKey: key)
+@inlinable public func _nativeDictionaryRemoveInPlace<Storage: _NativeFunctionStorage>(_ buffer: inout Storage, at key: Storage.Key) {
+    buffer[key] = nil
 }
 
 /// The generated caller validates the one-based index before publishing the replacement.

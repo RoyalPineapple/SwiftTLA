@@ -1,0 +1,127 @@
+import SwiftSyntax
+import SwiftTLA
+
+extension FieldIdentityProjection {
+    /// Check the real operands before returning the machine syntax to either Swift host.
+    static func validateMachine(_ machine: StructDeclSyntax, for compilation: MacroCompilation) throws {
+        guard !compilation.fieldIdentityPlans.isEmpty else { return }
+        let functions = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        for (id, plan) in compilation.fieldIdentityPlans.sorted(by: { $0.key.ordinal < $1.key.ordinal }) {
+            let name = "_step\(id.ordinal)"
+            let candidates = functions.filter { $0.name.text == name }
+            guard candidates.count == 1, let step = candidates.first, let body = step.body,
+                  step.modifiers.map({ $0.name.text }) == ["private", "static"],
+                  validParameters(step.signature.parameterClause.parameters) else {
+                throw invalid("expected one direct State parameter for '\(name)'", at: machine)
+            }
+            try validateCaptures(plan, body: body)
+            try validateDestinations(plan, action: id, body: body)
+        }
+    }
+
+    private static func validParameters(_ parameters: FunctionParameterListSyntax) -> Bool {
+        let values = Array(parameters)
+        guard values.count == 1 || values.count == 2, let root = values.first,
+              root.firstName.text == "_", root.secondName?.text == "state",
+              root.type.tokens(viewMode: .sourceAccurate).map(\.text) == ["inout", "State"] else { return false }
+        if values.count == 1 { return true }
+        let context = values[1]
+        return context.firstName.text == "checking" && context.secondName?.text == "context"
+            && context.type.tokens(viewMode: .sourceAccurate).map(\.text) == ["inout", "CheckingContext", "<", "CheckingRegisters", ">", "?"]
+    }
+
+    private static func validateCaptures(_ plan: NativeFieldIdentityPlan, body: CodeBlockSyntax) throws {
+        var expected = Dictionary(uniqueKeysWithValues: plan.entryReads.map { ("_entry\($0.ordinal)", $0) })
+        let calls = FieldIdentityCalls(name: "_nativeCaptureField")
+        calls.walk(body)
+        guard calls.matches.count == expected.count else { throw invalid("wrong number of entry captures", at: body) }
+        for statement in body.statements {
+            guard let variable = statement.item.as(VariableDeclSyntax.self),
+                  let binding = variable.bindings.first,
+                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                  name.hasPrefix("_entry") else { continue }
+            guard let id = expected.removeValue(forKey: name), let marker = plan.markers[id],
+                  variable.bindingSpecifier.text == "let", variable.bindings.count == 1, variable.modifiers.isEmpty,
+                  binding.typeAnnotation == nil, binding.accessorBlock == nil, let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
+                  libraryCall(call, named: "_nativeCaptureField"), call.arguments.count == 2,
+                  let first = call.arguments.first, let second = call.arguments.last, first.label == nil, second.label == nil,
+                  directName(first.expression, "state"),
+                  let type = metatypeBase(second.expression), qualified(type, root: "State", member: marker) else {
+                throw invalid("entry '\(name)' must capture its own field of the original State", at: variable)
+            }
+        }
+        guard expected.isEmpty else { throw invalid("missing direct entry capture", at: body) }
+    }
+
+    private static func validateDestinations(_ plan: NativeFieldIdentityPlan, action: ActionID, body: CodeBlockSyntax) throws {
+        var expected = Dictionary(uniqueKeysWithValues: plan.terminal.map { ("_write\($0.value)", $0.key) })
+        let finalScope = "_scope\((plan.terminal.values.max() ?? -1) + 1)"
+        let calls = FieldIdentityCalls(name: "_nativePublishField")
+        calls.walk(body)
+        guard calls.matches.count == expected.count,
+              let returned = body.statements.last?.item.as(ReturnStmtSyntax.self),
+              returned.expression?.as(BooleanLiteralExprSyntax.self)?.literal.text == "true" else {
+            throw invalid("wrong number of terminal field writes or missing success return", at: body)
+        }
+        let publications = body.statements.dropLast().suffix(expected.count)
+        for statement in publications {
+            guard let call = statement.item.as(FunctionCallExprSyntax.self),
+                  libraryCall(call, named: "_nativePublishField") else { continue }
+            let arguments = Array(call.arguments)
+            guard arguments.count == 4, arguments.map({ $0.label?.text }) == [nil, "at", "to", "in"],
+                  let write = arguments[0].expression.as(DeclReferenceExprSyntax.self), write.argumentNames == nil,
+                  let field = expected.removeValue(forKey: write.baseName.text), let index = plan.terminal[field],
+                  let marker = plan.markers[field],
+                  matchesWrite(arguments[1].expression, marker: marker, position: "_FieldPosition\(action.ordinal)_\(index)"),
+                  let destination = arguments[2].expression.as(InOutExprSyntax.self), directName(destination.expression, "state"),
+                  directName(arguments[3].expression, finalScope) else {
+                throw invalid("terminal write must use its last write position and original State", at: call)
+            }
+        }
+        guard expected.isEmpty else { throw invalid("missing terminal write to the original State", at: body) }
+    }
+
+    private static func matchesWrite(_ expression: ExprSyntax, marker: String, position: String) -> Bool {
+        guard let generic = metatypeBase(expression)?.as(GenericSpecializationExprSyntax.self),
+              qualified(generic.expression, root: "SwiftTLA", member: "_NativeWrite") else { return false }
+        let arguments = generic.genericArgumentClause.arguments
+        guard arguments.count == 2, let field = arguments.first?.argument.as(MemberTypeSyntax.self),
+              field.baseType.as(IdentifierTypeSyntax.self)?.name.text == "State", field.name.text == marker,
+              field.genericArgumentClause == nil, let write = arguments.last?.argument.as(IdentifierTypeSyntax.self) else { return false }
+        return write.name.text == position && write.genericArgumentClause == nil
+    }
+
+    private static func libraryCall(_ call: FunctionCallExprSyntax, named name: String) -> Bool {
+        qualified(call.calledExpression, root: "SwiftTLA", member: name)
+            && call.trailingClosure == nil && call.additionalTrailingClosures.isEmpty
+    }
+
+    private static func metatypeBase(_ expression: ExprSyntax) -> ExprSyntax? {
+        guard let reference = expression.as(MemberAccessExprSyntax.self), reference.declName.baseName.text == "self",
+              reference.declName.argumentNames == nil else { return nil }
+        return reference.base
+    }
+
+    private static func qualified(_ expression: ExprSyntax, root: String, member: String) -> Bool {
+        guard let access = expression.as(MemberAccessExprSyntax.self), access.declName.baseName.text == member,
+              access.declName.argumentNames == nil, let receiver = access.base else { return false }
+        return directName(receiver, root)
+    }
+}
+
+private final class FieldIdentityCalls: SyntaxVisitor {
+    let name: String
+    var matches: [FunctionCallExprSyntax] = []
+
+    init(name: String) {
+        self.name = name
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        let callee = node.calledExpression
+        if callee.as(MemberAccessExprSyntax.self)?.declName.baseName.text == name
+            || callee.as(DeclReferenceExprSyntax.self)?.baseName.text == name { matches.append(node) }
+        return .visitChildren
+    }
+}

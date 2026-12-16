@@ -1297,10 +1297,13 @@ extension SwiftEmitter {
         let previous = checkingContextName
         checkingContextName = "context"
         defer { checkingContextName = previous }
-        let signature = try updateSignature(action, configurationParameters: configurationParameters)
-        let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
         let name = model.api.actions.first { $0.compiledAction == action.id }?.swiftIdentifier
             ?? program.layout.actions[action.id.ordinal].declaration.name
+        if let plan = model.fieldIdentityPlans[action.id] {
+            return try fieldIdentityStep(action, plan: plan, name: name.filter { $0 != "`" })
+        }
+        let signature = try updateSignature(action, configurationParameters: configurationParameters)
+        let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
         if let steps = inlineSteps(of: action) {
             let body = try stepBody(action, steps: steps, name: name.filter { $0 != "`" })
             return ([body.declaration], body)
@@ -1381,6 +1384,14 @@ extension SwiftEmitter {
                 arguments.append("\(name): \(name)")
             }
             let step = try bodies[action.id].map { body in
+                if body.usesTypedState {
+                    let checking = body.usesContext ? ", checking: &_typedContext" : ""
+                    return """
+                    var _typedState = state.state
+                    \(body.usesContext ? "var _typedContext: CheckingContext<CheckingRegisters>? = nil" : "")
+                    if try Self.\(stepBodyName(action.id))(&_typedState\(checking)) { return true }
+                    """
+                }
                 // The step body runs on copies of the variables it writes.
                 let copies = try body.variables.filter(\.writes).map { "var \(variable($0.id)) = \(try stateValue($0.id))" }
                 let arm = body.tracksArm ? ["var _arm: \(nativeIntType)? = nil"] : []
@@ -1442,6 +1453,20 @@ extension SwiftEmitter {
         """
         // The step body runs on copies of the variables it writes; the successor is built from them.
         let body = try stepBody.map { stepBody in
+            if stepBody.usesTypedState {
+                let checking = stepBody.usesContext ? ", checking: &context" : ""
+                return """
+                var _typedState = state.state
+                do {
+                    guard try Self.\(stepBodyName(action.id))(&_typedState\(checking)) else { return [] }
+                } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
+                    return [failure]
+                }
+                defer { SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil) }
+                try visit(Snapshot(state: _typedState))
+                return []
+                """
+            }
             let copies = try stepBody.variables.filter(\.writes).map { "var \(variable($0.id)) = \(try stateValue($0.id))" }
             let call = try stepBodyCall(stepBody, action: action, value: { id, writes in
                 try writes ? variable(id) : stateValue(id)
@@ -1585,7 +1610,19 @@ extension SwiftEmitter {
                 \(visitorValidations.joined(separator: "\n"))
                 return try Self._visitSuccessors\(action.id.ordinal)(from: _execution\(invocation.isEmpty ? "" : ", " + invocation.joined(separator: ", "))\(configurationArguments), checking: &context, visit)
             """)
-            if let body = bodies[action.id] {
+            if let body = bodies[action.id], body.usesTypedState {
+                let checking = body.usesContext ? ", checking: &_typedContext" : ""
+                commitCases.append("""
+                case \(label):
+                    var _typedState = _execution.state
+                    \(body.usesContext ? "var _typedContext: CheckingContext<CheckingRegisters>? = nil" : "")
+                    guard try Self.\(stepBodyName(action.id))(&_typedState\(checking)) else {
+                        throw GeneratedMachineError.noMatchingSuccessor
+                    }
+                    _execution = Snapshot(state: _typedState)
+                    return true
+                """)
+            } else if let body = bodies[action.id] {
                 // A value outside the action's domain has no successor, as on the visitor.
                 // The machine's variables the step writes move into locals, and back after the step. A buffer
                 // the step changes in place leaves `_execution` meanwhile, so the local is its only holder.

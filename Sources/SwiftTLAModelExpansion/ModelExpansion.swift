@@ -54,6 +54,7 @@ private struct DeclarationFacts {
     let hasMachine: Bool
     let configured: Bool
     let stateIdentityFields: [String]
+    let stateProjectionFields: [FieldIdentityProjection]
     /// The enums with payloads the model uses: each gets its formal value from `@_TLAVariantValue`.
     let variants: Set<String>
     let configurationIdentityFields: [String]
@@ -73,6 +74,7 @@ private struct DeclarationFacts {
         hasMachine = !model.isPair && (hasState || !model.program.behavior.actions.isEmpty)
         configured = !model.program.layout.parameters.isEmpty || model.isParameterlessRefinementTarget
         stateIdentityFields = model.authoredStateIdentityFields
+        stateProjectionFields = model.fieldIdentityProjections
         configurationIdentityFields = model.authoredConfigurationIdentityFields
         actionIdentityPayloads = model.authoredActionIdentityPayloads
         deliveryPayloadActions = model.authoredDeliveryPayloadActions
@@ -183,10 +185,15 @@ extension ModelExpansion {
                 // Swift checks nested macro arguments before expanding the peer that supplies the effect family.
                 // The State macro emits the family name as a typealias so Swift checks it with the other declarations.
                 var arguments = header.effects.map { ["effectsType: " + String(reflecting: $0 + "Requests")] } ?? []
-                let fields = declarationFacts(declaration)?.stateIdentityFields ?? []
+                let facts = declarationFacts(declaration)
+                let fields = facts?.stateIdentityFields ?? []
                 if !fields.isEmpty {
                     let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
                     arguments.append("formalIdentityFields: [\(names)]")
+                }
+                if let fields = facts?.stateProjectionFields, !fields.isEmpty {
+                    let names = fields.map { "\(String(reflecting: $0.field)): \(String(reflecting: $0.type))" }.joined(separator: ", ")
+                    arguments.append("fieldProjections: [\(names)]")
                 }
                 let suffix = arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))"
                 return [AttributeSyntax(stringLiteral: "@_TLAState" + suffix)]

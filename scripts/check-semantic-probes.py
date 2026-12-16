@@ -8,6 +8,16 @@ import sys
 
 
 def cases():
+    for model in ("counter", "reordered", "flag-set"):
+        yield ("ExecutableFieldIdentityTests/configuredCollectionIdentity",
+               f"Semantic probe · field-identity-{model} · TLC=one start and one labeled insertion")
+    for model, result in (
+        ("twins", "two starts, two labeled copies and first overflow"),
+        ("equal-wrong-writer", "equal values conceal the wrong writer"),
+        ("distinct-wrong-writer", "safetyViolation"),
+    ):
+        yield ("ExecutableFieldIdentityTests/configuredTwinIdentity",
+               f"Semantic probe · field-identity-{model} · TLC={result}")
     yield ("CompileAssumptionTests/configuredInsertion",
            "Semantic probe · insertion-assumption · three labeled commits and one disabled overflow action")
     yield ("CompileAssumptionTests/configuredInsertion",

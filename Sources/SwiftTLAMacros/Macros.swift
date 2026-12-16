@@ -128,7 +128,7 @@ public macro _TLAActionPayloads(
 
 @attached(member, names: arbitrary)
 @attached(extension, conformances: _AuthoredModelState)
-public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String] = []) =
+public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String] = [], fieldProjections: [String: String]? = nil) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredStateMacro")
 
 @attached(member, names: arbitrary)

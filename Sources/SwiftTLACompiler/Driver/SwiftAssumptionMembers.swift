@@ -8,6 +8,7 @@ struct SwiftStorageAssumption: Sendable {
     struct Source: Sendable {
         let name: String
         let spelling: String
+        let emittedType: String
         let offset: Int
         let length: Int
         let role: Role
@@ -15,6 +16,7 @@ struct SwiftStorageAssumption: Sendable {
         init(field: AuthoredStateField, role: Role) {
             name = field.name
             spelling = field.identifier.trimmedDescription
+            emittedType = field.emittedType
             offset = field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset
             length = field.identifier.trimmedLength.utf8Length
             self.role = role

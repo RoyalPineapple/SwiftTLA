@@ -24,6 +24,7 @@ package struct GeneratedSurface: Sendable {
     var shadowedSwiftCollections: Set<String> = []
     var swiftStorageAssumptions: [SwiftStorageAssumption.Source] = []
     var swiftOperationAssumptions: [SwiftOperationAssumption] = []
+    var fieldIdentitySourceActions: [FieldIdentitySourceAction] = []
     var swiftAssumptionPrefix = "_swiftTLACheck"
     /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
     package var sharedTypeNames: Set<String> = []
@@ -56,6 +57,8 @@ package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
     let swiftAssumptions: ResolvedSwiftAssumptions
+    let fieldIdentityPlans: [ActionID: NativeFieldIdentityPlan]
+    package let fieldIdentityProjections: [FieldIdentityProjection]
     let api: GeneratedMachineAPI
     /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
     /// `Dictionary`, and those it computes with as `FormalSet` and `FormalDictionary`, where the author's
@@ -70,6 +73,7 @@ package final class MacroCompilation: Sendable {
         self.program = program
         self.surface = surface
         swiftAssumptions = try ResolvedSwiftAssumptions(program: program, surface: surface)
+        (fieldIdentityPlans, fieldIdentityProjections) = try NativeFieldIdentityPlan.resolve(program: program, surface: surface)
         if !surface.refinementLabelFields.isEmpty,
            !surface.isParameterlessRefinementTarget || !program.layout.parameters.isEmpty {
             throw CompiledValueType.diagnostic(surface.typeName, "refinementLabels requires a parameterless refinement target")
@@ -395,6 +399,7 @@ package enum SwiftBackend {
             for alias in aliases { alias }
             for member in members { member }
         }
+        try FieldIdentityProjection.validateMachine(machine, for: compilation)
         if compilation.hasPublicActionDeclarations {
             declarations.append("typealias Expect = Machine.Expect")
         }
