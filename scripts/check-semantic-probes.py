@@ -8,6 +8,9 @@ import sys
 
 
 def cases():
+    for selection in ("available", "unselected"):
+        yield ("ExecutableFieldIdentityTests/configuredPayloadEnabledness",
+               f"Semantic probe · field-identity-payload-{selection} · TLC=three states with only the admitted payload edge and Finish")
     yield ("ExecutableFieldIdentityTests/configuredNestedOperands",
            "Semantic probe · field-identity-nested · TLC=two starts, six labeled outcomes, inner overflow without a successor")
     yield ("ExecutableFieldIdentityTests/configuredRemovalAndAppend",

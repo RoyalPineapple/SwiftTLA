@@ -6,6 +6,7 @@ struct NativeFieldIdentityPlan: Sendable {
 
     enum Origin: Hashable, Sendable {
         case entry(VariableID)
+        case parameter(BinderID)
         case write(VariableID, Int)
     }
 
@@ -55,6 +56,15 @@ struct NativeFieldIdentityPlan: Sendable {
         }
     }
 
+    struct Parameter: Sendable {
+        let source: FieldIdentitySourceAction.Parameter
+        let binder: BinderID
+        let type: CompiledValueType
+        let local: String
+
+        func site(in action: ActionID) -> String { "_FieldArgument\(action.ordinal)_0" }
+    }
+
     struct Write: Sendable {
         let ordinal: Int
         let target: VariableID
@@ -70,6 +80,7 @@ struct NativeFieldIdentityPlan: Sendable {
     }
 
     let rows: [Row]
+    let parameter: Parameter?
     let markers: [VariableID: String]
     let fieldTypes: [VariableID: CompiledValueType]
     let terminal: [VariableID: Int]
@@ -96,7 +107,8 @@ struct NativeFieldIdentityPlan: Sendable {
         source: FieldIdentitySourceAction,
         fields: [String: VariableID],
         markers: [VariableID: String],
-        fieldTypes: [VariableID: CompiledValueType]
+        fieldTypes: [VariableID: CompiledValueType],
+        parameter: Parameter? = nil
     ) {
         var latest: [VariableID: Int] = [:]
         var rows: [Row] = []
@@ -121,6 +133,9 @@ struct NativeFieldIdentityPlan: Sendable {
             case (.value(.int(let value)), .int): return .integer(value)
             case (.value(.bool(let value)), .bool): return .boolean(value)
             case (.variable(let variable), _):
+                if let parameter, parameter.source.name.utf8.elementsEqual(variable.utf8) {
+                    return parameter.type == type ? .read(.parameter(parameter.binder)) : nil
+                }
                 guard let field = fields[variable], fieldTypes[field] == type else { return nil }
                 return read(field)
             case (.add(let lhs, let rhs), .int): return binary(lhs, rhs, input: .int, Value.add)
@@ -191,6 +206,7 @@ struct NativeFieldIdentityPlan: Sendable {
             }
         }
         self.rows = rows
+        self.parameter = parameter
         self.markers = markers
         self.fieldTypes = fieldTypes
         terminal = latest
@@ -216,7 +232,7 @@ struct NativeFieldIdentityPlan: Sendable {
 extension NativeFieldIdentityPlan {
     /// Field tokens bind only direct scalar storage and native collections of those scalars.
     static func resolve(
-        program: IRProgram, surface: GeneratedSurface
+        program: IRProgram, surface: GeneratedSurface, api: GeneratedMachineAPI
     ) throws -> (plans: [ActionID: Self], projections: [FieldIdentityProjection]) {
         let source = surface.swiftStorageAssumptions
         let layout = program.layout.variables
@@ -239,7 +255,8 @@ extension NativeFieldIdentityPlan {
         }
         var plans: [ActionID: Self] = [:]
         for action in surface.fieldIdentitySourceActions {
-            guard let plan = Self(source: action, fields: fields, markers: markers, fieldTypes: program.variableTypes) else { continue }
+            // The one-parameter slice needs an unambiguous source read root.
+            if let parameter = action.parameter, fields[parameter.name] != nil { continue }
             guard program.layout.actions.indices.contains(action.ordinal) else {
                 throw ResolvedSwiftAssumptions.missing(action.action, offset: action.offset)
             }
@@ -248,9 +265,44 @@ extension NativeFieldIdentityPlan {
                   resolved.declaration.name.utf8.elementsEqual(action.action.utf8) else {
                 throw ResolvedSwiftAssumptions.missing(action.action, offset: action.offset)
             }
+            let parameter = try action.parameter.map {
+                try resolveParameter($0, of: action, id: resolved.id, program: program, api: api)
+            }
+            guard let plan = Self(source: action, fields: fields, markers: markers, fieldTypes: program.variableTypes,
+                parameter: parameter) else { continue }
             plans[resolved.id] = plan
         }
         return (plans, plans.isEmpty ? [] : projections)
+    }
+
+    private static func resolveParameter(
+        _ parameter: FieldIdentitySourceAction.Parameter, of source: FieldIdentitySourceAction, id: ActionID,
+        program: IRProgram, api: GeneratedMachineAPI
+    ) throws -> Parameter {
+        let resolved = program[id]
+        guard resolved.bindings.count == 1, let binding = resolved.bindings.first,
+              binding.sourceName.utf8.elementsEqual(parameter.name.utf8), binding.binder.displacedAssignmentTarget == nil,
+              program.bindingTypes[binding.binder] == .int, let declaredName = program.binderNames[binding.binder],
+              binding.domain.operation == .integerRange, binding.domain.resultType == .set(.int),
+              binding.domain.children.count == 2,
+              integerLiteral(binding.domain.children[0], matches: parameter.bounds.lowerBound),
+              integerLiteral(binding.domain.children[1], matches: parameter.bounds.upperBound),
+              let exposed = api.actions.first(where: { $0.compiledAction == id }),
+              sameIdentifier(exposed.swiftIdentifier, source.swiftAction), exposed.bindings.count == 1,
+              let argument = exposed.bindings.first, argument.isPublic,
+              sameIdentifier(argument.swiftIdentifier, parameter.label) else {
+            throw ResolvedSwiftAssumptions.missing(parameter.name, offset: parameter.offset)
+        }
+        return Parameter(source: parameter, binder: binding.binder, type: .int,
+            local: "_\(declaredName)_\(binding.binder.ordinal)")
+    }
+
+    private static func integerLiteral(_ expression: IRExpr, matches authored: Int) -> Bool {
+        expression.operation == .value(.integer(authored)) && expression.children.isEmpty && expression.resultType == .int
+    }
+
+    private static func sameIdentifier(_ lhs: String, _ rhs: String) -> Bool {
+        lhs.utf8.filter { $0 != 96 }.elementsEqual(rhs.utf8.filter { $0 != 96 })
     }
 
     private static func eligible(_ type: CompiledValueType?, authored: AuthoredSwiftType?) -> Bool {

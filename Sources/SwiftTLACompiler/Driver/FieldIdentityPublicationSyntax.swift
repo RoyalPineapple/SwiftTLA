@@ -3,10 +3,10 @@ import SwiftSyntax
 extension FieldIdentityProjection {
     static func validatePublications(
         of step: FunctionDeclSyntax, action: String, visitorName: String, in functions: [FunctionDeclSyntax],
-        machine: StructDeclSyntax, directCommit: Bool
+        machine: StructDeclSyntax, directCommit: Bool, parameter: FieldIdentityParameterSyntax?
     ) throws {
         let stepName = step.name.text
-        let checking = step.signature.parameterClause.parameters.count == 2
+        let checking = step.signature.parameterClause.parameters.last?.firstName.text == "checking"
         let routers = functions.filter { $0.name.text == "_commitSelected" }
         guard routers.count == 1, let router = routers.first,
               router.modifiers.map(\.name.text) == ["private", "mutating"],
@@ -19,27 +19,40 @@ extension FieldIdentityProjection {
               directName(dispatch.subject, "action") else {
             throw invalid("typed dispatch must publish the selected action's State", at: machine)
         }
-        let cases = dispatch.cases.compactMap { $0.as(SwitchCaseSyntax.self) }.filter { matches($0, action: action) }
-        guard cases.count == 1, let branch = cases.first,
-              validCommit(Array(branch.statements), step: stepName, checking: checking, direct: directCommit) else {
+        let cases = dispatch.cases.compactMap { $0.as(SwitchCaseSyntax.self) }
+            .filter { matches($0, action: action, parameter: parameter) }
+        guard cases.count == 1, let branch = cases.first else {
+            throw invalid("typed dispatch must select the authored case and argument label for '\(stepName)'", at: router)
+        }
+        var commit = Array(branch.statements)
+        if let parameter {
+            guard parameter.selectedSetup(commit.prefix(2), rejecting: .noSuccessor) else {
+                throw invalid("typed dispatch must capture the selected action argument after membership", at: branch)
+            }
+            commit.removeFirst(2)
+        }
+        guard validCommit(commit, step: stepName, checking: checking, direct: directCommit, parameter: parameter) else {
             throw invalid("typed dispatch must publish the State returned by '\(stepName)'", at: router)
         }
 
         let visitors = functions.filter { $0.name.text == visitorName }
         guard visitors.count == 1, let visitor = visitors.first, let body = visitor.body,
-              validVisitorParameters(visitor.signature.parameterClause.parameters),
-              validVisitor(Array(body.statements), step: stepName, checking: checking) else {
+              validVisitorParameters(visitor.signature.parameterClause.parameters, argument: parameter),
+              validVisitor(Array(body.statements), step: stepName, checking: checking, parameter: parameter) else {
             throw invalid("typed visitor must publish the State returned by '\(stepName)'", at: machine)
         }
+        try parameter?.validateVisitorDispatch(functions, actionName: action, visitorName: visitorName, in: machine)
     }
 
-    private static func validCommit(_ body: [CodeBlockItemSyntax], step: String, checking: Bool, direct: Bool) -> Bool {
+    private static func validCommit(
+        _ body: [CodeBlockItemSyntax], step: String, checking: Bool, direct: Bool, parameter: FieldIdentityParameterSyntax?
+    ) -> Bool {
         let guardIndex = (direct ? 0 : 1) + (checking ? 1 : 0)
         guard body.count == guardIndex + (direct ? 2 : 3),
               direct || typedState(body[0], from: "_execution"),
               !checking || checkingLocal(body[guardIndex - 1]),
               stepGuard(body[guardIndex], step: step, context: checking ? "_typedContext" : nil,
-                  direct: direct, visitor: false),
+                  direct: direct, visitor: false, parameter: parameter),
               let output = body.last?.item.as(ReturnStmtSyntax.self)?.expression,
               output.as(BooleanLiteralExprSyntax.self)?.literal.text == "true" else { return false }
         if direct { return true }
@@ -47,22 +60,27 @@ extension FieldIdentityProjection {
         return commitsSnapshot(publish)
     }
 
-    private static func validVisitorParameters(_ parameters: FunctionParameterListSyntax) -> Bool {
-        let values = Array(parameters)
+    private static func validVisitorParameters(_ parameters: FunctionParameterListSyntax, argument: FieldIdentityParameterSyntax?) -> Bool {
+        var values = Array(parameters)
+        if let argument {
+            guard values.count == 4, argument.typedParameter(values.remove(at: 1)) else { return false }
+        }
         guard values.count == 3 else { return false }
         return values.map { $0.firstName.text } == ["from", "checking", "_"]
             && values.compactMap { $0.secondName?.text } == ["state", "context", "visit"]
             && values[0].type.trimmedDescription == "Snapshot"
     }
 
-    private static func validVisitor(_ body: [CodeBlockItemSyntax], step: String, checking: Bool) -> Bool {
+    private static func validVisitor(
+        _ body: [CodeBlockItemSyntax], step: String, checking: Bool, parameter: FieldIdentityParameterSyntax?
+    ) -> Bool {
         guard body.count == 5, typedState(body[0], from: "state"),
               let run = body[1].item.as(DoStmtSyntax.self), let guardStatement = run.body.statements.first,
               run.body.statements.count == 1, run.catchClauses.count == 1, let caught = run.catchClauses.first,
               caught.body.statements.count == 1, let failure = caught.body.statements.first?.item.as(ReturnStmtSyntax.self),
               let reasons = failure.expression?.as(ArrayExprSyntax.self)?.elements, reasons.count == 1,
               let reason = reasons.first?.expression, directName(reason, "failure"),
-              stepGuard(guardStatement, step: step, context: checking ? "context" : nil, direct: false, visitor: true),
+              stepGuard(guardStatement, step: step, context: checking ? "context" : nil, direct: false, visitor: true, parameter: parameter),
               publishesBranch(body[2]), let publish = expression(body[3])?.as(TryExprSyntax.self), publish.questionOrExclamationMark == nil,
               let visit = publish.expression.as(FunctionCallExprSyntax.self), directName(visit.calledExpression, "visit"),
               let argument = onlyArgument(visit, label: nil), snapshot(argument),
@@ -70,11 +88,12 @@ extension FieldIdentityProjection {
         return output.as(ArrayExprSyntax.self)?.elements.isEmpty == true
     }
 
-    private static func matches(_ branch: SwitchCaseSyntax, action: String) -> Bool {
+    static func matches(_ branch: SwitchCaseSyntax, action: String, parameter: FieldIdentityParameterSyntax?) -> Bool {
         guard let label = branch.label.as(SwitchCaseLabelSyntax.self), label.caseItems.count == 1,
               let entry = label.caseItems.first, entry.whereClause == nil,
-              let value = entry.pattern.as(ExpressionPatternSyntax.self)?.expression.as(MemberAccessExprSyntax.self),
-              value.base == nil, value.declName.argumentNames == nil else { return false }
+              let expression = entry.pattern.as(ExpressionPatternSyntax.self)?.expression else { return false }
+        if let parameter { return parameter.matches(expression, actionName: action) }
+        guard let value = expression.as(MemberAccessExprSyntax.self), value.base == nil, value.declName.argumentNames == nil else { return false }
         return value.declName.baseName.text.filter { $0 != "`" } == action.filter { $0 != "`" }
     }
 
@@ -85,7 +104,7 @@ extension FieldIdentityProjection {
         return binding
     }
 
-    private static func typedState(_ statement: CodeBlockItemSyntax, from root: String) -> Bool {
+    static func typedState(_ statement: CodeBlockItemSyntax, from root: String) -> Bool {
         guard let binding = binding(statement, named: "_typedState"), binding.typeAnnotation == nil,
               let source = binding.initializer?.value else { return false }
         return qualified(source, root: root, member: "state")
@@ -98,28 +117,42 @@ extension FieldIdentityProjection {
     }
 
     private static func stepGuard(
-        _ statement: CodeBlockItemSyntax, step: String, context: String?, direct: Bool, visitor: Bool
+        _ statement: CodeBlockItemSyntax, step: String, context: String?, direct: Bool, visitor: Bool,
+        parameter: FieldIdentityParameterSyntax?
     ) -> Bool {
         guard let guardStatement = statement.item.as(GuardStmtSyntax.self), guardStatement.conditions.count == 1,
               case .expression(let condition)? = guardStatement.conditions.first?.condition,
-              let checked = condition.as(TryExprSyntax.self), checked.questionOrExclamationMark == nil,
-              let call = checked.expression.as(FunctionCallExprSyntax.self), qualified(call.calledExpression, root: "Self", member: step),
-              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, let target = call.arguments.first,
-              target.label == nil, let reference = target.expression.as(InOutExprSyntax.self),
-              direct ? qualified(reference.expression, root: "_execution", member: "_state") : directName(reference.expression, "_typedState"),
+              validStepCall(condition, step: step, context: context, direct: direct, parameter: parameter,
+                  payload: visitor ? parameter?.raw : parameter?.captured),
               guardStatement.body.statements.count == 1,
               let rejection = guardStatement.body.statements.first else { return false }
-        if let context {
-            guard call.arguments.count == 2, let argument = call.arguments.last, argument.label?.text == "checking",
-                  let reference = argument.expression.as(InOutExprSyntax.self), directName(reference.expression, context) else { return false }
-        } else if call.arguments.count != 1 {
-            return false
-        }
         if visitor {
             return rejection.item.as(ReturnStmtSyntax.self)?.expression?.as(ArrayExprSyntax.self)?.elements.isEmpty == true
         }
         guard let failure = rejection.item.as(ThrowStmtSyntax.self) else { return false }
         return qualified(failure.expression, root: "GeneratedMachineError", member: "noMatchingSuccessor")
+    }
+
+    static func validStepCall(
+        _ condition: ExprSyntax, step: String, context: String?, direct: Bool,
+        parameter: FieldIdentityParameterSyntax?, payload: String?
+    ) -> Bool {
+        guard let checked = condition.as(TryExprSyntax.self), checked.questionOrExclamationMark == nil,
+              let call = checked.expression.as(FunctionCallExprSyntax.self), qualified(call.calledExpression, root: "Self", member: step),
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, let target = call.arguments.first,
+              target.label == nil, let reference = target.expression.as(InOutExprSyntax.self),
+              direct ? qualified(reference.expression, root: "_execution", member: "_state") : directName(reference.expression, "_typedState")
+        else { return false }
+        var arguments = Array(call.arguments.dropFirst())[...]
+        if let parameter {
+            guard let argument = arguments.popFirst(), argument.label?.text == parameter.raw,
+                  let payload, directName(argument.expression, payload) else { return false }
+        }
+        if let context {
+            guard let argument = arguments.popFirst(), argument.label?.text == "checking",
+                  let reference = argument.expression.as(InOutExprSyntax.self), directName(reference.expression, context) else { return false }
+        }
+        return arguments.isEmpty
     }
 
     static func validateSnapshotBacking(in machine: StructDeclSyntax) throws {
@@ -190,7 +223,7 @@ extension FieldIdentityProjection {
         return argument.expression
     }
 
-    private static func expression(_ item: CodeBlockItemSyntax) -> ExprSyntax? {
+    static func expression(_ item: CodeBlockItemSyntax) -> ExprSyntax? {
         item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
     }
 }

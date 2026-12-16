@@ -69,17 +69,41 @@ package final class MacroCompilation: Sendable {
     /// The integer-keyed function types the author stores only as `ZeroBasedSequence`; generated code computes with it.
     package let zeroBasedCollections: Set<CompiledValueType>
 
+    /// Actions whose enabledness is read by a compiled native consumer.
+    var nativeEnabledActionIDs: Set<ActionID> {
+        var ids = program.behavior.constraint?.enabledActions ?? []
+        for action in api.actions {
+            ids.formUnion(program.behavior.enabledActionDependencies[action.compiledAction] ?? [])
+        }
+        for invariant in program.behavior.invariants + program.behavior.reachabilityProperties {
+            ids.formUnion(invariant.predicate.enabledActions)
+        }
+        for predicate in program.behavior.temporalProperties.flatMap({ $0.expression.predicates }) {
+            ids.formUnion(predicate.enabledActions)
+        }
+        for mapping in program.refinements.flatMap({ $0.variableMappings }) {
+            ids.formUnion(mapping.enabledActions)
+        }
+        for mapping in program.generatedRefinements.flatMap({ $0.parameters + $0.state }) {
+            ids.formUnion(mapping.value.enabledActions)
+        }
+        for condition in program.behavior.fairness {
+            ids.formUnion(condition.enabledActions)
+        }
+        return ids
+    }
+
     package init(program: IRProgram, surface: GeneratedSurface) throws {
         self.program = program
         self.surface = surface
         swiftAssumptions = try ResolvedSwiftAssumptions(program: program, surface: surface)
-        (fieldIdentityPlans, fieldIdentityProjections) = try NativeFieldIdentityPlan.resolve(program: program, surface: surface)
         if !surface.refinementLabelFields.isEmpty,
            !surface.isParameterlessRefinementTarget || !program.layout.parameters.isEmpty {
             throw CompiledValueType.diagnostic(surface.typeName, "refinementLabels requires a parameterless refinement target")
         }
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
+        (fieldIdentityPlans, fieldIdentityProjections) = try NativeFieldIdentityPlan.resolve(program: program, surface: surface, api: api)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
         try Self.rejectFormalCollisions(program: program, surface: surface)

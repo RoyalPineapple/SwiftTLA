@@ -110,11 +110,18 @@ and carries field and write identities through the generated step. The compiler
 also checks that each field marker reads the declared storage directly.
 Public dispatch and native exploration call the same step.
 
-This additional identity check currently targets simple, unconfigured models
-with integer, Boolean and corresponding Set fields. It does not cover every
-expression, branch or process. A source-only TLA+ export does not establish
-that Swift has compiled the corresponding model. Use a matching Swift build
-and independent checks of the exported behavior for that comparison.
+This additional check targets straight-line actions on unconfigured models
+with `Int` and `Bool` fields and Swift sets and arrays of those types.
+It covers selected arithmetic, comparisons, short-circuit conditions, set
+insertion and removal, and array append. An action can also take a single
+`Int` argument from a closed range of nonnegative integer literals. For
+example, with `@In(1...2)` and a guard requiring a value greater than one,
+only 2 can run. The guard excludes 1 and the domain excludes 3.
+
+Other operations, branches and processes do not yet have the same identity
+checks. A source-only TLA+ export does not establish that Swift has compiled
+the corresponding model. Use a matching Swift build and independent checks
+of the exported behavior for that comparison.
 
 ## 2. Architecture
 

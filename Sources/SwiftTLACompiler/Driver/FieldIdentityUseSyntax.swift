@@ -18,12 +18,14 @@ extension FieldIdentityProjection {
         }
         for (id, plan) in compilation.fieldIdentityPlans.sorted(by: { $0.key.ordinal < $1.key.ordinal }) {
             let name = "_step\(id.ordinal)"
+            let parameter = plan.parameter.map { FieldIdentityParameterSyntax(source: $0, action: id) }
             let candidates = functions.filter { $0.name.text == name }
             guard candidates.count == 1, let step = candidates.first, let body = step.body,
                   step.modifiers.map({ $0.name.text }) == ["private", "static"],
-                  validParameters(step.signature.parameterClause.parameters) else {
+                  validParameters(step.signature.parameterClause.parameters, argument: parameter) else {
                 throw invalid("expected one direct State parameter for '\(name)'", at: machine)
             }
+            try parameter?.validateSite(in: machine)
             try validateCaptures(plan, body: body)
             try validateDestinations(plan, action: id, body: body)
             try FieldIdentityOperationSyntax.validate(plan, action: id, body: body, machine: machine,
@@ -32,12 +34,16 @@ extension FieldIdentityProjection {
                 throw invalid("missing public action for '\(name)'", at: step)
             }
             try validatePublications(of: step, action: action.swiftIdentifier, visitorName: "_visitSuccessors\(id.ordinal)",
-                in: functions, machine: machine, directCommit: !plan.deferredCollectionWrites.isEmpty)
+                in: functions, machine: machine, directCommit: !plan.deferredCollectionWrites.isEmpty, parameter: parameter)
+            try parameter?.validateEnabledness(in: functions, step: step, required: compilation.nativeEnabledActionIDs.contains(id), machine: machine)
         }
     }
 
-    private static func validParameters(_ parameters: FunctionParameterListSyntax) -> Bool {
-        let values = Array(parameters)
+    private static func validParameters(_ parameters: FunctionParameterListSyntax, argument: FieldIdentityParameterSyntax?) -> Bool {
+        var values = Array(parameters)
+        if let argument {
+            guard values.count >= 2, argument.typedParameter(values.remove(at: 1)) else { return false }
+        }
         guard values.count == 1 || values.count == 2, let root = values.first,
               root.firstName.text == "_", root.secondName?.text == "state",
               root.type.tokens(viewMode: .sourceAccurate).map(\.text) == ["inout", "State"] else { return false }

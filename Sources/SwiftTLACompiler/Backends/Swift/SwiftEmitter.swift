@@ -185,26 +185,7 @@ struct SwiftEmitter {
         let identifiers = GeneratedMachineAPI.generatedIdentifiers(
             properties.map { $0.declaration.name }, fallback: "property")
         propertyCases = Dictionary(uniqueKeysWithValues: zip(properties.map(\.id), identifiers))
-        var enabledActionIDs = program.behavior.constraint?.enabledActions ?? []
-        for action in model.api.actions {
-            enabledActionIDs.formUnion(program.behavior.enabledActionDependencies[action.compiledAction] ?? [])
-        }
-        for invariant in program.behavior.invariants + program.behavior.reachabilityProperties {
-            enabledActionIDs.formUnion(invariant.predicate.enabledActions)
-        }
-        for predicate in program.behavior.temporalProperties.flatMap({ $0.expression.predicates }) {
-            enabledActionIDs.formUnion(predicate.enabledActions)
-        }
-        for mapping in program.refinements.flatMap({ $0.variableMappings }) {
-            enabledActionIDs.formUnion(mapping.enabledActions)
-        }
-        for mapping in program.generatedRefinements.flatMap({ $0.parameters + $0.state }) {
-            enabledActionIDs.formUnion(mapping.value.enabledActions)
-        }
-        for condition in program.behavior.fairness {
-            enabledActionIDs.formUnion(condition.enabledActions)
-        }
-        self.enabledActionIDs = enabledActionIDs
+        enabledActionIDs = model.nativeEnabledActionIDs
         let types = sharedTypes ?? NativeTypeDeclarations(model: model)
         typeDeclarations = types
         variableNames = nativeVariableSlots(program.layout)

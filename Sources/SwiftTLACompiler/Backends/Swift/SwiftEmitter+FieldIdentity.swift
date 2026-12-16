@@ -1,16 +1,38 @@
 import SwiftTLA
 import SwiftSyntax
 
+struct FieldIdentityArgumentSource {
+    let name: String
+    let marker: String
+
+    var parameter: String { "\(name): SwiftTLA._NativeFieldValue<\(marker)>" }
+    var capture: String { "let _fieldArgument0 = SwiftTLA._nativeCaptureActionArgument(\(name), at: \(marker).self)" }
+    var capturedArgument: String { "\(name): _fieldArgument0" }
+    var forwardedArgument: String { "\(name): \(name)" }
+}
+
 extension SwiftEmitter {
+    func fieldIdentityArgument(_ action: ActionID) -> FieldIdentityArgumentSource? {
+        guard let parameter = model.fieldIdentityPlans[action]?.parameter else { return nil }
+        return .init(name: parameter.local, marker: parameter.site(in: action))
+    }
+
     /// Emit the checked authored rows and the actual terminal frame as the one executable step body.
     func fieldIdentityStep(_ action: CompiledAction, plan: NativeFieldIdentityPlan, name: String) throws
         -> (declarations: [DeclSyntax], body: StepBody) {
-        guard action.bindings.isEmpty, machineArguments.isEmpty, !convertsAuthoredStorage,
+        let parameterBinders = plan.parameter.map { [$0.binder] } ?? []
+        guard action.bindings.map(\.binder) == parameterBinders, machineArguments.isEmpty, !convertsAuthoredStorage,
               program.layout.variables.allSatisfy({ stateMemberNames[$0.id] != nil }) else {
             throw unsupported("typed field step for \(name)")
         }
 
         var source = FieldStepSource(emitter: self, action: action.id, name: name, plan: plan)
+        if let parameter = plan.parameter {
+            guard program.bindingTypes[parameter.binder] == parameter.type, parameter.local == binder(parameter.binder),
+                  model.api.actions.first(where: { $0.compiledAction == action.id })?.bindings.first?.isPublic == true else {
+                throw source.mismatch("the argument declaration does not match the public scalar payload")
+            }
+        }
         var pending: [IRAction] = [action.body]
         var rows = plan.rows[...]
         var terminal: [VariableID: Int] = [:]
@@ -165,6 +187,13 @@ private struct FieldStepSource {
                 throw mismatch("an operand does not use the latest preceding write to slot \(fieldID.ordinal)")
             }
             return .init(local: "_write\(write.ordinal)", origin: try writeOrigin(field: fieldID, position: position))
+
+        case (.read(.parameter(let binder)), .boundValue(let actualBinder)) where actual.children.isEmpty:
+            guard let parameter = plan.parameter, binder == actualBinder, binder == parameter.binder,
+                  actual.resultType == parameter.type, let argument = emitter.fieldIdentityArgument(action) else {
+                throw mismatch("an operand does not use its public action parameter")
+            }
+            return .init(local: argument.name, origin: argument.marker)
 
         case (.integer(let wanted), .value(.integer(let value))) where wanted == value && actual.resultType == .int:
             return try literal(.integer(value), actual: actual)
@@ -417,16 +446,30 @@ private struct FieldStepSource {
         let scopes = count == 0 ? [] : ["let _scope0 = SwiftTLA._nativeBeginFieldWrites(\(phase(0)).self)"]
         let body = (captures + scopes + lines + publishes).joined(separator: "\n")
         let terminal = count == 0 ? "" : "private enum \(phase(count)): SwiftTLA._NativeTerminalWritePosition {}"
+        let parameter: String
+        let argumentMarker: String?
+        if let argument = emitter.fieldIdentityArgument(action), let type = plan.parameter?.type {
+            parameter = ", \(argument.parameter)"
+            argumentMarker = try """
+            private enum \(argument.marker): SwiftTLA._NativeActionArgument {
+                typealias Value = \(emitter.swiftType(type))
+            }
+            """
+        } else {
+            parameter = ""
+            argumentMarker = nil
+        }
         let checking = usesContext ? ", checking context: inout CheckingContext<CheckingRegisters>?" : ""
         let step = try nativeDeclarations("""
         /// \(name): the shared step with field and write identity at its operands and commit.
         @inline(__always)
-        private static func \(emitter.stepBodyName(action))(_ state: inout State\(checking)) throws -> \(nativeBoolType) {
+        private static func \(emitter.stepBodyName(action))(_ state: inout State\(parameter)\(checking)) throws -> \(nativeBoolType) {
             \(body)
             return true
         }
         """)[0]
-        let tags = try nativeDeclarations((tags + positionDeclarations + [terminal]).joined(separator: "\n"))
+        let declarations = (argumentMarker.map { [$0] } ?? []) + tags + positionDeclarations + [terminal]
+        let tags = try nativeDeclarations(declarations.joined(separator: "\n"))
         return (tags + [step], StepBody(variables: [], empties: [:], usesContext: usesContext, tracksArm: false,
             usesTypedState: true, declaration: step))
     }

@@ -122,6 +122,11 @@ struct FieldIdentityOperationSyntax {
         case .read(.entry(let field)):
             return try Operand(local: "_entry\(field.ordinal)", type: typeTokens(of: field),
                 origin: generic("_NativeEntry", fieldType(field)))
+        case .read(.parameter(let binder)):
+            guard let parameter = plan.parameter, binder == parameter.binder else {
+                throw mismatch("unknown action argument origin")
+            }
+            return Operand(local: parameter.local, type: nativeIntTypeTokens, origin: [parameter.site(in: action)])
         case .read(.write(let field, let ordinal)):
             return try Operand(local: "_write\(ordinal)", type: typeTokens(of: field), origin: writeType(field, ordinal))
         case .integer(let number):

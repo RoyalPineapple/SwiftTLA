@@ -1397,10 +1397,13 @@ extension SwiftEmitter {
             }
             let step = try bodies[action.id].map { body in
                 if body.usesTypedState {
+                    let argument = fieldIdentityArgument(action.id)
+                    let captured = argument.map { ", \($0.capturedArgument)" } ?? ""
+                    let capture = argument.map { $0.capture + "\n    " } ?? ""
                     let checking = body.usesContext ? ", checking: &context" : ""
                     return """
-                    var _typedState = state.state
-                    if try Self.\(stepBodyName(action.id))(&_typedState\(checking)) { return true }
+                    \(capture)var _typedState = state.state
+                    if try Self.\(stepBodyName(action.id))(&_typedState\(captured)\(checking)) { return true }
                     """
                 }
                 // The step body runs on copies of the variables it writes.
@@ -1449,9 +1452,15 @@ extension SwiftEmitter {
     }
 
     func successorFunction(_ action: CompiledAction, api: GeneratedMachineAPI.Action, configurationParameters: String, configurationArguments: String, body stepBody: StepBody?) throws -> DeclSyntax {
-        let parameters = try action.bindings.map { binding in
-            "\(binder(binding.binder)): \(try swiftType(program.bindingTypes[binding.binder]!))"
-        }.joined(separator: ", ")
+        let fieldArgument = fieldIdentityArgument(action.id)
+        let parameters: String
+        if let fieldArgument {
+            parameters = fieldArgument.parameter
+        } else {
+            parameters = try action.bindings.map { binding in
+                "\(binder(binding.binder)): \(try swiftType(program.bindingTypes[binding.binder]!))"
+            }.joined(separator: ", ")
+        }
         let arguments = action.bindings.map { "\(binder($0.binder)): \(binder($0.binder))" }.joined(separator: ", ")
         let single = action.body.emitsAtMostOneCandidate
         let origin = branchLocations.isEmpty ? "nil" : "updates.arm"
@@ -1465,11 +1474,12 @@ extension SwiftEmitter {
         // The step body runs on copies of the variables it writes; the successor is built from them.
         let body = try stepBody.map { stepBody in
             if stepBody.usesTypedState {
+                let forwarded = fieldArgument.map { ", \($0.forwardedArgument)" } ?? ""
                 let checking = stepBody.usesContext ? ", checking: &context" : ""
                 return """
                 var _typedState = state.state
                 do {
-                    guard try Self.\(stepBodyName(action.id))(&_typedState\(checking)) else { return [] }
+                    guard try Self.\(stepBodyName(action.id))(&_typedState\(forwarded)\(checking)) else { return [] }
                 } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
                     return [failure]
                 }
@@ -1616,20 +1626,27 @@ extension SwiftEmitter {
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
             let formalName = program.layout.actions[action.id.ordinal].renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
+            let fieldArgument = fieldIdentityArgument(action.id)
+            let visitorSetup = visitorValidations + (fieldArgument.map { [$0.capture] } ?? [])
+            let arguments = fieldArgument.map { [$0.capturedArgument] } ?? invocation
+            let visitorArguments = arguments.isEmpty ? "" : ", " + arguments.joined(separator: ", ")
+            let visitorStart = "_execution\(visitorArguments)\(configurationArguments)"
             visitorCases.append("""
             case \(label):
-                \(visitorValidations.joined(separator: "\n"))
-                return try Self._visitSuccessors\(action.id.ordinal)(from: _execution\(invocation.isEmpty ? "" : ", " + invocation.joined(separator: ", "))\(configurationArguments), checking: &context, visit)
+                \(visitorSetup.joined(separator: "\n"))
+                return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart), checking: &context, visit)
             """)
             if let body = bodies[action.id], body.usesTypedState {
+                let captured = fieldArgument.map { ", \($0.capturedArgument)" } ?? ""
                 let checking = body.usesContext ? ", checking: &_typedContext" : ""
                 let usesOriginalBuffer = model.fieldIdentityPlans[action.id]?.deferredCollectionWrites.isEmpty == false
                 let state = usesOriginalBuffer ? "_execution._state" : "_typedState"
+                let setup = (commitValidations + (fieldArgument.map { [$0.capture] } ?? [])).map { $0 + "\n    " }.joined()
                 commitCases.append("""
                 case \(label):
-                    \(usesOriginalBuffer ? "" : "var _typedState = _execution.state")
+                    \(setup)\(usesOriginalBuffer ? "" : "var _typedState = _execution.state")
                     \(body.usesContext ? "var _typedContext: CheckingContext<CheckingRegisters>? = nil" : "")
-                    guard try Self.\(stepBodyName(action.id))(&\(state)\(checking)) else {
+                    guard try Self.\(stepBodyName(action.id))(&\(state)\(captured)\(checking)) else {
                         throw GeneratedMachineError.noMatchingSuccessor
                     }
                     \(usesOriginalBuffer ? "" : "_execution = Snapshot(state: _typedState)")

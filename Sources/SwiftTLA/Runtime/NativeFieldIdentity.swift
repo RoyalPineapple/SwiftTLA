@@ -19,6 +19,10 @@ public protocol _NativeFieldOrigin {
     associatedtype Value: Sendable
 }
 
+/// The declaration of a public action argument selected by dispatch.
+@_documentation(visibility: internal)
+public protocol _NativeActionArgument: _NativeFieldOrigin {}
+
 @_documentation(visibility: internal)
 public enum _NativeEntry<Field: _NativeFieldProjection>: _NativeFieldOrigin {
     public typealias Value = Field.Value
@@ -108,6 +112,13 @@ public struct _NativeFieldScope<Position>: ~Copyable, Sendable {
     _ state: borrowing Field.Root, _: Field.Type
 ) -> _NativeFieldValue<_NativeEntry<Field>> {
     _NativeFieldValue(Field._project(state))
+}
+
+@_documentation(visibility: internal)
+@inlinable public func _nativeCaptureActionArgument<Argument: _NativeActionArgument>(
+    _ value: Argument.Value, at _: Argument.Type
+) -> _NativeFieldValue<Argument> {
+    _NativeFieldValue(value)
 }
 
 @_documentation(visibility: internal)
