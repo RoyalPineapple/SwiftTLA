@@ -1875,7 +1875,9 @@ extension ParserSession {
             }
             let binder = structuralBinderName(.statement, of: parameter)
             bindings.append((binder, value))
-            scope = scope.extending(binding: local, to: .variable(binder), shape: type)
+            scope = scope.extending(
+                binding: local, to: .variable(binder), shape: type,
+                dependsOnChoice: caller.dependsOnChoice(value))
         }
         // Arguments read the caller's working state in source order. The helper sees only the model and its own bindings.
         return AlgorithmParseBlock(body.statements, scope: scope, helperName: name) { statements in
