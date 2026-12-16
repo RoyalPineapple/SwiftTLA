@@ -20,6 +20,11 @@ def cases():
     for probe, result in (("original-writer", "completed"), ("wrong-writer", "safetyViolation")):
         yield ("AuthoredReadIdentityTests/emittedActionAndReadSubstitutionAreDistinguishedByTLC",
                f"Semantic probe · {probe} · TLC={result}")
+    yield ("ProcessTurnContractTests/formalTransferAfterPending",
+           "Semantic probe · process-transfer-after-pending · TLC=completed")
+    for probe, result in (("exact-withdrawal", "completed"), ("short-withdrawal", "safetyViolation")):
+        yield ("WithdrawalActionExpectationTests/configuredWithdrawal",
+               f"Semantic probe · {probe} · TLC={result}")
     for probe in ("success", "overflow"):
         yield ("SupersededAssignmentTests/emittedSupersededAssignmentOutcome",
                f"Semantic probe · superseded-{probe} · TLC=completed")

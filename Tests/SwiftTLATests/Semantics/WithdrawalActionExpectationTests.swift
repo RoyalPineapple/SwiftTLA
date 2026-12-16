@@ -43,5 +43,6 @@ struct WithdrawalActionExpectationTests {
         if shortDebit {
             #expect(result.output.contains("Invariant \(check.invariant) is violated"))
         }
+        print("Semantic probe · \(checkID) · TLC=\(result.outcome)")
     }
 }

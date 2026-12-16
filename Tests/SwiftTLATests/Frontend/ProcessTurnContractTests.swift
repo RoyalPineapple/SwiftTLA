@@ -202,6 +202,7 @@ struct ProcessTurnContractTests {
                 .init(importingModule: probe, importedModule: bundle.root.name, structuralPath: [])
             ])
         #expect(result.outcome == .completed, "\(result.output)")
+        print("Semantic probe · process-transfer-after-pending · TLC=\(result.outcome)")
     }
 
     @Test("An interleaved process cannot replace the value returned by another process")
