@@ -55,7 +55,14 @@ struct OrderedWriteOutcomeTests {
         }
         let members = try generatedMemberSource(for: compilation)
         try #require(members.contains("let \(names[2]) = \(names[1])\n"))
-        try #require(members.contains("SwiftTLA._nativeIntAdd(\(names[2]),"))
+        let lines = members.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        let finalWrite = try #require(lines.firstIndex { $0.hasPrefix("let \(names[3]) = (try {") })
+        try #require(Array(lines.dropFirst(finalWrite + 1).prefix(4)) == [
+            "let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = \(names[2])",
+            "let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = state.state.delta",
+            "let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)",
+            "return _arithmetic2",
+        ])
         let generated = "import SwiftTLA\nenum \(Self.model) {\n\(members)\n}\n"
         let client = Self.client.replacingOccurrences(of: "FIRST_WRITE", with: String(first))
         let result = try runExternalGeneratedConsumer(generated + client, packageInternal: true)
