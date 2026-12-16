@@ -190,27 +190,43 @@ struct FieldIdentityOperationSyntax {
         _ operation: Primitive, lhs: Operand, rhs: NativeFieldIdentityPlan.Value, recording write: NativeFieldIdentityPlan.Write?,
         statements: inout Statements
     ) throws -> Operand {
+        let localDeclaration = try take(&statements)
         let syntax = try take(&statements)
-        let labels: [String?] = [nil, "from", nil, "from", "at"]
-        guard let syntaxCall = syntax.item.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.value else {
-            throw mismatch("missing short-circuit operation", at: syntax)
+        guard let branch = Self.expression(syntax)?.as(IfExprSyntax.self), branch.conditions.count == 1,
+              case .expression(let condition)? = branch.conditions.first?.condition,
+              case .codeBlock(let skipped)? = branch.elseBody else {
+            throw mismatch("expected the short-circuit branch and its skipped result", at: syntax)
         }
-        let args = try arguments(syntaxCall, named: operation.name, labels: labels, throwing: true)
-        guard let closure = args[2].as(ClosureExprSyntax.self) else { throw mismatch("the right operand must be lazy", at: syntax) }
-        var lazyBody = Array(closure.statements)[...]
-        let right = try operand(rhs, recording: write, statements: &lazyBody)
+        var reachedBody = Array(branch.body.statements)[...]
+        let right = try operand(rhs, recording: write, statements: &reachedBody)
         let (site, local) = nextOccurrence()
-        _ = try binding(syntax, local: local)
         try declaration(site, conforms: "_NativeFieldBinarySite", aliases: [("Left", lhs.origin), ("Right", right.origin)])
         let type = nativeBoolTypeTokens
         let origin = generic("_NativeFieldComputation", type, [site])
-        guard closure.signature.map(tokens) == ["(", ")", "throws", "->"] + generic("_NativeFieldValue", right.origin) + ["in"],
-              lazyBody.count == 1, let result = lazyBody.first?.item.as(ReturnStmtSyntax.self)?.expression,
-              FieldIdentityProjection.directName(result, right.local), lhs.matches(args[0], from: args[1]),
-              tokens(args[3]) == right.origin + [".", "self"], tokens(args[4]) == [site, ".", "self"] else {
+        let result = try binding(localDeclaration, local: local)
+        let arguments = try arguments(condition, named: operation.name + "ReachesRight", labels: [nil, "from", "at"])
+        guard result.initializer == nil, result.typeAnnotation.map({ tokens($0.type) }) == generic("_NativeFieldValue", origin),
+              lhs.matches(arguments[0], from: arguments[1]), tokens(arguments[2]) == [site, ".", "self"],
+              reachedBody.count == 1, let reached = reachedBody.first, skipped.statements.count == 1,
+              let skipped = skipped.statements.first else {
             throw mismatch("the right operand must be evaluated only inside its short-circuit branch", at: syntax)
         }
+        try validateBooleanResult(reached, local: local, helper: "_nativeFieldBooleanRight", input: right, site: site)
+        try validateBooleanResult(skipped, local: local, helper: "_nativeFieldBooleanLeft", input: lhs, site: site)
         return Operand(local: local, type: type, origin: origin)
+    }
+
+    private func validateBooleanResult(
+        _ statement: CodeBlockItemSyntax, local: String, helper: String, input: Operand, site: String
+    ) throws {
+        guard let expression = Self.expression(statement), let assignment = Self.assignment(expression),
+              FieldIdentityProjection.directName(assignment.0, local) else {
+            throw mismatch("the short-circuit branch must assign its own result", at: statement)
+        }
+        let args = try arguments(assignment.1, named: helper, labels: [nil, "from", "at"])
+        guard input.matches(args[0], from: args[1]), tokens(args[2]) == [site, ".", "self"] else {
+            throw mismatch("the short-circuit branch must return its authored operand", at: statement)
+        }
     }
 
     private func recordedAddition(

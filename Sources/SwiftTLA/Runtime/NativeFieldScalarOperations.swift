@@ -112,21 +112,31 @@ where Occurrence.Left.Value == Int, Occurrence.Right.Value == Int {
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeFieldAnd<Occurrence: _NativeFieldBinarySite>(
-    _ left: _NativeFieldValue<Occurrence.Left>, from _: Occurrence.Left.Type,
-    _ right: () throws -> _NativeFieldValue<Occurrence.Right>, from _: Occurrence.Right.Type, at _: Occurrence.Type
-) rethrows -> _NativeFieldValue<_NativeFieldComputation<Bool, Occurrence>>
-where Occurrence.Left.Value == Bool, Occurrence.Right.Value == Bool {
-    guard left.value else { return _NativeFieldValue(false) }
-    return try _NativeFieldValue(right().value)
+@inlinable public func _nativeFieldAndReachesRight<Occurrence: _NativeFieldBinarySite>(
+    _ left: _NativeFieldValue<Occurrence.Left>, from _: Occurrence.Left.Type, at _: Occurrence.Type
+) -> Bool where Occurrence.Left.Value == Bool, Occurrence.Right.Value == Bool {
+    left.value
 }
 
 @_documentation(visibility: internal)
-@inlinable public func _nativeFieldOr<Occurrence: _NativeFieldBinarySite>(
-    _ left: _NativeFieldValue<Occurrence.Left>, from _: Occurrence.Left.Type,
-    _ right: () throws -> _NativeFieldValue<Occurrence.Right>, from _: Occurrence.Right.Type, at _: Occurrence.Type
-) rethrows -> _NativeFieldValue<_NativeFieldComputation<Bool, Occurrence>>
+@inlinable public func _nativeFieldOrReachesRight<Occurrence: _NativeFieldBinarySite>(
+    _ left: _NativeFieldValue<Occurrence.Left>, from _: Occurrence.Left.Type, at _: Occurrence.Type
+) -> Bool where Occurrence.Left.Value == Bool, Occurrence.Right.Value == Bool {
+    !left.value
+}
+
+@_documentation(visibility: internal)
+@inlinable public func _nativeFieldBooleanLeft<Occurrence: _NativeFieldBinarySite>(
+    _ left: _NativeFieldValue<Occurrence.Left>, from _: Occurrence.Left.Type, at _: Occurrence.Type
+) -> _NativeFieldValue<_NativeFieldComputation<Bool, Occurrence>>
 where Occurrence.Left.Value == Bool, Occurrence.Right.Value == Bool {
-    guard !left.value else { return _NativeFieldValue(true) }
-    return try _NativeFieldValue(right().value)
+    _NativeFieldValue(left.value)
+}
+
+@_documentation(visibility: internal)
+@inlinable public func _nativeFieldBooleanRight<Occurrence: _NativeFieldBinarySite>(
+    _ right: _NativeFieldValue<Occurrence.Right>, from _: Occurrence.Right.Type, at _: Occurrence.Type
+) -> _NativeFieldValue<_NativeFieldComputation<Bool, Occurrence>>
+where Occurrence.Left.Value == Bool, Occurrence.Right.Value == Bool {
+    _NativeFieldValue(right.value)
 }

@@ -241,10 +241,10 @@ private struct FieldStepSource {
             return try unary("_nativeFieldNot", input: value, actual: actual, checked: false)
 
         case (.and(let left, let right), .and):
-            return try lazyBoolean("_nativeFieldAnd", lhs: left, rhs: right, actual: actual)
+            return try lazyBoolean("_nativeFieldAndReachesRight", lhs: left, rhs: right, actual: actual)
 
         case (.or(let left, let right), .or):
-            return try lazyBoolean("_nativeFieldOr", lhs: left, rhs: right, actual: actual)
+            return try lazyBoolean("_nativeFieldOrReachesRight", lhs: left, rhs: right, actual: actual)
 
         case (.insert(let set, let member), .union):
             return try collection(.insert, base: set, member: member, actual: actual)
@@ -350,22 +350,27 @@ private struct FieldStepSource {
     }
 
     private mutating func lazyBoolean(
-        _ function: String, lhs: NativeFieldIdentityPlan.Value, rhs: NativeFieldIdentityPlan.Value, actual: IRExpr
+        _ reachesRight: String, lhs: NativeFieldIdentityPlan.Value, rhs: NativeFieldIdentityPlan.Value, actual: IRExpr
     ) throws -> Operand {
         guard actual.children.count == 2 else { throw mismatch("the resolved Boolean operation does not have two operands") }
         let left = try operand(lhs, actual: actual.children[0])
         let start = lines.count
         let right = try operand(rhs, actual: actual.children[1])
-        let reached = (Array(lines[start...]) + ["return \(right.local)"]).joined(separator: "\n")
+        let reached = lines[start...].joined(separator: "\n")
         lines.removeSubrange(start...)
         let occurrence = tag(operands: (left, right))
         let local = "_operand\(tags.count - 1)"
         let type = try emitter.swiftType(actual.resultType)
         let origin = "SwiftTLA._NativeFieldComputation<\(type), \(occurrence)>"
+        // Lower the conditional directly. Swift 6.4.3 SILGen can fail when a generic closure returns the typed RHS.
         lines.append("""
-        let \(local) = try SwiftTLA.\(function)(\(left.argument), { () throws -> SwiftTLA._NativeFieldValue<\(right.origin)> in
+        let \(local): SwiftTLA._NativeFieldValue<\(origin)>
+        if SwiftTLA.\(reachesRight)(\(left.argument), at: \(occurrence).self) {
             \(reached)
-        }, from: \(right.origin).self, at: \(occurrence).self)
+            \(local) = SwiftTLA._nativeFieldBooleanRight(\(right.argument), at: \(occurrence).self)
+        } else {
+            \(local) = SwiftTLA._nativeFieldBooleanLeft(\(left.argument), at: \(occurrence).self)
+        }
         """)
         return .init(local: local, origin: origin)
     }
