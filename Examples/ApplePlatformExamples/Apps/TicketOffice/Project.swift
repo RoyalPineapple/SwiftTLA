@@ -18,8 +18,14 @@ let buildCheck = Target.target(
         host="$stage/$EXECUTABLE_NAME"
         cp "$TARGET_BUILD_DIR/$EXECUTABLE_PATH" "$host"
         /usr/bin/codesign --sign - --force "$host"
+        # Xcode normalizes Boolean build settings, while CLI overrides may keep their spelling.
+        case "$TICKET_CHECK_RESERVE_FIRST" in
+            YES|true) reserve=true ;;
+            NO|false) reserve=false ;;
+            *) echo "error: Invalid TICKET_CHECK_RESERVE_FIRST setting" >&2; exit 2 ;;
+        esac
         set -- --host "$host" \
-            --reserve-first "$TICKET_CHECK_RESERVE_FIRST" --property "$TICKET_CHECK_PROPERTY" \
+            --reserve-first "$reserve" --property "$TICKET_CHECK_PROPERTY" \
             --expect "$TICKET_CHECK_EXPECT" --maximum-states "$TICKET_CHECK_MAXIMUM_STATES" \
             --timeout "$TICKET_CHECK_TIMEOUT" --comparison "$TICKET_CHECK_COMPARISON" \
             --policy "$TICKET_CHECK_POLICY" --tool-version "xcode=$XCODE_VERSION_ACTUAL" \
