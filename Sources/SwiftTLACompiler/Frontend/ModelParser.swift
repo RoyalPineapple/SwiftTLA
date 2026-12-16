@@ -1197,6 +1197,8 @@ package final class ParserSession {
     ) -> StateExpr? {
         if let checking = decodeCheckingExpression(expression, scope: scope) { return checking }
         if let domain = builtinDomain(expression, scope: scope) { return domain.value }
+        // Resolve the complete owner before a local enum named Int can claim Swift.Int.min or .max.
+        if let integer = decodeSwiftIntegerBound(expression, scope: scope) { return .value(.int(integer)) }
         if let member = expression.as(MemberAccessExprSyntax.self),
            let type = terminalTypeName(in: member.base), enumDefinition(named: type) != nil {
             if let domain = finiteAlgorithmDomain(expression) {
