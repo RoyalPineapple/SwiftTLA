@@ -23,7 +23,7 @@ extension GeneratedModelFields {
 }
 
 /// How a native check identifies states during search.
-public enum NativeSearchIdentity: Equatable, Sendable {
+public enum NativeSearchIdentity: String, Codable, Sendable {
     /// The complete execution snapshot supplies the visited-state identity.
     case fullSnapshot
     /// Different complete snapshots can share a VIEW identity. A verdict applies to the
@@ -32,7 +32,7 @@ public enum NativeSearchIdentity: Equatable, Sendable {
 }
 
 /// How the visited-state table resolves a hash match.
-public enum NativeStateComparison: Equatable, Sendable {
+public enum NativeStateComparison: String, Codable, Sendable {
     /// A hash match is followed by equality of the search identities.
     case exact
     /// A matching 64-bit fingerprint counts as the same state without an equality check.

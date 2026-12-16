@@ -1,3 +1,4 @@
+import Foundation
 import SwiftTLAPortChecker
 import SwiftTLA
 import SwiftTLACompiler
@@ -51,11 +52,45 @@ struct NativeReportCommandTests {
         #expect(hashed.report.states == exact.report.states)
         #expect(hashed.report.properties == exact.report.properties)
         #expect(projected.report.states == 2)
-        #expect(nativeComparisonDescription(exact) == "identity=full-snapshot comparison=exact")
-        #expect(nativeComparisonDescription(projected) == "identity=view comparison=exact")
-        let description = nativeComparisonDescription(hashed)
+        #expect(nativeComparisonDescription(exact.report) == "identity=full-snapshot comparison=exact")
+        #expect(nativeComparisonDescription(projected.report) == "identity=view comparison=exact")
+        let description = nativeComparisonDescription(hashed.report)
         #expect(description.contains("identity=full-snapshot comparison=fingerprint64"))
         #expect(description.contains("sample=3 retained identities, assuming uniform independent 64-bit hashes"))
+    }
+
+    @Test("The plain and retained searches honor the scenario policy and an explicit override")
+    func scenarioComparisonPolicy() throws {
+        let scenario = ExactReportCommandScenario(base: .run("exact", checking: [.historyBelowTwo], deadlock: nil))
+        try expectReportedSearch(scenario, identity: .fullSnapshot, comparison: .exact)
+        try expectReportedSearch(scenario, override: .fingerprint64, identity: .fullSnapshot, comparison: .fingerprint64)
+    }
+
+    @Test("The retained VIEW search reports exact equality after a fingerprint request")
+    func viewComparisonPolicy() throws {
+        let scenario = ReportCommandHistory.Machine.ValidationScenario.run(
+            "view", checking: [.historyBelowTwo], deadlock: nil, view: .phaseKey)
+        try expectReportedSearch(scenario, override: .fingerprint64, identity: .view, comparison: .exact)
+    }
+
+    private func expectReportedSearch(_ scenario: some ModelValidationScenario, override: NativeStateComparison? = nil,
+                                      identity: NativeSearchIdentity, comparison: NativeStateComparison) throws {
+        let compiled = try compiledFixture(ReportCommandHistory.self, in: "NativeReportCommandFixtures.swift")
+        let rendered = try compiled.render(validation: scenario)
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: output) }
+        let measured = try NativeValidationRunner.check(scenario: scenario, rendered: rendered,
+            maximumStates: 3, stateComparison: override)
+        let report = try NativeValidationRunner.run(scenario: scenario, caseID: scenario.name, rendered: rendered,
+            maximumStates: 3, stateComparison: override, to: output)
+        let retained = try JSONDecoder().decode(NativeValidationReport.self,
+            from: Data(contentsOf: output.appendingPathComponent("report.json")))
+        #expect(retained.search?.identity == identity)
+        #expect(retained.search?.comparison == comparison)
+        #expect(retained.search == report.search)
+        #expect(retained.search == measured.report.search)
+        #expect(retained.graphComplete)
+        #expect(retained.states == measured.report.states)
     }
 
     @Test("The native report command discloses VIEW coverage and distinguishes an expected full-state violation")

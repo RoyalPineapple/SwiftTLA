@@ -68,3 +68,17 @@ tlc-validate native report --case token-ring --maximum-states 1000000 --comparis
 
 Read the comparison the run reports. A VIEW uses equality even when the
 requested comparison was fingerprinting.
+
+Omitting `--comparison` preserves the scenario's selection. To retain a graph
+or decisive witness with an explicit policy, use `native run` with that option
+and pass the same option to `compare run`. The latter verifies the retained
+policy against the requested run, applying the checker defaults and the VIEW
+equality rule. Reports written before scope was recorded require regeneration
+for graph or decisive comparison.
+
+A native graph report records `search.identity` and `search.comparison` from
+the traversal. `graphComplete` records exhaustion within that search scope.
+A decisive witness also records the search scope. Simulation instead records
+a trace stream and has no `search` field or comparison option. A successful
+TLC graph comparison establishes equality of the retained graphs and carries
+the native search scope into `comparison.json`.

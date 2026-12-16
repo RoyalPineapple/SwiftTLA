@@ -78,6 +78,48 @@ struct ValidationEvidenceComparisonTests {
         #expect(!coverage.coversCompleteScenario)
     }
 
+    @Test("Exhaustive and decisive verification reject altered or missing native search scope", arguments: [false, true])
+    func checksNativeSearchScope(graphComplete: Bool) throws {
+        let root = try fixture(graphComplete: graphComplete, tlcExitStatus: graphComplete ? 0 : 12)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let native = root.appendingPathComponent("native")
+        let path = native.appendingPathComponent("report.json")
+        let original = try Data(contentsOf: path)
+        var object = try #require(JSONSerialization.jsonObject(with: original) as? [String: Any])
+        let name = try #require(object["scenario"] as? String)
+        let scenario = try #require(SelectedChecksModel.scenarios().first { $0.name == name })
+        let oracle = root.appendingPathComponent("oracle")
+        let expected = NativeValidationSearch.expected(for: scenario, stateComparison: nil)
+        let baseline = try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
+            native: native, oracle: oracle, actions: actions, to: root.appendingPathComponent("baseline"))
+        #expect(baseline.result == "exact")
+        #expect(baseline.nativeSearch == expected)
+        let otherPolicy: NativeStateComparison = expected.comparison == .exact ? .fingerprint64 : .exact
+        let changedScopes: [[String: String]?] = [
+            ["identity": "view", "comparison": expected.comparison.rawValue],
+            ["identity": expected.identity.rawValue, "comparison": otherPolicy.rawValue],
+            nil
+        ]
+        for scope in changedScopes {
+            if let scope {
+                object["search"] = scope
+            } else {
+                object.removeValue(forKey: "search")
+            }
+            try JSONSerialization.data(withJSONObject: object).write(to: path)
+            #expect(throws: ValidationEvidenceComparisonError.invalidEvidence("native search scope")) {
+                try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
+                    native: native, oracle: oracle, actions: actions, to: root.appendingPathComponent("rejected"))
+            }
+        }
+        object["search"] = ["identity": expected.identity.rawValue, "comparison": otherPolicy.rawValue]
+        try JSONSerialization.data(withJSONObject: object).write(to: path)
+        let overridden = try ValidationEvidenceComparison.compare(scenario: scenario, caseID: "fixture",
+            native: native, oracle: oracle, actions: actions, to: root.appendingPathComponent("overridden"),
+            stateComparison: otherPolicy)
+        #expect(overridden.nativeSearch?.comparison == otherPolicy)
+    }
+
     @Test("matching complete graphs must fit the generated TLC state budget", arguments: [1, 2])
     func completeGeneratedGraphHonorsStateBudget(maximumStates: Int) throws {
         let root = try fixture(maximumStates: maximumStates)
@@ -906,8 +948,10 @@ struct ValidationEvidenceComparisonTests {
         let allVerdicts = ["InitiallyZero": "violated", "Reached": "reached",
             "Safe": "satisfied", "StaysZero": "violated"]
         let verdicts = omitSelectedVerdicts ? [:] : allVerdicts.filter { selected.contains($0.key) }
+        let search = NativeValidationSearch.expected(for: scenario, stateComparison: nil)
         var nativeReport: [String: Any] = [
             "schema": "swifttla.native-validation-report", "scenario": name, "maximumStates": maximumStates,
+            "search": ["identity": search.identity.rawValue, "comparison": search.comparison.rawValue],
             "graphComplete": graphComplete, "initialStates": 1, "states": stateCount,
             "edges": edgeCount + (reverseEdge ? 1 : 0) + (stateCount > 2 ? 1 : 0), "properties": verdicts,
             "deadlockSelected": scenario.checking.checkDeadlock

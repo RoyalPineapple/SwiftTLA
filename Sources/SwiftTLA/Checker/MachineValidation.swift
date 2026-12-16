@@ -80,6 +80,15 @@ private struct SeenIdentities<Identity: Hashable> {
     }
 }
 
+extension NativeStateComparison {
+    package static func effective<Machine>(
+        for machine: Machine.Type, usesView: Bool, requested: NativeStateComparison?
+    ) -> NativeStateComparison {
+        guard !usesView, machine is any GeneratedModelMachine.Type, Int.bitWidth == 64 else { return .exact }
+        return requested ?? .fingerprint64
+    }
+}
+
 /// The generated control machine owns admission, layer boundaries and source order.
 /// The driver binds its IDs to the Swift identity table and concrete frontier.
 private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
@@ -95,11 +104,7 @@ private struct ExplorationFrontier<Machine: StateMachine, Identity: Hashable> {
     var state: ExplorationControl.State { control.state }
 
     init(maximumStates: Int, usesView: Bool = false, stateComparison requested: NativeStateComparison? = nil) throws {
-        if !usesView && Machine.self is any GeneratedModelMachine.Type && Int.bitWidth == 64 {
-            stateComparison = requested ?? .fingerprint64
-        } else {
-            stateComparison = .exact
-        }
+        stateComparison = .effective(for: Machine.self, usesView: usesView, requested: requested)
         seen = SeenIdentities(compareValues: stateComparison == .exact)
         self.maximumStates = maximumStates
         control = try ExplorationControl.Machine.makeMachine(configuration: .init(budget: maximumStates))

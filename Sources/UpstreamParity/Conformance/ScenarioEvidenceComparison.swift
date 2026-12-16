@@ -6,10 +6,13 @@ package enum ScenarioEvidenceComparison {
     package static func compare<Scenario: ModelValidationScenario>(
         scenario: Scenario, caseID: String, native: URL, oracle: URL,
         rendered supplied: RenderedSpecification, to directory: URL, spoolExecutable: URL? = nil,
-        prepared: ValidationEvidenceComparison.GeneratedSpool? = nil
+        prepared: ValidationEvidenceComparison.GeneratedSpool? = nil, stateComparison: NativeStateComparison? = nil
     ) throws -> ValidationEvidenceComparisonReport {
         let rendered = try renderCorpusValidation(scenario, rendered: supplied)
         if case .simulation = scenario.checkingMode {
+            guard stateComparison == nil else {
+                throw ValidationEvidenceComparisonError.invalidEvidence("simulation has no state comparison")
+            }
             return try compareSampled(scenario: scenario, caseID: caseID, rendered: rendered,
                 native: native, oracle: oracle, to: directory)
         }
@@ -83,7 +86,8 @@ package enum ScenarioEvidenceComparison {
         }
         let result = try ValidationEvidenceComparison.compare(
             scenario: scenario, caseID: caseID, native: native, oracle: oracle,
-            actions: rendered.actions, rendered: rendered, to: directory, spoolExecutable: spoolExecutable, prepared: prepared)
+            actions: rendered.actions, rendered: rendered, to: directory, spoolExecutable: spoolExecutable,
+            prepared: prepared, stateComparison: stateComparison)
         try coverage.attach(to: directory.appendingPathComponent("comparison.json"))
         guard result.result == "exact" else { return result }
         for (property, expected) in scenario.expectations {
@@ -131,7 +135,7 @@ package enum ScenarioEvidenceComparison {
               tlc.schema == "swifttla.generated-tlc-oracle",
               tlc.caseID == caseID, swift.scenario == scenario.name,
               tlc.scenario == scenario.name, swift.maximumStates == tlc.maximumStates,
-              !swift.graphComplete, !tlc.graphComplete,
+              !swift.graphComplete, !tlc.graphComplete, swift.search == nil,
               swift.initialEvaluationFailure == nil, tlc.initialEvaluationFailure == nil,
               Set(swift.properties.keys) == Set(coverage.selectedProperties),
               Set(tlc.properties.keys) == Set(coverage.selectedProperties),
@@ -207,7 +211,7 @@ package enum ScenarioEvidenceComparison {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         let report = ValidationEvidenceComparisonReport(
             schema: "swifttla.validation-evidence-comparison", caseID: caseID,
-            result: difference == nil ? "exact" : "different", graphCompared: false,
+            result: difference == nil ? "exact" : "different", graphCompared: false, nativeSearch: nil,
             difference: difference, initialEvaluationFailure: nil,
             properties: swift.properties, deadlock: swift.deadlock,
             deadlockSelected: swift.deadlockSelected,
