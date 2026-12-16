@@ -1,6 +1,9 @@
 # SwiftTLA DSL implementation specification
 
-Status: implementation specification with bounded authoring decisions in section 11.
+**Author new models as Swift structs.** Use [the language design rules](#language-design-rules)
+and [processes](#processes) below. Examples using `#spec`, `Do`, or explicit
+`Algorithm` declarations document the legacy frontend for callers still being
+migrated. Keep their behavioral requirements when replacing their syntax.
 
 This document defines the target authoring API, semantic contracts, compiler
 boundaries, and acceptance criteria. It is not a description of what happens to
@@ -53,10 +56,10 @@ guard disables that action. A broken invariant reports a failure.
 
 Apply these rules when designing a feature, authoring a port, or reviewing a generated API.
 
-1. **Declare the machine once.** Use a case-less `@TLAModel` enum with one static `spec: TLASpec`. Its `State` struct contains persistent application values. Its `Action` enum names inputs and their payloads. Instantiate the generated `Machine`. Keep process-local storage with its process and include hidden control in the execution snapshot.
+1. **Declare the machine once.** Write a `@TLAModel` struct. Stored variables hold state and uninitialized stored constants take configuration inputs. Declare independent transitions with `@Action`. When the order of steps matters, write a [process](#processes). SwiftTLA derives the `State`, `Action` and `Machine` types. The complete snapshot includes hidden control.
 2. **Carry Swift types through.** The state read from a machine and the actions sent to it have the author's types. Generic APIs should obtain `State`, `Action`, `Configuration`, and `Effects` from the model. Resolve the meaning of an operation once in typed IR. Use a distinct formal collection type where Swift equality would merge values that the model distinguishes.
 3. **Choose defaults by the values they admit.** With no parameters there is exactly one configuration, `EmptyModelConfiguration()`. With no effects there are zero request values, represented by `Never`. Both declarations can be omitted. An assumption-only module needs no invented state or action.
-4. **Show the control flow that changes the graph.** A `Do` is atomic. Later statements see earlier writes. A false `Guard` disables the current path. `If` chooses an arm by its condition. In an `Either`, every enabled arm contributes a possible successor. Preserve action arguments, fairness scope, and trace labels when improving a spelling.
+4. **Show the control flow that changes the graph.** One synchronous step body is atomic. Later statements see earlier writes. A false `require` disables the current path. Each enabled choice contributes a possible successor. Preserve action arguments, fairness scope and trace labels.
 5. **Put external work on the transition that requests it.** Capture arguments at the authored line. Deliver ordered requests after a successful commit. Checking enabledness, exploring, replaying, or rejecting an action invokes no receiver. A framework callback re-enters as a typed action. See the [camera's cancellation step](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift).
 6. **Let the run choose its question.** A model owns the configuration type and the meaning of its predicates. A peer checks declaration supplies concrete values, selected claims, and expectations. Pass that same run to native checking and TLA+ export. See [the camera's selected checks](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift).
 7. **Preserve observable behavior across representations.** Compare complete initial states, labeled transitions, ordered requests, reached failures with their operands and preceding bindings, and selected checking outcomes. For an upstream port, keep the published configuration and document any representation mapping in the comparator. Report bounded runs with their limits. An exhaustive comparison establishes agreement for that configuration. Proving preservation for every accepted program also requires a checked connection to both compiler outputs.
@@ -114,20 +117,75 @@ to provide a second execution path for Swift model checking.
 TLC runs separately. Application execution, Swift exploration, and ordinary
 Swift tests do not invoke it.
 
+### Processes
+
+A process describes which atomic operation can run next. Write the loop once
+and let the compiler track its position. [HourClock](../Ports/Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift)
+has one possible position, so it needs no extra stored control.
+
+```swift
+@Process("Clock")
+mutating func clock() async {
+    while true {
+        await tick()
+    }
+}
+
+@TLAName("HCnxt") mutating func tick() {
+    hr = hr == 12 ? 1 : hr + 1
+}
+```
+
+An awaited method has a synchronous body. A successful turn publishes its
+writes and next position together. Other processes can run between turns.
+The generated machine runs these operations. The async method supplies
+control flow to the compiler and never starts a Swift task.
+
+* A Boolean predicate is itself a step. Both results commit and select a
+  continuation. A false guard inside the step instead discards the candidate.
+* Return `Progress<Void>` to repeat a turn. A `.pending` result commits the
+  current writes and leaves the process at this step. A `.completed()` result
+  commits and advances. Use `Progress<Bool>` when completion chooses
+  between two continuations, as in Boulanger's wait for a peer.
+* [Bakery](../Ports/Sources/UpstreamPorts/Bakery/Bakery.swift) runs a process
+  for each member of a finite population. Declare the domain on the process
+  parameter, for example `mutating func baker(@In(\Self.processes) id: Int) async`.
+  Pass that ID as the first argument of each turn. The next step can consume a result
+  saved in the process's own `@Control` slot. The saved maximum and peer are
+  part of the snapshot, including when a check starts midway through a scan.
+  Read live ticket numbers in the comparison step.
+* [Simple](../Ports/Sources/UpstreamPorts/TeachingConcurrency/TeachingConcurrency_Simple.swift)
+  checks that `positionDomain == Set(processes)`. The domain includes finished
+  members. Use `position(of: process) == .raiseFlag` to test a specific turn
+  and `isFinished(of: process)` to test completion. The generated machine owns
+  this map, so a model cannot advance another process by assigning its position.
+* A reached failure publishes no successor for that branch. Application
+  execution and native checking consume the same generated transitions.
+  The formal renderer consumes the same resolved program.
+
+Keep a protocol's externally meaningful states explicit. Remove a manual
+program counter when it only identifies the next instruction. Check the
+complete set of starts, labeled edges, failure behavior and fairness scope
+against the existing model before accepting a migration.
+
+The remaining builder examples in this specification describe behavior that
+existing callers still require during migration. Use the struct surface for
+new models and record a missing operation when a port cannot express it.
+
 ## 3. Required authoring contract
 
 | Concern | Requirement |
 | --- | --- |
-| Authoring style | Declare shared state as fields of `State` and register it with `#spec(State.self, …)`. Use `Algorithm` and `Each` when the behavior needs control locations and process scope |
-| Whole-step guard | `Do(label, when: condition)` guards the entire body |
-| Nested guard | `Guard(condition)` guards the enclosing branch where local bindings are available |
+| Authoring style | Use a `@TLAModel` struct with independent `@Action` methods or an ordered `@Process` |
+| Whole-step guard | Place `require(condition)` first in the method |
+| Nested guard | Use `require(condition)` where its inputs are in scope |
 | Removed spelling | `Await` must not exist as an API or compatibility alias |
 | Properties | Express safety, positive reachability, and temporal claims without changing transition behavior |
 | Validation | Associate named finite scenarios and expected outcomes with the DSL model |
 | References | Use typed, model-owned handles between declarations |
 | Names | Use Swift declaration names by default; allow an optional display-label override |
 | Collections | Make typed collections primary; treat members as interchangeable only after an explicit author declaration |
-| Step execution | Later statements see earlier assignments; the whole `Do` remains atomic |
+| Step execution | Later statements see earlier assignments; the entire turn remains atomic |
 | Scenario scope | Vary settings and collection members without changing generated state/action types |
 | Stuck states | Report getting stuck before completion as a failure by default; scenarios may explicitly expect it |
 | Types | Use familiar Swift value types; infer only an unambiguous type, otherwise require an explicit annotation; never guess or recover types at runtime |
@@ -2259,6 +2317,7 @@ identify paths to replace, not permission to delete necessary semantics.
 
 | Existing surface or path | Replacement | Removal condition |
 | --- | --- | --- |
+| `#spec` and explicit `Do` or `Algorithm` blocks | `@TLAModel` structs with `@Action` or `@Process` | Migrate the examples, validation models and tests. Preserve starts, complete snapshots, action labels, fairness, failures and exported behavior. Retire obsolete syntax tests along with the parser they exercise. |
 | Parallel application authoring through `Variable` / raw `Action` declarations | Scoped typed authoring | Application callers migrated; formal boundary needs identified separately |
 | Manual application record schemas, field tables, and formal conversions | Generated projections from supported Swift record declarations | Required record behavior and strict decoding covered |
 | Repeated source-type resolution and type reconstruction | One resolved typed model | Both emitters consume the stored types |

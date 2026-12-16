@@ -8,8 +8,7 @@ saved revision to equal the newest edit whenever the badge says saved.
 ## Run the checked example
 
 Follow the [SwiftPM setup](GettingStarted.md#try-it-in-swift) for the two library products.
-This example uses public replay and `Coverage.oneLineSummary`. For those APIs, use
-the revision below in place of the introductory guide's earlier pin.
+This example uses public replay and `Coverage.oneLineSummary` from the revision below.
 
 ```swift
 .package(

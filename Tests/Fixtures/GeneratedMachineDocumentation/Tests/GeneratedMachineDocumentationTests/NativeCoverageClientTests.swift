@@ -95,7 +95,7 @@ final class NativeCoverageClientTests: XCTestCase {
     }
 
     func testMidnightSeparatesAnInteractionFailureFromTheSearchStop() throws {
-        let scenario = try XCTUnwrap(try BrokenMidnightReport.Machine.validationScenarios().first { $0.name == "midnight" })
+        let scenario = BrokenMidnightReport.midnight
         let exhausted = try scenario.checkReport(maximumStates: 3)
         XCTAssertEqual(exhausted.coverage.stopReason, .exhausted)
         XCTAssertEqual(exhausted.coverage.searchIdentity, .fullSnapshot)

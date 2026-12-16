@@ -2,14 +2,15 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum IsolationCounter {
-    struct State { var value: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance }
+struct IsolationCounter {
+    var value: Int = 0
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        Do(Action.advance, when: state.value < 2) { state.value += 1 }
-        Invariant("belowThree") { state.value < 3 }
+    @Action("advance") mutating func advance() {
+        require(value < 2)
+        value += 1
     }
+
+    @Invariant("belowThree") var belowThree: Bool { value < 3 }
 }
 
 public nonisolated struct CounterObservation: Sendable {

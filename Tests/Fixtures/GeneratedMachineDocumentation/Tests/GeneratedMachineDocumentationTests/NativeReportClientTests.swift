@@ -4,13 +4,13 @@ import Testing
 struct NativeReportClientTests {
     @Test("The phase VIEW checks two representatives within its declared scope")
     func viewedHistory() throws {
-        let scenario = try #require(try ViewedHistoryReport.Machine.validationScenarios().first { $0.name == "byPhase" })
+        let scenario = ViewedHistoryReport.byPhase
         let operatorName = try #require(scenario.selectedViewOperator)
         let report = try scenario.checkReport(maximumStates: 3)
 
         #expect(report.searchIdentity == .view)
         #expect(report.selectedViewOperator == operatorName)
-        #expect(report.selectedViewName == nil)
+        #expect(report.selectedViewName == "phaseKey")
         #expect(report.context.scenario?.configuredCheckingMode == .exhaustive)
         #expect(report.context.behavior == .specification)
         #expect(report.context.hasActionConstraint)
@@ -30,10 +30,8 @@ struct NativeReportClientTests {
 
     @Test("The selected VIEW stays visible on both decisive violation and the state limit")
     func viewedEarlyStops() throws {
-        typealias Machine = ViewedHistoryReport.Machine
-        let scenarios = try Machine.validationScenarios()
-        let failing = try #require(scenarios.first { $0.name == "viewedViolation" })
-        let limited = try #require(scenarios.first { $0.name == "byPhase" })
+        let failing = ViewedHistoryReport.viewedViolation
+        let limited = ViewedHistoryReport.byPhase
         let violation = try failing.checkReport(maximumStates: 3)
         let truncation = try limited.checkReport(maximumStates: 1)
 
@@ -59,6 +57,26 @@ struct NativeReportClientTests {
         }
         #expect(truncation.context.traversal?.distinctStates == 1)
         #expect(truncation.context.traversal?.retainedTransitions == 0)
+    }
+
+    @Test("The named VIEW projects only phase from the actual machine snapshots")
+    func projectedIdentity() throws {
+        let scenario = ViewedHistoryReport.byPhase
+        var machine = try ViewedHistoryReport.Machine.makeMachine()
+        let key = try #require(TLAStateProjection.Token(validating: "View"))
+        var snapshots: [ViewedHistoryReport.Machine.Snapshot] = []
+        var identities: [TLAValue] = []
+        for level in 0...2 {
+            let snapshot = machine.snapshot
+            snapshots.append(snapshot)
+            let projection = try scenario.formalIdentityProjection(of: snapshot, using: machine, atLevel: level)
+            identities.append(try #require(projection.value(for: key)))
+            if level < 2 { try machine.send(.advance) }
+        }
+
+        #expect(snapshots.map(\.state.history) == [0, 1, 2])
+        #expect(snapshots[0] != snapshots[2])
+        #expect(identities == [.int(0), .int(1), .int(0)])
     }
 
     @Test("The authored name of a selected VIEW survives a state limit")
@@ -138,7 +156,7 @@ struct NativeReportClientTests {
 
     @Test("The clock exhausts with a valid range and a failed midnight rollover")
     func brokenMidnight() throws {
-        let scenario = try #require(try BrokenMidnightReport.Machine.validationScenarios().first { $0.name == "midnight" })
+        let scenario = BrokenMidnightReport.midnight
         let report = try scenario.checkReport(maximumStates: 3)
         #expect(report.searchIdentity == .fullSnapshot)
         #expect(!report.context.hasActionConstraint)

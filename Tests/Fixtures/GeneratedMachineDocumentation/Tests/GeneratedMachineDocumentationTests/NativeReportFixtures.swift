@@ -2,32 +2,27 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum ViewedHistoryReport {
-    struct State {
-        var phase: Int = 0
-        var history: Int = 0
+struct ViewedHistoryReport {
+    var phase = 0
+    var history = 0
+
+    @Action("advance") mutating func advance() {
+        require(history < 2)
+        phase = 1 - phase
+        history += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
+    @ActionConstraint(on: \Self.history) func boundsHistory(_ before: Int, _ after: Int) -> Bool { after <= 2 }
+    @Invariant("historyBelowTwo") var historyBelowTwo: Bool { history < 2 }
+    @Invariant("historyAtZero") var historyAtZero: Bool { history == 0 }
+    @Reachable("historyAtOne") var historyAtOne: Bool { history == 1 }
+    @Reachable("historyAtTwo") var historyAtTwo: Bool { history == 2 }
+    @StateView("phaseKey") var phaseIdentity: Int { phase }
+}
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.advance, when: state.history < 2) {
-                Assign(state.phase, to: 1 - state.phase)
-                Assign(state.history, to: state.history + 1)
-            }
-            ActionConstraint(on: state.history) { _, after in after <= 2 }
-            let historyBelowTwo = Invariant { state.history < 2 }
-            let historyAtZero = Invariant { state.history == 0 }
-            Reachable("historyAtOne") { state.history == 1 }
-            Reachable("historyAtTwo") { state.history == 2 }
-            StateView("phaseKey", state.phase)
-            Validation("byPhase") { }.viewing(state.phase).checking(only: [historyBelowTwo]).checkingDeadlock(false)
-            Validation("viewedViolation") { }.viewing(state.phase).checking(only: [historyAtZero]).checkingDeadlock(false)
-        }
-    }
+extension ViewedHistoryReport {
+    static let byPhase = Machine.ValidationScenario.run("byPhase", checking: [.historyBelowTwo], deadlock: nil, view: .phaseKey)
+    static let viewedViolation = Machine.ValidationScenario.run("viewedViolation", checking: [.historyAtZero], deadlock: nil, view: .phaseKey)
 }
 
 @TLAModel
@@ -47,32 +42,25 @@ enum ConstraintReport {
 }
 
 @TLAModel
-enum BrokenMidnightReport {
-    struct State {
-        var hour: Int = 23
-        var minute: Int = 59
-        var second: Int = 59
+struct BrokenMidnightReport {
+    var hour: Int = 23
+    var minute: Int = 59
+    var second: Int = 59
+
+    @Action("tick") mutating func tick() {
+        require(minute == 59 && second == 59)
+        hour = 23
+        minute = 0
+        second = 0
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case tick
+    @Invariant("validTime") var validTime: Bool {
+        (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
+}
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.tick, when: state.minute == 59 && state.second == 59) {
-                Assign(state.hour, to: 23)
-                Assign(state.minute, to: 0)
-                Assign(state.second, to: 0)
-            }
-            let validTime = Invariant {
-                (0...23).contains(state.hour)
-                (0...59).contains(state.minute)
-                (0...59).contains(state.second)
-            }
-            let midnightRollover = Expect(sending: .tick,
-                from: .init(hour: 23, minute: 59, second: 59), toProduce: .init(hour: 0, minute: 0, second: 0))
-            Validation("midnight") { }.checking(only: [validTime, midnightRollover]).checkingDeadlock(false)
-        }
-    }
+extension BrokenMidnightReport {
+    static let midnight = Machine.ValidationScenario.run("midnight", checking: [.validTime], deadlock: nil,
+        expectations: [.init("midnightRollover", sending: .tick,
+            from: .init(hour: 23, minute: 59, second: 59), toProduce: .init(hour: 0, minute: 0, second: 0))])
 }

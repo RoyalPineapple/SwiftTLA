@@ -27,6 +27,7 @@
 
 ## One Way
 
+- Author new models as `@TLAModel` structs. Use `@Action` for independent transitions and `@Process` for ordered turns. Each awaited method is one atomic transition. Use `Progress` and typed return values to control the next turn. Keep real application state explicit. The compiler owns the process position. Migrate remaining `#spec` callers with their execution and export checks before deleting the legacy frontend.
 - There is one way to do each job. One pipeline (`Sources/SwiftTLACompiler`, run in order by `Driver/Pipeline.swift`), one Swift generator (`SwiftEmitter`), one TLA+ emitter (`TLAEmitter`). A second route to the same output is removed, not kept beside the first.
 - SwiftTLA owns the meaning of the formal program. TLAPlusSyntax owns its written representation. Keep the resolved program and generated declarations structured until a source-file or textual API boundary. Serialize once. Follow the [formal syntax migration](Documentation/Design.md#formal-syntax-ownership) for TLA+, PlusCal and TLC configurations. Use the syntax library for new syntax work and retire handwritten paths as each replacement passes independent checks.
 - Every substantial algorithm in SwiftTLA is a SwiftTLA model in `Sources/SwiftTLAEngineModels`, checked by TLC, and the product runs the Swift generated from it. Compiler passes are not required to be models.
