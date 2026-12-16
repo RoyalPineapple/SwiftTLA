@@ -271,7 +271,10 @@ extension SwiftEmitter {
         """ : ""
         let peerAPI: String
         if model.namespace {
-            let expected = properties.isEmpty ? "[:]" : "Dictionary(uniqueKeysWithValues: selected.map { ($0, expectingViolations.contains($0) ? .violated : .satisfied) })"
+            let set = swiftCollectionName("Set")
+            let dictionary = swiftCollectionName("Dictionary")
+            let expected = properties.isEmpty ? "[:]" : "\(dictionary)(uniqueKeysWithValues: selected.map { "
+                + "($0, expectingViolations.contains($0) ? .violated : .satisfied) })"
             let viewNames = program.behavior.namedViews.map(\.name)
             let viewCases = GeneratedMachineAPI.generatedIdentifiers(viewNames, fallback: "view").enumerated().map {
                 "case `" + $0.element + "` = " + String(program.behavior.validationScenarios.count + $0.offset)
@@ -325,6 +328,8 @@ extension SwiftEmitter {
             let fairnessDeclaration = profiles.isEmpty ? ""
                 : "public enum Fairness: \(nativeStringType), CaseIterable, Sendable { " + profileCases + " }"
             let runOptions = options + postconditionOption
+            let runInputs = "_ name: \(nativeStringType), label: \(nativeStringType)? = nil, "
+                + (hasConfiguration ? "configuration: Configuration, " : "")
             peerAPI = """
             \(viewNames.isEmpty ? "" : "public enum View: \(nativeIntType), Sendable { " + viewCases + " }")
             \(symmetries.isEmpty ? "" : "public enum Symmetry: \(nativeStringType), Sendable { " + symmetryCases + " }")
@@ -334,8 +339,8 @@ extension SwiftEmitter {
                 guard isExternal else { return nil }
                 return try \(hasConfiguration ? "configuration.formalParameters()" : "SwiftTLA._nativeFormalProjection([])")
             }
-            public static func run(_ name: \(nativeStringType), label: \(nativeStringType)? = nil, \(hasConfiguration ? "configuration: Configuration, " : "")checking: Set<Property>,
-                expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
+            public static func run(\(runInputs)checking: \(set)<Property>,
+                expectingViolations: \(set)<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
                 checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(runOptions)) -> Self {
                 let selected = checking.union(expectingViolations)
                 return Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")

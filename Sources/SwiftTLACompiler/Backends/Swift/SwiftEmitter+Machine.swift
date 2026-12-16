@@ -1781,6 +1781,8 @@ extension SwiftEmitter {
     }
 
     mutating func propertyDeclarations(configurationParameters: String) throws -> [DeclSyntax] {
+        let set = swiftCollectionName("Set")
+        let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
@@ -1847,7 +1849,7 @@ extension SwiftEmitter {
         }
         declarations += try fragments.declarations("""
         public static var invariantProperties: [Property] { [\(program.behavior.invariants.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
-        public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: \(nativeIntType)) throws -> [Property] {
+        public func violatedInvariants(\(checking), atLevel level: \(nativeIntType)) throws -> [Property] {
             \(checks.isEmpty ? "return []" : "var result: [Property] = []\n" + checks.joined(separator: "\n") + "\nreturn result")
         }
         """)
@@ -1866,7 +1868,7 @@ extension SwiftEmitter {
         declarations += try fragments.declarations("""
         public static var reachabilityProperties: [Property] { \
         [\(program.behavior.reachabilityProperties.map { ".\(propertyCases[$0.id]!)" }.joined(separator: ", "))] }
-        public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
+        public func matchedReachabilityProperties(\(checking)) throws -> [Property] {
             \(reachabilityChecks.isEmpty ? "return []" : "var result: [Property] = []\n" + reachabilityChecks.joined(separator: "\n") + "\nreturn result")
         }
         """)
@@ -1926,10 +1928,11 @@ extension SwiftEmitter {
         let unsupportedRefinements = program.refinements.filter { !supportsNativeRefinement($0) }.map {
             "if checking.contains(.\(propertyCases[$0.id]!)) { throw ExplorationError.unsupportedRefinement(\(String(reflecting: $0.name))) }"
         }.joined(separator: "\n")
+        let conditionType = "TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>"
         let propertyBody = unsupportedRefinements + "\n" + (temporalProperties.isEmpty ? "return [:]" :
-            "var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result")
+            "var result: [Property: \(conditionType)] = [:]\n" + temporalProperties.joined(separator: "\n") + "\nreturn result")
         declarations += try fragments.declarations("""
-        public func temporalProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> \(nativeBoolType)>] {
+        public func temporalProperties(\(checking)) throws -> [Property: \(conditionType)] {
             \(propertyBody)
         }
         """)

@@ -20,6 +20,8 @@ package struct GeneratedSurface: Sendable {
     /// The author's Swift type of each configuration field, by field name.
     package var authoredConfigurationTypes: [String: AuthoredSwiftType] = [:]
     package var sourceSetIdentities: Set<String> = []
+    /// Visible model declarations that share a name with an emitted Swift collection type or constructor.
+    var shadowedSwiftCollections: Set<String> = []
     /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
     package var sharedTypeNames: Set<String> = []
     /// The author's Swift type of each field of each record the model declares, by the record's type.

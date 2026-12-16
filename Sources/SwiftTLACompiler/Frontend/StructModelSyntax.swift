@@ -289,7 +289,7 @@ package struct StructModelSyntax {
                 source: expression)
         }
         if let base = kind.base {
-            guard let reference = ModelPrimitive.actionFairness.call(in: base) else {
+            guard let reference = ModelPrimitive.actionFairness.call(in: base), reference.qualified else {
                 throw SourceParseDiagnostic(message: "Qualify an action's fairness with `SwiftTLA.ActionFairness`.", source: base)
             }
             try primitives.validate(reference, at: base)
@@ -494,7 +494,7 @@ package struct StructModelSyntax {
             guard let attribute = entry.as(AttributeSyntax.self) else { continue }
             guard let kind = SourceDeclarationTypes.attributeName(attribute) else {
                 if let name = attribute.attributeName.as(MemberTypeSyntax.self)?.name.sourceIdentifierName,
-                   ["Fairness", "ActionConstraint", "StateView", "Postcondition"].contains(name) {
+                   CheckingProperty.Role(rawValue: name) != nil || name == "Initial" {
                     throw SourceParseDiagnostic(message: "Use @\(name) or @SwiftTLAMacros.\(name).", source: attribute)
                 }
                 continue

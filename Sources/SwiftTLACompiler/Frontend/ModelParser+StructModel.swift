@@ -15,6 +15,7 @@ extension ModelParser {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
                 linkedLibraries: libraries, modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,
                 configurationFields: configurationFields, authoredState: authoredState, structActions: model.actions,
+                modelDeclaration: model.model,
                 armLocation: input.armLocation, invariantLocation: input.invariantLocation)
         }
         let authoredState: ParserSession.AuthoredStateBinding

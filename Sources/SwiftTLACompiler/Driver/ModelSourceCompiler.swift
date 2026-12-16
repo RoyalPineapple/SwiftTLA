@@ -353,6 +353,10 @@ package enum ModelSourceCompiler {
         surface.namespace = declaration.is(EnumDeclSyntax.self) || isStructModel(declaration)
         surface.hasPublicActionDeclarations = !parsed.publicActionDeclarations.isEmpty
         surface.authoredActionNames = facts.authoredActionNames
+        surface.shadowedSwiftCollections = Set(["Set", "Dictionary"].filter { name in
+            declaration.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == name || metadata.typeParameters.contains(name)
+                || read.sharedTypeNames.contains(name) || SourceDeclarationTypes.declaresMember(named: name, in: read.members)
+        })
         if let action = source.header?.actions,
            let labels = metadata.enums.first(where: { $0.typeName == action || $0.typeName == action + ".Label" }) {
             // Implicit control steps have no authored method from which to recover their Swift spelling.

@@ -379,17 +379,20 @@ extension SwiftEmitter {
                 """)
             }
         }
+        let failureType = "RefinementFailure<Snapshot, Action>"
         let body = checks.isEmpty
             ? unsupported.joined(separator: "\n") + "\nreturn [:]"
-            : "var failures: [Property: RefinementFailure<Snapshot, Action>] = [:]\n"
+            : "var failures: [Property: \(failureType)] = [:]\n"
                 + (checks + unsupported).joined(separator: "\n") + "\nreturn failures"
+        let set = swiftCollectionName("Set")
+        let checking = "checking: \(set)<Property> = \(set)(Property.allCases)"
         declarations += try fragments.declarations("""
         public static var refinementProperties: [Property] {
             [\((program.refinements.map(\.id) + program.generatedRefinements.map(\.id)).map {
                 ".\(propertyCases[$0]!)"
             }.joined(separator: ", "))]
         }
-        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property> = Set(Property.allCases)) throws -> [Property: RefinementFailure<Snapshot, Action>] {
+        public func refinementFailures(in graph: inout ReachabilityGraph<Self>, \(checking)) throws -> [Property: \(failureType)] {
             \(body)
         }
         """)

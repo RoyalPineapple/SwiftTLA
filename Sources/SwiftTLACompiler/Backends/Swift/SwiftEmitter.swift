@@ -246,6 +246,10 @@ struct SwiftEmitter {
         return member == "$nil" ? "none" : "some(.`\(member)`)"
     }
 
+    func swiftCollectionName(_ name: String) -> String {
+        model.surface.shadowedSwiftCollections.contains(name) ? "Swift.\(name)" : name
+    }
+
     func swiftType(_ type: CompiledValueType) throws -> String {
         switch type {
         case .int: return nativeIntType
@@ -276,7 +280,7 @@ struct SwiftEmitter {
             if let index = nativeSetIdentity(for: type) {
                 return "SwiftTLA._NativeSet<_SetIdentity\(index)>"
             }
-            return "Set<\(try swiftType(element))>"
+            return "\(swiftCollectionName("Set"))<\(try swiftType(element))>"
         case .array(let element): return "[\(try swiftType(element))]"
         case .dictionary(let key, let value):
             if typeDeclarations.zeroBasedCollections.contains(type) {
@@ -307,7 +311,8 @@ struct SwiftEmitter {
         if typeDeclarations.usesFormalIdentity(type) || typeDeclarations.zeroBasedCollections.contains(type) {
             return try swiftType(type)
         }
-        return inferred ? "Dictionary" : "Dictionary<\(try swiftType(key)), \(try swiftType(value))>"
+        let name = swiftCollectionName("Dictionary")
+        return inferred ? name : "\(name)<\(try swiftType(key)), \(try swiftType(value))>"
     }
 
     func variable(_ id: VariableID) -> String { variableNames[id]! }
@@ -2385,8 +2390,9 @@ struct SwiftEmitter {
         case .dictionary: return "\(try swiftType(node.resultType))(\(try emit(0)).keys)"
         case .array: return "SwiftTLA._NativeMachineOperations.sequenceDomain(\(try emit(0)))"
         case .tuple(let values):
-            let domain = values.isEmpty ? "Set<\(nativeIntType)>()" : "Set(1...\(values.count))"
-            return "(try { () throws -> Set<\(nativeIntType)> in _ = \(try emit(0)); return \(domain) }())"
+            let set = swiftCollectionName("Set")
+            let domain = values.isEmpty ? "\(set)<\(nativeIntType)>()" : "\(set)(1...\(values.count))"
+            return "(try { () throws -> \(set)<\(nativeIntType)> in _ = \(try emit(0)); return \(domain) }())"
         case .record(let fields), .nominalRecord(_, let fields):
             let resultType = try swiftType(node.resultType)
             let domain = "\(resultType)([\(try fields.map { try literal(.string($0.name), as: .string) }.joined(separator: ", "))])"

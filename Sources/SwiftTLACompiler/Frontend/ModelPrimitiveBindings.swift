@@ -46,13 +46,18 @@ enum ModelPrimitive: String {
 struct ModelPrimitiveBindings {
     let model: StructDeclSyntax?
 
+    func declares(_ name: String) -> Bool {
+        guard let model else { return false }
+        return model.name.sourceIdentifierName == name
+            || model.genericParameterClause?.parameters.contains(where: { $0.name.sourceIdentifierName == name }) == true
+            || SourceDeclarationTypes.declaresMember(named: name, in: model.memberBlock.members)
+    }
+
     func validate(
         _ reference: ModelPrimitive.Reference, at syntax: some SyntaxProtocol, lexical: Bool = false
     ) throws(SourceParseDiagnostic) {
         let name = reference.lookupName
-        guard lexical || model?.name.sourceIdentifierName == name
-                || model?.genericParameterClause?.parameters.contains(where: { $0.name.sourceIdentifierName == name }) == true
-                || model.map({ SourceDeclarationTypes.declaresMember(named: name, in: $0.memberBlock.members) }) == true else { return }
+        guard lexical || declares(name) else { return }
         let primitive = reference.primitive
         let isCall = [.require, .assert, .oneOf].contains(primitive)
         let spelling = primitive.qualifiedName + (isCall ? "(...)" : "")
