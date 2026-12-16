@@ -12,9 +12,9 @@ indirect enum ArgumentMembership {
     case conditional(IRExpr, Self, Self)
     /// The value is in the base and satisfies the predicate with the binder set to the value.
     case filtered(Self, binder: BinderID, predicate: IRExpr)
-    /// The set of `pattern` over the generators, outermost first. The pattern is a binder, or a record or tuple
-    /// of patterns and constants, and names each binder once, so the value gives every binder back.
-    case constructed(generators: [(binder: BinderID, domain: Self)], pattern: IRExpr)
+    /// The set of constructor rows over the generators, outermost first. Each row recovers every binder
+    /// once from the same field of the candidate. The rows may differ in their other, constant fields.
+    case constructed(generators: [(binder: BinderID, domain: Self)], patterns: [IRExpr])
 }
 
 extension SwiftEmitter {
@@ -100,23 +100,41 @@ extension SwiftEmitter {
             generators.append((binder, source))
             types[binder] = input
             node = mapped.children[0]
-            guard flattens else {
-                var uses: [BinderID: Int] = [:]
-                guard isConstructor(node, of: types, uses: &uses, outermost: true),
-                      generators.allSatisfy({ uses[$0.binder] == 1 }) else { return nil }
-                return .constructed(generators: generators, pattern: node)
+            if !flattens {
+                guard matchingConstructorProjections([node], of: types) else { return nil }
+                return .constructed(generators: generators, patterns: [node])
+            }
+            if case .setLiteral = node.operation {
+                guard matchingConstructorProjections(node.children, of: types) else { return nil }
+                return .constructed(generators: generators, patterns: node.children)
             }
         }
+    }
+
+    /// A literal set of alternatives can share one membership test for the generators only when the
+    /// candidate recovers those generators in the same way for every row.
+    private func matchingConstructorProjections(_ patterns: [IRExpr], of binders: [BinderID: CompiledValueType]) -> Bool {
+        guard let first = patterns.first else { return false }
+        var expected: [BinderID: [Int]]?
+        for pattern in patterns {
+            var projections: [BinderID: [Int]] = [:]
+            guard pattern.resultType == first.resultType,
+                  isConstructor(pattern, of: binders, projections: &projections),
+                  projections.count == binders.count, expected == nil || expected == projections else { return false }
+            expected = projections
+        }
+        return true
     }
 
     /// A binder of the generators, or a record or tuple whose fields are such binders, constructors and constants.
     /// A binder's field has the type of the binder's own domain, so no conversion stands between them.
     private func isConstructor(_ pattern: IRExpr, of binders: [BinderID: CompiledValueType],
-                               uses: inout [BinderID: Int], outermost: Bool = false) -> Bool {
+                               projections: inout [BinderID: [Int]], path: [Int] = []) -> Bool {
         switch pattern.operation {
         case .boundValue(let binder) where binders[binder] != nil:
-            uses[binder, default: 0] += 1
-            return pattern.resultType == binders[binder]
+            guard projections[binder] == nil, pattern.resultType == binders[binder] else { return false }
+            projections[binder] = path
+            return true
         case .recordLiteral, .tupleLiteral:
             let fields: [CompiledValueType]
             switch pattern.resultType {
@@ -125,13 +143,14 @@ extension SwiftEmitter {
             default: return false
             }
             guard fields.count == pattern.children.count else { return false }
-            for (child, type) in zip(pattern.children, fields) {
-                guard child.resultType == type, isConstructor(child, of: binders, uses: &uses) else { return false }
+            for (index, child) in pattern.children.enumerated() {
+                guard child.resultType == fields[index],
+                      isConstructor(child, of: binders, projections: &projections, path: path + [index]) else { return false }
             }
             return true
         default:
             // A constant field. A whole set of one constant needs a non-empty generator, which is not a membership test.
-            return !outermost && cannotFail(pattern) && !reads(pattern, anyOf: Set(binders.keys))
+            return !path.isEmpty && cannotFail(pattern) && !reads(pattern, anyOf: Set(binders.keys))
         }
     }
 
@@ -222,29 +241,36 @@ extension SwiftEmitter {
                 "guard \(try inner(base)) else { return false }",
                 "return \(try emit(predicate, scope))"
             ])
-        case .constructed(let generators, let pattern):
-            // Each binder's value is the field of the candidate that the pattern builds from it.
-            var fields: [BinderID: (source: String, type: CompiledValueType)] = [:]
-            var constants: [(source: String, type: CompiledValueType, value: IRExpr)] = []
-            func destructure(_ node: IRExpr, _ source: String) {
-                switch node.operation {
-                case .boundValue(let binder) where generators.contains(where: { $0.binder == binder }):
-                    fields[binder] = (source, node.resultType)
-                case .recordLiteral, .tupleLiteral:
-                    for (index, child) in node.children.enumerated() {
-                        destructure(child, fieldRead(source, type: node.resultType, index: index))
+        case .constructed(let generators, let patterns):
+            // Every pattern recovers the same bound field values from the candidate.
+            typealias Field = (source: String, type: CompiledValueType)
+            typealias Constant = (source: String, type: CompiledValueType, value: IRExpr)
+            func destructure(_ pattern: IRExpr) -> (fields: [BinderID: Field], constants: [Constant]) {
+                var fields: [BinderID: Field] = [:]
+                var constants: [Constant] = []
+                func visit(_ node: IRExpr, _ source: String) {
+                    switch node.operation {
+                    case .boundValue(let binder) where generators.contains(where: { $0.binder == binder }):
+                        fields[binder] = (source, node.resultType)
+                    case .recordLiteral, .tupleLiteral:
+                        for (index, child) in node.children.enumerated() {
+                            visit(child, fieldRead(source, type: node.resultType, index: index))
+                        }
+                    default:
+                        constants.append((source, node.resultType, node))
                     }
-                default:
-                    constants.append((source, node.resultType, node))
                 }
+                visit(pattern, candidate)
+                return (fields, constants)
             }
-            destructure(pattern, candidate)
+            let rows = patterns.map(destructure)
+            guard let first = rows.first else { throw unsupported("empty argument membership pattern") }
             var previous: [BinderID: CompiledValueType?] = [:]
             defer { for (binder, type) in previous { nativeBinderTypes[binder] = type } }
             var scope = substitutions
             var statements: [String] = []
             for generator in generators {
-                guard let field = fields[generator.binder] else { throw unsupported("argument membership binder") }
+                guard let field = first.fields[generator.binder] else { throw unsupported("argument membership binder") }
                 let membership = try membershipSource(generator.domain, candidate: field.source, type: field.type,
                                                       state: state, substitutions: scope)
                 statements.append("guard \(membership) else { return false }")
@@ -252,17 +278,26 @@ extension SwiftEmitter {
                 previous.updateValue(outer, forKey: generator.binder)
                 scope[generator.binder] = field.source
             }
-            for constant in constants {
-                let order = try crossOrdering(constant.type, constant.type)
-                let equal = closure([
-                    "let _order = \(order)",
-                    "let _constant = \(try emit(constant.value))",
-                    "let _field = \(constant.source)",
-                    "return !(_order(_field, _constant) || _order(_constant, _field))"
-                ])
-                statements.append("guard \(equal) else { return false }")
+            func match(_ constants: [Constant]) throws -> [String] {
+                try constants.map { constant in
+                    let order = try crossOrdering(constant.type, constant.type)
+                    let equal = closure([
+                        "let _order = \(order)",
+                        "let _constant = \(try emit(constant.value))",
+                        "let _field = \(constant.source)",
+                        "return !(_order(_field, _constant) || _order(_constant, _field))"
+                    ])
+                    return "guard \(equal) else { return false }"
+                } + ["return true"]
             }
-            statements.append("return true")
+            if rows.count == 1 {
+                statements += try match(first.constants)
+            } else {
+                for row in rows {
+                    statements.append("if \(try closure(match(row.constants))) { return true }")
+                }
+                statements.append("return false")
+            }
             return closure(statements)
         }
     }
