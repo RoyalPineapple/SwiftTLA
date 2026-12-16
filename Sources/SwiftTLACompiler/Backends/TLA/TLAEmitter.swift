@@ -2730,7 +2730,8 @@ struct TLAEmitter {
         case .convert:
             return enums.integerProjectionInput(expression) != nil
         case .value, .stateVariable, .boundValue, .controlLocation,
-             .setLiteral, .tupleLiteral, .equal, .notEqual, .lessThan, .lessOrEqual,
+             .setLiteral, .union, .intersection, .setDifference, .tupleLiteral, .tupleAppend, .tupleConcatenate,
+             .equal, .notEqual, .lessThan, .lessOrEqual,
              .greaterThan, .greaterOrEqual, .and, .or, .not, .in, .ifThenElse:
             return expression.children.allSatisfy(repeatable)
         default:
