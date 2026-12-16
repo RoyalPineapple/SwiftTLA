@@ -46,7 +46,7 @@ extension SwiftEmitter {
         let checks = model.api.variables.flatMap { field -> [String] in
             let value = "machine.state." + field.swiftIdentifier
             let path = String(reflecting: "state." + field.argumentLabel)
-            let sourceCheck = "try SwiftTLA._NativeMachineOperations._validateViewInitialValue(\(value), path: \(path))"
+            let sourceCheck = "try SwiftTLA._nativeValidateViewInitialValue(\(value), path: \(path))"
             let id = field.id
             if case .zeroBasedSequence = program.layout.variables[id.ordinal].authoredSwiftType {
                 return ["_ = try \(value)._checkingOffsets()", sourceCheck]

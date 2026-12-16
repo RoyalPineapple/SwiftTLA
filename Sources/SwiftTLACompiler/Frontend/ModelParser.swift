@@ -293,6 +293,10 @@ package final class ParserSession {
             Self(bindings: bindings + [Binding(sourceName: sourceName, meaning: .operatorParameter(sourceName, arity: arity), shape: nil)])
         }
 
+        func declaredField(for reference: DeclReferenceExprSyntax) -> String? {
+            bindings.last(where: { $0.sourceName?.utf8.elementsEqual(reference.baseName.sourceIdentifierName.utf8) == true })?.declaredField
+        }
+
         func shape(for reference: DeclReferenceExprSyntax) -> CompiledValueType? {
             bindings.last(where: { $0.sourceName?.utf8.elementsEqual(reference.baseName.sourceIdentifierName.utf8) == true })?.shape
         }
@@ -537,6 +541,8 @@ package final class ParserSession {
     var requiresFunctionsModule = false
     var algorithmParseFailure: String?
     var algorithmSourceDiagnostic: SourceParseDiagnostic?
+    var swiftAssumptionAction: String?
+    var swiftOperationAssumptions: [SwiftOperationAssumption] = []
     /// The helper functions the model calls, by name. Set before the walk starts and not changed by it.
     var helperSignatures: [String: HelperSignature] = [:]
     /// The linked instances called by the helper currently being decoded, or nil outside a helper body.
@@ -3945,6 +3951,7 @@ package enum ModelParser {
         package let configurationFields: [AuthoredStateField]
         package let configurationParameters: [String: (reference: ParameterReference, type: CompiledValueType)]
         package let authoredStateFields: [ParserSession.AuthoredStateBinding.Field]
+        let swiftOperationAssumptions: [SwiftOperationAssumption]
         /// The type of each field of the default start, whose values the specification carries.
         package let preferredStart: [(field: String, type: CompiledValueType)]?
         /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
@@ -3996,7 +4003,7 @@ package enum ModelParser {
         specification.preferredStart = authoredState.preferredStart?.map { ($0.field, $0.value) }
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields,
+            authoredStateFields: authoredState.fields, swiftOperationAssumptions: [],
             preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)

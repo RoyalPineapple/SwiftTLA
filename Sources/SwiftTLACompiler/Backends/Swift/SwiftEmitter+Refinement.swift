@@ -61,12 +61,12 @@ extension SwiftEmitter {
                 if field.id != pc.id {
                     // An authored field stored as another Swift type converts through its formal value.
                     let argument = needsStateProjection(field.id)
-                        ? "try SwiftTLA._NativeMachineOperations.checkedProjection(\(local))" : local
+                        ? "try SwiftTLA._nativeCheckedProjection(\(local))" : local
                     stateArguments.append("\(field.argumentLabel): \(argument)")
                 }
             } else {
                 stateArguments.append("\(field.argumentLabel): " + (needsStateProjection(field.id)
-                    ? "try SwiftTLA._NativeMachineOperations.checkedProjection(mapped.\(name))" : "mapped.\(name)"))
+                    ? "try SwiftTLA._nativeCheckedProjection(mapped.\(name))" : "mapped.\(name)"))
             }
         }
         let locations = program.layout.controlLocations.map {
@@ -233,7 +233,7 @@ extension SwiftEmitter {
         case .named:
             return ("SwiftTLA._refinementCase(\(value))", true)
         case .modelValue:
-            return ("SwiftTLA._NativeMachineOperations.refinementRawValue(\(value).rawValue)", true)
+            return ("SwiftTLA._nativeRefinementRawValue(\(value).rawValue)", true)
         case .nominalRecord(_, let fields), .record(let fields):
             let (arguments, throwing) = try members(fields.indices.map {
                 ("\(fieldName(type, index: $0, escaped: false)): ", fieldRead("_refinementValue", type: type, index: $0), fields[$0].type)

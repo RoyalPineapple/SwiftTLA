@@ -168,7 +168,7 @@ extension SwiftEmitter {
     private func rangeCannotFail(_ range: IRExpr) -> Bool {
         guard case .value(.integer(let lower)) = range.children[0].operation else { return false }
         if case .value(.integer(let upper)) = range.children[1].operation {
-            return (try? SwiftTLA._NativeMachineOperations.integerRangeBounds(lower, upper)) != nil || lower > upper
+            return (try? SwiftTLA._nativeIntegerRangeBounds(lower, upper)) != nil || lower > upper
         }
         return lower >= 1 && cannotFail(range.children[1])
     }
@@ -202,17 +202,17 @@ extension SwiftEmitter {
         }
         switch plan {
         case .range(let lower, let upper):
-            let bounds = "SwiftTLA._NativeMachineOperations.integerRangeBounds(\(try emit(lower)), \(try emit(upper)))"
-            return "(try \(bounds)?.contains(\(candidate)) == true)"
+            let bounds = "SwiftTLA._nativeIntegerRangeBounds(\(try emit(lower)), \(try emit(upper)))"
+            return "(try SwiftTLA._nativeRangeContains(\(bounds), \(candidate)))"
         case .members(let domain):
             if case .set(let element) = domain.resultType,
                let members = try nominalSetElements(domain, state: state, substitutions: substitutions) {
                 return try nominalMembership(domain: members, element: element, candidate: candidate, candidateType: type)
             }
             if let members = domain.literalSetMembers {
-                return "[\(try members.map { try literal($0, as: type) }.joined(separator: ", "))].contains(\(candidate))"
+                return "SwiftTLA._nativeContains([\(try members.map { try literal($0, as: type) }.joined(separator: ", "))], \(candidate))"
             }
-            return "\(try emit(domain)).contains(\(candidate))"
+            return "SwiftTLA._nativeSetContains(\(try emit(domain)), \(candidate))"
         case .combined(let combination, let left, let right):
             let result = switch combination {
             case .union: "_inLeft || _inRight"

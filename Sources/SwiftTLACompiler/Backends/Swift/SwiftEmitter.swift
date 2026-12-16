@@ -382,9 +382,9 @@ struct SwiftEmitter {
 
     func authoredStateValue(_ id: VariableID, from value: String) -> String {
         switch stateProjection(id) {
-        case .string: return "try SwiftTLA._NativeMachineOperations.authoredString(\(value))"
-        case .stringKeyedDictionary: return "try SwiftTLA._NativeMachineOperations.authoredStringKeyedDictionary(\(value))"
-        case .checked: return "try SwiftTLA._NativeMachineOperations.checkedProjection(\(value))"
+        case .string: return "try SwiftTLA._nativeAuthoredString(\(value))"
+        case .stringKeyedDictionary: return "try SwiftTLA._nativeAuthoredStringKeyedDictionary(\(value))"
+        case .checked: return "try SwiftTLA._nativeCheckedProjection(\(value))"
         case nil: return zeroBasedStateFields.contains(id) ? "try (\(value))._checkingOffsets()" : value
         }
     }
@@ -392,10 +392,10 @@ struct SwiftEmitter {
     func nativeStateValue(_ id: VariableID, from value: String) throws -> String {
         switch stateProjection(id) {
         case .string: return "SwiftTLA._NativeString(sourceString: \(value))"
-        case .stringKeyedDictionary: return "(try SwiftTLA._NativeMachineOperations.formalStringKeyedDictionary(\(value)))"
+        case .stringKeyedDictionary: return "(try SwiftTLA._nativeFormalStringKeyedDictionary(\(value)))"
         case .checked:
             let type = try swiftType(program.variableTypes[id]!)
-            return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(value)) as \(type))"
+            return "(try SwiftTLA._nativeCheckedProjection(\(value)) as \(type))"
         case nil: return value
         }
     }
@@ -585,7 +585,7 @@ struct SwiftEmitter {
         switch authoredFieldStorage(type, index: index) {
         case .swiftString: return "SwiftTLA._NativeString(sourceString: \(read))"
         case .swiftSet(let identity): return "SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(read))"
-        case .swiftDictionary(let nativeType): return "(try SwiftTLA._NativeMachineOperations.checkedProjection(\(read)) as \(nativeType))"
+        case .swiftDictionary(let nativeType): return "(try SwiftTLA._nativeCheckedProjection(\(read)) as \(nativeType))"
         case nil: return read
         }
     }
@@ -593,10 +593,10 @@ struct SwiftEmitter {
     func fieldArgument(_ value: String, type: CompiledValueType, index: Int) -> String {
         let field = fieldName(type, index: index, escaped: false)
         switch authoredFieldStorage(type, index: index) {
-        case .swiftString: return field + ": try SwiftTLA._NativeMachineOperations.authoredString(" + value + ")"
-        case .swiftSet: return field + ": try SwiftTLA._NativeMachineOperations.authoredSet(" + value + ")"
+        case .swiftString: return field + ": try SwiftTLA._nativeAuthoredString(" + value + ")"
+        case .swiftSet: return field + ": try SwiftTLA._nativeAuthoredSet(" + value + ")"
         case .swiftDictionary(let nativeType):
-            return "\(field): try SwiftTLA._NativeMachineOperations.checkedProjection((\(value)) as \(nativeType))"
+            return "\(field): try SwiftTLA._nativeCheckedProjection((\(value)) as \(nativeType))"
         case nil: return field + ": " + value
         }
     }
@@ -664,7 +664,8 @@ struct SwiftEmitter {
     private func aggregateLiteral(_ value: CompiledValue, as type: CompiledValueType) throws -> String {
         switch (value, type) {
         case (.set(let values), .set(let element)):
-            return "\(try swiftType(type))([\(try values.sorted().map { try literal($0, as: element) }.joined(separator: ", "))])"
+            let members = try values.sorted().map { try literal($0, as: element) }.joined(separator: ", ")
+            return "SwiftTLA._nativeSet([\(members)], as: \(try swiftType(type)).self)"
         case (.tuple(let values), .array(let element)):
             if values.isEmpty { return "\(try swiftType(type))()" }
             return "[\(try values.map { try literal($0, as: element) }.joined(separator: ", "))]"
@@ -794,19 +795,25 @@ struct SwiftEmitter {
         case .setFilter(let binding):
             let previousType = nativeBinderTypes.updateValue(element, forKey: binding)
             defer { nativeBinderTypes[binding] = previousType }
-            members = "(try \(try retained(node.children[0])).sorted(by: \(try ordering(element))).filter { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(try emit(node.children[1])) })"
+            let sorted = "SwiftTLA._nativeSorted(\(try retained(node.children[0])), by: \(try ordering(element)))"
+            let predicate = "(\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(try emit(node.children[1]))"
+            members = "(try SwiftTLA._nativeFilter(\(sorted)) { \(predicate) })"
         case .setMap(let binding):
             guard case .set(let input) = node.children[1].resultType else { throw unsupported("record map domain") }
             let previousType = nativeBinderTypes.updateValue(input, forKey: binding)
             defer { nativeBinderTypes[binding] = previousType }
-            members = "(try \(try retained(node.children[1])).sorted(by: \(try ordering(input))).map { (\(binder(binding)): \(try swiftType(input))) throws -> \(try swiftType(element)) in \(try emit(node.children[0])) })"
+            let sorted = "SwiftTLA._nativeSorted(\(try retained(node.children[1])), by: \(try ordering(input)))"
+            let transform = "(\(binder(binding)): \(try swiftType(input))) throws -> \(try swiftType(element)) in \(try emit(node.children[0]))"
+            members = "(try SwiftTLA._nativeMap(\(sorted)) { \(transform) })"
         case .union, .intersection, .setDifference:
             prelude = "let _recordLeft = \(try retained(node.children[0]))\nlet _recordRight = \(try retained(node.children[1]))"
             if case .union = node.operation {
-                members = "_recordLeft + _recordRight"
+                members = "SwiftTLA._nativeSequenceConcatenate(_recordLeft, _recordRight)"
             } else {
                 let negate = if case .setDifference = node.operation { "!" } else { "" }
-                members = "_recordLeft.filter { _recordMember in \(negate)_recordRight.contains(where: { _recordOther in !(_recordOrder(_recordMember, _recordOther) || _recordOrder(_recordOther, _recordMember)) }) }"
+                let equivalent = "!(_recordOrder(_recordMember, _recordOther) || _recordOrder(_recordOther, _recordMember))"
+                let contains = "SwiftTLA._nativeContains(_recordRight, where: { _recordOther in \(equivalent) })"
+                members = "SwiftTLA._nativeFilter(_recordLeft) { _recordMember in \(negate)\(contains) }"
             }
         case .unionAll:
             let mapped = node.children[0]
@@ -814,7 +821,10 @@ struct SwiftEmitter {
                   case .set(let input) = mapped.children[1].resultType else { return nil }
             let previousType = nativeBinderTypes.updateValue(input, forKey: binding)
             defer { nativeBinderTypes[binding] = previousType }
-            members = "(try \(try retained(mapped.children[1])).sorted(by: \(try ordering(input))).flatMap { (\(binder(binding)): \(try swiftType(input))) throws -> [\(try swiftType(element))] in \(try retained(mapped.children[0])) })"
+            let sorted = "SwiftTLA._nativeSorted(\(try retained(mapped.children[1])), by: \(try ordering(input)))"
+            let transform = "(\(binder(binding)): \(try swiftType(input))) throws -> [\(try swiftType(element))] in "
+                + (try retained(mapped.children[0]))
+            members = "(try SwiftTLA._nativeFlatMap(\(sorted)) { \(transform) })"
         default: return nil
         }
         let order: String?
@@ -832,7 +842,7 @@ struct SwiftEmitter {
             result = "[\(try swiftType(element))](SwiftTLA._NativeSet<_SetIdentity\(identity)>(\(elements)))"
         } else {
             let comparator = try order ?? crossOrdering(element, element)
-            result = "SwiftTLA._NativeMachineOperations.distinctMembers(\(elements), orderedBy: \(comparator))"
+            result = "SwiftTLA._nativeDistinctMembers(\(elements), orderedBy: \(comparator))"
         }
         guard !prelude.isEmpty else { return fragment(result) }
         return try fragment("""
@@ -855,12 +865,11 @@ struct SwiftEmitter {
         let name = try swiftType(type)
         let body: String
         switch type {
-        case .int: body = "return lhs < rhs"
-        case .string: body = "return lhs < rhs"
+        case .int, .string: body = "return SwiftTLA._nativeLess(lhs, rhs)"
         case .bool: body = "return !lhs && rhs"
-        case .controlLocation, .modelValue: body = "return lhs.rawValue < rhs.rawValue"
+        case .controlLocation, .modelValue: body = "return SwiftTLA._nativeLess(lhs.rawValue, rhs.rawValue)"
         // Only iteration order: the compiler rejects every result that depends on the order of keys.
-        case .parameter: body = "return lhs.tlaValue < rhs.tlaValue"
+        case .parameter: body = "return SwiftTLA._nativeLess(lhs.tlaValue, rhs.tlaValue)"
         case .finite(let members):
             let cases = members.indices.map { "case .\(finiteCaseName(members, index: $0)): return \($0)" }.joined(separator: "\n")
             let rank = rankFunction(type: name, cases: cases)
@@ -869,10 +878,11 @@ struct SwiftEmitter {
             let rank = "\(model.machineTypeName).\(try enumRankName(name))"
             body = "return \(rank)(lhs) < \(rank)(rhs)"
         case .array(let element):
-            body = "return lhs.lexicographicallyPrecedes(rhs, by: \(try ordering(element)))"
+            body = "return SwiftTLA._nativeLexicographicallyPrecedes(lhs, rhs, by: \(try ordering(element)))"
         case .set(let element):
             let order = try ordering(element)
-            body = "let order = \(order); return lhs.sorted(by: order).lexicographicallyPrecedes(rhs.sorted(by: order), by: order)"
+            body = "let order = \(order); return SwiftTLA._nativeLexicographicallyPrecedes("
+                + "SwiftTLA._nativeSorted(lhs, by: order), SwiftTLA._nativeSorted(rhs, by: order), by: order)"
         case .dictionary(let key, let value):
             let keyOrder = try ordering(key)
             let valueOrder = try ordering(value)
@@ -1036,8 +1046,8 @@ struct SwiftEmitter {
             "guard \(try expression($0, state: state, substitutions: nested, activeFunctions: activeFunctions.union([id]))) else { throw NativeMachineEvaluationError.functionArgumentOutsideDomain }"
         } ?? ""
         let depthGuard = """
-        guard _nativeDepth.value < SwiftTLA._NativeMachineOperations.maximumRecursiveDepth else {
-            throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._NativeMachineOperations.maximumRecursiveDepth)
+        guard _nativeDepth.value < SwiftTLA._nativeMaximumRecursiveDepth() else {
+            throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._nativeMaximumRecursiveDepth())
         }
         _nativeDepth.value += 1
         """
@@ -1385,9 +1395,9 @@ struct SwiftEmitter {
                 body = "return \(storage)"
             }
             return "(try { () throws -> \(try swiftType(id.resultType)) in\nguard \(context) != nil else { throw NativeMachineEvaluationError.checkingContextRequired }\n\(body)\n}())"
-        case .integerSet: return "(try SwiftTLA._NativeMachineOperations.integerSet())"
-        case .stringSet: return "(try SwiftTLA._NativeMachineOperations.stringSet())"
-        case .typeParameterValues(let name): return "(try SwiftTLA._NativeMachineOperations.typeParameterValues(of: \(name).self))"
+        case .integerSet: return "(try SwiftTLA._nativeIntegerSet())"
+        case .stringSet: return "(try SwiftTLA._nativeStringSet())"
+        case .typeParameterValues(let name): return "(try SwiftTLA._nativeTypeParameterValues(of: \(name).self))"
         case .checkingLevel:
             if let checkingLevelName { return checkingLevelName }
             guard let context = checkingContextName else {
@@ -1464,10 +1474,10 @@ struct SwiftEmitter {
     ) throws -> String {
         let literalOperation: String?
         switch root.operation {
-        case .divide, .integerDivide: literalOperation = "divide"
-        case .modulo: literalOperation = "modulo"
-        case .swiftQuotient: literalOperation = "swiftQuotient"
-        case .swiftRemainder: literalOperation = "swiftRemainder"
+        case .divide, .integerDivide: literalOperation = "Divide"
+        case .modulo: literalOperation = "Modulo"
+        case .swiftQuotient: literalOperation = "SwiftQuotient"
+        case .swiftRemainder: literalOperation = "SwiftRemainder"
         default: literalOperation = nil
         }
         if let literalOperation, root.resultType == .int, root.children.count == 2,
@@ -1480,7 +1490,7 @@ struct SwiftEmitter {
             let arguments = try root.children.map {
                 try expression($0, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
             }
-            return "(try SwiftTLA._NativeMachineOperations.\(literalOperation)(\(arguments.joined(separator: ", "))))"
+            return "(try SwiftTLA._nativeInt\(literalOperation)(\(arguments.joined(separator: ", "))))"
         }
         var pending: [(id: IRExpr, expanded: Bool)] = [(root, false)]
         var values: [String] = []
@@ -1489,14 +1499,14 @@ struct SwiftEmitter {
             let node = id
             let operation: String?
             switch node.operation {
-            case .add: operation = "add"
-            case .subtract: operation = "subtract"
-            case .multiply: operation = "multiply"
-            case .divide, .integerDivide: operation = "divide"
-            case .modulo: operation = "modulo"
-            case .swiftQuotient: operation = "swiftQuotient"
-            case .swiftRemainder: operation = "swiftRemainder"
-            case .negate: operation = "negate"
+            case .add: operation = "Add"
+            case .subtract: operation = "Subtract"
+            case .multiply: operation = "Multiply"
+            case .divide, .integerDivide: operation = "Divide"
+            case .modulo: operation = "Modulo"
+            case .swiftQuotient: operation = "SwiftQuotient"
+            case .swiftRemainder: operation = "SwiftRemainder"
+            case .negate: operation = "Negate"
             default: operation = nil
             }
             let code: String
@@ -1513,8 +1523,7 @@ struct SwiftEmitter {
                 let operands = Array(values.suffix(node.children.count))
                 values.removeLast(node.children.count)
                 let arguments = rightFirst ? Array(operands.reversed()) : operands
-                let helper = operation == "add" ? "SwiftTLA._nativeIntAdd" : "SwiftTLA._NativeMachineOperations.\(operation)"
-                code = "try \(helper)(\(arguments.joined(separator: ", ")))"
+                code = "try SwiftTLA._nativeInt\(operation)(\(arguments.joined(separator: ", ")))"
             } else {
                 code = try expression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
             }
@@ -1595,8 +1604,8 @@ struct SwiftEmitter {
         func emit(_ index: Int) throws -> String {
             try self.expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
-        func binary(_ operation: String) throws -> String {
-            "(\(try emit(0)) \(operation) \(try emit(1)))"
+        func binary(negated: Bool) throws -> String {
+            "(\(negated ? "!" : "")SwiftTLA._nativeEqual(\(try emit(0)), \(try emit(1))))"
         }
         /// Swift decides an ordering against the literal `Int.max` at compile time and reports the
         /// dead branch, so that operand is written through an opaque function.
@@ -1606,7 +1615,7 @@ struct SwiftEmitter {
                    childType(index) == .int { return "SwiftTLA._nativeIntMaximum()" }
                 return try emit(index)
             }
-            return "(\(try operand(0)) \(operation) \(try operand(1)))"
+            return "SwiftTLA._native\(operation)(\(try operand(0)), \(try operand(1)))"
         }
         func nominalEquality(negated: Bool) throws -> String? {
             guard containsSourceNominal(childType(0)) || containsSourceNominal(childType(1)) else { return nil }
@@ -1663,7 +1672,7 @@ struct SwiftEmitter {
             return """
             (try { () throws -> \(nativeBoolType) in
                 \(bindings.joined(separator: "\n"))
-                return _domainTable.count == _domainKeys.count && _domainKeys.allSatisfy { _domainTable[$0] != nil }
+                return SwiftTLA._nativeDomainMatches(_domainTable, expected: _domainKeys)
             }())
             """
         }
@@ -1686,10 +1695,7 @@ struct SwiftEmitter {
             return """
             (try { () throws -> \(nativeBoolType) in
                 \(bindings.joined(separator: "\n"))
-                guard !_domainFunction.isEmpty else { return _domainBounds.0 > _domainBounds.1 }
-                let _domainLast = _domainBounds.0.addingReportingOverflow(_domainFunction.count - 1)
-                return !_domainLast.overflow && _domainLast.partialValue == _domainBounds.1
-                    && _domainFunction.keys.allSatisfy { _domainBounds.0 <= $0 && $0 <= _domainBounds.1 }
+                return SwiftTLA._nativeIntegerDomainMatches(_domainFunction, lower: _domainBounds.0, upper: _domainBounds.1)
             }())
             """
         }
@@ -1718,14 +1724,14 @@ struct SwiftEmitter {
             if let optimized = try domainRangeEquality(
                 domain: node.children[1], range: node.children[0], domainFirst: false
             ) { return optimized }
-            return try binary("==")
+            return try binary(negated: false)
         case .notEqual:
             if let structural = try nominalEquality(negated: true) { return structural }
-            return try binary("!=")
-        case .lessThan: return try ordering("<")
-        case .lessOrEqual: return try ordering("<=")
-        case .greaterThan: return try ordering(">")
-        case .greaterOrEqual: return try ordering(">=")
+            return try binary(negated: true)
+        case .lessThan: return try ordering("Less")
+        case .lessOrEqual: return try ordering("LessOrEqual")
+        case .greaterThan: return try ordering("Greater")
+        case .greaterOrEqual: return try ordering("GreaterOrEqual")
         default: throw unsupported("scalarExpression operation")
         }
     }
@@ -1752,7 +1758,7 @@ struct SwiftEmitter {
             let _recordDomain = \(domain)
             let _recordCandidate = \(candidate)
             let _recordOrder = \(order)
-            return _recordDomain.contains { _recordMember in
+            return SwiftTLA._nativeContains(_recordDomain) { _recordMember in
                 !(_recordOrder(_recordMember, _recordCandidate) || (\(reverse))(_recordCandidate, _recordMember))
             }
         }())
@@ -1800,7 +1806,7 @@ struct SwiftEmitter {
         if domain.operation == .domain, let function = domain.children.first,
            case .dictionary(let key, _) = function.resultType, node.children[0].resultType == key {
             let source = try expression(function, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-            return "SwiftTLA._NativeMachineOperations.functionDomain(\(source), contains: \(try emit(0)))"
+            return "SwiftTLA._nativeFunctionContains(\(source), \(try emit(0)))"
         }
         // `"name" \in DOMAIN r` for a record or a union of records: each alternative's field names
         // are fixed, so a switch on the alternative answers without building the set of names.
@@ -1814,7 +1820,7 @@ struct SwiftEmitter {
             let value = try expression(receiver, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
             return "(try { () throws -> \(nativeBoolType) in\nswitch \(value) { \(cases.joined(separator: "\n")) } }())"
         }
-        return "(\(try emit(1)).contains(\(try emit(0))))"
+        return "SwiftTLA._nativeSetContains(\(try emit(1)), \(try emit(0)))"
     }
 
     mutating func invariantStatements(_ predicate: IRExpr) throws -> [String] {
@@ -1891,9 +1897,9 @@ struct SwiftEmitter {
     ) throws -> String {
         func method(_ node: IRExpr) -> String? {
             switch node.operation {
-            case .union: "union"
-            case .intersection: "intersection"
-            case .setDifference: "subtracting"
+            case .union: "_nativeSetUnion"
+            case .intersection: "_nativeSetIntersection"
+            case .setDifference: "_nativeSetDifference"
             default: nil
             }
         }
@@ -1904,7 +1910,7 @@ struct SwiftEmitter {
             if let operation = method(node), expressionValues[node] == nil {
                 let left = try operand(node.children[0])
                 let right = try operand(node.children[1])
-                value = "(\(left).\(operation)(\(right)))"
+                value = "SwiftTLA.\(operation)(\(left), \(right))"
             } else {
                 value = try expression(node, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
             }
@@ -1922,7 +1928,7 @@ struct SwiftEmitter {
     private mutating func quantifier(_ node: IRExpr, binding: BinderID, all: Bool,
         state: String, substitutions: [BinderID: String], activeFunctions: Set<ResolvedFunctionID>) throws -> String {
         guard case .set(let element) = node.children[0].resultType else { throw unsupported("quantifier domain") }
-        let method = all ? "allSatisfy" : "contains"
+        let method = all ? "_nativeAllSatisfy" : "_nativeContains"
         let previousType = nativeBinderTypes.updateValue(element, forKey: binding)
         defer { nativeBinderTypes[binding] = previousType }
         let domainNode = node.children[0]
@@ -1940,7 +1946,10 @@ struct SwiftEmitter {
             let lookup = comparison.children[0].computation
             expressionValues[lookup] = "_arrayElement"
             defer { expressionValues.removeValue(forKey: lookup) }
-            return "(try (\(receiver)).contains(where: { (_arrayElement: \(try swiftType(lookup.resultType))) throws -> \(nativeBoolType) in \(try self.expression(node.children[1], state: state, substitutions: substitutions, activeFunctions: activeFunctions)) }))"
+            let predicate = try self.expression(node.children[1], state: state,
+                substitutions: substitutions, activeFunctions: activeFunctions)
+            let closure = "(_arrayElement: \(try swiftType(lookup.resultType))) throws -> \(nativeBoolType) in \(predicate)"
+            return "(try SwiftTLA._nativeContains(\(receiver), where: { \(closure) }))"
         }
         if case .integerRange = domainNode.operation {
             let range = domainNode
@@ -1952,8 +1961,8 @@ struct SwiftEmitter {
                 substitutions: substitutions, activeFunctions: activeFunctions)
             return """
             (try { () throws -> \(nativeBoolType) in
-                guard let bounds = try SwiftTLA._NativeMachineOperations.integerRangeBounds(\(lower), \(upper)) else { return \(all) }
-                return try bounds.\(method) { (\(binder(binding)): \(nativeIntType)) throws -> \(nativeBoolType) in \(predicate) }
+                guard let bounds = try SwiftTLA._nativeIntegerRangeBounds(\(lower), \(upper)) else { return \(all) }
+                return try SwiftTLA.\(method)(bounds) { (\(binder(binding)): \(nativeIntType)) throws -> \(nativeBoolType) in \(predicate) }
             }())
             """
         }
@@ -1961,7 +1970,7 @@ struct SwiftEmitter {
             ?? expression(domainNode, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         let predicate = try quantifiedPredicate(node.children[1], binding: binding, state: state,
                 substitutions: substitutions, activeFunctions: activeFunctions)
-        return "(try \(domain).\(method) { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(predicate) })"
+        return "(try SwiftTLA.\(method)(\(domain)) { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(predicate) })"
     }
 
     private mutating func collectionExpression(
@@ -1981,7 +1990,8 @@ struct SwiftEmitter {
         switch expression {
         case .setLiteral:
             guard case .set = node.resultType else { throw unsupported("set literal") }
-            return "\(try swiftType(node.resultType))([\(try node.children.indices.map { try emit($0) }.joined(separator: ", "))])"
+            let members = try node.children.indices.map { try emit($0) }.joined(separator: ", ")
+            return "SwiftTLA._nativeSet([\(members)], as: \(try swiftType(node.resultType)).self)"
         case .subset:
             if hasSymbolicMembership(node.children[1]) {
                 let subsets = IRExpr(operation: .powerSet,
@@ -1991,45 +2001,45 @@ struct SwiftEmitter {
                 return try self.expression(membership, state: state, substitutions: substitutions,
                     activeFunctions: activeFunctions)
             }
-            return "(\(try emit(0)).isSubset(of: \(try emit(1))))"
+            return "SwiftTLA._nativeIsSubset(\(try emit(0)), of: \(try emit(1)))"
         case .union, .intersection, .setDifference:
             return try setAlgebraExpression(node, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        case .cardinality: return "(\(try members(0)).count)"
-        case .integerRange: return "(try SwiftTLA._NativeMachineOperations.integerRange(\(try emit(0)), \(try emit(1))))"
+        case .cardinality: return "SwiftTLA._nativeCount(\(try members(0)))"
+        case .integerRange: return "(try SwiftTLA._nativeIntegerRange(\(try emit(0)), \(try emit(1))))"
         case .setFilter(let binding):
             guard case .set(let element) = node.resultType else { throw unsupported("set filter") }
             let closure = "(\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(try emit(1))"
-            return "\(try swiftType(node.resultType))(try \(try emit(0)).filter { \(closure) })"
+            return "SwiftTLA._nativeSet(try SwiftTLA._nativeFilter(\(try emit(0))) { \(closure) }, as: \(try swiftType(node.resultType)).self)"
         case .setMap(let binding):
             guard case .set(let element) = node.resultType else { throw unsupported("set map") }
             guard case .set(let input) = childType(1) else { throw unsupported("set map domain") }
             let closure = "(\(binder(binding)): \(try swiftType(input))) throws -> \(try swiftType(element)) in \(try emit(0))"
-            return "\(try swiftType(node.resultType))(try \(try members(1)).map { \(closure) })"
+            return "SwiftTLA._nativeSet(try SwiftTLA._nativeMap(\(try members(1))) { \(closure) }, as: \(try swiftType(node.resultType)).self)"
         case .choose(let binding):
             let element = node.resultType
             let order = try ordering(element)
-            return "(try SwiftTLA._NativeMachineOperations.choose(\(try members(0)).sorted(by: \(order))) { \(binder(binding)) in \(try emit(1)) })"
+            return "(try SwiftTLA._nativeChoose(SwiftTLA._nativeSorted(\(try members(0)), by: \(order))) { \(binder(binding)) in \(try emit(1)) })"
         case .sequenceFromSet:
             guard case .set(let element) = childType(0) else { throw unsupported("sequence from set") }
-            return "(\(try emit(0)).sorted(by: \(try ordering(element))))"
+            return "SwiftTLA._nativeSorted(\(try emit(0)), by: \(try ordering(element)))"
         case .sequenceFromFunction:
             if let mapping = try oneBasedMapping(node.children[0], result: node.resultType, state: state,
                 substitutions: substitutions, activeFunctions: activeFunctions) {
                 return mapping
             }
-            return "(try SwiftTLA._NativeMachineOperations.sequenceElements(\(try emit(0))))"
+            return "(try SwiftTLA._nativeSequenceElements(\(try emit(0))))"
         case .powerSet:
             let forming = ", forming: \(try swiftType(node.resultType)).self"
-            return "(try SwiftTLA._NativeMachineOperations.powerSet(\(try emit(0))\(forming)))"
+            return "(try SwiftTLA._nativePowerSet(\(try emit(0))\(forming)))"
         case .sequenceSet:
             let forming = ", forming: \(try swiftType(node.resultType)).self"
-            return "(try SwiftTLA._NativeMachineOperations.sequenceSet(\(try emit(0))\(forming)))"
+            return "(try SwiftTLA._nativeSequenceSet(\(try emit(0))\(forming)))"
         case .unionAll:
             guard case .set = node.resultType else { throw unsupported("UNION result") }
-            return "(\(try emit(0)).reduce(into: \(try swiftType(node.resultType))()) { $0.formUnion($1) })"
+            return "SwiftTLA._nativeUnionAll(\(try emit(0)))"
         case .functionSet:
             let forming = ", forming: \(try swiftType(node.resultType)).self"
-            return "(try SwiftTLA._NativeMachineOperations.functionSet(\(try emit(0)), \(try emit(1))\(forming)))"
+            return "(try SwiftTLA._nativeFunctionSet(\(try emit(0)), \(try emit(1))\(forming)))"
         case .randomSubset:
             if case .functionSet = node.children[1].operation,
                case .set(.dictionary) = node.resultType {
@@ -2037,15 +2047,17 @@ struct SwiftEmitter {
                 let domain = try self.expression(functionSet.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
                 let range = try self.expression(functionSet.children[1], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
                 let forming = ", forming: \(try swiftType(node.resultType)).self"
-                return "(try SwiftTLA._NativeMachineOperations.randomFunctionSubset(upTo: \(try emit(0)), from: \(domain), to: \(range)\(forming)))"
+                return "(try SwiftTLA._nativeRandomFunctionSubset(upTo: \(try emit(0)), from: \(domain), to: \(range)\(forming)))"
             }
-            return "(try SwiftTLA._NativeMachineOperations.randomSubset(upTo: \(try emit(0)), from: \(try emit(1))))"
+            return "(try SwiftTLA._nativeRandomSubset(\(try emit(0)), from: \(try emit(1))))"
         case .randomElement:
-            return "(try SwiftTLA._NativeMachineOperations.randomElement(from: \(try emit(0))))"
+            return "(try SwiftTLA._nativeRandomElement(from: \(try emit(0))))"
         case .setSum:
             let functionCode = try emit(0)
             let domainCode = try emit(1)
-            return "(try { () throws -> \(nativeIntType) in let mapping = \(functionCode); let members = \(domainCode); return try SwiftTLA._NativeMachineOperations.sum(try members.map { try SwiftTLA._NativeMachineOperations.functionValue(at: $0, in: mapping) }) }())"
+            let values = "try SwiftTLA._nativeMap(members) { try SwiftTLA._nativeFunctionValue(at: $0, in: mapping) }"
+            return "(try { () throws -> \(nativeIntType) in let mapping = \(functionCode); let members = \(domainCode); "
+                + "return try SwiftTLA._nativeIntSum(\(values)) }())"
         default: throw unsupported("collectionExpression operation")
         }
     }
@@ -2169,8 +2181,8 @@ struct SwiftEmitter {
             let result = try membershipPredicate(function.body, state: state, substitutions: nested,
                 activeFunctions: activeFunctions, membershipFunctions: membershipFunctions.union([id]))
             body = """
-            guard _nativeDepth.value < SwiftTLA._NativeMachineOperations.maximumRecursiveDepth else {
-                throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._NativeMachineOperations.maximumRecursiveDepth)
+            guard _nativeDepth.value < SwiftTLA._nativeMaximumRecursiveDepth() else {
+                throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._nativeMaximumRecursiveDepth())
             }
             _nativeDepth.value += 1
             defer { _nativeDepth.value -= 1 }
@@ -2197,11 +2209,11 @@ struct SwiftEmitter {
                 let members = \(members)
                 let order = \(try crossOrdering(element, element))
                 return { candidate in
-                    members.contains { member in !(order(member, candidate) || order(candidate, member)) }
+                    SwiftTLA._nativeContains(members) { member in !(order(member, candidate) || order(candidate, member)) }
                 }
                 """
             } else {
-                body = "let members = \(try emit(node))\nreturn { members.contains($0) }"
+                body = "let members = \(try emit(node))\nreturn { SwiftTLA._nativeSetContains(members, $0) }"
             }
         }
         return ("func \(name)() throws -> (\(predicateType)) {\n\(body)\n}", "try \(name)()")
@@ -2229,7 +2241,7 @@ struct SwiftEmitter {
             let type = try swiftType(operand.resultType)
             let value = try expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
             parts.append("\n    let _appendedValue: \(type) = \(value)\n")
-            parts.append("    return SwiftTLA._NativeMachineOperations.sequenceAppend(\(elements), _appendedValue)\n}())")
+            parts.append("    return SwiftTLA._nativeSequenceAppend(\(elements), _appendedValue)\n}())")
         }
         return parts.joined()
     }
@@ -2269,7 +2281,7 @@ struct SwiftEmitter {
             return fieldRead(value, type: source, index: index - 1)
         }
         let elements = try nativeSequenceElements(value, source: source)
-        return "(try SwiftTLA._NativeMachineOperations.sequenceElement(\(elements), at: \(index)))"
+        return "(try SwiftTLA._nativeSequenceElement(\(elements), at: \(index)))"
     }
 
     private mutating func sequenceExpression(
@@ -2291,12 +2303,12 @@ struct SwiftEmitter {
             let body = try self.expression(node.children[0], state: state, substitutions: nested, activeFunctions: activeFunctions)
             let source = childType(2)
             let elements = try nativeSequenceElements(emit(2), source: source)
-            let ordered = direction == .left ? elements : "\(elements).reversed()"
-            return "(try \(ordered).reduce(\(try emit(1))) { \(binder(parameters[1])), \(binder(parameters[0])) in \(body) })"
+            let arguments = "\(elements), fromRight: \(direction != .left), initial: \(try emit(1))"
+            return "(try SwiftTLA._nativeFold(\(arguments)) { \(binder(parameters[1])), \(binder(parameters[0])) in \(body) })"
         case .sequenceSelect(let binding):
             let source = childType(0)
             let elements = try nativeSequenceElements(emit(0), source: source)
-            return "(try \(elements).filter { (\(binder(binding))) throws -> \(nativeBoolType) in \(try emit(1)) })"
+            return "(try SwiftTLA._nativeFilter(\(elements)) { (\(binder(binding))) throws -> \(nativeBoolType) in \(try emit(1)) })"
         case .tupleDynamicAccess:
             let source = childType(0)
             let element = try nativeSequenceElementType(source)
@@ -2305,7 +2317,7 @@ struct SwiftEmitter {
             (try { () throws -> \(try swiftType(element)) in
                 let _sequenceValue = \(try emit(0))
                 let _sequenceIndex = \(try emit(1))
-                return try SwiftTLA._NativeMachineOperations.sequenceElement(\(elements), at: _sequenceIndex)
+                return try SwiftTLA._nativeSequenceElement(\(elements), at: _sequenceIndex)
             }())
             """
         case .tupleRemoving:
@@ -2315,21 +2327,21 @@ struct SwiftEmitter {
             (try { () throws -> \(try swiftType(node.resultType)) in
                 let _sequenceValue = \(try emit(0))
                 let _sequenceIndex = \(try emit(1))
-                return try SwiftTLA._NativeMachineOperations.sequenceRemoving(\(elements), at: _sequenceIndex)
+                return try SwiftTLA._nativeSequenceRemoving(\(elements), at: _sequenceIndex)
             }())
             """
         case .tupleReplacing, .tupleSwapping:
             let source = childType(0)
             let elements = try nativeSequenceElements("_sequenceValue", source: source)
             let update = expression == .tupleReplacing
-                ? "sequenceReplacing(\(elements), at: _firstOperand, with: _secondOperand)"
-                : "sequenceSwapping(\(elements), at: _firstOperand, and: _secondOperand)"
+                ? "SequenceReplacing(\(elements), at: _firstOperand, with: _secondOperand)"
+                : "SequenceSwapping(\(elements), at: _firstOperand, and: _secondOperand)"
             return """
             (try { () throws -> \(try swiftType(node.resultType)) in
                 let _sequenceValue = \(try emit(0))
                 let _firstOperand = \(try emit(1))
                 let _secondOperand = \(try emit(2))
-                return try SwiftTLA._NativeMachineOperations.\(update)
+                return try SwiftTLA._native\(update)
             }())
             """
         case .tuplePrefix:
@@ -2339,7 +2351,7 @@ struct SwiftEmitter {
             (try { () throws -> \(try swiftType(node.resultType)) in
                 let _sequenceValue = \(try emit(0))
                 let _prefixLength = \(try emit(1))
-                return try SwiftTLA._NativeMachineOperations.sequencePrefix(\(elements), length: _prefixLength)
+                return try SwiftTLA._nativeSequencePrefix(\(elements), length: _prefixLength)
             }())
             """
         case .tupleLength:
@@ -2348,21 +2360,22 @@ struct SwiftEmitter {
                case .array(let element) = selected.children[0].resultType, expressionValues.isEmpty {
                 let array = try self.expression(selected.children[0], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
                 let test = try self.expression(selected.children[1], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-                return "(try (\(array)).count(where: { (\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(test) }))"
+                let predicate = "(\(binder(binding)): \(try swiftType(element))) throws -> \(nativeBoolType) in \(test)"
+                return "(try SwiftTLA._nativeCount(\(array), where: { \(predicate) }))"
             }
             if case .tuple(let elements) = childType(0) {
                 return "(try { () throws -> \(nativeIntType) in _ = \(try emit(0)); return \(elements.count) }())"
             }
             let source = childType(0)
-            return "(\(try nativeSequenceElements(emit(0), source: source)).count)"
+            return "SwiftTLA._nativeCount(\(try nativeSequenceElements(emit(0), source: source)))"
         case .tupleHead:
             let source = childType(0)
-            return "(try SwiftTLA._NativeMachineOperations.sequenceHead(\(try nativeSequenceElements(emit(0), source: source))))"
+            return "(try SwiftTLA._nativeSequenceHead(\(try nativeSequenceElements(emit(0), source: source))))"
         case .tupleTail:
             let result = node.resultType
             guard case .array = result else { throw unsupported("sequence tail result") }
             let source = childType(0)
-            return "(try SwiftTLA._NativeMachineOperations.sequenceTail(\(try nativeSequenceElements(emit(0), source: source))))"
+            return "(try SwiftTLA._nativeSequenceTail(\(try nativeSequenceElements(emit(0), source: source))))"
         case .tupleConcatenate:
             let result = node.resultType
             guard case .array = result else { throw unsupported("sequence concatenation result") }
@@ -2374,7 +2387,7 @@ struct SwiftEmitter {
                 let _rightValue: \(try swiftType(right)) = \(try emit(1))
                 let _rightElements = \(try nativeSequenceElements("_rightValue", source: right))
                 let _leftElements = \(try nativeSequenceElements("_leftValue", source: left))
-                return SwiftTLA._NativeMachineOperations.sequenceConcatenate(_leftElements, _rightElements)
+                return SwiftTLA._nativeSequenceConcatenate(_leftElements, _rightElements)
             }())
             """
         default: throw unsupported("sequenceExpression operation")
@@ -2387,8 +2400,8 @@ struct SwiftEmitter {
             try expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
         switch node.children[0].resultType {
-        case .dictionary: return "\(try swiftType(node.resultType))(\(try emit(0)).keys)"
-        case .array: return "SwiftTLA._NativeMachineOperations.sequenceDomain(\(try emit(0)))"
+        case .dictionary: return "SwiftTLA._nativeFunctionDomain(\(try emit(0)), as: \(try swiftType(node.resultType)).self)"
+        case .array: return "SwiftTLA._nativeSequenceDomain(\(try emit(0)))"
         case .tuple(let values):
             let set = swiftCollectionName("Set")
             let domain = values.isEmpty ? "\(set)<\(nativeIntType)>()" : "\(set)(1...\(values.count))"
@@ -2429,18 +2442,18 @@ struct SwiftEmitter {
         let body = try expression(function.children[1], state: state,
             substitutions: substitutions, activeFunctions: activeFunctions)
         let elementType = try swiftType(element)
-        let offsets = "SwiftTLA._NativeMachineOperations.sequenceOffsets(length: \(length))"
+        let offsets = "SwiftTLA._nativeSequenceOffsets(length: \(length))"
         var pending = [function.children[1]], readsIndex = false
         while !readsIndex, let node = pending.popLast() {
             readsIndex = node.operation == .boundValue(binding)
             pending.append(contentsOf: node.children)
         }
         guard readsIndex else {
-            return "(try \(offsets).map { (_: \(nativeIntType)) throws -> \(elementType) in \(body) })"
+            return "(try SwiftTLA._nativeMap(\(offsets)) { (_: \(nativeIntType)) throws -> \(elementType) in \(body) })"
         }
         // An offset below the length cannot overflow when it becomes a one-based index.
         return """
-        (try \(offsets).map { (_offset: \(nativeIntType)) throws -> \(elementType) in
+        (try SwiftTLA._nativeMap(\(offsets)) { (_offset: \(nativeIntType)) throws -> \(elementType) in
             let \(binder(binding)): \(nativeIntType) = _offset + 1
             return \(body)
         })
@@ -2460,9 +2473,9 @@ struct SwiftEmitter {
             // The literal evaluates its domain first, the function and then the key, and the new value after them.
             let operands = "\(try emit(change.function)), key: \(try emit(change.key))"
             guard let value = change.value else {
-                return "SwiftTLA._NativeMachineOperations.functionRemoving(\(operands))"
+                return "SwiftTLA._nativeFunctionRemoving(\(operands))"
             }
-            return "SwiftTLA._NativeMachineOperations.functionInserting(\(operands), value: \(try emit(value)))"
+            return "SwiftTLA._nativeFunctionInserting(\(operands), value: \(try emit(value)))"
         }
         let domain = node.children[0]
         if domain.operation == .setLiteral, expressionValues[domain] == nil,
@@ -2478,7 +2491,7 @@ struct SwiftEmitter {
         }
         let pairType = "(\(try swiftType(input)), \(try swiftType(result)))"
         let closure = "(\(binder(binding)): \(try swiftType(input))) throws -> \(pairType) in (\(binder(binding)), \(try emit(1)))"
-        return "\(try dictionaryConstructor(node.resultType, inferred: true))(uniqueKeysWithValues: try \(try emit(0)).map { \(closure) })"
+        return "SwiftTLA._nativeDictionary(try SwiftTLA._nativeMap(\(try emit(0))) { \(closure) }, as: \(try swiftType(node.resultType)).self)"
     }
 
     private mutating func functionApplicationExpression(_ node: IRExpr, state: String,
@@ -2495,9 +2508,9 @@ struct SwiftEmitter {
         let access: String
         switch source {
         case .dictionary, .array:
-            let lookup = if case .dictionary = source { "functionValue" } else { "sequenceFunctionValue" }
+            let lookup = if case .dictionary = source { "_nativeFunctionValue" } else { "_nativeSequenceFunctionValue" }
             let function = try emit(0)
-            return "(try SwiftTLA._NativeMachineOperations.\(lookup)(at: \(try emit(1)), in: \(function)))"
+            return "(try SwiftTLA.\(lookup)(at: \(try emit(1)), in: \(function)))"
         case .tuple(let elements):
             if case .value(.integer(let index)) = argument {
                 if index >= 1, index <= elements.count {
@@ -2579,10 +2592,10 @@ struct SwiftEmitter {
             switch originalType {
             case .dictionary:
                 let helper = originalType == .dictionary(.string, .controlLocation)
-                    ? "functionUpdatedIfChanged" : "functionUpdated"
-                update = "return SwiftTLA._NativeMachineOperations.\(helper)(_originalValue, at: _updatedKey, to: _replacementValue)"
+                    ? "_nativeFunctionUpdatedIfChanged" : "_nativeFunctionUpdated"
+                update = "return SwiftTLA.\(helper)(_originalValue, at: _updatedKey, to: _replacementValue)"
             case .array:
-                update = "return SwiftTLA._NativeMachineOperations.sequenceUpdated(_originalValue, at: _updatedKey, to: _replacementValue)"
+                update = "return SwiftTLA._nativeSequenceUpdated(_originalValue, at: _updatedKey, to: _replacementValue)"
             case .tuple(let slots):
                 guard case .value(.integer(let index)) = key, index > 0, index <= slots.count else {
                     throw unsupported("EXCEPT tuple slot")
@@ -2805,5 +2818,5 @@ private func nativeSequenceElementType(_ source: CompiledValueType) throws -> Co
 private func nativeSequenceElements(_ code: String, source: CompiledValueType) throws -> String {
     _ = try nativeSequenceElementType(source)
     if case .array = source { return code }
-    return "(try SwiftTLA._NativeMachineOperations.sequenceElements(\(code)))"
+    return "(try SwiftTLA._nativeSequenceElements(\(code)))"
 }

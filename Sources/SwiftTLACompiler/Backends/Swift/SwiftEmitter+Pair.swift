@@ -165,8 +165,8 @@ extension SwiftEmitter {
                 .connect(machine: self, performing: { machine, action in
                     var next = machine
                     var requested: [SwiftTLA.TransitionEffectObservation] = []
-                    try next._send(action) { requested += try \(checked)._effectObservations(in: $0.snapshot) }
-                    let requests = try requested.map { try \(requests).prepare($0, isolation: isolation) }
+                    try next._send(action) { try SwiftTLA._nativeAppendContents(&requested, \(checked)._effectObservations(in: $0.snapshot)) }
+                    let requests = try SwiftTLA._nativeMap(requested) { try \(requests).prepare($0, isolation: isolation) }
                     machine = next
                     return requests
                 }, receiving: makeReceiver, isolation: isolation)
@@ -206,7 +206,7 @@ extension SwiftEmitter {
             private static var _deliveries: [\(checked).Action] { [\(deliveries.joined(separator: ", "))] }
 
             private var _isQuiet: \(nativeBoolType) {
-                \(queues.map { "\(member).snapshot.\($0).isEmpty" }.joined(separator: " && "))
+                \(queues.map { "SwiftTLA._nativeIsEmpty(\(member).snapshot.\($0))" }.joined(separator: " && "))
             }
 
             /// Runs the waiting deliveries, the first queue first, until both queues are empty.
@@ -214,10 +214,10 @@ extension SwiftEmitter {
                 var seen: Set<\(checked).Snapshot> = []
                 while !_isQuiet {
                     // The next delivery depends on the state only, so a state seen before would repeat forever.
-                    guard seen.insert(\(member).snapshot).inserted else {
+                    guard SwiftTLA._nativeSetInsert(&seen, \(member).snapshot) else {
                         throw SwiftTLA.PairedMachineError.deliveriesDoNotSettle
                     }
-                    guard let delivery = try Self._deliveries.first(where: { try \(member).isEnabled($0) }) else {
+                    guard let delivery = try SwiftTLA._nativeFirst(Self._deliveries, where: { try \(member).isEnabled($0) }) else {
                         throw SwiftTLA.PairedMachineError.undeliveredMessage
                     }
                     try \(member).send(delivery)
@@ -246,7 +246,7 @@ extension SwiftEmitter {
 
             /// Each step a model can take now, with the pair after that step and its deliveries.
             public func successors() throws -> [(action: Action, machine: Machine)] {
-                try \(member).successors().compactMap { step, successor in
+                try SwiftTLA._nativeCompactMap(\(member).successors()) { step, successor in
                     guard let action = Self._action(step) else { return nil }
                     var machine = Machine(successor)
                     try machine._deliver { _ in }

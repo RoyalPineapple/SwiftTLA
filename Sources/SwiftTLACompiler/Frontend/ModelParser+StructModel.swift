@@ -34,7 +34,8 @@ extension ModelParser {
         specification.moduleInstances += try parser.linkedLibraryInstances()
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields, preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
+            authoredStateFields: authoredState.fields, swiftOperationAssumptions: parser.swiftOperationAssumptions,
+            preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)
     }
@@ -361,6 +362,8 @@ extension ParserSession {
             bindings.append(.init(name: parameter.name, domain: domain, generatedSwiftType: element.swiftType))
             bodyScope = bodyScope.extending(binding: parameter.name, to: .variable(parameter.name), shape: element)
         }
+        swiftAssumptionAction = action.formalName
+        defer { swiftAssumptionAction = nil }
         guard let statements = parseAlgorithmStatements(action.body, macros: specBindings.statementMacros, scope: bodyScope,
             helpers: helpers) else {
             components.diagnostics.append(algorithmSourceDiagnostic ?? .init(

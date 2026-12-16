@@ -22,6 +22,9 @@ package struct GeneratedSurface: Sendable {
     package var sourceSetIdentities: Set<String> = []
     /// Visible model declarations that share a name with an emitted Swift collection type or constructor.
     var shadowedSwiftCollections: Set<String> = []
+    var swiftStorageAssumptions: [SwiftStorageAssumption.Source] = []
+    var swiftOperationAssumptions: [SwiftOperationAssumption] = []
+    var swiftAssumptionPrefix = "_swiftTLACheck"
     /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
     package var sharedTypeNames: Set<String> = []
     /// The author's Swift type of each field of each record the model declares, by the record's type.
@@ -52,6 +55,7 @@ package struct GeneratedSurface: Sendable {
 package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
+    let swiftAssumptions: ResolvedSwiftAssumptions
     let api: GeneratedMachineAPI
     /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
     /// `Dictionary`, and those it computes with as `FormalSet` and `FormalDictionary`, where the author's
@@ -65,6 +69,7 @@ package final class MacroCompilation: Sendable {
     package init(program: IRProgram, surface: GeneratedSurface) throws {
         self.program = program
         self.surface = surface
+        swiftAssumptions = try ResolvedSwiftAssumptions(program: program, surface: surface)
         if !surface.refinementLabelFields.isEmpty,
            !surface.isParameterlessRefinementTarget || !program.layout.parameters.isEmpty {
             throw CompiledValueType.diagnostic(surface.typeName, "refinementLabels requires a parameterless refinement target")
@@ -350,7 +355,7 @@ package enum SwiftBackend {
     private static func emitMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var emitter = SwiftEmitter(model: compilation)
         if compilation.program.layout.variables.isEmpty && compilation.program.behavior.actions.isEmpty {
-            return try emitter.assumptionMembers()
+            return try assumptionWitnessMembers(for: compilation) + emitter.assumptionMembers()
         }
         var members = try emitter.machineMembers()
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
@@ -393,6 +398,6 @@ package enum SwiftBackend {
         if compilation.hasPublicActionDeclarations {
             declarations.append("typealias Expect = Machine.Expect")
         }
-        return [DeclSyntax(machine)] + declarations
+        return try assumptionWitnessMembers(for: compilation) + [DeclSyntax(machine)] + declarations
     }
 }

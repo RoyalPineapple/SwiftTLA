@@ -409,6 +409,21 @@ package enum ModelSourceCompiler {
         surface.invariantLocations = facts.invariantLocations
         surface.effectsType = source.effects
         surface.authoredHeader = source.header
+        if isStructModel(declaration) {
+            surface.swiftStorageAssumptions = facts.authoredStateFields.map {
+                .init(field: $0.field, role: $0.field.isControl ? .control : .state)
+            } + facts.configurationFields.map { .init(field: $0, role: .configuration) }
+            surface.swiftOperationAssumptions = facts.swiftOperationAssumptions
+            let names = declaration.memberBlock.members.flatMap { member -> [String] in
+                if let name = member.decl.asProtocol(NamedDeclSyntax.self)?.name { return [name.sourceIdentifierName] }
+                return member.decl.as(VariableDeclSyntax.self)?.bindings.compactMap {
+                    $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
+                } ?? []
+            }
+            while names.contains(where: { $0.hasPrefix(surface.swiftAssumptionPrefix) }) {
+                surface.swiftAssumptionPrefix += "_"
+            }
+        }
         surface.preferredStart = facts.preferredStart.flatMap { types in
             preferredStart.map { values in zip(values, types).map { ($0.field, $0.value, $1.type) } }
         }

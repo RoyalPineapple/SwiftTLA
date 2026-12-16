@@ -131,7 +131,9 @@ extension SwiftEmitter {
             var _restore\(ordinal): (\(nativeIntType), \(element))? = nil
             var _published\(ordinal) = false
             defer {
-                if let _restore = _restore\(ordinal), !(_completed && _published\(ordinal)) { \(target)[_restore.0 - 1] = _restore.1 }
+                if let _restore = _restore\(ordinal), !(_completed && _published\(ordinal)) {
+                    SwiftTLA._nativeSequenceReplaceInPlace(&\(target), at: _restore.0, with: _restore.1)
+                }
             }
             """)
         }
@@ -151,8 +153,8 @@ extension SwiftEmitter {
                 empties[site.target] = site.empty
                 lines.append("let _key\(ordinal): \(nativeIntType) = \(try source(of: key))")
                 lines.append("let _element\(ordinal): \(try swiftType(site.element.resultType)) = \(try source(of: site.element))")
-                lines.append("try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_key\(ordinal), count: \(target).count)")
-                lines.append("_restore\(ordinal) = (_key\(ordinal), \(target)[_key\(ordinal) - 1])")
+                lines.append("try SwiftTLA._nativeCheckSequenceIndex(_key\(ordinal), in: \(target))")
+                lines.append("_restore\(ordinal) = (_key\(ordinal), SwiftTLA._nativeSequenceElementAtCheckedIndex(\(target), at: _key\(ordinal)))")
                 lines.append("\(site.mutation(of: target, key: "_key\(ordinal)", element: "_element\(ordinal)"))")
                 if let alias = site.alias {
                     // Later statements read the binding: the buffer just written.
@@ -176,7 +178,7 @@ extension SwiftEmitter {
                 }
                 if !site.checkedIndices.isEmpty { read.insert(variable(site.target)) }
                 lines += site.checkedIndices.map {
-                    "try SwiftTLA._NativeMachineOperations.checkSequenceIndex(_\($0)\(ordinal), count: \(variable(site.target)).count)"
+                    "try SwiftTLA._nativeCheckSequenceIndex(_\($0)\(ordinal), in: \(variable(site.target)))"
                 }
             }
             if let ordinal = assignments[index] {

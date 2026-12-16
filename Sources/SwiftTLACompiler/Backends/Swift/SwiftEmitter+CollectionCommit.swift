@@ -127,19 +127,14 @@ struct CollectionWrite {
         /// The statement that changes `buffer` with the staged operands `key` and `element`.
         func mutation(of buffer: String, key: String, element: String) -> String {
             switch mutation {
-            case .append: "\(buffer).append(\(element))"
-            // A member already present leaves the set equal to the whole-value union.
-            case .insert: "\(buffer).insert(\(element))"
-            // A member already absent leaves the set equal to the whole-value difference.
-            case .remove: "\(buffer).remove(\(element))"
-            // Like `functionUpdated`, an absent key leaves the dictionary unchanged.
-            case .update: "\(buffer).replaceValue(\(element), forKey: \(key))"
-            // An absent key is added; a present key keeps its place and takes the new value.
-            case .insertKey: "\(buffer).updateValue(\(element), forKey: \(key))"
-            // A key already absent leaves the dictionary equal to the whole-value literal.
-            case .removeKey: "\(buffer).removeValue(forKey: \(element))"
-            case .replaceElement: "\(buffer)[\(key) - 1] = \(element)"
-            case .swapElements: "\(buffer).swapAt(\(key) - 1, \(element) - 1)"
+            case .append: "SwiftTLA._nativeSequenceAppendInPlace(&\(buffer), \(element))"
+            case .insert: "SwiftTLA._nativeSetInsert(&\(buffer), \(element))"
+            case .remove: "SwiftTLA._nativeSetRemove(&\(buffer), \(element))"
+            case .update: "SwiftTLA._nativeDictionaryReplaceInPlace(&\(buffer), at: \(key), with: \(element))"
+            case .insertKey: "SwiftTLA._nativeDictionaryInsertInPlace(&\(buffer), at: \(key), with: \(element))"
+            case .removeKey: "SwiftTLA._nativeDictionaryRemoveInPlace(&\(buffer), at: \(element))"
+            case .replaceElement: "SwiftTLA._nativeSequenceReplaceInPlace(&\(buffer), at: \(key), with: \(element))"
+            case .swapElements: "SwiftTLA._nativeSequenceSwapInPlace(&\(buffer), at: \(key), and: \(element))"
             }
         }
     }
