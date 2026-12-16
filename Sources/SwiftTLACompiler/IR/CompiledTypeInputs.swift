@@ -76,6 +76,11 @@ package struct CompiledEnums: Sendable {
             body = continuation
         }
         guard !requiresProjection || usesRepresentation else { return nil }
+        // A rejecting frame still evaluates its preceding definitions. A failure there
+        // observes the ordered prefix even though no state assignment can commit.
+        if !requiresProjection, !binders.isEmpty, case .guard_(let test) = body, test.booleanConstant == false {
+            return binders
+        }
         let captured = Set(binders)
         var frame = [body]
         var writesCapture = false

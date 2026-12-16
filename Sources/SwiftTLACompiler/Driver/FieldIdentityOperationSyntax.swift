@@ -35,8 +35,10 @@ struct FieldIdentityOperationSyntax {
 
     private mutating func validateRows() throws {
         // Captures and the success terminal have their own structural checks.
-        var statements = Array(body.statements)[...].dropFirst(plan.entryReads.count).dropLast(plan.terminal.count + 1)
-        let writeCount = (plan.terminal.values.max() ?? -1) + 1
+        let writeCount = plan.writeCount
+        let discardsScope = plan.hasDisabledExit && writeCount != 0
+        let terminalCount = plan.terminal.count + (discardsScope ? 2 : 1)
+        var statements = Array(body.statements)[...].dropFirst(plan.entryReads.count).dropLast(terminalCount)
         if writeCount != 0 {
             let begin = try call(take(&statements), local: "_scope0", named: "_nativeBeginFieldWrites", labels: [nil])
             guard begin.first.map(tokens) == [position(0), ".", "self"] else { throw mismatch("incorrect starting write scope") }

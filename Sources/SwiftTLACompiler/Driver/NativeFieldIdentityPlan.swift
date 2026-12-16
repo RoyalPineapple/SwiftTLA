@@ -84,6 +84,8 @@ struct NativeFieldIdentityPlan: Sendable {
     let markers: [VariableID: String]
     let fieldTypes: [VariableID: CompiledValueType]
     let terminal: [VariableID: Int]
+    let hasDisabledExit: Bool
+    let writeCount: Int
 
     let entryReads: Set<VariableID>
     let deferredCollectionWrites: [Int: CollectionMutation]
@@ -113,6 +115,7 @@ struct NativeFieldIdentityPlan: Sendable {
         var latest: [VariableID: Int] = [:]
         var rows: [Row] = []
         var ordinal = 0
+        var disabled = false
 
         func read(_ field: VariableID) -> Value {
             .read(latest[field].map { .write(field, $0) } ?? .entry(field))
@@ -185,13 +188,20 @@ struct NativeFieldIdentityPlan: Sendable {
             }
         }
 
-        for row in source.rows {
+        reachedRows: for row in source.rows {
             switch row.operation {
             case .guardValue(let expression):
                 guard let value = decode(expression, as: .bool) else { return nil }
                 rows.append(.require(value))
+                // Frame completion retains this guard and its preceding evaluations, then discards the suffix.
+                if case .value(.bool(false)) = expression {
+                    disabled = true
+                    break reachedRows
+                }
             case .assignment(let target, let expression, let mutation):
                 guard let field = fields[target], let type = fieldTypes[field] else { return nil }
+                // NamedAction drops displaced-assignment metadata for parameterized actions.
+                if parameter != nil, latest[field] != nil { return nil }
                 let value: Value?
                 if let mutation {
                     value = decodeMutation(mutation, value: expression, target: target, field: field, type: type)
@@ -209,14 +219,17 @@ struct NativeFieldIdentityPlan: Sendable {
         self.parameter = parameter
         self.markers = markers
         self.fieldTypes = fieldTypes
-        terminal = latest
+        let terminalWrites = disabled ? [:] : latest
+        terminal = terminalWrites
+        hasDisabledExit = disabled
+        writeCount = ordinal
         let reads = Self.reads(in: rows)
         var deferred: [Int: CollectionMutation] = [:]
         var deferredEntries: Set<VariableID> = []
         for row in rows {
             guard case .write(let write) = row, let mutation = write.value.mutation,
                   case .read(.entry(let entry)) = mutation.collection, entry == write.target,
-                  latest[entry] == write.ordinal, reads[.entry(entry)] == 1,
+                  terminalWrites[entry] == write.ordinal, reads[.entry(entry)] == 1,
                   reads[.write(entry, write.ordinal)] == nil else { continue }
             deferred[write.ordinal] = mutation.operation
             deferredEntries.insert(entry)

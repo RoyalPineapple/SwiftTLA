@@ -78,15 +78,20 @@ extension FieldIdentityProjection {
 
     private static func validateDestinations(_ plan: NativeFieldIdentityPlan, action: ActionID, body: CodeBlockSyntax) throws {
         var expected = Dictionary(uniqueKeysWithValues: plan.terminal.map { ("_write\($0.value)", $0.key) })
-        let finalScope = "_scope\((plan.terminal.values.max() ?? -1) + 1)"
+        let finalScope = "_scope\(plan.writeCount)"
         let calls = FieldIdentityCalls(name: "_nativePublishField")
         let mutations = FieldIdentityCalls(name: "_nativePublishFieldMutation")
         calls.walk(body)
         mutations.walk(body)
         guard calls.matches.count + mutations.matches.count == expected.count,
               let returned = body.statements.last?.item.as(ReturnStmtSyntax.self),
-              returned.expression?.as(BooleanLiteralExprSyntax.self)?.literal.text == "true" else {
-            throw invalid("wrong number of terminal field writes or missing success return", at: body)
+              returned.expression?.as(BooleanLiteralExprSyntax.self)?.literal.text == String(!plan.hasDisabledExit) else {
+            throw invalid("wrong number of terminal field writes or incorrect terminal result", at: body)
+        }
+        if plan.hasDisabledExit && plan.writeCount != 0 {
+            guard body.statements.dropLast().last?.tokens(viewMode: .sourceAccurate).map(\.text) == ["_", "=", "consume", finalScope] else {
+                throw invalid("disabled exit must discard its final write scope", at: body)
+            }
         }
         let publications = body.statements.dropLast().suffix(expected.count)
         for statement in publications {

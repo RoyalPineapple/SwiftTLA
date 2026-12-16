@@ -105,6 +105,8 @@ struct FieldIdentitySourceAction: Sendable {
             }
             rows.append(.init(operation: operation, offset: syntax.positionAfterSkippingLeadingTrivia.utf8Offset,
                 length: syntax.trimmedLength.utf8Length, path: structuralPath(of: syntax)))
+            // A literal false guard ends the reached source prefix, even if the body contains more statements.
+            if case .guardValue(.value(.bool(false))) = operation { break }
         }
         self.action = action.formalName
         swiftAction = action.swiftName

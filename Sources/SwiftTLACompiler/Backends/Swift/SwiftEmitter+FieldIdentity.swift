@@ -120,8 +120,8 @@ private struct FieldStepSource {
     }
 
     mutating func write(_ write: NativeFieldIdentityPlan.Write, binder: BinderID, actual: IRExpr) throws {
-        guard write.ordinal == writes.count, writes[binder] == nil,
-              binder.displacedAssignmentTarget == (plan.terminal[write.target] == write.ordinal ? nil : write.target) else {
+        let displaced: VariableID? = plan.hasDisabledExit || plan.terminal[write.target] == write.ordinal ? nil : write.target
+        guard write.ordinal == writes.count, writes[binder] == nil, binder.displacedAssignmentTarget == displaced else {
             throw mismatch("write \(write.ordinal + 1) has a different order or destination")
         }
         evaluatingWrite = true
@@ -444,7 +444,8 @@ private struct FieldStepSource {
             return "SwiftTLA.\(publisher)(_write\(position), at: \(origin).self, to: &state, in: _scope\(count))"
         }
         let scopes = count == 0 ? [] : ["let _scope0 = SwiftTLA._nativeBeginFieldWrites(\(phase(0)).self)"]
-        let body = (captures + scopes + lines + publishes).joined(separator: "\n")
+        let discard = plan.hasDisabledExit && count > 0 ? ["_ = consume _scope\(count)"] : []
+        let body = (captures + scopes + lines + publishes + discard).joined(separator: "\n")
         let terminal = count == 0 ? "" : "private enum \(phase(count)): SwiftTLA._NativeTerminalWritePosition {}"
         let parameter: String
         let argumentMarker: String?
@@ -465,7 +466,7 @@ private struct FieldStepSource {
         @inline(__always)
         private static func \(emitter.stepBodyName(action))(_ state: inout State\(parameter)\(checking)) throws -> \(nativeBoolType) {
             \(body)
-            return true
+            return \(!plan.hasDisabledExit)
         }
         """)[0]
         let declarations = (argumentMarker.map { [$0] } ?? []) + tags + positionDeclarations + [terminal]

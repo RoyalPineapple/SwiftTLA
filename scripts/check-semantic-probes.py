@@ -8,6 +8,8 @@ import sys
 
 
 def cases():
+    yield ("ExecutableFieldIdentityTests/configuredRejectingGuards",
+           "Semantic probe · field-identity-constant-guard · TLC=one commit, one disabled guard, one reached overflow before rejection")
     for selection in ("available", "unselected"):
         yield ("ExecutableFieldIdentityTests/configuredPayloadEnabledness",
                f"Semantic probe · field-identity-payload-{selection} · TLC=three states with only the admitted payload edge and Finish")
