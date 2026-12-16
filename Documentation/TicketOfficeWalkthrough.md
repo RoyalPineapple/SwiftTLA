@@ -93,14 +93,83 @@ Try a regular authoring mistake. Change `booked.count` to
 should flag the unrecognized field at the invariant. Restore `booked` and run
 again.
 
+## Make the check part of a build
+
+In the [Ticket Office example](../Examples/ApplePlatformExamples/README.md#ticket-office), choose the
+**TicketOfficeBuildCheck** scheme and build. The **TicketOffice** scheme builds the app without running a
+search. The opt-in scheme also compiles a small macOS command-line tool that imports the app's `TicketBooking`
+module. A post-link phase runs the tool with the chosen configuration and `oneSeat` expectation. It does not
+invoke a build or run during macro expansion.
+
+From the repository root on macOS, with the example's pinned Tuist on `PATH`, you can demonstrate both builds:
+
+```sh
+scripts/local-validation.sh ticket-office-xcode check TICKET_CHECK_RESERVE_FIRST=false
+scripts/local-validation.sh ticket-office-xcode check TICKET_CHECK_RESERVE_FIRST=true TICKET_CHECK_POLICY=strict
+```
+
+The first command should fail at `oneSeat` in `TicketOffice.swift`. The diagnostic shows two `begin` actions
+followed by two `approve` actions. The second requires exact completion, with the reservation guard enabled.
+Both use the same two buyers, all legal initial states for the chosen configuration, complete snapshot identity,
+exact comparison and no deadlock expectation.
+
+`TICKET_CHECK_MAXIMUM_STATES=1` exercises the state limit. `TICKET_CHECK_TIMEOUT=0.000001` exercises the
+supervisor's wall-clock deadline, in seconds, on the linked tool. Both warn by default. Each fails with
+`TICKET_CHECK_POLICY=strict`. A timeout has no checker receipt. An unexpected violation, unknown property,
+invalid configuration or host failure fails under either policy. An anticipated violation (`TICKET_CHECK_EXPECT=violated`)
+retains the observed violation and replay in the receipt. This decisive result does not supply exact exploration
+completion, so it warns by default.
+
+### Run the same command after SwiftPM builds the tool
+
+From the example package on SwiftPM-based CI, build the executable product **ticket-office-build-check**.
+Use `swift build --show-bin-path` with the same configuration to find it. On a repository macOS checkout use the
+[local validation guard](../AGENTS.md#host-safety) for that build:
+
+```sh
+host=$(scripts/local-validation.sh ticket-office-host)
+example=Examples/ApplePlatformExamples
+python3 "$example/Tools/run-ticket-office-build-check.py" --host "$host" \
+  --tool-version "swift=$(swift --version)" --reserve-first true --policy strict
+python3 "$example/Tools/check-ticket-office-build-client.py" --host "$host" \
+  --tool-version "swift=$(swift --version)"
+```
+
+The command writes the receipt as JSON and sends build diagnostics to standard error. The second command runs
+the broken and repaired configurations, invalid inputs, both incomplete policies, and the anticipated violation
+against the built host. It also checks that a missing or terminated host fails the step. The example's
+`TicketOfficeBuildCheckTests` XCTest suite
+compares the same typed selection with the native report. The regular build and the run without a manifest make
+no claim about reuse.
+
+### Enable local reuse for a controlled build
+
+The supervisor accepts `--manifest` and `--cache` (`TICKET_CHECK_MANIFEST` and `TICKET_CHECK_CACHE` in Xcode).
+Leave them unset when the complete inputs are unknown. The manifest contains the `target`, ordered
+`compilerFlags`, `files` keyed by stable role with absolute paths, and `environmentKeys`. Supply the actual
+model and helper sources, build settings and dependency locks, linked sources and artifacts, macro and checker
+inputs, and any relevant environment keys. Pass the real build tool versions with `--tool-version`. The cache
+also binds the running tool and its loaded libraries. Xcode's dedicated check target can read the caller-supplied
+local paths, so the script sandbox is off for that target.
+
+Use `--fresh` (`TICKET_CHECK_FRESH=YES` in Xcode) to run even when a reusable result exists. A hit returns the
+original run ID and receipt. Only successful, exact, completed checks qualify. The host stages a new entry
+and the supervisor publishes it after an on-time successful exit and a matching receipt. The harness's optional
+`--manifest /absolute/path/to/inputs.json` runs a cold check, unchanged reuse, an edit outside the declared
+inputs, forced refresh, truncation recovery, refused publication after staging, and a warm pass followed by the
+broken configuration. It records
+wall time and fresh or reused results for each invocation. Pass `--changed-host` and `--changed-manifest` as
+well to test a separately built copy with the seat-hold guard removed and the same configured reservation.
+The harness runs existing binaries. Build time and checker invocation time are measured separately.
+
 ## Inspect the formal inputs
 
 Open `TicketOfficeExports/without-reservation` and
 `TicketOfficeExports/with-reservation` under the client directory. Each contains
 the compiler's emitted module, any emitted dependencies and its selected CFG.
 Compare the `reserveFirst` binding and the selection of `oneSeat`. You can give
-each module and its matching configuration to TLC independently. The command
-above runs the Swift checker and exports the formal inputs.
+each module and its matching configuration to TLC independently. `swift run TicketOfficeWalkthrough`
+runs the Swift checker and writes these formal inputs.
 
 Open the [macOS Ticket Office app](../Examples/ApplePlatformExamples/README.md#ticket-office)
 to drive the same actor through the UI. For different models, try

@@ -1,6 +1,57 @@
 import ProjectDescription
 import ProjectDescriptionHelpers
 
-let project = Project.exampleApp(
+let app = Project.exampleApp(
     "TicketOffice", displayName: "Ticket Office", identifier: "ticket-office",
     sources: "TicketOfficeExample", library: "TicketBooking")
+
+let buildCheck = Target.target(
+    name: "TicketOfficeBuildCheck",
+    destinations: .macOS,
+    product: .commandLineTool,
+    bundleId: "io.github.royalpineapple.swifttla.examples.ticket-office.check",
+    deploymentTargets: .macOS("14.0"),
+    infoPlist: nil,
+    sources: ["../../Sources/TicketOfficeBuildCheck/**"],
+    scripts: [.post(script: #"""
+        set -eu
+        set -- --host "$TARGET_BUILD_DIR/$EXECUTABLE_PATH" \
+            --reserve-first "$TICKET_CHECK_RESERVE_FIRST" --property "$TICKET_CHECK_PROPERTY" \
+            --expect "$TICKET_CHECK_EXPECT" --maximum-states "$TICKET_CHECK_MAXIMUM_STATES" \
+            --timeout "$TICKET_CHECK_TIMEOUT" --comparison "$TICKET_CHECK_COMPARISON" \
+            --policy "$TICKET_CHECK_POLICY" --tool-version "xcode=$XCODE_VERSION_ACTUAL" \
+            --tool-version "swift=$(xcrun swift --version)" --tool-version "sdk=$SDK_VERSION"
+        if [ -n "${TICKET_CHECK_MANIFEST:-}${TICKET_CHECK_CACHE:-}" ]; then
+            set -- "$@" --manifest "${TICKET_CHECK_MANIFEST:?Missing input manifest}" \
+                --cache "${TICKET_CHECK_CACHE:?Missing cache directory}"
+        fi
+        if [ "${TICKET_CHECK_FRESH:-NO}" = YES ]; then set -- "$@" --fresh; fi
+        exec /usr/bin/env python3 "$SRCROOT/../../Tools/run-ticket-office-build-check.py" "$@"
+        """#, name: "Check Ticket Office", basedOnDependencyAnalysis: false)],
+    dependencies: [.package(product: "TicketBooking"), .package(product: "SwiftTLA"), .package(product: "SwiftTLABuildChecks")],
+    settings: .settings(base: [
+        "SWIFT_VERSION": "5.0",
+        "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
+        "TICKET_CHECK_RESERVE_FIRST": "true",
+        "TICKET_CHECK_PROPERTY": "oneSeat",
+        "TICKET_CHECK_EXPECT": "satisfied",
+        "TICKET_CHECK_MAXIMUM_STATES": "32",
+        "TICKET_CHECK_TIMEOUT": "15",
+        "TICKET_CHECK_COMPARISON": "exact",
+        "TICKET_CHECK_POLICY": "warn"
+    ])
+)
+
+let project = Project(
+    name: app.name,
+    packages: [
+        .init(kind: .fileSystem(path: "../..")),
+        .init(kind: .fileSystem(path: "../../../.."))
+    ],
+    targets: app.targets + [buildCheck],
+    schemes: [
+        .scheme(name: "TicketOffice", buildAction: .buildAction(targets: ["TicketOffice"]),
+            runAction: .runAction(executable: .executable("TicketOffice"))),
+        .scheme(name: "TicketOfficeBuildCheck", buildAction: .buildAction(targets: ["TicketOffice", "TicketOfficeBuildCheck"]))
+    ]
+)

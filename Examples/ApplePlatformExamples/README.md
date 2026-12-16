@@ -34,6 +34,7 @@ Run the **TicketOffice** scheme or the **ticket-office-example** package executa
 Alice and Bob want seat A1. No payment service or hardware is involved.
 
 [Try the same model in a standalone Swift package](../../Documentation/TicketOfficeWalkthrough.md) to check, replay and export it from the terminal.
+Use the [TicketOfficeBuildCheck scheme](../../Documentation/TicketOfficeWalkthrough.md#make-the-check-part-of-a-build) to opt into checking `oneSeat` during an Xcode build.
 
 1. Select **No reservation**. Choose **Start purchase** for Alice and then for Bob before approving either payment.
 2. **Approve** both payments. A1 shows **Double booked** and both names.

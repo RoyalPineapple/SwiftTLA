@@ -27,6 +27,7 @@ let package = Package(
         .executable(name: "bluetooth-cli", targets: ["BluetoothCLI"]),
         .executable(name: "av-pipeline-example", targets: ["AVPipelineExample"]),
         .executable(name: "ticket-office-example", targets: ["TicketOfficeExample"]),
+        .executable(name: "ticket-office-build-check", targets: ["TicketOfficeBuildCheck"]),
         .executable(name: "sorted-merge-example", targets: ["SortedMergeExample"]),
         .executable(name: "sort-visualizer", targets: ["SortVisualizer"])
     ],
@@ -120,9 +121,17 @@ let package = Package(
             name: "TicketOfficeExample",
             dependencies: ["TicketBooking"]
         ),
+        .executableTarget(
+            name: "TicketOfficeBuildCheck",
+            dependencies: [
+                "TicketBooking", .product(name: "SwiftTLA", package: "SwiftTLA"),
+                .product(name: "SwiftTLABuildChecks", package: "SwiftTLA")
+            ]
+        ),
         .testTarget(
             name: "ApplePlatformExamplesTests",
             dependencies: [
+                .product(name: "SwiftTLABuildChecks", package: "SwiftTLA"),
                 .product(name: "SwiftTLACompiler", package: "SwiftTLA"),
                 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
                 "AccessoryReset", "Bluetooth", "AVPipeline", "AVPipelineExample", "MergeAlgorithm", "SortVisualizer", "TicketBooking"

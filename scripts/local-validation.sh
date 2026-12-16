@@ -15,6 +15,8 @@ usage: scripts/local-validation.sh static
        scripts/local-validation.sh port-build [1|4] [debug|release]
        scripts/local-validation.sh swiftpm-test <test-filter> [1|4] [attachments-directory]
        scripts/local-validation.sh xcode-test <test-identifier> [release]
+       scripts/local-validation.sh ticket-office-host [1|4]
+       scripts/local-validation.sh ticket-office-xcode <plain|check> [TICKET_CHECK_SETTING=value ...]
        /path/to/SwiftTLA/scripts/local-validation.sh draft-save-ios <swifttla-sha> <simulator-udid>
 EOF
     exit 64
@@ -63,6 +65,20 @@ case "$mode" in
             xcode_configuration=(-configuration Release ENABLE_TESTABILITY=YES)
         fi
         ;;
+    ticket-office-host)
+        [[ $# -le 2 && "${2-1}" =~ ^(1|4)$ ]] || usage
+        build_jobs="${2-1}"
+        ;;
+    ticket-office-xcode)
+        [[ $# -ge 2 && "${2:-}" =~ ^(plain|check)$ ]] || usage
+        ticket_office_scheme="TicketOffice"
+        if [[ "$2" == check ]]; then ticket_office_scheme="TicketOfficeBuildCheck"; fi
+        ticket_office_settings=()
+        for setting in "${@:3}"; do
+            [[ "$setting" =~ ^TICKET_CHECK_(RESERVE_FIRST|PROPERTY|EXPECT|MAXIMUM_STATES|TIMEOUT|COMPARISON|POLICY|MANIFEST|CACHE|FRESH)= ]] || usage
+            ticket_office_settings+=("$setting")
+        done
+        ;;
     draft-save-ios)
         [[ $# -eq 3 ]] || usage
         [[ "$2" =~ ^[0-9a-f]{40}$ ]] || fail "draft-save-ios requires a full lowercase SwiftTLA SHA"
@@ -96,7 +112,11 @@ else
 fi
 readonly common_git_dir worktree_git_dir
 readonly product_lock="$worktree_git_dir/swifttla-product-cache.advisory.lock"
-if [[ "$mode" == xcode-test || "$mode" == draft-save-ios ]]; then
+if [[ "$mode" == ticket-office-host || "$mode" == ticket-office-xcode ]]; then
+    readonly ticket_office_package="$(git rev-parse --show-toplevel)/Examples/ApplePlatformExamples"
+    [[ -f "$ticket_office_package/Package.swift" ]] || fail "Ticket Office example package is missing"
+fi
+if [[ "$mode" == xcode-test || "$mode" == draft-save-ios || "$mode" == ticket-office-xcode ]]; then
     readonly xcode_gate="$common_git_dir/swifttla-xcode-validation.advisory.lock"
     exec 7>>"$xcode_gate"
     if [[ "$mode" == xcode-test ]]; then
@@ -106,10 +126,12 @@ if [[ "$mode" == xcode-test || "$mode" == draft-save-ios ]]; then
             [[ "$parent_dir" != "$package_dir" ]] || fail "xcode-test requires a Swift package directory"
             package_dir="$parent_dir"
         done
+    elif [[ "$mode" == ticket-office-xcode ]]; then
+        package_dir="$ticket_office_package"
     fi
     package_key="$(printf '%s' "$package_dir" | shasum -a 256 | cut -d' ' -f1)"
     readonly lock_file="$common_git_dir/swifttla-xcode-package-$package_key.advisory.lock"
-elif [[ "$mode" == port-build || "$mode" == swiftpm-test ]]; then
+elif [[ "$mode" == port-build || "$mode" == swiftpm-test || "$mode" == ticket-office-host ]]; then
     readonly lock_file="$product_lock"
 else
     readonly lock_file="$worktree_git_dir/swifttla-static.advisory.lock"
@@ -177,7 +199,7 @@ timeout_status = 75
 signal.signal(signal.SIGALRM, timeout)
 signal.alarm(int(sys.argv[1]))
 fcntl.flock(9, fcntl.LOCK_EX)
-if sys.argv[2] in ("xcode-test", "draft-save-ios"):
+if sys.argv[2] in ("xcode-test", "draft-save-ios", "ticket-office-xcode"):
     # Repository-wide exclusive callers must drain every parallel Xcode check.
     timeout_status = 76
     fcntl.flock(7, fcntl.LOCK_SH)
@@ -306,10 +328,16 @@ run_guarded() {
         cp "$ios_packages/Package.resolved" "$scratch_dir/Package-before.resolved" ||
             fail "could not retain the pre-build workspace lockfile"
     fi
-    if [[ "$mode" == port-build || "$mode" == swiftpm-test ]]; then
+    if [[ "$mode" == port-build || "$mode" == swiftpm-test || "$mode" == ticket-office-host ]]; then
         local worktree_cache="$worktree_git_dir/swifttla-product-cache"
         local cache_key cache_key_file toolchain_key toolchain_key_file macro_key macro_key_file
+        local cache_manifests=(Package.swift Package.resolved)
         [[ ! -L "$worktree_cache" ]] || fail "worktree cache directory must not be a symlink"
+        if [[ "$mode" == ticket-office-host ]]; then
+            worktree_cache="$worktree_cache/ticket-office"
+            [[ ! -L "$worktree_cache" ]] || fail "Ticket Office cache directory must not be a symlink"
+            cache_manifests+=("$ticket_office_package/Package.swift" "$ticket_office_package/Package.resolved")
+        fi
         mkdir -p "$worktree_cache"
         cache_key_file="$worktree_cache/source-key"
         toolchain_key_file="$worktree_cache/toolchain-key"
@@ -324,7 +352,7 @@ run_guarded() {
                 "${SDKROOT:-}" \
                 "${SWIFT_EXEC:-}" \
                 "${SWIFTFLAGS:-}"
-            shasum -a 256 -- Package.swift Package.resolved
+            shasum -a 256 -- "${cache_manifests[@]}"
         } | shasum -a 256 | awk '{print $1}')"
         cache_key="$({
             printf '%s\n' \
@@ -416,6 +444,25 @@ run_guarded() {
                     -derivedDataPath "$scratch_dir/DerivedData"
             ) &
             ;;
+        ticket-office-host)
+            (
+                options=(--package-path "$ticket_office_package" --configuration debug -Xswiftc -warnings-as-errors
+                    --disable-automatic-resolution -j "$build_jobs" --scratch-path "$build_dir")
+                swift build "${options[@]}" --product ticket-office-build-check >&2 || exit $?
+                bin_dir="$(swift build "${options[@]}" --show-bin-path)" || exit $?
+                [[ -x "$bin_dir/ticket-office-build-check" ]] || fail "compiled Ticket Office checker missing from $bin_dir"
+                printf '%s\n' "$bin_dir/ticket-office-build-check"
+            ) &
+            ;;
+        ticket-office-xcode)
+            (
+                cd "$ticket_office_package/Apps/TicketOffice"
+                tuist generate --no-open || exit $?
+                xcodebuild build -project TicketOffice.xcodeproj -scheme "$ticket_office_scheme" -destination 'platform=macOS' \
+                    SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO -jobs 1 \
+                    -derivedDataPath "$scratch_dir/DerivedData" ${ticket_office_settings[@]+"${ticket_office_settings[@]}"}
+            ) &
+            ;;
         draft-save-ios)
             xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO \
                 -workspace "$ios_workspace" -scheme DraftSaveDemo -destination "platform=iOS Simulator,id=$ios_simulator" \
@@ -448,5 +495,5 @@ run_guarded() {
 }
 
 case "$mode" in
-    static|port-build|swiftpm-test|xcode-test|draft-save-ios) run_guarded ;;
+    static|port-build|swiftpm-test|xcode-test|ticket-office-host|ticket-office-xcode|draft-save-ios) run_guarded ;;
 esac
