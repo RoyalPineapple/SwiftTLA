@@ -130,6 +130,25 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         case deadlockUndetermined
     }
 
+    /// Evidence that the requested checks have definite observations from complete exact exploration.
+    /// The observed result and the expectation for each check remain in `coverage`.
+    public struct ExactCompletion: Sendable {
+        public let coverage: Coverage
+        public let requiredProperties: Set<Machine.Property>
+        public let checksDeadlock: Bool
+
+        fileprivate init(coverage: Coverage, requiredProperties: Set<Machine.Property>, checksDeadlock: Bool) {
+            self.coverage = coverage
+            self.requiredProperties = requiredProperties
+            self.checksDeadlock = checksDeadlock
+        }
+    }
+
+    public enum ExactExplorationEvidence: Sendable {
+        case complete(ExactCompletion)
+        case insufficient([ExactExplorationUnmetReason])
+    }
+
     /// The scope and findings of this invocation, without the graph or witness payloads.
     public struct Coverage: Sendable {
         public let stopReason: StopReason
@@ -152,6 +171,16 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         public let publicActions: [PublicActionResult]
         public let effectiveFairness: [FairnessScope]?
         public let selectionSummary: SelectionSummary
+        fileprivate let traversalMatchesOutcome: Bool
+        fileprivate let exhaustedStartsMatch: Bool
+
+        /// Requires a complete exact traversal from all legal starts and a definite observation for each requested check.
+        public func exactExplorationEvidence(requiring properties: Set<Machine.Property>,
+                                             checkDeadlock: Bool = false) -> ExactExplorationEvidence {
+            let reasons = exactExplorationUnmetReasons(requiring: properties, checkDeadlock: checkDeadlock)
+            if !reasons.isEmpty { return .insufficient(reasons) }
+            return .complete(.init(coverage: self, requiredProperties: properties, checksDeadlock: checkDeadlock))
+        }
 
         /// Checks the scope and definiteness of the evidence for the requested checks.
         /// Use the selection results to compare observed and expected outcomes separately.
@@ -160,12 +189,15 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             var reasons: [ExactExplorationUnmetReason] = []
             if searchIdentity == .view { reasons.append(.projectedSearch) }
             if stateComparison == .fingerprint64 { reasons.append(.fingerprintComparison) }
-            if !context.enumeratesAllInitialStates { reasons.append(.startsNotExhaustive(context.startingSelection)) }
+            if !context.enumeratesAllInitialStates || context.startingSelection != .configuredCandidates || !exhaustedStartsMatch {
+                reasons.append(.startsNotExhaustive(context.startingSelection))
+            }
             if stopReason != .exhausted { reasons.append(.searchStopped(stopReason)) }
             if let traversal = context.traversal {
                 if traversal.exclusions != NativeConstraintExclusions() { reasons.append(.excludedCandidates(traversal.exclusions)) }
                 if traversal.checkingContextAccess.mayDependOnTraversal { reasons.append(.traversalDependentBehavior) }
-            } else {
+            }
+            if !traversalMatchesOutcome {
                 reasons.append(.traversalUnavailable)
             }
             let missing = properties.subtracting(propertyResults.keys)
@@ -443,6 +475,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
     public let publicActions: [PublicActionResult]
     public let description: String
     private let describeStartingSnapshot: @Sendable (Machine.Snapshot) throws -> String
+    private let exhaustedStartsMatch: Bool
 
     /// A typed summary for clients that present results without reading the diagnostic text.
     public var coverage: Coverage {
@@ -456,13 +489,24 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         } else {
             nil
         }
+        let traversalMatchesOutcome: Bool = if let traversal = context.traversal,
+            traversal.identity == searchIdentity, traversal.stateComparison == stateComparison {
+            switch outcome {
+            case .exhausted(let graph):
+                graph.searchIdentity == traversal.identity && graph.stateComparison == traversal.stateComparison
+            case .counterexample, .incomplete: true
+            }
+        } else {
+            false
+        }
         return .init(stopReason: stopReason, counterexampleAdmission: counterexampleAdmission, searchIdentity: searchIdentity,
             stateComparison: stateComparison, selectedViewOperator: selectedViewOperator, selectedViewName: selectedViewName,
             startingCandidates: startingSnapshots.count, maximumStates: maximumStates, context: context,
             propertyResults: propertyResults, goals: goals.mapValues(\.observation),
             omittedProperties: Self.omittedProperties(checking),
             deadlockResult: deadlockResult, postconditionResult: postconditionResult,
-            publicActions: publicActions, effectiveFairness: effectiveFairness, selectionSummary: selectionSummary)
+            publicActions: publicActions, effectiveFairness: effectiveFairness, selectionSummary: selectionSummary,
+            traversalMatchesOutcome: traversalMatchesOutcome, exhaustedStartsMatch: exhaustedStartsMatch)
     }
 
     /// Describe candidate starts in traversal input order. Pass a limit to request only a prefix.
@@ -706,7 +750,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                     if let witness = result.witness {
                         if let first = witness.prefix.first { lines.append(try "Prefix from \(describeTraceState(first))") }
                         for (action, state) in zip(witness.prefixActions, witness.prefix.dropFirst()) { lines.append(try step(action, state)) }
-                        if let first = witness.cycle.first { lines.append(try "Repeat forever from \(describeTraceState(first))") }
+                        if let first = witness.cycle.first { lines.append(try "Checked fair cycle from \(describeTraceState(first))") }
                         for (action, state) in zip(witness.cycleActions, witness.cycle.dropFirst()) { lines.append(try step(action, state)) }
                     }
                 } else if Machine.invariantProperties.contains(property) {
@@ -770,6 +814,14 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         if let scenario { lines.insert("Scenario \(scenario.displayName)", at: 0) }
         let startingSelection = scenario?.startingSelection ?? .currentSnapshot
         let allLegalStarts = scenario?.enumeratesAllInitialStates == true
+        // A scenario can supply its own search. Bind its recorded roots to the starts supplied to this invocation.
+        exhaustedStartsMatch = if case .exhausted(let graph) = outcome, allLegalStarts,
+            graph.searchIdentity == .fullSnapshot, graph.stateComparison == .exact,
+            traversal?.exclusions == NativeConstraintExclusions() {
+            graph.initialStates == Set(startingSnapshots)
+        } else {
+            true
+        }
         let source = allLegalStarts ? "all legal starts" : startingSelection.description
         let preview = try startingSnapshots.prefix(3).map(machine.describeForReport)
         lines.append("Starting candidates · \(startingSnapshots.count) · \(source)")

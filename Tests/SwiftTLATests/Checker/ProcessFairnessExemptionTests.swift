@@ -39,7 +39,7 @@ struct ProcessFairnessExemptionTests {
         #expect(lasso.cycle.first == lasso.cycle.last)
         #expect(lasso.cycle.allSatisfy { !$0.state.bobOwns })
         #expect(!lasso.cycleActions.isEmpty && lasso.cycleActions.allSatisfy { $0 == nil })
-        #expect(empty.description.contains("Repeat forever"))
+        #expect(empty.description.contains("Checked fair cycle"))
         #expect(empty.description.contains("unchanged (implicit stutter)"))
 
         let compiler = try compiledFixture(WaitingLockModel.self, in: "ProcessFairnessExemptionFixtures.swift")
@@ -72,7 +72,7 @@ struct ProcessFairnessExemptionTests {
             #expect(report.effectiveFairness?.map(\.usesProjection) == scopes.map { $0.changes != nil })
         }
         #expect(strictReport.description.contains("SATISFIED"))
-        #expect(relaxedReport.description.contains("Repeat forever"))
+        #expect(relaxedReport.description.contains("Checked fair cycle"))
         #expect(relaxedReport.description.contains("unchanged (implicit stutter)"))
         let limited = try scenarios[0].checkReport(maximumStates: 1)
         #expect(limited.description.contains("UNDETERMINED"))

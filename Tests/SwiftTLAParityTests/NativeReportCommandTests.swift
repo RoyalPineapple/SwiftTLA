@@ -132,6 +132,52 @@ struct NativeReportCommandTests {
         #expect(expected.hasSuffix("Selected requirements · MET WITHIN SCOPE"))
     }
 
+    @Test("Exact admission rejects VIEW, fingerprints, interruption, and omitted checks while still showing their reports")
+    func strictReportScope() {
+        let safe = "diagnostic-report-history-required"
+        let exact = ["--comparison", "exact", "--require-exact"]
+        let admitted = invokeReport(safe, limit: 3, options: exact + ["--require-property", "phaseIsBit"])
+        #expect(admitted.status == 0)
+        #expect(admitted.diagnostics.isEmpty)
+        #expect(admitted.output.contains("phaseIsBit  HELD"))
+        #expect(admitted.output.hasSuffix("Exact exploration requirement met."))
+
+        for (id, budget, options, diagnostic, observation) in [
+            ("diagnostic-report-history-byphase", 3, exact, "search used a VIEW", "HELD in every checked state within VIEW scope"),
+            (safe, 3, ["--comparison", "fingerprint64", "--require-exact"], "search compared fingerprints", "phaseIsBit  HELD"),
+            (safe, 1, exact, "search reached its state limit", "phaseIsBit  UNDETERMINED"),
+            (safe, 3, exact + ["--require-property", "historyAtZero"], "required checks were omitted: historyAtZero", "phaseIsBit  HELD")
+        ] {
+            let rejected = invokeReport(id, limit: budget, options: options)
+            #expect(rejected.status == 2, "\(id), \(options)")
+            #expect(rejected.diagnostics.contains(diagnostic), "\(rejected.diagnostics)")
+            #expect(rejected.output.contains(observation), "\(rejected.output)")
+            #expect(!rejected.output.contains("Exact exploration requirement met."))
+        }
+    }
+
+    @Test("Strict admission preserves a decisive expected violation without treating it as exhaustive")
+    func strictReportRetainsDecisiveFinding() {
+        let result = invokeReport("diagnostic-report-history-expected", limit: 3,
+                                  options: ["--comparison", "exact", "--require-exact"])
+        #expect(result.status == 2)
+        #expect(result.diagnostics.contains("search stopped on a counterexample"))
+        #expect(result.output.contains("historyBelowTwo  VIOLATED · expected violation"))
+        #expect(result.output.contains("Selected requirements · MET WITHIN SCOPE"))
+        #expect(!result.output.contains("Exact exploration requirement met."))
+    }
+
+    @Test("Exact completion does not accept a mismatched public action expectation")
+    func strictReportRejectsUnmetExpectation() {
+        let result = invokeReport("diagnostic-report-clock-midnight", limit: 3,
+                                  options: ["--comparison", "exact", "--require-exact"])
+        #expect(result.status == 2)
+        #expect(result.diagnostics.contains("exact exploration completed without meeting selected requirements"))
+        #expect(result.output.contains("Search exhausted"))
+        #expect(result.output.contains("midnightRollover  failed"))
+        #expect(!result.output.contains("Exact exploration requirement met."))
+    }
+
     @Test("The native report command separates a wrong midnight outcome from exhaustion and the state limit")
     func midnight() throws {
         let id = "diagnostic-report-clock-midnight"
@@ -161,16 +207,22 @@ struct NativeReportCommandTests {
     }
 
     private func report(_ id: String, limit: Int, allStarts: Bool = false, comparison: String? = nil) throws -> String {
+        var options: [String] = []
+        if allStarts { options.append("--all-starts") }
+        if let comparison { options += ["--comparison", comparison] }
+        let result = invokeReport(id, limit: limit, options: options)
+        try #require(result.status == 0, "\(result.diagnostics)")
+        try #require(result.diagnostics.isEmpty)
+        return result.output
+    }
+
+    private func invokeReport(_ id: String, limit: Int, options: [String]) -> (status: Int32, output: String, diagnostics: String) {
         var output: [String] = []
         var diagnostics: [String] = []
-        var arguments = ["report", "--case", id, "--maximum-states", String(limit)]
-        if allStarts { arguments.append("--all-starts") }
-        if let comparison { arguments += ["--comparison", comparison] }
+        let arguments = ["report", "--case", id, "--maximum-states", String(limit)] + options
         let status = PortCatalog.$current.withValue(nativeReportCommandCatalog) {
             runNativeReport(arguments: arguments, output: { output.append($0) }, diagnostic: { diagnostics.append($0) })
         }
-        try #require(status == 0, "\(diagnostics)")
-        try #require(diagnostics.isEmpty)
-        return output.joined(separator: "\n")
+        return (status, output.joined(separator: "\n"), diagnostics.joined())
     }
 }

@@ -35,9 +35,27 @@ public struct CounterexampleReplay<Machine: StateMachine>: Sendable {
         case callerSupplied
     }
 
+    /// Endpoint evidence issued after replay through public send matched every complete snapshot and configuration.
+    public struct PublicSendEvidence: Sendable {
+        public let machine: Machine
+        public let stepCount: Int
+
+        fileprivate init(machine: Machine, stepCount: Int) {
+            self.machine = machine
+            self.stepCount = stepCount
+        }
+    }
+
     public let machine: Machine
     public let dispatch: Dispatch
+    fileprivate let stepCount: Int
     fileprivate let branchEvidence: [Int: ObservedBranchEvidence]
+
+    /// Available for an invocation that used the machine's public send requirement throughout the replay.
+    public var publicSendEvidence: PublicSendEvidence? {
+        guard dispatch == .publicSend else { return nil }
+        return .init(machine: machine, stepCount: stepCount)
+    }
 
     /// Ordered yields recorded for this transition by the original check, including coalesced occurrences where available.
     /// Public dispatch does not report branch yields. An empty array means no evidence was retained for this step.
@@ -84,17 +102,7 @@ extension SafetyCounterexample {
                !evidence.yields.contains(where: { $0.retained && $0.arm == arm }) {
                 throw CounterexampleReplayError.branchEvidenceMismatch(step: index)
             }
-            do {
-                try apply(&current, action)
-            } catch GeneratedMachineError.noMatchingSuccessor {
-                throw CounterexampleReplayError.disabledAction(step: index)
-            } catch GeneratedMachineError.ambiguousAction {
-                throw CounterexampleReplayError.ambiguousAction(step: index)
-            } catch let cancellation as CancellationError {
-                throw cancellation
-            } catch {
-                throw CounterexampleReplayError.sendFailed(step: index, reason: error)
-            }
+            try applyReplayAction(action, to: &current, step: index, applying: apply)
             guard current.hasSameConfiguration(as: configurationSource) else {
                 throw CounterexampleReplayError.configurationMismatch(step: index)
             }
@@ -102,7 +110,24 @@ extension SafetyCounterexample {
                 throw CounterexampleReplayError.snapshotMismatch(step: index)
             }
         }
-        return CounterexampleReplay(machine: current, dispatch: dispatch, branchEvidence: branchEvidence)
+        return CounterexampleReplay(machine: current, dispatch: dispatch, stepCount: trace.count - 1, branchEvidence: branchEvidence)
+    }
+}
+
+func applyReplayAction<Machine: StateMachine>(
+    _ action: Machine.Action, to machine: inout Machine, step: Int,
+    applying apply: (inout Machine, Machine.Action) throws -> Void
+) throws {
+    do {
+        try apply(&machine, action)
+    } catch GeneratedMachineError.noMatchingSuccessor {
+        throw CounterexampleReplayError.disabledAction(step: step)
+    } catch GeneratedMachineError.ambiguousAction {
+        throw CounterexampleReplayError.ambiguousAction(step: step)
+    } catch let cancellation as CancellationError {
+        throw cancellation
+    } catch {
+        throw CounterexampleReplayError.sendFailed(step: step, reason: error)
     }
 }
 

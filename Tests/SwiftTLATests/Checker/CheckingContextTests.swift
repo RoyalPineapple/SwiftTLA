@@ -114,7 +114,7 @@ struct CheckingContextTests {
             #expect(coverage.propertyResults[.Nonnegative]?.observed == .satisfied)
             #expect(coverage.propertyResults[.Progress]?.observed == nil)
             #expect(report.description.contains("within this traversal"))
-            #expect(!report.description.contains("Repeat forever"))
+            #expect(!report.description.contains("Checked fair cycle"))
             guard case .exhausted(let graph) = report.outcome else {
                 Issue.record("Expected an exhausted checking traversal")
                 continue

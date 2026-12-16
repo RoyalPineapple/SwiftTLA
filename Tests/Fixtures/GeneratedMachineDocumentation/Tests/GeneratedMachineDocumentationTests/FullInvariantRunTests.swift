@@ -9,6 +9,7 @@ struct FullInvariantRun<Machine: StateMachine> {
         case selection = "The selected invariant set differs."
         case expectedViolation = "The invocation expected a violation."
         case projected = "The invocation used a VIEW."
+        case comparison = "The invocation did not compare complete snapshots for equality."
         case region = "The invocation differs from the declared search region."
         case incomplete = "The invocation did not exhaust the graph."
         case unestablished = "One or more selected invariants did not hold."
@@ -28,6 +29,7 @@ struct FullInvariantRun<Machine: StateMachine> {
             return .expectedViolation
         }
         guard scope.searchIdentity == .fullSnapshot else { return .projected }
+        guard scope.stateComparison == .exact else { return .comparison }
         guard scope.context.startingSelection == .currentSnapshot,
               scope.context.configurationDescription == start.configurationForReport,
               report.startingSnapshots == [start.snapshot], scope.maximumStates == maximumStates,
@@ -78,11 +80,11 @@ struct FullInvariantRunTests {
         let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
         let selected: Set<DraftSave.Machine.Property> = [.truthfulBadge]
         let scope = FullInvariantRun(start: start, invariants: selected, maximumStates: 2_048)
-        let omitted = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 2_048)
+        let omitted = try start.checkReport(properties: [], checkDeadlock: false, maximumStates: 2_048, stateComparison: .exact)
         #expect(scope.mismatch(in: omitted) == .selection)
 
         let cappedScope = FullInvariantRun(start: start, invariants: selected, maximumStates: 1)
-        let capped = try start.checkReport(properties: selected, checkDeadlock: false, maximumStates: 1)
+        let capped = try start.checkReport(properties: selected, checkDeadlock: false, maximumStates: 1, stateComparison: .exact)
         #expect(cappedScope.mismatch(in: capped) == .incomplete)
         #expect(scope.mismatch(in: capped) == .region)
     }
@@ -100,5 +102,20 @@ struct FullInvariantRunTests {
             expectingViolations: [.historyBelowTwo], deadlock: nil).checkReport(maximumStates: 3)
         #expect(expected.coverage.selectionSummary == .metWithinScope)
         #expect(scope.mismatch(in: expected) == .expectedViolation)
+    }
+
+    @Test("An otherwise matching full-snapshot fingerprint search cannot satisfy an exact invariant assertion")
+    func rejectsFingerprintComparison() throws {
+        let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
+        let selected: Set<DraftSave.Machine.Property> = [.truthfulBadge]
+        let limit = 2_048
+        let scope = FullInvariantRun(start: start, invariants: selected, maximumStates: limit)
+        let exact = try start.checkReport(properties: selected, checkDeadlock: false, maximumStates: limit, stateComparison: .exact)
+        let hashed = try start.checkReport(properties: selected, checkDeadlock: false, maximumStates: limit, stateComparison: .fingerprint64)
+        #expect(scope.mismatch(in: exact) == nil)
+        #expect(hashed.coverage.stopReason == exact.coverage.stopReason)
+        #expect(hashed.coverage.searchIdentity == exact.coverage.searchIdentity)
+        #expect(hashed.coverage.propertyResults[.truthfulBadge]?.observed == .satisfied)
+        #expect(scope.mismatch(in: hashed) == .comparison)
     }
 }

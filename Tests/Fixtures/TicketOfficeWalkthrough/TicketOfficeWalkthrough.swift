@@ -12,17 +12,20 @@ struct TicketOfficeWalkthrough {
         let withoutReservation = TicketOffice.Configuration(reserveFirst: false)
         let withReservation = TicketOffice.Configuration(reserveFirst: true)
         let start = try TicketOffice.Machine.makeMachine(configuration: withoutReservation)
-        let broken = try check(start)
+        let broken = try check(withoutReservation)
         print(broken)
         guard case .counterexample(let witness) = broken.outcome,
               broken.propertyResults[.oneSeat]?.observed == .violated,
+              case .insufficient(let brokenReasons) = broken.coverage.exactExplorationEvidence(requiring: [.oneSeat]),
+              brokenReasons.contains(.searchStopped(.counterexample)),
               let location = witness.invariantLocation(for: .oneSeat) else {
             throw WalkthroughFailure(description: "Expected the double booking at the authored oneSeat invariant.")
         }
         print("Open the oneSeat declaration at \(location).")
 
         let replay = try witness.replay(from: start)
-        guard replay.dispatch == .publicSend, replay.machine.state.booked == [1, 2] else {
+        guard let publicReplay = replay.publicSendEvidence, publicReplay.stepCount == 4,
+              publicReplay.machine.state.booked == [1, 2] else {
             throw WalkthroughFailure(description: "Expected public replay to book the seat twice.")
         }
 
@@ -48,11 +51,22 @@ struct TicketOfficeWalkthrough {
         }
         print("Bob finished while Alice awaited approval. Both purchases succeeded.")
 
-        let repaired = try check(TicketOffice.Machine.makeMachine(configuration: withReservation))
+        let repaired = try check(withReservation)
         print(repaired)
-        guard case .exhausted(let graph) = repaired.outcome,
-              repaired.propertyResults[.oneSeat]?.observed == .satisfied else {
-            throw WalkthroughFailure(description: "Expected oneSeat to hold after an exhausted search.")
+        guard case .complete(let evidence) = repaired.coverage.exactExplorationEvidence(requiring: [.oneSeat]),
+              evidence.coverage.propertyResults[.oneSeat]?.observed == .satisfied,
+              case .exhausted(let graph) = repaired.outcome else {
+            throw WalkthroughFailure(description: "Expected oneSeat to hold after exact exploration from all legal starts.")
+        }
+        let capped = try check(withReservation, maximumStates: 1)
+        guard case .insufficient(let reasons) = capped.coverage.exactExplorationEvidence(requiring: [.oneSeat]),
+              reasons.contains(.searchStopped(.stateLimit)) else {
+            throw WalkthroughFailure(description: "A capped search incorrectly supplied exact completion.")
+        }
+        let fingerprint = try check(withReservation, comparison: .fingerprint64)
+        guard case .insufficient(let fingerprintReasons) = fingerprint.coverage.exactExplorationEvidence(requiring: [.oneSeat]),
+              fingerprintReasons.contains(.fingerprintComparison) else {
+            throw WalkthroughFailure(description: "A fingerprint search incorrectly supplied exact completion.")
         }
         let transitions = graph.transitions
         let edgeCount = transitions.values.reduce(0) { $0 + $1.count }
@@ -88,8 +102,12 @@ struct TicketOfficeWalkthrough {
         try export(configuration: withReservation, directory: "with-reservation")
     }
 
-    private static func check(_ start: TicketOffice.Machine) throws -> CheckReport<TicketOffice.Machine> {
-        try start.checkReport(properties: [.oneSeat], checkDeadlock: false, maximumStates: 32)
+    private static func check(
+        _ configuration: TicketOffice.Configuration, maximumStates: Int = 32, comparison: NativeStateComparison = .exact
+    ) throws -> CheckReport<TicketOffice.Machine> {
+        let scenario = TicketOffice.Machine.ValidationScenario.run(
+            "ticket", configuration: configuration, checking: [.oneSeat], deadlock: nil)
+        return try scenario.checkReport(maximumStates: maximumStates, stateComparison: comparison)
     }
 
     private static func export(configuration: TicketOffice.Configuration, directory: String) throws {

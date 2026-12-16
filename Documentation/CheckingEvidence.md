@@ -18,7 +18,10 @@ machine. It can explore several alternatives where a public send would
 have to choose between distinct outcomes. A path through a projected graph
 can also join different complete snapshots. Replay the actions against the
 complete starting snapshot and configuration before using a path as an
-application reproduction.
+application reproduction. When `witness.replay(from:)` uses public send and
+matches every recorded snapshot, its result provides `publicSendEvidence`.
+A caller-supplied replay callback can reproduce the same snapshots and
+still returns no public-send evidence.
 
 A separate TLC comparison checks the exported model under its configured
 starts, action relation, properties, constraints and fairness. Matching one
@@ -40,11 +43,13 @@ For example, consider a counter starting at either 0 or 1, incrementing
 until 2. A parity VIEW can merge 2 with 0. Asking for exact comparisons
 of those **view values** still merges the two. To establish a requirement
 over complete snapshots, run the generated scenario without a VIEW,
-request `stateComparison: .exact` in `checkReport`, then inspect
-`report.coverage.exactExplorationUnmetReasons(requiring:)`. Supply the
-properties the caller requires, including any that could have been omitted
-from the scenario. An empty list means the search met that evidence
-requirement. Read the observed results separately to learn which properties held.
+request `stateComparison: .exact` in `checkReport`, then use
+`report.coverage.exactExplorationEvidence(requiring:)`. Supply the properties
+the caller requires, including any that the scenario might omit. A
+`.complete` result carries definite observations from exact exploration.
+Read its coverage to learn whether those observations met the expectations.
+An `.insufficient` result explains the missing evidence. The report still
+contains any observed violations.
 
 ## State comparison
 
@@ -65,6 +70,12 @@ tlc-validate native check --case token-ring --maximum-states 1000000 --compariso
 tlc-validate native check --case token-ring --maximum-states 1000000 --comparison fingerprint64
 tlc-validate native report --case token-ring --maximum-states 1000000 --comparison exact
 ```
+
+Add `--require-exact` to make the detailed report command fail when the search
+cannot establish exact completion or when the selected requirements are unmet.
+Use `--require-property <formal-name>` with that flag to require a particular
+property to have been selected. The command still prints the scoped report
+and its observed outcomes before reporting the admission failure.
 
 Read the comparison the run reports. A VIEW uses equality even when the
 requested comparison was fingerprinting.

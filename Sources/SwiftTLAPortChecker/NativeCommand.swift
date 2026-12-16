@@ -7,6 +7,7 @@ private enum NativeCommandError: Error, CustomStringConvertible {
     case usage
     case invalidComparison
     case unknownScenario(String)
+    case unknownRequiredProperty(String)
     case outputExists(String)
     case noStateSearch(String)
 
@@ -17,8 +18,10 @@ private enum NativeCommandError: Error, CustomStringConvertible {
                 + " | native run --case <id-or-all> --output <directory> --maximum-states <positive-integer> [--comparison exact|fingerprint64]"
                 + " | native check --case <id-or-all> --maximum-states <positive-integer> [--comparison exact|fingerprint64]"
                 + " | native report --case <id-or-all> --maximum-states <positive-integer> [--comparison exact|fingerprint64] [--all-starts]"
+                + " [--require-exact [--require-property <formal-name> ...]]"
         case .invalidComparison: return "expected --comparison exact|fingerprint64"
         case .unknownScenario(let id): return "unknown scenario: \(id)"
+        case .unknownRequiredProperty(let name): return "unknown required property: \(name)"
         case .outputExists(let path): return "output already exists: \(path)"
         case .noStateSearch(let id): return "\(id) checks assumptions only; it has no state search to check"
         }
@@ -97,6 +100,8 @@ private struct NativeSearchOptions {
     let maximumStates: Int
     let comparison: NativeStateComparison?
     let allStarts: Bool
+    let requireExact: Bool
+    let requiredProperties: Set<String>
 
     init(_ arguments: [String]) throws {
         guard arguments.count >= 5, arguments[1] == "--case", arguments[3] == "--maximum-states",
@@ -108,6 +113,8 @@ private struct NativeSearchOptions {
         var options = arguments.dropFirst(5).makeIterator()
         var requested: NativeStateComparison?
         var listStarts = false
+        var exact = false
+        var properties: Set<String> = []
         while let option = options.next() {
             switch option {
             case "--comparison" where requested == nil:
@@ -117,11 +124,20 @@ private struct NativeSearchOptions {
                 requested = comparison
             case "--all-starts" where arguments[0] == "report" && !listStarts:
                 listStarts = true
+            case "--require-exact" where arguments[0] == "report" && !exact:
+                exact = true
+            case "--require-property" where arguments[0] == "report":
+                guard let name = options.next(), !name.hasPrefix("--"), properties.insert(name).inserted else {
+                    throw NativeCommandError.usage
+                }
             default: throw NativeCommandError.usage
             }
         }
         comparison = requested
         allStarts = listStarts
+        guard exact || properties.isEmpty else { throw NativeCommandError.usage }
+        requireExact = exact
+        requiredProperties = properties
     }
 }
 
@@ -163,18 +179,60 @@ private func runNativeCheck(arguments: [String]) -> Never {
 package func runNativeReport(arguments: [String], output: (String) -> Void, diagnostic: (String) -> Void) -> Int32 {
     do {
         let options = try NativeSearchOptions(arguments)
-        func present(_ scenario: some ModelValidationScenario, id: String) throws {
+        func present(_ scenario: some ModelValidationScenario, id: String) throws -> Bool {
+            var required = scenario.checking.properties
+            for name in options.requiredProperties.sorted() {
+                guard let property = scenario.formalPropertyNames.first(where: { $0.value == name })?.key else {
+                    throw NativeCommandError.unknownRequiredProperty(name)
+                }
+                required.insert(property)
+            }
             let report = try scenario.checkReport(maximumStates: options.maximumStates, stateComparison: options.comparison)
             output("native report \(id)\n\(report.coverage.oneLineSummary)\n\(report)")
             if options.allStarts {
                 output("All starting candidates")
                 for snapshot in try report.startingSnapshotDescriptions() { output(snapshot) }
             }
+            guard options.requireExact else { return true }
+            switch report.coverage.exactExplorationEvidence(requiring: required, checkDeadlock: scenario.checking.checkDeadlock) {
+            case .complete(let evidence):
+                let summary = evidence.coverage.selectionSummary
+                guard summary == .metWithinScope || summary == .noRequirements else {
+                    diagnostic("native report \(id): exact exploration completed without meeting selected requirements.\n")
+                    return false
+                }
+                output("Exact exploration requirement met.")
+                return true
+            case .insufficient(let reasons):
+                let explanations = reasons.map { reason in
+                    switch reason {
+                    case .projectedSearch: "the search used a VIEW"
+                    case .fingerprintComparison: "the search compared fingerprints"
+                    case .startsNotExhaustive: "the search did not enumerate all legal starts"
+                    case .searchStopped(.stateLimit): "the search reached its state limit"
+                    case .searchStopped(.counterexample): "the search stopped on a counterexample"
+                    case .searchStopped: "the search did not establish exhaustion"
+                    case .traversalUnavailable: "traversal evidence is unavailable"
+                    case .excludedCandidates: "the search excluded candidates"
+                    case .traversalDependentBehavior: "behavior may depend on the traversal"
+                    case .propertiesNotSelected(let missing):
+                        "required checks were omitted: " + missing.compactMap { scenario.formalPropertyNames[$0] }
+                            .sorted().joined(separator: ", ")
+                    case .propertiesUndetermined(let undecided):
+                        "required checks are undetermined: " + undecided.compactMap { scenario.formalPropertyNames[$0] }
+                            .sorted().joined(separator: ", ")
+                    case .deadlockNotSelected: "deadlock checking was omitted"
+                    case .deadlockUndetermined: "deadlock checking is undetermined"
+                    }
+                }
+                diagnostic("native report \(id): exact exploration requirement unmet. \(explanations.joined(separator: ", ")).\n")
+                return false
+            }
         }
         var failures = 0
         for (id, scenario) in try nativeSearchScenarios(options.scenario) {
             do {
-                try present(scenario, id: id)
+                if try !present(scenario, id: id) { failures += 1 }
             } catch {
                 failures += 1
                 diagnostic("native report \(id): \(error)\n")

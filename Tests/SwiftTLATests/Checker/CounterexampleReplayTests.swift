@@ -34,6 +34,9 @@ struct CounterexampleReplayTests {
 
         let replay = try witness.replay(from: start)
         #expect(replay.dispatch == .publicSend)
+        let publicEvidence = try #require(replay.publicSendEvidence)
+        #expect(publicEvidence.machine.snapshot == witness.trace.last?.state)
+        #expect(publicEvidence.stepCount == 3)
         #expect(replay.machine.snapshot == witness.trace.last?.state)
         #expect(replay.machine.state.value == 2)
         #expect(start.state.value == 0)
@@ -129,6 +132,7 @@ struct CounterexampleReplayTests {
             sent.append(action)
         }
         #expect(replay.dispatch == .callerSupplied)
+        #expect(replay.publicSendEvidence == nil)
         #expect(sent == [.advance, .finish])
         #expect(replay.machine.snapshot == witness.trace.last?.state)
         #expect(replay.hasCompleteYieldEvidence(at: 2))
