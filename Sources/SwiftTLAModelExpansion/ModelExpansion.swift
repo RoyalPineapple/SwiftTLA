@@ -95,8 +95,19 @@ extension ModelExpansion {
         providingAttributesFor member: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
     ) throws -> [AttributeSyntax] {
-        guard let declaration = try? AuthoredSwiftSource.complete(original) else { return [] }
-        if declaration.is(EnumDeclSyntax.self), node.attributeName.trimmedDescription.hasSuffix("_TLAActionPayloads") {
+        guard let declaration = try? AuthoredSwiftSource.complete(original),
+              SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads"
+                  || (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
+        return try expandMemberAttributes(of: node, attachedTo: declaration, providingAttributesFor: member)
+    }
+
+    package static func expandMemberAttributes(
+        of node: AttributeSyntax,
+        attachedTo declaration: some DeclGroupSyntax,
+        providingAttributesFor member: some DeclSyntaxProtocol
+    ) throws -> [AttributeSyntax] {
+        if SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads" {
+            guard declaration.is(EnumDeclSyntax.self) else { return [] }
             let selected = node.arguments?.as(LabeledExprListSyntax.self)?.compactMap {
                 $0.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue
             } ?? []
@@ -201,13 +212,14 @@ extension ModelExpansion {
         of node: AttributeSyntax, providingMembersOf original: some DeclGroupSyntax,
         conformingTo _: [TypeSyntax], in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        if node.attributeName.trimmedDescription != "_TLAActionPayloads" {
-            do { try ModelSourceCompiler.requireStructAuthoring(original) } catch let diagnostic as SourceParseDiagnostic {
+        let declaration = try AuthoredSwiftSource.complete(original)
+        if SourceDeclarationTypes.attributeName(node) != "_TLAActionPayloads" {
+            do { try ModelSourceCompiler.requireStructAuthoring(declaration) } catch let diagnostic as SourceParseDiagnostic {
                 host.diagnose(parserDiagnostic(diagnostic, in: original))
                 return []
             }
         }
-        return try expandMembers(of: node, declaration: original, includeSurface: true, in: host)
+        return try emitMembers(of: node, declaration: declaration, original: original, includeSurface: true, in: host)
     }
 
     package static func expandMembers(
@@ -215,9 +227,21 @@ extension ModelExpansion {
         includeSurface: Bool, in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         let declaration = try AuthoredSwiftSource.complete(original)
+        return try emitMembers(of: node, declaration: declaration, original: original, includeSurface: includeSurface, in: host)
+    }
+
+    private static func emitMembers(
+        of node: AttributeSyntax, declaration: some DeclGroupSyntax, original: some DeclGroupSyntax,
+        includeSurface: Bool, in host: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
         let context: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
             ? RecoveredExpansionContext(base: host, original: original, reparsed: declaration) : host
-        if var action = declaration.as(EnumDeclSyntax.self), node.attributeName.trimmedDescription == "_TLAActionPayloads" {
+        if SourceDeclarationTypes.attributeName(node) == "_TLAActionPayloads" {
+            guard var action = declaration.as(EnumDeclSyntax.self) else {
+                context.diagnose(Diagnostic(node: Syntax(node),
+                    message: ModelDiagnostic("invalid-action-payload-host", message: "@_TLAActionPayloads requires an enum.")))
+                return []
+            }
             var members: [DeclSyntax] = []
             if let implicitTerminal = node.arguments?.as(LabeledExprListSyntax.self)?.first(where: {
                 $0.label?.text == "implicitTerminal"
@@ -482,7 +506,14 @@ extension ModelExpansion {
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
         guard !protocols.isEmpty, let declaration = try? AuthoredSwiftSource.complete(original),
-              let facts = declarationFacts(declaration) else { return [] }
+              (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
+        return try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type)
+    }
+
+    package static func expandModelExtensions(
+        attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol
+    ) throws -> [ExtensionDeclSyntax] {
+        guard let facts = declarationFacts(declaration) else { return [] }
         if declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration), facts.hasMachine {
             return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition {}")]
         }
