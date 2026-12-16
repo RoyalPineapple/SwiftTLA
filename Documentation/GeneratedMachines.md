@@ -57,6 +57,13 @@ after completion.
   starting at zero with `require(value < 5)` can advance five times.
   See the [first counter](CounterAndClock.md#write-and-run-your-first-action).
 
+A method marked `@Process` is unavailable to Swift callers. Its `async` body
+expresses the sequence of modeled turns. Replace a direct call such as
+`await model.count()` with calls to the generated `Machine`'s `send(_:)`.
+On a sequential machine that provides `runToCompletion(maximumSteps:)`,
+you can use it to run uniquely enabled turns to completion. Other authored
+async methods retain their Swift availability.
+
 ## State, actions, and transitions
 
 A caller uses three value types.
