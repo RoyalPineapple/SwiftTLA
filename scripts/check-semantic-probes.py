@@ -154,8 +154,11 @@ def check(log):
     passed = re.compile(prefix + r"Test run with [1-9][0-9]* tests? "
                         r"(?:in [1-9][0-9]* suites? )?passed after [0-9]+(?:[.,][0-9]+)? seconds?\.")
     completed = [line for line in lines if summary.fullmatch(line)]
+    # A test name can describe skipped evaluation. Ignore only the quoted
+    # name on start/pass events, never a skip result or its reason.
+    event_name = re.compile(r'^\S*\s*Test "[^"]+" (?=started\.|passed after )')
     if (len(completed) != 1 or not passed.fullmatch(completed[0])
-            or re.search(r"\bskipped\b", log, re.IGNORECASE)):
+            or any(re.search(r"\bskipped\b", event_name.sub("", line), re.IGNORECASE) for line in lines)):
         print("\nMissing clean Swift Testing completion or a required test skipped.")
         return False
     print(f"\n{completed[0]}")
