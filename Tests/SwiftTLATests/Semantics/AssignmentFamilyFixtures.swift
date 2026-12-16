@@ -10,6 +10,7 @@ enum AssignmentFamilyFixtures {
             var x = 2
             var y = 5
             var z = 0
+            var tail = 6
 
         \(copy("equalWrites", second: 3))
 
@@ -28,7 +29,7 @@ enum AssignmentFamilyFixtures {
                 z = 9
                 x = 9_223_372_036_854_775_807
                 y = (x + 1) + 0
-                x = 0
+                tail = x + 1
             }
         }
         """

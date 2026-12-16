@@ -65,6 +65,7 @@ enum AssignmentFamilyExpectations {
 
 extension AssignmentFamilyExpectations {
     static let entry = State(x: 2, y: 5, z: 0)
+    static let entryTail = 6
 
     static let equalWrites = copies(second: 3, usesEarlierWriter: false)
     static let differentWrites = copies(second: 7, usesEarlierWriter: false)
@@ -86,9 +87,9 @@ extension AssignmentFamilyExpectations {
         )
     }
 
-    // z = 9; x = Int.max; y = (x + 1) + 0; x = 0.
-    // The inner addition fails after reading x from assignment 2. The outer
-    // addition and the final write never run. The prior writes remain evidence.
+    // z = 9; x = Int.max; y = (x + 1) + 0; tail = x + 1.
+    // The first addition fails after reading x from assignment 2. Neither the outer
+    // addition nor the later assignment's addition runs. The prior writes remain evidence.
     static let overflow = Turn(
         reads: [Read(3, 1, .x, .assignment(2))],
         writes: [Write(.z, 9), Write(.x, Int.max)],

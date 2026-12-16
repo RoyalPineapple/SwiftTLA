@@ -76,16 +76,16 @@ struct AssignmentFamilyTests {
         ])
         try #require(output.status == 0, "\(output.output)")
         var expected = try Self.successfulTurns.map { name, turn in
-            "\(name)=\(try committed(turn).description)"
+            "\(name)=\(try committed(turn).description),\(Expected.entryTail)"
         }
         expected += try [
-            "wrongEqualWrites=\(committed(Expected.wrongEqualWrites).description)",
-            "wrongDifferentWrites=\(committed(Expected.wrongDifferentWrites).description)"
+            "wrongEqualWrites=\(committed(Expected.wrongEqualWrites).description),\(Expected.entryTail)",
+            "wrongDifferentWrites=\(committed(Expected.wrongDifferentWrites).description),\(Expected.entryTail)"
         ]
         let (assignment, operands, preserved) = try overflow()
         let prefix = Expected.overflow.writes.map(\.value).map(String.init).joined(separator: ",")
         let reason = operands.map(String.init).joined(separator: ",")
-        expected.append("overflow=\(assignment):\(reason):\(prefix):\(preserved.description)")
+        expected.append("overflow=\(assignment):\(reason):\(prefix):\(preserved.description),\(Expected.entryTail)")
 
         guard case .initialized(let state) = Expected.initialSuccess.outcome,
               case .overflow(let initializer, _, let initialOperands) = Expected.initialOverflow.outcome else {
@@ -132,7 +132,7 @@ struct AssignmentFamilyTests {
         let marker = try #require(distinct.output.range(of: "\nState ", options: .backwards))
         let arrival = distinct.output[marker.upperBound...].filter { !$0.isWhitespace }
         let wrong = try committed(Expected.wrongDifferentWrites)
-        for (field, value) in [("x", wrong.x), ("y", wrong.y), ("z", wrong.z)] {
+        for (field, value) in [("x", wrong.x), ("y", wrong.y), ("z", wrong.z), ("tail", Expected.entryTail)] {
             let comparison = "\(field)=\(integer(value, encoded: bundle.usesConfiguredInt64))"
             try #require(arrival.contains(comparison.filter { !$0.isWhitespace }), "\(distinct.output)")
         }
@@ -159,8 +159,9 @@ struct AssignmentFamilyTests {
         try #require(good.outcome == .completed, "\(good.output)")
         print("Semantic probe · assignment-family-initial-success · TLC=one initialized state")
 
-        let bad = try model.render(configuration: TLAStateProjection(validating: [.init(token: key, value: .int(1))]))
-        let bundle = bad.tlaBundle
+        let bundle = try model.render(configuration: TLAStateProjection(validating: [.init(token: key, value: .int(1))])).tlaBundle
+        try expectNoInitializedStates(bundle, id: "assignment-family-configured-no-start")
+
         let site = initializer - 1
         let declaration = try #require(model.program.layout.variables.first { $0.declaration.name == field.rawValue })
         try #require(declaration.id.ordinal == site)
@@ -169,7 +170,9 @@ struct AssignmentFamilyTests {
         }.joined(separator: ", ")
         let record = "[site |-> \(site), kind |-> \"integerOverflow.addition\", "
             + "operands |-> \(tuple(operands, encoded: bundle.usesConfiguredInt64)), before |-> <<\(prefix)>>]"
-        // Only an emitted failure record with the expected site, operands and prefix falsifies the assumption.
+        try #require(bundle.root.tla.contains("\n__SwiftTLAAnyInitialEvaluationFailure =="))
+        try #require(bundle.root.tla.contains("\n__SwiftTLASelectedInitialFailureRecord =="))
+        // With the ordinary assumptions already checked, only the exact emitted record falsifies this assumption.
         let failed = try probe(bundle, id: "assignment-family-initial-overflow", body: #"""
             ASSUME ~(IF __SwiftTLAAnyInitialEvaluationFailure THEN
                        __SwiftTLASelectedInitialFailureRecord = \#(record) ELSE FALSE)
@@ -177,7 +180,7 @@ struct AssignmentFamilyTests {
             """#, checking: ["INIT Init", "NEXT CheckNext"])
         try #require(failed.outcome == .assumptionViolation, "\(failed.output)")
         try #require(failed.output.contains("Assumption"), "\(failed.output)")
-        print("Semantic probe · assignment-family-initial-overflow · TLC=first failure and before bindings")
+        print("Semantic probe · assignment-family-initial-overflow · TLC=first failure, before bindings and no start")
     }
 }
 
@@ -237,18 +240,33 @@ private extension AssignmentFamilyTests {
                   /\ __SwiftTLAOverflowOperands\#(n) = \#(tuple(operands, encoded: encoded))
                   /\ __SwiftTLAOverflowBefore\#(n) = \#(tuple(prefix, encoded: encoded))
                   /\ ~__SwiftTLAOverflowFailure\#(n)_1
+                  /\ ~__SwiftTLAOverflowFailure\#(n)_2
                   /\ ~ENABLED \#(action)
                 """#
         }
         return try probe(bundle, rootText: rootText, id: id, body: #"""
             VARIABLES variant, sent
-            CheckInit == Init /\ ~sent /\ variant \in {\#(variants.map { "\"\($0)\"" }.joined(separator: ", "))}
-            CheckNext == ~sent /\ UNCHANGED variant /\ sent' /\ (\#(next.joined(separator: " \\/ ")))
-            ExpectedAssignment == (pc = "overflow") /\
+            CheckInit == Init /\ sent = FALSE /\ variant \in {\#(variants.map { "\"\($0)\"" }.joined(separator: ", "))}
+            CheckNext == ~sent /\ UNCHANGED variant /\ sent' = TRUE /\ (\#(next.joined(separator: " \\/ ")))
+            ExpectedAssignment == (pc = "overflow") /\ tail = \#(integer(Expected.entryTail, encoded: encoded)) /\
                 (IF sent THEN CASE \#(arms.map(\.2).joined(separator: " [] ")) [] OTHER -> FALSE
                          ELSE (\#(predicate(Expected.entry, encoded: encoded))) /\ (\#(failureCheck)))
             CountMatches == TLCGet("stats").distinct = \#(variants.count + successes.count)
             """#, checking: ["INIT CheckInit", "NEXT CheckNext", "INVARIANT ExpectedAssignment", "POSTCONDITION CountMatches"])
+    }
+
+    func expectNoInitializedStates(_ bundle: TLAModuleBundle, id: String) throws {
+        let zero = integer(0, encoded: bundle.usesConfiguredInt64)
+        // The tagged control state lets TLC exhaust the check even when the real Init has no solutions.
+        let result = try probe(bundle, id: id, body: #"""
+            VARIABLES probeOnly
+            CheckInit == (probeOnly = FALSE /\ Init)
+                         \/ (probeOnly = TRUE /\ x = \#(zero) /\ y = \#(zero) /\ z = \#(zero))
+            CheckNext == FALSE /\ UNCHANGED <<probeOnly, x, y, z>>
+            NoInitializedState == probeOnly
+            CountMatches == TLCGet("stats").distinct = 1
+            """#, checking: ["INIT CheckInit", "NEXT CheckNext", "INVARIANT NoInitializedState", "POSTCONDITION CountMatches"])
+        try #require(result.outcome == .completed, "\(result.output)")
     }
 
     func probe(

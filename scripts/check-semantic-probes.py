@@ -28,7 +28,7 @@ def cases():
         ("equal-binder", "equal value; both physical reads reject the stale writer"),
         ("distinct-binder", "stale writer violates authored state"),
         ("initial-success", "one initialized state"),
-        ("initial-overflow", "first failure and before bindings"),
+        ("initial-overflow", "first failure, before bindings and no start"),
     ):
         method = "configuredInitialization" if probe.startswith("initial-") else "configuredAssignments"
         yield (f"AssignmentFamilyTests/{method}", f"Semantic probe · assignment-family-{probe} · TLC={result}")

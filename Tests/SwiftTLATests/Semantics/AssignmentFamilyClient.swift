@@ -16,7 +16,7 @@ extension AssignmentFamilyTests {
                     try current.send(action)
                     let matches = try original.successors(for: action)
                     precondition(matches.map(\.snapshot) == [current.snapshot])
-                    print("\(name)=\(current.state.x),\(current.state.y),\(current.state.z)")
+                    print("\(name)=\(current.state.x),\(current.state.y),\(current.state.z),\(current.state.tail)")
                 }
 
                 typealias Mutant = WrongAssignmentFamilyModel.Machine
@@ -24,7 +24,7 @@ extension AssignmentFamilyTests {
                                        ("wrongDifferentWrites", Mutant.Action.differentWrites)] {
                     var current = try Mutant.makeMachine()
                     try current.send(action)
-                    print("\(name)=\(current.state.x),\(current.state.y),\(current.state.z)")
+                    print("\(name)=\(current.state.x),\(current.state.y),\(current.state.z),\(current.state.tail)")
                 }
 
                 var failed = original
@@ -56,7 +56,7 @@ extension AssignmentFamilyTests {
                 }
                 print("overflow=\(row.assignmentOrdinal):\(operands.map(String.init).joined(separator: ","))"
                     + ":\(row.preceding.map(String.init).joined(separator: ","))"
-                    + ":\(failed.state.x),\(failed.state.y),\(failed.state.z)")
+                    + ":\(failed.state.x),\(failed.state.y),\(failed.state.z),\(failed.state.tail)")
 
                 typealias Initial = AssignmentFamilyInitialization
                 let accepted = try Initial.Machine.initialOutcomes(configuration: .init(overflow: 0))
