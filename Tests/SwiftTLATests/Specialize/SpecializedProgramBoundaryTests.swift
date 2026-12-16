@@ -52,7 +52,7 @@ struct SpecializedProgramBoundaryTests {
         let targetLocation = try #require(storage.layout.controlLocation(target))
         try #require(sourceLocation.owner != targetLocation.owner)
         let altered = CompiledAuthoredPlusCalStep(label: source.label, statements: [.goto(target)], loopCondition: source.loopCondition)
-        storage.authoredAlgorithm = .init(name: plan.name, sequentialFairness: plan.sequentialFairness,
+        storage.authoredAlgorithm = .init(algorithmName: plan.algorithmName, name: plan.name, sequentialFairness: plan.sequentialFairness,
             shared: plan.shared, procedures: plan.procedures, processes: plan.processes,
             sequentialSteps: Array(plan.sequentialSteps.dropLast()) + [altered], properties: plan.properties,
             translatorOwnedPropertyNames: plan.translatorOwnedPropertyNames)

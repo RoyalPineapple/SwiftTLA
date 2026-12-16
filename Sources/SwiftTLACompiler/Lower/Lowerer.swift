@@ -714,7 +714,7 @@ struct Lowerer {
         }
         let propertyPlan = try authoredPlusCalProperties(in: authoredAlgorithm)
         return .init(
-            name: plan.renderedName,
+            algorithmName: plan.name, name: plan.renderedName,
             sequentialFairness: plan.sequentialFairness,
             shared: try plan.shared.enumerated().map {
                 try authoredPlusCalState(

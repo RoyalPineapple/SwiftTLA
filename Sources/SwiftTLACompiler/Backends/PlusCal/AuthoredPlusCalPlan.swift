@@ -1,6 +1,8 @@
 import SwiftTLA
 
 internal struct CompiledAuthoredPlusCalAlgorithmPlan: Sendable {
+    /// Control identity precedes PlusCal rendering and identifier normalization.
+    let algorithmName: String
     let name: String
     let sequentialFairness: SequentialAlgorithmFairness
     let shared: [CompiledAuthoredPlusCalState]

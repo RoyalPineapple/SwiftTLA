@@ -614,7 +614,7 @@ package struct TypeChecker: Sendable {
                 locals: process.locals.map { try checkAuthoredState($0) },
                 steps: process.steps.map { try checkAuthoredStep($0, procedures: plan.procedures) })
         }
-        return try .init(name: plan.name, sequentialFairness: plan.sequentialFairness,
+        return try .init(algorithmName: plan.algorithmName, name: plan.name, sequentialFairness: plan.sequentialFairness,
             shared: shared, procedures: procedures, processes: processes,
             sequentialSteps: plan.sequentialSteps.map { try checkAuthoredStep($0, procedures: plan.procedures) },
             properties: plan.properties, translatorOwnedPropertyNames: plan.translatorOwnedPropertyNames)

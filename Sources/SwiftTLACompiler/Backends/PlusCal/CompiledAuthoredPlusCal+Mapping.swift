@@ -3,7 +3,7 @@ extension CompiledAuthoredPlusCalAlgorithmPlan {
     func selecting(_ profile: CompiledFairnessProfile, layout: DeclTable) -> Self {
         let excludedNames = Set(profile.excludedActions.map { layout.actions[$0.ordinal].declaration.name })
         let locationNames = Dictionary(uniqueKeysWithValues: layout.controlLocations.map { ($0.id, $0.sourceName) })
-        return .init(name: name, sequentialFairness: sequentialFairness, shared: shared,
+        return .init(algorithmName: algorithmName, name: name, sequentialFairness: sequentialFairness, shared: shared,
             procedures: procedures, processes: processes.map { process in
                 let excluded = Set(process.steps.compactMap { step -> ControlLocationID? in
                     guard let name = locationNames[step.label], excludedNames.contains(name) else { return nil }
@@ -55,7 +55,7 @@ extension CompiledAuthoredPlusCalAlgorithmPlan {
         func step(_ value: CompiledAuthoredPlusCalStep) throws -> CompiledAuthoredPlusCalStep {
             try .init(label: value.label, statements: value.statements.map(statement), loopCondition: value.loopCondition.map(transform))
         }
-        return try .init(name: name, sequentialFairness: sequentialFairness,
+        return try .init(algorithmName: algorithmName, name: name, sequentialFairness: sequentialFairness,
             shared: shared.map(state), procedures: procedures.map {
                 try .init(id: $0.id, parameters: $0.parameters, parameterVariables: $0.parameterVariables,
                     locals: $0.locals.map(state), steps: $0.steps.map(step))

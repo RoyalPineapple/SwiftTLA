@@ -421,7 +421,7 @@ extension IRProgram {
                 }
             }
         }
-        let terminal = ControlOwner.generated(algorithm: plan.name, purpose: CompilerControlSymbol.done.rawValue)
+        let terminal = ControlOwner.generated(algorithm: plan.algorithmName, purpose: CompilerControlSymbol.done.rawValue)
         func validate(_ steps: [CompiledAuthoredPlusCalStep], owner: ControlOwner, path: String) throws {
             for step in steps {
                 guard layout.controlLocation(step.label)?.owner == owner else {
@@ -461,18 +461,18 @@ extension IRProgram {
                 }
             }
         }
-        try validate(plan.sequentialSteps, owner: .sequential(algorithm: plan.name), path: "authoredPlusCal.sequentialSteps")
+        try validate(plan.sequentialSteps, owner: .sequential(algorithm: plan.algorithmName), path: "authoredPlusCal.sequentialSteps")
         for (index, process) in plan.processes.enumerated() {
             roots.append(process.domain)
             if let fixed = process.fixedID { roots.append(fixed) }
-            try validate(process.steps, owner: .process(algorithm: plan.name, ordinal: index, typeName: process.swiftType),
+            try validate(process.steps, owner: .process(algorithm: plan.algorithmName, ordinal: index, typeName: process.swiftType),
                 path: "authoredPlusCal.processes[\(index)]")
         }
         for procedure in plan.procedures {
-            guard let declaration = layout.procedure(procedure.id), declaration.algorithm == plan.name else {
+            guard let declaration = layout.procedure(procedure.id), declaration.algorithm == plan.algorithmName else {
                 throw Self.incompleteResolution("authoredPlusCal.procedures", "no local procedure declaration for \(procedure.id.ordinal)")
             }
-            try validate(procedure.steps, owner: .procedure(algorithm: plan.name, name: declaration.name),
+            try validate(procedure.steps, owner: .procedure(algorithm: plan.algorithmName, name: declaration.name),
                 path: "authoredPlusCal.procedures[\(procedure.id.ordinal)]")
         }
     }
