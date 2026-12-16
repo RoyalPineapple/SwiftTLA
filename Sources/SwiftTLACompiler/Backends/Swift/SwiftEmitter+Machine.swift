@@ -344,9 +344,10 @@ extension SwiftEmitter {
     }
 
     private func needsIdentityHelper(_ type: CompiledValueType) -> Bool {
-        // Swift `==` and `hash(into:)` of every model type is its formal identity (MacroCompilation), so only a
-        // collection the author spelled formal needs the generated identity policy, and it carries its own.
-        false
+        // A finite enum may register a canonical subset while exposing Swift cases with the same formal encoding.
+        guard case .named(let name) = type,
+              let members = program.enums.cases[name], let values = program.enums.domains[name] else { return false }
+        return members.count != values.count
     }
 
     private func structuralIdentityBodies(
@@ -419,7 +420,7 @@ extension SwiftEmitter {
             } else {
                 switch type {
                 case .named(let name):
-                    let rank = try enumRankName(name)
+                    let rank = "\(model.machineTypeName).\(try enumRankName(name))"
                     equalityBody = "return \(rank)(lhs) == \(rank)(rhs)"
                     hashBody = "hasher.combine(\(rank)(value))"
                 case .tuple(let elements):

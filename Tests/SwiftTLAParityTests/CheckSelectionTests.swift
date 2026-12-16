@@ -42,18 +42,29 @@ struct CheckSelectionTests {
         let scenario = try #require(SelectedChecksModel.scenarios().dropFirst().first)
         let rendered = try renderCorpusValidation(scenario)
         let starts = try scenario.initialMachines()
-        #expect(Set(starts.map(\.state.value)) == [0, 1])
-        for machine in starts {
-            let fields = try machine.formalProjection(of: machine.snapshot).entries
-            #expect(fields.first { $0.token.description == "pc" }?.value == .string("advance"))
+        #expect(starts.count == 2)
+        // The endless one-turn process always starts at advance and needs no stored control.
+        for (initial, nextValues) in [(0, [1]), (1, [])] {
+            let start = try #require(starts.first { $0.state.value == initial })
+            let fields = try start.formalProjection(of: start.snapshot).entries
+            #expect(fields.map(\.token.description) == ["value"])
+            #expect(fields.map(\.value) == [.int(initial)])
+            #expect(try start.successors(for: .advance).map(\.state.value) == nextValues)
         }
+        let plusCal = try rendered.plusCalBundle()
+        for module in [rendered.tlaBundle.root.tla, plusCal.root.tla] {
+            let variables = module.split(separator: "\n").filter { $0.hasPrefix("VARIABLES ") }
+            #expect(variables == ["VARIABLES value"])
+        }
+        #expect(rendered.actions.map(\.sourceName) == ["advance"])
+        #expect(plusCal.root.tla.contains("\n  advance: while (TRUE) {"))
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.contains("CHECK_DEADLOCK FALSE"))
         #expect(cfg.contains("INVARIANT Safe"))
         #expect(cfg.contains("INVARIANT Reached"))
         #expect(!cfg.contains("INVARIANT InitiallyZero"))
         #expect(!cfg.contains("PROPERTY StaysZero"))
-        #expect(try rendered.plusCalBundle().root.cfg == cfg)
+        #expect(plusCal.root.cfg == cfg)
         #expect(rendered.tlaBundle.tla == (try compiledFixture(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift").render()).tlaBundle.tla)
         #expect(scenario.checking.properties == [.Safe, .Reached])
         #expect(scenario.expectations == [.Safe: .satisfied, .Reached: .satisfied])

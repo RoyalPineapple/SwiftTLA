@@ -290,8 +290,8 @@ package final class MacroCompilation: Sendable {
         return false
     }
 
-    // Swift equality of every model type is its formal equality (`rejectCustomEquality`, `rejectFormalCollisions`
-    // and the macros' memberwise witnesses), so State, Configuration and Action compare with Swift `==`.
+    // Authored wrappers compare with Swift equality. The emitter handles colliding enum encodings in generated
+    // State and Action members, including aliases outside a registered finite domain.
     package var authoredStateIdentityFields: [String] { [] }
     package var authoredConfigurationIdentityFields: [String] { [] }
 

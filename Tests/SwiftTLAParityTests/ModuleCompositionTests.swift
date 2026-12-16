@@ -81,9 +81,17 @@ import Testing
     #expect(tla.contains("Min(m, n) == (IF (m < n) THEN m ELSE n)"))
   }
 
-  @Test func extendsNaturals() throws {
-    let spec = TLASpec("Test") { Extends(.naturals) }
+  @Test("the exported EXTENDS list preserves an explicitly requested standard module", arguments: [false, true])
+  func extendsNaturals(explicit: Bool) throws {
+    let enabled = Var<Bool>("enabled")
+    let spec = TLASpec("Test") {
+      if explicit { Extends(.naturals) }
+      Variable(enabled, false)
+      Action("Enable") { enabled.becomes(true) }
+    }
     let tla = try spec.compile().productExport().tlaBundle.tla
-    #expect(tla.contains("Naturals"))
+    let header = try #require(tla.split(separator: "\n").first { $0.hasPrefix("EXTENDS ") })
+    let modules = header.dropFirst("EXTENDS ".count).split { $0 == "," || $0.isWhitespace }
+    #expect(modules.filter { $0 == "Naturals" }.count == (explicit ? 1 : 0))
   }
 }
