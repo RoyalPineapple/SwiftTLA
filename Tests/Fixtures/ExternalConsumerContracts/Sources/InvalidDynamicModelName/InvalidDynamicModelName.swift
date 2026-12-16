@@ -1,14 +1,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-let dynamicName = "DynamicModelName"
+let dynamicName: StaticString = "DynamicModelName"
 
-@TLAModel
-enum InvalidDynamicModelName {
-  struct State { var count = 0 }
-  static var spec: TLASpec {
-    #spec(State.self, named: dynamicName) { state in
-      Invariant("Safe") { state.count == 0 }
-    }
-  }
+@TLAModel(named: dynamicName)
+struct InvalidDynamicModelName {
+    var count = 0
+
+    @Action("step") mutating func step() { count += 1 }
 }

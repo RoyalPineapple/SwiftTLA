@@ -318,22 +318,7 @@ package struct InitializationCertificate {
             self.pc = pc
         }
 
-        public struct Fields: Sendable {
-            public let position: SwiftTLA.SharedVariable<[Int]>
-            public let admitted: SwiftTLA.SharedVariable<Int>
-            public let cursor: SwiftTLA.SharedVariable<Int>
-            public let candidate: SwiftTLA.SharedVariable<Int>
-            public let reason: SwiftTLA.SharedVariable<Int>
-            public let offendingEntry: SwiftTLA.SharedVariable<Int>
-            public let offender: SwiftTLA.SharedVariable<Int>
-            public let pc: SwiftTLA.SharedVariable<Location>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(position: scope._registerField("position", tlaName: nil, label: nil, initial: initially.position), admitted: scope._registerField("admitted", tlaName: nil, label: nil, fixedValue: 0), cursor: scope._registerField("cursor", tlaName: nil, label: nil, fixedValue: 0), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), reason: scope._registerField("reason", tlaName: nil, label: nil, fixedValue: 0), offendingEntry: scope._registerField("offendingEntry", tlaName: nil, label: nil, fixedValue: 0), offender: scope._registerField("offender", tlaName: nil, label: nil, fixedValue: 0), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .admit))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.position: .init(swiftName: "position", formalName: "position"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.reason: .init(swiftName: "reason", formalName: "reason"), \State.offendingEntry: .init(swiftName: "offendingEntry", formalName: "offendingEntry"), \State.offender: .init(swiftName: "offender", formalName: "offender"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
@@ -341,17 +326,6 @@ package struct InitializationCertificate {
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.position: "position", \State.admitted: "admitted", \State.cursor: "cursor", \State.candidate: "candidate", \State.reason: "reason", \State.offendingEntry: "offendingEntry", \State.offender: "offender", \State.pc: "pc"]
-        }
-
-        public static func initially(in scope: SwiftTLA.SpecificationScope, position: SwiftTLA.FieldInitialValue<[Int]>) -> Fields {
-            Fields(position: scope._registerField("position", tlaName: nil, label: nil, initial: position), admitted: scope._registerField("admitted", tlaName: nil, label: nil, fixedValue: 0), cursor: scope._registerField("cursor", tlaName: nil, label: nil, fixedValue: 0), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), reason: scope._registerField("reason", tlaName: nil, label: nil, fixedValue: 0), offendingEntry: scope._registerField("offendingEntry", tlaName: nil, label: nil, fixedValue: 0), offender: scope._registerField("offender", tlaName: nil, label: nil, fixedValue: 0), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .admit))
-        }
-
-        public struct InitialDomains: Sendable {
-            public let position: SwiftTLA.FieldInitialValue<[Int]>
-             public init(position: SwiftTLA.FieldInitialValue<[Int]>) {
-                self.position = position
-            }
         }
     }
 
@@ -378,27 +352,6 @@ package struct InitializationCertificate {
             self.`independent` = `independent`
          }
 
-        public struct Fields: Sendable {
-            public let `count`: SwiftTLA.ModelParameter<Int>
-            public let `declared`: SwiftTLA.ModelParameter<Int>
-            public let `entries`: SwiftTLA.ModelParameter<[Int]>
-            public let `offsets`: SwiftTLA.ModelParameter<[Int]>
-            public let `reads`: SwiftTLA.ModelParameter<[Int]>
-            public let `complete`: SwiftTLA.ModelParameter<[Bool]>
-            public let `independent`: SwiftTLA.ModelParameter<[Bool]>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 116, _sourceLength: 5)
-            let _field1 = scope.parameter(as: Int.self, in: Int.all, _name: "declared", _sourceOffset: 147, _sourceLength: 8)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "entries", _sourceOffset: 181, _sourceLength: 7)
-            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 216, _sourceLength: 7)
-            let _field4 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "reads", _sourceOffset: 251, _sourceLength: 5)
-            let _field5 = scope.parameter(as: [Bool].self, in: Sequences(of: Bool.all), _name: "complete", _sourceOffset: 284, _sourceLength: 8)
-            let _field6 = scope.parameter(as: [Bool].self, in: Sequences(of: Bool.all), _name: "independent", _sourceOffset: 321, _sourceLength: 11)
-            return Fields(count: _field0, declared: _field1, entries: _field2, offsets: _field3, reads: _field4, complete: _field5, independent: _field6)
-        }
-
         public static var modelCompilationIdentity: String? {
             InitializationCertificate.Machine._configurationIdentity
         }
@@ -409,18 +362,6 @@ package struct InitializationCertificate {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try InitializationCertificate.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`count`, to: self.`count`)
-                SwiftTLA.Bind(Self._parameters.fields.`declared`, to: self.`declared`)
-                SwiftTLA.Bind(Self._parameters.fields.`entries`, to: self.`entries`)
-                SwiftTLA.Bind(Self._parameters.fields.`offsets`, to: self.`offsets`)
-                SwiftTLA.Bind(Self._parameters.fields.`reads`, to: self.`reads`)
-                SwiftTLA.Bind(Self._parameters.fields.`complete`, to: self.`complete`)
-                SwiftTLA.Bind(Self._parameters.fields.`independent`, to: self.`independent`)
-            }
         }
     }
 
@@ -517,6 +458,13 @@ package struct InitializationCertificate {
                 .certifiedEntriesComeAfterEveryEarlierReadyVariable: "certifiedEntriesComeAfterEveryEarlierReadyVariable",
                 .finishedRunCertifiesOrNamesTheFirstOffender: "finishedRunCertifiesOrNamesTheFirstOffender",
                 .terminates: "terminates"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "InitializationCertificate.swift", line: 178, column: 5, endLine: 185, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                .positionsAreTheAdmittedEntries: .init(file: "InitializationCertificate.swift", line: 188, column: 5, endLine: 196, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                .eachAdmittedEntryReadsOnlyEarlierEntries: .init(file: "InitializationCertificate.swift", line: 199, column: 5, endLine: 206, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                .certifiedEntriesComeAfterEveryEarlierReadyVariable: .init(file: "InitializationCertificate.swift", line: 210, column: 5, endLine: 222, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
+                .finishedRunCertifiesOrNamesTheFirstOffender: .init(file: "InitializationCertificate.swift", line: 225, column: 5, endLine: 250, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = InitializationCertificate.Machine
@@ -3848,10 +3796,6 @@ package struct InitializationCertificate {
                 }())
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension InitializationCertificate.Configuration {
@@ -3877,7 +3821,7 @@ extension InitializationCertificate.Location: SwiftTLA.FiniteTLAValueDomain, Swi
 extension InitializationCertificate.State: SwiftTLA._AuthoredModelState {
 }
 
-extension InitializationCertificate.Configuration: SwiftTLA._AuthoredConfiguration {
+extension InitializationCertificate.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension InitializationCertificate: SwiftTLA.ModelDefinition {

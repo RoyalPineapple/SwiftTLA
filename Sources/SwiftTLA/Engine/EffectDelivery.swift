@@ -295,22 +295,7 @@ struct EffectDelivery {
             self.outerDelivered = outerDelivered
         }
 
-        public struct Fields: Sendable {
-            public let phase: SwiftTLA.SharedVariable<Phase>
-            public let outcome: SwiftTLA.SharedVariable<Outcome>
-            public let issued: SwiftTLA.SharedVariable<Int>
-            public let delivered: SwiftTLA.SharedVariable<Int>
-            public let lastIssued: SwiftTLA.SharedVariable<Int>
-            public let lastDelivered: SwiftTLA.SharedVariable<Int>
-            public let outerIssued: SwiftTLA.SharedVariable<[Int]>
-            public let outerDelivered: SwiftTLA.SharedVariable<[Int]>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(phase: scope._registerField("phase", tlaName: nil, label: nil, fixedValue: .idle), outcome: scope._registerField("outcome", tlaName: nil, label: nil, fixedValue: .none), issued: scope._registerField("issued", tlaName: nil, label: nil, fixedValue: 0), delivered: scope._registerField("delivered", tlaName: nil, label: nil, fixedValue: 0), lastIssued: scope._registerField("lastIssued", tlaName: nil, label: nil, fixedValue: 0), lastDelivered: scope._registerField("lastDelivered", tlaName: nil, label: nil, fixedValue: 0), outerIssued: scope._registerField("outerIssued", tlaName: nil, label: nil, fixedValue: []), outerDelivered: scope._registerField("outerDelivered", tlaName: nil, label: nil, fixedValue: []))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.issued: .init(swiftName: "issued", formalName: "issued"), \State.delivered: .init(swiftName: "delivered", formalName: "delivered"), \State.lastIssued: .init(swiftName: "lastIssued", formalName: "lastIssued"), \State.lastDelivered: .init(swiftName: "lastDelivered", formalName: "lastDelivered"), \State.outerIssued: .init(swiftName: "outerIssued", formalName: "outerIssued"), \State.outerDelivered: .init(swiftName: "outerDelivered", formalName: "outerDelivered")]
@@ -319,8 +304,6 @@ struct EffectDelivery {
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.phase: "phase", \State.outcome: "outcome", \State.issued: "issued", \State.delivered: "delivered", \State.lastIssued: "lastIssued", \State.lastDelivered: "lastDelivered", \State.outerIssued: "outerIssued", \State.outerDelivered: "outerDelivered"]
         }
-
-        public typealias InitialDomains = Void
     }
 
     struct Configuration {
@@ -336,17 +319,6 @@ struct EffectDelivery {
             self.`maximumNesting` = `maximumNesting`
          }
 
-        public struct Fields: Sendable {
-            public let `maximumRequests`: SwiftTLA.ModelParameter<Int>
-            public let `maximumNesting`: SwiftTLA.ModelParameter<Int>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "maximumRequests", _sourceOffset: 89, _sourceLength: 15)
-            let _field1 = scope.parameter(as: Int.self, in: Int.all, _name: "maximumNesting", _sourceOffset: 122, _sourceLength: 14)
-            return Fields(maximumRequests: _field0, maximumNesting: _field1)
-        }
-
         public static var modelCompilationIdentity: String? {
             EffectDelivery.Machine._configurationIdentity
         }
@@ -357,13 +329,6 @@ struct EffectDelivery {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try EffectDelivery.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`maximumRequests`, to: self.`maximumRequests`)
-                SwiftTLA.Bind(Self._parameters.fields.`maximumNesting`, to: self.`maximumNesting`)
-            }
         }
     }
 
@@ -435,6 +400,16 @@ struct EffectDelivery {
                 .returnedSendDeliveredEveryRequest: "returnedSendDeliveredEveryRequest",
                 .refusedSendIssuedNothing: "refusedSendIssuedNothing",
                 .nothingEndedMeansNothingRecorded: "nothingEndedMeansNothingRecorded"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.bounded: .init(file: "EffectDelivery.swift", line: 157, column: 5, endLine: 159, endColumn: 6, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .deliveredInIssueOrder: .init(file: "EffectDelivery.swift", line: 161, column: 5, endLine: 163, endColumn: 6, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .nothingIsDeliveredBeforeTheCommit: .init(file: "EffectDelivery.swift", line: 165, column: 5, endLine: 167, endColumn: 6, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .noSendInFlightOwesNothing: .init(file: "EffectDelivery.swift", line: 169, column: 5, endLine: 171, endColumn: 6, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .rejectedStepDeliveredNothing: .init(file: "EffectDelivery.swift", line: 173, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .returnedSendDeliveredEveryRequest: .init(file: "EffectDelivery.swift", line: 177, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .refusedSendIssuedNothing: .init(file: "EffectDelivery.swift", line: 181, column: 5, endLine: 183, endColumn: 6, fileID: "SwiftTLA/EffectDelivery.swift"),
+                .nothingEndedMeansNothingRecorded: .init(file: "EffectDelivery.swift", line: 185, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/EffectDelivery.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = EffectDelivery.Machine
@@ -2317,10 +2292,6 @@ struct EffectDelivery {
             }
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension EffectDelivery.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
@@ -2332,7 +2303,7 @@ extension EffectDelivery.Outcome: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.Formal
 extension EffectDelivery.State: SwiftTLA._AuthoredModelState {
 }
 
-extension EffectDelivery.Configuration: SwiftTLA._AuthoredConfiguration {
+extension EffectDelivery.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension EffectDelivery: SwiftTLA.ModelDefinition {

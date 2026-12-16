@@ -27,6 +27,23 @@ struct ProcessTurnContractTests {
         #expect(graph.transitions.count == 5)
     }
 
+    @Test("An independent action cannot be an awaited process turn")
+    func rejectsAwaitedIndependentAction() {
+        let source = """
+        @TLAModel struct AwaitedAction {
+            var value = 0
+            @Process("Once") mutating func once() async { await increment() }
+            @Action("Increment") mutating func increment() { value += 1 }
+        }
+        """
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: "AwaitedAction")
+            Issue.record("An independent action was accepted as an awaited turn")
+        } catch {
+            #expect(String(describing: error).contains("Remove @Action from process steps"))
+        }
+    }
+
     @Test("An early return inside a branch must not fall through to a later write")
     func rejectFallthrough() {
         let source = """

@@ -225,7 +225,7 @@ struct RecursiveDataContractTests {
     @Test("a Swift record that contains itself through an array is rejected during compilation")
     func rejectsRecursiveRecordShape() throws {
         do {
-            _ = try CompiledModel(source: RecursiveDataProbeSource.nestedNode,
+            _ = try CompiledModel(fixtureSource: RecursiveDataProbeSource.nestedNode,
                 declarationNamed: RecursiveDataProbeSource.nestedNodeName)
             Issue.record("Expected compilation to reject the recursive Node record")
         } catch let diagnostic as CompilationDiagnostic {

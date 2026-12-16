@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ImplicitTerminationCounter {
-    struct State { var value: Int = 0 }
+    @_FixtureState struct State { var value: Int = 0 }
     enum Action: String, CaseIterable, Sendable { case advance }
 
     static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
@@ -16,9 +17,9 @@ enum ImplicitTerminationCounter {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ExplicitTerminationCounter {
-    struct State { var value: Int = 0 }
+    @_FixtureState struct State { var value: Int = 0 }
     enum Action: String, CaseIterable, Sendable { case advance, Terminating }
 
     static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in

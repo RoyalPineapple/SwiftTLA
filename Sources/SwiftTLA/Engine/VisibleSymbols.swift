@@ -420,29 +420,7 @@ package struct VisibleSymbols {
             self.pc = pc
         }
 
-        public struct Fields: Sendable {
-            public let start: SwiftTLA.SharedVariable<[Int]>
-            public let members: SwiftTLA.SharedVariable<[Int]>
-            public let pairAtoms: SwiftTLA.SharedVariable<[Int]>
-            public let pairSymbols: SwiftTLA.SharedVariable<[Int]>
-            public let module: SwiftTLA.SharedVariable<Int>
-            public let local: SwiftTLA.SharedVariable<Int>
-            public let edge: SwiftTLA.SharedVariable<Int>
-            public let member: SwiftTLA.SharedVariable<Int>
-            public let fromEdge: SwiftTLA.SharedVariable<Bool>
-            public let value: SwiftTLA.SharedVariable<Int>
-            public let position: SwiftTLA.SharedVariable<Int>
-            public let low: SwiftTLA.SharedVariable<Int>
-            public let probe: SwiftTLA.SharedVariable<Int>
-            public let clash: SwiftTLA.SharedVariable<Int>
-            public let pc: SwiftTLA.SharedVariable<Location>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(start: scope._registerField("start", tlaName: nil, label: nil, initial: initially.start), members: scope._registerField("members", tlaName: nil, label: nil, fixedValue: []), pairAtoms: scope._registerField("pairAtoms", tlaName: nil, label: nil, fixedValue: []), pairSymbols: scope._registerField("pairSymbols", tlaName: nil, label: nil, fixedValue: []), module: scope._registerField("module", tlaName: nil, label: nil, fixedValue: 0), local: scope._registerField("local", tlaName: nil, label: nil, fixedValue: 0), edge: scope._registerField("edge", tlaName: nil, label: nil, fixedValue: 0), member: scope._registerField("member", tlaName: nil, label: nil, fixedValue: 0), fromEdge: scope._registerField("fromEdge", tlaName: nil, label: nil, fixedValue: false), value: scope._registerField("value", tlaName: nil, label: nil, fixedValue: 0), position: scope._registerField("position", tlaName: nil, label: nil, fixedValue: 0), low: scope._registerField("low", tlaName: nil, label: nil, fixedValue: 0), probe: scope._registerField("probe", tlaName: nil, label: nil, fixedValue: 0), clash: scope._registerField("clash", tlaName: nil, label: nil, fixedValue: 0), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .nextModule))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.start: .init(swiftName: "start", formalName: "start"), \State.members: .init(swiftName: "members", formalName: "members"), \State.pairAtoms: .init(swiftName: "pairAtoms", formalName: "pairAtoms"), \State.pairSymbols: .init(swiftName: "pairSymbols", formalName: "pairSymbols"), \State.module: .init(swiftName: "module", formalName: "module"), \State.local: .init(swiftName: "local", formalName: "local"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.member: .init(swiftName: "member", formalName: "member"), \State.fromEdge: .init(swiftName: "fromEdge", formalName: "fromEdge"), \State.value: .init(swiftName: "value", formalName: "value"), \State.position: .init(swiftName: "position", formalName: "position"), \State.low: .init(swiftName: "low", formalName: "low"), \State.probe: .init(swiftName: "probe", formalName: "probe"), \State.clash: .init(swiftName: "clash", formalName: "clash"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
@@ -450,17 +428,6 @@ package struct VisibleSymbols {
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.start: "start", \State.members: "members", \State.pairAtoms: "pairAtoms", \State.pairSymbols: "pairSymbols", \State.module: "module", \State.local: "local", \State.edge: "edge", \State.member: "member", \State.fromEdge: "fromEdge", \State.value: "value", \State.position: "position", \State.low: "low", \State.probe: "probe", \State.clash: "clash", \State.pc: "pc"]
-        }
-
-        public static func initially(in scope: SwiftTLA.SpecificationScope, start: SwiftTLA.FieldInitialValue<[Int]>) -> Fields {
-            Fields(start: scope._registerField("start", tlaName: nil, label: nil, initial: start), members: scope._registerField("members", tlaName: nil, label: nil, fixedValue: []), pairAtoms: scope._registerField("pairAtoms", tlaName: nil, label: nil, fixedValue: []), pairSymbols: scope._registerField("pairSymbols", tlaName: nil, label: nil, fixedValue: []), module: scope._registerField("module", tlaName: nil, label: nil, fixedValue: 0), local: scope._registerField("local", tlaName: nil, label: nil, fixedValue: 0), edge: scope._registerField("edge", tlaName: nil, label: nil, fixedValue: 0), member: scope._registerField("member", tlaName: nil, label: nil, fixedValue: 0), fromEdge: scope._registerField("fromEdge", tlaName: nil, label: nil, fixedValue: false), value: scope._registerField("value", tlaName: nil, label: nil, fixedValue: 0), position: scope._registerField("position", tlaName: nil, label: nil, fixedValue: 0), low: scope._registerField("low", tlaName: nil, label: nil, fixedValue: 0), probe: scope._registerField("probe", tlaName: nil, label: nil, fixedValue: 0), clash: scope._registerField("clash", tlaName: nil, label: nil, fixedValue: 0), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .nextModule))
-        }
-
-        public struct InitialDomains: Sendable {
-            public let start: SwiftTLA.FieldInitialValue<[Int]>
-             public init(start: SwiftTLA.FieldInitialValue<[Int]>) {
-                self.start = start
-            }
         }
     }
 
@@ -491,31 +458,6 @@ package struct VisibleSymbols {
             self.`edgeChains` = `edgeChains`
          }
 
-        public struct Fields: Sendable {
-            public let `atomCount`: SwiftTLA.ModelParameter<Int>
-            public let `chainOffsets`: SwiftTLA.ModelParameter<[Int]>
-            public let `chainAtoms`: SwiftTLA.ModelParameter<[Int]>
-            public let `moduleCount`: SwiftTLA.ModelParameter<Int>
-            public let `localOffsets`: SwiftTLA.ModelParameter<[Int]>
-            public let `locals`: SwiftTLA.ModelParameter<[Int]>
-            public let `edgeOffsets`: SwiftTLA.ModelParameter<[Int]>
-            public let `edgeTargets`: SwiftTLA.ModelParameter<[Int]>
-            public let `edgeChains`: SwiftTLA.ModelParameter<[Int]>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "atomCount", _sourceOffset: 105, _sourceLength: 9)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "chainOffsets", _sourceOffset: 140, _sourceLength: 12)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "chainAtoms", _sourceOffset: 180, _sourceLength: 10)
-            let _field3 = scope.parameter(as: Int.self, in: Int.all, _name: "moduleCount", _sourceOffset: 218, _sourceLength: 11)
-            let _field4 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "localOffsets", _sourceOffset: 255, _sourceLength: 12)
-            let _field5 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "locals", _sourceOffset: 295, _sourceLength: 6)
-            let _field6 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "edgeOffsets", _sourceOffset: 329, _sourceLength: 11)
-            let _field7 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "edgeTargets", _sourceOffset: 368, _sourceLength: 11)
-            let _field8 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "edgeChains", _sourceOffset: 407, _sourceLength: 10)
-            return Fields(atomCount: _field0, chainOffsets: _field1, chainAtoms: _field2, moduleCount: _field3, localOffsets: _field4, locals: _field5, edgeOffsets: _field6, edgeTargets: _field7, edgeChains: _field8)
-        }
-
         public static var modelCompilationIdentity: String? {
             VisibleSymbols.Machine._configurationIdentity
         }
@@ -526,20 +468,6 @@ package struct VisibleSymbols {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try VisibleSymbols.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`atomCount`, to: self.`atomCount`)
-                SwiftTLA.Bind(Self._parameters.fields.`chainOffsets`, to: self.`chainOffsets`)
-                SwiftTLA.Bind(Self._parameters.fields.`chainAtoms`, to: self.`chainAtoms`)
-                SwiftTLA.Bind(Self._parameters.fields.`moduleCount`, to: self.`moduleCount`)
-                SwiftTLA.Bind(Self._parameters.fields.`localOffsets`, to: self.`localOffsets`)
-                SwiftTLA.Bind(Self._parameters.fields.`locals`, to: self.`locals`)
-                SwiftTLA.Bind(Self._parameters.fields.`edgeOffsets`, to: self.`edgeOffsets`)
-                SwiftTLA.Bind(Self._parameters.fields.`edgeTargets`, to: self.`edgeTargets`)
-                SwiftTLA.Bind(Self._parameters.fields.`edgeChains`, to: self.`edgeChains`)
-            }
         }
     }
 
@@ -652,6 +580,13 @@ package struct VisibleSymbols {
                 .aFoldedModuleShowsWhatItDeclaresAndImports: "aFoldedModuleShowsWhatItDeclaresAndImports",
                 .finishedRunHasTheSymbolsOrTheFirstClash: "finishedRunHasTheSymbolsOrTheFirstClash",
                 .terminates: "terminates"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "VisibleSymbols.swift", line: 247, column: 5, endLine: 260, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .internTableHoldsEachPairOnce: .init(file: "VisibleSymbols.swift", line: 263, column: 5, endLine: 272, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .eachModuleShowsEachSymbolOnce: .init(file: "VisibleSymbols.swift", line: 275, column: 5, endLine: 292, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .aFoldedModuleShowsWhatItDeclaresAndImports: .init(file: "VisibleSymbols.swift", line: 296, column: 5, endLine: 321, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
+                .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 324, column: 5, endLine: 332, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = VisibleSymbols.Machine
@@ -4764,10 +4699,6 @@ package struct VisibleSymbols {
             }
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension VisibleSymbols.Configuration {
@@ -4809,7 +4740,7 @@ extension VisibleSymbols.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.Forma
 extension VisibleSymbols.State: SwiftTLA._AuthoredModelState {
 }
 
-extension VisibleSymbols.Configuration: SwiftTLA._AuthoredConfiguration {
+extension VisibleSymbols.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension VisibleSymbols: SwiftTLA.ModelDefinition {

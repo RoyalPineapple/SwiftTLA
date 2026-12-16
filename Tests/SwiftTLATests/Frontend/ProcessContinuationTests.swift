@@ -212,6 +212,129 @@ struct ProcessContinuationTests {
         }
     }
 
+    @Test("An immediate optional decision selects existing labels and rejoins the loop body")
+    func lowersImmediateOptionalBoolean() throws {
+        let source = """
+        while let left = await choose() {
+            if left { await takeLeft() } else { await takeRight() }
+            await afterChoice()
+        }
+        await finish()
+        """
+        let syntax = try body(source)
+        #expect(ProcessFlow.immediateBooleanResultSteps(in: syntax) == ["choose"])
+        let steps = try ProcessFlow.lower(syntax, processParameter: nil, steps: [
+            "choose": .init(label: .init(name: "Choose"), parameterLabels: [], parameterTypes: [], kind: .optional,
+                forwarded: nil) { _, _, paths in
+                let onNil = try #require(paths.onNil)
+                return [.ifElse(.variable("present"), [.ifElse(.variable("left"), paths.onTrue, paths.onFalse)], onNil)]
+            },
+            "takeLeft": unit("Left"), "takeRight": unit("Right"), "afterChoice": unit("After"), "finish": unit("Finish")
+        ])
+        #expect(steps.map(\.label.name) == ["Choose", "Left", "Right", "After", "Finish"])
+        #expect(steps.map(\.statements) == [
+            [.ifElse(.variable("present"), [.ifElse(.variable("left"), [jump("Left")], [jump("Right")])], [jump("Finish")])],
+            [jump("After")], [jump("After")], [jump("Choose")], [.stop]
+        ])
+    }
+
+    @Test("The actual optional turn selects true, false and absent without an extra snapshot field")
+    func executesImmediateOptionalBoolean() throws {
+        var machine = try ImmediateOptionalProcess.Machine.makeMachine()
+        let expected = [
+            (ImmediateOptionalProcess.Action.choose, ImmediateOptionalProcess.Action.takeLeft, 1, 0),
+            (.takeLeft, .choose, 1, 1), (.choose, .takeRight, 2, 1), (.takeRight, .choose, 2, 3),
+            (.choose, .finish, 3, 3), (.finish, .Terminating, 3, 3)
+        ]
+        for (action, next, choices, total) in expected {
+            #expect(try machine.enabledActions() == [action])
+            try machine.send(action)
+            #expect(try machine.enabledActions() == [next])
+            #expect(machine.state.choices == choices)
+            #expect(machine.state.total == total)
+            let formal = try machine.formalProjection(of: machine.snapshot)
+            #expect(formal.entries.map(\.token.description) == ["choices", "pc", "total"])
+        }
+        let finished = machine.snapshot
+        try machine.send(.Terminating)
+        #expect(machine.snapshot == finished)
+    }
+
+    @Test("The control-only binding cannot escape into an awaited argument, even when it shadows another binding")
+    func rejectsUsingAnImmediateBooleanAsData() {
+        let source = """
+        let left = await remember()
+        while let left = await choose() {
+            if left { await consume(left) }
+        }
+        """
+        let steps: [String: ProcessFlow.Step] = [
+            "remember": .init(label: .init(name: "Remember"), parameterLabels: [], parameterTypes: [], kind: .value,
+                forwarded: .init(expression: .variable("stored"), type: .int)) { _, _, paths in paths.completed },
+            "choose": .init(label: .init(name: "Choose"), parameterLabels: [], parameterTypes: [], kind: .optional,
+                forwarded: nil) { _, _, paths in paths.onTrue },
+            "consume": unit("Consume", labels: [nil])
+        ]
+        #expect(throws: SourceParseDiagnostic.self) {
+            do {
+                _ = try ProcessFlow.lower(body(source), processParameter: nil, steps: steps)
+            } catch let diagnostic as SourceParseDiagnostic {
+                #expect(diagnostic.message.contains("only in its immediate process condition"))
+                throw diagnostic
+            }
+        }
+    }
+
+    @Test("A merely optional lookup cannot be mistaken for a present Boolean result")
+    func rejectsOpaqueOptionalReturn() {
+        let source = """
+        @TLAModel struct OptionalLookup {
+            var flags: [Int: Bool] = [1: false]
+            @Process("Lookup") mutating func run() async {
+                while let left = await choose() {
+                    if left { await takeLeft() } else { await takeRight() }
+                }
+            }
+            func choose() -> Bool? { flags[2] }
+            func takeLeft() {}
+            func takeRight() {}
+        }
+        """
+        #expect(throws: SourceParseDiagnostic.self) {
+            do {
+                _ = try CompiledModel(source: source, declarationNamed: "OptionalLookup")
+            } catch let diagnostic as SourceParseDiagnostic {
+                #expect(diagnostic.message.contains("Return `nil`, a Boolean expression, or `.some(value)`"))
+                throw diagnostic
+            }
+        }
+    }
+
+    @Test("An immediate Boolean branch cannot bind the payload of an Int? step")
+    func rejectsWrongOptionalPayloadType() {
+        let source = """
+        @TLAModel struct NonBooleanDecision {
+            var count = 0
+            @Process("Decide") mutating func run() async {
+                while let left = await choose() {
+                    if left { await takeLeft() } else { await takeRight() }
+                }
+            }
+            func choose() -> Int? { 1 }
+            func takeLeft() {}
+            func takeRight() {}
+        }
+        """
+        #expect(throws: SourceParseDiagnostic.self) {
+            do {
+                _ = try CompiledModel(source: source, declarationNamed: "NonBooleanDecision")
+            } catch let diagnostic as SourceParseDiagnostic {
+                #expect(diagnostic.message.contains("Use a step returning `Bool?`"))
+                throw diagnostic
+            }
+        }
+    }
+
     private func body(_ source: String) throws -> CodeBlockItemListSyntax {
         let file = Parser.parse(source: "func run() async {\n\(source)\n}")
         return try #require(file.statements.first?.item.as(FunctionDeclSyntax.self)?.body?.statements)

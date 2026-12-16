@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
@@ -65,9 +66,9 @@ struct GeneratedActorExecutionContractTests {
     private enum Submission: Sendable { case applied, disabled }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum ParameterizedActorModel {
-    struct State {
+    @_FixtureState struct State {
         var leader: Int = 1
         var turn: Int = 0
     }

@@ -1,13 +1,14 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConfiguredFunctionDomainModel {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(IntRange(0, through: 2)) package let size: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var values: [Int: Int]
     }
 
@@ -26,19 +27,19 @@ enum ConfiguredFunctionDomainModel {
                 Do(Action.keep) { Assign(state.values, to: state.values) }
                 Invariant("total") { Functions(from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1])).contains(state.values) }
             }
-            SwiftTLA.Validation("empty", label: "Empty") { Bind(config.size, to: 0) }
-            SwiftTLA.Validation("twoKeys", label: "Two keys") { Bind(config.size, to: 2) }
+            Validation("empty", label: "Empty") { Bind(config.size, to: 0) }
+            Validation("twoKeys", label: "Two keys") { Bind(config.size, to: 2) }
         }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConfiguredFunctionMappingModel {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(IntRange(0, through: 2)) package let size: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var values: [Int: Int]
         var constants: [Int: Int]
     }
@@ -62,8 +63,8 @@ enum ConfiguredFunctionMappingModel {
                     Assign(state.constants, to: state.constants)
                 }
             }
-            SwiftTLA.Validation("empty", label: "Empty") { Bind(config.size, to: 0) }
-            SwiftTLA.Validation("twoKeys", label: "Two keys") { Bind(config.size, to: 2) }
+            Validation("empty", label: "Empty") { Bind(config.size, to: 0) }
+            Validation("twoKeys", label: "Two keys") { Bind(config.size, to: 2) }
         }
     }
 }
@@ -78,11 +79,11 @@ enum CollidingFunctionKey: Hashable, TLAValueType {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum FunctionSpaceMembershipModel {
     enum Key: String, CaseIterable, FiniteTLAValueDomain { case first, second, third }
 
-    struct State {
+    @_FixtureState struct State {
         var result: Bool = false
         var zero: Int = 0
     }

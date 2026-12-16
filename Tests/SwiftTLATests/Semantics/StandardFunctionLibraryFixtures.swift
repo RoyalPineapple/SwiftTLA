@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -20,9 +21,9 @@ struct PointwiseFunctionModel {
     @Action("restrict") mutating func restrict() { result = FunctionOperators.restrict(left, Set([3])) }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum StandardUtilityModel {
-    struct State {
+    @_FixtureState struct State {
         var items: [Int] = [1, 2, 2]
         var image: Set<Int> = []
         var last: Int = 0

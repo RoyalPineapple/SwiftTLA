@@ -333,13 +333,6 @@ package enum SwiftBackend {
         var members = try emitter.machineMembers()
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
         var declarations: [DeclSyntax] = []
-        if compilation.authoredHeader?.configuration != nil {
-            declarations.append("""
-                static func Validation(_ name: \(raw: nativeStringType), label: \(raw: nativeStringType)? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-                    configuration._validation(name, label: label)
-                }
-                """)
-        }
         guard compilation.namespace else { return members + declarations }
         let machineConformance = compilation.api.actions.isEmpty
             ? "SwiftTLA.GeneratedModelMachine" : "SwiftTLA.PublicDispatchMachine"

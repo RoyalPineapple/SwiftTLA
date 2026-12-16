@@ -1,12 +1,13 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum IncompatibleCheckedRecordView {
 
     struct Record: Hashable, Sendable { let count: Int }
 
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 1
     }
 
@@ -24,7 +25,7 @@ enum IncompatibleCheckedRecordView {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum FiniteCheckedRecordView {
 
     enum Level: Int, CaseIterable, FiniteTLAValueDomain {
@@ -34,7 +35,7 @@ enum FiniteCheckedRecordView {
     }
     struct Record: Hashable, Sendable { let count: Int }
 
-    struct State {
+    @_FixtureState struct State {
         var level: Level
     }
 
@@ -54,13 +55,13 @@ enum FiniteCheckedRecordView {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum NestedCheckedRecordView {
 
     struct Source: Hashable, Sendable { let nested: Int }
     struct Expected: Hashable, Sendable { let nested: [Int] }
 
-    struct State {
+    @_FixtureState struct State {
         var record: Source
     }
 
@@ -80,9 +81,9 @@ enum NestedCheckedRecordView {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum NestedCheckedSequenceView {
-    struct State {
+    @_FixtureState struct State {
         var numbers: [Int] = [1]
     }
 
@@ -100,9 +101,9 @@ enum NestedCheckedSequenceView {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum NestedCheckedSetView {
-    struct State {
+    @_FixtureState struct State {
         var members: Set<Int>
     }
 
@@ -122,13 +123,13 @@ enum NestedCheckedSetView {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum CheckedTupleSequence {
 
     typealias Item = OneOf<Int, Bool>
     typealias Items = [Item]
 
-    struct State {
+    @_FixtureState struct State {
         var number: Int = 3
         var items: [OneOf<Int, Bool>]
         var integers: [Int] = [Int]()

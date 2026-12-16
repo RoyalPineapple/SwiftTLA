@@ -1,10 +1,11 @@
+import CompilerFixtures
 import Foundation
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 private enum ActorCounter {
     private enum Process: String, FiniteTLAValueDomain {
         case only
@@ -13,7 +14,7 @@ private enum ActorCounter {
         static let finiteValues: [Self] = [.only]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 

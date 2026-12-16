@@ -1,8 +1,9 @@
+import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 private enum IdentitySensitiveSymmetryModel {
 
     enum Member: String, FiniteTLAValueDomain {
@@ -11,7 +12,7 @@ private enum IdentitySensitiveSymmetryModel {
         static let finiteValues: [Self] = [.a, .b]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var member: Member
     }
 

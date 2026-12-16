@@ -2,19 +2,20 @@ import SwiftTLACompilerSupport
 import SwiftSyntax
 import SwiftTLA
 
-/// The syntax of a pair of machines: `#spec(running: A.self, B.self) { a, b, link in … }`.
+/// Reads the two model names, role bindings and authored body of a pair.
 package enum PairedSpecificationSyntax {
     package struct Specification {
         /// The Swift names of the two nested models, in the order written.
         package let first: String
         package let second: String
-        /// The closure's names for the two machines and for the link between them.
+        /// The local names for the two machines and for the link between them.
         package let firstHandle: String
         package let secondHandle: String
         package let linkHandle: String
-        /// The number of messages one queue holds, when the author wrote `capacity:`.
+        /// The number of messages one queue holds, when the author supplies a capacity.
         package let capacity: Int?
-        package let closure: ClosureExprSyntax
+        package let statements: CodeBlockItemListSyntax
+        package let source: Syntax
     }
 
     /// One `Deliver(sender.effects.effect, to: receiver, as: .action, unaccepted: .discard)` statement.
@@ -35,61 +36,88 @@ package enum PairedSpecificationSyntax {
         package let actionExpression: MemberAccessExprSyntax
     }
 
-    /// The pair's specification, or nil when `spec` is not written with `running:`.
     package static func find(in members: MemberBlockItemListSyntax) throws -> Specification? {
-        let declarations = members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.filter {
-            $0.bindings.contains { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "spec" }
+        let methods = members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { method in
+            method.name.text == "pair" && method.attributes.contains { element in
+                guard let attribute = element.as(AttributeSyntax.self) else { return false }
+                return pairType(attribute.attributeName, named: "PairBuilder")?.count == 0
+            }
         }
-        guard declarations.count == 1, let declaration = declarations.first, declaration.bindings.count == 1,
-              let binding = declaration.bindings.first else { return nil }
-        let expression = binding.initializer?.value ?? ModelSpecificationSyntax.singleGetterExpression(binding)
-        guard let macro = expression?.as(MacroExpansionExprSyntax.self), macro.macroName.text == "spec",
-              macro.arguments.first?.label?.text == "running" else { return nil }
-        guard declaration.modifiers.contains(where: { $0.name.text == "static" }) else {
-            throw SourceParseDiagnostic(message: "Declare the pair's spec as a static property.", source: declaration)
+        guard let method = methods.first else { return nil }
+        guard methods.count == 1 else {
+            throw SourceParseDiagnostic(message: "Declare one pair in this model.", source: methods.last ?? method)
         }
-        return try specification(of: macro)
+        return try specification(of: method, capacity: queueCapacity(in: members))
     }
 
-    /// Reads `#spec(running: First.self, Second.self[, capacity: n]) { first, second, link in … }`.
-    package static func specification(of macro: some FreestandingMacroExpansionSyntax) throws -> Specification {
-        func metatype(_ expression: ExprSyntax) -> String? {
-            guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self" else { return nil }
-            return member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
-        }
-        let arguments = Array(macro.arguments)
-        guard arguments.count == 2 || arguments.count == 3, arguments[1].label == nil,
-              let first = metatype(arguments[0].expression), let second = metatype(arguments[1].expression),
-              first != second else {
-            throw SourceParseDiagnostic(
-                message: "Name two different nested models: #spec(running: First.self, Second.self) { first, second, link in … }.",
-                source: macro)
-        }
-        var capacity: Int?
-        if arguments.count == 3 {
-            guard arguments[2].label?.text == "capacity", let value = SourceIntegerLiteral.value(arguments[2].expression),
-                  value >= 1 else {
-                throw SourceParseDiagnostic(message: "Give the queue size as a positive integer literal: capacity: 2.",
-                    source: arguments[2])
+    private static func queueCapacity(in members: MemberBlockItemListSyntax) throws -> Int? {
+        let declarations = members.compactMap { $0.decl.as(VariableDeclSyntax.self) }.filter { declaration in
+            declaration.bindings.contains {
+                $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName == "queueCapacity"
             }
-            capacity = value
         }
-        guard let closure = macro.trailingClosure, macro.additionalTrailingClosures.isEmpty else {
-            throw SourceParseDiagnostic(message: "Write the wires and the rules of the pair in one trailing closure.", source: macro)
+        guard let declaration = declarations.first else { return nil }
+        guard declarations.count == 1, declaration.bindings.count == 1,
+              declaration.bindingSpecifier.tokenKind == .keyword(.let),
+              declaration.modifiers.contains(where: { $0.name.text == "static" }),
+              let value = declaration.bindings.first?.initializer?.value,
+              let capacity = SourceIntegerLiteral.value(value), capacity >= 1 else {
+            throw SourceParseDiagnostic(message: "Give the queue size as a positive integer literal: static let queueCapacity = 2.",
+                source: declaration)
         }
-        let handles = ModelSpecificationSyntax.parameterNames(in: closure)
-        guard handles.count == 3, Set(handles).count == 3, !handles.contains("_") else {
-            throw SourceParseDiagnostic(message: "Name the two machines and the link: { first, second, link in … }.", source: closure)
+        return capacity
+    }
+
+    private static func specification(of method: FunctionDeclSyntax, capacity: Int?) throws -> Specification {
+        let parameters = Array(method.signature.parameterClause.parameters)
+        guard method.modifiers.contains(where: { $0.name.text == "static" }),
+              method.genericParameterClause == nil, method.genericWhereClause == nil,
+              method.signature.effectSpecifiers == nil, parameters.count == 3,
+              parameters.allSatisfy({ $0.defaultValue == nil && $0.ellipsis == nil }),
+              let first = pairedMemberType(parameters[0].type),
+              let second = pairedMemberType(parameters[1].type), first != second,
+              pairType(parameters[2].type, named: "PairLink")?.count == 0,
+              let result = method.signature.returnClause?.type.as(ArrayTypeSyntax.self),
+              let element = result.element.as(SomeOrAnyTypeSyntax.self), element.someOrAnySpecifier.text == "any",
+              pairType(element.constraint, named: "PairComponent")?.count == 0,
+              let body = method.body else {
+            throw SourceParseDiagnostic(message: "Write @PairBuilder static func pair(first: MachineInPair<First>, "
+                + "second: MachineInPair<Second>, link: PairLink) -> [any PairComponent].", source: method)
+        }
+        let handles = parameters.map { ($0.secondName ?? $0.firstName).sourceIdentifierName }
+        guard Set(handles).count == 3, !handles.contains("_") else {
+            throw SourceParseDiagnostic(message: "Give the two machines and the link distinct parameter names.", source: method)
         }
         return Specification(first: first, second: second, firstHandle: handles[0], secondHandle: handles[1],
-            linkHandle: handles[2], capacity: capacity, closure: closure)
+            linkHandle: handles[2], capacity: capacity, statements: body.statements, source: Syntax(method))
     }
 
-    /// The model named in `running:`. It must be declared inside the pair, because a macro reads only the
-    /// declaration it is attached to.
+    private static func pairedMemberType(_ type: TypeSyntax) -> String? {
+        guard let arguments = pairType(type, named: "MachineInPair"), arguments.count == 1,
+              let member = arguments.first?.argument.as(IdentifierTypeSyntax.self), member.genericArgumentClause == nil else { return nil }
+        return member.name.sourceIdentifierName
+    }
+
+    /// Reads public pair types with their optional SwiftTLA qualification.
+    private static func pairType(_ type: TypeSyntax, named name: String) -> GenericArgumentListSyntax? {
+        let arguments: GenericArgumentClauseSyntax?
+        if let identifier = type.as(IdentifierTypeSyntax.self), identifier.name.text == name {
+            arguments = identifier.genericArgumentClause
+        } else if let member = type.as(MemberTypeSyntax.self), member.name.text == name,
+                  let module = member.baseType.as(IdentifierTypeSyntax.self), module.name.text == "SwiftTLA",
+                  module.genericArgumentClause == nil {
+            arguments = member.genericArgumentClause
+        } else {
+            return nil
+        }
+        return arguments?.arguments ?? GenericArgumentListSyntax([])
+    }
+
+    /// Each model is nested in the pair, where the model macro can read its declaration.
     package static func nestedModel(named name: String, in members: MemberBlockItemListSyntax, pair: String,
-                                    at closure: ClosureExprSyntax) throws -> EnumDeclSyntax {
-        if let model = members.compactMap({ $0.decl.as(EnumDeclSyntax.self) }).first(where: { $0.name.text == name }) {
+                                    at site: Syntax) throws -> StructDeclSyntax {
+        for item in members {
+            guard let model = item.decl.as(StructDeclSyntax.self), model.name.sourceIdentifierName == name else { continue }
             let isModel = model.attributes.contains {
                 guard let type = $0.as(AttributeSyntax.self)?.attributeName else { return false }
                 return type.as(IdentifierTypeSyntax.self)?.name.text == "TLAModel"
@@ -100,16 +128,12 @@ package enum PairedSpecificationSyntax {
             }
             return model
         }
-        if members.contains(where: { $0.decl.as(StructDeclSyntax.self)?.name.text == name }) {
-            throw SourceParseDiagnostic(message: "Declare '\(name)' as a case-less enum with @TLAModel: a machine in a pair has effects.",
-                source: closure)
-        }
         throw SourceParseDiagnostic(
             message: "Declare the model '\(name)' inside '\(pair)'. The pair reads the two models from its own declaration.",
-            source: closure)
+            source: site)
     }
 
-    /// Whether a statement of the pair's closure is a `Deliver` call.
+    /// Whether a statement of the pair's body is a `Deliver` call.
     package static func deliveryCall(_ item: CodeBlockItemSyntax) -> FunctionCallExprSyntax? {
         guard case .expr(let expression) = item.item, let call = expression.as(FunctionCallExprSyntax.self),
               call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Deliver" else { return nil }

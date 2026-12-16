@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 import Foundation
 import Testing
@@ -134,7 +135,7 @@ struct CompilerBoundaryDiagnosticTests {
         }
         try #require(mutant != original)
         do {
-            _ = try CompiledModel(source: mutant, declarationNamed: "EvaluatedNumericEnumProjectionFixture")
+            _ = try CompiledModel(fixtureSource: mutant, declarationNamed: "EvaluatedNumericEnumProjectionFixture")
             Issue.record("An arithmetic action with an incompatible source or target type compiled")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unsupportedGeneratedValueShape)
@@ -1208,14 +1209,22 @@ struct CompilerBoundaryDiagnosticTests {
         }
     }
 
-    @Test("#spec rejects unnamed inline Algorithm and Validation builders")
+    @Test("External Swift rejects the removed specification macro and step builders")
     func macroRejectsInlineBuilders() throws {
         let build = try buildExternalConsumer("InvalidInlineSpecBuilder")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("Use an immutable let binding for Algorithm or Validation"))
-        for line in [5, 9, 13] {
-            #expect(build.output.contains("main.swift:\(line):"))
+        let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
+        #expect(errors.contains { $0.contains("main.swift:6:") && $0.contains("no macro named 'spec'") },
+            "\(build.output)")
+        for (line, name) in [(7, "Algorithm"), (8, "Algorithm"), (9, "Do"), (10, "Do")] {
+            #expect(errors.contains { error in
+                error.contains("main.swift:\(line):") && (
+                    error.contains("cannot find '\(name)' in scope")
+                    || error.contains("has no member named '\(name)'")
+                    || (error.contains("'\(name)'") && error.contains("is inaccessible"))
+                )
+            }, "\(build.output)")
         }
     }
 
@@ -1267,7 +1276,7 @@ struct CompilerBoundaryDiagnosticTests {
         defer { try? FileManager.default.removeItem(at: url) }
 
         // Like a definition nothing uses, a procedure no step calls is accepted and neither compiled nor exported.
-        let model = try CompiledModel(contentsOf: url, declarationNamed: "UncalledProcedureMachine")
+        let model = try CompiledModel(fixtureContentsOf: url, declarationNamed: "UncalledProcedureMachine")
         #expect(model.specification.description.procedures.isEmpty)
         let module = try model.render().tlaBundle.root.tla
         #expect(!module.contains("enter") && !module.contains("stack"))

@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Foundation
 import Testing
 import SwiftParser
@@ -9,9 +10,9 @@ import SwiftTLACompilerSupport
 import SwiftTLAMacros
 import UpstreamParity
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CartesianInitialSelection {
-    struct State {
+    @_FixtureState struct State {
         var left: Int
         var right: Int
     }
@@ -33,9 +34,9 @@ private enum CartesianInitialSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum EmptyInitialSelection {
-    struct State {
+    @_FixtureState struct State {
         var count: Int
     }
 
@@ -55,9 +56,9 @@ private enum EmptyInitialSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum DuplicateExecutionPaths {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -77,9 +78,9 @@ private enum DuplicateExecutionPaths {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum NestedChoiceExecution {
-    struct State {
+    @_FixtureState struct State {
         var x: Int = 0
         var y: Int = 0
     }
@@ -105,9 +106,9 @@ private enum NestedChoiceExecution {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum HiddenControlAlternatives {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -131,9 +132,9 @@ private enum HiddenControlAlternatives {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CheckedExecutionOverflow {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 9_223_372_036_854_775_807
     }
 
@@ -151,9 +152,9 @@ private enum CheckedExecutionOverflow {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CheckedSubtractionOverflow {
-    struct State {
+    @_FixtureState struct State {
         var count: Int
     }
 
@@ -173,9 +174,9 @@ private enum CheckedSubtractionOverflow {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CheckedSubtractionUnderflow {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = -9_223_372_036_854_775_807
     }
 
@@ -193,9 +194,9 @@ private enum CheckedSubtractionUnderflow {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CheckedNestedNegation {
-    struct State {
+    @_FixtureState struct State {
         var count: Int
     }
 
@@ -215,9 +216,9 @@ private enum CheckedNestedNegation {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CheckedExecutionBeyondTLCIntegerRange {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 2_147_483_647
     }
 
@@ -235,9 +236,9 @@ private enum CheckedExecutionBeyondTLCIntegerRange {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum ReachableInvariantFailure {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -707,7 +708,7 @@ private enum ReachableInvariantFailure {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CheckedRecordConversion {
 
     enum Level: Int, CaseIterable, FiniteTLAValueDomain {
@@ -717,7 +718,7 @@ private enum CheckedRecordConversion {
     }
     struct IntegerRecord: Hashable, Sendable { let count: Int }
     struct FiniteRecord: Hashable, Sendable { let count: Level }
-    struct State {
+    @_FixtureState struct State {
         var record: IntegerRecord
     }
 

@@ -1,10 +1,11 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// `increment` is always enabled. `claim` is enabled once.
-@TLAModel
+@TLAModel(.fixture)
 enum ConcurrentSendCounter {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
         var claims: Int = 0
     }

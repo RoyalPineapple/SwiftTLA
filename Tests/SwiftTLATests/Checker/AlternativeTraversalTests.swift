@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 import Foundation
 import SwiftParser
@@ -157,9 +158,9 @@ struct AlternativeTraversalTests {
 }
 
 /// One selection yields a successor and finishes; the other yields one and then exceeds the call depth.
-@TLAModel
+@TLAModel(.fixture)
 private enum AlternativeYieldThenLimitModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var result: Int = 0
     }
 

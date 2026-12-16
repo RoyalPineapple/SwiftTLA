@@ -1,9 +1,7 @@
 # Bluetooth sketch for "check two machines together"
 
 This was the sketch for [the proposal](CheckingMachinesTogether.md), written before the language had `running:`, `Deliver`, `link` and `unaccepted:`.
-The built example is `Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift`. It differs in one place:
-the two `Do(Action.linkRequested, …)` steps are one step with an `If`, because action names are unique.
-The comments marked CHANGE are the differences from the former `BluetoothModel.swift` and `PeripheralModel.swift`.
+The current [BluetoothLink example](../../Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift) uses nested struct models and a typed `@PairBuilder` method. One `linkRequested` action selects its reply. The comments marked CHANGE in the historical sketch describe its differences from the former `BluetoothModel.swift` and `PeripheralModel.swift`.
 
 ```swift
 import SwiftTLA

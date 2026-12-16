@@ -58,12 +58,12 @@ struct ClosedInitialValueFoldingTests {
 
     @Test("the default start folds in the compile; one without a value is the compiler's diagnostic at the field")
     func unevaluableDefaultStartIsACompilerDiagnostic() throws {
-        let model = try CompiledModel(source: defaultStartModel.replacingOccurrences(of: "DIVIDED", with: "6 / 2"),
+        let model = try CompiledModel(fixtureSource: defaultStartModel.replacingOccurrences(of: "DIVIDED", with: "6 / 2"),
             declarationNamed: "DividedStart")
         #expect(model.specification.preferredStart?.map(\.field) == ["count"])
         #expect(model.specification.preferredStart?.map(\.value) == [.integer(3)])
         do {
-            _ = try CompiledModel(source: defaultStartModel.replacingOccurrences(of: "DIVIDED", with: "6 / 0"),
+            _ = try CompiledModel(fixtureSource: defaultStartModel.replacingOccurrences(of: "DIVIDED", with: "6 / 0"),
                 declarationNamed: "DividedStart")
             Issue.record("A division by zero has no value")
         } catch let diagnostic as CompilationDiagnostic {

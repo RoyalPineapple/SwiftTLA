@@ -24,7 +24,7 @@ struct AuthoredReadIdentityTests {
     }
 
     private func compile() throws -> CompiledModel {
-        try CompiledModel(source: """
+        try CompiledModel(fixtureSource: """
             enum \(Self.model) {
                 \(Self.declarations)
                 static var spec: TLASpec {

@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum TypedParameterSelection {
-    struct State {
+    @_FixtureState struct State {
         var result: Int = 0
     }
 
@@ -20,9 +21,9 @@ enum TypedParameterSelection {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum BoundOrderedAssignment {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
         var copied: Int = 0
     }
@@ -41,7 +42,7 @@ enum BoundOrderedAssignment {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum CollectionParameterUpdates {
     enum Key: String, CaseIterable, FiniteTLAValueDomain {
         case first, second
@@ -49,7 +50,7 @@ enum CollectionParameterUpdates {
         static let finiteValues = allCases
     }
 
-    struct State {
+    @_FixtureState struct State {
         var table: [Key: Int]
         var partial: [Key: Int] = [:]
         var sequence: ZeroBasedSequence<Int>

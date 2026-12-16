@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Testing
 import SwiftSyntax
 @testable import SwiftTLA

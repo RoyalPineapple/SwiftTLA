@@ -1,12 +1,13 @@
+import CompilerFixtures
 import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 import Testing
 import UpstreamParity
 
-@TLAModel
+@TLAModel(.fixture)
 enum SampledRegisterProbeCounter {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 

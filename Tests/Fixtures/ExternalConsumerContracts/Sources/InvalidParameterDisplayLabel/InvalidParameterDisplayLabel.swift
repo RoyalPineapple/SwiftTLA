@@ -3,11 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct InvalidParameterDisplayLabel {
-    static var spec: TLASpec {
-        #spec("InvalidParameterDisplayLabel") { scope in
-            let valid = scope.parameter(as: Int.self, in: 0...2)
-            let empty = scope.parameter(as: Int.self, in: 0...2, label: "")
-            Invariant("safe") { valid >= 0 }
-        }
-    }
+    @TLAName(label: "") let count: Int
+    var value = 0
+
+    @Action("step") mutating func step() { value = count }
 }

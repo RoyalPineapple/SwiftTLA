@@ -29,6 +29,21 @@ struct PairedMachineTLCTests {
         print("LendingDesk pair: generated \(graph.transitions.count) states, TLC \(distinct)")
     }
 
+    @Test("The struct pair's typed payload wire has the same reachable state count in Swift and pinned TLC",
+          .enabled(if: pinnedTLCIsInstalled))
+    func structPairPayloadDelivery() throws {
+        let report = try MeterAndLog.Machine.makeMachine().checkReport(
+            properties: [.NoUnacceptedMessage, .NoQueueOverfill], checkDeadlock: false, maximumStates: 100_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("The struct pair did not exhaust its graph: \(report)")
+            return
+        }
+        let rendered = try compiledFixture(MeterAndLog.self, in: "PairedMachineCheckingFixtures.swift").render()
+        let (distinct, output) = try pinnedTLCDistinctStates(rendered, id: "struct-meter-and-log",
+            checking: ["NoUnacceptedMessage", "NoQueueOverfill"])
+        #expect(distinct == graph.transitions.count, "\(output)")
+    }
+
     @Test("The typed receiver stores payloads in FIFO order in the generated pair and in pinned TLC",
           .enabled(if: pinnedTLCIsInstalled))
     func typedPayloadDelivery() throws {
@@ -58,10 +73,10 @@ struct PairedMachineTLCTests {
         let file = testSourceFile("PairedMachineCheckingFixtures.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
         // MeterAndLog uses the same spelling. Change only the wire next to this fixture's goal.
-        let route = "as: Log.Action.Delivery.record)\n            Reachable(\"storedReadings\")"
+        let route = "as: Log.Action.Delivery.record)\n        Reachable(\"storedReadings\")"
         try #require(source.components(separatedBy: route).count == 2)
         let wrong = source.replacingOccurrences(of: route,
-            with: "as: Log.Action.Delivery.discard)\n            Reachable(\"storedReadings\")")
+            with: "as: Log.Action.Delivery.discard)\n        Reachable(\"storedReadings\")")
         let result = try runExternalGeneratedConsumer(files: [(file.lastPathComponent, wrong), ("CheckWrongWire.swift", """
             @main struct CheckWrongWire {
                 static func main() throws {

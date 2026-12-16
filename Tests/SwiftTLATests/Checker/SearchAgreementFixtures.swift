@@ -1,54 +1,48 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// Four states and four edges; nothing to violate, fail or reach.
 @TLAModel
-enum SearchAgreementDiamond {
-    struct State {
-        var left: Int = 0
-        var right: Int = 0
+struct SearchAgreementDiamond {
+    var left: Int = 0
+    var right: Int = 0
+
+    @Action("raiseLeft") mutating func raiseLeft() {
+        require(left == 0)
+        left = 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case raiseLeft
-        case raiseRight
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SearchAgreementDiamond") { state in
-            Do(Action.raiseLeft, when: state.left == 0) { Assign(state.left, to: 1) }
-            Do(Action.raiseRight, when: state.right == 0) { Assign(state.right, to: 1) }
-        }
+    @Action("raiseRight") mutating func raiseRight() {
+        require(right == 0)
+        right = 1
     }
 }
 
 /// The initial state has a harmless first successor and a violating second successor.
 @TLAModel
-enum SearchAgreementLimitBeforeViolation {
-    struct State {
-        var value: Int = 0
+struct SearchAgreementLimitBeforeViolation {
+    var value: Int = 0
+
+    @Action("stepToOne") mutating func stepToOne() {
+        require(value == 0)
+        value = 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case stepToOne
-        case stepToTwo
+    @Action("stepToTwo") mutating func stepToTwo() {
+        require(value == 0)
+        value = 2
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SearchAgreementLimitBeforeViolation") { state in
-            Do(Action.stepToOne, when: state.value == 0) { Assign(state.value, to: 1) }
-            Do(Action.stepToTwo, when: state.value == 0) { Assign(state.value, to: 2) }
-            Invariant("BelowTwo") { state.value < 2 }
-            Reachable("FirstSuccessor") { state.value == 1 }
-            Reachable("Never") { state.value == 3 }
-        }
-    }
+    @Invariant("BelowTwo") var belowTwo: Bool { value < 2 }
+    @Reachable("FirstSuccessor") var firstSuccessor: Bool { value == 1 }
+    @Reachable("Never") var never: Bool { value == 3 }
 }
 
 /// A two-state cycle returns to the initial state at behavior length three.
-@TLAModel
+@TLAModel(.fixture)
 enum SearchAgreementLevelBoundedCycle {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -66,48 +60,37 @@ enum SearchAgreementLevelBoundedCycle {
 
 /// The first action divides by zero in the initial state; the second action still leads on.
 @TLAModel
-enum SearchAgreementFailingStep {
-    struct State {
-        var value: Int = 0
-        var quotient: Int = 0
+struct SearchAgreementFailingStep {
+    var value: Int = 0
+    var quotient: Int = 0
+
+    @Action("divide") mutating func divide() {
+        quotient = 2 / value
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case divide
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SearchAgreementFailingStep") { state in
-            Do(Action.divide) { Assign(state.quotient, to: 2 / state.value) }
-            Do(Action.advance, when: state.value < 1) { Assign(state.value, to: state.value + 1) }
-        }
+    @Action("advance") mutating func advance() {
+        require(value < 1)
+        value += 1
     }
 }
 
 /// Two of the three states match the reachability goal.
 @TLAModel
-enum SearchAgreementRepeatedGoal {
-    struct State {
-        var value: Int = 0
+struct SearchAgreementRepeatedGoal {
+    var value: Int = 0
+
+    @Action("advance") mutating func advance() {
+        require(value < 2)
+        value += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SearchAgreementRepeatedGoal") { state in
-            Do(Action.advance, when: state.value < 2) { Assign(state.value, to: state.value + 1) }
-            Reachable("Positive") { state.value > 0 }
-        }
-    }
+    @Reachable("Positive") var positive: Bool { value > 0 }
 }
 
 /// Three complete states that a view on `phase` merges into two.
-@TLAModel
+@TLAModel(.fixture)
 enum SearchAgreementViewedCounter {
-    struct State {
+    @_FixtureState struct State {
         var phase: Int = 0
         var history: Int = 0
     }
@@ -129,9 +112,9 @@ enum SearchAgreementViewedCounter {
 
 /// A view on `phase` merges the third complete state into the first. The state that breaks
 /// `historyBelowTwo` is therefore never a new view state; `phaseStaysZero` breaks in the second state.
-@TLAModel
+@TLAModel(.fixture)
 enum SearchAgreementViewedInvariants {
-    struct State {
+    @_FixtureState struct State {
         var phase: Int = 0
         var history: Int = 0
     }

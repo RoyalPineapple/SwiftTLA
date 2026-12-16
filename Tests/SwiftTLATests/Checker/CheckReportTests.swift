@@ -284,7 +284,7 @@ struct CheckReportTests {
 
     @Test("A selected postcondition uses the summary of the actual exhausted search")
     func postconditionOutcome() throws {
-        let scenarios = try CheckingPostconditionModel.Machine.validationScenarios()
+        let scenarios = CheckingPostconditionModel.scenarios()
         let complete = try #require(scenarios.first { $0.postconditionName == "ExpectedDiameter" })
         let rejected = try #require(scenarios.first { $0.postconditionName == "RejectedDiameter" })
         for (scenario, verdict) in [(complete, ValidationExpectation.satisfied), (rejected, .violated)] {
@@ -298,6 +298,13 @@ struct CheckReportTests {
             #expect(report.postconditionResult?.result.expected == verdict)
             #expect(report.selectionSummary == .metWithinScope)
         }
+
+        typealias Scenario = CheckingPostconditionModel.Machine.ValidationScenario
+        let mislabelled = Scenario.run("Wrong expectation", checking: [], deadlock: nil,
+            postcondition: .expectedDiameter, expectingPostcondition: .violated)
+        let mismatched = try mislabelled.checkReport(maximumStates: 10)
+        #expect(mismatched.postconditionResult?.result.observed == .satisfied)
+        #expect(mismatched.selectionSummary == .failed)
 
         let report = try complete.checkReport(maximumStates: 1)
         let result = try #require(report.postconditionResult)

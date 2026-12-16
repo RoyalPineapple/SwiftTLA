@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 import Testing
@@ -168,14 +169,14 @@ struct ViewRefinementTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum RefinementViewWalk {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Int>([0, 1, 2])) let limit: Int
         let includeTerminalStart: Bool
     }
 
-    struct State {
+    @_FixtureState struct State {
         var phase: Int = 0
         var history: Int
     }

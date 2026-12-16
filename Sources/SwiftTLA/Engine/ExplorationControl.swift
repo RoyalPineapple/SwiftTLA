@@ -279,22 +279,7 @@ struct ExplorationControl {
             self.failureRecorded = failureRecorded
         }
 
-        public struct Fields: Sendable {
-            public let phase: SwiftTLA.SharedVariable<Phase>
-            public let outcome: SwiftTLA.SharedVariable<Outcome>
-            public let discovered: SwiftTLA.SharedVariable<Int>
-            public let head: SwiftTLA.SharedVariable<Int>
-            public let layerEnd: SwiftTLA.SharedVariable<Int>
-            public let level: SwiftTLA.SharedVariable<Int>
-            public let visiting: SwiftTLA.SharedVariable<Bool>
-            public let failureRecorded: SwiftTLA.SharedVariable<Bool>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(phase: scope._registerField("phase", tlaName: nil, label: nil, fixedValue: .admitting), outcome: scope._registerField("outcome", tlaName: nil, label: nil, fixedValue: .running), discovered: scope._registerField("discovered", tlaName: nil, label: nil, fixedValue: 0), head: scope._registerField("head", tlaName: nil, label: nil, fixedValue: 0), layerEnd: scope._registerField("layerEnd", tlaName: nil, label: nil, fixedValue: 0), level: scope._registerField("level", tlaName: nil, label: nil, fixedValue: 0), visiting: scope._registerField("visiting", tlaName: nil, label: nil, fixedValue: false), failureRecorded: scope._registerField("failureRecorded", tlaName: nil, label: nil, fixedValue: false))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.discovered: .init(swiftName: "discovered", formalName: "discovered"), \State.head: .init(swiftName: "head", formalName: "head"), \State.layerEnd: .init(swiftName: "layerEnd", formalName: "layerEnd"), \State.level: .init(swiftName: "level", formalName: "level"), \State.visiting: .init(swiftName: "visiting", formalName: "visiting"), \State.failureRecorded: .init(swiftName: "failureRecorded", formalName: "failureRecorded")]
@@ -303,8 +288,6 @@ struct ExplorationControl {
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.phase: "phase", \State.outcome: "outcome", \State.discovered: "discovered", \State.head: "head", \State.layerEnd: "layerEnd", \State.level: "level", \State.visiting: "visiting", \State.failureRecorded: "failureRecorded"]
         }
-
-        public typealias InitialDomains = Void
     }
 
     struct Configuration {
@@ -318,15 +301,6 @@ struct ExplorationControl {
             self.`budget` = `budget`
          }
 
-        public struct Fields: Sendable {
-            public let `budget`: SwiftTLA.ModelParameter<Int>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "budget", _sourceOffset: 93, _sourceLength: 6)
-            return Fields(budget: _field0)
-        }
-
         public static var modelCompilationIdentity: String? {
             ExplorationControl.Machine._configurationIdentity
         }
@@ -337,12 +311,6 @@ struct ExplorationControl {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try ExplorationControl.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`budget`, to: self.`budget`)
-            }
         }
     }
 
@@ -416,6 +384,14 @@ struct ExplorationControl {
                 .exhaustedMeansNothingPending: "exhaustedMeansNothingPending",
                 .exhaustedMeansNoRecordedFailure: "exhaustedMeansNoRecordedFailure",
                 .visitingOnlyWhileExpanding: "visitingOnlyWhileExpanding"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.ordered: .init(file: "ExplorationControl.swift", line: 146, column: 5, endLine: 148, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .doneHasOutcome: .init(file: "ExplorationControl.swift", line: 150, column: 5, endLine: 152, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .everyLayerIsNonempty: .init(file: "ExplorationControl.swift", line: 154, column: 5, endLine: 156, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .exhaustedMeansNothingPending: .init(file: "ExplorationControl.swift", line: 158, column: 5, endLine: 160, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 162, column: 5, endLine: 164, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
+                .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 166, column: 5, endLine: 168, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = ExplorationControl.Machine
@@ -2733,10 +2709,6 @@ struct ExplorationControl {
             }
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension ExplorationControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
@@ -2748,7 +2720,7 @@ extension ExplorationControl.Outcome: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.Fo
 extension ExplorationControl.State: SwiftTLA._AuthoredModelState {
 }
 
-extension ExplorationControl.Configuration: SwiftTLA._AuthoredConfiguration {
+extension ExplorationControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension ExplorationControl: SwiftTLA.ModelDefinition {

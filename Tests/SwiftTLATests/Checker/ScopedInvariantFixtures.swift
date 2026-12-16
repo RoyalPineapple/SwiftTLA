@@ -1,13 +1,14 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ScopedInvariantMachine {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Set<Int>>([Set<Int>([1, 2])])) package let nodes: Set<Int>
     }
 
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -29,11 +30,11 @@ enum ScopedInvariantMachine {
                         Goto(Action.Label.visit)
                     }
                     let unvisited = Invariant { visited == false }
-                    SwiftTLA.Validation("all", label: "All") {
+                    Validation("all", label: "All") {
                         Bind(config.nodes, to: [1, 2])
                     }.expect(unvisited, .violated)
                 })
-                SwiftTLA.Validation("selected", label: "Selected") {
+                Validation("selected", label: "Selected") {
                     Bind(config.nodes, to: [1, 2])
                 }.checking(only: [stable, top])
             }

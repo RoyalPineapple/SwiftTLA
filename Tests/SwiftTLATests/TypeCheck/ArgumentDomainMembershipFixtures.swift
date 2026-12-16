@@ -1,14 +1,15 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// An action over records built from a configured integer range and an enumeration.
-@TLAModel
+@TLAModel(.fixture)
 enum RecordArgumentOverConfiguredRange {
-    struct Configuration: Sendable {
+    @_FixtureConfiguration struct Configuration: Sendable {
         let limit: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var current = 1
         var accepted = 0
         var rejected = 0
@@ -48,15 +49,15 @@ enum RecordArgumentOverConfiguredRange {
 }
 
 /// One action for each shape of domain that holds an integer range. Each action records its own number.
-@TLAModel
+@TLAModel(.fixture)
 enum ArgumentDomainShapes {
-    struct Configuration: Sendable {
+    @_FixtureConfiguration struct Configuration: Sendable {
         let limit: Int
         let skip: Int
         let wide: Bool
     }
 
-    struct State {
+    @_FixtureState struct State {
         var last = 0
     }
 

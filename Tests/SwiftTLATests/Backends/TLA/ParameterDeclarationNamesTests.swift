@@ -53,7 +53,7 @@ import Testing
         }
         """
         do {
-            _ = try CompiledModel(source: source, declarationNamed: "UnavailableName")
+            _ = try CompiledModel(fixtureSource: source, declarationNamed: "UnavailableName")
             Issue.record("Accepted unavailable name '\(requested)'")
         } catch let error as CompilationDiagnostic {
             #expect(error.code == .invalidFormalDeclaration)
@@ -172,9 +172,9 @@ import Testing
         let build = try buildExternalConsumer("InvalidParameterDisplayLabel")
         #expect(build.status != 0)
         let diagnostics = build.output.split(separator: "\n").filter {
-            $0.contains("A parameter label requires one nonempty string literal without interpolation.")
+            $0.contains("Use a nonempty literal display label.")
         }
         #expect(!diagnostics.isEmpty, "Expected a parameter-label diagnostic: \(build.output)")
-        #expect(build.output.contains("InvalidParameterDisplayLabel.swift:9:"))
+        #expect(build.output.contains("InvalidParameterDisplayLabel.swift:6:"))
     }
 }

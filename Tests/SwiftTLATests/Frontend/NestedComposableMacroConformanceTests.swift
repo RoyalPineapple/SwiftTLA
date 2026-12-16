@@ -93,12 +93,12 @@ struct NestedComposableMacroConformanceTests {
         }
     }
 
-    @Test("@TLAModel rejects arbitrary instance state")
-    func modelWithInstanceStoredStateDoesNotTypeCheck() throws {
+    @Test("@TLAModel rejects reference-typed state")
+    func modelWithReferenceStateDoesNotTypeCheck() throws {
         let build = try buildExternalConsumer("InvalidModelStoredState")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("@TLAModel models cannot declare instance stored properties"))
+        #expect(build.output.contains("unregistered Swift type MutableReferenceState"))
     }
 
     @Test("@TLAModel rejects dynamic formal module names")
@@ -106,7 +106,7 @@ struct NestedComposableMacroConformanceTests {
         let build = try buildExternalConsumer("InvalidDynamicModelName")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("#spec requires a literal module name"))
+        #expect(build.output.contains("Use a string literal containing a valid TLA+ module name in @TLAModel(named:)."))
     }
 
     @Test("@TLAModel rejects class and actor declarations")
@@ -124,7 +124,7 @@ struct NestedComposableMacroConformanceTests {
         let build = try buildExternalConsumer("InvalidObservedModelState")
 
         #expect(build.status != 0)
-        #expect(build.output.contains("@TLAModel models cannot declare instance stored properties"))
+        #expect(build.output.contains("A model property has no observers."))
     }
 
     @Test("External clients compile against generated typed application surfaces")

@@ -7,7 +7,7 @@ extension ParserSession {
         guard property.role == .fairness,
               let call = singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self),
               let member = call.calledExpression.as(MemberAccessExprSyntax.self) else { return false }
-        return member.base == nil && member.declName.baseName.text == "weakForEachProcess"
+        return member.base == nil && ["weakForEachProcess", "strongForEachProcess"].contains(member.declName.baseName.text)
     }
 
     func processFairness(_ model: StructModelSyntax)
@@ -16,10 +16,11 @@ extension ParserSession {
         guard let property = declarations.first else { return (.none, []) }
         guard declarations.count == 1, property.parameters.isEmpty,
               let call = Self.singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self),
+              let rule = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text,
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
               call.arguments.count == 1, let argument = call.arguments.first,
               argument.label?.text == "excluding", let array = argument.expression.as(ArrayExprSyntax.self) else {
-            throw SourceParseDiagnostic(message: "Declare one .weakForEachProcess(excluding: [.turn, ...]) property.",
+            throw SourceParseDiagnostic(message: "Declare one .weakForEachProcess(excluding:) or .strongForEachProcess(excluding:) property.",
                 source: property.declaration)
         }
         var excluded: [AlgorithmLabelModel] = []
@@ -35,7 +36,7 @@ extension ParserSession {
             }
             excluded.append(label)
         }
-        return (.weak, excluded)
+        return (rule == "strongForEachProcess" ? .strong : .weak, excluded)
     }
 
     func decodeProcessFinished(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {

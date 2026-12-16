@@ -461,28 +461,7 @@ package struct ShortestTraceSearch {
             self.pc = pc
         }
 
-        public struct Fields: Sendable {
-            public let level: SwiftTLA.SharedVariable<[Int]>
-            public let parent: SwiftTLA.SharedVariable<[Int]>
-            public let parentEdge: SwiftTLA.SharedVariable<[Int]>
-            public let queue: SwiftTLA.SharedVariable<[Int]>
-            public let admitted: SwiftTLA.SharedVariable<Int>
-            public let head: SwiftTLA.SharedVariable<Int>
-            public let current: SwiftTLA.SharedVariable<Int>
-            public let edge: SwiftTLA.SharedVariable<Int>
-            public let candidate: SwiftTLA.SharedVariable<Int>
-            public let found: SwiftTLA.SharedVariable<Bool>
-            public let walker: SwiftTLA.SharedVariable<Int>
-            public let trace: SwiftTLA.SharedVariable<[Int]>
-            public let traceEdges: SwiftTLA.SharedVariable<[Int]>
-            public let pc: SwiftTLA.SharedVariable<Location>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(level: scope._registerField("level", tlaName: nil, label: nil, initial: initially.level), parent: scope._registerField("parent", tlaName: nil, label: nil, initial: initially.parent), parentEdge: scope._registerField("parentEdge", tlaName: nil, label: nil, initial: initially.parentEdge), queue: scope._registerField("queue", tlaName: nil, label: nil, fixedValue: []), admitted: scope._registerField("admitted", tlaName: nil, label: nil, fixedValue: 0), head: scope._registerField("head", tlaName: nil, label: nil, fixedValue: 0), current: scope._registerField("current", tlaName: nil, label: nil, fixedValue: 0), edge: scope._registerField("edge", tlaName: nil, label: nil, fixedValue: 0), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), found: scope._registerField("found", tlaName: nil, label: nil, fixedValue: false), walker: scope._registerField("walker", tlaName: nil, label: nil, fixedValue: 0), trace: scope._registerField("trace", tlaName: nil, label: nil, fixedValue: []), traceEdges: scope._registerField("traceEdges", tlaName: nil, label: nil, fixedValue: []), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .admit))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.level: .init(swiftName: "level", formalName: "level"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.parentEdge: .init(swiftName: "parentEdge", formalName: "parentEdge"), \State.queue: .init(swiftName: "queue", formalName: "queue"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.head: .init(swiftName: "head", formalName: "head"), \State.current: .init(swiftName: "current", formalName: "current"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.found: .init(swiftName: "found", formalName: "found"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.trace: .init(swiftName: "trace", formalName: "trace"), \State.traceEdges: .init(swiftName: "traceEdges", formalName: "traceEdges"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
@@ -490,21 +469,6 @@ package struct ShortestTraceSearch {
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.level: "level", \State.parent: "parent", \State.parentEdge: "parentEdge", \State.queue: "queue", \State.admitted: "admitted", \State.head: "head", \State.current: "current", \State.edge: "edge", \State.candidate: "candidate", \State.found: "found", \State.walker: "walker", \State.trace: "trace", \State.traceEdges: "traceEdges", \State.pc: "pc"]
-        }
-
-        public static func initially(in scope: SwiftTLA.SpecificationScope, level: SwiftTLA.FieldInitialValue<[Int]>, parent: SwiftTLA.FieldInitialValue<[Int]>, parentEdge: SwiftTLA.FieldInitialValue<[Int]>) -> Fields {
-            Fields(level: scope._registerField("level", tlaName: nil, label: nil, initial: level), parent: scope._registerField("parent", tlaName: nil, label: nil, initial: parent), parentEdge: scope._registerField("parentEdge", tlaName: nil, label: nil, initial: parentEdge), queue: scope._registerField("queue", tlaName: nil, label: nil, fixedValue: []), admitted: scope._registerField("admitted", tlaName: nil, label: nil, fixedValue: 0), head: scope._registerField("head", tlaName: nil, label: nil, fixedValue: 0), current: scope._registerField("current", tlaName: nil, label: nil, fixedValue: 0), edge: scope._registerField("edge", tlaName: nil, label: nil, fixedValue: 0), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), found: scope._registerField("found", tlaName: nil, label: nil, fixedValue: false), walker: scope._registerField("walker", tlaName: nil, label: nil, fixedValue: 0), trace: scope._registerField("trace", tlaName: nil, label: nil, fixedValue: []), traceEdges: scope._registerField("traceEdges", tlaName: nil, label: nil, fixedValue: []), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .admit))
-        }
-
-        public struct InitialDomains: Sendable {
-            public let level: SwiftTLA.FieldInitialValue<[Int]>
-            public let parent: SwiftTLA.FieldInitialValue<[Int]>
-            public let parentEdge: SwiftTLA.FieldInitialValue<[Int]>
-             public init(level: SwiftTLA.FieldInitialValue<[Int]>, parent: SwiftTLA.FieldInitialValue<[Int]>, parentEdge: SwiftTLA.FieldInitialValue<[Int]>) {
-                self.level = level
-                self.parent = parent
-                self.parentEdge = parentEdge
-            }
         }
     }
 
@@ -527,23 +491,6 @@ package struct ShortestTraceSearch {
             self.`goal` = `goal`
          }
 
-        public struct Fields: Sendable {
-            public let `stateCount`: SwiftTLA.ModelParameter<Int>
-            public let `offsets`: SwiftTLA.ModelParameter<[Int]>
-            public let `targets`: SwiftTLA.ModelParameter<[Int]>
-            public let `initial`: SwiftTLA.ModelParameter<[Int]>
-            public let `goal`: SwiftTLA.ModelParameter<Int>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "stateCount", _sourceOffset: 110, _sourceLength: 10)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 146, _sourceLength: 7)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 181, _sourceLength: 7)
-            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "initial", _sourceOffset: 216, _sourceLength: 7)
-            let _field4 = scope.parameter(as: Int.self, in: Int.all, _name: "goal", _sourceOffset: 251, _sourceLength: 4)
-            return Fields(stateCount: _field0, offsets: _field1, targets: _field2, initial: _field3, goal: _field4)
-        }
-
         public static var modelCompilationIdentity: String? {
             ShortestTraceSearch.Machine._configurationIdentity
         }
@@ -554,16 +501,6 @@ package struct ShortestTraceSearch {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try ShortestTraceSearch.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`stateCount`, to: self.`stateCount`)
-                SwiftTLA.Bind(Self._parameters.fields.`offsets`, to: self.`offsets`)
-                SwiftTLA.Bind(Self._parameters.fields.`targets`, to: self.`targets`)
-                SwiftTLA.Bind(Self._parameters.fields.`initial`, to: self.`initial`)
-                SwiftTLA.Bind(Self._parameters.fields.`goal`, to: self.`goal`)
-            }
         }
     }
 
@@ -694,6 +631,19 @@ package struct ShortestTraceSearch {
                 .traceIsWrittenFromTheGoalBack: "traceIsWrittenFromTheGoalBack",
                 .finishedTraceReachesAnInitialState: "finishedTraceReachesAnInitialState",
                 .terminates: "terminates"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "ShortestTraceSearch.swift", line: 236, column: 5, endLine: 253, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .queueHoldsEachVisitedStateOnce: .init(file: "ShortestTraceSearch.swift", line: 256, column: 5, endLine: 264, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .queueIsInLevelOrder: .init(file: "ShortestTraceSearch.swift", line: 268, column: 5, endLine: 274, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .levelIsOneMoreThanTheLevelOfTheStateFoundFrom: .init(file: "ShortestTraceSearch.swift", line: 278, column: 5, endLine: 290, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .expandedStatesHaveEverySuccessorVisited: .init(file: "ShortestTraceSearch.swift", line: 294, column: 5, endLine: 301, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .readEdgesOfTheCurrentStateLeadToVisitedStates: .init(file: "ShortestTraceSearch.swift", line: 304, column: 5, endLine: 310, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .foundMeansTheGoalIsVisited: .init(file: "ShortestTraceSearch.swift", line: 312, column: 5, endLine: 314, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .finishedSearchWithoutTheGoalVisitedEveryReachableState: .init(file: "ShortestTraceSearch.swift", line: 320, column: 5, endLine: 333, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .traceFollowsTheStatesFoundFrom: .init(file: "ShortestTraceSearch.swift", line: 337, column: 5, endLine: 348, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .traceIsWrittenFromTheGoalBack: .init(file: "ShortestTraceSearch.swift", line: 352, column: 5, endLine: 360, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
+                .finishedTraceReachesAnInitialState: .init(file: "ShortestTraceSearch.swift", line: 364, column: 5, endLine: 371, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = ShortestTraceSearch.Machine
@@ -4904,10 +4854,6 @@ package struct ShortestTraceSearch {
             }
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension ShortestTraceSearch.Configuration {
@@ -4923,7 +4869,7 @@ extension ShortestTraceSearch.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.
 extension ShortestTraceSearch.State: SwiftTLA._AuthoredModelState {
 }
 
-extension ShortestTraceSearch.Configuration: SwiftTLA._AuthoredConfiguration {
+extension ShortestTraceSearch.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension ShortestTraceSearch: SwiftTLA.ModelDefinition {

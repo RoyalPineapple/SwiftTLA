@@ -1,4 +1,4 @@
-/// One of the two machines of a pair, inside `#spec(running: First.self, Second.self) { first, second, link in … }`.
+/// A typed reference to a paired machine in the pair's `@PairBuilder` body.
 ///
 /// `state` reads the machine's state fields in a rule of the pair. `effects` names an effect in a wire.
 /// See Documentation/Proposals/CheckingMachinesTogether.md.
@@ -107,33 +107,4 @@ public func Deliver<Receiver: ModelDefinition, each Value: TLAValueType>(
 /// A rule of a pair that holds in every reachable state: `Always("Name") { condition }`.
 public func Always(_ name: String, @InvariantBuilder _ body: () -> StateExpr) -> some PairComponent {
     InvDecl(reference: .init(name: name), body: body())
-}
-
-extension TLASpec {
-    /// The combined model of a pair. `#spec(running:_:)` expands to this call.
-    @_documentation(visibility: internal)
-    public init<First: ModelDefinition, Second: ModelDefinition>(
-        _pair name: String, _: First.Type, _: Second.Type, roles: (String, String), models: (TLASpec, TLASpec),
-        capacity: Int,
-        @PairBuilder _ body: (MachineInPair<First>, MachineInPair<Second>, PairLink) -> [any PairComponent]
-    ) {
-        let components = body(.init(role: roles.0, sender: .first), .init(role: roles.1, sender: .second),
-            PairLink(roles: roles))
-        let pair = PairedMachines(name: name, first: .init(role: roles.0, model: models.0),
-            second: .init(role: roles.1, model: models.1),
-            wires: components.compactMap { ($0 as? PairedDelivery)?.wire }, capacity: capacity,
-            invariants: components.compactMap { ($0 as? InvDecl).map { .init(name: $0.name, body: $0.body, reference: $0.reference) } },
-            reachabilityProperties: components.compactMap {
-                ($0 as? ReachableDecl).map { .init(name: $0.name, body: $0.body, reference: $0.reference) }
-            },
-            temporalProperties: components.compactMap {
-                ($0 as? TemporalDecl).map { NamedTemporal(name: $0.name, expr: $0.expr, bindings: $0.bindings, reference: $0.reference) }
-            })
-        do {
-            self = try pair.combined()
-        } catch {
-            self.init(name: name, variables: [], actions: [], invariants: [])
-            diagnostics = [(error as? SourceParseDiagnostic) ?? SourceParseDiagnostic(message: String(describing: error), source: name)]
-        }
-    }
 }

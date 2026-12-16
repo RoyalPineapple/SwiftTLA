@@ -58,6 +58,7 @@ extension ParserSession {
                 }
             }
         }
+        let displayLabel = try StructModelSyntax.propertyDisplayLabel(in: property.attributes)
         let instance = "RefinementTarget_" + identifier.sourceIdentifierName
         let configPath = "generatedModelInstances.\(instance)"
         let statePath = "generatedRefinements.\(name)"
@@ -65,7 +66,8 @@ extension ParserSession {
         let mappings = try projectionFields(projection.state, path: statePath + ".mappings")
         components.generatedModelInstances.append(ParsedGeneratedModelInstance(
             name: instance, targetModelType: projection.model + ".Machine", fieldBindings: parameters))
-        components.generatedRefinements.append(ParsedGeneratedModelRefinement(name: name, reference: .init(name: name),
+        components.generatedRefinements.append(ParsedGeneratedModelRefinement(name: name,
+            reference: .init(name: name, displayLabel: displayLabel),
             instanceName: instance, behavior: behavior, fieldMappings: mappings, destination: projection.destination))
         for path in [configPath, statePath] {
             declarationLocations.properties[path, default: []].append(property.positionAfterSkippingLeadingTrivia.utf8Offset)

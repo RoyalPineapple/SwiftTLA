@@ -67,6 +67,6 @@ struct GeneratorHostNestingLimitTests {
             }
         }
         let messages = try diagnostics.get()
-        #expect(messages.contains { $0.contains("models cannot declare instance stored properties") })
+        #expect(messages.contains { $0.contains("#spec builder is no longer supported") })
     }
 }

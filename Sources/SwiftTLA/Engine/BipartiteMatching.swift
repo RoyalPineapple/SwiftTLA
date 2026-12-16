@@ -383,27 +383,7 @@ struct BipartiteMatching {
             self.pc = pc
         }
 
-        public struct Fields: Sendable {
-            public let partner: SwiftTLA.SharedVariable<[Int]>
-            public let owner: SwiftTLA.SharedVariable<[Int]>
-            public let seen: SwiftTLA.SharedVariable<[Int]>
-            public let from: SwiftTLA.SharedVariable<[Int]>
-            public let via: SwiftTLA.SharedVariable<[Int]>
-            public let cursor: SwiftTLA.SharedVariable<[Int]>
-            public let root: SwiftTLA.SharedVariable<Int>
-            public let current: SwiftTLA.SharedVariable<Int>
-            public let candidate: SwiftTLA.SharedVariable<Int>
-            public let walker: SwiftTLA.SharedVariable<Int>
-            public let gift: SwiftTLA.SharedVariable<Int>
-            public let failed: SwiftTLA.SharedVariable<Bool>
-            public let pc: SwiftTLA.SharedVariable<Location>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(partner: scope._registerField("partner", tlaName: nil, label: nil, initial: initially.partner), owner: scope._registerField("owner", tlaName: nil, label: nil, initial: initially.owner), seen: scope._registerField("seen", tlaName: nil, label: nil, initial: initially.seen), from: scope._registerField("from", tlaName: nil, label: nil, initial: initially.from), via: scope._registerField("via", tlaName: nil, label: nil, initial: initially.via), cursor: scope._registerField("cursor", tlaName: nil, label: nil, initial: initially.cursor), root: scope._registerField("root", tlaName: nil, label: nil, fixedValue: 0), current: scope._registerField("current", tlaName: nil, label: nil, fixedValue: 0), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), walker: scope._registerField("walker", tlaName: nil, label: nil, fixedValue: 0), gift: scope._registerField("gift", tlaName: nil, label: nil, fixedValue: 0), failed: scope._registerField("failed", tlaName: nil, label: nil, fixedValue: false), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .nextLeft))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.partner: .init(swiftName: "partner", formalName: "partner"), \State.owner: .init(swiftName: "owner", formalName: "owner"), \State.seen: .init(swiftName: "seen", formalName: "seen"), \State.from: .init(swiftName: "from", formalName: "from"), \State.via: .init(swiftName: "via", formalName: "via"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.root: .init(swiftName: "root", formalName: "root"), \State.current: .init(swiftName: "current", formalName: "current"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.walker: .init(swiftName: "walker", formalName: "walker"), \State.gift: .init(swiftName: "gift", formalName: "gift"), \State.failed: .init(swiftName: "failed", formalName: "failed"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
@@ -411,27 +391,6 @@ struct BipartiteMatching {
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.partner: "partner", \State.owner: "owner", \State.seen: "seen", \State.from: "from", \State.via: "via", \State.cursor: "cursor", \State.root: "root", \State.current: "current", \State.candidate: "candidate", \State.walker: "walker", \State.gift: "gift", \State.failed: "failed", \State.pc: "pc"]
-        }
-
-        public static func initially(in scope: SwiftTLA.SpecificationScope, partner: SwiftTLA.FieldInitialValue<[Int]>, owner: SwiftTLA.FieldInitialValue<[Int]>, seen: SwiftTLA.FieldInitialValue<[Int]>, from: SwiftTLA.FieldInitialValue<[Int]>, via: SwiftTLA.FieldInitialValue<[Int]>, cursor: SwiftTLA.FieldInitialValue<[Int]>) -> Fields {
-            Fields(partner: scope._registerField("partner", tlaName: nil, label: nil, initial: partner), owner: scope._registerField("owner", tlaName: nil, label: nil, initial: owner), seen: scope._registerField("seen", tlaName: nil, label: nil, initial: seen), from: scope._registerField("from", tlaName: nil, label: nil, initial: from), via: scope._registerField("via", tlaName: nil, label: nil, initial: via), cursor: scope._registerField("cursor", tlaName: nil, label: nil, initial: cursor), root: scope._registerField("root", tlaName: nil, label: nil, fixedValue: 0), current: scope._registerField("current", tlaName: nil, label: nil, fixedValue: 0), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), walker: scope._registerField("walker", tlaName: nil, label: nil, fixedValue: 0), gift: scope._registerField("gift", tlaName: nil, label: nil, fixedValue: 0), failed: scope._registerField("failed", tlaName: nil, label: nil, fixedValue: false), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .nextLeft))
-        }
-
-        public struct InitialDomains: Sendable {
-            public let partner: SwiftTLA.FieldInitialValue<[Int]>
-            public let owner: SwiftTLA.FieldInitialValue<[Int]>
-            public let seen: SwiftTLA.FieldInitialValue<[Int]>
-            public let from: SwiftTLA.FieldInitialValue<[Int]>
-            public let via: SwiftTLA.FieldInitialValue<[Int]>
-            public let cursor: SwiftTLA.FieldInitialValue<[Int]>
-             public init(partner: SwiftTLA.FieldInitialValue<[Int]>, owner: SwiftTLA.FieldInitialValue<[Int]>, seen: SwiftTLA.FieldInitialValue<[Int]>, from: SwiftTLA.FieldInitialValue<[Int]>, via: SwiftTLA.FieldInitialValue<[Int]>, cursor: SwiftTLA.FieldInitialValue<[Int]>) {
-                self.partner = partner
-                self.owner = owner
-                self.seen = seen
-                self.from = from
-                self.via = via
-                self.cursor = cursor
-            }
         }
     }
 
@@ -452,21 +411,6 @@ struct BipartiteMatching {
             self.`targets` = `targets`
          }
 
-        public struct Fields: Sendable {
-            public let `leftCount`: SwiftTLA.ModelParameter<Int>
-            public let `rightCount`: SwiftTLA.ModelParameter<Int>
-            public let `offsets`: SwiftTLA.ModelParameter<[Int]>
-            public let `targets`: SwiftTLA.ModelParameter<[Int]>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "leftCount", _sourceOffset: 92, _sourceLength: 9)
-            let _field1 = scope.parameter(as: Int.self, in: Int.all, _name: "rightCount", _sourceOffset: 119, _sourceLength: 10)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 147, _sourceLength: 7)
-            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 174, _sourceLength: 7)
-            return Fields(leftCount: _field0, rightCount: _field1, offsets: _field2, targets: _field3)
-        }
-
         public static var modelCompilationIdentity: String? {
             BipartiteMatching.Machine._configurationIdentity
         }
@@ -477,15 +421,6 @@ struct BipartiteMatching {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try BipartiteMatching.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`leftCount`, to: self.`leftCount`)
-                SwiftTLA.Bind(Self._parameters.fields.`rightCount`, to: self.`rightCount`)
-                SwiftTLA.Bind(Self._parameters.fields.`offsets`, to: self.`offsets`)
-                SwiftTLA.Bind(Self._parameters.fields.`targets`, to: self.`targets`)
-            }
         }
     }
 
@@ -582,6 +517,15 @@ struct BipartiteMatching {
                 .failureIsAHallViolation: "failureIsAHallViolation",
                 .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
                 .terminates: "terminates"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 196, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 225, column: 5, endLine: 237, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .leftVerticesBeforeTheRootAreMatched: .init(file: "BipartiteMatching.swift", line: 241, column: 5, endLine: 247, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .searchFollowsAlternatingPaths: .init(file: "BipartiteMatching.swift", line: 252, column: 5, endLine: 264, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .augmentationWalksBackToTheRoot: .init(file: "BipartiteMatching.swift", line: 268, column: 5, endLine: 274, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .failureIsAHallViolation: .init(file: "BipartiteMatching.swift", line: 280, column: 5, endLine: 297, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .finishedRunMatchesEveryLeftVertex: .init(file: "BipartiteMatching.swift", line: 300, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = BipartiteMatching.Machine
@@ -4350,10 +4294,6 @@ struct BipartiteMatching {
             }
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension BipartiteMatching.Configuration {
@@ -4377,7 +4317,7 @@ extension BipartiteMatching.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.Fo
 extension BipartiteMatching.State: SwiftTLA._AuthoredModelState {
 }
 
-extension BipartiteMatching.Configuration: SwiftTLA._AuthoredConfiguration {
+extension BipartiteMatching.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension BipartiteMatching: SwiftTLA.ModelDefinition {

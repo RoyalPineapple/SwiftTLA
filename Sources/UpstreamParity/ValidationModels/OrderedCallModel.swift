@@ -1,32 +1,29 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum OrderedCallModel {
-    package enum Action: String, CaseIterable, Sendable { case start, finished, procedure_copy_enter, Terminating }
-    enum ProcedureStep: String, CaseIterable { case enter }
-    package struct State {
-        package var input = 0
-        package var output = 0
-    }
-    package enum ProcedureName: String, CaseIterable { case copy }
+@TLAModel(named: "OrderedCall")
+package struct OrderedCallModel {
+    package var input = 0
+    package var output = 0
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "OrderedCall") { state in
-            Algorithm("OrderedCall") {
-                Procedure(ProcedureName.copy, parameters: Int.self) { value in
-                    Do(ProcedureStep.enter) {
-                        Assign(state.output, to: value.expr)
-                        Return()
-                    }
-                }
-                Do(Action.start) {
-                    Assign(state.input, to: 7)
-                    Call(ProcedureName.copy, with: state.input.expr)
-                }
-                Do(Action.finished) { Stop() }
-            }
-            Validation("Complete") {}
-        }
+    @Process("OrderedCall")
+    mutating func run() async {
+        await start()
+        await finished()
     }
+
+    mutating func start() {
+        input = 7
+        copy(input)
+    }
+
+    @Procedure
+    @TLAName("enter")
+    mutating func copy(_ value: Int) { output = value }
+
+    func finished() {}
+}
+
+package enum OrderedCallChecks {
+    package static let complete = OrderedCallModel.Machine.ValidationScenario.run("Complete", checking: [])
 }

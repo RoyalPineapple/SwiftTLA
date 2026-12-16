@@ -136,6 +136,7 @@ extension TLASpec {
     lowered.checkingRegisters = checkingRegisters
     lowered.publicActionDeclarations = publicActionDeclarations
     lowered.stateViews = stateViews
+    lowered.namedPostconditions = namedPostconditions
     lowered.validationScenarios = validationScenarios
     lowered.generatedModelInstances = generatedModelInstances
     lowered.generatedRefinements = generatedRefinements

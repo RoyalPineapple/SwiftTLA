@@ -26,19 +26,21 @@ extension ViewedHistoryReport {
 }
 
 @TLAModel
-enum ConstraintReport {
-    struct State { var value: Int }
-    enum Action: String, CaseIterable, Sendable { case stateExcluded, actionExcluded }
+struct ConstraintReport {
+    var value: Int = oneOf(0...1)
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, value: .oneOf(IntRange(0, through: 1)))
-            Do(Action.stateExcluded, when: state.value == 0) { Assign(state.value, to: 2) }
-            Do(Action.actionExcluded, when: state.value == 0) { Assign(state.value, to: 3) }
-            Constraint(state.value == 0)
-            ActionConstraint(on: state.value) { _, after in after != 3 }
-        }
+    @Action("stateExcluded") mutating func stateExcluded() {
+        require(value == 0)
+        value = 2
     }
+
+    @Action("actionExcluded") mutating func actionExcluded() {
+        require(value == 0)
+        value = 3
+    }
+
+    @Constraint var admitted: Bool { value == 0 }
+    @ActionConstraint(on: \Self.value) func allowed(_ before: Int, _ after: Int) -> Bool { after != 3 }
 }
 
 @TLAModel

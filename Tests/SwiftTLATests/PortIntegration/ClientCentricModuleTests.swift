@@ -39,7 +39,7 @@ struct ClientCentricModuleTests {
       return
     }
     #expect(!helpers.contains("FormalDefinition("))
-    let model = try CompiledModel(source: Self.source(), declarationNamed: "ClientCentricProbe", linked: Self.linked)
+    let model = try CompiledModel(fixtureSource: Self.source(), declarationNamed: "ClientCentricProbe", linked: Self.linked)
     let bundle = try model.render().tlaBundle
     let library = try #require(bundle.imports.first { $0.name == "ClientCentric" })
     #expect(bundle.tla.contains("CC == INSTANCE ClientCentric WITH Keys <- {4}, Values <- {7}"))
@@ -70,7 +70,7 @@ struct ClientCentricModuleTests {
     ]
     for (argument, message) in controls {
       do {
-        _ = try CompiledModel(source: Self.source(valuesArgument: argument),
+        _ = try CompiledModel(fixtureSource: Self.source(valuesArgument: argument),
           declarationNamed: "ClientCentricProbe", linked: Self.linked)
         Issue.record("Expected an invalid ClientCentric instance to fail")
       } catch let diagnostic as SourceParseDiagnostic {

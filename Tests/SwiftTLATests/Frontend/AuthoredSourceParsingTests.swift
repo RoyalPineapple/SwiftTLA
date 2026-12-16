@@ -61,6 +61,71 @@ struct AuthoredSourceParsingTests {
         }
     }
 
+    @Test("All public source compiler entries reject the removed builder")
+    func rejectsRetiredBuilder() throws {
+        let source = """
+        @TLAModel
+        enum Retired {
+            struct State { var count = 0 }
+            enum Action: String, CaseIterable { case tick }
+            static var spec: TLASpec {
+                #spec(State.self, actions: Action.self) { state in
+                    Do(Action.tick) { state.count.set(1) }
+                }
+            }
+        }
+        """
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Retired-\(UUID().uuidString).swift")
+        try source.write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let compilers: [() throws -> CompiledModel] = [
+            { try CompiledModel(source: source, declarationNamed: "Retired") },
+            { try CompiledModel(declaration: declaration) },
+            { try CompiledModel(contentsOf: file, declarationNamed: "Retired") },
+        ]
+        for compile in compilers {
+            do {
+                _ = try compile()
+                Issue.record("The public compiler accepted the retired builder")
+            } catch let diagnostic as SourceParseDiagnostic {
+                #expect(diagnostic.message == "The #spec builder is no longer supported.")
+                #expect(diagnostic.expected == "a @TLAModel struct")
+            }
+        }
+        #expect(try CompiledModel(fixtureSource: source, declarationNamed: "Retired").render()
+            .actions.contains { $0.sourceName == "tick" })
+    }
+
+    @Test("A state named spec is allowed, but a legacy builder inside a struct or pair is rejected")
+    func distinguishesStateFromLegacyBuilder() throws {
+        let plain = """
+        @TLAModel
+        struct Counter {
+            var spec: Int = 0
+            @Action("Tick") mutating func tick() { spec += 1 }
+        }
+        """
+        #expect(try CompiledModel(source: plain, declarationNamed: "Counter").render()
+            .actions.contains { $0.sourceName == "Tick" })
+        let mixed = plain.replacingOccurrences(of: "var spec: Int = 0",
+            with: "var count: Int = 0; static let spec: TLASpec = #spec(\"Retired\") {}")
+            .replacingOccurrences(of: "spec += 1", with: "count += 1")
+        let fixture = PairedModelSourceFixture.self
+        let helper = fixture.helper.replacingOccurrences(of: "struct Helper {",
+            with: "struct Helper { static let spec: TLASpec = #spec(\"Retired\") {}")
+        let paired = fixture.pairSource(members: [fixture.asker, helper])
+        for (source, name) in [(mixed, "Counter"), (paired, "AskAndServe")] {
+            do {
+                _ = try CompiledModel(source: source, declarationNamed: name)
+                Issue.record("The public compiler accepted a legacy builder within \(name)")
+            } catch let diagnostic as SourceParseDiagnostic {
+                #expect(diagnostic.message == "The #spec builder is no longer supported.")
+                #expect(diagnostic.source == #"#spec("Retired") {}"#)
+            }
+        }
+    }
+
     @Test("Source beyond the parser policy is diagnosed before finding a model declaration")
     func reportsSourceNestingLimit() throws {
         let source = "let placeholder = " + String(repeating: "(", count: 300) + "0"

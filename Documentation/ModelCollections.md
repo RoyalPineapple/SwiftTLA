@@ -1,30 +1,30 @@
-# Typed collections in `#spec`
+# Typed collections in SwiftTLA models
 
 The device model accepts a nonempty set of devices. Each device has its own phase.
-The model declares the population in `Configuration` and stores each phase in `State`.
+The struct takes the population as a configuration input and stores each phase
+in a dictionary. The initializer gives each configured device phase zero.
 
 ```swift
-struct Configuration {
-    @TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(Set<DeviceID>.self)))
-    let devices: Set<DeviceID>
-}
-struct State { var phase: [DeviceID: Int] }
-enum Action: Hashable, Sendable {
-    case advance(on: DeviceID)
-    @TLAName("Terminating") case terminated
+@TLADomain(NonEmptySubsets(of: Set<DeviceID>([.east, .west]).assuming(Set<DeviceID>.self)))
+let devices: Set<DeviceID>
+var phase: [DeviceID: Int]
+
+init(devices: Set<DeviceID>) {
+    self.devices = devices
+    phase = Dictionary(uniqueKeysWithValues: devices.map { device in (device, 0) })
 }
 ```
 
-Inside the spec, the algorithm assigns a step to each configured device.
+The process runs one turn at a time for each configured device.
 
 ```swift
-Algorithm("advance") {
-    Each(config.devices) { device in
-        Do(Action.Label.advance) {
-            state.phase[device] += 1
-            Goto(Action.Label.advance)
-        }
-    }
+@Process("advance")
+mutating func advanceDevices(@In(\Self.devices) device: DeviceID) async {
+    while true { await advance(device) }
+}
+
+@TLAName("advance") mutating func advance(_ device: DeviceID) {
+    phase[device] = phase[device]! + 1
 }
 ```
 
@@ -33,7 +33,7 @@ The two devices start at zero. Sending one action to east increments only its ph
 ```swift
 let configuration = try DeviceContract.Configuration(devices: [.east, .west])
 var machine = try DeviceContract.Machine.makeMachine(configuration: configuration)
-try machine.send(.advance(on: .east))
+try machine.send(.advance(process: .east))
 let eastPhase = machine.state.phase[.east]  // 1
 let westPhase = machine.state.phase[.west]  // 0
 ```
@@ -42,10 +42,9 @@ The same configuration selects the population for a validation. The external cli
 also checks that an empty population is rejected and that the formal action carries
 the same device as the Swift call. [Compiling device example](../Tests/Fixtures/ExternalConsumerContracts/Sources/ConfiguredPopulationConsumer/ConfiguredPopulationConsumer.swift)
 
-The checker treats members as distinct unless the model explicitly declares
-and justifies symmetry. A collection or process population alone never enables
-symmetry reduction. See [DSLDesign.md](DSLDesign.md) for the configuration and
-symmetry contracts.
+The native checker keeps these devices distinct. Formal symmetry requires an
+explicit declaration or an eligible equality-only key domain. See the
+[configuration and symmetry contracts](DSLDesign.md#fairness-and-symmetry).
 
 ## Records and ordered collections
 

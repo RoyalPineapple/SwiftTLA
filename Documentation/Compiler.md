@@ -1,6 +1,6 @@
 # The compiler
 
-SwiftTLA's compiler reads a Swift model (`@TLAModel` with a `#spec { ... }` body) and produces two outputs from one typed IR:
+SwiftTLA's compiler reads a `@TLAModel` struct and produces two outputs from one typed IR:
 
 - **Swift**: the generated machine that apps run and the native checker explores.
 - **TLA+**: a module, a PlusCal algorithm when the model has one, and a TLC configuration, for independent checking with TLC.
@@ -11,7 +11,7 @@ This page is the map. It names each phase, its input and output types and the fo
 
 ```mermaid
 flowchart TD
-    SRC["Swift model (@TLAModel, #spec)"] --> P["Parse<br/>ModelParser"]
+    SRC["Swift struct model (@TLAModel)"] --> P["Parse<br/>ModelParser"]
     P --> AST["AST: TLASpec, StateExpr, ActionExpr"]
     AST --> DS["Desugar<br/>algorithms to actions, AST to AST"]
     DS --> LNK["Link<br/>ModuleLinker"]
@@ -56,11 +56,12 @@ Two facts come straight from the Swift source and skip the AST:
 | Module | Holds | Who imports it |
 |---|---|---|
 | `SwiftTLA` | The DSL and its AST (`DSL/`), runtime values (`Values/`), generated-machine support (`Runtime/`), the checker (`Checker/`), the TLA+ spelling shared by values and the compiler (`Formal/`), standard libraries (`StdLib/`) and the engine machines (`Engine/`) | Apps |
-| `SwiftTLAMacros` | Macro declarations (`@TLAModel`, `#spec`, ...) | Apps |
+| `SwiftTLAMacros` | Model and authoring attributes, including `@TLAModel`, `@Action` and `@Process` | Apps |
 | `SwiftTLACompiler` | Every phase above | Macro plugins, `swifttla-generate`, export tools, tests |
 | `SwiftTLACompilerSupport` | The few Swift syntax readers that the declaration macros share with the compiler. It stays separate because the compiler depends on the standard libraries, which the declaration macros build | The compiler and the declaration macros |
 
-The AST lives in `SwiftTLA`, not in the compiler, because it is the DSL's own value: `#spec` builds a `TLASpec`, and every generated machine carries `static var spec: TLASpec`.
+The source parser constructs `TLASpec`, the compiler's input AST defined
+in `SwiftTLA`. The generated machine exposes typed state and actions.
 
 The compiler also runs some engine machines (dependency order, strongly connected components and others, in `SwiftTLA/Engine`). These are generated from the models in `SwiftTLAEngineModels` by `scripts/generate-engine-machines.sh`.
 

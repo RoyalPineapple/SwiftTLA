@@ -4,13 +4,9 @@ import SwiftTLAMacros
 final class MutableReferenceState {}
 
 @TLAModel
-enum InvalidModelStoredState {
-  struct State { var count = 0 }
-  let reference = MutableReferenceState()
+struct InvalidModelStoredState {
+    var reference: MutableReferenceState = .init()
+    var count = 0
 
-  static var spec: TLASpec {
-    #spec(State.self) { state in
-      Invariant("Safe") { state.count == 0 }
-    }
-  }
+    @Action("step") mutating func step() { count += 1 }
 }

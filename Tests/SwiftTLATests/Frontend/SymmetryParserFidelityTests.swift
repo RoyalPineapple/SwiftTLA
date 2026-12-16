@@ -1,3 +1,4 @@
+import CompilerFixtures
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 import Testing
@@ -110,7 +111,7 @@ struct SymmetryParserFidelityTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum GeneratedSymmetryModel {
     enum Transaction: String, FiniteTLAValueDomain {
         case t1, t2
@@ -119,7 +120,7 @@ private enum GeneratedSymmetryModel {
         static let finiteValues: [Self] = [.t1, .t2]
     }
 
-    struct State { var value = 0 }
+    @_FixtureState struct State { var value = 0 }
     static var spec: TLASpec {
         #spec(State.self, named: "GeneratedSymmetry") { state in
             let value = state.value
@@ -129,13 +130,13 @@ private enum GeneratedSymmetryModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum GeneratedParameterSymmetryModel {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(NonEmptySubsets(of: Set<Int>([1, 2, 3, 4]))) package let members: Set<Int>
     }
 
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -151,9 +152,9 @@ private enum GeneratedParameterSymmetryModel {
                 Do(Action.stay) { Assign(state.value, to: state.value) }
             }
             Invariant("TypeOK") { state.value >= 0 }
-            SwiftTLA.Validation("first") { Bind(config.members, to: Set<Int>([1, 2])) }
+            Validation("first") { Bind(config.members, to: Set<Int>([1, 2])) }
                 .usingSymmetry(membersSymmetry)
-            SwiftTLA.Validation("second") { Bind(config.members, to: Set<Int>([3, 4])) }
+            Validation("second") { Bind(config.members, to: Set<Int>([3, 4])) }
                 .usingSymmetry(membersSymmetry)
         }
     }

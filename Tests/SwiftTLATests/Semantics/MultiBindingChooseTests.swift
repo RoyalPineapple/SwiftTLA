@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -31,7 +32,7 @@ struct MultiBindingChooseTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum MultiBindingChooseModel {
 
     enum Node: Int, CaseIterable, FiniteTLAValueDomain {
@@ -40,7 +41,7 @@ private enum MultiBindingChooseModel {
         static let finiteValues = allCases
     }
 
-    struct State {
+    @_FixtureState struct State {
         var selected: Int = 0
     }
 

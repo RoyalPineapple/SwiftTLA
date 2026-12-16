@@ -1,68 +1,80 @@
 # ``SwiftTLAMacros``
 
-Generate typed Swift machines from a `TLASpec` declaration.
+Generate typed Swift state machines from model structs.
 
 ## Overview
 
-Apply ``TLAModel()`` to a source model declaration. The generated machine
-includes an `Actor` type for serialized access.
+Apply `@TLAModel` to a struct. Stored `var` properties supply model state.
+Stored `let` properties without initial values supply configuration. The
+compiler reads the struct's source and derives the generated `State`, `Action`,
+`Machine`, and serialized `Actor` from the resolved model. The same resolved
+model supplies the formal export.
 
-During expansion, `@TLAModel` parses the supported builder syntax into typed
-source declarations, compiles them, and derives the public machine surface from
-that compilation. Generated initialization and transitions execute typed Swift
-directly. The macro-parsed specification is authoritative for generated machines;
-unsupported native constructs produce build-time diagnostics.
+## Authoring a model
 
-Swift-only enum metadata supplies generated Swift type names and source labels.
-Transition and property meaning comes from compiled declarations.
-
-## Supported authoring form
-
-New application models use `#spec` and `Algorithm`. Declare persistent fields
-in `State` and process-local state with the scope supplied by `Each`.
-Use `Do` for each labeled atomic step.
+Use `@Action` on a synchronous method for an independently enabled transition.
+Use `@Process` on an `async` method to describe ordered turns. Each awaited
+turn defines one atomic step. Execute the program through the generated
+machine.
 
 ```swift
+import SwiftTLA
+import SwiftTLAMacros
+
 @TLAModel
-enum Counter {
-    struct State {
-        var count = 0
+struct Counter {
+    var count = 0
+
+    @Process("counter")
+    mutating func countOnce() async {
+        await advance()
     }
 
-    enum Action: String, CaseIterable {
-        case advance
-        case Terminating
+    mutating func advance() {
+        require(count < 1)
+        count += 1
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Algorithm("counter") {
-                Do(Action.advance, when: state.count < 1) {
-                    state.count += 1
-                }
-            }
-        }
-    }
+    @Invariant("Bounded")
+    var bounded: Bool { count <= 1 }
 }
+
+var counter = try Counter.Machine.makeMachine()
+try counter.send(.advance)
 ```
 
-`Var`, `Variable`, and `Action` are direct formal-declaration builders for
-imported modules and parity fixtures. They are not an application authoring
-style.
+A successful turn commits its writes and next position together. In a process
+condition, a turn's Boolean result selects the continuation. A failed
+`require` makes that candidate unavailable. `Progress.pending` commits the
+turn's writes and keeps its position. `Progress.completed` commits the writes
+and follows the selected continuation. A process family declares a finite
+population with one `@In` parameter and passes its member ID as the first
+argument to each turn. Write process control with supported awaited conditions
+and loops. Put state updates inside the turns.
+
+Use a result-free `@Procedure` when a turn needs to call framed code and resume
+at its continuation. A synchronous procedure supplies one turn. An `async`
+procedure awaits its own labeled turns. Call the procedure at the end of the
+calling turn and use `await` for an `async` procedure. Supported procedure
+parameters are `Int`, `Bool`, and `String`. The compiler owns the procedure
+frame and process position. Use `@TLAName` to preserve a turn's formal label
+and `@TLAModel(named:)` to preserve the formal module name.
 
 ## Compiler outcomes
 
-`try CompiledModel(contentsOf: sourceURL, declarationNamed: "Model")`, from
-`SwiftTLACompiler`, returns the compiled specification used by formal
-rendering and bounded checking. The `spec` declaration is what the compiler reads
-from source; its run-time value is not what the generated machine or the exported
-TLA+ come from. `makeMachine()` evaluates generated initialization
-and constructs typed state without compiling `Self.spec`. A `CompilationDiagnostic`
-names a failed compilation stage and the next safe action.
-Use bounded exploration before you make a broader behavior claim.
+`try CompiledModel(contentsOf: sourceURL, declarationNamed: "Counter")`, from
+`SwiftTLACompiler`, compiles the authored struct for formal export. Choose a
+configuration and validation scenario when rendering a configured model. Use
+`Machine.makeMachine()` to evaluate generated initialization and construct
+typed state. Compilation diagnostics identify unsupported source or a failed
+compilation stage. When reporting a check, include the starts, limits, and
+properties covered by that run.
 
 ## Topics
 
 ### Macros
 
-- ``TLAModel()``
+- ``TLAModel(refinementTarget:named:effects:)``
+- ``Action(_:)``
+- ``Process(_:label:)``
+- ``Procedure(_:)``

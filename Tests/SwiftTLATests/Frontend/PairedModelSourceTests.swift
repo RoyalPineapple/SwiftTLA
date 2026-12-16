@@ -9,7 +9,7 @@ import Testing
 struct PairedModelSourceTests {
     private typealias Fixture = PairedModelSourceFixture
 
-    private func message(_ declaration: EnumDeclSyntax) -> String? {
+    private func message(_ declaration: StructDeclSyntax) -> String? {
         do {
             _ = try PairedModelSource.machines(in: declaration)
             return nil
@@ -37,6 +37,29 @@ struct PairedModelSourceTests {
         #expect(pair.second.model.sourceAtomicSteps.map(\.model.label.name) == ["serve"])
     }
 
+    @Test("qualified pair types supply the same wires, actions and formal model")
+    func readsQualifiedPairMethod() throws {
+        let body = Fixture.wires + "\n" + """
+            let waiting = asker.state.pending == 1
+            Always("QuietMeansServed") { !link.isQuiet || !waiting || helper.state.served > 0 }
+            """
+        let baseline = Fixture.pairSource(body: body)
+        let source = baseline.replacingOccurrences(of: "@PairBuilder", with: "@SwiftTLA.PairBuilder")
+            .replacingOccurrences(of: "asker: MachineInPair", with: "asker: SwiftTLA.MachineInPair")
+        let unqualified = try CompiledModel(source: baseline, declarationNamed: "AskAndServe").render()
+        let compiled = try CompiledModel(source: source, declarationNamed: "AskAndServe").render()
+        #expect(compiled.actions == unqualified.actions)
+        #expect(compiled.tlaBundle.root.tla == unqualified.tlaBundle.root.tla)
+
+        let malformed = source.replacingOccurrences(of: "link: PairLink", with: "link: Bool")
+        do {
+            _ = try CompiledModel(source: malformed, declarationNamed: "AskAndServe")
+            Issue.record("The pair method accepted a Bool in place of its link.")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message.hasPrefix("Write @PairBuilder static func pair("))
+        }
+    }
+
     @Test("the pair read from source combines into one model")
     func combinesPair() throws {
         let combined = try #require(try PairedModelSource.machines(in: Fixture.pair())).combined()
@@ -57,20 +80,20 @@ struct PairedModelSourceTests {
     @Test("the queue size can be written, and an ordinary specification is not a pair")
     func capacityAndOrdinaryModel() throws {
         let sized = try #require(try PairedModelSource.machines(
-            in: Fixture.pair(header: "running: Asker.self, Helper.self, capacity: 1")))
-        let ordinary = try #require(try Fixture.pair().memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
+            in: Fixture.pair(capacity: "1")))
+        let ordinary = try #require(try Fixture.pair().memberBlock.members.first?.decl.as(StructDeclSyntax.self))
 
         #expect(sized.capacity == 1)
         #expect(try PairedModelSource.machines(in: ordinary) == nil)
-        #expect(message(try Fixture.pair(header: "running: Asker.self, Helper.self, capacity: 0"))
-            == "Give the queue size as a positive integer literal: capacity: 2.")
+        #expect(message(try Fixture.pair(capacity: "0"))
+            == "Give the queue size as a positive integer literal: static let queueCapacity = 2.")
     }
 
     @Test("a model named by the pair must be nested in the pair's declaration")
     func modelNotNested() throws {
         #expect(message(try Fixture.pair(members: [Fixture.asker]))
             == "Declare the model 'Helper' inside 'AskAndServe'. The pair reads the two models from its own declaration.")
-        #expect(message(try Fixture.pair(members: [Fixture.asker, Fixture.helper.replacingOccurrences(of: "@TLAModel\n", with: "")]))
+        #expect(message(try Fixture.pair(members: [Fixture.asker, Fixture.helper.replacingOccurrences(of: "@TLAModel(effects: HelperEffects.self)\n", with: "")]))
             == "Mark 'Helper' with @TLAModel: a pair runs two models.")
     }
 
@@ -116,8 +139,8 @@ struct PairedModelSourceTests {
             == "Name the effect through its machine: asker.effects.name or helper.effects.name.")
         #expect(message(try Fixture.pair(body: "Deliver(asker.effects.request, to: helper, as: .serve, unaccepted: .ignore)"))
             == "Write unaccepted: .discard, or leave the argument out to report the message.")
-        #expect(message(try Fixture.pair(parameters: "asker, helper"))
-            == "Name the two machines and the link: { first, second, link in … }.")
+        #expect(message(try Fixture.pair(parameters: "asker: MachineInPair<Asker>, helper: MachineInPair<Helper>"))
+            == "Write @PairBuilder static func pair(first: MachineInPair<First>, second: MachineInPair<Second>, link: PairLink) -> [any PairComponent].")
     }
 
     @Test("a rule of the pair reads the state of both machines, the link and an earlier let binding")

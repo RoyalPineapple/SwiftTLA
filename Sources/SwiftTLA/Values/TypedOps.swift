@@ -44,11 +44,11 @@ extension ClosedRange where Bound == Int {
         IntRange(lowerBound, through: upperBound).contains(value)
     }
 
-    public func contains(_ field: SharedVariable<Int>) -> Expr<Bool> {
+    package func contains(_ field: SharedVariable<Int>) -> Expr<Bool> {
         Expr(boundsCheck(for: field.stateExpr))
     }
 
-    public func contains(_ field: LocalVariable<Int>) -> Expr<Bool> {
+    package func contains(_ field: LocalVariable<Int>) -> Expr<Bool> {
         Expr(boundsCheck(for: field.stateExpr))
     }
 

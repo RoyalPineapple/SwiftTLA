@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -24,13 +25,13 @@ struct GuardedEnabledness {
     @Temporal("transitive") var transitive: TemporalProperty { .always(isEnabled(.action(.guardedStay))) }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum BoundStepEnabledness {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) package let choices: Set<Int>
     }
 
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -53,7 +54,7 @@ enum BoundStepEnabledness {
                     && finish.enabled == (state.count >= 2)
             }
             Temporal("Finished", .eventually(finish.enabled))
-            SwiftTLA.Validation("choicesValidation", label: "Choices") {
+            Validation("choicesValidation", label: "Choices") {
                 Bind(config.choices, to: Set<Int>([1, 2]))
             }
         }

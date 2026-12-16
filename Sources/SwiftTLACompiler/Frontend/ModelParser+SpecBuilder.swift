@@ -53,14 +53,7 @@ extension ParserSession {
         binding.typeName = header.state
         binding.stateReceiver = scoped?.receiver ?? receiver
         if !ranges.isEmpty, fields.first?.preferredInitial != nil {
-            binding.preferredStart = try fields.map { field in
-                let type = try field.resolvedType(using: sourceTypeResolver)
-                guard let syntax = field.preferredInitial,
-                      let expression = decodeTypedFacadeValue(syntax, scope: .empty, expectedEnumType: field.type) else {
-                    throw SourceParseDiagnostic(message: "The default start must supply a closed value for each field.", source: field.identifier)
-                }
-                return (field.identifier.text, expression, type)
-            }
+            binding.preferredStart = try preferredStart(fields)
         }
         binding.fields = try fields.map { field in
             let type = try field.resolvedType(using: sourceTypeResolver)

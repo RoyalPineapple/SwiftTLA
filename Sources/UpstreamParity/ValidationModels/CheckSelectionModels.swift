@@ -1,39 +1,33 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-enum SelectedChecksModel {
-    struct State {
-        var value: Int
+@TLAModel(named: "SelectedChecks")
+struct SelectedChecksModel {
+    var value: Int = oneOf(Set([0, 1]))
+
+    @Process("Advance") mutating func loop() async {
+        while true { await advance() }
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
+    @TLAName("advance") mutating func advance() {
+        require(value == 0)
+        value = 1
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SelectedChecks") { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                value: .oneOf(SetExpr<Int>.literal(0, 1)))
+    @Invariant("Safe") var safe: Bool { value >= 0 }
+    @Invariant("InitiallyZero") var initiallyZero: Bool { value == 0 }
+    @Reachable("Reached") var reached: Bool { value == 1 }
+    @Temporal("StaysZero") var staysZero: TemporalProperty { .always(value == 0) }
 
-            Algorithm("Advance") {
-                Do(Action.advance, when: state.value == 0) {
-                    Assign(state.value, to: 1)
-                    Goto(Action.advance)
-                }
-            }
-            let safe = Invariant("Safe") { state.value >= 0 }
-            let initiallyZero = Invariant("InitiallyZero") { state.value == 0 }
-            let reached = Reachable("Reached") { state.value == 1 }
-            let staysZero = Always("StaysZero", state.value == 0)
-            Validation("All") {}
-                .expect(initiallyZero, .violated).expect(staysZero, .violated).expectDeadlock(.violated)
-            let advancesFromZero = Expect(sending: .advance, from: .init(value: 0), toProduce: .init(value: 1))
-            let rejectsAfterAdvance = Expect(sending: .advance, from: .init(value: 1), toFailWith: .noMatchingSuccessor)
-            Validation("Selected") {}.checking(only: [safe, advancesFromZero, reached, rejectsAfterAdvance]).checkingDeadlock(false)
-            Validation("graphOnly", label: "Graph only") {}.checking(only: []).checkingDeadlock(false)
-        }
+    static func scenarios() -> [Machine.ValidationScenario] {
+        [
+            .run("All", checking: Set(Machine.Property.allCases), expectingViolations: [.InitiallyZero, .StaysZero], deadlock: .violated),
+            .run("Selected", checking: [.Safe, .Reached], deadlock: nil, expectations: [
+                .init("advancesFromZero", sending: .advance, from: .init(value: 0), toProduce: .init(value: 1)),
+                .init("rejectsAfterAdvance", sending: .advance, from: .init(value: 1), toFailWith: .noMatchingSuccessor)
+            ]),
+            .run("graphOnly", label: "Graph only", checking: [], deadlock: nil)
+        ]
     }
 }
 

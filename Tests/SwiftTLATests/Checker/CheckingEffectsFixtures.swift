@@ -1,59 +1,61 @@
 import SwiftTLA
-import SwiftTLAMacros
+import SwiftTLACompiler
 
-@TLAModel
-enum OrderedCheckingEffects {
-    struct State {
-        var value: Int = 0
-    }
+enum CheckingEffectsFixture {
+    case ordered, branches
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "OrderedCheckingEffects") { state, checkingScope in
-            let visits = checkingScope.checkingRegister(as: Int.self, initial: 0)
-            let observedLevel = checkingScope.checkingRegister(as: Int.self, initial: 0)
-
-            Do(Action.advance) {
-                Guard(observedLevel.set(checkingScope.checkingLevel))
-                With(IntRange(1, through: 2)) { selected in
-                    Guard(visits.set(visits * 10 + selected))
-                    Guard(selected == 2)
-                    Assign(state.value, to: visits)
-                }
-            }
+    private var name: String {
+        switch self {
+        case .ordered: "OrderedCheckingEffects"
+        case .branches: "BranchCheckingEffects"
         }
     }
-}
 
-@TLAModel
-enum BranchCheckingEffects {
-    struct State {
-        var left: Int = 0
-        var right: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "BranchCheckingEffects") { state, checkingScope in
-            let visits = checkingScope.checkingRegister(as: Int.self, initial: 0)
-
-            Do(Action.advance) {
-                Either {
-                    state.left.set(1)
-                    state.right.set(4)
-                } or: {
-                    state.left.set(3)
-                    state.right.set(2)
-                }
-                Guard(visits.set(visits * 100 + state.left * 10 + state.right))
-                Guard(state.left == 3)
-            }
+    /// The interpreter and emitters support these checking operations. The struct surface has no authoring API for them.
+    func compile() throws -> MacroCompilation {
+        let visits = CheckingRegisterReference(name: "visits")
+        var registers: [CheckingRegisterDeclaration] = [.init(reference: visits, swiftType: "Int", initial: .int(0))]
+        let fields: [String]
+        let statements: [AlgorithmStatementModel]
+        switch self {
+        case .ordered:
+            fields = ["value"]
+            let observedLevel = CheckingRegisterReference(name: "observedLevel")
+            registers.append(.init(reference: observedLevel, swiftType: "Int", initial: .int(0)))
+            let selected = StateExpr.variable("selected")
+            statements = [
+                .when(.setCheckingRegister(observedLevel, .checkingLevel)),
+                .with(variable: "selected", source: .integerRange(.int(1), .int(2)), [
+                    .when(.setCheckingRegister(visits, .add(.multiply(.checkingRegister(visits), .int(10)), selected))),
+                    .when(.equal(selected, .int(2))),
+                    .set(target: .root("value"), value: .checkingRegister(visits))
+                ])
+            ]
+        case .branches:
+            fields = ["left", "right"]
+            let left = StateExpr.variable("left")
+            let right = StateExpr.variable("right")
+            statements = [
+                .either([
+                    .set(target: .root("left"), value: .int(1)),
+                    .set(target: .root("right"), value: .int(4))
+                ], [
+                    .set(target: .root("left"), value: .int(3)),
+                    .set(target: .root("right"), value: .int(2))
+                ]),
+                .when(.setCheckingRegister(visits,
+                    .add(.add(.multiply(.checkingRegister(visits), .int(100)), .multiply(left, .int(10))), right))),
+                .when(.equal(left, .int(3)))
+            ]
         }
+
+        var specification = TLASpec(name: name, variables: fields.map { .init(name: $0, initial: .int(0)) },
+            actions: [], invariants: [])
+        specification.sourceAtomicSteps = [.init(model: .init(label: .init(name: "advance"), statements: statements), bindings: [])]
+        specification.checkingRegisters = registers
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
+        var surface = GeneratedSurface(typeName: name)
+        surface.namespace = true
+        return try MacroCompilation(program: program, surface: surface)
     }
 }

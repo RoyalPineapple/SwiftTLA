@@ -1,17 +1,18 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SequenceIndexConversionMachine: Sendable {
     enum Element: String, CaseIterable, FiniteTLAValueDomain, Sendable { case first, second }
 
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<[Int]>([Array<Int>([]), Array<Int>([7]), Array<Int>([3, 1, 3])])) package let input: [Int]
     }
 
     typealias Offsets = ZeroBasedSequence<Int>
 
-    struct State {
+    @_FixtureState struct State {
         var rootMembers: [Element]
         var zero: Offsets
         var one: [Int]
@@ -47,24 +48,24 @@ enum SequenceIndexConversionMachine: Sendable {
                 }
                 Invariant("agrees") { state.one == ZSequences.oneBased(from: state.zero) && state.members.count == 3 && empty.count == 0 }
             }
-            SwiftTLA.Validation("empty", label: "Empty") {
+            Validation("empty", label: "Empty") {
                 Bind(config.input, to: Array<Int>([]))
             }
-            SwiftTLA.Validation("single", label: "Single") {
+            Validation("single", label: "Single") {
                 Bind(config.input, to: Array<Int>([7]))
             }
-            SwiftTLA.Validation("repeated", label: "Repeated") {
+            Validation("repeated", label: "Repeated") {
                 Bind(config.input, to: Array<Int>([3, 1, 3]))
             }
         }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum AuthoredSequenceStorageModel {
     typealias Offsets = ZeroBasedSequence<Int>
 
-    struct State {
+    @_FixtureState struct State {
         var zero: Offsets
         var one: [Int] = [3, 1, 3]
         var marked = false

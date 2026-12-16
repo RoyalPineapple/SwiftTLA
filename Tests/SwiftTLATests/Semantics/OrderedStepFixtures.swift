@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum OrderedAlgorithmCopyProofModel {
-    struct State {
+    @_FixtureState struct State {
         var first: Int = 1
         var second: Int = 2
     }
@@ -24,9 +25,9 @@ enum OrderedAlgorithmCopyProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SequentialCopyProofModel {
-    struct State {
+    @_FixtureState struct State {
         var first: Int = 1
         var second: Int = 2
     }
@@ -53,9 +54,9 @@ enum SequentialCopyProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SequentialDependentIntInitialProofModel {
-    struct State {
+    @_FixtureState struct State {
         var first: Int = 1
         var second: Int
     }
@@ -78,9 +79,9 @@ enum SequentialDependentIntInitialProofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum OrderedCopyModel {
-    struct State {
+    @_FixtureState struct State {
         var x: Int = 1
         var y: Int = 0
     }
@@ -106,9 +107,9 @@ enum OrderedCopyModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum EqualWriteReadModel {
-    struct State {
+    @_FixtureState struct State {
         var source: Int = 0
         var earlier: Int = 0
         var later: Int = 0
@@ -128,9 +129,9 @@ enum EqualWriteReadModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum NestedAdditionOverflowModel {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 9_223_372_036_854_775_806
     }
 
@@ -150,9 +151,9 @@ enum NestedAdditionOverflowModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum OrderedGuardModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
         var copied: Int = 0
     }
@@ -177,9 +178,9 @@ enum OrderedGuardModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum OrderedBlockedModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -200,9 +201,9 @@ enum OrderedBlockedModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum OrderedAssertionModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -223,9 +224,9 @@ enum OrderedAssertionModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum FailingAssertionModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -246,9 +247,9 @@ enum FailingAssertionModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SavedStepValueModel {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 1
         var copied: Int = 0
     }

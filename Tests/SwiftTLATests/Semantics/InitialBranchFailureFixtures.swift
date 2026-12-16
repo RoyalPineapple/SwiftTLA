@@ -1,3 +1,4 @@
+import CompilerFixtures
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
@@ -39,9 +40,9 @@ private extension Optional where Wrapped == Int {
         -> SwiftTLA.InitialEvaluationFailure.Site? { nil }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum DependentDivisionInitialModel {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int
         var quotient: Int
     }
@@ -63,9 +64,9 @@ enum DependentDivisionInitialModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SelectedInitialInvariantFailureModel {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int
         var quotient: Int = 1
     }
@@ -90,9 +91,9 @@ enum SelectedInitialInvariantFailureModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum InitialFailureOrderModel {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int
         var quotient: Int
     }
@@ -118,9 +119,9 @@ enum InitialFailureOrderModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum DependentFunctionReadInitialModel {
-    struct State {
+    @_FixtureState struct State {
         var table: [Int: Int]
         var key: Int
         var result: Int

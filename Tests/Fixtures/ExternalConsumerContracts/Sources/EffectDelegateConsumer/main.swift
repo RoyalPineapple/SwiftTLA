@@ -2,45 +2,47 @@ import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-public enum Recorder {
-    public struct State { public var attempt = 7 }
-    public enum Action: String, CaseIterable, Sendable { case cancel, finished, ambiguous }
+@TLAModel(effects: DeviceEffects.self)
+public struct Recorder {
+    public var attempt: Int = 7
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, effects: DeviceEffects.self) { state, effects in
-            Do(Action.cancel, when: state.attempt == 7) {
-                effects.stopWriter(attempt: state.attempt)
-                state.attempt.set(8)
-                effects.stopWriter(attempt: state.attempt)
-                effects.mark(name: "finished", enabled: true)
-            }
-            Do(Action.finished, when: state.attempt == 8) { effects.flush() }
-            Do(Action.ambiguous) {
-                Either {
-                    effects.flush()
-                } or: {
-                    effects.stopWriter(attempt: state.attempt)
-                }
-            }
+    @Action("cancel") public mutating func cancel() {
+        require(attempt == 7)
+        effects.stopWriter(attempt: attempt)
+        attempt = 8
+        effects.stopWriter(attempt: attempt)
+        effects.mark(name: "finished", enabled: true)
+    }
+
+    @Action("finished") public mutating func finished() {
+        require(attempt == 8)
+        effects.flush()
+    }
+
+    @Action("ambiguous") public mutating func ambiguous() {
+        let flush = oneOf(Set<Bool>([false, true]))
+        if flush {
+            effects.flush()
+        } else {
+            effects.stopWriter(attempt: attempt)
         }
     }
 }
 
-@TLAModel
-public enum CommandRecorder {
-    public struct State { public var attempt = 7 }
-    public enum Action: String, CaseIterable, Sendable { case cancel, finished }
+@TLAModel(effects: DeviceCommand.self)
+public struct CommandRecorder {
+    public var attempt: Int = 7
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, effects: DeviceCommand.self) { state, effects in
-            Do(Action.cancel, when: state.attempt == 7) {
-                effects.stopWriter(attempt: state.attempt)
-                state.attempt.set(8)
-                effects.mark(name: "finished", enabled: true)
-            }
-            Do(Action.finished, when: state.attempt == 8) { effects.flush() }
-        }
+    @Action("cancel") public mutating func cancel() {
+        require(attempt == 7)
+        effects.stopWriter(attempt: attempt)
+        attempt = 8
+        effects.mark(name: "finished", enabled: true)
+    }
+
+    @Action("finished") public mutating func finished() {
+        require(attempt == 8)
+        effects.flush()
     }
 }
 

@@ -355,27 +355,7 @@ package struct ValueNumbering {
             self.pc = pc
         }
 
-        public struct Fields: Sendable {
-            public let visited: SwiftTLA.SharedVariable<[Bool]>
-            public let value: SwiftTLA.SharedVariable<[Int]>
-            public let frames: SwiftTLA.SharedVariable<[Int]>
-            public let cursors: SwiftTLA.SharedVariable<[Int]>
-            public let admitted: SwiftTLA.SharedVariable<Int>
-            public let classes: SwiftTLA.SharedVariable<[[Int]: Int]>
-            public let counts: SwiftTLA.SharedVariable<[Int]>
-            public let costs: SwiftTLA.SharedVariable<[Int]>
-            public let order: SwiftTLA.SharedVariable<[Int]>
-            public let node: SwiftTLA.SharedVariable<Int>
-            public let number: SwiftTLA.SharedVariable<Int>
-            public let edge: SwiftTLA.SharedVariable<Int>
-            public let pc: SwiftTLA.SharedVariable<Location>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(visited: scope._registerField("visited", tlaName: nil, label: nil, initial: initially.visited), value: scope._registerField("value", tlaName: nil, label: nil, initial: initially.value), frames: scope._registerField("frames", tlaName: nil, label: nil, fixedValue: []), cursors: scope._registerField("cursors", tlaName: nil, label: nil, fixedValue: []), admitted: scope._registerField("admitted", tlaName: nil, label: nil, fixedValue: 0), classes: scope._registerField("classes", tlaName: nil, label: nil, fixedValue: [:]), counts: scope._registerField("counts", tlaName: nil, label: nil, fixedValue: []), costs: scope._registerField("costs", tlaName: nil, label: nil, fixedValue: []), order: scope._registerField("order", tlaName: nil, label: nil, fixedValue: []), node: scope._registerField("node", tlaName: nil, label: nil, fixedValue: 0), number: scope._registerField("number", tlaName: nil, label: nil, fixedValue: 0), edge: scope._registerField("edge", tlaName: nil, label: nil, fixedValue: 0), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .admit))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.visited: .init(swiftName: "visited", formalName: "visited"), \State.value: .init(swiftName: "value", formalName: "value"), \State.frames: .init(swiftName: "frames", formalName: "frames"), \State.cursors: .init(swiftName: "cursors", formalName: "cursors"), \State.admitted: .init(swiftName: "admitted", formalName: "admitted"), \State.classes: .init(swiftName: "classes", formalName: "classes"), \State.counts: .init(swiftName: "counts", formalName: "counts"), \State.costs: .init(swiftName: "costs", formalName: "costs"), \State.order: .init(swiftName: "order", formalName: "order"), \State.node: .init(swiftName: "node", formalName: "node"), \State.number: .init(swiftName: "number", formalName: "number"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
@@ -383,19 +363,6 @@ package struct ValueNumbering {
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.visited: "visited", \State.value: "value", \State.frames: "frames", \State.cursors: "cursors", \State.admitted: "admitted", \State.classes: "classes", \State.counts: "counts", \State.costs: "costs", \State.order: "order", \State.node: "node", \State.number: "number", \State.edge: "edge", \State.pc: "pc"]
-        }
-
-        public static func initially(in scope: SwiftTLA.SpecificationScope, visited: SwiftTLA.FieldInitialValue<[Bool]>, value: SwiftTLA.FieldInitialValue<[Int]>) -> Fields {
-            Fields(visited: scope._registerField("visited", tlaName: nil, label: nil, initial: visited), value: scope._registerField("value", tlaName: nil, label: nil, initial: value), frames: scope._registerField("frames", tlaName: nil, label: nil, fixedValue: []), cursors: scope._registerField("cursors", tlaName: nil, label: nil, fixedValue: []), admitted: scope._registerField("admitted", tlaName: nil, label: nil, fixedValue: 0), classes: scope._registerField("classes", tlaName: nil, label: nil, fixedValue: [:]), counts: scope._registerField("counts", tlaName: nil, label: nil, fixedValue: []), costs: scope._registerField("costs", tlaName: nil, label: nil, fixedValue: []), order: scope._registerField("order", tlaName: nil, label: nil, fixedValue: []), node: scope._registerField("node", tlaName: nil, label: nil, fixedValue: 0), number: scope._registerField("number", tlaName: nil, label: nil, fixedValue: 0), edge: scope._registerField("edge", tlaName: nil, label: nil, fixedValue: 0), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .admit))
-        }
-
-        public struct InitialDomains: Sendable {
-            public let visited: SwiftTLA.FieldInitialValue<[Bool]>
-            public let value: SwiftTLA.FieldInitialValue<[Int]>
-             public init(visited: SwiftTLA.FieldInitialValue<[Bool]>, value: SwiftTLA.FieldInitialValue<[Int]>) {
-                self.visited = visited
-                self.value = value
-            }
         }
     }
 
@@ -418,23 +385,6 @@ package struct ValueNumbering {
             self.`roots` = `roots`
          }
 
-        public struct Fields: Sendable {
-            public let `count`: SwiftTLA.ModelParameter<Int>
-            public let `code`: SwiftTLA.ModelParameter<[Int]>
-            public let `offsets`: SwiftTLA.ModelParameter<[Int]>
-            public let `targets`: SwiftTLA.ModelParameter<[Int]>
-            public let `roots`: SwiftTLA.ModelParameter<[Int]>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 105, _sourceLength: 5)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "code", _sourceOffset: 136, _sourceLength: 4)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 168, _sourceLength: 7)
-            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 203, _sourceLength: 7)
-            let _field4 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "roots", _sourceOffset: 238, _sourceLength: 5)
-            return Fields(count: _field0, code: _field1, offsets: _field2, targets: _field3, roots: _field4)
-        }
-
         public static var modelCompilationIdentity: String? {
             ValueNumbering.Machine._configurationIdentity
         }
@@ -445,16 +395,6 @@ package struct ValueNumbering {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try ValueNumbering.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`count`, to: self.`count`)
-                SwiftTLA.Bind(Self._parameters.fields.`code`, to: self.`code`)
-                SwiftTLA.Bind(Self._parameters.fields.`offsets`, to: self.`offsets`)
-                SwiftTLA.Bind(Self._parameters.fields.`targets`, to: self.`targets`)
-                SwiftTLA.Bind(Self._parameters.fields.`roots`, to: self.`roots`)
-            }
         }
     }
 
@@ -554,6 +494,14 @@ package struct ValueNumbering {
                 .costsAreCapped: "costsAreCapped",
                 .finishedRunNumbersEveryEligibleNode: "finishedRunNumbersEveryEligibleNode",
                 .terminates: "terminates"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "ValueNumbering.swift", line: 192, column: 5, endLine: 202, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .walkIsAPathOfOpenNodes: .init(file: "ValueNumbering.swift", line: 206, column: 5, endLine: 215, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .classesAreTheKeysOfNumberedNodes: .init(file: "ValueNumbering.swift", line: 219, column: 5, endLine: 236, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .childrenAreNumberedFirst: .init(file: "ValueNumbering.swift", line: 240, column: 5, endLine: 248, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .costsAreCapped: .init(file: "ValueNumbering.swift", line: 251, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
+                .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 259, column: 5, endLine: 275, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = ValueNumbering.Machine
@@ -4588,10 +4536,6 @@ package struct ValueNumbering {
             }
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension ValueNumbering.Configuration {
@@ -4615,7 +4559,7 @@ extension ValueNumbering.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.Forma
 extension ValueNumbering.State: SwiftTLA._AuthoredModelState {
 }
 
-extension ValueNumbering.Configuration: SwiftTLA._AuthoredConfiguration {
+extension ValueNumbering.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension ValueNumbering: SwiftTLA.ModelDefinition {

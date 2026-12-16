@@ -13,7 +13,7 @@ private let diagnosticModels: [PortModel] = [
         ]
     }),
     .init(id: "report-clock", file: #filePath, scenarios: {
-        try ReportCommandClock.Machine.validationScenarios()
+        ReportCommandClock.scenarios()
     }),
 ]
 
@@ -27,53 +27,42 @@ let nativeReportCommandCatalog = withPublishedPorts {
 }
 
 @TLAModel
-enum ReportCommandHistory {
-    struct State {
-        var phase: Int = 0
-        var history: Int = 0
+struct ReportCommandHistory {
+    var phase = 0
+    var history = 0
+
+    @Action("advance") mutating func advance() {
+        require(history < 2)
+        phase = 1 - phase
+        history += 1
     }
 
-    enum Action: String, CaseIterable, Sendable { case advance }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.advance, when: state.history < 2) {
-                Assign(state.phase, to: 1 - state.phase)
-                Assign(state.history, to: state.history + 1)
-            }
-            Invariant("historyBelowTwo") { state.history < 2 }
-            Invariant("historyAtZero") { state.history == 0 }
-            StateView("phaseKey", state.phase)
-        }
-    }
+    @Invariant("historyBelowTwo") var historyBelowTwo: Bool { history < 2 }
+    @Invariant("historyAtZero") var historyAtZero: Bool { history == 0 }
+    @StateView("phaseKey") var phaseKey: Int { phase }
 }
 
 @TLAModel
-enum ReportCommandClock {
-    struct State {
-        var hour: Int = 23
-        var minute: Int = 59
-        var second: Int = 59
+struct ReportCommandClock {
+    var hour = 23
+    var minute = 59
+    var second = 59
+
+    @Action("tick") mutating func tick() {
+        require(minute == 59 && second == 59)
+        hour = 23
+        minute = 0
+        second = 0
     }
 
-    enum Action: String, CaseIterable, Sendable { case tick }
+    @Invariant("validTime") var validTime: Bool {
+        (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
+    }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.tick, when: state.minute == 59 && state.second == 59) {
-                Assign(state.hour, to: 23)
-                Assign(state.minute, to: 0)
-                Assign(state.second, to: 0)
-            }
-            let validTime = Invariant {
-                (0...23).contains(state.hour)
-                (0...59).contains(state.minute)
-                (0...59).contains(state.second)
-            }
-            let midnightRollover = Expect(sending: .tick,
-                from: .init(hour: 23, minute: 59, second: 59),
-                toProduce: .init(hour: 0, minute: 0, second: 0))
-            Validation("midnight") { }.checking(only: [validTime, midnightRollover]).checkingDeadlock(false)
-        }
+    static func scenarios() -> [Machine.ValidationScenario] {
+        [.run("midnight", checking: [.validTime], deadlock: nil, expectations: [
+            .init("midnightRollover", sending: .tick,
+                  from: .init(hour: 23, minute: 59, second: 59), toProduce: .init(hour: 0, minute: 0, second: 0))
+        ])]
     }
 }

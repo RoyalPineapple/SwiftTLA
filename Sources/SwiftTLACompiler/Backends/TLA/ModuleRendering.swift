@@ -53,10 +53,8 @@ extension IRProgram {
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
         let typeInvariant = try typeOK(configuredIntegers: false)
-        let postconditions = try behavior.validationScenarios.compactMap { scenario in
-            try scenario.postcondition.map {
-                "\(scenario.postconditionName!) == \(try renderer.state($0))"
-            }
+        let postconditions = try behavior.validationPostconditions.map {
+            "\($0.name) == \(try renderer.state($0.expression))"
         }
         let initialSelection = try plusCalInitialSelectionNames.map { names in
             guard let selected = declarations.selectedInitialPredicates else {
@@ -158,7 +156,7 @@ extension IRProgram {
             .union(exportedModelValueNames).union(moduleMetadata.modelValueSymbols.values)
             .union(behavior.fairnessProfiles.map(\.operatorName))
             .union(moduleMetadata.symmetrySets.map { "Symm\($0.variableName)" })
-            .union(behavior.validationScenarios.compactMap(\.postconditionName))
+            .union(behavior.validationPostconditions.map(\.name))
             .union(modules.values).union([moduleName, layout.specificationName])
     }
 
@@ -1516,12 +1514,10 @@ extension CompiledModuleMetadata {
         for view in behavior.validationViews {
             lines.append(try .definition("__SwiftTLAView\(view.index)", body: renderer.stateSource(view.expression)))
         }
-        for scenario in behavior.validationScenarios {
-            if let postcondition = scenario.postcondition {
-                lines.append(try .definition(scenario.postconditionName!, body: renderer.stateSource(postcondition)))
-            }
+        for postcondition in behavior.validationPostconditions {
+            lines.append(try .definition(postcondition.name, body: renderer.stateSource(postcondition.expression)))
         }
-        if !behavior.validationViews.isEmpty || behavior.validationScenarios.contains(where: { $0.postcondition != nil }) {
+        if !behavior.validationViews.isEmpty || !behavior.validationPostconditions.isEmpty {
             lines.append(.blank)
         }
         lines.append(contentsOf: renderedTemporalProperties)
@@ -1562,7 +1558,7 @@ extension CompiledModuleMetadata {
             refinements: refinementNames,
             symmetry: symmetrySets.map { "Symm\($0.variableName)" },
             viewOperators: behavior.validationViews.map { "__SwiftTLAView\($0.index)" },
-            postconditionOperators: behavior.validationScenarios.compactMap(\.postconditionName)
+            postconditionOperators: behavior.validationPostconditions.map(\.name)
         )
     }
 

@@ -2,56 +2,41 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum ViewLassoCounter {
-    struct State {
-        var phase: Int = 0
-        var history: Int = 0
+struct ViewLassoCounter {
+    var phase: Int = 0
+    var history: Int = 0
+
+    @Action("advance", fairness: .weak, on: \Self.history) mutating func advance() {
+        require(history < 2)
+        phase = 1 - phase
+        history += 1
     }
 
-    enum Action: String, CaseIterable, Sendable { case advance }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            let advance = Do(Action.advance, when: state.history < 2) {
-                state.phase.set(1 - state.phase)
-                state.history.set(state.history + 1)
-            }
-            WeakFairness(advance, on: state.history)
-            Eventually("reachesEnd", state.history == 2)
-            Reachable("atEnd") { state.history == 2 }
-            Reachable("atMiddle") { state.history == 1 }
-            Invariant("beforeEnd") { state.history < 2 }
-            StateView("phaseOnly", state.phase)
-            StateView("includingHistory", state.history)
-        }
-    }
+    @Temporal("reachesEnd") var reachesEnd: TemporalProperty { .eventually(history == 2) }
+    @Reachable("atEnd") var atEnd: Bool { history == 2 }
+    @Reachable("atMiddle") var atMiddle: Bool { history == 1 }
+    @Invariant("beforeEnd") var beforeEnd: Bool { history < 2 }
+    @StateView("phaseOnly") var phaseOnly: Int { phase }
+    @StateView("includingHistory") var includingHistory: Int { history }
 }
 
 @TLAModel
-enum RepeatableViewedCycle {
-    struct State {
-        var phase: Int = 0
-        var history: Int = 0
+struct RepeatableViewedCycle {
+    var phase: Int = 0
+    var history: Int = 0
+
+    @Action("advance", fairness: .weak, on: \Self.history) mutating func advance() {
+        require(history < 2)
+        phase = 1 - phase
+        history = 1 - history
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case abandon
+    @Action("abandon") mutating func abandon() {
+        require(history == 1)
+        phase = 0
+        history = 2
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            let advance = Do(Action.advance, when: state.history < 2) {
-                state.phase.set(1 - state.phase)
-                state.history.set(1 - state.history)
-            }
-            Do(Action.abandon, when: state.history == 1) {
-                state.phase.set(0)
-                state.history.set(2)
-            }
-            WeakFairness(advance, on: state.history)
-            Eventually("reachesEnd", state.history == 2)
-            StateView("phaseOnly", state.phase)
-        }
-    }
+    @Temporal("reachesEnd") var reachesEnd: TemporalProperty { .eventually(history == 2) }
+    @StateView("phaseOnly") var phaseOnly: Int { phase }
 }

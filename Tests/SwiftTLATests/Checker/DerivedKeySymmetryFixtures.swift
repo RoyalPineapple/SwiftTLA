@@ -7,60 +7,38 @@ import Testing
 /// inserted first. The configuration names `first`, so a renaming of `Key` that moves it is not a
 /// symmetry of this model, although the model is generic over an equality-only `Key`.
 @TLAModel
-enum RootedVisit<Key: TLAKey> {
-    struct Configuration: Sendable {
-        let keys: Set<Key>
-        let first: Key
+struct RootedVisit<Key: TLAKey> {
+    let keys: Set<Key>
+    let first: Key
+
+    var seen: Set<Key> = []
+    var last: [Key] = []
+
+    @Action("insert") mutating func insert(@In(\Self.keys) key: Key) {
+        require(!seen.contains(key))
+        require(key == first || seen.contains(first))
+        seen.insert(key)
+        last.append(key)
     }
 
-    struct State {
-        var seen: Set<Key> = []
-        var last: [Key] = []
-    }
-
-    enum Action: Hashable, Sendable {
-        case insert(key: Key)
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Do(Action.Label.insert, over: config.keys) { key in
-                Guard(!state.seen.contains(key))
-                Guard(key == config.first || state.seen.contains(config.first))
-                Assign(state.seen, to: state.seen.inserting(key))
-                Assign(state.last, to: state.last.appending(key))
-            }
-            Invariant("seenIsConfigured") { state.seen.isSubset(of: config.keys) }
-        }
-    }
+    @Invariant("seenIsConfigured") var seenIsConfigured: Bool { seen.isSubset(of: keys) }
 }
 
 /// `KeyedVisit` with a temporal property. TLC cannot check a temporal property on a symmetry-reduced
 /// graph, so a scenario that selects it gets no symmetry.
 @TLAModel
-enum SettlingKeyedVisit<Key: TLAKey> {
-    struct Configuration: Sendable {
-        let keys: Set<Key>
+struct SettlingKeyedVisit<Key: TLAKey> {
+    let keys: Set<Key>
+
+    var seen: Set<Key> = []
+
+    @Action("insert") mutating func insert(@In(\Self.keys) key: Key) {
+        require(!seen.contains(key))
+        seen.insert(key)
     }
 
-    struct State {
-        var seen: Set<Key> = []
-    }
-
-    enum Action: Hashable, Sendable {
-        case insert(key: Key)
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Do(Action.Label.insert, over: config.keys) { key in
-                Guard(!state.seen.contains(key))
-                Assign(state.seen, to: state.seen.inserting(key))
-            }
-            Invariant("seenIsConfigured") { state.seen.isSubset(of: config.keys) }
-            Eventually("settles", state.seen == config.keys)
-        }
-    }
+    @Invariant("seenIsConfigured") var seenIsConfigured: Bool { seen.isSubset(of: keys) }
+    @Temporal("settles") var settles: TemporalProperty { .eventually(seen == keys) }
 }
 
 /// This file, which holds the source the compiler reads.

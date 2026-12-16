@@ -68,7 +68,7 @@ A sale is an expected terminal state, so this check leaves deadlock detection of
 ## Accessory Reset
 
 Run the `AccessoryResetDemo` scheme in the workspace or `accessory-reset-example` in the package.
-The [model](Sources/AccessoryReset/AccessoryResetPair.swift) runs a hub and an accessory.
+The [model](Sources/AccessoryReset/AccessoryResetPair.swift) pairs a hub and an accessory in a typed `@PairBuilder` method.
 No Bluetooth hardware is involved.
 
 A hub reset can leave the accessory reporting a connection after the hub loses power.
@@ -88,8 +88,9 @@ Run **bluetooth-example**. Scan, pick a nearby peripheral, connect, and discover
 Start in [BluetoothLink.swift](Sources/Bluetooth/BluetoothLink.swift), at the model `Device`. One declaration describes when service discovery can start and what changes when it does:
 
 ```swift
-Do(Action.beginDiscovery, when: state.phase == .connected) {
-    state.phase.set(Phase.discovering)
+@Action("beginDiscovery") mutating func beginDiscovery() {
+    require(phase == .connected)
+    phase = .discovering
     effects.discoverServices()
 }
 ```
@@ -115,7 +116,7 @@ The first command prints nearby peripherals. The second walks through the same g
 
 ### The central and a device, checked together
 
-`BluetoothLink` holds both models and two wires. A device does not open its own connection: it issues `requestLink`, which arrives at the central as `linkRequested`. The central opens the connection, or answers `connectionsLost`, which arrives at the device as `disconnect`. Each step that takes the radio away also issues `connectionsLost`.
+`BluetoothLink` holds both struct models and declares two wires in its `@PairBuilder` method. A device does not open its own connection: it issues `requestLink`, which arrives at the central as `linkRequested`. The central opens the connection, or answers `connectionsLost`, which arrives at the device as `disconnect`. Each step that takes the radio away also issues `connectionsLost`.
 
 ```swift
 Deliver(device.effects.requestLink, to: central, as: .linkRequested)

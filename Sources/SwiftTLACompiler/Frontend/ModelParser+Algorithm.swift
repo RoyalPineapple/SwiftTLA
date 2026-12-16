@@ -688,17 +688,16 @@ extension ParserSession {
               let type = metatype.base,
               let terminalName = terminalTypeName(in: type)
         else { return nil }
-        let defaultValue: StateExpr
-        switch terminalName {
-        case "Int": defaultValue = .value(.int(0))
-        case "Bool": defaultValue = .value(.bool(false))
-        case "String": defaultValue = .value(.string(""))
-        default: defaultValue = .value(.constant("default_\(terminalName)"))
+        return .init(renderedName: terminalName, defaultValue: Self.procedureParameterInitialValue(terminalName))
+    }
+
+    static func procedureParameterInitialValue(_ type: String) -> StateExpr {
+        switch type {
+        case "Int": .value(.int(0))
+        case "Bool": .value(.bool(false))
+        case "String": .value(.string(""))
+        default: .value(.constant("default_\(type)"))
         }
-        return .init(
-            renderedName: terminalName,
-            defaultValue: defaultValue
-        )
     }
 
     private func parseAlgorithmTemporal(
@@ -1505,6 +1504,7 @@ extension ParserSession {
         scope: TypedFacadeScope,
         helpers: StructActionHelpers? = nil,
         processReturn: ((ExprSyntax, TypedFacadeScope) -> [AlgorithmStatementModel]?)? = nil,
+        processProcedures: [String: AuthoredProcessProcedure] = [:],
         observeCopy: DirectCopyParserSyntax.CopyObserver? = nil
     ) -> [AlgorithmStatementModel]? {
         var block = AlgorithmParseBlock(statements, scope: scope)
@@ -1570,13 +1570,15 @@ extension ParserSession {
                 if let choice = parseChoiceLet(variable, scope: block.scope) {
                     block.bindings.append((block.parsed, saved, choice.source, true))
                     block.parsed = []
-                    block.scope = block.scope.extending(binding: choice.name, to: .variable(saved), shape: choice.shape)
+                    block.scope = block.scope.extending(binding: choice.name, to: .variable(saved), shape: choice.shape,
+                        dependsOnChoice: true)
                     continue
                 }
                 guard let binding = parseFormalLet(variable, scope: block.scope) else { return fail(block) }
                 block.bindings.append((block.parsed, saved, binding.value, false))
                 block.parsed = []
-                block.scope = block.scope.extending(binding: binding.name, to: .variable(saved), shape: binding.shape)
+                block.scope = block.scope.extending(binding: binding.name, to: .variable(saved), shape: binding.shape,
+                    dependsOnChoice: block.scope.dependsOnChoice(binding.value))
                 continue
             }
             let expression: ExprSyntax
@@ -1616,12 +1618,29 @@ extension ParserSession {
                 next = parsed
                 continue
             }
-            guard let call = expression.as(FunctionCallExprSyntax.self) else {
+            let awaited = expression.as(AwaitExprSyntax.self)
+            guard let call = (awaited?.expression ?? expression).as(FunctionCallExprSyntax.self) else {
                 guard let update = parseArithmeticAssignment(expression, scope: block.scope)
                     ?? parsePlainAssignment(expression, scope: block.scope, observeCopy: copyObserver)
                 else { return fail(block) }
                 block.parsed.append(update)
                 continue
+            }
+            if let callee = Self.instanceMethodName(call.calledExpression), let procedure = processProcedures[callee] {
+                guard parents.isEmpty, block.isAtEnd else {
+                    rejectActionStatement(call, "A @Procedure call ends its caller's labeled turn.")
+                    return fail(block)
+                }
+                guard let transfer = processProcedureCall(call, awaited: awaited != nil, procedure: procedure, scope: block.scope) else {
+                    rejectActionStatement(call, "Use the declared @Procedure signature and await it when it is asynchronous.")
+                    return fail(block)
+                }
+                block.parsed.append(transfer)
+                continue
+            }
+            if let awaited {
+                rejectActionStatement(awaited, "Only a call to a declared @Procedure may be awaited inside a turn.")
+                return fail(block)
             }
             if let effect = parseEffectCall(call, scope: block.scope) {
                 block.parsed.append(effect.append)
@@ -2124,8 +2143,16 @@ extension ParserSession {
     ) -> AlgorithmStatementParse? {
         var arms: [(StateExpr, [AlgorithmStatementModel])] = []
 
-        func nextArm(_ arm: IfExprSyntax) -> AlgorithmStatementParse? {
+        // Record which arm a choice reached without evaluating its condition again.
+        func marked(_ statements: [AlgorithmStatementModel], at site: TokenSyntax,
+                    through end: some SyntaxProtocol) -> [AlgorithmStatementModel] {
+            guard let offset = locateArm(site, from: site, through: end) else { return statements }
+            return [.when(.bool(true), armOffset: offset)] + statements
+        }
+
+        func nextArm(_ arm: IfExprSyntax, followsChoice: Bool = false) -> AlgorithmStatementParse? {
             var condition: StateExpr?
+            var hasChoice = followsChoice
             for element in arm.conditions {
                 guard case .expression(let syntax) = element.condition,
                       let decoded = chosen[syntax.id] ?? decodeAlgorithmStateExpression(syntax, scope: scope) else {
@@ -2133,14 +2160,22 @@ extension ParserSession {
                     return nil
                 }
                 condition = condition.map { .and($0, decoded) } ?? decoded
+                hasChoice = hasChoice || chosen[syntax.id] != nil || scope.dependsOnChoice(decoded)
             }
             guard let condition else { return nil }
+            let observesChoice = hasChoice
             return .body(arm.body.statements, scope) { statements in
-                arms.append((condition, statements))
+                let selected = observesChoice ? marked(statements, at: arm.ifKeyword, through: arm.conditions) : statements
+                arms.append((condition, selected))
                 switch arm.elseBody {
-                case .ifExpr(let next)?: return nextArm(next)
+                case .ifExpr(let next)?: return nextArm(next, followsChoice: observesChoice)
                 case .codeBlock(let fallback)?:
-                    return .body(fallback.statements, scope) { .complete(.conditional(arms, otherwise: $0)) }
+                    return .body(fallback.statements, scope) { statements in
+                        let branch = observesChoice
+                            ? arm.elseKeyword.map { marked(statements, at: $0, through: $0) } ?? statements
+                            : statements
+                        return .complete(.conditional(arms, otherwise: branch))
+                    }
                 case nil: return .complete(.conditional(arms, otherwise: []))
                 }
             }

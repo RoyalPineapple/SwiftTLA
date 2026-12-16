@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Foundation
 #if canImport(os)
 import os
@@ -51,9 +52,9 @@ struct CountedInteger: FormalCollectionElement, Hashable, Sendable {
     static func hash(_ value: Self, into hasher: inout Hasher) { hasher.combine(value.value) }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum TupleViewIdentityModel {
-    struct State {
+    @_FixtureState struct State {
         var ledger: FormalDictionary<Int, Int>
         var step: Int = 0
     }
@@ -70,9 +71,9 @@ enum TupleViewIdentityModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum TupleViewAdmissionModel {
-    struct State {
+    @_FixtureState struct State {
         var offsets: ZeroBasedSequence<Int>
         var key: Int
         var omitted: Int

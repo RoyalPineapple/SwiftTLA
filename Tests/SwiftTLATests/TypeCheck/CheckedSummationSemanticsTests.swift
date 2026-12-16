@@ -9,7 +9,7 @@ struct CheckedSummationSemanticsTests {
         #expect(throws: NativeMachineEvaluationError.integerOverflow(
             .summation, operands: [1, 1, 9223372036854775807]
         )) {
-            try machine.successors(for: .sum)
+            try machine.successors(for: .calculate)
         }
 
         let rendered = try compiledFixture(CheckedSummationOverflowModel.self, in: "CheckedSummationSemanticsFixtures.swift").render()
@@ -28,7 +28,7 @@ struct CheckedSummationSemanticsTests {
     func missingFunctionValueHasMatchedFailure() throws {
         let machine = try CheckedSummationMissingFunctionValueModel.Machine.makeMachine()
         #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) {
-            try machine.successors(for: .sum)
+            try machine.successors(for: .calculate)
         }
 
         let rendered = try compiledFixture(CheckedSummationMissingFunctionValueModel.self, in: "CheckedSummationSemanticsFixtures.swift").render()

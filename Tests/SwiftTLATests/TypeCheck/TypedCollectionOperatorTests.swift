@@ -1,3 +1,4 @@
+import CompilerFixtures
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 @testable import SwiftTLA
@@ -67,9 +68,9 @@ private enum PartialFiniteDomain: String, FiniteTLAValueDomain {
     static let finiteValues: [Self] = [.first]
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum TypedCollectionGeneratedModel {
-    struct State {
+    @_FixtureState struct State {
         var values: Set<Int>
         var empty: [Int] = [Int]()
     }
@@ -100,9 +101,9 @@ private enum TypedCollectionGeneratedModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum TypedQuantifierGeneratedModel {
-    struct State {
+    @_FixtureState struct State {
         var result: Bool = false
         var members: Set<Int>
         var divisors: [Int]
@@ -159,9 +160,9 @@ private enum TypedQuantifierGeneratedModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum ZeroBasedSequenceGeneratedModel {
-    struct State {
+    @_FixtureState struct State {
         var input: ZeroBasedSequence<Int>
         var table: ZeroBasedSequence<Int>
     }
@@ -191,7 +192,7 @@ private enum ZeroBasedSequenceGeneratedModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum ContextualCollectionModel {
     enum Key: String, CaseIterable, FiniteTLAValueDomain {
         case first = "key-first", second = "key-second"
@@ -204,7 +205,7 @@ private enum ContextualCollectionModel {
         static let finiteValues = allCases
     }
 
-    struct State {
+    @_FixtureState struct State {
         var table: [Key: Entry]
         var selected: Entry
     }
@@ -233,9 +234,9 @@ private enum ContextualCollectionModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum FoldGeneratedModel {
-    struct State {
+    @_FixtureState struct State {
         var values: [Int]
         var total: Int = 0
         var function: [Int: Int]

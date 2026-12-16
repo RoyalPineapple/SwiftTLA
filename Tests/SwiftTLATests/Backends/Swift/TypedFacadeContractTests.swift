@@ -197,27 +197,22 @@ struct TypedFacadeContractTests {
     }
   }
 
-  @Test("typed DSL invalid fixture reports each source-local diagnostic")
+  @Test("removed typed builders and malformed struct operations report source-local errors")
   func invalidTypedDSLReportsSourceLocalDiagnostics() throws {
     let build = try buildExternalConsumer("InvalidTypedDSL")
 
     #expect(build.status != 0)
-    for expected in [
-      "InvalidTypedDSL.swift:27:",
-      "parameter 'person' requires an explicitly written finite values array",
-      "InvalidTypedDSL.swift:44:",
-      "parameter 'car' requires a non-empty finite values array",
-      "InvalidTypedDSL.swift:61:",
-      "parameter 'direction' has duplicate finite-domain values"
-    ] {
-      #expect(build.output.contains(expected))
+    let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
+    for line in 4...6 {
+      #expect(errors.contains { $0.contains("InvalidTypedDSL.swift:\(line):") && $0.contains("no macro named 'spec'") })
     }
+    #expect(build.output.contains("The domain of 'person' is a finite collection of the parameter's type."))
+    #expect(build.output.contains("'person' has infinitely many values: write its domain"))
 
     let unknownField = try buildExternalConsumer("InvalidTypedDSLUnknownField")
     #expect(unknownField.status != 0)
-    #expect(unknownField.output.contains("InvalidTypedDSLUnknownField.swift:24:"))
-    #expect(unknownField.output.contains("Statement 1 could not be decoded"))
-    #expect(unknownField.output.contains("Assign(state.cars[.one].person, to: 2)"))
+    let fieldErrors = unknownField.output.split(separator: "\n").filter { $0.contains(": error:") }
+    #expect(fieldErrors.contains { $0.contains("InvalidTypedDSLUnknownField.swift:12:") && $0.contains("has no member 'person'") })
   }
 
   @Test("formal AST construction is explicit")

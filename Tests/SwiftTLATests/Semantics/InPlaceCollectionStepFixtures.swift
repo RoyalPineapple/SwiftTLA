@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -30,9 +31,9 @@ struct InPlaceSetSteps {
 }
 
 /// Key updates on dictionaries whose keys or values are not `Int`.
-@TLAModel
+@TLAModel(.fixture)
 enum InPlaceDictionarySteps {
-    struct State {
+    @_FixtureState struct State {
         var flags: [Bool: Int]
         var rows: [Int: Bool]
         var cursor: Int
@@ -80,9 +81,9 @@ enum InPlaceDictionarySteps {
 }
 
 /// Two collection writes in one step, with a scalar write beside them.
-@TLAModel
+@TLAModel(.fixture)
 enum InPlacePairedSteps {
-    struct State {
+    @_FixtureState struct State {
         var members: Set<Int>
         var counts: [Int: Int]
         var log: [Int]
@@ -131,9 +132,9 @@ enum InPlacePairedSteps {
 }
 
 /// Steps whose operands come from the action's payload.
-@TLAModel
+@TLAModel(.fixture)
 enum InPlacePayloadSteps {
-    struct State {
+    @_FixtureState struct State {
         var members: Set<Int>
         var counts: [Int: Int]
         var stride: Int
@@ -172,9 +173,9 @@ enum InPlacePayloadSteps {
 }
 
 /// Element writes on an array of three values. `cursor` walks from 0 to 4, so it leaves the index range on both sides.
-@TLAModel
+@TLAModel(.fixture)
 enum InPlaceArraySteps {
-    struct State {
+    @_FixtureState struct State {
         var row: [Int]
         var cursor: Int
         var partner: Int

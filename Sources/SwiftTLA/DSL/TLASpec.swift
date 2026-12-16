@@ -105,11 +105,11 @@ extension StateExpr {
     return members.count == expressions.count ? members : nil
   }
 }
-public protocol ActionParameterDescriptor: Sendable {
+package protocol ActionParameterDescriptor: Sendable {
   var actionBinding: ActionBinding { get }
   var generatedSwiftType: String { get }
 }
-public struct ActionParameter<Domain: TLAValueType>: Sendable {
+package struct ActionParameter<Domain: TLAValueType>: Sendable {
   public let name: String
   public let values: [Domain]
   public init(_ name: String, values: [Domain]) {
@@ -300,6 +300,7 @@ public struct TLASpec: Sendable {
   package var checkingRegisters: [CheckingRegisterDeclaration] = []
   package var publicActionDeclarations: [(reference: PropertyReference, declaration: any PublicActionDeclaration)] = []
   package var stateViews: [StateView] = []
+  package var namedPostconditions: [(swiftName: String, name: String, expression: StateExpr)] = []
   package var validationScenarios: [ValidationDeclaration] = []
   package var fairnessProfiles: [FairnessProfileDecl] = []
   /// Parameters supplied by a named TLA+ `INSTANCE … WITH` declaration.
@@ -472,12 +473,7 @@ public struct InvDecl: ModelProperty, SpecComponent {
 
 public struct InitialStatesDecl: SpecComponent {
   package let invariant: PropertyReference
-}
-
-/// Selects a declared invariant as the model's initial-state predicate.
-/// Variable domains must enumerate every value the predicate permits.
-public func InitialStates(satisfying invariant: InvDecl) -> InitialStatesDecl {
-  .init(invariant: invariant.reference)
+  package init(invariant: PropertyReference) { self.invariant = invariant }
 }
 
 public struct ReachableDecl: ModelProperty, SpecComponent {
@@ -753,7 +749,7 @@ public struct RecursiveFuncDecl: SpecComponent, Equatable {
   package init(_ funcDef: RecursiveFunc) { self.funcDef = funcDef }
 }
 @resultBuilder
-public enum SpecBuilder {
+package enum SpecBuilder {
   public static func buildBlock(_ components: [SpecComponent]...) -> [SpecComponent] {
     buildArray(components)
   }
@@ -806,7 +802,7 @@ public enum SpecBuilder {
 }
 /// Generate DSL elements for each value in a sequence.
 /// `ForEach([pPhase1, pPhase2, pPhase3]) { p in Action(...) }`
-public func ForEach<C: Sequence>(_ values: C, @SpecBuilder _ body: (C.Element) -> [SpecComponent])
+package func ForEach<C: Sequence>(_ values: C, @SpecBuilder _ body: (C.Element) -> [SpecComponent])
   -> [SpecComponent] {
   values.flatMap(body)
 }
@@ -829,7 +825,7 @@ public enum InvariantBuilder {
   }
 }
 @resultBuilder
-public enum ActionBuilder {
+package enum ActionBuilder {
   public static func buildBlock(_ components: ActionExpr...) -> ActionExpr {
     if components.isEmpty { return .guard_(.value(.bool(true))) }
     return components.dropFirst().reduce(components[0]) { .and($0, $1) }
@@ -845,7 +841,7 @@ public enum ActionBuilder {
   public static func buildEither(second: ActionExpr) -> ActionExpr { second }
 }
 @discardableResult
-public func Variable(_ name: String, _ initial: some TLAValueConvertible) -> VarDecl {
+package func Variable(_ name: String, _ initial: some TLAValueConvertible) -> VarDecl {
   literalVariable(name, initial: initial, generatedSwiftType: nil)
 }
 
@@ -858,7 +854,7 @@ private func literalVariable(
   return VarDecl(name, initialization: .value(initial.tlaValue), generatedSwiftType: generatedSwiftType)
 }
 @discardableResult
-public func Variable(_ name: String, in values: some Sequence<some TLAValueConvertible>) -> VarDecl {
+package func Variable(_ name: String, in values: some Sequence<some TLAValueConvertible>) -> VarDecl {
   let set = Set(values.map(\.tlaValue))
   let stateSet: StateExpr = .setLiteral(set.map { .value($0) })
   return VarDecl(name, initialization: .memberOf(stateSet))
@@ -873,7 +869,7 @@ private func typedVariable<T>(_ ref: Var<T>, initialization: VariableInitializat
 }
 
 @discardableResult
-public func Variable<T>(_ ref: Var<T>) -> VarDecl {
+package func Variable<T>(_ ref: Var<T>) -> VarDecl {
   if let issue = ref.sourceIssue {
     return VarDecl(ref.name, initialization: .expression(.sourceIssue(issue)))
   }
@@ -884,15 +880,15 @@ public func Variable<T>(_ ref: Var<T>) -> VarDecl {
   return typedVariable(ref, initialization: .value(initial))
 }
 @discardableResult
-public func Variable<T>(_ ref: Var<T>, _ initial: T) -> VarDecl {
+package func Variable<T>(_ ref: Var<T>, _ initial: T) -> VarDecl {
   literalVariable(ref.name, initial: initial, generatedSwiftType: swiftSurfaceTypeName(for: T.self))
 }
 @discardableResult
-public func Variable<T>(_ ref: Var<T>, _ initial: some TypedExpression<T>) -> VarDecl {
+package func Variable<T>(_ ref: Var<T>, _ initial: some TypedExpression<T>) -> VarDecl {
   typedVariable(ref, initialization: .expression(initial.stateExpr))
 }
 @discardableResult
-public func Variable<T, Domain: FormalSetValue>(
+package func Variable<T, Domain: FormalSetValue>(
   _ ref: Var<T>, in values: some TypedExpression<Domain>
 ) -> VarDecl where Domain.Element == T {
   typedVariable(ref, initialization: .memberOf(values.stateExpr))
@@ -900,15 +896,15 @@ public func Variable<T, Domain: FormalSetValue>(
 /// Expression-backed nondeterministic init evaluated during initial-state
 /// computation.
 @discardableResult
-public func Variable(from name: String, _ range: StateExpr) -> VarDecl {
+package func Variable(from name: String, _ range: StateExpr) -> VarDecl {
   VarDecl(name, initialization: .memberOf(range))
 }
 @discardableResult
-public func Action(_ name: String, @ActionBuilder _ body: () -> ActionExpr) -> ActionDecl {
+package func Action(_ name: String, @ActionBuilder _ body: () -> ActionExpr) -> ActionDecl {
   ActionDecl(name, body())
 }
 @discardableResult
-public func Action(
+package func Action(
   _ name: String,
   parameters: [any ActionParameterDescriptor],
   @ActionBuilder _ body: () -> ActionExpr
@@ -956,63 +952,43 @@ public func EventuallyAlways(label: String? = nil, _ expr: some TypedExpression<
 public func EventuallyAlways(_ name: String, label: String? = nil, _ expr: some TypedExpression<Bool>) -> TemporalDecl {
   TemporalDecl(reference: .init(name: name, displayLabel: label), expr: .eventuallyAlways(expr.stateExpr))
 }
-public func WeakFairness(_ action: ActionDecl) -> FairnessDecl {
+package func WeakFairness(_ action: ActionDecl) -> FairnessDecl {
   FairnessDecl(.weakFairness(action.name))
 }
-public func StrongFairness(_ action: ActionDecl) -> FairnessDecl {
+package func StrongFairness(_ action: ActionDecl) -> FairnessDecl {
   FairnessDecl(.strongFairness(action.name))
 }
-public func WeakFairness(_ step: AtomicStep) -> FairnessDecl {
+package func WeakFairness(_ step: AtomicStep) -> FairnessDecl {
   FairnessDecl(.weakFairness(step.model.label.name))
 }
-public func WeakFairness(anyOf steps: [AtomicStep]) -> FairnessDecl {
+package func WeakFairness(anyOf steps: [AtomicStep]) -> FairnessDecl {
   FairnessDecl(.weakFairnessActionGroup(steps.map { $0.model.label.name }))
 }
 /// Groups enabled steps by their first argument (the actor), across all remaining argument choices.
-public func WeakFairness(eachOf steps: [AtomicStep]) -> FairnessDecl {
+package func WeakFairness(eachOf steps: [AtomicStep]) -> FairnessDecl {
   FairnessDecl(.weakFairnessEachActionGroup(steps.map { $0.model.label.name }))
 }
-public func StrongFairness(_ step: AtomicStep) -> FairnessDecl {
+package func StrongFairness(_ step: AtomicStep) -> FairnessDecl {
   FairnessDecl(.strongFairness(step.model.label.name))
 }
-public func StrongFairness(anyOf steps: [AtomicStep]) -> FairnessDecl {
+package func StrongFairness(anyOf steps: [AtomicStep]) -> FairnessDecl {
   FairnessDecl(.strongFairnessActionGroup(steps.map { $0.model.label.name }))
 }
 /// Groups enabled steps by their first argument (the actor), across all remaining argument choices.
-public func StrongFairness(eachOf steps: [AtomicStep]) -> FairnessDecl {
+package func StrongFairness(eachOf steps: [AtomicStep]) -> FairnessDecl {
   FairnessDecl(.strongFairnessEachActionGroup(steps.map { $0.model.label.name }))
 }
-public func WeakFairness(each step: AtomicStep) -> FairnessDecl {
+package func WeakFairness(each step: AtomicStep) -> FairnessDecl {
   FairnessDecl(.weakFairnessEachAction(step.model.label.name))
 }
-public func StrongFairness(each step: AtomicStep) -> FairnessDecl {
+package func StrongFairness(each step: AtomicStep) -> FairnessDecl {
   FairnessDecl(.strongFairnessEachAction(step.model.label.name))
 }
-public func WeakFairness(_ step: AtomicStep, on projection: some TypedExpression) -> FairnessDecl {
+package func WeakFairness(_ step: AtomicStep, on projection: some TypedExpression) -> FairnessDecl {
   FairnessDecl(.projected(.weakFairness(step.model.label.name), projection.stateExpr))
 }
-public func StrongFairness(_ step: AtomicStep, on projection: some TypedExpression) -> FairnessDecl {
+package func StrongFairness(_ step: AtomicStep, on projection: some TypedExpression) -> FairnessDecl {
   FairnessDecl(.projected(.strongFairness(step.model.label.name), projection.stateExpr))
-}
-/// Requires weak fairness only for nonstuttering steps that preserve this value.
-public func WeakFairnessNext(preserving value: some TypedExpression) -> FairnessDecl {
-  FairnessDecl(.weakFairnessNextPreserving(value.stateExpr))
-}
-/// Counts steps that change the projection and leave the preserved value unchanged.
-public func WeakFairnessNext(on projection: some TypedExpression, preserving value: some TypedExpression) -> FairnessDecl {
-  FairnessDecl(.projected(.weakFairnessNextPreserving(value.stateExpr), projection.stateExpr))
-}
-public func WeakFairnessNext(on projection: some TypedExpression) -> FairnessDecl {
-  FairnessDecl(.projected(.weakFairnessNext, projection.stateExpr))
-}
-public func StrongFairnessNext(on projection: some TypedExpression) -> FairnessDecl {
-  FairnessDecl(.projected(.strongFairnessNext, projection.stateExpr))
-}
-public func WeakFairnessNext() -> FairnessDecl {
-  FairnessDecl(.weakFairnessNext)
-}
-public func StrongFairnessNext() -> FairnessDecl {
-  FairnessDecl(.strongFairnessNext)
 }
 public struct SymmetrySet: Hashable, Sendable, CustomStringConvertible {
   public let variableName: String
@@ -1057,14 +1033,8 @@ public func Assume(_ expr: some StateExprConvertible) -> AssumeDecl {
 public func Extends(_ modules: StandardModule...) -> ExtendsDecl {
   ExtendsDecl(modules)
 }
-public func Constraint(_ expr: some StateExprConvertible) -> ConstraintDecl {
+package func Constraint(_ expr: some StateExprConvertible) -> ConstraintDecl {
   ConstraintDecl(expr.stateExpr)
-}
-public func ActionConstraint<Value: TLAValueType>(
-  on value: some TypedExpression<Value>,
-  _ predicate: (Expr<Value>, Expr<Value>) -> some TypedExpression<Bool>
-) -> ActionConstraintDecl {
-  ActionConstraintDecl(predicate(value.expr, Expr(.nextState(value.stateExpr))).stateExpr)
 }
 public func DefineRecursive(
   _ name: String, params: [String], @InvariantBuilder body: () -> StateExpr

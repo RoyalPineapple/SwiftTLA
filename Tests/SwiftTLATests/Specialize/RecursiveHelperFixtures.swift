@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -6,9 +7,9 @@ import SwiftTLAMacros
 /// `total` recurses with the addition after the call; `totalFrom` recurses as its last act (a tail call), with an
 /// accumulator; `length` drops the last entry; `isEven` and `isOdd` call each other. Each body indexes a Swift
 /// array from 0. The entries only grow, so a settled balance never exceeds their total.
-@TLAModel
+@TLAModel(.fixture)
 enum RecursiveHelperLedger {
-    struct State {
+    @_FixtureState struct State {
         var entries: [Int] = [2, 1]
         var balance: Int = 0
     }
@@ -62,9 +63,9 @@ enum RecursiveHelperLedger {
 
 /// Two recursions that never end: from 0, `number` never falls below 0. `climb` adds after its call, so the machine
 /// keeps a pending return for each call; `spin` calls itself last, so the machine runs it as a loop.
-@TLAModel
+@TLAModel(.fixture)
 enum RunawayRecursiveHelper {
-    struct State {
+    @_FixtureState struct State {
         var result: Int = 0
     }
 
@@ -95,9 +96,9 @@ enum RunawayRecursiveHelper {
 
 /// Deep recursions: 4,000 calls fit under the evaluation depth limit (4,096), 10,000 do not. `countDown` calls
 /// itself last; `height` adds after its call.
-@TLAModel
+@TLAModel(.fixture)
 enum DeepRecursiveHelper {
-    struct State {
+    @_FixtureState struct State {
         var result: Int = 0
     }
 
@@ -132,9 +133,9 @@ enum DeepRecursiveHelper {
 
 /// ZSequences' `IsLexLeq`, written as a recursive helper over Swift arrays: the first index where the arrays
 /// differ decides, and a prefix comes first. The recursive call is last, with the index moving up.
-@TLAModel
+@TLAModel(.fixture)
 enum LexicographicOrderHelper {
-    struct State {
+    @_FixtureState struct State {
         var left: [Int] = [1, 2]
         var right: [Int] = [1, 3, 0]
         var ordered: Bool = false

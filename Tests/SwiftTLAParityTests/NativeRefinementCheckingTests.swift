@@ -4,12 +4,19 @@ import Testing
 import UpstreamParity
 
 struct NativeRefinementCheckingTests {
+    private func renderRefinement<Model, Target>(_ model: Model.Type, target: Target.Type) throws -> RenderedSpecification {
+        let source = "NativeRefinementFixtures.swift"
+        let concrete = try compiledFixture(model, in: source)
+        let abstract = try compiledFixture(target, in: source)
+        return try concrete.render(linking: [abstract])
+    }
+
     @Test("native refinement permits mapped stuttering independently of abstract exploration constraints")
     func acceptsNativeRefinement() throws {
         let graph = try ReachabilityGraph(initialMachines: NativeRefinementCounter.Machine.initialMachines(), maximumStates: 10)
         #expect(graph.transitions.count == 5)
         #expect(graph.refinementFailures.isEmpty)
-        let exported = try NativeModelRun(graph, rendered: compiledFixture(NativeRefinementCounter.self, in: "NativeRefinementFixtures.swift").render())
+        let exported = try NativeModelRun(graph, rendered: renderRefinement(NativeRefinementCounter.self, target: NativePairCounterTarget.self))
         #expect(exported.checks.properties["Refines"] == .satisfied)
         #expect(exported.rendered.refinementNames == ["Refines"])
         #expect(!exported.rendered.temporalNames.contains("Refines"))
@@ -34,7 +41,7 @@ struct NativeRefinementCheckingTests {
         for initial in try InvalidNativeRefinement.Machine.initialMachines() {
             let graph = try ReachabilityGraph(initialMachines: [initial], maximumStates: 4)
             let failure = try #require(graph.refinementFailures[.Refines])
-            let exported = try NativeModelRun(graph, rendered: compiledFixture(InvalidNativeRefinement.self, in: "NativeRefinementFixtures.swift").render())
+            let exported = try NativeModelRun(graph, rendered: renderRefinement(InvalidNativeRefinement.self, target: NativeCounterTarget.self))
             guard case .violated(let trace) = exported.checks.properties["Refines"],
                   case .violated = exported.checks.properties["BelowTwo"],
                   case .violated = exported.checks.properties["ReachesFour"] else {
@@ -65,7 +72,7 @@ struct NativeRefinementCheckingTests {
         }
         #expect(witness.cycle.first == witness.cycle.last)
         #expect(witness.cycleActions == [nil])
-        let exported = try NativeModelRun(graph, rendered: compiledFixture(FairNativeRefinement.self, in: "NativeRefinementFixtures.swift").render())
+        let exported = try NativeModelRun(graph, rendered: renderRefinement(FairNativeRefinement.self, target: FairNativeCounterTarget.self))
         guard case .violated(let trace) = exported.checks.properties["Refines"] else {
             Issue.record("Expected a retained refinement counterexample")
             return
@@ -117,7 +124,7 @@ struct NativeRefinementCheckingTests {
         let graph = try ReachabilityGraph(initialMachines: EnablednessNativeRefinement.Machine.initialMachines(), maximumStates: 3)
         #expect(graph.transitions.count == 2)
         #expect(graph.refinementFailures.isEmpty)
-        let exported = try NativeModelRun(graph, rendered: compiledFixture(EnablednessNativeRefinement.self, in: "NativeRefinementFixtures.swift").render())
+        let exported = try NativeModelRun(graph, rendered: renderRefinement(EnablednessNativeRefinement.self, target: EnablednessCounterTarget.self))
         #expect(exported.checks.properties["Refines"] == .satisfied)
     }
 

@@ -27,6 +27,50 @@ struct FormalStringRenderingTests {
         #expect(String(describing: expression).utf8.elementsEqual(expected.utf8))
     }
 
+    @Test("the formal export preserves both exact Unicode function keys and the selected write")
+    func keepsExactUnicodeKeys() throws {
+        let composed = TLAValue.string("é")
+        let decomposed = TLAValue.string("e\u{301}")
+        let values = StateExpr.variable("values")
+        let specification = TLASpec("ExactUnicodeKeys") {
+            Variable("values", TLAValue.function([composed: .int(10), decomposed: .int(20)]))
+            Action("WriteDecomposed") {
+                ActionExpr.assign(.named("values"), .except(values, .value(decomposed), .int(21)))
+            }
+            Invariant("ReadsBoth") {
+                StateExpr.lessThan(.functionApply(values, .value(composed)), .functionApply(values, .value(decomposed)))
+            }
+        }
+        let tla = try specification.compile().productExport().tlaBundle.tla
+        let invariant = try #require(tla.split(separator: "\n").first { $0.hasPrefix("ReadsBoth == ") })
+        #expect(invariant.contains(#""__SwiftTLA_UTF8_V1__C3A9""#))
+        #expect(invariant.contains(#""__SwiftTLA_UTF8_V1__65CC81""#))
+        #expect(tla.contains(#"EXCEPT !["__SwiftTLA_UTF8_V1__65CC81"]"#))
+    }
+
+    @Test("authored dictionary keys read into formal storage in NFC")
+    func readsAuthoredDictionaryKeysInNFC() throws {
+        let composed = "é"
+        let decomposed = "e\u{301}"
+        let source = [decomposed: 10, "spare": 20]
+        #expect(source.keys.contains { $0.utf8.elementsEqual(decomposed.utf8) })
+        let stored = try _NativeMachineOperations.formalStringKeyedDictionary(source)
+        #expect(stored == [.init(formalString: composed): 10, .init(formalString: "spare"): 20])
+        #expect(try _NativeMachineOperations.authoredStringKeyedDictionary(stored) == source)
+    }
+
+    @Test("authored dictionary storage rejects a lone formal key whose bytes it cannot preserve")
+    func rejectsLossyAuthoredDictionaryKey() throws {
+        let composed = _NativeString(formalString: "é")
+        let decomposed = _NativeString(formalString: "e\u{301}")
+        #expect(composed != decomposed)
+        let accepted = try _NativeMachineOperations.authoredStringKeyedDictionary([composed: 10])
+        #expect(accepted == ["é": 10])
+        #expect(throws: TLAStateProjectionDiagnostic.self) {
+            try _NativeMachineOperations.authoredStringKeyedDictionary([decomposed: 10])
+        }
+    }
+
     @Test("TLA string literals escape ASCII syntax and encode Unicode reversibly")
     func escapedLiterals() throws {
         let ascii = "quote\" slash\\ newline\n return\r tab\t form\u{c}"

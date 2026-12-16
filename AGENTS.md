@@ -27,7 +27,7 @@
 
 ## One Way
 
-- Author new models as `@TLAModel` structs. Use `@Action` for independent transitions and `@Process` for ordered turns. Each awaited method is one atomic transition. Use `Progress` and typed return values to control the next turn. Keep real application state explicit. The compiler owns the process position. Migrate remaining `#spec` callers with their execution and export checks before deleting the legacy frontend.
+- Author models as `@TLAModel` structs. Use `@Action` for independent transitions and `@Process` for ordered turns. Each awaited turn is one atomic transition. Use `Progress` and supported typed return values to select the next turn. Use `@Procedure` for framed calls. Keep application state explicit and let the compiler own process positions and procedure frames. Retain the execution and export checks when migrating historical builder fixtures.
 - There is one way to do each job. One pipeline (`Sources/SwiftTLACompiler`, run in order by `Driver/Pipeline.swift`), one Swift generator (`SwiftEmitter`), one TLA+ emitter (`TLAEmitter`). A second route to the same output is removed, not kept beside the first.
 - SwiftTLA owns the meaning of the formal program. TLAPlusSyntax owns its written representation. Keep the resolved program and generated declarations structured until a source-file or textual API boundary. Serialize once. Follow the [formal syntax migration](Documentation/Design.md#formal-syntax-ownership) for TLA+, PlusCal and TLC configurations. Use the syntax library for new syntax work and retire handwritten paths as each replacement passes independent checks.
 - Every substantial algorithm in SwiftTLA is a SwiftTLA model in `Sources/SwiftTLAEngineModels`, checked by TLC, and the product runs the Swift generated from it. Compiler passes are not required to be models.
@@ -53,11 +53,15 @@ These stay as they are, each for the reason given. A change that turns one of th
 
 | SwiftTLA | PlusCal / TLA+ | Rules inherited (manual section) |
 |---|---|---|
-| `Macro` | `macro`, expanded inline before export | no label, `while`, `call`, `return`, `goto` or `Stop` in the body (3.5) |
-| `Do`, `While`, `Loop` step | one label | each variable assigned at most once on a control path; a call sets the callee's parameters and locals; `call` is last or followed by `return`; `return`, `goto` and `Stop` are last; nothing follows a compound statement that contains one of them (3.7) |
-| `Procedure`, `Call`, `Return` | `procedure`, `call`, `return` | recursion through the procedure stack; a call is a statement, never an expression; locals initialized with `=` only (3.4) |
-| helper function (lane `takeover/fold-export`) | operator in the `define` block | pure: no procedure call, no label; reads global variables at the start of the step (3.6) |
-| `switch` with payload bindings (enum with payloads) in a helper | `CASE v.tag = "c" -> LET x == v.values[i] IN e [] ...` in the operator | an expression; every case handled, so no `OTHER`; no label or call (3.6) |
+| `@Action` | Independent TLA+ action | Argument domains and guards control enabledness. Independent actions have no process position. |
+| `@Process` with an optional `@In` parameter | Sequential algorithm body or process family | The family has a fixed finite population. The compiler derives positions from the authored control flow. |
+| Awaited turn, including `Progress` or an awaited predicate | One labeled atomic step and its control transfer | Each variable is assigned at most once on an emitted PlusCal control path. Preserve the order and failures of authored evaluations. A control transfer ends its path (3.7). |
+| `@Procedure` | `procedure`, `call`, `return` | A call sets the callee's parameters and locals in a frame. Call at the end of the turn, with `await` for an `async` procedure. Return resumes the caller's continuation. PlusCal procedure locals initialize with `=` (3.4, 3.7). |
+| Synchronous mutating helper | Inline statements in the caller’s turn | A helper is nonrecursive and has no result. Its body introduces no labels, loops or control transfers (3.5). |
+| Pure Swift helper function | Operator in the `define` block | The helper has no label or procedure call. Global reads refer to the start of the step (3.6). |
+| `switch` with payload bindings in a helper | `CASE v.tag = "c" -> LET x == v.values[i] IN e [] ...` in the operator | Cover every case. The expression introduces no label or call (3.6). |
+
+Use `plusCalBundle()` on a rendered model when its algorithm route supports that export. The configured TLA+ bundle covers the supported formal export independently of PlusCal availability.
 
 ## Types First
 
@@ -98,7 +102,7 @@ Treat string-keyed and otherwise untyped data as a guarded boundary.
 
 ## Model Authoring
 
-- Apply the [language design rules](Documentation/DSLDesign.md#language-design-rules) to product APIs, examples, and ports. Declare shared application state on the model’s `State`. Keep process and procedure locals in their lexical scope.
+- Apply the [language design rules](Documentation/DSLDesign.md#language-design-rules) to product APIs, examples, and ports. Declare shared application state as stored properties on the model struct. Keep process and procedure locals in their lexical scope. Use `@Control` for persistent control storage that belongs in the complete snapshot.
 - Keep `Var`, `Variable`, and `Action` in the formal core for generated code, imported TLA+ modules, and parity fixtures. Do not introduce them as a second public authoring style.
 - Remove compatibility spellings instead of preserving them. Migrate repository callers in the same change.
 

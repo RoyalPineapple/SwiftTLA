@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SelectedInitialStateModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int
         var copy: Int
         var neighbor: Int
@@ -24,9 +25,9 @@ enum SelectedInitialStateModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum FiniteSetInitialStateModel {
-    struct State { var value: Int }
+    @_FixtureState struct State { var value: Int }
     enum Action: Hashable, Sendable {}
 
     static var spec: TLASpec {

@@ -43,7 +43,7 @@ struct NestedStatementLoweringTests {
 
     @Test("The resolved nested branches retain their source arm, binder and ordered writes")
     func keepsBranchBindingsInOrder() throws {
-        let model = try CompiledModel(source: Self.source.replacingOccurrences(of: "OUTSIDE", with: "301"),
+        let model = try CompiledModel(fixtureSource: Self.source.replacingOccurrences(of: "OUTSIDE", with: "301"),
             declarationNamed: "NestedBranches")
         let program = model.program
         let declaration = try #require(program.layout.actions.first { $0.declaration.name == "advance" })
@@ -78,7 +78,7 @@ struct NestedStatementLoweringTests {
     func rejectsBindingInSibling() {
         let source = Self.source.replacingOccurrences(of: "OUTSIDE", with: "saved.expr")
         #expect(throws: (any Error).self) {
-            try CompiledModel(source: source, declarationNamed: "NestedBranches")
+            try CompiledModel(fixtureSource: source, declarationNamed: "NestedBranches")
         }
     }
 

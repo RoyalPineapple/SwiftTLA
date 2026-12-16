@@ -1,6 +1,6 @@
 # Proposal: check two machines together
 
-Status: the first version is built. The design below is unchanged; "As built" at the end lists the differences.
+Status: the pair implementation is in use. The example below uses the current struct authoring surface. “As built” records the first version's behavior.
 The trace in section 6 was an estimate. The real trace is in "As built".
 
 ## The problem
@@ -13,29 +13,28 @@ Example: `Bluetooth.centralManagerDidUpdateState` calls `device.didDisconnect()`
 ## 1. What the author writes
 
 A third model names the two machines and the wires. A *wire* says "this effect of A arrives as this action of B".
-The `#spec` language gets one new argument (`running:`) and one new statement (`Deliver`).
+Declare the wires and checks in the pair's typed `@PairBuilder` method.
 
 ```swift
 @TLAModel
-public enum BluetoothLink {
-    @TLAModel public enum Central { /* today's BluetoothModel */ }
-    @TLAModel public enum Device  { /* today's PeripheralModel */ }
+public struct BluetoothLink {
+    @TLAModel(effects: CentralEffect.self) public struct Central { /* actions and state */ }
+    @TLAModel(effects: DeviceEffects.self) public struct Device { /* actions and state */ }
 
-    public static var spec: TLASpec {
-        #spec(running: Central.self, Device.self) { central, device, link in
-            Deliver(device.effects.requestLink, to: central, as: .linkRequested)
-            Deliver(central.effects.connectionsLost, to: device, as: .disconnect, unaccepted: .discard)
+    @PairBuilder
+    static func pair(central: MachineInPair<Central>, device: MachineInPair<Device>, link: PairLink) -> [any PairComponent] {
+        Deliver(device.effects.requestLink, to: central, as: .linkRequested)
+        Deliver(central.effects.connectionsLost, to: device, as: .disconnect, unaccepted: .discard)
 
-            Always("LiveDeviceNeedsRadio") {
-                !link.isQuiet || device.state.phase == .disconnected
-                    || central.state.phase == .poweredOn || central.state.phase == .scanning
-            }
+        Always("LiveDeviceNeedsRadio") {
+            !link.isQuiet || device.state.phase == .disconnected
+                || central.state.phase == .poweredOn || central.state.phase == .scanning
         }
     }
 }
 ```
 
-The full models are in [the Bluetooth sketch](CheckingMachinesTogether.BluetoothSketch.md).
+See the [complete Bluetooth model](../../Examples/ApplePlatformExamples/Sources/Bluetooth/BluetoothLink.swift) and the [original sketch](CheckingMachinesTogether.BluetoothSketch.md).
 An effect with no wire still goes to the app's receiver. An action with no wire still comes from the outside world.
 The two models must sit inside the pair's declaration, because a Swift macro reads only the declaration it is attached to (`ModelExpansion.swift`).
 
@@ -56,7 +55,7 @@ The checker tries every order of these steps. This is called *interleaving*.
 | Order | Kept, per direction | No |
 | Lost or duplicated | Never | Not in the first version |
 | Delayed | Yes, for any length of time | No |
-| Queue size | 2 messages. When a queue is full, a step that adds to it waits for a delivery | `capacity:` |
+| Queue size | 2 messages. When a queue is full, a step that adds to it waits for a delivery | `static let queueCapacity = n` in the enclosing pair struct, where `n` is a positive integer literal |
 | Receiver cannot accept the front message | Reported as a failure | `unaccepted: .discard` on that wire |
 | Wired action also sent by the outside world | Allowed | Not in the first version |
 
@@ -71,13 +70,13 @@ A new pure pass takes the two parsed models and the wires, and returns one ordin
 Then the existing lowering, Swift emitter and TLA+ renderer run unchanged. The native search and the TLA+ export come for free, and TLC stays the independent witness.
 
 - Precedent: `TLASpec+Building.swift` already adds the hidden variable `$swiftTLA.effects` and resets it at the start of each step. The queues are the same idea, without the reset.
-- Precedent: `AlgorithmLowering.swift` already turns several processes (`Each(`) into interleaved steps of one model. I do not reuse it: a model with effects may use `Do` steps only (`TLASpec+Building.swift`).
-- Cost: the new pass; `running:` and `Deliver` in `SpecExpressionMacro.swift`; a lookup for a nested declaration in `ModelSourceCompiler.swift`.
+- `AlgorithmLowering.swift` already turns several processes into interleaved steps of one model. Paired effects use independent `@Action` methods.
+- `PairedSpecificationSyntax.swift` reads the typed pair method and `PairedModelSource.swift` resolves the nested models, rules and wires.
 
 **Rejected: search the product of two generated machines at run time.**
 It needs no nesting: one generic type over the protocol in `ReachabilityGraph.swift`.
 But it gives no TLA+ for the pair. To get it, the queue rules must be written a second time on the export path (`render(validation:linking:)` in `ModelSourceCompiler.swift`), and two copies can disagree.
-Rules over both states would also need a second language outside `#spec`.
+Rules over both states would also need another representation for formal export.
 
 ## 4. What the author can state
 
@@ -142,7 +141,7 @@ One pair, main actor only, payloads `Int`, `String` and `Bool`. A state field of
 - **Receivers.** `connect` takes a tuple with one receiver for each role: `(central: { effect in … }, device: driver)`. A model without effects has `()`. Only unwired effects reach a receiver.
 - **A wire with arguments** uses the generated delivery reference. Migrate `as: Log.Action.record` to `as: Log.Action.Delivery.record`. The reference identifies the receiver's authored action and checks the payload types in their declared order. If `Log` registers `Step` as its action enum, use `Log.Step.Delivery.record` or its generated `Log.Action.Delivery.record` alias. The action enum must leave `Delivery` free for synthesis. Continue to write `as: .name` for a string-backed action with no arguments.
 - **`Always("Name") { … }`** in a pair is an invariant, like `Invariant`. A failure gives the short trace.
-- **A wired action's whole condition is its `when:` guard.** A body that can also wait is refused. `If` is allowed.
+- **A wired action checks its condition before any update.** Put `require` checks at the beginning of a struct action. A conditional update can use `if`.
 - **One step for each action.** The sketch's two `Do(Action.linkRequested, …)` steps are one step with an `If`.
 - **The outside world may send any action of either model at any time**, also a wired one (owner question 4). A rule of the form "the receiver's state implies the sender's state" therefore fails unless the receiver's step is harmless when sent alone.
 - **A step from an empty queue never waits**, so that `NoQueueOverfill` can report a step that issues more than the queue holds.

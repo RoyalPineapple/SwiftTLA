@@ -93,7 +93,7 @@ let package = Package(
       dependencies: generatedMachineDependencies + [.product(name: "SwiftTLACompiler", package: "SwiftTLA")]
     ),
     .executableTarget(
-      name: "SpecExpressionMacro",
+      name: "ProcessConsumer",
       dependencies: generatedMachineDependencies
     )
   ]

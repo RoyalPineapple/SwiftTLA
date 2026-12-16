@@ -1,12 +1,13 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum AuthoredDictionaryKeyIdentityModel {
     enum Key: Int, CaseIterable, FormalCollectionElement { case first = 1, second = 2 }
     typealias Values = FormalDictionary<Key, Int>
 
-    struct State {
+    @_FixtureState struct State {
         var values: Values = [.first: 1, .second: 2]
         var formal: FormalDictionary<Key, Int> = [.first: 1, .second: 2]
     }
@@ -23,7 +24,7 @@ enum AuthoredDictionaryKeyIdentityModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum DictionarySnapshotIdentityModel {
     struct Key: Hashable, FormalCollectionElement {
         let id: Int
@@ -35,7 +36,7 @@ enum DictionarySnapshotIdentityModel {
         static func == (lhs: Self, rhs: [Self]) -> Bool { rhs.contains { $0.id == lhs.id } }
     }
 
-    struct State { var values: [Key: Int] }
+    @_FixtureState struct State { var values: [Key: Int] }
 
     enum Action: String, CaseIterable, Sendable {
         case stay
@@ -60,12 +61,12 @@ enum DictionarySnapshotIdentityModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum AuthoredStringDictionaryModel {
     typealias Text = Swift.String
     typealias Values = [Text: Int]
 
-    struct State {
+    @_FixtureState struct State {
         var values: Values
         var marked = false
     }

@@ -1,7 +1,8 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 struct IndependentLocalChoices: Sendable {
     private enum Step: String, CaseIterable { case stay }
 

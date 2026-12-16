@@ -1,13 +1,14 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConfiguredAlgorithmBindingMachine {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(IntRange(1, through: 2)) package let limit: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var row: [Int]
     }
 
@@ -31,26 +32,26 @@ enum ConfiguredAlgorithmBindingMachine {
                 }
                 Invariant("Bounded") { state.row.count <= config.limit }
             }
-            SwiftTLA.Validation("one", label: "One") {
+            Validation("one", label: "One") {
                 Bind(config.limit, to: 1)
             }
-            SwiftTLA.Validation("two", label: "Two") {
+            Validation("two", label: "Two") {
                 Bind(config.limit, to: 2)
             }
         }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConfiguredSequenceDomainMachine {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2])])) package let members: Set<Int>
         @TLADomain(Set<Set<Int>>([
                 Set<Int>([]), Set<Int>([0]), Set<Int>([1, 2]), Set<Int>([0, 1, 2]), Set<Int>([-1, 0])
             ])) package let lengths: Set<Int>
     }
 
-    struct State {
+    @_FixtureState struct State {
         var row: [Int]
         var sorted: [Int]
         var zeroBased: ZeroBasedSequence<Int>
@@ -69,23 +70,23 @@ enum ConfiguredSequenceDomainMachine {
 
             Do(Action.stay) { Skip() }
             Invariant("Bounded") { state.row.count <= 2 && state.sorted.count <= 2 && state.zeroBased.count <= 2 }
-            SwiftTLA.Validation("empty", label: "Empty") {
+            Validation("empty", label: "Empty") {
                 Bind(config.members, to: Set<Int>([]))
                 Bind(config.lengths, to: Set<Int>([0, 1, 2]))
             }
-            SwiftTLA.Validation("one", label: "One") {
+            Validation("one", label: "One") {
                 Bind(config.members, to: Set<Int>([1]))
                 Bind(config.lengths, to: Set<Int>([0, 1, 2]))
             }
-            SwiftTLA.Validation("two", label: "Two") {
+            Validation("two", label: "Two") {
                 Bind(config.members, to: Set<Int>([1, 2]))
                 Bind(config.lengths, to: Set<Int>([0, 1, 2]))
             }
-            SwiftTLA.Validation("zeroLength", label: "Zero length") {
+            Validation("zeroLength", label: "Zero length") {
                 Bind(config.members, to: Set<Int>([1, 2]))
                 Bind(config.lengths, to: Set<Int>([0]))
             }
-            SwiftTLA.Validation("positiveLengths", label: "Positive lengths") {
+            Validation("positiveLengths", label: "Positive lengths") {
                 Bind(config.members, to: Set<Int>([1, 2]))
                 Bind(config.lengths, to: Set<Int>([1, 2]))
             }

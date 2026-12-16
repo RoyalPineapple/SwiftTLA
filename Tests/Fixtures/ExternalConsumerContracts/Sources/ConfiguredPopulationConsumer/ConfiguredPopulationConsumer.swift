@@ -3,40 +3,34 @@ import SwiftTLACompiler
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-enum DeviceContract {
+@TLAModel(named: "Devices")
+struct DeviceContract {
     enum DeviceID: String, CaseIterable, FiniteTLAValueDomain {
         case east, west
         static var defaultValue: Self { .east }
         static let finiteValues = allCases
     }
 
-    struct Configuration {
-        @TLADomain(NonEmptySubsets(of: DeviceID.all.assuming(Set<DeviceID>.self)))
-        let devices: Set<DeviceID>
-    }
-    struct State { var phase: [DeviceID: Int] }
-    enum Action: Hashable, Sendable {
-        case advance(on: DeviceID)
-        @TLAName("Terminating") case terminated
+    @TLADomain(NonEmptySubsets(of: Set<DeviceID>([.east, .west]).assuming(Set<DeviceID>.self)))
+    let devices: Set<DeviceID>
+    var phase: [DeviceID: Int]
+
+    init(devices: Set<DeviceID>) {
+        self.devices = devices
+        phase = Dictionary(uniqueKeysWithValues: devices.map { device in (device, 0) })
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "Devices") { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope,
-                phase: .value(Dictionary<DeviceID, Int>.mapping(over: config.devices) { _ in 0 }))
-            Algorithm("advance") {
-                Each(config.devices) { device in
-                    Do(Action.Label.advance) {
-                        state.phase[device] += 1
-                        Goto(Action.Label.advance)
-                    }
-                }
-            }
-            Invariant("NonnegativePhase") {
-                config.devices.allSatisfy { device in state.phase[device] >= 0 }
-            }
-        }
+    @Process("advance")
+    mutating func advanceDevices(@In(\Self.devices) device: DeviceID) async {
+        while true { await advance(device) }
+    }
+
+    @TLAName("advance") mutating func advance(_ device: DeviceID) {
+        phase[device] = phase[device]! + 1
+    }
+
+    @Invariant("NonnegativePhase") var nonnegativePhase: Bool {
+        devices.allSatisfy { device in phase[device]! >= 0 }
     }
 }
 
@@ -55,15 +49,15 @@ do {
 }
 let configuration = try DeviceContract.Configuration(devices: [.east, .west])
 var machine = try initialMachine(DeviceContract.self, configuration: configuration)
-guard machine.state.phase == [.east: 0, .west: 0], try !machine.isEnabled(.terminated),
-      try machine.formalCall(for: .terminated) == FormalActionCall(name: "Terminating", arguments: []) else {
+guard machine.state.phase == [.east: 0, .west: 0], try !machine.isEnabled(.Terminating),
+      try machine.formalCall(for: .Terminating) == FormalActionCall(name: "Terminating", arguments: []) else {
     throw FixtureError.invalidInitialState
 }
-try machine.send(.advance(on: .east))
+try machine.send(.advance(process: .east))
 guard machine.state.phase == [.east: 1, .west: 0] else {
     throw FixtureError.invalidTransition
 }
-guard try machine.formalCall(for: .advance(on: .east)) ==
+guard try machine.formalCall(for: .advance(process: .east)) ==
         FormalActionCall(name: "advance", arguments: [DeviceContract.DeviceID.east.tlaValue]),
       let phaseToken = TLAStateProjection.Token(validating: "phase"),
       try machine.formalProjection(of: machine.snapshot).value(for: phaseToken) ==
@@ -74,7 +68,7 @@ guard try machine.formalCall(for: .advance(on: .east)) ==
     throw FixtureError.invalidFormalProjection
 }
 let actor = try DeviceContract.Machine.Actor(configuration: configuration)
-try await actor.send(.advance(on: .east))
+try await actor.send(.advance(process: .east))
 guard await actor.state == machine.state else {
     throw FixtureError.invalidActorTransition
 }
@@ -93,7 +87,7 @@ do {
 } catch ExplorationError.configurationMismatch {
 }
 do {
-    try singleton.send(.advance(on: .west))
+    try singleton.send(.advance(process: .west))
     throw FixtureError.acceptedAbsentMember
 } catch GeneratedMachineError.noMatchingSuccessor {
     guard singleton.state.phase == [.east: 0] else {
@@ -103,8 +97,10 @@ do {
 let scenario = DeviceContract.Machine.ValidationScenario.run("twoDevices", configuration: configuration,
                                                            checking: [.NonnegativePhase])
 let compiled = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "DeviceContract")
+let rendered = try compiled.render(validation: scenario)
 guard scenario.checking.properties == [.NonnegativePhase],
-      try compiled.render(validation: scenario).tlaBundle.cfg.contains("CONSTANT devices") else {
+      rendered.tlaBundle.root.name == "Devices",
+      rendered.tlaBundle.cfg.contains("CONSTANT devices") else {
     throw FixtureError.invalidScenario
 }
 

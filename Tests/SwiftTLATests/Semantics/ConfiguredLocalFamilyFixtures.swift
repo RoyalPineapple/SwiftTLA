@@ -1,7 +1,8 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 struct ConfiguredLocalFamilyModel: Sendable {
     enum Step: String, CaseIterable { case publish }
 

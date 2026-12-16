@@ -398,15 +398,11 @@ struct ChoiceEvaluationFailureTests {
         #expect(laterFailurePredicate.contains("divisor # 0"))
     }
 
-    private func checkOverwrittenBranchCapture(_ source: EnumDeclSyntax) throws {
-        let authored = source.description
-        let survivingWrite = "Assign(state.selected, to: 0)"
-        let displacedWrite = "Assign(state.selected, to: 4)"
-        try #require(authored.components(separatedBy: survivingWrite).count == 2)
-        let overwritten = authored.replacingOccurrences(of: survivingWrite,
-            with: "\(displacedWrite)\n                    \(survivingWrite)")
-        let variant = try #require(Parser.parse(source: overwritten).statements.first?.item.as(EnumDeclSyntax.self))
-        let compiled = try ModelSourceCompiler.parseAndVerify(variant)
+    @Test("A superseded write keeps its captured target in the failure history")
+    func checkOverwrittenBranchCapture() throws {
+        let compiled = try BranchwiseConjunctionFailureFixture.compile(beforeFirstArm: [
+            .set(target: .root("selected"), value: .int(4))
+        ])
         let action = try #require(compiled.program.behavior.actions.first)
         guard case .or(let left, let right) = action.body else {
             Issue.record("The compiler lost the authored alternative")
@@ -431,10 +427,9 @@ struct ChoiceEvaluationFailureTests {
         #expect(branches.map { $0.bindings.map(\.target) } == [[selected, selected, result], [selected, result]])
 
         // Both variants publish the same final frame. Only the first capture's target differs.
-        try #require(overwritten.components(separatedBy: displacedWrite).count == 2)
-        let otherTarget = overwritten.replacingOccurrences(of: displacedWrite, with: "Assign(state.result, to: 4)")
-        let otherVariant = try #require(Parser.parse(source: otherTarget).statements.first?.item.as(EnumDeclSyntax.self))
-        let otherCompiled = try ModelSourceCompiler.parseAndVerify(otherVariant)
+        let otherCompiled = try BranchwiseConjunctionFailureFixture.compile(beforeFirstArm: [
+            .set(target: .root("result"), value: .int(4))
+        ])
         #expect(otherCompiled.program.identity != compiled.program.identity)
 
         let first = earlier[0]
@@ -473,17 +468,12 @@ struct ChoiceEvaluationFailureTests {
         #expect(history.contains(divisionReceipt))
     }
 
-    private func checkSharedPrefixBranchCapture(_ authored: String) throws {
-        let choice = "                Either {\n"
-        try #require(authored.components(separatedBy: choice).count == 2)
-        let prefixed = authored.replacingOccurrences(of: choice, with: "                Assign(state.selected, to: 4)\n\(choice)")
-        let syntax = Parser.parse(source: prefixed)
-        try #require(!syntax.hasError)
-        let variant = try #require(syntax.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
-            .first { $0.name.text == "BranchwiseConjunctionFailureOrderModel" })
-        let spec = try parsedAuthoredStateSpec(variant)
-        let compilation = try spec.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+    @Test("Both reached alternatives retain one shared captured prefix")
+    func checkSharedPrefixBranchCapture() throws {
+        let compilation = try BranchwiseConjunctionFailureFixture.compile(beforeChoice: [
+            .set(target: .root("selected"), value: .int(4))
+        ])
+        let program = compilation.program
         let rendered = try program.renderModule()
         let pick = try #require(program.layout.actions.first { $0.declaration.name == "pick" })
         let action = program[pick.id]
@@ -495,9 +485,6 @@ struct ChoiceEvaluationFailureTests {
         let selected = try #require(program.layout.variables.first { $0.declaration.name == "selected" }).id
         let result = try #require(program.layout.variables.first { $0.declaration.name == "result" }).id
 
-        let division = "Assign(state.result, to: 1.integerDivided(by: state.divisor))"
-        try #require(prefixed.components(separatedBy: division).count == 2)
-
         let regions = action.body.orderedAlternativeFailureRegions
         try #require(regions.map(\.armOrdinal) == [0, 1])
         try #require(regions.map { $0.bindings.count } == [3, 3])
@@ -505,8 +492,7 @@ struct ChoiceEvaluationFailureTests {
         #expect(regions.allSatisfy { $0.bindings.filter { $0.binder == prefix }.map(\.target) == [selected]
             && $0.bindings.first?.binder == prefix })
 
-        let macro = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: variant.name.text))
-        var emitter = SwiftEmitter(model: macro)
+        var emitter = SwiftEmitter(model: compilation)
         let visitor = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"
         })
@@ -540,7 +526,8 @@ struct ChoiceEvaluationFailureTests {
         let site = regions[1].bindings[1].binder.ordinal
         let record = "branch: 1, site: \(site), target: \(selected.ordinal), before: [\(nativeRow)]"
         try #require(visitor.description.components(separatedBy: record).count == 2)
-        let run = try runExternalGeneratedConsumer(prefixed + #"""
+        let generated = try BranchwiseConjunctionFailureFixture.generatedSource(compilation)
+        let run = try runExternalGeneratedConsumer(generated + #"""
 
         @main struct ObserveBranchwisePrefix {
             static func main() throws {
@@ -835,86 +822,99 @@ struct ChoiceEvaluationFailureTests {
 
     @Test("A successful alternative reaches its failing continuation before a later alternative fails")
     func conjunctiveAlternativesKeepBranchwiseFailureOrder() throws {
-        let machines = try BranchwiseConjunctionFailureOrderModel.Machine.initialMachines()
-        #expect(machines.count == 8)
-        for divisor in 0...1 {
-            for modulus in [-1, 0, 1, 2] {
-                let machine = try #require(machines.first {
-                    $0.state.divisor == divisor && $0.state.modulus == modulus
-                })
-                #expect(machine.state.selected == -1 && machine.state.result == 0)
-                var states: [Int: BranchwiseConjunctionFailureOrderModel.State] = [:]
-                var initialIDs: [Int] = []
-                var edges: [(Int, Int)] = []
-                var recordedFailures: [(Int, NativeMachineEvaluationError)] = []
-                let outcome = try MachineValidator.run(initialMachines: [machine], maximumStates: 3,
-                    checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { event in
-                    switch event {
-                    case .state(let id, let snapshot, let initial, _, _):
-                        states[id] = snapshot.state
-                        if initial { initialIDs.append(id) }
-                    case .edge(let source, let action, let target):
-                        #expect(action == .pick)
-                        edges.append((source, target))
-                    case .evaluationFailure(let source, let action, let reason):
-                        #expect(action == .pick)
-                        recordedFailures.append((source, reason))
-                    default: break
+        let compilation = try BranchwiseConjunctionFailureFixture.compile()
+        let generated = try BranchwiseConjunctionFailureFixture.generatedSource(compilation)
+        let run = try runExternalGeneratedConsumer(generated + #"""
+
+        @main struct ObserveBranchwiseConjunction {
+            static func requireValue<Value>(_ value: Value?) -> Value {
+                guard let value else { fatalError("Missing observed machine value") }
+                return value
+            }
+
+            static func main() throws {
+                let machines = try BranchwiseConjunctionFailureOrderModel.Machine.initialMachines()
+                precondition(machines.count == 8)
+                for divisor in 0...1 {
+                    for modulus in [-1, 0, 1, 2] {
+                        let machine = requireValue(machines.first {
+                            $0.state.divisor == divisor && $0.state.modulus == modulus
+                        })
+                        precondition(machine.state.selected == -1 && machine.state.result == 0)
+                        var states: [Int: BranchwiseConjunctionFailureOrderModel.State] = [:]
+                        var initialIDs: [Int] = []
+                        var edges: [(Int, Int)] = []
+                        var recordedFailures: [(Int, NativeMachineEvaluationError)] = []
+                        let outcome = try MachineValidator.run(initialMachines: [machine], maximumStates: 3,
+                            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { event in
+                            switch event {
+                            case .state(let id, let snapshot, let initial, _, _):
+                                states[id] = snapshot.state
+                                if initial { initialIDs.append(id) }
+                            case .edge(let source, let action, let target):
+                                precondition(action == .pick)
+                                edges.append((source, target))
+                            case .evaluationFailure(let source, let action, let reason):
+                                precondition(action == .pick)
+                                recordedFailures.append((source, reason))
+                            default: break
+                            }
+                        }
+                        precondition(outcome.initialStates == 1)
+                        precondition(initialIDs.count == 1)
+                        let initialID = requireValue(initialIDs.first)
+                        let targets = edges.filter { $0.0 == initialID }.map(\.1)
+                        let failures = recordedFailures.filter { $0.0 == initialID }.map(\.1)
+                        let successors = targets.map { requireValue(states[$0]) }
+                        precondition(successors.allSatisfy {
+                            $0.divisor == divisor && $0.modulus == modulus && $0.result == 1
+                        })
+                        let expectedSelections: Set<Int> = divisor == 0 ? []
+                            : modulus > 0 ? [0, 1 % modulus] : [0]
+                        precondition(targets.count == expectedSelections.count)
+                        precondition(Set(successors.map(\.selected)) == expectedSelections)
+                        let expectedFailure: NativeMachineEvaluationError? = divisor == 0 || modulus == 0
+                            ? .divisionByZero : modulus < 0 ? .negativeModuloDivisor(modulus) : nil
+                        var expectedFailures: [NativeMachineEvaluationError] = []
+                        if divisor == 0 { expectedFailures.append(.divisionByZero) }
+                        if modulus < 0 { expectedFailures.append(.negativeModuloDivisor(modulus)) }
+                        else if modulus == 0 || divisor == 0 { expectedFailures.append(.divisionByZero) }
+                        precondition(failures == expectedFailures)
+                        let completeHistory = requireValue(outcome.orderedActionFailureHistory)
+                        let recordedHistory = completeHistory.filter { $0.source == initialID }.map(\.failure)
+                        precondition(recordedHistory.map(\.reason) == failures)
+                        if divisor == 0 && modulus <= 0 {
+                            precondition(recordedHistory.map(\.action) == [0, 0])
+                            precondition(recordedHistory.map(\.location) == [.arm(0), .arm(1)])
+                            precondition(recordedHistory.map(\.site) == [1, 2])
+                            precondition(recordedHistory.map(\.target) == [3, 2])
+                            precondition(recordedHistory.map { $0.before.map(\.binding) } == [[0], []])
+                            precondition(recordedHistory.map { $0.before.map(\.target) } == [[2], []])
+                            precondition(recordedHistory.map { $0.before.map(\.value) } == [[.int(0)], []])
+                        }
+                        if let expectedFailure {
+                            precondition(outcome.completion == .evaluationFailure(expectedFailure))
+                        } else {
+                            precondition(outcome.completion == .exhausted)
+                            precondition(completeHistory.isEmpty)
+                        }
                     }
-                }
-                #expect(outcome.initialStates == 1)
-                #expect(initialIDs.count == 1)
-                let initialID = try #require(initialIDs.first)
-                let targets = edges.filter { $0.0 == initialID }.map(\.1)
-                let failures = recordedFailures.filter { $0.0 == initialID }.map(\.1)
-                let successors = try targets.map { try #require(states[$0]) }
-                #expect(successors.allSatisfy {
-                    $0.divisor == divisor && $0.modulus == modulus && $0.result == 1
-                })
-                let expectedSelections: Set<Int> = divisor == 0 ? []
-                    : modulus > 0 ? [0, 1 % modulus] : [0]
-                #expect(targets.count == expectedSelections.count)
-                #expect(Set(successors.map(\.selected)) == expectedSelections)
-                let expectedFailure: NativeMachineEvaluationError? = divisor == 0 || modulus == 0
-                    ? .divisionByZero : modulus < 0 ? .negativeModuloDivisor(modulus) : nil
-                var expectedFailures: [NativeMachineEvaluationError] = []
-                if divisor == 0 { expectedFailures.append(.divisionByZero) }
-                if modulus < 0 { expectedFailures.append(.negativeModuloDivisor(modulus)) }
-                else if modulus == 0 || divisor == 0 { expectedFailures.append(.divisionByZero) }
-                #expect(failures == expectedFailures)
-                let completeHistory = try #require(outcome.orderedActionFailureHistory)
-                let recordedHistory = completeHistory.filter { $0.source == initialID }.map(\.failure)
-                #expect(recordedHistory.map(\.reason) == failures)
-                if divisor == 0 && modulus <= 0 {
-                    #expect(recordedHistory.map(\.action) == [0, 0])
-                    #expect(recordedHistory.map(\.location) == [.arm(0), .arm(1)])
-                    #expect(recordedHistory.map(\.site) == [1, 2])
-                    #expect(recordedHistory.map(\.target) == [3, 2])
-                    #expect(recordedHistory.map { $0.before.map(\.binding) } == [[0], []])
-                    #expect(recordedHistory.map { $0.before.map(\.target) } == [[2], []])
-                    #expect(recordedHistory.map { $0.before.map(\.value) } == [[.int(0)], []])
-                }
-                if let expectedFailure {
-                    #expect(outcome.completion == .evaluationFailure(expectedFailure))
-                } else {
-                    #expect(outcome.completion == .exhausted)
-                    #expect(completeHistory.isEmpty)
                 }
             }
         }
-        let rendered = try compiledFixture(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift").render()
-        let spec = try syntaxSource(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift")
-        let authored = try spec.compile()
-        let scenario = try #require(BranchwiseConjunctionFailureOrderModel.Machine.validationScenarios().first {
-            $0.name == "Selected"
-        })
-        let configured = try compiledFixture(BranchwiseConjunctionFailureOrderModel.self, in: "../../Sources/UpstreamParity/ValidationModels/BranchwiseConjunctionFailureOrderModel.swift").render(validation: scenario)
+        """#, packageInternal: true)
+        try #require(run.status == 0, Comment(rawValue: run.output))
+        let program = compilation.program
+        let rendered = try program.render(validation: nil)
+        let configured = try program.render(validation: "Selected")
         guard case .compiled(let identity, _, _) = configured.tlaBundle.provenance else {
             Issue.record("The selected render did not retain the native compiler's identity")
             return
         }
-        #expect(identity == authored.identity)
+        #expect(identity == program.identity)
         #expect(configured.tlaBundle.root.tla == rendered.tlaBundle.root.tla)
+        #expect(configured.checkNames.subtracting(configured.intrinsicInvariantNames) == ["SelectionFloor", "ResultNonnegative"])
+        #expect(!configured.checksDeadlock)
     }
 
     @Test("A fallible Let value preserves an arithmetic failure in its body")

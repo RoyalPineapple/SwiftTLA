@@ -2,36 +2,36 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum FairProgressMatrix {
-    struct State { var position: Int = 0 }
-    struct Configuration {
-        @TLADomain(IntRange(0, through: 2)) let rule: Int
-        @TLADomain(IntRange(2, through: 3)) let stateLimit: Int
-        @TLADomain(IntRange(2, through: 3)) let edgeLimit: Int
-    }
-    enum Action: String, CaseIterable, Sendable { case freeStep, weakStep, strongStep }
+struct FairProgressMatrix {
+    var position: Int = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Do(Action.freeStep, when: config.rule == 0 && state.position < 3) {
-                state.position += 1
-            }
-            let weakStep = Do(Action.weakStep, when: config.rule == 1 && state.position < 3) {
-                state.position += 1
-            }
-            let strongStep = Do(Action.strongStep, when: config.rule == 2 && state.position < 3) {
-                state.position += 1
-            }
-            WeakFairness(weakStep)
-            StrongFairness(strongStep)
-            Constraint(state.position <= config.stateLimit)
-            ActionConstraint(on: state.position) { _, after in after <= config.edgeLimit }
-            Invariant("avoidOne") { state.position != 1 }
-            Always("alwaysAvoidOne", state.position != 1)
-            Eventually("reachEnd", state.position == 3)
-            LeadsTo("startToEnd", state.position == 0, state.position == 3)
-            AlwaysEventually("returnToEnd", state.position == 3)
-            EventuallyAlways("stayAtEnd", state.position == 3)
-        }
+    @TLADomain(IntRange(0, through: 2)) let rule: Int
+    @TLADomain(IntRange(2, through: 3)) let stateLimit: Int
+    @TLADomain(IntRange(2, through: 3)) let edgeLimit: Int
+
+    @Action("freeStep") mutating func freeStep() {
+        require(rule == 0 && position < 3)
+        position += 1
     }
+
+    @Action("weakStep", fairness: .weak) mutating func weakStep() {
+        require(rule == 1 && position < 3)
+        position += 1
+    }
+
+    @Action("strongStep", fairness: .strong) mutating func strongStep() {
+        require(rule == 2 && position < 3)
+        position += 1
+    }
+
+    @Constraint var withinStateLimit: Bool { position <= stateLimit }
+    @ActionConstraint(on: \Self.position)
+    func withinEdgeLimit(_ before: Int, _ after: Int) -> Bool { after <= edgeLimit }
+
+    @Invariant("avoidOne") var avoidOne: Bool { position != 1 }
+    @Temporal("alwaysAvoidOne") var alwaysAvoidOne: TemporalProperty { .always(position != 1) }
+    @Temporal("reachEnd") var reachEnd: TemporalProperty { .eventually(position == 3) }
+    @Temporal("startToEnd") var startToEnd: TemporalProperty { .leadsTo(position == 0, position == 3) }
+    @Temporal("returnToEnd") var returnToEnd: TemporalProperty { .alwaysEventually(position == 3) }
+    @Temporal("stayAtEnd") var stayAtEnd: TemporalProperty { .eventuallyAlways(position == 3) }
 }

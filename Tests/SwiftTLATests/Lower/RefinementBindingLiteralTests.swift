@@ -29,7 +29,7 @@ struct RefinementBindingLiteralTests {
 
     @Test("Bind(to:) passes a constant-encoded enum literal as the enum, not as a model value")
     func bindsConstantEncodedEnumLiteral() throws {
-        let swift = try CompiledModel(source: Self.source, declarationNamed: "ConstantBindingModel")
+        let swift = try CompiledModel(fixtureSource: Self.source, declarationNamed: "ConstantBindingModel")
             .nativeMembers().map(\.description).joined(separator: "\n")
         // Hand-written expectation: the abstract configuration receives the enum case.
         #expect(swift.contains("other: Node.`other`"))

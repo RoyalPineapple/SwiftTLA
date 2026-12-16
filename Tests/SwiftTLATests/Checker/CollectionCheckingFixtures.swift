@@ -1,111 +1,63 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum SetStepMachine {
-    struct State {
-        var seen: Set<Int>
+struct SetStepMachine {
+    var seen: Set<Int> = []
+
+    @Action("add") mutating func add() {
+        seen.insert(1)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case add
-        case remove
+    @Action("remove") mutating func remove() {
+        require(seen.contains(1))
+        seen.remove(1)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SetStepMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                seen: .value(Set<Int>()))
-
-            Do(Action.add) { Assign(state.seen, to: state.seen.inserting(1)) }
-            Do(Action.remove) {
-                Guard(state.seen.contains(1))
-                Assign(state.seen, to: state.seen.removing(1))
-            }
-            Invariant("bounded") { state.seen.isEmpty || state.seen.contains(1) }
-        }
-    }
+    @Invariant("bounded") var bounded: Bool { seen.isEmpty || seen.contains(1) }
 }
 
 @TLAModel
-enum ArrayStepMachine {
-    struct State {
-        var values: [Int] = [Int]()
+struct ArrayStepMachine {
+    var values: [Int] = []
+
+    @Action("append") mutating func append() {
+        require(values.count < 2)
+        values.append(1)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case append
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ArrayStepMachine") { state in
-            Do(Action.append) {
-                Guard(state.values.count < 2)
-                Assign(state.values, to: state.values.appending(1))
-            }
-            Invariant("bounded") { state.values.count <= 2 }
-        }
-    }
+    @Invariant("bounded") var bounded: Bool { values.count <= 2 }
 }
 
 @TLAModel
-enum SequenceConcatenationMachine {
-    struct State {
-        var front: [Int]
-        var back: [Int]
+struct SequenceConcatenationMachine {
+    var front: [Int] = [1]
+    var back: [Int] = [2, 2]
+
+    @Action("combine") mutating func combine() {
+        require(front.count == 1)
+        front = front + back
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case combine
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SequenceConcatenationMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                front: .value([Int]([1])),
-                back: .value([Int]([2, 2])))
-
-            Do(Action.combine) {
-                Guard(state.front.count == 1)
-                Assign(state.front, to: state.front.concatenating(state.back))
-            }
-            Invariant("bounded") { state.front.count <= 3 && state.back.count == 2 }
-        }
-    }
+    @Invariant("bounded") var bounded: Bool { front.count <= 3 && back.count == 2 }
 }
 
 @TLAModel
-enum FallibleSequenceConcatenationMachine {
-    struct State {
-        var front: [Int]
-        var back: [Int]
-        var frontLength: Int
-        var backLength: Int
-    }
+struct FallibleSequenceConcatenationMachine {
+    var front: [Int] = [1]
+    var back: [Int] = [2, 2]
+    var frontLength: Int = oneOf(1...2)
+    var backLength: Int = oneOf(2...3)
 
-    enum Action: String, CaseIterable, Sendable {
-        case combine
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FallibleSequenceConcatenationMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                front: .value([Int]([1])),
-                back: .value([Int]([2, 2])),
-                frontLength: .oneOf(IntRange(1, through: 2)),
-                backLength: .oneOf(IntRange(2, through: 3)))
-
-            Do(Action.combine) {
-                Assign(state.front, to: state.front.prefix(length: state.frontLength)
-                    .concatenating(state.back.prefix(length: state.backLength)))
-            }
-        }
+    @Action("combine") mutating func combine() {
+        front = front.prefix(length: frontLength) + back.prefix(length: backLength)
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum FallibleSequenceAppendMachine {
-    struct State {
+    @_FixtureState struct State {
         var values: [Int]
         var length: Int
     }
@@ -128,33 +80,19 @@ enum FallibleSequenceAppendMachine {
 }
 
 @TLAModel
-enum FallibleSequenceLengthMachine {
-    struct State {
-        var values: [Int]
-        var length: Int
-        var result: Int = 0
-    }
+struct FallibleSequenceLengthMachine {
+    var values: [Int] = [1]
+    var length: Int = oneOf(1...2)
+    var result: Int = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case measure
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FallibleSequenceLengthMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                values: .value([Int]([1])),
-                length: .oneOf(IntRange(1, through: 2)))
-
-            Do(Action.measure) {
-                Assign(state.result, to: state.values.prefix(length: state.length).count)
-            }
-        }
+    @Action("measure") mutating func measure() {
+        result = values.prefix(length: length).count
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum FallibleSequenceHeadMachine {
-    struct State {
+    @_FixtureState struct State {
         var values: [Int]
         var length: Int
         var result: Int = 0
@@ -178,65 +116,40 @@ enum FallibleSequenceHeadMachine {
 }
 
 @TLAModel
-enum FiniteInitialStepMachine {
-    struct State {
-        var phase: Int
+struct FiniteInitialStepMachine {
+    var phase: Int = oneOf(Set<Int>([1, 2]))
+
+    @Action("prepare") mutating func prepare() {
+        require(phase == 1)
+        phase = 2
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case prepare
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FiniteInitialStepMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                phase: .oneOf(Set<Int>([1, 2])))
-
-            Do(Action.prepare) {
-                Guard(state.phase == 1)
-                Assign(state.phase, to: 2)
-            }
-            Invariant("knownPhase") { state.phase == 1 || state.phase == 2 }
-        }
-    }
+    @Invariant("knownPhase") var knownPhase: Bool { phase == 1 || phase == 2 }
 }
 
 @TLAModel
-enum OrderedCollectionCommitFailure {
-    struct Configuration {
-        @TLADomain(IntRange(0, through: 1)) package let start: Int
+struct OrderedCollectionCommitFailure {
+    @TLADomain(IntRange(0, through: 1)) package let start: Int
+
+    var queue: [Int] = [3, 5]
+    var entries: [Int: Int] = [0: 11, 1: 13]
+    var divisor: Int
+    var number: Int = Int.max
+
+    init(start: Int) {
+        self.start = start
+        divisor = start
     }
 
-    struct State {
-        var queue: [Int]
-        var entries: [Int: Int]
-        var divisor: Int
-        var number: Int
+    @Action("advance") mutating func advance() {
+        queue.append(1)
+        divisor = 1 / divisor
+        number += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case replace
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "OrderedCollectionCommitFailure") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                queue: .value([Int]([3, 5])),
-                entries: .value([0: 11, 1: 13]),
-                divisor: .value(config.start),
-                number: .value(Int.max))
-
-            Do(Action.advance) {
-                state.queue.set(state.queue.appending(1))
-                state.divisor.set(1 / state.divisor)
-                state.number.set(state.number + 1)
-            }
-            Do(Action.replace) {
-                state.entries[0].set(99)
-                state.divisor.set(1 / state.divisor)
-                state.number.set(state.number + 1)
-            }
-        }
+    @Action("replace") mutating func replace() {
+        entries[0] = 99
+        divisor = 1 / divisor
+        number += 1
     }
 }

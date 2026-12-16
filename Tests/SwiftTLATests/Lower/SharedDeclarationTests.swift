@@ -71,7 +71,7 @@ struct SharedDeclarationTests {
 
     @Test("a model exports a shared enum's raw values and a shared record's fields")
     func exportsSharedFormalValues() throws {
-        let tla = try CompiledModel(source: Self.queue(named: "SharedQueue"), declarationNamed: "SharedQueue",
+        let tla = try CompiledModel(fixtureSource: Self.queue(named: "SharedQueue"), declarationNamed: "SharedQueue",
             linked: Self.linked).render().tlaBundle.tla
         // Hand-written expectation: the enum is its raw strings, the record a TLA+ record of its two fields.
         #expect(tla.contains(#"phase = "idle""#))
@@ -89,16 +89,16 @@ struct SharedDeclarationTests {
 
     @Test("a shared type exports the formal values of the same declaration nested in the model")
     func sharedMatchesNested() throws {
-        let shared = try CompiledModel(source: Self.queue(named: "Queue"), declarationNamed: "Queue",
+        let shared = try CompiledModel(fixtureSource: Self.queue(named: "Queue"), declarationNamed: "Queue",
             linked: Self.linked).render().tlaBundle.tla
-        let nested = try CompiledModel(source: Self.queue(named: "Queue", types: Self.nestedTypes),
+        let nested = try CompiledModel(fixtureSource: Self.queue(named: "Queue", types: Self.nestedTypes),
             declarationNamed: "Queue", linked: Self.linked + [AnotherPhase.self]).render().tlaBundle.tla
         #expect(shared == nested)
     }
 
     @Test func rejectsDistinctSharedTypesEvenWithIdenticalSource() throws {
         do {
-            _ = try CompiledModel(source: Self.queue(named: "Queue"), declarationNamed: "Queue",
+            _ = try CompiledModel(fixtureSource: Self.queue(named: "Queue"), declarationNamed: "Queue",
                 linked: Self.linked + [AnotherPhase.self])
             Issue.record("Expected an ambiguity for the two linked declarations of SharedPhase")
         } catch let diagnostic as SourceParseDiagnostic {
@@ -112,16 +112,16 @@ struct SharedDeclarationTests {
 
     @Test func repeatedLinkOfOneSharedTypeIsUnambiguous() throws {
         let queue = Self.queue(named: "Queue")
-        let once = try CompiledModel(source: queue, declarationNamed: "Queue", linked: Self.linked)
-        let twice = try CompiledModel(source: queue, declarationNamed: "Queue", linked: Self.linked + [SharedPhase.self])
+        let once = try CompiledModel(fixtureSource: queue, declarationNamed: "Queue", linked: Self.linked)
+        let twice = try CompiledModel(fixtureSource: queue, declarationNamed: "Queue", linked: Self.linked + [SharedPhase.self])
         #expect(try once.render().tlaBundle.tla == twice.render().tlaBundle.tla)
     }
 
     @Test("two models in different modules name one shared type")
     func twoModelsShareOneType() throws {
-        let first = try CompiledModel(source: Self.queue(named: "FirstQueue"), declarationNamed: "FirstQueue",
+        let first = try CompiledModel(fixtureSource: Self.queue(named: "FirstQueue"), declarationNamed: "FirstQueue",
             linked: Self.linked)
-        let second = try CompiledModel(source: Self.queue(named: "SecondQueue"), declarationNamed: "SecondQueue",
+        let second = try CompiledModel(fixtureSource: Self.queue(named: "SecondQueue"), declarationNamed: "SecondQueue",
             linked: Self.linked)
         for model in [first, second] {
             let swift = try model.nativeMembers().map(\.description).joined(separator: "\n")
@@ -133,7 +133,7 @@ struct SharedDeclarationTests {
 
     @Test("generated Swift names a shared type at top level, not as a member of the model")
     func namesSharedTypeAtTopLevel() throws {
-        let swift = try CompiledModel(source: Self.queue(named: "TopLevelQueue"), declarationNamed: "TopLevelQueue",
+        let swift = try CompiledModel(fixtureSource: Self.queue(named: "TopLevelQueue"), declarationNamed: "TopLevelQueue",
             linked: Self.linked).nativeMembers().map(\.description).joined(separator: "\n")
         #expect(!swift.contains("TopLevelQueue.`SharedPhase`"))
         #expect(!swift.contains("TopLevelQueue.SharedPhase"))
@@ -154,8 +154,8 @@ struct SharedDeclarationTests {
                 }
             }
             """
-        let linked = try CompiledModel(source: source, declarationNamed: "Counter", linked: Self.linked)
-        let standard = try CompiledModel(source: source, declarationNamed: "Counter")
+        let linked = try CompiledModel(fixtureSource: source, declarationNamed: "Counter", linked: Self.linked)
+        let standard = try CompiledModel(fixtureSource: source, declarationNamed: "Counter")
         #expect(try linked.render().tlaBundle.tla == standard.render().tlaBundle.tla)
         #expect(try linked.nativeMembers().map(\.description) == standard.nativeMembers().map(\.description))
     }
@@ -178,8 +178,8 @@ struct SharedDeclarationTests {
                 }
             }
             """
-        let linked = try CompiledModel(source: source, declarationNamed: "BoundedCounter", linked: Self.linked)
-        let standard = try CompiledModel(source: source, declarationNamed: "BoundedCounter")
+        let linked = try CompiledModel(fixtureSource: source, declarationNamed: "BoundedCounter", linked: Self.linked)
+        let standard = try CompiledModel(fixtureSource: source, declarationNamed: "BoundedCounter")
         #expect(try linked.render().tlaBundle.tla == standard.render().tlaBundle.tla)
         #expect(try linked.nativeMembers().map(\.description) == standard.nativeMembers().map(\.description))
     }

@@ -167,7 +167,7 @@ package struct AuthoredStateField {
     /// Reads stored fields from members of `ownerName`, in place, so each identifier keeps its source position.
     package static func read(
         members: [MemberBlockItemSyntax], ownerName: String, source: Syntax, configuration: Bool = false,
-        typeParameters: [String] = [], allowsControl: Bool = false
+        typeParameters: [String] = [], allowsControl: Bool = false, initialType: String = "Self"
     ) throws -> [Self] {
         var earlierFields: [String: Int] = [:]
         var preferred: [String: ExprSyntax]?
@@ -180,11 +180,12 @@ package struct AuthoredStateField {
             }
             guard preferred == nil, variable.bindingSpecifier.text == "var", variable.bindings.count == 1,
                   let binding = variable.bindings.first, binding.pattern.trimmedDescription == "initial",
-                  binding.typeAnnotation?.type.trimmedDescription == "Self",
+                  binding.typeAnnotation?.type.trimmedDescription == initialType,
                   let call = ModelSpecificationSyntax.singleGetterExpression(binding)?.as(FunctionCallExprSyntax.self),
-                  call.calledExpression.trimmedDescription == "Self" || call.calledExpression.trimmedDescription == ".init",
+                  call.calledExpression.trimmedDescription == initialType || call.calledExpression.trimmedDescription == ".init",
                   call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
-                throw SourceParseDiagnostic(message: "Declare static var initial: Self with a single memberwise initializer.", source: member)
+                throw SourceParseDiagnostic(
+                    message: "Declare static var initial: \(initialType) with a single memberwise initializer.", source: member)
             }
             var arguments: [String: ExprSyntax] = [:]
             for argument in call.arguments {
@@ -346,12 +347,13 @@ package struct SpecTypeHeader {
         parameterCount == (effects == nil ? 2 : 3)
     }
 
+    static func metatype(_ expr: ExprSyntax?) -> String? {
+        guard let member = expr?.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self"
+        else { return nil }
+        return member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
+    }
+
     package static func read(_ arguments: LabeledExprListSyntax) throws -> Self? {
-        func metatype(_ expr: ExprSyntax?) -> String? {
-            guard let member = expr?.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "self"
-            else { return nil }
-            return member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
-        }
         guard let first = arguments.first else { return nil }
         if first.label?.text == "configuration" {
             guard metatype(first.expression) == "Configuration",

@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -34,9 +35,9 @@ struct QuantifiedDictionaryReadModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum QualifiedFieldRead {
-    struct State { var value: Int = 2 }
+    @_FixtureState struct State { var value: Int = 2 }
     enum Action: String, CaseIterable, Sendable { case stay }
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self) { state in

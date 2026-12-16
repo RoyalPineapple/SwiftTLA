@@ -2,10 +2,10 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-public enum GeneratedTypedSurface {
+public struct GeneratedTypedSurface: Sendable {
   public struct Packet: Hashable, Sendable {
-    let count: Int
-    let ready: Bool
+    var count: Int
+    var ready: Bool
     let labels: Set<Step>
     let text: String
   }
@@ -14,35 +14,22 @@ public enum GeneratedTypedSurface {
     case advance
   }
 
-  public struct State {
-    public var value: Int
-    public var packet: Packet
-    public var archive: Set<Packet>
+  public var value = 0
+  public var packet: Packet = Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")
+  public var archive: Set<Packet> = Set<Packet>([
+    Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
+    Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")
+  ])
 
-    public static var initial: Self {
-      .init(value: 0,
-        packet: Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
-        archive: Set<Packet>([
-          Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
-          Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")]))
-    }
+  @Action("advance") mutating func advance() {
+    require(value < 1)
+    value = packet.count + 1
+    packet.count += 1
+    packet.ready = true
+    archive.insert(Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"))
   }
 
-  public enum Action: String, CaseIterable, Sendable { case advance }
-
-  public static var spec: TLASpec {
-    #spec(State.self, actions: Action.self) { state in
-      // An independent step: it writes two fields of `packet` in order, which a step of an
-      // Algorithm (a PlusCal label) may not.
-      Do(Action.advance, when: state.value < 1) {
-        state.value.set(state.packet.count + 1)
-        state.packet.count.set(state.packet.count + 1)
-        state.packet.ready.set(true)
-        state.archive.insert(Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"))
-      }
-      Invariant("ConsistentCount") { state.packet.count == state.value && state.archive.cardinality == 2 }
-    }
-  }
+  @Invariant("ConsistentCount") var consistentCount: Bool { packet.count == value && archive.count == 2 }
 }
 
 private func requireSendable<Value: Sendable>(_: Value.Type) {}
@@ -94,30 +81,18 @@ guard let formalPacket = projection.value(for: packetToken),
 }
 
 @TLAModel
-enum SparseDictionarySurface {
+struct SparseDictionarySurface {
   typealias Slots = [Int: Int]
   typealias Flags = [Int: Bool]
 
-  struct State {
-    var values: Slots
-    var flags: Flags
-    var value: Int
+  var values: Slots = [0: 7, 2: 9]
+  var flags: Flags = [0: true, 2: false]
+  var value: Int = oneOf(1...2)
 
-    static var initial: Self { .init(values: [0: 7, 2: 9], flags: [0: true, 2: false], value: 2) }
-  }
+  static var initial: State { .init(values: [0: 7, 2: 9], flags: [0: true, 2: false], value: 2) }
 
-  enum Action: String, CaseIterable, Sendable { case update, copyFlag }
-
-  static var spec: TLASpec {
-    #spec(State.self, actions: Action.self, initially: .init(value: 1...2)) { state in
-      Do(Action.update) {
-        Assign(state.values[2], to: state.value)
-      }
-      Do(Action.copyFlag) {
-        Assign(state.flags[2], to: state.flags[0])
-      }
-    }
-  }
+  @Action("update") mutating func update() { values[2] = value }
+  @Action("copyFlag") mutating func copyFlag() { flags[2] = flags[0]! }
 }
 
 private func checkSparseDictionarySurface() throws {
@@ -131,7 +106,7 @@ private func checkSparseDictionarySurface() throws {
 
   var preferred = try Machine.makeMachine()
   var selected = try Machine.makeMachine(.init(values: [0: 7, 2: 9], flags: initialFlags, value: 1))
-  guard preferred.state == SparseDictionarySurface.State.initial else {
+  guard preferred.state == SparseDictionarySurface.initial else {
     throw FixtureError.invalidTransition
   }
   do {
@@ -165,9 +140,40 @@ private func checkSparseDictionarySurface() throws {
         configured.context.startingSelection == .configuredCandidates,
         Set(configured.startingSnapshots) == Set(starts.map(\.snapshot)),
         !configured.startingSnapshots.contains(preferred.snapshot),
-        try Machine.makeMachine().state == SparseDictionarySurface.State.initial else {
+        try Machine.makeMachine().state == SparseDictionarySurface.initial else {
     throw FixtureError.invalidTransition
   }
 }
 
 try checkSparseDictionarySurface()
+
+@TLAModel
+struct PreferredFormalDictionarySurface {
+  typealias Flags = FormalDictionary<Int, Bool>
+
+  var flags: Flags = [0: true, 2: false]
+  var value: Int = oneOf(1...2)
+
+  static var initial: State { .init(flags: [0: true, 2: false], value: 2) }
+
+  @Action("copyFlag") mutating func copyFlag() { flags[2] = flags[0]! }
+}
+
+private func checkPreferredFormalDictionarySurface() throws {
+  typealias Model = PreferredFormalDictionarySurface
+  let starts = try Model.Machine.initialMachines()
+  let initialFlags: Model.Flags = [0: true, 2: false]
+  var preferred = try Model.Machine.makeMachine()
+  guard starts.count == 2, Set(starts.map(\.state.value)) == [1, 2],
+        starts.allSatisfy({ $0.state.flags == initialFlags }), preferred.state == Model.initial else {
+    throw FixtureError.invalidTransition
+  }
+
+  try preferred.send(.copyFlag)
+  let copied: Model.Flags = preferred.state.flags
+  guard copied == [0: true, 2: true], preferred.state.value == 2 else {
+    throw FixtureError.invalidTransition
+  }
+}
+
+try checkPreferredFormalDictionarySurface()

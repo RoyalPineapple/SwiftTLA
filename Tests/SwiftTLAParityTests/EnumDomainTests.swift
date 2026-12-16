@@ -5,23 +5,17 @@ import Testing
 
 struct EnumDomainTests {
   private func renderIntegerToggle(named name: String, withTypeInvariant: Bool = false) throws -> RenderedSpecification {
-    let invariant = withTypeInvariant ? #"Invariant("TypeOK") { state.mode == Mode.idle || state.mode == Mode.active }"# : ""
+    let invariant = withTypeInvariant ? #"@Invariant("TypeOK") var definedMode: Bool { mode == .idle || mode == .active }"# : ""
     return try CompiledModel(source: """
-      @TLAModel
-      enum IntegerToggle {
+      @TLAModel(named: "\(name)")
+      struct IntegerToggle {
         enum Mode: Int, CaseIterable { case idle = 0, active = 1 }
-        struct State { var mode: Mode = Mode.idle }
-        enum Action: String, CaseIterable, Sendable { case toggle }
+        var mode: Mode = .idle
 
-        static var spec: TLASpec {
-          #spec(State.self, actions: Action.self, named: "\(name)") { state in
-            SwiftTLA.Action("toggle") {
-              (state.mode == Mode.idle) && state.mode.becomes(Mode.active)
-                || (state.mode == Mode.active) && state.mode.becomes(Mode.idle)
-            }
-            \(invariant)
-          }
+        @Action("toggle") mutating func toggle() {
+          mode = mode == .idle ? .active : .idle
         }
+        \(invariant)
       }
       """, declarationNamed: "IntegerToggle").render()
   }
@@ -37,18 +31,12 @@ struct EnumDomainTests {
   func stringEnumTLAOutput() throws {
     let tla = try CompiledModel(source: #"""
       @TLAModel
-      enum StringEnum {
+      struct StringEnum {
         enum Status: String, CaseIterable { case on = "e\u{301}", off }
-        struct State { var state: Status = Status.on }
-        enum Action: String, CaseIterable, Sendable { case toggle }
+        var state: Status = .on
 
-        static var spec: TLASpec {
-          #spec(State.self, actions: Action.self) { fields in
-            SwiftTLA.Action("toggle") {
-              (fields.state == Status.on) && fields.state.becomes(Status.off)
-                || (fields.state == Status.off) && fields.state.becomes(Status.on)
-            }
-          }
+        @Action("toggle") mutating func toggle() {
+          state = state == .on ? .off : .on
         }
       }
       """#, declarationNamed: "StringEnum").render().tlaBundle.tla
@@ -68,16 +56,11 @@ struct EnumDomainTests {
   func enumStays() throws {
     let tla = try CompiledModel(source: """
       @TLAModel
-      enum EnumStays {
+      struct EnumStays {
         enum Mode: Int, CaseIterable { case idle = 0, active = 1 }
-        struct State { var phase: Mode = Mode.idle }
-        enum Action: String, CaseIterable, Sendable { case noop }
+        var phase: Mode = .idle
 
-        static var spec: TLASpec {
-          #spec(State.self, actions: Action.self) { state in
-            SwiftTLA.Action("noop") { (state.phase == Mode.idle) && state.phase.stays }
-          }
-        }
+        @Action("noop") mutating func noop() { require(phase == .idle) }
       }
       """, declarationNamed: "EnumStays").render().tlaBundle.tla
     #expect(tla.contains("UNCHANGED phase"))

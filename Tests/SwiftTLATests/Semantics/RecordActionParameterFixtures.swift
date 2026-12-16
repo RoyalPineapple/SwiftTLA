@@ -1,14 +1,15 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum RecordActionParameterModel {
     struct Packet: Hashable, Sendable {
         let count: Int
         let ready: Bool
     }
 
-    struct State {
+    @_FixtureState struct State {
         var packet: Packet
     }
 

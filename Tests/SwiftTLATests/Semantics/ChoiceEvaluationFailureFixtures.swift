@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SingleCandidateDivisionFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int = 0
         var result: Int = 0
     }
@@ -23,9 +24,9 @@ enum SingleCandidateDivisionFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum MixedCandidateDivisionFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var result: Int = 0
     }
 
@@ -44,9 +45,9 @@ enum MixedCandidateDivisionFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum EitherBranchDivisionFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int = 0
         var result: Int = 0
     }
@@ -68,9 +69,9 @@ enum EitherBranchDivisionFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum EitherDistinctFailuresModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int = 0
         var modulus: Int = -1
         var result: Int = 0
@@ -93,9 +94,9 @@ enum EitherDistinctFailuresModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum EitherChoiceAfterDivisionFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int
         var result: Int = 0
     }
@@ -120,9 +121,9 @@ enum EitherChoiceAfterDivisionFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum CandidateChoiceFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var result: Int = 0
     }
 
@@ -143,9 +144,9 @@ enum CandidateChoiceFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum OrderedCandidateFailuresModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var modulus: Int = -1
         var result: Int = 0
     }
@@ -167,7 +168,7 @@ enum OrderedCandidateFailuresModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum OrderedEnumCandidateFailuresModel: Sendable {
     enum Candidate: String, CaseIterable, FiniteTLAValueDomain {
         case zed, alpha
@@ -175,7 +176,7 @@ enum OrderedEnumCandidateFailuresModel: Sendable {
         static let finiteValues = allCases
     }
 
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int = 0
         var modulus: Int = -1
         var result: Int = 0
@@ -198,13 +199,13 @@ enum OrderedEnumCandidateFailuresModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ParameterizedStringCandidateFailuresModel: Sendable {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Set<String>>([Set<String>(["alpha", "zed"]), Set<String>(["zed"])])) package let members: Set<String>
     }
 
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int = 0
         var modulus: Int = -1
         var result: Int = 0
@@ -223,26 +224,26 @@ enum ParameterizedStringCandidateFailuresModel: Sendable {
                         else: 1.modulo(state.modulus)))
                 }
             }
-            SwiftTLA.Validation("bothFail", label: "Both fail") {
+            Validation("bothFail", label: "Both fail") {
                 Bind(config.members, to: Set<String>(["alpha", "zed"]))
             }
-            SwiftTLA.Validation("laterFailure", label: "Later failure") {
+            Validation("laterFailure", label: "Later failure") {
                 Bind(config.members, to: Set<String>(["zed"]))
             }
         }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ParameterizedModelValueCandidateFailuresModel: Sendable {
     enum Member: CaseIterable {
         @TLAName("z") case zed
         @TLAName("a") case alpha
     }
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Set<Member>>([[.alpha, .zed], [.zed]])) let members: Set<Member>
     }
-    struct State {
+    @_FixtureState struct State {
         var divisor = 0
         var modulus = -1
         var result = 0
@@ -258,23 +259,23 @@ enum ParameterizedModelValueCandidateFailuresModel: Sendable {
                         else: 1.modulo(state.modulus)))
                 }
             }
-            SwiftTLA.Validation("bothFail", label: "Both fail") {
+            Validation("bothFail", label: "Both fail") {
                 Bind(config.members, to: Set<Member>([.alpha, .zed]))
             }
-            SwiftTLA.Validation("laterFailure", label: "Later failure") {
+            Validation("laterFailure", label: "Later failure") {
                 Bind(config.members, to: Set<Member>([.zed]))
             }
         }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ParameterDerivedDictionaryKeyFailuresModel: Sendable {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<[[String: Int]]>([[["zed": 1, "alpha": 2]]])) package let tables: [[String: Int]]
     }
 
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int = 0
         var modulus: Int = -1
         var result: Int = 0
@@ -293,16 +294,16 @@ enum ParameterDerivedDictionaryKeyFailuresModel: Sendable {
                         else: 1.modulo(state.modulus)))
                 }
             }
-            SwiftTLA.Validation("configured") {
+            Validation("configured") {
                 Bind(config.tables, to: [["zed": 1, "alpha": 2]])
             }
         }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum CoordinateCandidateFailuresModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var coordinates: Set<Pair<Int, Int>>
         var divisor: Int = 0
         var modulus: Int = -1
@@ -330,9 +331,9 @@ enum CoordinateCandidateFailuresModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum StateDependentStringCandidateFailuresModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var members: Set<FormalString>
         var replacement: Set<FormalString>
         var divisor: Int = 0
@@ -365,9 +366,9 @@ enum StateDependentStringCandidateFailuresModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum BoundBodyChoiceFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var source: Int
         var result: Int = 0
     }
@@ -392,9 +393,9 @@ enum BoundBodyChoiceFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConditionalChoiceThenModuloFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var selector: Int
         var divisor: Int
         var result: Int = 0
@@ -421,9 +422,9 @@ enum ConditionalChoiceThenModuloFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ExpressionConditionalFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var mode: Int
         var divisor: Int
         var result: Int = 0
@@ -448,9 +449,9 @@ enum ExpressionConditionalFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ShortCircuitFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var enabled: Bool
         var divisor: Int
         var result: Int = 0
@@ -479,9 +480,9 @@ enum ShortCircuitFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum NestedShortCircuitFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var enabled: Bool
         var ready: Bool
         var divisor: Int
@@ -507,9 +508,9 @@ enum NestedShortCircuitFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConditionalShortCircuitFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var enabled: Bool
         var ready: Bool
         var divisor: Int
@@ -535,9 +536,9 @@ enum ConditionalShortCircuitFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum BranchingBooleanFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var enabled: Bool
         var ready: Bool
         var divisor: Int
@@ -564,9 +565,9 @@ enum BranchingBooleanFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConditionalBooleanAssignmentModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var enabled: Bool
         var ready: Bool
         var divisor: Int
@@ -592,9 +593,9 @@ enum ConditionalBooleanAssignmentModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum BoundConditionalBodyFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var mode: Int
         var divisor: Int
         var result: Int = 0
@@ -621,9 +622,9 @@ enum BoundConditionalBodyFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConjunctiveAlternativeFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int = 0
         var selected: Int = -1
         var result: Int = 0
@@ -651,9 +652,9 @@ enum ConjunctiveAlternativeFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum UndefinedChoiceDomainModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int
         var result: Int = 0
     }
@@ -676,7 +677,7 @@ enum UndefinedChoiceDomainModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum RecordCandidateFailuresModel: Sendable {
     struct Reply: Hashable, Sendable {
         let z: Int
@@ -687,7 +688,7 @@ enum RecordCandidateFailuresModel: Sendable {
         let m: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var messages: FormalSet<OneOf<StopMessage, Reply>>
         var divisor: Int = 0
         var modulus: Int = -1
@@ -719,9 +720,9 @@ enum RecordCandidateFailuresModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SendCandidateOrderModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var result: Int = -1
     }
 

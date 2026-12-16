@@ -9,13 +9,15 @@ extension StructModelSyntax {
         let name: String
         let parameter: Parameter?
         let names: Set<String>
+        var displayLabel: String?
 
         func turn(_ method: FunctionDeclSyntax) throws -> ActionMethod {
             let parameters = try StructModelSyntax.parameters(of: method)
-            guard method.signature.effectSpecifiers == nil, method.genericParameterClause == nil,
+            guard method.signature.effectSpecifiers?.throwsClause == nil, method.genericParameterClause == nil,
+                  method.signature.effectSpecifiers?.asyncSpecifier == nil || method.signature.returnClause == nil,
                   method.genericWhereClause == nil, method.body != nil, parameters.allSatisfy({ $0.domain == nil }),
                   !method.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }) else {
-                throw SourceParseDiagnostic(message: "An awaited step must be a synchronous instance method. "
+                throw SourceParseDiagnostic(message: "An awaited step must be a nonthrowing instance method. "
                     + "Give its inputs at the call site.", source: method.signature)
             }
             if let parameter, parameter.type.trimmedDescription != parameters.first?.type.trimmedDescription {
@@ -27,9 +29,9 @@ extension StructModelSyntax {
         }
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
-        func declarations(_ turns: [ActionMethod]) -> String {
+        func declarations(_ turns: [ActionMethod], procedureTurns: [ActionMethod]) -> String {
             var source = "\n"
-            for turn in turns {
+            for turn in turns + procedureTurns where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {
                 let function = turn.function
                 let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
                 source += """
@@ -79,15 +81,19 @@ extension StructModelSyntax {
                 throw SourceParseDiagnostic(message: "Declare one @Process on a mutating async method with no result.",
                     source: method.signature)
             }
-            let name: String
-            if let args = marker.arguments?.as(LabeledExprListSyntax.self), !args.isEmpty {
-                guard args.count == 1, let first = args.first, first.label == nil,
-                      let literal = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !literal.isEmpty else {
-                    throw SourceParseDiagnostic(message: "Use a string literal for the algorithm name.", source: marker)
+            var name = method.name.sourceIdentifierName
+            var displayLabel: String?
+            var seen: Set<String> = []
+            for argument in marker.arguments?.as(LabeledExprListSyntax.self) ?? [] {
+                let key = argument.label?.text ?? ""
+                guard ["", "label"].contains(key), seen.insert(key).inserted else {
+                    throw SourceParseDiagnostic(message: "Give @Process one formal name and one display label.", source: argument)
                 }
-                name = literal
-            } else {
-                name = method.name.sourceIdentifierName
+                if argument.expression.is(NilLiteralExprSyntax.self) { continue }
+                guard let literal = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !literal.isEmpty else {
+                    throw SourceParseDiagnostic(message: "Use a nonempty string literal for the process name or label.", source: argument)
+                }
+                if key == "label" { displayLabel = literal } else { name = literal }
             }
             let parameter = try parameters.first.map { id in
                 guard let domain = id.domain else {
@@ -99,7 +105,7 @@ extension StructModelSyntax {
             guard !names.isEmpty else {
                 throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: body)
             }
-            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names)
+            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names, displayLabel: displayLabel)
         }
         return result
     }

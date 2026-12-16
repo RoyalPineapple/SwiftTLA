@@ -19,8 +19,8 @@ Typed model
 
 ## One semantic pipeline
 
-The model’s `State` and `Action` declarations supply the Swift types used by
-`#spec`. Use the [language design rules](DSLDesign.md#language-design-rules)
+The struct model's fields, action methods and process turns supply the Swift
+types. Use the [language design rules](DSLDesign.md#language-design-rules)
 when choosing the authoring surface for an operation. Resolve lexical bindings,
 types, control flow, and declarations once. Preserve that information in the
 typed model consumed by both code generation and export. Backends must not
@@ -209,19 +209,17 @@ not enumerate states or actions, and it is not an application API, a
 native-checking fallback, or an independent implementation selected by a
 generated model. Formal calls remain serialization
 data for TLC action labels, not instructions for generated execution.
-The replacement and deletion requirements in `DSLDesign.md` remain part of completion.
+The [removal of superseded callers](DSLDesign.md#8-acceptance-criteria) remains part of completion.
 
 ## Backstop
 
 This section records the assurance design and, for each part, what exists now.
 
-The syntax parser (`ModelParser` in `SwiftTLACompiler`) holds the meaning
-of `#spec`. `@TLAModel` and `CompiledModel` read the closure from source with
-that parser, and the generated machine, the validation scenarios and the
-exported TLA+ all come from that reading; see the
-[vocabulary](Vocabulary.md#compiler-path). `#spec` still expands to runtime
-result-builder calls, but no product output is derived from the value they
-build, and nothing keeps that value in agreement with the parser.
+The syntax parser (`ModelParser` in `SwiftTLACompiler`) reads the model
+declaration for both `@TLAModel` and `CompiledModel`. The resulting program
+drives the generated machine and TLA+ export. A typed validation scenario
+selects the configuration and checks for a run.
+[Compiler vocabulary](Vocabulary.md#compiler-path)
 
 The in-repository validation pipeline provides release admission for a chosen
 commit. Product CI runs automatically on pull requests into `main` and pushes

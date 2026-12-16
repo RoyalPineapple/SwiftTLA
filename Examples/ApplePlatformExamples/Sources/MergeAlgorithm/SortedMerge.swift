@@ -10,28 +10,28 @@ import SwiftTLAMacros
 ///
 @TLAModel
 public struct SortedMerge {
-    enum Location: String, CaseIterable {
-        case pick, finish, append
-        case done = "Done"
-    }
-
     public let left: [Int]
     public let right: [Int]
     public var leftTaken = 0
     public var rightTaken = 0
     public var candidate = 0
     public var merged: [Int] = []
-    @Control var pc: Location = .pick
 
     @Assumption var sortedInputs: Bool {
         (0..<left.count).allSatisfy { index in index == 0 || left[index - 1] <= left[index] }
             && (0..<right.count).allSatisfy { index in index == 0 || right[index - 1] <= right[index] }
     }
 
-    @Action("pick") mutating func pick() {
-        require(pc == .pick)
+    @Process("SortedMerge") mutating func merge() async {
+        while await pick() {
+            await append()
+        }
+        await finish()
+    }
+
+    mutating func pick() -> Progress<Bool> {
         if leftTaken == left.count && rightTaken == right.count {
-            pc = .finish
+            return .completed(false)
         } else {
             if rightTaken == right.count {
                 candidate = left[leftTaken]
@@ -49,25 +49,18 @@ public struct SortedMerge {
 
             // A candidate equal to the last merged value is dropped: the loop picks again.
             if merged.isEmpty || merged[merged.count - 1] != candidate {
-                pc = .append
+                return .completed(true)
+            } else {
+                return .pending
             }
         }
     }
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
-        pc = .done
-    }
-
-    @Action("append") mutating func append() {
-        require(pc == .append)
+    mutating func append() {
         merged.append(candidate)
-        pc = .pick
     }
 
-    @Action("Terminating") mutating func Terminating() {
-        require(pc == .done)
-    }
+    func finish() {}
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
 
@@ -86,11 +79,11 @@ public struct SortedMerge {
     }
 
     @Invariant("finishedMergeHoldsEveryInputValue") var finishedMergeHoldsEveryInputValue: Bool {
-        pc != .done || (left.allSatisfy { value in merged.contains(value) }
+        !isFinished || (left.allSatisfy { value in merged.contains(value) }
             && right.allSatisfy { value in merged.contains(value) })
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(pc == .done) }
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
 }
 
 extension SortedMerge.Configuration {

@@ -11,92 +11,44 @@ extension AuthoredStateExpansion {
                                  conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         guard let state = declaration.as(StructDeclSyntax.self) else { return [] }
         let fields = try AuthoredStateField.read(state)
-        let ranged = fields.filter { $0.initial == nil || $0.preferredInitial != nil }
         let arguments = node.arguments?.as(LabeledExprListSyntax.self)
-        let effect = arguments?.first(where: { $0.label == nil })?.expression
-            .as(MemberAccessExprSyntax.self)?.base?.trimmedDescription ?? "Never"
-        let shadowedInt = arguments?.first(where: { $0.label?.text == "shadowedInt" })?.expression
-            .as(BooleanLiteralExprSyntax.self)?.literal.text == "true"
-        func usesIntRange(_ field: AuthoredStateField) -> Bool { !shadowedInt && field.type == "Int" }
+        let effect: String
+        if let argument = arguments?.first(where: { $0.label?.text == "effectsType" }),
+           !argument.expression.is(NilLiteralExprSyntax.self) {
+            guard let name = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
+                throw SourceParseDiagnostic(message: "Expected the generated effects type name.", source: argument)
+            }
+            effect = try nativeSourceIdentifier(name)
+        } else {
+            effect = "Never"
+        }
         let publicState = state.modifiers.contains { $0.name.tokenKind == .keyword(.public) }
         var defaultMembers: [DeclSyntax] = []
         var defaultNames: Set<String> = []
-        func defaultValue(_ value: ExprSyntax, for field: AuthoredStateField, preferred: Bool = false) -> String {
+        func defaultValue(_ value: ExprSyntax, for field: AuthoredStateField) -> String {
             guard publicState else { return value.trimmedDescription }
             // Public default arguments run in the client. Keep the authored expression in the defining module.
-            // A separately authored preferred start can differ from the stored field's memberwise default.
-            let separatePreferred = preferred && field.initial.map { $0 != value } == true
-            let prefix = separatePreferred ? "_swiftTLAStatePreferredDefault_" : "_swiftTLAStateDefault_"
+            let prefix = "_swiftTLAStateDefault_"
             let name = prefix + field.name
             if defaultNames.insert(name).inserted {
                 defaultMembers.append("@usableFromInline internal static func \(raw: name)() -> \(raw: field.emittedType) { \(value) }")
             }
             return "\(state.name.text).\(name)()"
         }
-        func preferredValue(_ expression: String, for field: AuthoredStateField) -> String {
-            // Moving a memberwise argument into the generic .value call loses the field's context for literals.
-            ".value((\(expression)) as \(field.emittedType))"
-        }
         let parameters = fields.map { field in
             "\(field.identifier.text): \(field.emittedType)" + (field.initial.map { " = " + defaultValue($0, for: field) } ?? "")
         }.joined(separator: ", ")
         let assignments = fields.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
-        let handles = fields.map { "public let \($0.identifier.text): SwiftTLA.SharedVariable<\($0.emittedType)>" }.joined(separator: "\n")
-        func bindings(scoped: Bool, fixed: Bool = false) -> String { fields.map { field in
-            let value = fixed ? field.fixedInitial : (field.preferredInitial == nil ? field.initial : nil)
-            let argument: String
-            if let value {
-                argument = "fixedValue: " + value.trimmedDescription
-            } else if scoped {
-                argument = "initial: " + field.identifier.text
-            } else if let preferred = field.preferredInitial {
-                let supplied = "initially." + field.identifier.text
-                let domain = usesIntRange(field)
-                    ? supplied + ".map { .oneOf(SwiftTLA.IntRange($0.lowerBound, through: $0.upperBound)) }"
-                    : supplied
-                argument = "initial: " + domain + " ?? " + preferredValue(preferred.trimmedDescription, for: field)
-            } else {
-                let supplied = "initially." + field.identifier.text
-                argument = "initial: " + (usesIntRange(field)
-                    ? ".oneOf(SwiftTLA.IntRange(" + supplied + ".lowerBound, through: " + supplied + ".upperBound))"
-                    : supplied)
-            }
-            let formalName = field.tlaName.map { String(reflecting: $0) } ?? "nil"
-            let label = field.displayLabel.map { String(reflecting: $0) } ?? "nil"
-            return "\(field.name): scope._registerField(\(String(reflecting: field.name)), tlaName: \(formalName), label: \(label), \(argument))"
-        }.joined(separator: ", ") }
         let keys = fields.map { "\\\(state.name.text).\($0.identifier.text): .init(swiftName: \(String(reflecting: $0.name)), formalName: \(String(reflecting: $0.tlaName ?? $0.name)))" }.joined(separator: ", ")
         let names = fields.map { "\\\(state.name.text).\($0.identifier.text): \(String(reflecting: $0.displayLabel ?? $0.name))" }.joined(separator: ", ")
         var members: [DeclSyntax] = [
             "public init(\(raw: parameters)) { \(raw: assignments) }",
-            "public struct Fields: Sendable { \(raw: handles) }",
             "public typealias Effects = \(raw: effect)",
-            "public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields { Fields(\(raw: bindings(scoped: false))) }",
             "public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] { [\(raw: keys.isEmpty ? ":" : keys)] }",
             "public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] { [\(raw: names.isEmpty ? ":" : names)] }",
         ]
         members += IdentityMembers.record(fields: fields.map(\.name),
             formalFields: IdentityMembers.fields(in: node))
-        if fields.first?.preferredInitial != nil {
-            members.append("public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: Void) -> Fields { Fields(\(raw: bindings(scoped: false, fixed: true))) }")
-        }
-        if ranged.isEmpty { members.append("public typealias InitialDomains = Void") }
-        else {
-            func domainType(_ field: AuthoredStateField) -> String {
-                usesIntRange(field) ? "ClosedRange<SwiftTLA.TLAValue.IntegerLiteralType>" : "SwiftTLA.FieldInitialValue<\(field.emittedType)>"
-            }
-            let properties = ranged.map { "public let \($0.identifier.text): \(domainType($0))" + ($0.preferredInitial == nil ? "" : "?") }.joined(separator: "\n")
-            let parameters = ranged.map { "\($0.identifier.text): \(domainType($0))" + ($0.preferredInitial == nil ? "" : "? = nil") }.joined(separator: ", ")
-            let assignments = ranged.map { "self.\($0.identifier.text) = \($0.identifier.text)" }.joined(separator: "\n")
-            let initialFields = ranged.map { field in
-                "\(field.identifier.text): SwiftTLA.FieldInitialValue<\(field.emittedType)>" +
-                    (field.preferredInitial.map {
-                        " = " + preferredValue(defaultValue($0, for: field, preferred: true), for: field)
-                    } ?? "")
-            }.joined(separator: ", ")
-            members.append("public static func initially(in scope: SwiftTLA.SpecificationScope, \(raw: initialFields)) -> Fields { Fields(\(raw: bindings(scoped: true))) }")
-            members.append("public struct InitialDomains: Sendable { \(raw: properties)\n public init(\(raw: parameters)) { \(raw: assignments) } }")
-        }
         return members + defaultMembers
     }
 
@@ -136,6 +88,12 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @Process on an async method of a @TLAModel struct.", source: node)
             }
             return []
+        case "Procedure":
+            guard let method = declaration.as(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first),
+                  method.signature.effectSpecifiers?.throwsClause == nil else {
+                throw SourceParseDiagnostic(message: "Put @Procedure on a nonthrowing method of a @TLAModel struct.", source: node)
+            }
+            return []
         case "Action":
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @Action on a mutating method of a @TLAModel struct.", source: node.trimmedDescription)
@@ -164,6 +122,11 @@ extension FormalNameExpansion {
             guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 let name = node.attributeName.trimmedDescription
                 throw SourceParseDiagnostic(message: "Put @\(name) on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)
+            }
+            return []
+        case "Postcondition":
+            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Postcondition on a summary method of a @TLAModel struct.", source: node)
             }
             return []
         case "ActionConstraint":
@@ -212,7 +175,7 @@ extension FormalNameExpansion {
         // A struct model's own properties are its State and Configuration fields.
         if declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) { return [] }
         if let function = declaration.as(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first),
-           function.signature.effectSpecifiers == nil,
+           function.signature.effectSpecifiers?.throwsClause == nil,
            node.arguments?.as(LabeledExprListSyntax.self)?.first?.label == nil {
             return []
         }

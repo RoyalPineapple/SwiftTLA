@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedArithmeticFailureOrderModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var numerator: Int = 9_223_372_036_854_775_807
         var divisor: Int = 0
         var quotient: Int = 0
@@ -22,9 +23,9 @@ enum GeneratedArithmeticFailureOrderModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedNegativeModuloFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var dividend: Int = -7
         var divisor: Int = -1
         var remainder: Int = 0
@@ -43,9 +44,9 @@ enum GeneratedNegativeModuloFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedMembershipFailureOrderModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var numerator: Int = 9_223_372_036_854_775_807
         var divisor: Int = 0
         var found: Bool = false
@@ -64,9 +65,9 @@ enum GeneratedMembershipFailureOrderModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedTupleFailureOrderModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var numerator: Int = 9_223_372_036_854_775_807
         var divisor: Int = 0
         var result: [Int] = []
@@ -89,9 +90,9 @@ enum GeneratedTupleFailureOrderModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedConditionalArithmeticFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var attempt: Bool
         var divisor: Int
         var result: Int = 0
@@ -118,9 +119,9 @@ enum GeneratedConditionalArithmeticFailureModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedFallibleConditionModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var divisor: Int
         var result: Int = 0
     }
@@ -145,9 +146,9 @@ enum GeneratedFallibleConditionModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum GeneratedMembershipConditionalFailureModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var member: Int
         var divisor: Int = 0
         var result: Int = 0

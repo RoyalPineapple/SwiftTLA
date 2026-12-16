@@ -31,14 +31,14 @@ struct EvidenceFreeNativeCheckTests {
 
     @Test("a check without evidence finds the evidence run's states, edges and safety verdicts")
     func matchesEvidenceForSafetyChecks() throws {
-        let scenarios = try ConfiguredCounter.Machine.validationScenarios()
+        let scenarios = try ConfiguredCounter.scenarios()
         #expect(!scenarios.isEmpty)
         for scenario in scenarios { try expectSameResult(scenario) }
     }
 
     @Test("a check without evidence retains the graph its temporal checks need and agrees with the evidence run")
     func matchesEvidenceForTemporalChecks() throws {
-        let scenarios = try ScopedTemporalClaims.Machine.validationScenarios()
+        let scenarios = try ScopedTemporalClaims.scenarios()
         #expect(!scenarios.isEmpty)
         for scenario in scenarios {
             #expect(!scenario.checking.properties.isEmpty)
@@ -48,9 +48,36 @@ struct EvidenceFreeNativeCheckTests {
 
     @Test("a check without evidence reports the evidence run's postcondition verdicts")
     func matchesEvidenceForPostconditions() throws {
-        let scenarios = try CheckingPostconditionModel.Machine.validationScenarios()
+        let scenarios = CheckingPostconditionModel.scenarios()
         #expect(scenarios.count == 2)
-        for scenario in scenarios { try expectSameResult(scenario) }
+        for (scenario, diameter) in zip(scenarios, [3, 4]) {
+            try expectSameResult(scenario)
+            let name = try #require(scenario.postconditionName)
+            let rendered = try renderCorpusValidation(scenario)
+            let cfg = try #require(rendered.tlaBundle.root.cfg)
+            #expect(rendered.postconditionName == name)
+            #expect(cfg.contains("CHECK_DEADLOCK FALSE"))
+            let postconditions = cfg.split(separator: "\n").filter { $0.hasPrefix("POSTCONDITION ") }.map(String.init)
+            #expect(postconditions == ["POSTCONDITION \(name)"])
+            let operatorLine = try #require(rendered.tlaBundle.tla.split(separator: "\n")
+                .first { $0.hasPrefix("\(name) == ") })
+            #expect(operatorLine.contains(#"TLCGet("stats").diameter = "# + String(diameter)))
+        }
+
+        typealias Scenario = CheckingPostconditionModel.Machine.ValidationScenario
+        let omitted = Scenario.run("Complete", checking: [], deadlock: nil)
+        let report = try omitted.checkReport(maximumStates: 3)
+        #expect(report.postconditionResult == nil)
+        let rendered = try renderCorpusValidation(omitted)
+        let cfg = try #require(rendered.tlaBundle.root.cfg)
+        #expect(rendered.postconditionName == nil)
+        #expect(!cfg.contains("POSTCONDITION "))
+        #expect(Scenario.run("Default", checking: []).checking.checkDeadlock)
+        let selected = try #require(scenarios.first)
+        let receipt = try renderCorpusValidation(selected)
+        #expect(throws: EvidenceFormatError.self) {
+            try renderCorpusValidation(omitted, rendered: receipt)
+        }
     }
 
     @Test("a decisive scenario is refused rather than checked by another search")

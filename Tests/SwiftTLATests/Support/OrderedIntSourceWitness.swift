@@ -41,20 +41,21 @@ enum OrderedIntSourceWitness {
         }.first
         guard let declaration else { throw SourceParseDiagnostic(message: "No model named \(name).", source: file) }
         let members = declaration.memberBlock.members
-        let parsed = try CompiledModel(source: source, declarationNamed: name).parsedSpecification
         if let specification = try ModelSpecificationSyntax.find(in: members, defaultName: name) {
+            let parsed = try CompiledModel(fixtureSource: source, declarationNamed: name).parsedSpecification
             let metadata = try SourceDeclarationTypes.metadata(in: members, actionNamespace: specification.header?.actions)
             try verify(specification.closure, parsed: parsed, enums: metadata.enums, sourceTypes: metadata,
                 authoredState: specification.header?.state.flatMap { metadata.structs[$0] }, header: specification.header)
         } else if let model = declaration.as(StructDeclSyntax.self) {
+            let parsed = try CompiledModel(source: source, declarationNamed: name).parsedSpecification
             try verifyStruct(model, parsed: parsed)
         } else {
             throw SourceParseDiagnostic(message: "No #spec in \(name).", source: file)
         }
     }
 
-    /// Reads the struct's Int initializers, action statements and branch layout directly from Swift syntax.
-    /// Guard predicates and values assigned to non-Int fields are outside this ordered-Int comparison.
+    /// Reads the struct's Int initializers, turns and branch layout directly from Swift syntax.
+    /// Guards and fields other than Int and the process's Int arrays are outside the comparison.
     static func verifyStruct(_ model: StructDeclSyntax, parsed: TLASpec) throws {
         let members = model.memberBlock.members.map(\.decl)
         let fields = members.compactMap { member -> (name: String, state: Bool, type: String?, initial: ExprSyntax?)? in
@@ -68,24 +69,64 @@ enum OrderedIntSourceWitness {
             return (name, property.bindingSpecifier.text == "var", type, initial)
         }
         let state = fields.filter { $0.state }
+        let inputs = fields.filter { !$0.state }
         let variables = parsed.variables.filter { $0.origin == .source }
         guard state.map({ $0.name }) == variables.map(\.name) else { throw structMismatch("variables.authoredFields") }
+        let methods = members.compactMap { $0.as(FunctionDeclSyntax.self) }
+        let processes = methods.filter { structAttribute("Process", in: $0.attributes) != nil }
+        guard processes.count <= 1, !processes.isEmpty || parsed.sourceAlgorithms.isEmpty else {
+            throw structMismatch("algorithms.authoredProcess")
+        }
+        var parameters: [String: ParameterReference] = [:]
+        if !processes.isEmpty {
+            let references = parsed.parameters.map(\.reference)
+            let inputNames = inputs.map { $0.name }
+            guard Set(inputNames).count == inputNames.count, inputNames == references.map(\.name) else {
+                throw structMismatch("variables.authoredInputs")
+            }
+            parameters = Dictionary(uniqueKeysWithValues: zip(inputNames, references))
+        }
+        let explicitInitializer = processes.isEmpty ? nil : try readStructInitializers(members)
+        if let explicitInitializer {
+            for input in inputs {
+                guard explicitInitializer[input.name]?.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == input.name else {
+                    throw structMismatch("variables.authoredInputs")
+                }
+            }
+        }
+        let initializerWrites = explicitInitializer ?? [:]
+        let scalarTypes = ["Int", "Swift.Int"]
+        let arrayTypes = ["[Int]", "[Swift.Int]"]
         var initialScope = StructScope()
-        initialScope.ints = Set(fields.filter { !$0.state && ["Int", "Swift.Int"].contains($0.type ?? "") }.map { $0.name })
+        initialScope.parameters = parameters
+        initialScope.ints = Set(inputs.filter { scalarTypes.contains($0.type ?? "") }.map { $0.name })
+        if !processes.isEmpty {
+            initialScope.arrays = Set(inputs.filter { arrayTypes.contains($0.type ?? "") }.map { $0.name })
+        }
         for (field, variable) in zip(state, variables) {
-            guard ["Int", "Swift.Int"].contains(field.type ?? "") else { continue }
-            guard let initial = field.initial, let expected = initialScope.read(initial) else {
+            let scalar = scalarTypes.contains(field.type ?? "")
+            let array = !processes.isEmpty && arrayTypes.contains(field.type ?? "")
+            guard scalar || array else { continue }
+            let initializerWrite = initializerWrites[field.name]
+            guard field.initial == nil || initializerWrite == nil,
+                  let initial = field.initial ?? initializerWrite,
+                  let expected = scalar ? initialScope.read(initial) : initialScope.readArray(initial) else {
                 throw structMismatch("variables.\(field.name).authoredInitializer")
             }
+            let path = scalar ? "variables.authoredIntInitializers" : "variables.authoredArrayInitializers"
             try verifyInitializers([.variable(root: field.name, initialization: expressionInitializer(expected))],
-                actual: [(variable.name, variable.initialization)], path: "variables.authoredIntInitializers")
-            initialScope.ints.insert(field.name)
+                actual: [(variable.name, variable.initialization)], path: path)
+            if scalar { initialScope.ints.insert(field.name) }
+            if array { initialScope.arrays.insert(field.name) }
         }
 
         let scope = StructScope(
             fields: Set(state.map { $0.name }),
-            ints: Set(fields.filter { ["Int", "Swift.Int"].contains($0.type ?? "") }.map { $0.name }),
-            arrays: Set(fields.filter { ["[Int]", "[Swift.Int]"].contains($0.type ?? "") }.map { $0.name }))
+            ints: Set(fields.filter { scalarTypes.contains($0.type ?? "") }.map { $0.name }),
+            arrays: Set(fields.filter { arrayTypes.contains($0.type ?? "") }.map { $0.name }), parameters: parameters)
+        if let process = processes.first {
+            try verifyProcess(process, methods: methods, parsed: parsed, scope: scope)
+        }
         let actions = try members.compactMap { member -> (String, CodeBlockItemListSyntax)? in
             guard let method = member.as(FunctionDeclSyntax.self), let attribute = method.attributes.compactMap({
                 $0.as(AttributeSyntax.self)
@@ -108,25 +149,122 @@ enum OrderedIntSourceWitness {
         }
     }
 
+    private static func readStructInitializers(_ members: [DeclSyntax]) throws -> [String: ExprSyntax]? {
+        let initializers = members.compactMap { $0.as(InitializerDeclSyntax.self) }
+        guard initializers.count <= 1 else { throw structMismatch("variables.authoredInitializer") }
+        guard let initializer = initializers.first else { return nil }
+        guard let body = initializer.body else { throw structMismatch("variables.authoredInitializer") }
+        var result: [String: ExprSyntax] = [:]
+        for item in body.statements {
+            guard let expression = expression(in: item), let assignment = structAssignment(expression),
+                  assignment.operation == "=", let target = structReference(assignment.left), result[target] == nil else {
+                throw structMismatch("variables.authoredInitializer")
+            }
+            result[target] = assignment.right
+        }
+        return result
+    }
+
+    private static func verifyProcess(
+        _ declaration: FunctionDeclSyntax,
+        methods: [FunctionDeclSyntax],
+        parsed: TLASpec,
+        scope: StructScope
+    ) throws {
+        guard let marker = structAttribute("Process", in: declaration.attributes), let body = declaration.body,
+              declaration.signature.parameterClause.parameters.isEmpty else { throw structMismatch("algorithms.authoredProcess") }
+        let name: String
+        if let arguments = marker.arguments?.as(LabeledExprListSyntax.self), !arguments.isEmpty {
+            guard arguments.count == 1, let first = arguments.first, first.label == nil,
+                  let label = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
+                throw structMismatch("algorithms.authoredProcess")
+            }
+            name = label
+        } else {
+            name = declaration.name.sourceIdentifierName
+        }
+        let location = "algorithms.\(name)"
+        let awaited = OrderedIntProcessAwaits(viewMode: .sourceAccurate)
+        awaited.walk(body.statements)
+        guard !awaited.hasUnsupportedCall, !awaited.names.isEmpty,
+              Set(awaited.names).count == awaited.names.count else { throw structMismatch("\(location).authoredLabels") }
+        let methodsByName = Dictionary(grouping: methods, by: { $0.name.sourceIdentifierName })
+        let turns = try awaited.names.map { name -> (label: String, declaration: FunctionDeclSyntax) in
+            guard let candidates = methodsByName[name], candidates.count == 1, let turn = candidates.first,
+                  turn.signature.effectSpecifiers == nil, turn.signature.parameterClause.parameters.isEmpty else {
+                throw structMismatch("\(location).authoredLabels")
+            }
+            if let marker = structAttribute("TLAName", in: turn.attributes) {
+                guard let arguments = marker.arguments?.as(LabeledExprListSyntax.self), arguments.count == 1,
+                      let argument = arguments.first, argument.label == nil,
+                      let label = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
+                    throw structMismatch("\(location).authoredLabels")
+                }
+                return (label, turn)
+            }
+            return (name, turn)
+        }
+        guard parsed.sourceAlgorithms.count == 1, let actual = parsed.sourceAlgorithms.first?.model, actual.name == name,
+              actual.processes.isEmpty, actual.procedures.isEmpty, parsed.sourceAtomicSteps.isEmpty,
+              actual.sequentialSteps.map(\.label.name) == turns.map({ $0.label }) else {
+            throw structMismatch("\(location).authoredLabels")
+        }
+        for ((label, turn), step) in zip(turns, actual.sequentialSteps) {
+            guard let source = turn.body?.statements, step.loopCondition == nil else {
+                throw structMismatch("actions.\(label).authoredSyntax")
+            }
+            let statements = step.statements[...]
+            let resultType = turn.signature.returnClause?.type.trimmedDescription ?? "Void"
+            let matches: Bool
+            if ["Void", "()"].contains(resultType) {
+                matches = statements.last.map(isProcessContinuation) == true
+                    && matchStructBody(Array(source)[...], statements.dropLast(), scope: scope, processLabel: label)
+            } else if ["Bool", "Bool?", "Progress<Bool>", "Progress<Void>"].contains(resultType) {
+                if source.count == 1, let item = source.first, let value = expression(in: item), !value.is(IfExprSyntax.self),
+                   statements.count == 1, let statement = statements.first {
+                    matches = matchProcessReturn(value, statement, scope: scope, label: label)
+                } else {
+                    matches = matchStructBody(Array(source)[...], statements, scope: scope, processLabel: label)
+                }
+            } else {
+                matches = false
+            }
+            guard matches else { throw structMismatch("actions.\(label).authoredSyntax") }
+        }
+    }
+
+    private static func structAttribute(_ name: String, in attributes: AttributeListSyntax) -> AttributeSyntax? {
+        attributes.compactMap { $0.as(AttributeSyntax.self) }.first {
+            [name, "SwiftTLAMacros." + name].contains($0.attributeName.trimmedDescription)
+        }
+    }
+
+    private static func expression(in item: CodeBlockItemSyntax) -> ExprSyntax? {
+        item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
+    }
+
     private struct StructScope {
         var fields: Set<String> = []
         var ints: Set<String> = []
         var arrays: Set<String> = []
+        var parameters: [String: ParameterReference] = [:]
         var localInts: [String: String] = [:]
 
         func read(_ syntax: ExprSyntax) -> StateExpr? {
             OrderedIntSourceWitness.value(syntax, root: { expression in
                 guard let name = OrderedIntSourceWitness.structReference(expression) else { return nil }
                 if expression.is(DeclReferenceExprSyntax.self), let local = localInts[name] { return local }
-                return ints.contains(name) ? name : nil
+                return ints.contains(name) && parameters[name] == nil ? name : nil
             }, structLeaf: { expression in
+                if let name = OrderedIntSourceWitness.structReference(expression), ints.contains(name),
+                   localInts[name] == nil, let parameter = parameters[name] { return .parameter(parameter) }
                 if let length = expression.as(MemberAccessExprSyntax.self), length.declName.baseName.text == "count",
-                   let base = length.base, let name = arrayName(base) {
-                    return .tupleLength(.variable(name))
+                   let base = length.base, let array = arrayReference(base) {
+                    return .tupleLength(array)
                 }
-                guard let read = expression.as(SubscriptCallExprSyntax.self), let name = arrayName(read.calledExpression),
+                guard let read = expression.as(SubscriptCallExprSyntax.self), let array = arrayReference(read.calledExpression),
                       let position = position(read.arguments) else { return nil }
-                return .tupleDynamicAccess(.variable(name), position)
+                return .tupleDynamicAccess(array, position)
             })
         }
 
@@ -136,9 +274,31 @@ enum OrderedIntSourceWitness {
             return name
         }
 
+        func arrayReference(_ syntax: ExprSyntax) -> StateExpr? {
+            guard let name = arrayName(syntax) else { return nil }
+            return parameters[name].map(StateExpr.parameter) ?? .variable(name)
+        }
+
+        func readArray(_ syntax: ExprSyntax) -> StateExpr? {
+            if let array = arrayReference(syntax) { return array }
+            if let literal = syntax.as(ArrayExprSyntax.self) {
+                let items = literal.elements.compactMap { read($0.expression) }
+                return items.count == literal.elements.count ? .tupleLiteral(items) : nil
+            }
+            if let empty = syntax.as(FunctionCallExprSyntax.self), empty.arguments.isEmpty, empty.trailingClosure == nil,
+               ["[Int]", "[Swift.Int]"].contains(empty.calledExpression.tokens(viewMode: .sourceAccurate).map(\.text).joined()) {
+                return .tupleLiteral([])
+            }
+            return nil
+        }
+
         func position(_ arguments: LabeledExprListSyntax, label: String? = nil) -> StateExpr? {
-            guard arguments.count == 1, let argument = arguments.first, argument.label?.text == label,
-                  let offset = read(argument.expression) else { return nil }
+            guard arguments.count == 1, let argument = arguments.first, argument.label?.text == label else { return nil }
+            return position(argument.expression)
+        }
+
+        func position(_ syntax: ExprSyntax) -> StateExpr? {
+            guard let offset = read(syntax) else { return nil }
             if case .value(.int(let value)) = offset, value < Int.max { return .int(value + 1) }
             return .add(offset, .int(1))
         }
@@ -151,8 +311,12 @@ enum OrderedIntSourceWitness {
         return member.declName.baseName.sourceIdentifierName
     }
 
-    private static func matchStructBody(_ source: ArraySlice<CodeBlockItemSyntax>,
-                                        _ actual: ArraySlice<AlgorithmStatementModel>, scope: StructScope) -> Bool {
+    private static func matchStructBody(
+        _ source: ArraySlice<CodeBlockItemSyntax>,
+        _ actual: ArraySlice<AlgorithmStatementModel>,
+        scope: StructScope,
+        processLabel: String? = nil
+    ) -> Bool {
         var actual = actual
         for index in source.indices {
             let item = source[index]
@@ -167,35 +331,102 @@ enum OrderedIntSourceWitness {
                 var nested = scope
                 nested.localInts[name] = binder
                 return matchStructBody(source.suffix(from: source.index(after: index)),
-                    body[...], scope: nested) && actual.isEmpty
+                    body[...], scope: nested, processLabel: processLabel) && actual.isEmpty
             }
-            guard let expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
-            else { return false }
+            if let processLabel, let returned = item.item.as(ReturnStmtSyntax.self), let value = returned.expression {
+                return index == source.indices.last && actual.isEmpty
+                    && matchProcessReturn(value, statement, scope: scope, label: processLabel)
+            }
+            guard let expression = expression(in: item) else { return false }
             if let branch = expression.as(IfExprSyntax.self) {
-                guard matchStructBranch(branch, statement, scope: scope) else { return false }
+                guard matchStructBranch(branch, statement, scope: scope, processLabel: processLabel) else { return false }
             } else if let call = expression.as(FunctionCallExprSyntax.self),
                       call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "require" {
                 guard case .when = statement else { return false }
             } else {
-                guard matchStructWrite(expression, statement, scope: scope) else { return false }
+                guard matchStructWrite(expression, statement, scope: scope, checksArrays: processLabel != nil) else { return false }
             }
         }
         return actual.isEmpty
     }
 
-    private static func matchStructBranch(_ branch: IfExprSyntax, _ actual: AlgorithmStatementModel,
-                                          scope: StructScope) -> Bool {
+    private static func matchStructBranch(
+        _ branch: IfExprSyntax,
+        _ actual: AlgorithmStatementModel,
+        scope: StructScope,
+        processLabel: String?
+    ) -> Bool {
         guard case .ifElse(_, let yes, let no) = actual,
-              matchStructBody(Array(branch.body.statements)[...], yes[...], scope: scope) else { return false }
+              matchStructBody(Array(branch.body.statements)[...], yes[...], scope: scope, processLabel: processLabel) else { return false }
         switch branch.elseBody {
-        case .codeBlock(let fallback)?: return matchStructBody(Array(fallback.statements)[...], no[...], scope: scope)
-        case .ifExpr(let next)?: return no.count == 1 && matchStructBranch(next, no[0], scope: scope)
+        case .codeBlock(let fallback)?:
+            return matchStructBody(Array(fallback.statements)[...], no[...], scope: scope, processLabel: processLabel)
+        case .ifExpr(let next)?:
+            return no.count == 1 && matchStructBranch(next, no[0], scope: scope, processLabel: processLabel)
         case nil: return no.isEmpty
         }
     }
 
-    private static func matchStructWrite(_ source: ExprSyntax, _ actual: AlgorithmStatementModel, scope: StructScope) -> Bool {
-        guard case .set(.root(let target), let value) = actual, scope.fields.contains(target) else { return false }
+    private static func isProcessContinuation(_ statement: AlgorithmStatementModel) -> Bool {
+        switch statement {
+        case .goto, .stop: true
+        default: false
+        }
+    }
+
+    private static func matchProcessReturn(_ source: ExprSyntax, _ actual: AlgorithmStatementModel, scope: StructScope, label: String) -> Bool {
+        if source.is(NilLiteralExprSyntax.self) { return isProcessContinuation(actual) }
+        if let member = source.as(MemberAccessExprSyntax.self), member.base == nil, member.declName.argumentNames == nil {
+            if member.declName.baseName.text == "none" { return isProcessContinuation(actual) }
+            if member.declName.baseName.text == "pending", case .goto(let target) = actual { return target.name == label }
+        }
+        let result: ExprSyntax
+        if let call = source.as(FunctionCallExprSyntax.self), let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           member.base == nil, member.declName.argumentNames == nil, call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+           ["completed", "some"].contains(member.declName.baseName.text) {
+            if call.arguments.isEmpty && member.declName.baseName.text == "completed" { return isProcessContinuation(actual) }
+            guard call.arguments.count == 1, let argument = call.arguments.first, argument.label == nil else { return false }
+            result = argument.expression
+        } else {
+            result = source
+        }
+        guard let predicate = readProcessBoolean(result, scope: scope), case .ifElse(let condition, let yes, let no) = actual,
+              yes.count == 1, no.count == 1, isProcessContinuation(yes[0]), isProcessContinuation(no[0]) else { return false }
+        return predicate == condition
+    }
+
+    private static func readProcessBoolean(_ syntax: ExprSyntax, scope: StructScope) -> StateExpr? {
+        if let literal = syntax.as(BooleanLiteralExprSyntax.self) { return .value(.bool(literal.literal.text == "true")) }
+        guard let parts = structOperands(syntax) else { return nil }
+        let comparisons = ["==", "!=", "<", "<=", ">", ">="]
+        let matches = parts.indices.filter { index in
+            parts[index].as(BinaryOperatorExprSyntax.self).map { comparisons.contains($0.operator.text) } == true
+        }
+        guard matches.count == 1, let split = matches.first, split > 0, split < parts.count - 1,
+              let left = scope.read(structExpression(parts[..<split])),
+              let right = scope.read(structExpression(parts[(split + 1)...])),
+              let comparison = parts[split].as(BinaryOperatorExprSyntax.self)?.operator.text else { return nil }
+        switch comparison {
+        case "==": return .equal(left, right)
+        case "!=": return .notEqual(left, right)
+        case "<": return .lessThan(left, right)
+        case "<=": return .lessOrEqual(left, right)
+        case ">": return .greaterThan(left, right)
+        case ">=": return .greaterOrEqual(left, right)
+        default: return nil
+        }
+    }
+
+    private static func matchStructWrite(
+        _ source: ExprSyntax, _ actual: AlgorithmStatementModel, scope: StructScope, checksArrays: Bool
+    ) -> Bool {
+        guard case .set(let target, let value) = actual, scope.fields.contains(target.root) else { return false }
+        if checksArrays, case .element(.root(let root), let position) = target,
+           let assignment = structAssignment(source), assignment.operation == "=",
+           let subscriptCall = assignment.left.as(SubscriptCallExprSyntax.self), scope.arrayName(subscriptCall.calledExpression) == root {
+            return scope.position(subscriptCall.arguments) == position && scope.read(assignment.right) == value
+        }
+        guard case .root(let target) = target else { return false }
         if let call = source.as(FunctionCallExprSyntax.self),
            let member = call.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base,
            scope.arrayName(base) == target {
@@ -207,30 +438,44 @@ enum OrderedIntSourceWitness {
             case "remove":
                 guard let position = scope.position(call.arguments, label: "at") else { return false }
                 return value == .tupleRemoving(.variable(target), position)
+            case "swapAt" where checksArrays:
+                guard call.arguments.count == 2, call.arguments.allSatisfy({ $0.label == nil }),
+                      let first = call.arguments.first.flatMap({ scope.position($0.expression) }),
+                      let second = call.arguments.last.flatMap({ scope.position($0.expression) }) else { return false }
+                return value == .tupleSwapping(.variable(target), first, second)
             default:
                 return false
             }
         }
-        let parts: [ExprSyntax]
-        if let infix = source.as(InfixOperatorExprSyntax.self) {
-            parts = [infix.leftOperand, infix.operator, infix.rightOperand]
-        } else if let sequence = source.as(SequenceExprSyntax.self) {
-            parts = Array(sequence.elements)
-        } else {
-            return false
+        guard let assignment = structAssignment(source), structReference(assignment.left) == target,
+              !assignment.left.is(DeclReferenceExprSyntax.self) || scope.localInts[target] == nil else { return false }
+        if checksArrays, scope.arrays.contains(target) {
+            return assignment.operation == "=" && scope.readArray(assignment.right) == value
         }
-        guard parts.count >= 3, structReference(parts[0]) == target,
-              !parts[0].is(DeclReferenceExprSyntax.self) || scope.localInts[target] == nil else { return false }
-        let operation = parts[1].is(AssignmentExprSyntax.self) ? "=" : parts[1].as(BinaryOperatorExprSyntax.self)?.operator.text
-        if !scope.ints.contains(target) { return operation == "=" }
-        let rhs = parts.count == 3 ? parts[2] : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(parts.dropFirst(2))))
-        guard let expected = scope.read(rhs) else { return false }
-        switch operation {
+        if !scope.ints.contains(target) { return assignment.operation == "=" }
+        guard let expected = scope.read(assignment.right) else { return false }
+        switch assignment.operation {
         case "=": return value == expected
         case "+=": return value == .add(.variable(target), expected)
         case "-=": return value == .subtract(.variable(target), expected)
         default: return false
         }
+    }
+
+    private static func structAssignment(_ expression: ExprSyntax) -> (left: ExprSyntax, operation: String, right: ExprSyntax)? {
+        guard let parts = structOperands(expression), parts.count >= 3 else { return nil }
+        let operation = parts[1].is(AssignmentExprSyntax.self) ? "=" : parts[1].as(BinaryOperatorExprSyntax.self)?.operator.text
+        guard let operation else { return nil }
+        return (parts[0], operation, structExpression(parts.dropFirst(2)))
+    }
+
+    private static func structOperands(_ expression: ExprSyntax) -> [ExprSyntax]? {
+        if let infix = expression.as(InfixOperatorExprSyntax.self) { return [infix.leftOperand, infix.operator, infix.rightOperand] }
+        return expression.as(SequenceExprSyntax.self).map { Array($0.elements) }
+    }
+
+    private static func structExpression(_ parts: ArraySlice<ExprSyntax>) -> ExprSyntax {
+        parts.count == 1 ? parts[parts.startIndex] : ExprSyntax(SequenceExprSyntax(elements: ExprListSyntax(parts)))
     }
 
     private static func structMismatch(_ path: String) -> CompilationDiagnostic {
@@ -611,6 +856,7 @@ enum OrderedIntSourceWitness {
         switch split.1 {
         case "+": return .add(lhs, rhs)
         case "-" where structLeaf != nil: return .subtract(lhs, rhs)
+        case "*" where structLeaf != nil: return .multiply(lhs, rhs)
         default: return nil
         }
     }
@@ -661,5 +907,32 @@ extension AlgorithmModel {
             }
         }
         return true
+    }
+}
+
+/// The order of explicit suspensions in one authored sequential process.
+private final class OrderedIntProcessAwaits: SyntaxVisitor {
+    var names: [String] = []
+    var hasUnsupportedCall = false
+
+    override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
+        guard let call = node.expression.as(FunctionCallExprSyntax.self), call.arguments.isEmpty,
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+            hasUnsupportedCall = true
+            return .skipChildren
+        }
+        let reference: DeclReferenceExprSyntax?
+        if let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+           member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "self" {
+            reference = member.declName
+        } else {
+            reference = call.calledExpression.as(DeclReferenceExprSyntax.self)
+        }
+        guard let reference, reference.argumentNames == nil else {
+            hasUnsupportedCall = true
+            return .skipChildren
+        }
+        names.append(reference.baseName.sourceIdentifierName)
+        return .skipChildren
     }
 }

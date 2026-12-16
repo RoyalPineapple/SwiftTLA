@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Testing
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
@@ -1523,9 +1524,9 @@ private enum MissingAlgorithmLabel: String, CaseIterable {
     case missing
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum FunctionDomainGeneratedModel {
-    struct State { var successors: [Node: Set<Node>] }
+    @_FixtureState struct State { var successors: [Node: Set<Node>] }
     enum Action: String, CaseIterable, Sendable { case done, Terminating }
 
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
@@ -1559,9 +1560,9 @@ private enum FunctionDomainGeneratedModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum StaticFormalSelectionModel {
-    struct State {
+    @_FixtureState struct State {
         var current: Int
     }
 
@@ -1585,9 +1586,9 @@ private enum StaticFormalSelectionModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum StaticFilteredFunctionSelectionModel {
-    struct State { var current: [Node: Set<Node>] }
+    @_FixtureState struct State { var current: [Node: Set<Node>] }
     enum Action: String, CaseIterable, Sendable { case done, Terminating }
 
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
@@ -1621,9 +1622,9 @@ private enum StaticFilteredFunctionSelectionModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum FinalGuardModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
         var mayComplete: Bool
     }

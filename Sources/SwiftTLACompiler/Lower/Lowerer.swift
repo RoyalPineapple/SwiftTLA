@@ -430,6 +430,20 @@ struct Lowerer {
                 clauseSourceOffsets: spec.actionConstraints.map(\.sourceOffset))
         }
         let scenarios = try lowerValidationScenarios(spec)
+        let postconditionNames = spec.namedPostconditions.map(\.name)
+        let swiftPostconditionNames = spec.namedPostconditions.map(\.swiftName)
+        let occupiedPostconditions = Set(scenarios.compactMap(\.postconditionName))
+        guard Set(swiftPostconditionNames).count == swiftPostconditionNames.count,
+              Set(postconditionNames).count == postconditionNames.count,
+              occupiedPostconditions.isDisjoint(with: postconditionNames) else {
+            throw CompilationDiagnostic(code: .invalidFormalDeclaration, stage: .binding, path: "postconditions",
+                expected: "unique postcondition method and operator names", actual: "a repeated name",
+                nextSafeAction: "Give each postcondition its own method and formal name.")
+        }
+        let namedPostconditions = try spec.namedPostconditions.map { postcondition in
+            let expression = try lower(postcondition.expression, at: "postconditions.\(postcondition.name)", scope: rootScope)
+            return CompiledNamedPostcondition(swiftName: postcondition.swiftName, name: postcondition.name, expression: expression)
+        }
         let viewNames = spec.stateViews.map(\.name)
         guard Set(viewNames).count == viewNames.count, viewNames.allSatisfy({ !$0.isEmpty }) else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: "views",
@@ -455,7 +469,7 @@ struct Lowerer {
                 checkDeadlock: spec.checkDeadlock,
                 parameterDomains: parameterDomains,
                 checkingRegisterInitializations: checkingRegisterInitializations,
-                namedViews: namedViews, validationScenarios: scenarios,
+                namedViews: namedViews, namedPostconditions: namedPostconditions, validationScenarios: scenarios,
                 initializations: orderedInitializations,
                 initialInvariant: initialInvariant,
                 actions: actions,

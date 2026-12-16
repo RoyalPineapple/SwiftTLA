@@ -3,7 +3,7 @@ import Testing
 
 struct NestedModuleBindingTests {
     @Test func innerAndOuterCountKeepTheirOwnInitializersAndWrites() throws {
-        let model = try CompiledModel(source: """
+        let model = try CompiledModel(fixtureSource: """
             enum Outer {
                 struct State { var count = 10 }
                 struct Configuration { @TLADomain(IntRange(1, through: 2)) let increment: Int }

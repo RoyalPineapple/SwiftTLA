@@ -97,8 +97,8 @@ package struct DeclarationLocations: Sendable {
 /// in its initializer; the inputs are constants. The remaining stored properties are the walk's own lexical
 /// state and what it has read so far, which `parse(_:)` returns as a `ParsedSource` value.
 package final class ParserSession {
-    let armLocation: ((FunctionCallExprSyntax) -> String?)?
-    let invariantLocation: ((FunctionCallExprSyntax) -> String?)?
+    let armLocation: ((Syntax, Syntax) -> String?)?
+    let invariantLocation: ((Syntax) -> String?)?
     let effectBinding: String?
     let sourceModelTypeName: String?
     let structActions: [StructModelSyntax.ActionMethod]
@@ -114,7 +114,12 @@ package final class ParserSession {
     /// The key of a choice arm in the generated machine's location table: its ordinal among the model's arms in
     /// the order the parser meets them, which depends on the model's structure only. Its location stays a source location.
     func locateArm(_ arm: FunctionCallExprSyntax) -> Int? {
-        guard let armLocation, let location = armLocation(arm) else { return nil }
+        guard let end = arm.rightParen else { return nil }
+        return locateArm(arm, from: arm.calledExpression, through: end)
+    }
+
+    func locateArm(_ arm: some SyntaxProtocol, from start: some SyntaxProtocol, through end: some SyntaxProtocol) -> Int? {
+        guard let armLocation, let location = armLocation(Syntax(start), Syntax(end)) else { return nil }
         let path = structuralPath(of: arm)
         let key = armKeys[path] ?? armKeys.count
         armKeys[path] = key
@@ -141,7 +146,7 @@ package final class ParserSession {
         let kind = reachability ? "reachabilityProperties" : "invariants"
         declarationLocations.properties["\(kind).\(name)", default: []].append(
             call.positionAfterSkippingLeadingTrivia.utf8Offset)
-        if !reachability, let location = invariantLocation?(call) {
+        if !reachability, let location = invariantLocation?(Syntax(call)) {
             invariantLocations[name] = location
         }
     }
@@ -189,6 +194,7 @@ package final class ParserSession {
             /// A closure parameter of a helper function: an operator parameter of its definition.
             case operatorParameter(String, arity: Int)
             case checkingScope
+            case checkingSummary
         }
 
         private struct Binding: Sendable {
@@ -196,6 +202,7 @@ package final class ParserSession {
             let meaning: Meaning
             let shape: CompiledValueType?
             var declaredField: String? = nil
+            var dependsOnChoice = false
         }
 
         package static let empty = Self(bindings: [])
@@ -219,6 +226,16 @@ package final class ParserSession {
 
         func extendingCheckingScope(_ name: String) -> Self {
             Self(bindings: bindings + [.init(sourceName: name, meaning: .checkingScope, shape: nil)])
+        }
+
+        func extendingCheckingSummary(_ name: String) -> Self {
+            Self(bindings: bindings + [.init(sourceName: name, meaning: .checkingSummary, shape: nil)])
+        }
+
+        func isCheckingSummary(_ reference: DeclReferenceExprSyntax) -> Bool {
+            guard let binding = bindings.last(where: { $0.sourceName?.utf8.elementsEqual(reference.baseName.sourceIdentifierName.utf8) == true }),
+                  case .checkingSummary = binding.meaning else { return false }
+            return true
         }
 
         func isCheckingScope(_ reference: DeclReferenceExprSyntax) -> Bool {
@@ -290,9 +307,20 @@ package final class ParserSession {
         func extending(
             binding sourceName: String,
             to value: StateExpr,
-            shape: CompiledValueType? = nil
+            shape: CompiledValueType? = nil,
+            dependsOnChoice: Bool = false
         ) -> Self {
-            Self(bindings: bindings + [Binding(sourceName: sourceName, meaning: .value(value), shape: shape)])
+            Self(bindings: bindings + [Binding(sourceName: sourceName, meaning: .value(value), shape: shape,
+                dependsOnChoice: dependsOnChoice)])
+        }
+
+        func dependsOnChoice(_ expression: StateExpr) -> Bool {
+            guard bindings.contains(where: \.dependsOnChoice) else { return false }
+            let names = expression.freeVariableNames
+            return bindings.contains { binding in
+                guard binding.dependsOnChoice, case .value(.variable(let name)) = binding.meaning else { return false }
+                return names.contains(name)
+            }
         }
 
         func extending(
@@ -520,8 +548,8 @@ package final class ParserSession {
         configurationReceiver: String? = nil, configurationFields: [AuthoredStateField] = [],
         authoredState: AuthoredStateBinding = .init(),
         structActions: [StructModelSyntax.ActionMethod] = [],
-        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
-        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
+        armLocation: ((Syntax, Syntax) -> String?)? = nil,
+        invariantLocation: ((Syntax) -> String?)? = nil,
         constants: [ConstantDecl] = [], allowsUnboundValueNames: Bool = true, scope: TypedFacadeScope = .empty
     ) {
         self.importedModules = importedModules
@@ -3872,9 +3900,9 @@ package enum ModelParser {
         package var effectBinding: String?
         package var observesTransitionEffects = false
         /// The source location of a choice arm, written into the generated machine.
-        package var armLocation: ((FunctionCallExprSyntax) -> String?)?
+        package var armLocation: ((Syntax, Syntax) -> String?)?
         /// The authored declaration range of an invariant, written into the generated machine.
-        package var invariantLocation: ((FunctionCallExprSyntax) -> String?)?
+        package var invariantLocation: ((Syntax) -> String?)?
         /// The helper functions the closure calls, each after the helpers it calls.
         package var helperFunctions = ModelHelperFunctions.empty
         /// A model written as one struct, read in place of the closure.

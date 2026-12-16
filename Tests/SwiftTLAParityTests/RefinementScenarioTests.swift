@@ -8,7 +8,7 @@ import UpstreamParity
 struct RefinementScenarioTests {
     @Test("refinement scenarios preserve all checks and retain expected failure traces")
     func checksRefinementScenarios() throws {
-        let scenarios = try RefinementScenarioCounter.Machine.validationScenarios()
+        let scenarios = try RefinementScenarioCounter.scenarios()
         #expect(RefinementScenarioCounter.Machine.formalPropertyNames[.UnitSteps] == "UnitSteps")
         #expect(RefinementScenarioCounter.Machine.propertyDisplayNames[.UnitSteps] == "Unit-step behavior")
         #expect(scenarios.count == 2)
@@ -21,6 +21,7 @@ struct RefinementScenarioTests {
             let rendered = try renderCorpusValidation(scenario)
             let run = try NativeModelRun(graph, rendered: rendered)
             #expect(rendered.refinementNames == ["UnitSteps"])
+            #expect(rendered.tlaBundle.imports.contains { $0.name == "UnitCounter" })
             #expect(rendered.invariantNames == ["bounded"])
             #expect(run.checks.properties["bounded"] == .satisfied)
             if scenario.name == "unitSteps" {
@@ -29,6 +30,7 @@ struct RefinementScenarioTests {
                 #expect(graph.refinementFailures.isEmpty)
                 #expect(run.checks.properties["UnitSteps"] == .satisfied)
             } else {
+                #expect(scenario.displayName == "Skipped step")
                 #expect(scenario.expectations[.UnitSteps] == .violated)
                 #expect(graph.refinementFailures[.UnitSteps] != nil)
                 guard case .violated(let trace) = run.checks.properties["UnitSteps"] else {

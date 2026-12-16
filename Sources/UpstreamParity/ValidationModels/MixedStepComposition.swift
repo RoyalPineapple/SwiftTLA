@@ -2,39 +2,39 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum MixedStepComposition {
+package struct MixedStepComposition {
     package enum Process: String, FiniteTLAValueDomain { case only }
 
-    package struct State {
-        package var value: Int = 0
+    private static let processes = Set([Process.only])
+
+    package var value = 0
+    @Control var advanced: [Process: Bool]
+
+    init() {
+        advanced = Dictionary(uniqueKeysWithValues: Self.processes.map { process in (process, false) })
     }
 
-    package enum Action: String, CaseIterable, Sendable {
-        case reset
-        case advance
-        case Terminating
+    @SwiftTLAMacros.Process("Advance")
+    mutating func advancing(@In(Set<Process>([.only])) process: Process) async {
+        while true { await advance(process) }
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Algorithm("Advance") {
-                Each(Process.all, scoped: { _, process in
-                    let advanced = process.localVar(initial: false)
-                    Do(Action.advance, when: state.value < 2) {
-                        If(advanced) {
-                            Assign(state.value, to: 2)
-                        } else: {
-                            Assign(state.value, to: 1)
-                        }
-                        Assign(advanced, to: true)
-                        Goto(Action.advance)
-                    }
-                })
-            }
-            Do(Action.reset, when: state.value == 1) {
-                Assign(state.value, to: 0)
-            }
-            Validation("Complete") {}.expectDeadlock(.violated)
+    @TLAName("advance") mutating func advance(_ process: Process) {
+        require(value < 2)
+        if advanced[process]! {
+            value = 2
+        } else {
+            value = 1
         }
+        advanced[process] = true
+    }
+
+    @Action("reset") mutating func reset() {
+        require(value == 1)
+        value = 0
+    }
+
+    package static func scenarios() -> [Machine.ValidationScenario] {
+        [.run("Complete", checking: [], deadlock: .violated)]
     }
 }

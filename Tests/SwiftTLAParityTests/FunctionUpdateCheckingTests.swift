@@ -45,7 +45,7 @@ struct FunctionUpdateCheckingTests {
 }
 
 @TLAModel
-private enum FunctionUpdateMachine {
+private struct FunctionUpdateMachine {
     enum Process: String, CaseIterable, FiniteTLAValueDomain, FormalCollectionElement {
         case first, second
         static let finiteValues = allCases
@@ -57,20 +57,10 @@ private enum FunctionUpdateMachine {
         static var defaultValue: Self { .initial }
     }
 
-    struct State {
-        var phases: [Process: Phase] = [.first: .initial, .second: .initial]
-    }
+    var phases: [Process: Phase] = [Process.first: Phase.initial, Process.second: Phase.initial]
 
-    enum Action: Hashable, Sendable {
-        case advance(process: Process)
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FunctionUpdateMachine") { state in
-            Do(Action.Label.advance, over: Process.all) { process in
-                Guard(state.phases[process] == Phase.initial)
-                Assign(state.phases[process], to: Phase.done)
-            }
-        }
+    @Action("advance") mutating func advance(process: Process) {
+        require(phases[process]! == .initial)
+        phases[process] = .done
     }
 }

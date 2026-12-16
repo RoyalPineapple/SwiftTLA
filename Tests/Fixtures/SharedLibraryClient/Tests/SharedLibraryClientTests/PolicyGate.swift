@@ -3,23 +3,12 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @SharedModel
-enum PolicyGate {
-    struct State {
-        var ready: Bool
-        var locked: Bool
-        var admitted: Bool = false
-    }
+struct PolicyGate {
+    var ready: Bool = oneOf([false, true])
+    var locked: Bool = oneOf([false, true])
+    var admitted = false
 
-    enum Action: String, CaseIterable, Sendable { case evaluateAdmission }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                ready: .oneOf(SetExpr<Bool>.literal(false, true)),
-                locked: .oneOf(SetExpr<Bool>.literal(false, true)))
-            Do(Action.evaluateAdmission) {
-                state.admitted.set(AdmissionPolicy.permits(state.ready, state.locked))
-            }
-        }
+    @Action("evaluateAdmission") mutating func evaluateAdmission() {
+        admitted = AdmissionPolicy.permits(ready, locked)
     }
 }

@@ -16,7 +16,7 @@ struct NativeCodeGenerationTests {
     func cameraTransitionBodies() throws {
         let source = packageRoot().appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift")
         let file = Parser.parse(source: try String(contentsOf: source, encoding: .utf8))
-        let declaration = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "CameraWorkflow" })
         let model = try ModelSourceCompiler.parseAndVerify(declaration)
         let runtime = try #require(try SwiftBackend.members(for: model).compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
@@ -39,18 +39,14 @@ struct NativeCodeGenerationTests {
         import SwiftTLA
         import SwiftTLAMacros
         @TLAModel struct Counter {
-            struct State { var count = 0 }
-            enum Step: String, CaseIterable, Sendable { case tick }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Step.self) { state in
-                    Do(Step.tick) { state.count.set(state.count + 1) }
-                }
-            }
+            var count = 0
+
+            @Action("tick") mutating func tick() { count += 1 }
         }
         @main struct App {
             static func main() throws {
                 try FileManager.default.removeItem(atPath: #filePath)
-                var machine = try Counter.makeMachine()
+                var machine = try Counter.Machine.makeMachine()
                 try machine.send(.tick)
                 print(machine.state.count)
             }
@@ -310,7 +306,7 @@ struct NativeCodeGenerationTests {
         let source = try String(contentsOf: fixture, encoding: .utf8)
         let specification = try syntaxSource(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
         let compilation = try specification.compile()
-        let model = try CompiledModel(source: source, declarationNamed: name)
+        let model = try CompiledModel(fixtureSource: source, declarationNamed: name)
         let program = model.program
         try #require(program.identity == compilation.identity)
         #expect(program.enums.cases["Number"]?.map(\.value) == [.integer(1), .integer(7)])

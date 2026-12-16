@@ -2,53 +2,39 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum ProjectedProgress {
+struct ProjectedProgress {
     struct Position: Hashable, Sendable {
-        let progress: Int
-        let noise: Int
+        var progress: Int
+        var noise: Int
     }
 
-    struct State {
-        var position: Position
+    var position: Position = Position(progress: 0, noise: 0)
+
+    @Action("toggle") mutating func toggle() {
+        position.noise = 1 - position.noise
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case toggle
-        case advance
+    @Action("advance") mutating func advance() {
+        require(position.progress == 0)
+        position.progress = 1
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ProjectedProgress") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                position: .value(Position(progress: 0, noise: 0)))
-
-            Do(Action.toggle) { Assign(state.position.noise, to: 1 - state.position.noise) }
-            Do(Action.advance, when: state.position.progress == 0) { Assign(state.position.progress, to: 1) }
-            WeakFairnessNext(on: state.position.progress)
-            StrongFairnessNext(on: state.position.progress)
-            WeakFairnessNext(preserving: state.position.noise)
-            Temporal("Complete", .eventually(state.position.progress == 1))
-        }
-    }
+    @Fairness var weakProgress: FairnessRule<Action> { .weak(.next, on: position.progress) }
+    @Fairness var strongProgress: FairnessRule<Action> { .strong(.next, on: position.progress) }
+    @Fairness var keepNoise: FairnessRule<Action> { .weak(.next, preserving: position.noise) }
+    @Temporal("Complete") var complete: TemporalProperty { .eventually(position.progress == 1) }
 }
 
 @TLAModel
-enum ProjectedStuttering {
-    struct State {
-        var progress: Int = 0
-        var noise: Int = 0
+struct ProjectedStuttering {
+    var progress: Int = 0
+    var noise: Int = 0
+
+    @Action("toggle") mutating func toggle() {
+        noise = 1 - noise
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case toggle
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ProjectedStuttering") { state in
-            let toggle = Do(Action.toggle) { Assign(state.noise, to: 1 - state.noise) }
-            WeakFairness(toggle, on: state.progress)
-            StrongFairness(toggle, on: state.progress)
-            Temporal("Changed", .eventually(state.noise == 1))
-        }
-    }
+    @Fairness var weakProgress: FairnessRule<Action> { .weak(.toggle, on: progress) }
+    @Fairness var strongProgress: FairnessRule<Action> { .strong(.toggle, on: progress) }
+    @Temporal("Changed") var changed: TemporalProperty { .eventually(noise == 1) }
 }

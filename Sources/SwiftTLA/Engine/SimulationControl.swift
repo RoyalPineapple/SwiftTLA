@@ -360,20 +360,7 @@ struct SimulationControl {
             self.depth = depth
         }
 
-        public struct Fields: Sendable {
-            public let phase: SwiftTLA.SharedVariable<Phase>
-            public let outcome: SwiftTLA.SharedVariable<Outcome>
-            public let result: SwiftTLA.SharedVariable<TraceResult>
-            public let eligible: SwiftTLA.SharedVariable<Bool>
-            public let tracesDone: SwiftTLA.SharedVariable<Int>
-            public let depth: SwiftTLA.SharedVariable<Int>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(phase: scope._registerField("phase", tlaName: nil, label: nil, fixedValue: .admitting), outcome: scope._registerField("outcome", tlaName: nil, label: nil, fixedValue: .running), result: scope._registerField("result", tlaName: nil, label: nil, fixedValue: .none), eligible: scope._registerField("eligible", tlaName: nil, label: nil, fixedValue: false), tracesDone: scope._registerField("tracesDone", tlaName: nil, label: nil, fixedValue: 0), depth: scope._registerField("depth", tlaName: nil, label: nil, fixedValue: 0))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.phase: .init(swiftName: "phase", formalName: "phase"), \State.outcome: .init(swiftName: "outcome", formalName: "outcome"), \State.result: .init(swiftName: "result", formalName: "result"), \State.eligible: .init(swiftName: "eligible", formalName: "eligible"), \State.tracesDone: .init(swiftName: "tracesDone", formalName: "tracesDone"), \State.depth: .init(swiftName: "depth", formalName: "depth")]
@@ -382,8 +369,6 @@ struct SimulationControl {
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.phase: "phase", \State.outcome: "outcome", \State.result: "result", \State.eligible: "eligible", \State.tracesDone: "tracesDone", \State.depth: "depth"]
         }
-
-        public typealias InitialDomains = Void
     }
 
     struct Configuration {
@@ -399,17 +384,6 @@ struct SimulationControl {
             self.`maximumDepth` = `maximumDepth`
          }
 
-        public struct Fields: Sendable {
-            public let `traceCount`: SwiftTLA.ModelParameter<Int>
-            public let `maximumDepth`: SwiftTLA.ModelParameter<Int>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "traceCount", _sourceOffset: 92, _sourceLength: 10)
-            let _field1 = scope.parameter(as: Int.self, in: Int.all, _name: "maximumDepth", _sourceOffset: 120, _sourceLength: 12)
-            return Fields(traceCount: _field0, maximumDepth: _field1)
-        }
-
         public static var modelCompilationIdentity: String? {
             SimulationControl.Machine._configurationIdentity
         }
@@ -420,13 +394,6 @@ struct SimulationControl {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try SimulationControl.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`traceCount`, to: self.`traceCount`)
-                SwiftTLA.Bind(Self._parameters.fields.`maximumDepth`, to: self.`maximumDepth`)
-            }
         }
     }
 
@@ -523,6 +490,21 @@ struct SimulationControl {
                 .finishingHasStopReason: "finishingHasStopReason",
                 .stopBeforeTheLimitIsBelowTheLimit: "stopBeforeTheLimitIsBelowTheLimit",
                 .reportFollowsAWalkOrAnInitialViolation: "reportFollowsAWalkOrAnInitialViolation"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.bounded: .init(file: "SimulationControl.swift", line: 151, column: 5, endLine: 153, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .doneHasOutcome: .init(file: "SimulationControl.swift", line: 155, column: 5, endLine: 157, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .returnedHasResult: .init(file: "SimulationControl.swift", line: 159, column: 5, endLine: 161, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .inconclusiveReturnCompletedEveryTrace: .init(file: "SimulationControl.swift", line: 163, column: 5, endLine: 166, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .returnWithoutWalkIsInitialViolation: .init(file: "SimulationControl.swift", line: 168, column: 5, endLine: 170, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .walkHasBudget: .init(file: "SimulationControl.swift", line: 172, column: 5, endLine: 175, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .walkingHasNoResult: .init(file: "SimulationControl.swift", line: 177, column: 5, endLine: 179, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .maximumDepthResultIsAtTheLimit: .init(file: "SimulationControl.swift", line: 181, column: 5, endLine: 183, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .noInitialStatesMeansNoneEligible: .init(file: "SimulationControl.swift", line: 185, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .nextWalkFollowsOnlyAnInconclusiveOne: .init(file: "SimulationControl.swift", line: 189, column: 5, endLine: 191, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .finishingHasStopReason: .init(file: "SimulationControl.swift", line: 193, column: 5, endLine: 195, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .stopBeforeTheLimitIsBelowTheLimit: .init(file: "SimulationControl.swift", line: 197, column: 5, endLine: 200, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
+                .reportFollowsAWalkOrAnInitialViolation: .init(file: "SimulationControl.swift", line: 202, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = SimulationControl.Machine
@@ -3166,10 +3148,6 @@ struct SimulationControl {
             }
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension SimulationControl.Phase: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.FormalCollectionElement {
@@ -3184,7 +3162,7 @@ extension SimulationControl.TraceResult: SwiftTLA.FiniteTLAValueDomain, SwiftTLA
 extension SimulationControl.State: SwiftTLA._AuthoredModelState {
 }
 
-extension SimulationControl.Configuration: SwiftTLA._AuthoredConfiguration {
+extension SimulationControl.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension SimulationControl: SwiftTLA.ModelDefinition {

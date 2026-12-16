@@ -1,213 +1,166 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@TLAModel(refinementTarget: true, named: "AbstractPairCounter")
+struct NativePairCounterTarget {
+    var value = Pair(first: 0, second: 0)
+
+    @Action("advance") mutating func advance() {
+        require(value.first < 2)
+        value = Pair(first: value.first + 1, second: 0)
+    }
+
+    @Constraint var admitted: Bool { value.first < 1 }
+}
+
 @TLAModel
-enum NativeRefinementCounter {
-    struct State {
-        var count: Int = 0
+struct NativeRefinementCounter {
+    var count = 0
+
+    @Action("advance") mutating func advance() {
+        require(count < 4)
+        count += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
+    @Refinement("Refines") var counter: NativePairCounterTarget.State {
+        .init(value: Pair(first: count / 2, second: 0))
     }
+}
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "NativeRefinementCounter") { state in
-            let abstract = TLASpec("AbstractPairCounter") {
-                let value = Var<Pair<Int, Int>>("value")
-                Variable(value, Pair<Int, Int>.literal(0, 0))
-                SwiftTLA.Action("advance") {
-                    value.becomes(Pair<Int, Int>.literal(value.first() + 1, 0)).when(value.first() < 2)
-                }
-                Constraint(value.first() < 1)
-            }
+@TLAModel(refinementTarget: true, named: "AbstractCounter")
+struct NativeCounterTarget {
+    var value = 0
 
-            SwiftTLA.Action("advance") { state.count.becomes(state.count + 1).when(state.count < 4) }
-            let instance = Instance("Counter", of: abstract)
-            Refinement("Refines", instance: instance,
-                mappings: [.init(Var<Pair<Int, Int>>("value"), from: Pair<Int, Int>.literal(state.count / 2, 0))])
-        }
+    @Action("advance") mutating func advance() {
+        require(value < 2)
+        value += 1
     }
 }
 
 @TLAModel
-enum InvalidNativeRefinement {
-    struct State {
-        var count: Int
+struct InvalidNativeRefinement {
+    var count: Int = oneOf(0...1)
+
+    @Action("advance") mutating func advance() {
+        require(count < 2)
+        count += 2
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
+    @Invariant("BelowTwo") var belowTwo: Bool { count < 2 }
+    @Temporal("ReachesFour") var reachesFour: TemporalProperty { .eventually(count == 4) }
+    @Refinement("Refines") var counter: NativeCounterTarget.State { .init(value: count) }
+}
+
+@TLAModel(refinementTarget: true, named: "FairAbstractCounter")
+struct FairNativeCounterTarget {
+    var value = 0
+
+    @Action("advance") mutating func advance() {
+        require(value < 2)
+        value += 1
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InvalidNativeRefinement") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                count: .oneOf(IntRange(0, through: 1)))
-            let abstract = TLASpec("AbstractCounter") {
-                let value = Var<Int>("value")
-                Variable(value, 0)
-                SwiftTLA.Action("advance") { value.becomes(value + 1).when(value < 2) }
-            }
-
-            Invariant("BelowTwo") { state.count < 2 }
-            Eventually("ReachesFour", state.count == 4)
-            SwiftTLA.Action("advance") { state.count.becomes(state.count + 2).when(state.count < 2) }
-            let instance = Instance("Counter", of: abstract)
-            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-        }
-    }
+    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
 }
 
 @TLAModel
-enum FairNativeRefinement {
-    struct State {
-        var count: Int = 0
+struct FairNativeRefinement {
+    var count = 0
+
+    @Action("advance") mutating func advance() {
+        require(count < 2)
+        count += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FairNativeRefinement") { state in
-            let abstract = TLASpec("FairAbstractCounter") {
-                let value = Var<Int>("value")
-                Variable(value, 0)
-                SwiftTLA.Action("advance") { value.becomes(value + 1).when(value < 2) }
-                WeakFairnessNext()
-            }
-
-            SwiftTLA.Action("advance") { state.count.becomes(state.count + 1).when(state.count < 2) }
-            let instance = Instance("Counter", of: abstract)
-            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-        }
-    }
+    @Refinement("Refines") var counter: FairNativeCounterTarget.State { .init(value: count) }
 }
 
 @TLAModel
-enum FairConcreteRefinement {
-    struct State {
-        var count: Int = 0
+struct FairConcreteRefinement {
+    var count = 0
+
+    @Action("advance") mutating func advance() {
+        require(count < 2)
+        count += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FairConcreteRefinement") { state in
-            let abstract = TLASpec("FairAbstractCounter") {
-                let value = Var<Int>("value")
-                Variable(value, 0)
-                SwiftTLA.Action("advance") { value.becomes(value + 1).when(value < 2) }
-                WeakFairnessNext()
-            }
-
-            SwiftTLA.Action("advance") { state.count.becomes(state.count + 1).when(state.count < 2) }
-            WeakFairnessNext()
-            let instance = Instance("Counter", of: abstract)
-            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-        }
-    }
+    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
+    @Refinement("Refines") var counter: FairNativeCounterTarget.State { .init(value: count) }
 }
 
 @TLAModel
-enum StoppedConcreteRefinement {
-    struct State {
-        var count: Int = 0
+struct StoppedConcreteRefinement {
+    var count = 0
+
+    @Action("advance") mutating func advance() {
+        require(count < 1)
+        count += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
+    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
+    @Refinement("Refines") var counter: FairNativeCounterTarget.State { .init(value: count) }
+}
+
+@TLAModel(refinementTarget: true, named: "EnablednessAbstract")
+struct EnablednessCounterTarget {
+    var enabled = true
+
+    @Action("advance") mutating func advance() {
+        require(enabled)
+        enabled = false
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "StoppedConcreteRefinement") { state in
-            let abstract = TLASpec("FairAbstractCounter") {
-                let value = Var<Int>("value")
-                Variable(value, 0)
-                SwiftTLA.Action("advance") { value.becomes(value + 1).when(value < 2) }
-                WeakFairnessNext()
-            }
-
-            SwiftTLA.Action("advance") { state.count.becomes(state.count + 1).when(state.count < 1) }
-            WeakFairnessNext()
-            let instance = Instance("Counter", of: abstract)
-            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-        }
-    }
+    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
 }
 
 @TLAModel
-enum EnablednessNativeRefinement {
-    struct State {
-        var count: Int = 0
+struct EnablednessNativeRefinement {
+    var count = 0
+
+    @Action("ready") mutating func ready() {
+        require(count < 1)
+        count += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case ready
-        case advance
+    @Action("advance") mutating func advance() {
+        require(isEnabled(.action(.ready)))
+        count += 1
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "EnablednessNativeRefinement") { state in
-            let abstract = TLASpec("EnablednessAbstract") {
-                let enabled = Var<Bool>("enabled")
-                Variable(enabled, true)
-                SwiftTLA.Action("advance") { enabled.becomes(false).when(enabled) }
-                WeakFairnessNext()
-            }
-
-            let ready = SwiftTLA.Action("ready") {
-                state.count.becomes(state.count + 1).when(state.count < 1)
-            }
-            let advance = SwiftTLA.Action("advance") {
-                StateExpr.enabled(ready) && state.count.becomes(state.count + 1)
-            }
-            ready
-            advance
-            WeakFairnessNext()
-            let instance = Instance("Counter", of: abstract)
-            Refinement("Refines", instance: instance, mappings: [
-                .init(Var<Bool>("enabled"), from: StateExpr.enabled(advance))
-            ])
-        }
+    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
+    @Refinement("Refines") var counter: EnablednessCounterTarget.State {
+        .init(enabled: isEnabled(.action(.advance)))
     }
 }
 
-@TLAModel
-enum RejectedAbstractAssumptionRefinement {
-    struct State { var count = 0 }
-    enum Action: Hashable, Sendable {}
+@TLAModel(refinementTarget: true, named: "RejectedAbstractAssumption")
+struct RejectedNativeCounterTarget {
+    var value = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "RejectedAbstractAssumptionRefinement") { state in
-            let abstract = TLASpec("RejectedAbstractAssumption") {
-                let value = Var<Int>("value")
-                Variable(value, 0)
-                Assume(false)
-            }
-            let instance = Instance("Counter", of: abstract)
-            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-        }
-    }
+    @Action("disabled") mutating func disabled() { require(false) }
+    @Assumption var valid: Bool { false }
 }
 
 @TLAModel
-enum RejectedConcreteAssumptionRefinement {
-    struct State { var count = 0 }
-    enum Action: Hashable, Sendable {}
+struct RejectedAbstractAssumptionRefinement {
+    var count = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "RejectedConcreteAssumptionRefinement") { state in
-            let abstract = TLASpec("UnrestrictedAbstract") {
-                let value = Var<Int>("value")
-                Variable(value, 0)
-            }
-            Assume(false)
-            let instance = Instance("Counter", of: abstract)
-            Refinement("Refines", instance: instance, mappings: [.init(Var<Int>("value"), from: state.count)])
-        }
-    }
+    @Action("disabled") mutating func disabled() { require(false) }
+    @Refinement("Refines") var counter: RejectedNativeCounterTarget.State { .init(value: count) }
+}
+
+@TLAModel(refinementTarget: true, named: "UnrestrictedAbstract")
+struct UnrestrictedNativeCounterTarget {
+    var value = 0
+
+    @Action("disabled") mutating func disabled() { require(false) }
+}
+
+@TLAModel
+struct RejectedConcreteAssumptionRefinement {
+    var count = 0
+
+    @Action("disabled") mutating func disabled() { require(false) }
+    @Assumption var valid: Bool { false }
+    @Refinement("Refines") var counter: UnrestrictedNativeCounterTarget.State { .init(value: count) }
 }

@@ -225,9 +225,9 @@ Imagine tapping **Discard Recording** and finding the video in your library late
 
 In our [SwiftUI camera app](../Examples/ApplePlatformExamples/Sources/AVPipelineExample/AVPipelineExampleApp.swift), saving and discarding a recording both start by asking AVFoundation to stop the writer. When the writer finishes, the app has to decide what to do with the file.
 
-SwiftTLA can check what an action asks the outside world to do. The `cancellingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera workflow still uses the earlier builder for its effect declarations and actions. [Camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L167-L169)
+SwiftTLA can check what an action asks the outside world to do. The `cancellingDiscardsTheClip` invariant requires that in the discarding phase, the only request is to discard the current clip. The camera declares its typed effect family on the model and makes each request at the action line that issues it. [Camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L192-L194)
 
-The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L54-L82)
+The test changes `discardClip` to `keepClip` while leaving the phase update to `discarding` in place. [Mutation test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L100-L106)
 
 ```text
 Swift: .writerFinished(attempt: 1)
@@ -241,21 +241,21 @@ In the recorded comparison, the native checker and TLC both identified the broke
 <details>
 <summary>Follow the writer callback and compare the two counterexamples</summary>
 
-The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L93-L103) · [Late-callback tests](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/CameraAdoptionProofTests.swift#L121-L170)
+The writer callback first checks that the attempt matches the current recording. It then checks the phase. A cancelling recording moves to `discarding` and requests `discardClip`. An accepted callback in `recording` or `stopping` moves to `saving` and requests `keepClip`. [Writer callback](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L107-L117) · [Late-callback tests](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/CameraAdoptionProofTests.swift#L136-L185)
 
 | Camera model | Native Swift | TLC |
 |---|---|---|
 | Original | Search exhausted | Check completed |
 | One-line change | `cancellingDiscardsTheClip` violated | Same invariant violated |
 
-The test reads the final action and requested effect from TLC's counterexample. These are the two lines it printed for the protocol-based camera, with CI timestamps removed.
+The test reads the final action and requested effect from TLC's counterexample. These lines come from the earlier protocol-based camera comparison, with CI timestamps removed.
 
 ```text
 Swift: .writerFinished(attempt: 1) → currentAttempt: 1, lastFailedAttempt: 0, lastSavedAttempt: 0, phase: discarding, previewedItem: 0 [snapshot 8] · requested keepClip(attempt: 1)
 TLC: ["location": ["beginLine": 28, "endColumn": 3373, "beginColumn": 770, "endLine": 28, "module": "CameraWorkflow"], "name": "writerFinished", "context": ["attempt": 1], "parameters": ["attempt"]] requested [["keepClip(attempt:)", [[0, 1, "", 0]]]]
 ```
 
-The [test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L149-L172) checks the invariant, writer action, request count, name and attempt. [Run 49094861804](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49094861804/job/151019467790) exercised both protocol and enum effect declarations.
+The [test](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift#L177-L200) checks the invariant, writer action, request count, name and attempt. [Run 49094861804](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49094861804/job/151019467790) exercised both protocol and enum effect declarations.
 
 The [native check](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/CameraAdoptionProofTests.swift#L31-L54) explored every reachable state for two attempt IDs and two media IDs, reached all five goals and satisfied the rule for returning to live preview. The [live camera](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraLiveMachine.swift) runs the same transitions with larger limits. SwiftTLA checks the request. The [AVFoundation driver](../Examples/ApplePlatformExamples/Sources/AVPipelineExample/CameraDriver.swift) and the file system carry out the deletion.
 
@@ -264,7 +264,7 @@ The [native check](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamples
 <details>
 <summary>See the generated TLA+ rule for saving and discarding</summary>
 
-While recording, the user should be able to choose either **Stop and Save** or **Discard Recording**. The Swift invariant requires both actions to be enabled in the recording phase. [Camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L158-L160)
+While recording, the user should be able to choose either **Stop and Save** or **Discard Recording**. The Swift invariant requires both actions to be enabled in the recording phase. [Camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L175-L177)
 
 ```tla
 recordingOffersSaveAndDiscard ==

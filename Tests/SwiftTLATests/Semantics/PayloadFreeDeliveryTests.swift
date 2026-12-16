@@ -4,10 +4,6 @@ import Foundation
 import Testing
 import UpstreamParity
 
-private enum Redirect {
-    static var requested: LendingDesk.Desk.Action { .close }
-}
-
 struct PayloadFreeDeliveryTests {
     private static let wire = "Deliver(borrower.effects.request, to: desk, as: .requested)"
     private static let delivery = "deliver_borrower_request"
@@ -33,23 +29,18 @@ struct PayloadFreeDeliveryTests {
         try #require(spec.sourceAtomicSteps.first { $0.model.label.name == Self.delivery }).model.statements
     }
 
-    @Test("The Swift builder uses the value of an action expression and authored wires need a declared action case")
+    @Test("The authored wire requires a declared case even when a computed action has the same spelling")
     func computedActionIsRejectedBySourceCompiler() throws {
         let literal = try CompiledModel(source: source(".requested"), declarationNamed: "LendingDesk").parsedSpecification
         let close = try CompiledModel(source: source(".close"), declarationNamed: "LendingDesk").parsedSpecification
         let requestedStatements = try statements(literal)
         let closeStatements = try statements(close)
         try #require(requestedStatements != closeStatements)
-        #expect(try statements(LendingDesk.spec) == requestedStatements)
-
-        // Call the Swift builder directly to observe the action value supplied by Swift overload resolution.
-        let built = TLASpec(_pair: "LendingDesk", LendingDesk.Desk.self, LendingDesk.Borrower.self,
-            roles: ("desk", "borrower"), models: (LendingDesk.Desk.spec, LendingDesk.Borrower.spec), capacity: 2) { desk, borrower, _ in
-            Deliver(borrower.effects.request, to: desk, as: Redirect.requested)
-            Deliver(desk.effects.recall, to: borrower, as: .giveBack, unaccepted: .discard)
+        // Swift evaluates this property as .close despite its name.
+        enum Redirect {
+            static var requested: LendingDesk.Desk.Action { .close }
         }
-        try #require(built.diagnostics.isEmpty)
-        #expect(try statements(built) == closeStatements)
+        #expect(Redirect.requested == .close)
 
         for action in ["Redirect.requested", "Redirect.Action.requested"] {
             do {
@@ -68,30 +59,13 @@ struct PayloadFreeDeliveryTests {
         "LendingDesk.Desk.Action.requested", "Self.Desk.Action.requested"])
     func sourceQualifiedCase(_ action: String) throws {
         let qualified = try CompiledModel(source: source(action), declarationNamed: "LendingDesk").parsedSpecification
-        #expect(try statements(qualified) == statements(LendingDesk.spec))
+        #expect(try statements(qualified) == statements(syntaxSource(LendingDesk.self, in: "PairedMachineCheckingFixtures.swift")))
     }
 
     @Test("An external client sees the correct handler's distinct state and effects", arguments: [".requested", "Desk.Action.requested", ".close"])
     func externalClientDelivery(_ action: String) throws {
         let closes = action == ".close"
         let result = try runExternalGeneratedConsumer(files: [("LendingDesk.swift", source(action)), ("Check.swift", Self.client(closes))])
-        #expect(result.status == 0, "\(result.output)")
-    }
-
-    @Test("A renamed registered action enum accepts both its own name and the generated Action alias",
-          arguments: ["Desk.Step.requested", "Desk.Action.requested"])
-    func externalClientDeliveryThroughRenamedAction(_ action: String) throws {
-        let authored = try source(action)
-        let modelStart = try #require(authored.range(of: "    enum Desk {")).lowerBound
-        let modelEnd = try #require(authored.range(of: "    enum Borrower {")).lowerBound
-        let desk = authored[modelStart..<modelEnd]
-            .replacingOccurrences(of: "enum Action:", with: "enum Step:")
-            .replacingOccurrences(of: "actions: Action.self", with: "actions: Step.self")
-            .replacingOccurrences(of: "Do(Action.", with: "Do(Step.")
-        let renamed = authored.replacingCharacters(in: modelStart..<modelEnd, with: desk)
-        let read = try CompiledModel(source: renamed, declarationNamed: "LendingDesk").parsedSpecification
-        #expect(try statements(read) == statements(LendingDesk.spec))
-        let result = try runExternalGeneratedConsumer(files: [("LendingDesk.swift", renamed), ("Check.swift", Self.client(false))])
         #expect(result.status == 0, "\(result.output)")
     }
 

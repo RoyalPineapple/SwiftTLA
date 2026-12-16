@@ -156,12 +156,9 @@ extension ModelExpansion {
             if declaration.asProtocol(NamedDeclSyntax.self) != nil,
                let header = ModelSourceCompiler.modelHeader(in: declaration),
                record.name.text == header.state {
-                var arguments = header.effects.map { ["\($0)Requests.self"] } ?? []
-                if declaration.memberBlock.members.contains(where: {
-                    $0.decl.asProtocol(NamedDeclSyntax.self)?.name.sourceIdentifierName == "Int"
-                }) {
-                    arguments.append("shadowedInt: true")
-                }
+                // Swift checks nested macro arguments before expanding the peer that supplies the effect family.
+                // The State macro emits the family name as a typealias so Swift checks it with the other declarations.
+                var arguments = header.effects.map { ["effectsType: " + String(reflecting: $0 + "Requests")] } ?? []
                 let fields = declarationFacts(declaration)?.stateIdentityFields ?? []
                 if !fields.isEmpty {
                     let names = fields.map { String(reflecting: $0) }.joined(separator: ", ")
@@ -206,6 +203,19 @@ extension ModelExpansion {
     public static func expansion(
         of node: AttributeSyntax, providingMembersOf original: some DeclGroupSyntax,
         conformingTo _: [TypeSyntax], in host: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        if node.attributeName.trimmedDescription != "_TLAActionPayloads" {
+            do { try ModelSourceCompiler.requireStructAuthoring(original) } catch let diagnostic as SourceParseDiagnostic {
+                host.diagnose(parserDiagnostic(diagnostic, in: original))
+                return []
+            }
+        }
+        return try expandMembers(of: node, declaration: original, includeSurface: true, in: host)
+    }
+
+    package static func expandMembers(
+        of node: AttributeSyntax, declaration original: some DeclGroupSyntax,
+        includeSurface: Bool, in host: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         let declaration = try AuthoredSwiftSource.complete(original)
         let context: any MacroExpansionContext = original.hasMaximumNestingLevelOverflow
@@ -267,12 +277,10 @@ extension ModelExpansion {
                     endLine: endLine, endColumn: endColumn, fileID: fileID)
             }
             let model = try ModelSourceCompiler.parseAndVerify(declaration, linked: linked,
-                armLocation: { arm in
-                    guard let end = arm.rightParen else { return nil }
-                    return location(from: arm.calledExpression, through: end)
-                },
-                invariantLocation: { call in location(from: call.calledExpression, through: call) })
-            return try helpers + structModelDeclarations(of: node, declaration, in: context) + SwiftBackend.members(for: model)
+                armLocation: { location(from: $0, through: $1) },
+                invariantLocation: { location(from: $0, through: $0) })
+            let surface = includeSurface ? try structModelDeclarations(of: node, declaration, in: context) : []
+            return try helpers + surface + SwiftBackend.members(for: model)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return helpers
@@ -291,7 +299,7 @@ extension ModelExpansion {
 extension ModelExpansion {
     /// A struct model's generated State, Configuration and Action, each with the attributes the member-attribute
     /// role gives a written one: Swift does not run that role on members a macro adds.
-    fileprivate static func structModelDeclarations(
+    static func structModelDeclarations(
         of node: AttributeSyntax, _ declaration: some DeclGroupSyntax, in context: some MacroExpansionContext
     ) throws -> [DeclSyntax] {
         guard let model = try StructModelSyntax.read(declaration) else { return [] }

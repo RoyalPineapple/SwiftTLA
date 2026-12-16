@@ -383,28 +383,7 @@ package struct PostOrderClosure {
             self.pc = pc
         }
 
-        public struct Fields: Sendable {
-            public let discovered: SwiftTLA.SharedVariable<[Int]>
-            public let onStack: SwiftTLA.SharedVariable<[Int]>
-            public let cursor: SwiftTLA.SharedVariable<[Int]>
-            public let foundBy: SwiftTLA.SharedVariable<[Int]>
-            public let stack: SwiftTLA.SharedVariable<[Int]>
-            public let depth: SwiftTLA.SharedVariable<Int>
-            public let preorder: SwiftTLA.SharedVariable<[Int]>
-            public let order: SwiftTLA.SharedVariable<[Int]>
-            public let edges: SwiftTLA.SharedVariable<[Int]>
-            public let rootsRead: SwiftTLA.SharedVariable<Int>
-            public let candidate: SwiftTLA.SharedVariable<Int>
-            public let copied: SwiftTLA.SharedVariable<Int>
-            public let cycle: SwiftTLA.SharedVariable<[Int]>
-            public let pc: SwiftTLA.SharedVariable<Location>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(discovered: scope._registerField("discovered", tlaName: nil, label: nil, initial: initially.discovered), onStack: scope._registerField("onStack", tlaName: nil, label: nil, initial: initially.onStack), cursor: scope._registerField("cursor", tlaName: nil, label: nil, initial: initially.cursor), foundBy: scope._registerField("foundBy", tlaName: nil, label: nil, initial: initially.foundBy), stack: scope._registerField("stack", tlaName: nil, label: nil, initial: initially.stack), depth: scope._registerField("depth", tlaName: nil, label: nil, fixedValue: 0), preorder: scope._registerField("preorder", tlaName: nil, label: nil, fixedValue: []), order: scope._registerField("order", tlaName: nil, label: nil, fixedValue: []), edges: scope._registerField("edges", tlaName: nil, label: nil, fixedValue: []), rootsRead: scope._registerField("rootsRead", tlaName: nil, label: nil, fixedValue: 0), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), copied: scope._registerField("copied", tlaName: nil, label: nil, fixedValue: 0), cycle: scope._registerField("cycle", tlaName: nil, label: nil, fixedValue: []), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .nextRoot))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.discovered: .init(swiftName: "discovered", formalName: "discovered"), \State.onStack: .init(swiftName: "onStack", formalName: "onStack"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.foundBy: .init(swiftName: "foundBy", formalName: "foundBy"), \State.stack: .init(swiftName: "stack", formalName: "stack"), \State.depth: .init(swiftName: "depth", formalName: "depth"), \State.preorder: .init(swiftName: "preorder", formalName: "preorder"), \State.order: .init(swiftName: "order", formalName: "order"), \State.edges: .init(swiftName: "edges", formalName: "edges"), \State.rootsRead: .init(swiftName: "rootsRead", formalName: "rootsRead"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.copied: .init(swiftName: "copied", formalName: "copied"), \State.cycle: .init(swiftName: "cycle", formalName: "cycle"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
@@ -412,25 +391,6 @@ package struct PostOrderClosure {
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.discovered: "discovered", \State.onStack: "onStack", \State.cursor: "cursor", \State.foundBy: "foundBy", \State.stack: "stack", \State.depth: "depth", \State.preorder: "preorder", \State.order: "order", \State.edges: "edges", \State.rootsRead: "rootsRead", \State.candidate: "candidate", \State.copied: "copied", \State.cycle: "cycle", \State.pc: "pc"]
-        }
-
-        public static func initially(in scope: SwiftTLA.SpecificationScope, discovered: SwiftTLA.FieldInitialValue<[Int]>, onStack: SwiftTLA.FieldInitialValue<[Int]>, cursor: SwiftTLA.FieldInitialValue<[Int]>, foundBy: SwiftTLA.FieldInitialValue<[Int]>, stack: SwiftTLA.FieldInitialValue<[Int]>) -> Fields {
-            Fields(discovered: scope._registerField("discovered", tlaName: nil, label: nil, initial: discovered), onStack: scope._registerField("onStack", tlaName: nil, label: nil, initial: onStack), cursor: scope._registerField("cursor", tlaName: nil, label: nil, initial: cursor), foundBy: scope._registerField("foundBy", tlaName: nil, label: nil, initial: foundBy), stack: scope._registerField("stack", tlaName: nil, label: nil, initial: stack), depth: scope._registerField("depth", tlaName: nil, label: nil, fixedValue: 0), preorder: scope._registerField("preorder", tlaName: nil, label: nil, fixedValue: []), order: scope._registerField("order", tlaName: nil, label: nil, fixedValue: []), edges: scope._registerField("edges", tlaName: nil, label: nil, fixedValue: []), rootsRead: scope._registerField("rootsRead", tlaName: nil, label: nil, fixedValue: 0), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), copied: scope._registerField("copied", tlaName: nil, label: nil, fixedValue: 0), cycle: scope._registerField("cycle", tlaName: nil, label: nil, fixedValue: []), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .nextRoot))
-        }
-
-        public struct InitialDomains: Sendable {
-            public let discovered: SwiftTLA.FieldInitialValue<[Int]>
-            public let onStack: SwiftTLA.FieldInitialValue<[Int]>
-            public let cursor: SwiftTLA.FieldInitialValue<[Int]>
-            public let foundBy: SwiftTLA.FieldInitialValue<[Int]>
-            public let stack: SwiftTLA.FieldInitialValue<[Int]>
-             public init(discovered: SwiftTLA.FieldInitialValue<[Int]>, onStack: SwiftTLA.FieldInitialValue<[Int]>, cursor: SwiftTLA.FieldInitialValue<[Int]>, foundBy: SwiftTLA.FieldInitialValue<[Int]>, stack: SwiftTLA.FieldInitialValue<[Int]>) {
-                self.discovered = discovered
-                self.onStack = onStack
-                self.cursor = cursor
-                self.foundBy = foundBy
-                self.stack = stack
-            }
         }
     }
 
@@ -451,21 +411,6 @@ package struct PostOrderClosure {
             self.`roots` = `roots`
          }
 
-        public struct Fields: Sendable {
-            public let `count`: SwiftTLA.ModelParameter<Int>
-            public let `offsets`: SwiftTLA.ModelParameter<[Int]>
-            public let `targets`: SwiftTLA.ModelParameter<[Int]>
-            public let `roots`: SwiftTLA.ModelParameter<[Int]>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 107, _sourceLength: 5)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 138, _sourceLength: 7)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 173, _sourceLength: 7)
-            let _field3 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "roots", _sourceOffset: 208, _sourceLength: 5)
-            return Fields(count: _field0, offsets: _field1, targets: _field2, roots: _field3)
-        }
-
         public static var modelCompilationIdentity: String? {
             PostOrderClosure.Machine._configurationIdentity
         }
@@ -476,15 +421,6 @@ package struct PostOrderClosure {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try PostOrderClosure.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`count`, to: self.`count`)
-                SwiftTLA.Bind(Self._parameters.fields.`offsets`, to: self.`offsets`)
-                SwiftTLA.Bind(Self._parameters.fields.`targets`, to: self.`targets`)
-                SwiftTLA.Bind(Self._parameters.fields.`roots`, to: self.`roots`)
-            }
         }
     }
 
@@ -582,6 +518,14 @@ package struct PostOrderClosure {
                 .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: "everyEdgeOfAFinishedNodeLeadsToAnEarlierOne",
                 .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
                 .terminates: "terminates"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "PostOrderClosure.swift", line: 189, column: 5, endLine: 202, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .stackIsAPathFromTheRoot: .init(file: "PostOrderClosure.swift", line: 205, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .everyEnteredNodeIsARootOrFoundByAnEdge: .init(file: "PostOrderClosure.swift", line: 224, column: 5, endLine: 242, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .edgesHoldEachReadEdgeOnce: .init(file: "PostOrderClosure.swift", line: 245, column: 5, endLine: 259, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne: .init(file: "PostOrderClosure.swift", line: 263, column: 5, endLine: 276, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift"),
+                .finishedRunHasAnOrderOrACycle: .init(file: "PostOrderClosure.swift", line: 281, column: 5, endLine: 301, endColumn: 6, fileID: "SwiftTLA/PostOrderClosure.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = PostOrderClosure.Machine
@@ -5028,10 +4972,6 @@ package struct PostOrderClosure {
             }
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension PostOrderClosure.Configuration {
@@ -5055,7 +4995,7 @@ extension PostOrderClosure.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.For
 extension PostOrderClosure.State: SwiftTLA._AuthoredModelState {
 }
 
-extension PostOrderClosure.Configuration: SwiftTLA._AuthoredConfiguration {
+extension PostOrderClosure.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension PostOrderClosure: SwiftTLA.ModelDefinition {

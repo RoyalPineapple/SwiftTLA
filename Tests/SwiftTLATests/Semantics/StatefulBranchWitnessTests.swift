@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 import Testing
@@ -55,9 +56,9 @@ struct StatefulBranchWitnessTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum StatefulBranchModel {
-    struct State {
+    @_FixtureState struct State {
         var phase: Int = 0
     }
 

@@ -1,18 +1,14 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-enum InvalidMutableProcessPopulationModel {
-    struct State { var activeDevices: Set<String> = ["east", "west"] }
-    enum Action: Hashable, Sendable { case advance(process: String), Terminating }
+@TLAModel(named: "InvalidMutableProcessPopulation")
+struct InvalidMutableProcessPopulationModel {
+    var activeDevices: Set<String> = ["east", "west"]
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InvalidMutableProcessPopulation") { state in
-            Algorithm("algorithm") {
-                Each(state.activeDevices) { _ in
-                    Do(Action.Label.advance) { Skip() }
-                }
-            }
-        }
+    @Process("algorithm")
+    mutating func visit(@In(\Self.activeDevices) device: String) async {
+        await advance(device)
     }
+
+    mutating func advance(_ device: String) {}
 }

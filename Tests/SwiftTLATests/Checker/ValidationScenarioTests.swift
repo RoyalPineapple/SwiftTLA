@@ -8,7 +8,7 @@ import UpstreamParity
 struct ValidationScenarioTests {
     @Test("model-owned scenarios derive configuration, complete exploration, and symbolic export")
     func derivesCounterRuns() throws {
-        let scenarios = try ConfiguredCounter.Machine.validationScenarios()
+        let scenarios = try ConfiguredCounter.scenarios()
         #expect(scenarios.map(\.name) == ["completesAtTwo", "deadlocksAtFour"])
         #expect(scenarios.map(\.displayName) == ["Completes at two", "Deadlocks at four"])
         #expect(scenarios.map { $0.configuration.limit } == [2, 4])
@@ -61,8 +61,12 @@ struct ValidationScenarioTests {
     @Test("scenario bindings reject missing, duplicate, foreign, incompatible, and state-dependent values", arguments: [0, 1, 2, 3, 4])
     func rejectsInvalidBindings(variant: Int) throws {
         var spec = try syntaxSource(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
-        let original = try #require(spec.validationScenarios.first)
-        var bindings = original.bindings
+        let limit = try #require(spec.parameters.first { $0.reference.name == "limit" })
+        let stop = try #require(spec.parameters.first { $0.reference.name == "stopAtLimit" })
+        var bindings: [ValidationBinding] = [
+            .init(parameter: limit.reference, value: .int(2)),
+            .init(parameter: stop.reference, value: .bool(true))
+        ]
         switch variant {
         case 0: bindings.removeLast()
         case 1: bindings.append(bindings[0])
@@ -70,7 +74,7 @@ struct ValidationScenarioTests {
         case 3: bindings[0] = .init(parameter: bindings[0].parameter, value: .value(.bool(true)))
         default: bindings[0] = .init(parameter: bindings[0].parameter, value: .variable("value"))
         }
-        spec.validationScenarios = [.init(name: original.name, bindings: bindings)]
+        spec.validationScenarios = [.init(name: "completesAtTwo", bindings: bindings)]
         #expect(throws: CompilationDiagnostic.self) {
             let compilation = try spec.compile()
             _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))

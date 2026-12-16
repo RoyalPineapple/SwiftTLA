@@ -75,12 +75,12 @@ struct PropertyDeclarationNamesTests {
         """))
     }
 
-    @Test("standalone spec macros reject invalid labels during Swift compilation")
+    @Test("model checking declarations reject invalid display labels during Swift compilation")
     func rejectsInvalidSwiftLabels() throws {
         let build = try buildExternalConsumer("InvalidModelProperty")
         #expect(build.status != 0)
         let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in [37, 38, 43, 44] {
+        for line in [51, 58, 71, 78] {
             #expect(errors.contains {
                 $0.contains("InvalidModelProperty.swift:\(line):")
                     && $0.contains("A property label requires one nonempty string literal without interpolation.")

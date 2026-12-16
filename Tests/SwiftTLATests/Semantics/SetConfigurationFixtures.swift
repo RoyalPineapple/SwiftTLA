@@ -1,10 +1,11 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum SetConfiguredMachine {
-    struct State { var selected: Set<Int> = Set<Int>([]) }
-    struct Configuration {
+    @_FixtureState struct State { var selected: Set<Int> = Set<Int>([]) }
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Set<Int>>([Set<Int>([1]), Set<Int>([1, 2, 3])])) let nodes: Set<Int>
         @TLADomain(from: \Configuration.nodes, { nodes in IntRange(1, through: nodes.cardinality) }) let quorum: Int
     }
@@ -20,11 +21,11 @@ enum SetConfiguredMachine {
             }
             Invariant("Members") { state.selected.isSubset(of: config.nodes) }
             Reachable("Quorum") { state.selected.cardinality >= config.quorum }
-            SwiftTLA.Validation("oneNode", label: "One node") {
+            Validation("oneNode", label: "One node") {
                 Bind(config.nodes, to: Set<Int>([1]))
                 Bind(config.quorum, to: 1)
             }.expectDeadlock(.violated)
-            SwiftTLA.Validation("threeNodes", label: "Three nodes") {
+            Validation("threeNodes", label: "Three nodes") {
                 Bind(config.nodes, to: Set<Int>([1, 2, 3]))
                 Bind(config.quorum, to: 2)
             }.expectDeadlock(.violated)

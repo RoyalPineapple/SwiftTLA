@@ -13,9 +13,9 @@ extension ModelParser {
             typeParameters: input.sourceTypes.typeParameters)
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init()) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
-                linkedLibraries: libraries, modelTypeName: input.modelTypeName,
+                linkedLibraries: libraries, modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,
                 configurationFields: configurationFields, authoredState: authoredState, structActions: model.actions,
-                invariantLocation: input.invariantLocation)
+                armLocation: input.armLocation, invariantLocation: input.invariantLocation)
         }
         let authoredState: ParserSession.AuthoredStateBinding
         do {
@@ -27,25 +27,50 @@ extension ModelParser {
         let helpers = try model.namedHelpers()
         try parser.registerHelperSignatures(helpers, forStructModel: true)
         var specification = parser.parseStructModel(named: input.name, model, namedHelpers: helpers)
+        specification.preferredStart = authoredState.preferredStart?.map { ($0.field, $0.value) }
+        specification.observesTransitionEffects = input.observesTransitionEffects
         if let diagnostic = parser.enablednessDiagnostic ?? parser.linkedLibraryDiagnostic ?? specification.diagnostics.first { throw diagnostic }
         specification.moduleInstances += try parser.linkedLibraryInstances()
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
-            authoredStateFields: authoredState.fields, preferredStart: nil,
+            authoredStateFields: authoredState.fields, preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)
     }
 }
 
 extension ParserSession {
+    func preferredStart(_ fields: [AuthoredStateField]) throws -> [(field: String, value: StateExpr, type: CompiledValueType)] {
+        try fields.map { field in
+            let type = try field.resolvedType(using: sourceTypeResolver)
+            guard let syntax = field.preferredInitial,
+                  let expression = decodeTypedFacadeValue(syntax, scope: .empty, expectedEnumType: field.type) else {
+                throw SourceParseDiagnostic(message: "The default start must supply a closed value for each field.", source: field.identifier)
+            }
+            return (field.identifier.text, expression, type)
+        }
+    }
+
     /// The struct's stored `var`s as State fields. Each starts at its written value, or at every member of `s` when
     /// written `oneOf(s)`.
     func structStateBinding(_ model: StructModelSyntax) throws -> AuthoredStateBinding {
         var binding = AuthoredStateBinding()
         binding.namesFieldsBare = true
         binding.typeName = StructModelSyntax.stateTypeName
-        let fields = try AuthoredStateField.read(members: model.stateFields, ownerName: model.typeName,
-            source: Syntax(model.model), allowsControl: true)
+        let preference = model.model.memberBlock.members.filter { member in
+            guard let variable = member.decl.as(VariableDeclSyntax.self),
+                  variable.modifiers.contains(where: { $0.name.text == "static" }),
+                  let binding = variable.bindings.first else { return false }
+            return binding.pattern.trimmedDescription == "initial" && binding.typeAnnotation?.type.trimmedDescription == "State"
+        }
+        let fields = try AuthoredStateField.read(members: model.stateFields + preference, ownerName: model.typeName,
+            source: Syntax(model.model), allowsControl: true, initialType: StructModelSyntax.stateTypeName)
+        if let declaration = preference.first {
+            guard !fields.contains(where: \.isControl) else {
+                throw SourceParseDiagnostic(message: "A preferred State cannot select hidden control fields.", source: declaration)
+            }
+            binding.preferredStart = try preferredStart(fields)
+        }
         binding.fields = try fields.map { field in
             let set = model.initialValues[field.name]
             if set != nil, field.initial != nil {
@@ -102,6 +127,7 @@ extension ParserSession {
             sourceScope = sourceScope.extending(binding: name.sourceIdentifierName, to: value,
                 shape: typedFacadeValueType(expression, scope: sourceScope))
         }
+        let procedureTurnNames = Set(model.procedures.flatMap { $0.turns.map(\.swiftName) })
         let methods = Dictionary(grouping: model.model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }) {
             $0.name.sourceIdentifierName
         }.filter { _, overloads in
@@ -109,7 +135,9 @@ extension ParserSession {
                 method.modifiers.contains { $0.name.text == "mutating" }
                     && StructModelSyntax.attribute(named: "Action", in: method.attributes) == nil
                     && StructModelSyntax.attribute(named: "Process", in: method.attributes) == nil
+                    && StructModelSyntax.attribute(named: "Procedure", in: method.attributes) == nil
                     && model.process?.names.contains(method.name.sourceIdentifierName) != true
+                    && !procedureTurnNames.contains(method.name.sourceIdentifierName)
             }
         }
         let helpers = StructActionHelpers(scope: sourceScope, methods: methods)
@@ -181,6 +209,18 @@ extension ParserSession {
         let offset = property.declaration.positionAfterSkippingLeadingTrivia.utf8Offset
         let name = property.name
         switch property.role {
+        case .postcondition:
+            guard let method = property.declaration.as(FunctionDeclSyntax.self),
+                  let summary = property.parameters.first, summary.name != "_", summary.domain == nil,
+                  StructModelSyntax.isPostconditionSummary(summary.type) else {
+                throw SourceParseDiagnostic(message: "Use one MachineValidationSummary<Machine.Property> parameter "
+                    + "for @Postcondition.", source: property.declaration)
+            }
+            let scope = sourceScope.extendingCheckingSummary(summary.name)
+            let expression = try parsePredicateBody(property.body, named: name, kind: property.role.rawValue,
+                source: Syntax(property.declaration), scope: scope)
+            components.namedPostconditions.append((method.name.sourceIdentifierName, name, expression))
+            declarationLocations.properties["postconditions.\(name)", default: []].append(offset)
         case .stateView:
             guard let type = try? sourceTypeResolver.resolve(property.resultType),
                   let value = Self.singleExpression(in: property.body),
@@ -268,6 +308,7 @@ extension ParserSession {
             } else {
                 let reference = PropertyReference(name: name, displayLabel: property.displayLabel)
                 components.invariants.append(.init(name: name, body: body, reference: reference))
+                invariantLocations[name] = invariantLocation?(Syntax(property.declaration))
                 if property.selectsInitial {
                     components.initialInvariantSelections.append(reference)
                 }

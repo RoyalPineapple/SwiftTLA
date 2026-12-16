@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 import Foundation
 import SwiftParser
@@ -9,7 +10,7 @@ import SwiftTLAMacros
 @testable import SwiftTLACompiler
 
 // Explicit formal fixtures test call-by-name at the native compiler boundary.
-@TLAModel
+@TLAModel(.fixture)
 private enum RecursiveCallbackCapture {
     static var spec: TLASpec {
         #spec("RecursiveCallbackCapture") {
@@ -31,7 +32,7 @@ private enum RecursiveCallbackCapture {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum BoundedOperatorExecution {
     static var spec: TLASpec {
         #spec("BoundedOperatorExecution") {
@@ -75,7 +76,7 @@ private enum BoundedOperatorExecution {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum UnusedOperatorArguments {
     static var spec: TLASpec {
         #spec("UnusedOperatorArguments") {
@@ -121,7 +122,7 @@ private enum UnusedOperatorArguments {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum ExhaustedOperatorDepth {
     static var spec: TLASpec {
         #spec("ExhaustedOperatorDepth") {
@@ -135,7 +136,7 @@ private enum ExhaustedOperatorDepth {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum NestedLambdaCallDepth {
     static var spec: TLASpec {
         #spec("NestedLambdaCallDepth") {
@@ -161,7 +162,7 @@ private enum NestedLambdaCallDepth {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum TailArgumentFailureOrder {
     static var spec: TLASpec {
         #spec("TailArgumentFailureOrder") {
@@ -207,7 +208,7 @@ private enum TailArgumentFailureOrder {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum EvaluatedArgumentReuse {
     static var spec: TLASpec {
         #spec("EvaluatedArgumentReuse") {
@@ -268,7 +269,7 @@ private enum EvaluatedArgumentReuse {
 }
 
 // Division reads the denominator first; argument forcing must preserve that order.
-@TLAModel
+@TLAModel(.fixture)
 private enum DivisionArgumentOrder {
     static var spec: TLASpec {
         #spec("DivisionArgumentOrder") {
@@ -283,7 +284,7 @@ private enum DivisionArgumentOrder {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum FunctionArgumentOrder {
     static var spec: TLASpec {
         #spec("FunctionArgumentOrder") {
@@ -302,9 +303,9 @@ private enum FunctionArgumentOrder {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum MissingFunctionKey {
-    struct State {
+    @_FixtureState struct State {
         var table: [Int: Int]
         var key: Int = 1
         var result: Int = 0

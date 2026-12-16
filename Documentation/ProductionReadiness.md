@@ -32,7 +32,7 @@ Ubuntu and a clean external app on iOS.
 
 | Surface | Beta scope |
 | --- | --- |
-| Authoring | Documented `@TLAModel` and `#spec` declarations, typed state and actions, and the supported DSL in the [generated-machine guide](GeneratedMachines.md). |
+| Authoring | Documented `@TLAModel` structs, typed state and actions, and process authoring in the [generated-machine guide](GeneratedMachines.md). |
 | Application | Generated machine construction, typed `send`, committed state and snapshots, and documented effect and delivery APIs. The application owns the external work, including cancellation, persistence and recovery. |
 | Checking and replay | Documented native checking and typed reports with the selected starts, properties, scope and stopping reason. Public replay checks whether the witness can be reproduced through dispatch and can report refusal. |
 | Formal export | The documented compiler entry for a model source file, its resolved configuration and selected checks. The output is a TLA+ module bundle and TLC configuration for separate verification. |

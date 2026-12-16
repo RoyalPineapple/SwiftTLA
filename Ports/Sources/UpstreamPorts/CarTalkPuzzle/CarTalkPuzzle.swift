@@ -10,15 +10,6 @@ package struct CarTalkPuzzleModel {
     @TLAName("P") package let pieceCount: Int
     package let findSolutions: Bool
 
-    static func Sum(_ pieces: [Int: Int], _ indices: Set<Int>) -> Int {
-        func sum(_ remaining: Set<Int>) -> Int {
-            guard !remaining.isEmpty else { return 0 }
-            let index = remaining.first(where: { _ in true })!
-            return pieces[index]! + sum(remaining.subtracting(Set([index])))
-        }
-        return sum(indices)
-    }
-
     static func isSorted(_ pieces: [Int: Int], _ pieceCount: Int) -> Bool {
         (1...pieceCount).allSatisfy { i in
             ((i + 1)...pieceCount).allSatisfy { j in pieces[i]! <= pieces[j]! }
@@ -30,7 +21,7 @@ package struct CarTalkPuzzleModel {
         return (1...totalWeight).allSatisfy { weight in
             pans.contains { left in
                 pans.contains { right in
-                    left.intersection(right).isEmpty && weight + Sum(pieces, left) == Sum(pieces, right)
+                    left.intersection(right).isEmpty && weight + sum(pieces, over: left) == sum(pieces, over: right)
                 }
             }
         }
@@ -39,7 +30,7 @@ package struct CarTalkPuzzleModel {
     static func allSolutions(_ totalWeight: Int, _ pieceCount: Int) -> Set<[Int]> {
         let indices = 1...pieceCount
         let breaks = Dictionary.all(from: indices, to: 1...totalWeight).filter { pieces in
-            Sum(pieces, Set(indices)) == totalWeight && isSorted(pieces, pieceCount)
+            sum(pieces, over: Set(indices)) == totalWeight && isSorted(pieces, pieceCount)
         }
         return Set(breaks.filter { pieces in
             weighsEveryAmount(pieces, totalWeight, pieceCount)

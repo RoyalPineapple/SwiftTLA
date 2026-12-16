@@ -1,8 +1,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-enum IntEnumToggleModel {
+@TLAModel(named: "IntEnumToggle")
+struct IntEnumToggleModel {
     enum Mode: Int, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
         case idle = 0
         case active = 1
@@ -11,33 +11,21 @@ enum IntEnumToggleModel {
         static let finiteValues = allCases
     }
 
-    struct State {
-        var mode: Mode
+    var mode: Mode = .idle
+
+    @Process("algorithm", label: "Toggle") mutating func run() async {
+        while true { await toggle() }
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case toggle
-        case Terminating
+    @TLAName("toggle") mutating func toggle() {
+        mode = mode == .idle ? .active : .idle
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "IntEnumToggle") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                mode: .value(Mode.idle))
-
-            Algorithm("algorithm", label: "Toggle") {
-                Do(Action.toggle) {
-                    Assign(state.mode, to: If(state.mode == Mode.idle, then: Mode.active, else: Mode.idle))
-                    Goto(Action.toggle)
-                }
-            }
-            Invariant("TypeOK") { state.mode == Mode.idle || state.mode == Mode.active }
-        }
-    }
+    @Invariant("TypeOK") var definedMode: Bool { mode == .idle || mode == .active }
 }
 
-@TLAModel
-enum StringEnumToggleModel {
+@TLAModel(named: "StringEnumToggle")
+struct StringEnumToggleModel {
     enum Status: String, CaseIterable, FiniteTLAValueDomain, StateExprConvertible {
         case on = "e\u{301}", off, alias = "é"
 
@@ -45,30 +33,17 @@ enum StringEnumToggleModel {
         static let finiteValues: [Self] = [.on, .off]
     }
 
-    struct State {
-        var status: Status
+    var status: Status = .on
+
+    @Process("algorithm", label: "Toggle") mutating func run() async {
+        while true { await toggle() }
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case toggle
-        case Terminating
+    @TLAName("toggle") mutating func toggle() {
+        status = status == .on ? .off : .on
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "StringEnumToggle") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                status: .value(Status.on))
-
-            Algorithm("algorithm", label: "Toggle") {
-                Do(Action.toggle) {
-                    Assign(state.status, to: If(state.status == Status.on, then: Status.off, else: Status.on))
-                    Goto(Action.toggle)
-                }
-            }
-            Invariant("TypeOK") {
-                (state.status == Status.on || state.status == Status.off)
-                    && state.status.assuming(String.self).assuming(Status.self) == state.status
-            }
-        }
+    @Invariant("TypeOK") var definedStatus: Bool {
+        (status == .on || status == .off) && (status.rawValue == "é" || status.rawValue == "off")
     }
 }

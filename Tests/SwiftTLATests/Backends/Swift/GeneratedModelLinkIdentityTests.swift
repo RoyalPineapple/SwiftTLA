@@ -54,7 +54,7 @@ struct GeneratedModelLinkIdentityTests {
                 .first { $0.name.text == ownerName })
             let declaration = try #require(owner.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
                 .first { $0.name.text == modelName })
-            return try CompiledModel(declaration: declaration)
+            return try CompiledModel(fixtureDeclaration: declaration)
         }
 
         let concrete = try model(in: "Right", named: "Concrete")
@@ -83,10 +83,10 @@ struct GeneratedModelLinkIdentityTests {
             .first { $0.name.text == "ValidationSliceFixture" })
         let declaration = try #require(owner.memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
         let scenario = try #require(try ValidationSliceFixture.Counter.Machine.validationScenarios().first)
-        let whole = try CompiledModel(declaration: declaration)
-        let slice = try CompiledModel(source: declaration.trimmedDescription, declarationNamed: "Counter")
+        let whole = try CompiledModel(fixtureDeclaration: declaration)
+        let slice = try CompiledModel(fixtureSource: declaration.trimmedDescription, declarationNamed: "Counter")
         let alteredText = declaration.trimmedDescription.replacingOccurrences(of: "to: 1", with: "to: 7")
-        let altered = try CompiledModel(source: alteredText, declarationNamed: "Counter")
+        let altered = try CompiledModel(fixtureSource: alteredText, declarationNamed: "Counter")
 
         #expect(whole.program.identity.value == scenario.compilationIdentity)
         #expect(slice.program.identity.value == scenario.compilationIdentity)
@@ -112,7 +112,7 @@ struct GeneratedModelLinkIdentityTests {
             .first { $0.name.text == "DifferentValidationOwner" })
         let declaration = try #require(owner.memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
         let scenario = try #require(try ValidationSliceFixture.Counter.Machine.validationScenarios().first)
-        let candidate = try CompiledModel(declaration: declaration)
+        let candidate = try CompiledModel(fixtureDeclaration: declaration)
 
         try #require(candidate.program.identity.value == scenario.compilationIdentity)
         do {
@@ -134,8 +134,8 @@ struct GeneratedModelLinkIdentityTests {
         let nested = try #require(longer.memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
         let shortDeclaration = try #require(short.memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
         let longDeclaration = try #require(nested.memberBlock.members.first?.decl.as(EnumDeclSyntax.self))
-        let shortModel = try CompiledModel(declaration: shortDeclaration)
-        let longModel = try CompiledModel(declaration: longDeclaration)
+        let shortModel = try CompiledModel(fixtureDeclaration: shortDeclaration)
+        let longModel = try CompiledModel(fixtureDeclaration: longDeclaration)
         let shortRun = try #require(try ValidationSliceFixture.Counter.Machine.validationScenarios().first)
         let longRun = try #require(try LongerValidationOwner.ValidationSliceFixture.Counter.Machine.validationScenarios().first)
         try #require(shortModel.program.identity.value == longModel.program.identity.value)

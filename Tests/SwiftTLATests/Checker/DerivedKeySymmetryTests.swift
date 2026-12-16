@@ -17,7 +17,7 @@ private func keyedVisitExport(keys count: Int) throws -> TLAModuleBundle {
     let scenario = KeyedVisit<Value>.Machine.ValidationScenario.run(
         "keys\(count)", configuration: .init(keys: Set(Value.first(count))),
         checking: Set(KeyedVisit<Value>.Machine.Property.allCases))
-    return try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+    return try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
         .render(validation: scenario).tlaBundle
 }
 
@@ -140,7 +140,7 @@ struct DerivedKeySymmetryTests {
         let scenario = KeyedClosure<Value>.Machine.ValidationScenario.run(
             "chain", configuration: .init(successors: [k1: [k2], k2: [k3], k3: []], seeds: [k1]),
             checking: Set(KeyedClosure<Value>.Machine.Property.allCases))
-        let bundle = try CompiledModel(contentsOf: testSourceFile("GenericModelRunTimeFixtures.swift"), declarationNamed: "KeyedClosure")
+        let bundle = try CompiledModel(fixtureContentsOf: testSourceFile("GenericModelRunTimeFixtures.swift"), declarationNamed: "KeyedClosure")
             .render(validation: scenario).tlaBundle
         #expect(!bundle.cfg.contains("SYMMETRY"), "\(bundle.cfg)")
         #expect(!bundle.tla.contains("KeySymmetry"), "\(bundle.tla)")
@@ -152,7 +152,7 @@ struct DerivedKeySymmetryTests {
         let scenario = KeyedClosure<Value>.Machine.ValidationScenario.run(
             "isolated", configuration: .init(successors: [k1: [], k2: []], seeds: []),
             checking: Set(KeyedClosure<Value>.Machine.Property.allCases))
-        let bundle = try CompiledModel(contentsOf: testSourceFile("GenericModelRunTimeFixtures.swift"), declarationNamed: "KeyedClosure")
+        let bundle = try CompiledModel(fixtureContentsOf: testSourceFile("GenericModelRunTimeFixtures.swift"), declarationNamed: "KeyedClosure")
             .render(validation: scenario).tlaBundle
         #expect(try declaredKeySymmetryClasses(bundle) == [["k1", "k2"]], "\(bundle.cfg)")
     }
@@ -173,7 +173,7 @@ struct DerivedKeySymmetryTests {
 
     @Test("keys that export as strings or integers get no symmetry: TLC permutes only model values")
     func nonModelValueKeysAreUnreduced() throws {
-        let model = try CompiledModel(contentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
+        let model = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedVisit")
         let names = KeyedVisit<String>.Machine.ValidationScenario.run(
             "names", configuration: .init(keys: ["Root", "Leaf"]),
             checking: Set(KeyedVisit<String>.Machine.Property.allCases))

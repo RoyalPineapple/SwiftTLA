@@ -1,14 +1,15 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum ReachabilityCounter {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(IntRange(0, through: 3)) package let target: Int
         @TLADomain(IntRange(1, through: 2)) package let exploredThrough: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 

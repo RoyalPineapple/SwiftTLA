@@ -4,44 +4,35 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum RecorderPair {
-    @TLAModel
-    enum Sender {
-        struct State { var sent = false }
-        enum Action: String, CaseIterable, Sendable { case cancel }
+struct RecorderPair {
+    @TLAModel(effects: DeviceCommand.self)
+    struct Sender {
+        var sent: Bool = false
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: DeviceCommand.self) { state, effects in
-                Do(Action.cancel, when: !state.sent) {
-                    state.sent.set(true)
-                    effects.mark(name: "queued", enabled: true)
-                    effects.flush()
-                }
-            }
+        @Action("cancel") mutating func cancel() {
+            require(!sent)
+            sent = true
+            effects.mark(name: "queued", enabled: true)
+            effects.flush()
         }
     }
 
-    @TLAModel
-    enum Receiver {
-        struct State { var attempt = 7 }
-        enum Action: String, CaseIterable, Sendable { case cancel }
+    @TLAModel(effects: DeviceEffects.self)
+    struct Receiver {
+        var attempt: Int = 7
 
-        static var spec: TLASpec {
-            #spec(State.self, actions: Action.self, effects: DeviceEffects.self) { state, effects in
-                Do(Action.cancel, when: state.attempt == 7) {
-                    effects.stopWriter(attempt: state.attempt)
-                    state.attempt.set(8)
-                    effects.stopWriter(attempt: state.attempt)
-                    effects.mark(name: "finished", enabled: true)
-                }
-            }
+        @Action("cancel") mutating func cancel() {
+            require(attempt == 7)
+            effects.stopWriter(attempt: attempt)
+            attempt = 8
+            effects.stopWriter(attempt: attempt)
+            effects.mark(name: "finished", enabled: true)
         }
     }
 
-    static var spec: TLASpec {
-        #spec(running: Sender.self, Receiver.self) { sender, receiver, link in
-            Deliver(sender.effects.flush, to: receiver, as: .cancel)
-        }
+    @PairBuilder
+    static func pair(sender: MachineInPair<Sender>, receiver: MachineInPair<Receiver>, link: PairLink) -> [any PairComponent] {
+        Deliver(sender.effects.flush, to: receiver, as: .cancel)
     }
 }
 

@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum NativePropertyIdentityModel {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -27,9 +28,9 @@ enum NativePropertyIdentityModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum NativePropertylessModel {
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 

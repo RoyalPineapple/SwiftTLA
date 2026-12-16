@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 import Testing
 import UpstreamParity
@@ -8,7 +9,7 @@ import UpstreamParity
 struct ScopedReachabilityTests {
     @Test("scoped reachability requires one coherent all-member witness")
     func checksOneState() throws {
-        let scenarios = try ScopedReachabilityClaims.Machine.validationScenarios()
+        let scenarios = try ScopedReachabilityClaims.scenarios()
         let graph = try scenarios[0].explore(maximumStates: 20)
         #expect(graph.reachabilityResults[.AllOwn] == .unreachable)
         guard case .reached(let state) = graph.reachabilityResults[.AllVisited] else {
@@ -24,8 +25,10 @@ struct ScopedReachabilityTests {
             let rendered = try renderCorpusValidation(scenario)
             #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
             #expect(rendered.tlaBundle.tla.contains("AllOwn == ~("))
-            #expect(rendered.tlaBundle.tla.contains("AllOwn == ~((\\A _process \\in members : (owner = _process)))"))
-            #expect(rendered.tlaBundle.tla.contains("AllVisited == ~((\\A _process \\in members : visited[_process]))"))
+            #expect(try normalizedMemberDefinition("AllOwn", in: rendered.tlaBundle.tla)
+                == "AllOwn == ~((\\A _process \\in members : (owner = _process)))")
+            #expect(try normalizedMemberDefinition("AllVisited", in: rendered.tlaBundle.tla)
+                == "AllVisited == ~((\\A _process \\in members : visited[_process]))")
             #expect(rendered.reachabilityNames == (scenario.name == "Selected"
                 ? ["AllVisited"] : ["AllOwn", "AllVisited", "EitherOwns", "Initial"]))
         }
@@ -62,12 +65,14 @@ struct ScopedReachabilityTests {
         }
     }
 
+    private enum Step: String, CaseIterable, Sendable { case visit }
+
     @Test("direct builders retain reachability identity through sequential lowering")
     func retainsIdentity() throws {
         let goal = Reachable("Goal") { true }
         let spec = TLASpec("Sequential") {
             Algorithm("Worker") {
-                Do(ScopedReachabilityClaims.Action.Label.visit) { Skip() }
+                Do(Step.visit) { Skip() }
                 goal
             }
             Validation("Check") {}.checking(only: [goal])
@@ -89,12 +94,12 @@ struct ScopedReachabilityTests {
         #expect(throws: (any Error).self) { try spec.compile() }
     }
 
-    @Test("Swift rejects non-Boolean reachability predicates and bare handles")
+    @Test("Swift rejects non-Boolean and undefined reachability declarations")
     func rejectsInvalidSwiftUsage() throws {
         let build = try buildExternalConsumer("InvalidModelProperty")
         #expect(build.status != 0)
         let errors = build.output.split(separator: "\n").filter { $0.contains(": error:") }
-        for line in [33, 34] {
+        for line in [37, 44] {
             #expect(errors.contains { $0.contains("InvalidModelProperty.swift:\(line):") },
                 "Missing reachability rejection: \(errors.joined(separator: "\n"))")
         }

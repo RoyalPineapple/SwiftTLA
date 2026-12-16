@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// One step whose five arms produce two pairs of equal successors: equal records in a union,
 /// and equal dictionaries built in different insertion orders.
-@TLAModel
+@TLAModel(.fixture)
 package enum DuplicateUnionSuccessorModel {
     package enum Tag: CaseIterable {
         @TLAName("None") case none
@@ -14,7 +15,7 @@ package enum DuplicateUnionSuccessorModel {
     }
     package typealias Slot = OneOf<Mark, Tag>
 
-    package struct State {
+    @_FixtureState package struct State {
         package var slot: Slot = Slot.second(Tag.none)
         package var marks: FormalDictionary<Int, Slot> = [:]
     }

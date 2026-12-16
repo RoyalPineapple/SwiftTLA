@@ -1,10 +1,9 @@
 # Generated machine surface
 
-`@TLAModel` compiles the inline specification at build time and generates a
-typed Swift state machine. Its initialization, guards, and transitions execute
-ordinary Swift without runtime specification compilation or interpretation.
-Use a case-less enum with a static `TLASpec` declaration to generate a
-nested `Machine`.
+`@TLAModel` compiles a Swift struct at build time and generates a nested
+`Machine`. Its initialization, guards, and transitions execute ordinary Swift
+without runtime specification compilation or interpretation. Declare independent
+steps with `@Action` and ordered turns with `@Process`.
 
 ## Generated types
 
@@ -22,10 +21,10 @@ contiguous offsets from zero. Pairs and records use generated immutable
 structs, and finite unions use generated enums.
 [Collection and indexing guide](../../../Documentation/DSLDesign.md)
 
-In `#spec`, `Do(Action.advance)` names a payload-free action. For an action
-with a payload, `Do(Action.Label.acknowledged, over: IntRange(1, through: 4))`
-names the action family and binds its payload domain. In application code,
-`send(.acknowledged(request: 1))` selects one concrete action with its payload.
+A method marked `@Action("advance")` with no arguments generates
+`.advance`. A parameter such as `@In(1...4) request: Int` gives the checker
+the payload domain. In application code, `send(.acknowledged(request: 1))`
+selects one concrete action with its payload.
 [Draft Save model](../../../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
 
 ## Direct generated-machine execution
@@ -37,10 +36,9 @@ start. Pass a typed `State` to `Machine.makeMachine(_:)` to select a legal start
 is permitted in the current state. Both methods can throw. `state` exposes the
 current authored value. `snapshot` includes hidden control used during execution.
 
-Algorithms with a terminal step can omit `Terminating` from the authored
-`Action` enum. SwiftTLA adds the case if needed. Include it when listing every
-case in a Swift switch. It also appears in `allCases` on a `CaseIterable` action
-enum. When the machine finishes, sending the terminal action leaves its
+A process with a terminal step can expose the generated `.Terminating`
+action. Include it in an exhaustive Swift switch when the generated enum has
+that case. When the machine finishes, sending the terminal action leaves its
 snapshot unchanged.
 
 SwiftUI stores the generated machine directly in `@State`. A successful
@@ -77,17 +75,15 @@ When domain membership does not require enumeration, you can supply a typed init
 
 ## Ordered sequence expressions
 
-In `#spec`, `state.values.reduce(seed) { result, item in … }` visits elements
-from first to last. Use `state.values.foldRight(seed) { item, result in … }`
+In an action or helper, `values.reduce(seed) { result, item in … }` visits
+elements from first to last. Use `values.foldRight(seed) { item, result in … }`
 to visit from last to first. Both return the seed for an empty sequence.
-Replace older sequence calls to `Fold(state.values, startingWith: seed)` with
-`state.values.foldRight(seed)`, keeping the closure and its argument order.
 
 ## Property checks
 
 `violatedInvariants(atLevel:)` reports the `Property` values of false invariants without changing
-state. Pass the behavior length (1 for an initial state, plus one per transition) so
-invariants using `scope.checkingLevel` agree with native checking. `assumptionsHold()` checks assumptions. State constraints select states
+state. The initial state has behavior length 1, and each transition adds one
+to that length. `assumptionsHold()` checks assumptions. State constraints select states
 for exploration. They do not change application transitions or action enabledness.
 Invariant checks include excluded initial states and successor candidates.
 

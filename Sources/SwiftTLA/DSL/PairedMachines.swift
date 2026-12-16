@@ -319,6 +319,7 @@ extension PairedMachines {
                 ("a checking register", !model.checkingRegisters.isEmpty),
                 ("an Expect declaration", !model.publicActionDeclarations.isEmpty),
                 ("a state view", !model.stateViews.isEmpty), ("a Validation", !model.validationScenarios.isEmpty),
+                ("a postcondition", !model.namedPostconditions.isEmpty),
                 ("a fairness profile", !model.fairnessProfiles.isEmpty),
                 ("an initial-state selection", !model.initialInvariantSelections.isEmpty),
                 ("an assumption", !model.assumptions.isEmpty), ("a state constraint", !model.constraints.isEmpty),

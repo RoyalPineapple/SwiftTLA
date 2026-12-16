@@ -1,43 +1,42 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-package enum RefinementScenarioCounter {
-    package enum Action: String, CaseIterable, Sendable { case advance }
-    package struct Configuration {
-        @TLADomain(IntRange(1, through: 2)) package let stride: Int
-    }
-    package struct State { package var count = 0 }
+@TLAModel(named: "UnitCounter")
+package struct RefinementUnitCounter {
+    package var value = 0
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            let abstract = TLASpec("UnitCounter") {
-                let value = Var<Int>("value")
-                Variable(value, 0)
-                let UnitLoop = Algorithm {
-                    While(Action.advance, true) {
-                        Guard(value < 2)
-                        Assign(value, to: value + 1)
-                    }
-                }
-                UnitLoop
-            }
-            Algorithm("Loop") {
-                While(Action.advance, true) {
-                    Guard(state.count < 2)
-                    Assign(state.count, to: state.count + config.stride)
-                }
-                Invariant("bounded") { state.count <= 3 }
-            }
-            let target = Instance("Target", of: abstract)
-            let UnitSteps = Refinement(instance: target,
-                mappings: [.init(Var<Int>("value"), from: StateExpr.variable("count"))],
-                label: "Unit-step behavior")
-            SwiftTLA.Validation("unitSteps", label: "Unit steps") { Bind(config.stride, to: 1) }
-                .expectDeadlock(.violated)
-            SwiftTLA.Validation("skippedStep", label: "Skipped step") { Bind(config.stride, to: 2) }
-                .expect(UnitSteps, .violated)
-                .expectDeadlock(.violated)
-        }
+    @Action("advance") mutating func advance() {
+        require(value < 2)
+        value += 1
+    }
+}
+
+@TLAModel
+package struct RefinementScenarioCounter {
+    @TLADomain(IntRange(1, through: 2)) package let stride: Int
+    package var count = 0
+
+    @Process("Loop") mutating func loop() async {
+        while true { await advance() }
+    }
+
+    @TLAName("advance") mutating func advance() {
+        require(count < 2)
+        count += stride
+    }
+
+    @Invariant("bounded") var bounded: Bool { count <= 3 }
+
+    @Refinement("UnitSteps") @TLAName(label: "Unit-step behavior")
+    var unitSteps: RefinementUnitCounter.State { .init(value: count) }
+
+    package static func scenarios() throws -> [Machine.ValidationScenario] {
+        let properties = Set(Machine.Property.allCases)
+        return [
+            .run("unitSteps", label: "Unit steps", configuration: try .init(stride: 1),
+                 checking: properties, deadlock: .violated),
+            .run("skippedStep", label: "Skipped step", configuration: try .init(stride: 2),
+                 checking: properties, expectingViolations: [.UnitSteps], deadlock: .violated)
+        ]
     }
 }

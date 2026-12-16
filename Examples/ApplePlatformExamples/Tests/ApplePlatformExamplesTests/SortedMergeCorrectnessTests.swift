@@ -160,12 +160,25 @@ final class SortedMergeCorrectnessTests: XCTestCase {
     func testCheckCatchesAMergeThatDropsTheRestOfTheLongerInput() throws {
         typealias Machine = TailDroppingMerge.Machine
         // 1 is merged, the left input is used up, and the defective loop stops before 2.
-        let scenario = Machine.ValidationScenario.run("tailDropped", configuration: .init(left: [1], right: [2]),
+        let configuration = TailDroppingMerge.Configuration(left: [1], right: [2])
+        let scenario = Machine.ValidationScenario.run("tailDropped", configuration: configuration,
             checking: [.mergedIsStrictlyIncreasing, .finishedMergeHoldsEveryInputValue])
         let report = try scenario.checkReport(maximumStates: 64)
         guard case .counterexample(let witness) = report.outcome else { return XCTFail(report.description) }
         XCTAssertEqual(witness.violations, [.invariant(.finishedMergeHoldsEveryInputValue)])
-        XCTAssertEqual(witness.trace.last?.state.state.merged, [1])
+        let transitions = witness.transitions
+        let actions = try transitions.map { try XCTUnwrap($0.action) }
+        XCTAssertEqual(actions, [.pick, .append, .pick, .finish])
+
+        let initial = try Machine.makeMachine(configuration: configuration)
+        XCTAssertEqual(transitions.initialSnapshot, initial.snapshot)
+        let replay = try witness.replay(from: initial)
+        XCTAssertEqual(replay.dispatch, .publicSend)
+        XCTAssertEqual(replay.machine.snapshot, try XCTUnwrap(transitions.last?.after))
+        XCTAssertEqual(replay.machine.state.merged, [1])
+        XCTAssertEqual(replay.machine.state.leftTaken, 1)
+        XCTAssertEqual(replay.machine.state.rightTaken, 0)
+        XCTAssertEqual(try replay.machine.enabledActions(), [.Terminating])
 
         // The same inputs pass the check of the model.
         let sound = try SortedMergeChecks.run("tailKept", left: [1], right: [2]).checkReport(maximumStates: 64)

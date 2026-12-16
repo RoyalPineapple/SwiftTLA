@@ -7,32 +7,12 @@ import SwiftTLA
 /// The generated surface includes `State`, `Action`, direct
 /// execution, and a typed actor that owns the generated machine.
 /// Supply `named:` to use a different formal module name while keeping the Swift type name.
+/// A struct with independent actions can declare its `@TLAEffects` family with `effects:`.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
 @attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
-public macro TLAModel(refinementTarget: Bool = false, named: StaticString? = nil) =
+public macro TLAModel(refinementTarget: Bool = false, named: StaticString? = nil, effects: Any.Type? = nil) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
-
-/// Declares a source model for `@TLAModel`.
-///
-/// `#spec` is the compile-time boundary for the PlusCal-shaped authoring DSL.
-/// The enclosing model's Swift name is used unless a different TLA+ module
-/// name is supplied. The macro validates the name and body shape, then produces the
-/// `TLASpec` source model consumed by `@TLAModel`.
-@freestanding(expression)
-public macro spec(@SpecBuilder _ body: () -> [SpecComponent]) -> TLASpec = #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec(@SpecBuilder scoped body: (SpecificationScope) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec(_ name: StaticString, @SpecBuilder _ body: () -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec(_ name: StaticString, @SpecBuilder scoped body: (SpecificationScope) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
 
 /// Sets the published TLA identifier of a state field, action case or struct model helper.
 @attached(peer)
@@ -74,6 +54,10 @@ public macro Invariant(_ name: StaticString) = #externalMacro(module: "SwiftTLAM
 /// Uses this computed @Invariant to select initial states. The invariant remains available for checking.
 @attached(peer)
 public macro Initial() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// A named condition on the completed validation summary. Select it in `Machine.ValidationScenario.run`.
+@attached(peer)
+public macro Postcondition(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// A state predicate the checker should try to reach.
 @attached(peer)
@@ -144,100 +128,18 @@ public macro _TLAActionPayloads(
 
 @attached(member, names: arbitrary)
 @attached(extension, conformances: _AuthoredModelState)
-public macro _TLAState(_ effects: Any.Type = Never.self, shadowedInt: Bool = false, formalIdentityFields: [String] = []) =
+public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String] = []) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredStateMacro")
 
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState>(_ state: S.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState>(_ state: S.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, @SpecBuilder scoped body: (SpecificationScope) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, SpecificationScope) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable>(_ state: S.Type, actions: A.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields, SpecificationScope) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, E>(_ state: S.Type, actions: A.Type, effects: E.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, SpecificationScope, S.Effects) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro") where S.Effects: TransitionEffects, S.Effects.Declaration == E
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, E>(_ state: S.Type, actions: A.Type, effects: E.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro") where S.Effects: TransitionEffects, S.Effects.Declaration == E
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, E>(_ state: S.Type, actions: A.Type, effects: E.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro") where S.Effects: TransitionEffects, S.Effects.Declaration == E
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, E>(_ state: S.Type, effects: E.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro") where S.Effects: TransitionEffects, S.Effects.Declaration == E
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, E>(_ state: S.Type, effects: E.Type, named name: StaticString? = nil, initially: S.InitialDomains, @SpecBuilder _ body: (S.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro") where S.Effects: TransitionEffects, S.Effects.Declaration == E
-
-/// Checks two models together. The two models are nested in the declaration that holds this specification.
-///
-/// `Deliver` wires an effect of one model to an action of the other. A rule (`Always`, `Invariant`, `Reachable`,
-/// `LeadsTo`) reads `first.state`, `second.state` and `link.isQuiet`. `capacity` is the number of messages
-/// one queue holds; write it as an integer literal.
-@freestanding(expression)
-public macro spec<First: ModelDefinition, Second: ModelDefinition>(
-    running first: First.Type, _ second: Second.Type, capacity: Int = 2,
-    @PairBuilder _ body: (MachineInPair<First>, MachineInPair<Second>, PairLink) -> [any PairComponent]
-) -> TLASpec = #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
 @attached(member, names: arbitrary)
-@attached(extension, conformances: _AuthoredConfiguration)
+@attached(extension, conformances: GeneratedModelConfiguration)
 public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String] = []) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredConfigurationMacro")
-
-/// A configured assumption with no machine state or actions.
-@freestanding(expression)
-public macro spec<C: _AuthoredConfiguration>(configuration: C.Type, named name: StaticString? = nil, @SpecBuilder _ body: (C.Fields) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredConfiguration>(_ state: S.Type, actions: A.Type, configuration: C.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, C.Fields) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-/// Initializes state after the configuration's parameter domains are in scope.
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredConfiguration>(_ state: S.Type, actions: A.Type, configuration: C.Type, named name: StaticString? = nil, @SpecBuilder scoped body: (SpecificationScope, C.Fields) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
-
-@freestanding(expression)
-public macro spec<S: _AuthoredModelState, A: Hashable & Sendable, C: _AuthoredConfiguration, E>(_ state: S.Type, actions: A.Type, configuration: C.Type, effects: E.Type, named name: StaticString? = nil, @SpecBuilder _ body: (S.Fields, C.Fields, S.Effects) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro") where S.Effects.Declaration == E, S.Effects: TransitionEffects
 
 
 /// Declares one family of transition effects using protocol methods or enum cases.
 @attached(peer, names: suffixed(Requests))
 public macro TLAEffects() = #externalMacro(module: "SwiftTLAModelPlugin", type: "EffectsMacro")
-
-@freestanding(expression)
-public macro spec<Effects: TransitionEffects>(effects: Effects.Type,
-    @SpecBuilder _ body: (SpecificationScope, Effects) -> [SpecComponent]) -> TLASpec =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "SpecExpressionMacro")
 
 /// A computed projection into another model's State. Include its Configuration as
 /// the first element of a (configuration: ..., state: ...) tuple for a configured model.
@@ -248,4 +150,9 @@ public macro Refinement(_ name: StaticString? = nil, behavior: ModelBehavior = .
 /// Each awaited method owns one atomic turn. Give a process family an `@In` parameter.
 /// An explicit algorithm name preserves the spelling in an existing PlusCal specification.
 @attached(peer)
-public macro Process(_ name: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+public macro Process(_ name: StaticString? = nil, label: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+/// A framed procedure called at the end of a process turn. A synchronous method supplies one turn.
+/// An asynchronous method awaits its labeled turns. `@TLAName` preserves a turn's formal label.
+@attached(peer)
+public macro Procedure(_ name: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

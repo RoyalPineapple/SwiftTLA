@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Foundation
 import Testing
 import SwiftTLA
@@ -84,7 +85,7 @@ struct DictionaryKeyIdentityTests {
     }
 
     @Test func sourceExportAcceptsHarmlessOverloadsAndDistinctSiblingTypes() throws {
-        let model = try CompiledModel(source: dictionarySnapshotSource(), declarationNamed: "DictionarySnapshotIdentityModel")
+        let model = try CompiledModel(fixtureSource: dictionarySnapshotSource(), declarationNamed: "DictionarySnapshotIdentityModel")
         _ = try model.render()
     }
 
@@ -99,7 +100,7 @@ struct DictionaryKeyIdentityTests {
         try #require(source.components(separatedBy: anchor).count == 2)
         let changed = source.replacingOccurrences(of: anchor, with: witness)
         do {
-            _ = try CompiledModel(source: changed, declarationNamed: "DictionarySnapshotIdentityModel")
+            _ = try CompiledModel(fixtureSource: changed, declarationNamed: "DictionarySnapshotIdentityModel")
             Issue.record("Expected the dictionary key's custom identity witness to be rejected")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .customEqualityInModelState)
@@ -156,14 +157,14 @@ struct DictionaryKeyIdentityTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum DictionaryKeyIdentityModel {
     enum Key: Int, CaseIterable { case first = 1, second = 2 }
     enum Label: String, CaseIterable { case first, second }
 
     typealias Links = [Key: Key]
 
-    struct State {
+    @_FixtureState struct State {
         var values: [Key: Int]
         var links: Links
         var labels: [Label: Key]

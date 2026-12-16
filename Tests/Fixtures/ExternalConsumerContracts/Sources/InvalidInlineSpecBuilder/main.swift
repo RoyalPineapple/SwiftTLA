@@ -1,16 +1,11 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-let algorithm = #spec("InlineAlgorithm") {
-    Algorithm(label: "Inline") {}
-}
+enum Step: String, CaseIterable, Sendable { case advance }
 
-let validation = #spec("InlineValidation") {
-    Validation(label: "Inline") {}.checkingDeadlock(false)
-}
-
-let qualified = #spec("QualifiedInlineAlgorithm") {
-    SwiftTLA . Algorithm(label: "Inline") {}
-}
-
-_ = (algorithm, validation, qualified)
+let specification = #spec("Retired") {}
+let algorithm = Algorithm("Retired") {}
+let qualifiedAlgorithm = SwiftTLA.Algorithm("Retired") {}
+let step = Do(Step.advance) {}
+let qualifiedStep = SwiftTLA.Do(Step.advance) {}
+_ = (specification, algorithm, qualifiedAlgorithm, step, qualifiedStep)

@@ -40,30 +40,26 @@ struct SequentialLoopControlTests {
     func retainsOverflowBeforeDisabledGuard() throws {
         let fixture = testSourceFile("SequentialLoopControlFixtures.swift")
         let source = try String(contentsOf: fixture, encoding: .utf8)
-        let loop = "While(Action.advance, state.value < 1) {\n                    Assign(state.value, to: state.value + 1)"
+        let loop = "if value < 1 {\n            value += 1"
         try #require(source.components(separatedBy: loop).count == 2)
-        let assignment = "Assign(state.value, to: state.value + 9_223_372_036_854_775_807)"
-        let disabled = "Guard(false)"
+        let assignment = "value += 9_223_372_036_854_775_807"
+        let disabled = "require(false)"
 
         for captureFirst in [true, false] {
             let first = captureFirst ? assignment : disabled
             let second = captureFirst ? disabled : assignment
             let variant = source.replacingOccurrences(of: loop, with: """
-                While(Action.advance, state.value < 2) {
+                if value < 2 {
                     \(first)
                     \(second)
                 """)
             try #require(variant != source)
             let declaration = try #require(Parser.parse(source: variant).statements.compactMap {
-                $0.item.as(EnumDeclSyntax.self)
+                $0.item.as(StructDeclSyntax.self)
             }.first { $0.name.text == "FinishingLoop" })
-            let spec = try parsedAuthoredStateSpec(declaration)
-            let compilation = try spec.compile()
-
-            let value = try #require(compilation.layout.testVariableID(named: "value"))
-
             let macroCompilation = try ModelSourceCompiler.parseAndVerify(declaration)
             let program = macroCompilation.program
+            let value = try #require(program.layout.testVariableID(named: "value"))
             let module = try program.renderModule()
             let configuration = module.configuration
             let rendered = try RenderedSpecification(_generatedModule: module.source,

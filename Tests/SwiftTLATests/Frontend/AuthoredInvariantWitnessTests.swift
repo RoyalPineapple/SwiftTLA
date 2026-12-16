@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Foundation
 @testable import SwiftTLA
 import SwiftTLAMacros
@@ -75,8 +76,8 @@ struct AuthoredInvariantWitnessTests {
     @Test("Moving an invariant changes generated diagnostic coordinates while preserving its program and exports")
     func sourceMovePreservesMeaning() throws {
         let source = try String(contentsOfFile: #filePath, encoding: .utf8)
-        let original = try CompiledModel(source: source, declarationNamed: "InvariantSourceModel", fileName: #filePath)
-        let moved = try CompiledModel(source: "\n\n" + source, declarationNamed: "InvariantSourceModel", fileName: #filePath)
+        let original = try CompiledModel(fixtureSource: source, declarationNamed: "InvariantSourceModel", fileName: #filePath)
+        let moved = try CompiledModel(fixtureSource: "\n\n" + source, declarationNamed: "InvariantSourceModel", fileName: #filePath)
         #expect(original.program.identity == moved.program.identity)
         let originalBundle = try original.render().tlaBundle
         let movedBundle = try moved.render().tlaBundle
@@ -95,12 +96,12 @@ struct AuthoredInvariantWitnessTests {
         let source = try String(contentsOfFile: #filePath, encoding: .utf8)
         for (root, id) in [("/build/one", "Fixture/Model.swift"), ("/build/two", "Other/Model.swift")] {
             let path = root + "/Model.swift"
-            let model = try CompiledModel(source: source, declarationNamed: "InvariantSourceModel", fileName: path, fileID: id)
+            let model = try CompiledModel(fixtureSource: source, declarationNamed: "InvariantSourceModel", fileName: path, fileID: id)
             let members = try model.nativeMembers().map(\.description).joined(separator: "\n")
             #expect(members.contains(".init(file: \(String(reflecting: path)),"))
             #expect(members.contains("fileID: \(String(reflecting: id))"))
         }
-        let synthetic = try CompiledModel(source: source, declarationNamed: "InvariantSourceModel")
+        let synthetic = try CompiledModel(fixtureSource: source, declarationNamed: "InvariantSourceModel")
         #expect(try synthetic.nativeMembers().map(\.description).joined().contains("fileID: \"InvariantSourceModel/<source>\""))
 
         let explicit = AuthoredBranchLocation(file: "/build/one/Model.swift", line: 5, column: 8,
@@ -174,9 +175,9 @@ struct AuthoredInvariantWitnessTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum InvariantSourceModel {
-    struct State {
+    @_FixtureState struct State {
         var result: Int = 0
     }
 

@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum BoundStateNamesModel {
-    struct State {
+    @_FixtureState struct State {
         @TLAName(label: "Current text") var text: FormalString = "payload"
         @TLAName(label: "Current text") var Init: Int
     }
@@ -31,13 +32,13 @@ enum BoundStateNamesModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum EscapedStateNamesModel {
-    struct State {
+    @_FixtureState struct State {
         var `repeat`: FormalString = "payload"
         var `default`: Int
     }
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(IntRange(0, through: 1)) let `switch`: Int
     }
     enum Action: Hashable, Sendable {
@@ -59,7 +60,7 @@ enum EscapedStateNamesModel {
                     }
                 })
                 let `defer` = Invariant { state.`default` <= 2 }
-                SwiftTLA.Validation("one", label: "One") { Bind(config.`switch`, to: 1) }.checking(only: [`defer`])
+                Validation("one", label: "One") { Bind(config.`switch`, to: 1) }.checking(only: [`defer`])
             }
         }
     }

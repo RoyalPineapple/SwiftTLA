@@ -1,67 +1,25 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-enum PersonID: String, FiniteTLAValueDomain {
-  case alice, bob
+let dynamicArray = #spec("FirstDynamic") {}
+let emptyArray = #spec("SecondEmpty") {}
+let duplicateArray = #spec("ThirdDuplicate") {}
+_ = (dynamicArray, emptyArray, duplicateArray)
 
-  static var defaultValue: Self { .alice }
-  static let finiteValues = [Self.alice, .bob]
-}
+@TLAModel
+struct InvalidActionDomainShape {
+    var selected = 0
 
-enum CarID: String, FiniteTLAValueDomain {
-  case carA, carB
-
-  static var defaultValue: Self { .carA }
-  static let finiteValues = [Self.carA, .carB]
+    @Action("select") mutating func select(@In(Set(["alice"])) person: Int) {
+        selected = person
+    }
 }
 
 @TLAModel
-struct InvalidTypedFirstParameter {
-  static let dynamicPeople = PersonID.finiteValues
+struct UnboundedActionDomain {
+    var selected = 0
 
-  static var spec: TLASpec {
-    #spec("InvalidTypedFirstParameter") {
-      let floor = Var<Int>("floor")
-      Variable(floor, 0)
-      Action("firstDynamic", parameters: [
-        ActionParameter("person", values: dynamicPeople),
-        ActionParameter("car", values: ["carA", "carB"])
-      ]) {
-        floor.becomes(1)
-      }
+    @Action("select") mutating func select(person: Int) {
+        selected = person
     }
-  }
-}
-
-@TLAModel
-struct InvalidTypedSecondParameter {
-  static var spec: TLASpec {
-    #spec("InvalidTypedSecondParameter") {
-      let floor = Var<Int>("floor")
-      Variable(floor, 0)
-      Action("secondEmpty", parameters: [
-        ActionParameter("person", values: ["alice", "bob"]),
-        ActionParameter("car", values: [])
-      ]) {
-        floor.becomes(1)
-      }
-    }
-  }
-}
-
-@TLAModel
-struct InvalidTypedThirdParameter {
-  static var spec: TLASpec {
-    #spec("InvalidTypedThirdParameter") {
-      let floor = Var<Int>("floor")
-      Variable(floor, 0)
-      Action("thirdDuplicate", parameters: [
-        ActionParameter("person", values: ["alice", "bob"]),
-        ActionParameter("car", values: ["carA", "carB"]),
-        ActionParameter("direction", values: ["up", "up"])
-      ]) {
-        floor.becomes(1)
-      }
-    }
-  }
 }

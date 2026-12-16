@@ -10,7 +10,8 @@ import Testing
 struct PlainActionStatementTests {
     private static func model(_ body: String) -> String {
         """
-        enum StatementProbe {
+        @TLAModel
+        struct StatementProbe {
             enum Phase: String, CaseIterable, Sendable {
                 case idle, busy, done
             }
@@ -18,22 +19,17 @@ struct PlainActionStatementTests {
                 var x: Int
                 var y: Int
             }
-            struct State {
-                var n = 0
-                var phase: Phase = Phase.idle
-                var seen: Set<Int> = []
-                var counts: [Int: Int] = [1: 0, 2: 0]
-                var cells: [Int] = [0, 0]
-                var point: Point = Point(x: 0, y: 0)
-                var points: [Point] = [Point(x: 0, y: 0)]
-            }
-            enum Action: String, CaseIterable, Sendable { case step }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self, named: "StatementProbe") { state in
-                    Do(Action.step) {
+
+            var n: Int = 0
+            var phase: Phase = .idle
+            var seen: Set<Int> = []
+            var counts: [Int: Int] = [1: 0, 2: 0]
+            var cells: [Int] = [0, 0]
+            var point: Point = Point(x: 0, y: 0)
+            var points: [Point] = [Point(x: 0, y: 0)]
+
+            @Action("step") mutating func step() {
         \(body)
-                    }
-                }
             }
         }
         """
@@ -47,76 +43,76 @@ struct PlainActionStatementTests {
     }
 
     @Test("each plain statement compiles to its builder statement", arguments: [
-        ("Guard(state.n < 3)\nstate.n.set(state.n + 1)", "require(state.n < 3)\nstate.n = state.n + 1"),
-        ("Assign(state.phase, to: Phase.busy)", "state.phase = Phase.busy"),
-        ("state.counts[2].set(state.n)\nstate.cells[1].set(5)", "state.counts[2] = state.n\nstate.cells[1] = 5"),
-        ("state.point.x.set(3)\nstate.points[0].y.set(4)", "state.point.x = 3\nstate.points[0].y = 4"),
-        ("state.n.set(state.n + 2)\nstate.seen.insert(state.n)", "state.n += 2\nstate.seen.insert(state.n)"),
+        ("Guard(n < 3)\nn.set(n + 1)", "require(n < 3)\nn = n + 1"),
+        ("Assign(phase, to: Phase.busy)", "phase = Phase.busy"),
+        ("counts[2].set(n)\ncells[1].set(5)", "counts[2] = n\ncells[1] = 5"),
+        ("point.x.set(3)\npoints[0].y.set(4)", "point.x = 3\npoints[0].y = 4"),
+        ("n.set(n + 2)\nseen.insert(n)", "n += 2\nseen.insert(n)"),
         ("""
          With(SetExpr<Int>.literal(1, 2)) { first in
              With(SetExpr<Int>.literal(3, 4)) { second in
-                 state.n.set(first + second)
+                 n.set(first + second)
              }
          }
          """, """
          let first = oneOf(SetExpr<Int>.literal(1, 2))
          let second = oneOf(SetExpr<Int>.literal(3, 4))
-         state.n = first + second
+         n = first + second
          """),
         ("""
-         state.seen.insert(1)
+         seen.insert(1)
          With(Phase.all) { next in
-             state.phase.set(next)
+             phase.set(next)
          }
          """, """
-         state.seen.insert(1)
+         seen.insert(1)
          let next = oneOf(Phase.all)
-         state.phase = next
+         phase = next
          """),
         ("""
-         If(state.phase == Phase.idle) {
-             state.phase.set(Phase.busy)
-         }.ElseIf(state.phase == Phase.busy) {
-             state.phase.set(Phase.done)
+         If(phase == Phase.idle) {
+             phase.set(Phase.busy)
+         }.ElseIf(phase == Phase.busy) {
+             phase.set(Phase.done)
          } else: {
-             state.n.set(0)
+             n.set(0)
          }
          """, """
-         if state.phase == Phase.idle {
-             state.phase = Phase.busy
-         } else if state.phase == Phase.busy {
-             state.phase = Phase.done
+         if phase == Phase.idle {
+             phase = Phase.busy
+         } else if phase == Phase.busy {
+             phase = Phase.done
          } else {
-             state.n = 0
+             n = 0
          }
          """),
-        ("If(state.n > 0) { state.n.set(0) }", "if state.n > 0 { state.n = 0 }"),
+        ("If(n > 0) { n.set(0) }", "if n > 0 { n = 0 }"),
         ("""
-         If(state.phase == Phase.idle || state.phase == Phase.busy) {
-             state.n.set(1)
+         If(phase == Phase.idle || phase == Phase.busy) {
+             n.set(1)
          } else: {
-             state.n.set(2)
+             n.set(2)
          }
          """, """
-         switch state.phase {
+         switch phase {
          case .idle, .busy:
-             state.n = 1
+             n = 1
          default:
-             state.n = 2
+             n = 2
          }
          """),
         ("""
-         If(state.phase == Phase.idle) {
-             state.n.set(1)
-         }.ElseIf(state.phase == Phase.busy) {
-         }.ElseIf(state.phase == Phase.done) {
-             Guard(state.n < 2)
+         If(phase == Phase.idle) {
+             n.set(1)
+         }.ElseIf(phase == Phase.busy) {
+         }.ElseIf(phase == Phase.done) {
+             Guard(n < 2)
          }
          """, """
-         switch state.phase {
-         case .idle: state.n = 1
+         switch phase {
+         case .idle: n = 1
          case .busy: break
-         case .done: require(state.n < 2)
+         case .done: require(n < 2)
          }
          """)
     ])
@@ -125,11 +121,11 @@ struct PlainActionStatementTests {
     }
 
     @Test("a statement that is not one atomic step is rejected with its reason", arguments: [
-        ("for value in [1, 2] { state.n = value }", "has no loop"),
-        ("while state.n < 3 { state.n += 1 }", "has no loop"),
-        ("var k = state.n\nk = 2\nstate.n = k", "has no mutable local"),
+        ("for value in [1, 2] { n = value }", "has no loop"),
+        ("while n < 3 { n += 1 }", "has no loop"),
+        ("var k = n\nk = 2\nn = k", "has no mutable local"),
         ("self.reset()", "cannot call 'reset'"),
-        ("reset(state.n)", "cannot call 'reset'")
+        ("reset(n)", "cannot call 'reset'")
     ])
     func rejectsStatement(body: String, reason: String) {
         do {
@@ -143,32 +139,29 @@ struct PlainActionStatementTests {
     @Test("a switch statement over an enum with payloads tests the tag and binds the payload values it names")
     func payloadSwitch() throws {
         let source = """
-            enum EventProbe {
+            @TLAModel
+            struct EventProbe {
                 enum Event: Hashable, Sendable {
                     case none
                     case named(label: String, count: Int)
                 }
-                struct State {
-                    var event: Event = .none
+
+                var event: Event = .none
+
+                @Action("start") mutating func start() {
+                    switch event {
+                    case .none: event = .named(label: "go", count: 1)
+                    case .named: require(false)
+                    }
                 }
-                enum Action: String, CaseIterable, Sendable { case start, repeatLast }
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Action.self, named: "EventProbe") { state in
-                        Do(Action.start) {
-                            switch state.event {
-                            case .none: state.event = .named(label: "go", count: 1)
-                            case .named: require(false)
-                            }
-                        }
-                        Do(Action.repeatLast) {
-                            switch state.event {
-                            case .none:
-                                require(false)
-                            case .named(_, let times):
-                                require(times < 3)
-                                state.event = .named(label: "go", count: times + 1)
-                            }
-                        }
+
+                @Action("repeatLast") mutating func repeatLast() {
+                    switch event {
+                    case .none:
+                        require(false)
+                    case .named(_, let times):
+                        require(times < 3)
+                        event = .named(label: "go", count: times + 1)
                     }
                 }
             }

@@ -54,6 +54,12 @@ struct CanonicalSpecificationEncoder {
             let views = spec.stateViews.map { node("view", [$0.name, canonicalExpression($0.expression)]) }
             list("views", views) { $0 }
         }
+        if !spec.namedPostconditions.isEmpty {
+            let postconditions = spec.namedPostconditions.map {
+                node("postcondition", [$0.swiftName, $0.name, canonicalExpression($0.expression)])
+            }
+            list("postconditions", postconditions) { $0 }
+        }
         if !spec.validationScenarios.isEmpty {
             let properties = layout.properties
             let scenarios = spec.validationScenarios.map { scenario in

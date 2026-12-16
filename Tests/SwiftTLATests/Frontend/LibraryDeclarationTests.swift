@@ -160,14 +160,14 @@ struct LibraryDeclarationTests {
     func exportsOnlyReachedLibraryDefinitions() throws {
         let source = Self.source()
         let linked = TLAStandardLibrary.linked + [CounterLibrary.self]
-        let model = try CompiledModel(source: source, declarationNamed: "LibraryCounter", linked: linked)
+        let model = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: linked)
         let bundle = try model.render().tlaBundle
         let library = try #require(bundle.imports.first { $0.name == "CounterLibrary" })
         #expect(library.tla.contains("plusOne("))
         #expect(library.tla.contains("advance("))
         #expect(!library.tla.contains("unused("))
         do {
-            _ = try CompiledModel(source: source, declarationNamed: "LibraryCounter")
+            _ = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter")
             Issue.record("Expected an unlinked library call to fail")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.source.contains("CounterLibrary.advance(state.count)"))
@@ -196,7 +196,7 @@ struct LibraryDeclarationTests {
 
     @Test("A reached linked namespace retains the declaration after a deep unused helper")
     func readsCompleteLinkedLibrarySource() throws {
-        let model = try CompiledModel(source: Self.source(), declarationNamed: "LibraryCounter",
+        let model = try CompiledModel(fixtureSource: Self.source(), declarationNamed: "LibraryCounter",
             linked: TLAStandardLibrary.linked + [DeepLinkedLibrary.self])
         let library = try #require(try model.render().tlaBundle.imports.first { $0.name == "CounterLibrary" })
         #expect(library.tla.contains("advance("))
@@ -206,9 +206,9 @@ struct LibraryDeclarationTests {
     @Test("A reached linked source must parse completely, including text after its namespace")
     func rejectsRecoveredLinkedLibrarySource() throws {
         let linked = TLAStandardLibrary.linked + [RecoveredLinkedLibrary.self]
-        _ = try CompiledModel(source: Self.source(write: "state.count.set(1)"), declarationNamed: "LibraryCounter", linked: linked)
+        _ = try CompiledModel(fixtureSource: Self.source(write: "state.count.set(1)"), declarationNamed: "LibraryCounter", linked: linked)
         do {
-            _ = try CompiledModel(source: Self.source(), declarationNamed: "LibraryCounter", linked: linked)
+            _ = try CompiledModel(fixtureSource: Self.source(), declarationNamed: "LibraryCounter", linked: linked)
             Issue.record("A linked library parsed from a partial file")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message.contains("CounterLibrary"))
@@ -222,7 +222,7 @@ struct LibraryDeclarationTests {
         let orders: [[any TLALinked.Type]] = [[Self.first, Self.second], [Self.second, Self.first]]
         for linked in orders {
             do {
-                _ = try CompiledModel(source: Self.source(), declarationNamed: "LibraryCounter", linked: linked)
+                _ = try CompiledModel(fixtureSource: Self.source(), declarationNamed: "LibraryCounter", linked: linked)
                 Issue.record("The compiler chose a library by link order")
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.message == "Ambiguous linked Swift library 'CounterLibrary'.")
@@ -261,7 +261,7 @@ struct LibraryDeclarationTests {
         let second = SecondFormalNamespace.Policy.self
         let source = Self.source(write: "state.count.set(1)", setup: "Import(Policy.module)")
         func model(_ linked: [any TLALinked.Type], source: String) throws -> CompiledModel {
-            try CompiledModel(source: source, declarationNamed: "LibraryCounter", linked: linked)
+            try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: linked)
         }
 
         let singlyLinked = try model([first], source: source)
@@ -293,7 +293,7 @@ struct LibraryDeclarationTests {
         let libraries: [(any TLALinked.Type, Int, Int)] = [(Self.first, 101, 202), (Self.second, 202, 101)]
         for (type, expectedIncrement, otherIncrement) in libraries {
             func bundle(_ linked: [any TLALinked.Type]) throws -> TLAModuleBundle {
-                try CompiledModel(source: Self.source(), declarationNamed: "LibraryCounter", linked: linked).render().tlaBundle
+                try CompiledModel(fixtureSource: Self.source(), declarationNamed: "LibraryCounter", linked: linked).render().tlaBundle
             }
             let once = try bundle([type])
             let twice = try bundle([type, type])
@@ -313,8 +313,8 @@ struct LibraryDeclarationTests {
                 setup: "let CounterLibrary = SetExpr<Int>.literal(0)")
         ]
         for source in cases {
-            let plain = try CompiledModel(source: source, declarationNamed: "LibraryCounter", linked: [])
-            let linked = try CompiledModel(source: source, declarationNamed: "LibraryCounter", linked: [Self.first, Self.second])
+            let plain = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [])
+            let linked = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [Self.first, Self.second])
             #expect(try plain.render().tlaBundle == linked.render().tlaBundle)
             #expect(try plain.nativeMembers().map(\.description) == linked.nativeMembers().map(\.description))
         }

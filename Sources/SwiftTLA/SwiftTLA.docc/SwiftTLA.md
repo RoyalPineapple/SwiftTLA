@@ -1,7 +1,8 @@
 # ``SwiftTLA``
 
-Define a typed state-transition model in Swift. `@TLAModel` generates a Swift
-machine and a TLA+ export from the same `#spec` declaration.
+Define a typed state-transition model as a Swift struct annotated with
+`@TLAModel`. The compiler generates a Swift machine and a TLA+ export from
+the same declaration.
 
 ## Overview
 
@@ -50,8 +51,8 @@ let rootModule = bundle.root
 let importedModules = bundle.imports
 ```
 
-The bundle also contains the imports, ownership, and provenance. A model with
-one authored `Algorithm` can provide a PlusCal bundle.
+The bundle also contains imports, ownership, and provenance. Models on the
+supported process export path can provide a PlusCal bundle.
 
 ```swift
 let plusCal = try rendered.plusCalBundle()

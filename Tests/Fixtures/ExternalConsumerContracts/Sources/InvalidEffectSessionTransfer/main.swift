@@ -6,18 +6,13 @@ enum LampCommand: Hashable, Sendable {
     case light(level: Int)
 }
 
-@TLAModel
-enum Lamp {
-    struct State { var level = 0 }
-    enum Action: String, CaseIterable, Sendable { case brighten }
+@TLAModel(effects: LampCommand.self)
+struct Lamp {
+    var level: Int = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, effects: LampCommand.self) { state, effects in
-            Do(Action.brighten) {
-                state.level.set(state.level + 1)
-                effects.light(level: state.level)
-            }
-        }
+    @Action("brighten") mutating func brighten() {
+        level += 1
+        effects.light(level: level)
     }
 }
 

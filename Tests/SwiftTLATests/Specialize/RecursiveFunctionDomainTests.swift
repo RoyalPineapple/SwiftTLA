@@ -1,9 +1,10 @@
+import CompilerFixtures
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 private struct BoundedRecursiveCall {
     static var spec: TLASpec {
         #spec("BoundedRecursiveCall") {

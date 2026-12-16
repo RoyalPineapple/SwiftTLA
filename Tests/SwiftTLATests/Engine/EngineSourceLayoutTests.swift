@@ -45,7 +45,7 @@ struct EngineSourceLayoutTests {
             }.map { $0.extendedType.trimmedDescription }
         }
         #expect(targets(conformingTo: "SwiftTLA._AuthoredModelState") == ["EngineCounter.State"])
-        #expect(targets(conformingTo: "SwiftTLA._AuthoredConfiguration") == ["EngineCounter.Configuration"])
+        #expect(targets(conformingTo: "SwiftTLA.GeneratedModelConfiguration") == ["EngineCounter.Configuration"])
         #expect(targets(conformingTo: "SwiftTLA.FiniteTLAValueDomain") == ["EngineCounter.Phase"])
         #expect(extensions.filter { $0.extendedType.trimmedDescription == "State" }.count == 1)
     }

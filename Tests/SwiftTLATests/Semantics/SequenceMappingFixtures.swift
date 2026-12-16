@@ -1,7 +1,8 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 struct SequenceMappingFixture: Sendable {
     static var spec: TLASpec {
         #spec("SequenceMappingFixture") {
@@ -12,14 +13,14 @@ struct SequenceMappingFixture: Sendable {
 }
 
 /// Initial arrays built by `SequenceMapping` over a configured length, and one step that reads them.
-@TLAModel
+@TLAModel(.fixture)
 enum ConfiguredSequenceMapping {
-    struct Configuration: Sendable {
+    @_FixtureConfiguration struct Configuration: Sendable {
         let length: Int
         let scale: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var scaled: [Int]
         var even: [Bool]
         var total: Int = 0

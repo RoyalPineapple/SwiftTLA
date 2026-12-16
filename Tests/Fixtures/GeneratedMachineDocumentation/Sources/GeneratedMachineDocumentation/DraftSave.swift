@@ -7,78 +7,72 @@ public enum DraftSaveRequest: Hashable, Sendable {
 }
 
 /// A bounded editor with at most two pending writes.
-@TLAModel
-public enum DraftSave {
-    public struct Configuration: Sendable {
-        @TLADomain(Set<Bool>([false, true]))
-        public let acknowledgeEveryEdit: Bool
+@TLAModel(effects: DraftSaveRequest.self)
+public struct DraftSave {
+    @TLADomain(Set<Bool>([false, true]))
+    public let acknowledgeEveryEdit: Bool
+
+    public var revision: Int = 0
+    public var savedRevision: Int = 0
+    public var looksSaved: Bool = true
+    public var nextRequest: Int = 1
+    public var firstRequest: Int = 0
+    public var firstRevision: Int = 0
+    public var secondRequest: Int = 0
+    public var secondRevision: Int = 0
+
+    @Action("edit") public mutating func edit() {
+        require(revision < 2)
+        revision += 1
+        looksSaved = false
     }
 
-    public struct State {
-        public var revision: Int = 0
-        public var savedRevision: Int = 0
-        public var looksSaved: Bool = true
-        public var nextRequest: Int = 1
-        public var firstRequest: Int = 0
-        public var firstRevision: Int = 0
-        public var secondRequest: Int = 0
-        public var secondRevision: Int = 0
+    @Action("save") public mutating func save() {
+        require(savedRevision < revision && nextRequest <= 4 && (firstRequest == 0 || secondRequest == 0))
+        if firstRequest == 0 {
+            firstRequest = nextRequest
+            firstRevision = revision
+        } else {
+            secondRequest = nextRequest
+            secondRevision = revision
+        }
+        effects.write(request: nextRequest, revision: revision)
+        nextRequest += 1
     }
 
-    public enum Action: Hashable, Codable, Sendable {
-        case edit
-        case save
-        case acknowledged(request: Int)
-        case retire(request: Int)
+    @Action("acknowledged") public mutating func acknowledged(@In(1...4) request: Int) {
+        require(firstRequest == request || secondRequest == request)
+        if firstRequest == request {
+            if firstRevision > savedRevision {
+                savedRevision = firstRevision
+            }
+            firstRequest = 0
+            firstRevision = 0
+        } else {
+            if secondRevision > savedRevision {
+                savedRevision = secondRevision
+            }
+            secondRequest = 0
+            secondRevision = 0
+        }
+        // The defect treats one acknowledgment as proof that every edit was saved.
+        looksSaved = acknowledgeEveryEdit || savedRevision == revision
     }
 
-    public static let spec: TLASpec = #spec(
-        State.self, actions: Action.self, configuration: Configuration.self, effects: DraftSaveRequest.self
-    ) { state, config, effects in
-        Do(Action.Label.edit, when: state.revision < 2) {
-            state.revision += 1
-            state.looksSaved.set(false)
+    @Action("retire") public mutating func retire(@In(1...4) request: Int) {
+        require(firstRequest == request || secondRequest == request)
+        if firstRequest == request {
+            firstRequest = 0
+            firstRevision = 0
+        } else {
+            secondRequest = 0
+            secondRevision = 0
         }
-        Do(Action.Label.save, when: state.savedRevision < state.revision && state.nextRequest <= 4
-            && (state.firstRequest == 0 || state.secondRequest == 0)) {
-            If(state.firstRequest == 0) {
-                state.firstRequest.set(state.nextRequest)
-                state.firstRevision.set(state.revision)
-            } else: {
-                state.secondRequest.set(state.nextRequest)
-                state.secondRevision.set(state.revision)
-            }
-            effects.write(request: state.nextRequest, revision: state.revision)
-            state.nextRequest += 1
-        }
-        Do(Action.Label.acknowledged, over: IntRange(1, through: 4)) { request in
-            Guard(state.firstRequest == request || state.secondRequest == request)
-            If(state.firstRequest == request) {
-                If(state.firstRevision > state.savedRevision) {
-                    state.savedRevision.set(state.firstRevision)
-                }
-                state.firstRequest.set(0)
-                state.firstRevision.set(0)
-            } else: {
-                If(state.secondRevision > state.savedRevision) {
-                    state.savedRevision.set(state.secondRevision)
-                }
-                state.secondRequest.set(0)
-                state.secondRevision.set(0)
-            }
-            // The defect treats one acknowledgment as proof that every edit was saved.
-            state.looksSaved.set(config.acknowledgeEveryEdit || state.savedRevision == state.revision)
-        }
-        Do(Action.Label.retire, over: IntRange(1, through: 4)) { request in
-            Guard(state.firstRequest == request || state.secondRequest == request)
-            If(state.firstRequest == request) {
-                state.firstRequest.set(0)
-                state.firstRevision.set(0)
-            } else: {
-                state.secondRequest.set(0)
-                state.secondRevision.set(0)
-            }
-        }
-        Invariant("truthfulBadge") { !state.looksSaved || state.savedRevision == state.revision }
+    }
+
+    @Invariant("truthfulBadge") public var truthfulBadge: Bool {
+        !looksSaved || savedRevision == revision
     }
 }
+
+extension DraftSave.Action: Codable {}

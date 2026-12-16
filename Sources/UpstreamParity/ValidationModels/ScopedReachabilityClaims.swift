@@ -2,42 +2,37 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum ScopedReachabilityClaims {
-    package struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([0, 1])])) package let members: Set<Int>
+package struct ScopedReachabilityClaims {
+    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([0, 1])])) package let members: Set<Int>
+    package var owner = 0
+    @Control var visited: [Int: Bool]
+
+    init(members: Set<Int>) {
+        self.members = members
+        visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }
 
-    package struct State {
-        package var owner: Int = 0
+    @Process("Ownership")
+    mutating func ownership(@In(\Self.members) member: Int) async {
+        while true { await visit(member) }
     }
 
-    package enum Action: Hashable, Sendable {
-        case visit(process: Int)
-        case Terminating
+    @TLAName("visit") mutating func visit(_ member: Int) {
+        owner = member
+        visited[member] = true
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Algorithm("Ownership") {
-                Each(config.members, scoped: { member, process in
-                    let visited = process.localVar(initial: false)
-                    Do(Action.Label.visit) {
-                        Assign(state.owner, to: member)
-                        Assign(visited, to: true)
-                        Goto(Action.Label.visit)
-                    }
-                    let AllOwn = Reachable { state.owner == member }
-                    let AllVisited = Reachable { visited }
-                    SwiftTLA.Validation("Exclusive") { Bind(config.members, to: Set<Int>([0, 1])) }
-                        .expect(AllOwn, .violated)
-                    SwiftTLA.Validation("Empty") { Bind(config.members, to: Set<Int>([])) }
-                    SwiftTLA.Validation("Selected") { Bind(config.members, to: Set<Int>([0, 1])) }
-                        .checking(only: [AllVisited])
-                })
-                Reachable("EitherOwns") { state.owner == 0 || state.owner == 1 }
-            }
-            Reachable("Initial") { true }
+    @Reachable("AllOwn") var allOwn: Bool { members.allSatisfy { member in owner == member } }
+    @Reachable("AllVisited") var allVisited: Bool { members.allSatisfy { member in visited[member]! } }
+    @Reachable("EitherOwns") var eitherOwns: Bool { owner == 0 || owner == 1 }
+    @Reachable("Initial") var initial: Bool { true }
 
-        }
+    package static func scenarios() throws -> [Machine.ValidationScenario] {
+        let properties = Set(Machine.Property.allCases)
+        return [
+            .run("Exclusive", configuration: try .init(members: [0, 1]), checking: properties, expectingViolations: [.AllOwn]),
+            .run("Empty", configuration: try .init(members: []), checking: properties),
+            .run("Selected", configuration: try .init(members: [0, 1]), checking: [.AllVisited])
+        ]
     }
 }

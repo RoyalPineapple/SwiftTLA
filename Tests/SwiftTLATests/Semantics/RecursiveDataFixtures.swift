@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -9,14 +10,14 @@ import SwiftTLAMacros
 /// reached (insert its keys root first). The empty tree: 1. One key: 3. Two keys: 3 pairs, each with 2 shapes (the
 /// first key inserted is the root): 6. Three keys: the 6 insertion orders give 5 shapes (2-1-3 and 2-3-1 are one
 /// tree): 5. Total: 15 states. Each has 3 successors: 45 transitions.
-@TLAModel
+@TLAModel(.fixture)
 enum SearchTreeProbe {
     indirect enum Tree: Hashable, Sendable {
         case leaf
         case node(Tree, Int, Tree)
     }
 
-    struct State {
+    @_FixtureState struct State {
         var tree: Tree = .leaf
     }
 

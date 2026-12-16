@@ -64,8 +64,8 @@ package enum ModelSourceCompiler {
 
     package static func parseAndVerify(
         _ declaration: some DeclGroupSyntax, linked: [any TLALinked.Type] = TLAStandardLibrary.linked,
-        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
-        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil
+        armLocation: ((Syntax, Syntax) -> String?)? = nil,
+        invariantLocation: ((Syntax) -> String?)? = nil
     ) throws -> MacroCompilation {
         try verifiedModel(declaration, linked: LinkedDeclarations(linked), armLocation: armLocation,
             invariantLocation: invariantLocation) { parsed in
@@ -76,8 +76,8 @@ package enum ModelSourceCompiler {
     /// Also returns the specification the syntax parser read and the compilation the model was resolved from.
     package static func parseAndVerifyRetainingSpecification(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations = LinkedDeclarations(TLAStandardLibrary.linked),
-        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
-        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil
+        armLocation: ((Syntax, Syntax) -> String?)? = nil,
+        invariantLocation: ((Syntax) -> String?)? = nil
     ) throws -> (model: MacroCompilation, parsed: TLASpec, specification: LoweredModule) {
         let verified = try verifiedModel(declaration, linked: linked, armLocation: armLocation,
             invariantLocation: invariantLocation) { parsed in
@@ -102,8 +102,8 @@ package enum ModelSourceCompiler {
 
     static func parsedModel(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
-        armLocation: ((FunctionCallExprSyntax) -> String?)? = nil,
-        invariantLocation: ((FunctionCallExprSyntax) -> String?)? = nil
+        armLocation: ((Syntax, Syntax) -> String?)? = nil,
+        invariantLocation: ((Syntax) -> String?)? = nil
     ) throws -> ParsedModel {
         let typeName: String
         if let model = declaration.as(StructDeclSyntax.self) { typeName = model.name.text }
@@ -113,16 +113,21 @@ package enum ModelSourceCompiler {
         } else { throw ModelMacroError.invalidHost }
         let memberList = declaration.memberBlock.members
 
-        let source = try Self.findSpec(in: memberList, defaultName: typeName)
-        let named = modelAttribute(in: declaration)?.arguments?.as(LabeledExprListSyntax.self)?.filter { $0.label?.text == "named" } ?? []
-        if source == nil, let model = try StructModelSyntax.read(declaration) {
+        let arguments = modelAttribute(in: declaration)?.arguments?.as(LabeledExprListSyntax.self)
+        let named = arguments?.filter { $0.label?.text == "named" } ?? []
+        if let model = try StructModelSyntax.read(declaration) {
             let moduleName = try structModuleName(named, defaultName: typeName)
-            return try parsedStructModel(model, moduleName: moduleName, linked: linked, invariantLocation: invariantLocation)
+            return try parsedStructModel(model, moduleName: moduleName, linked: linked, armLocation: armLocation,
+                invariantLocation: invariantLocation)
+        }
+        if let effects = arguments?.first(where: { $0.label?.text == "effects" }),
+           !effects.expression.is(NilLiteralExprSyntax.self) {
+            throw SourceParseDiagnostic(message: "Use effects: on a struct model with independent @Action methods.", source: effects)
         }
         if let argument = named.first, !argument.expression.is(NilLiteralExprSyntax.self) {
             throw SourceParseDiagnostic(message: "Use the module name on #spec for this model.", source: argument)
         }
-        guard let source else {
+        guard let source = try Self.findSpec(in: memberList, defaultName: typeName) else {
             throw ModelMacroError.missingSpecification(typeName: typeName)
         }
         try validateActionNamePlacement(in: memberList, registeredAction: source.header?.actions)
@@ -171,6 +176,35 @@ package enum ModelSourceCompiler {
             parsed: try ModelParser.parse(input))
     }
 
+    private static func structAuthoringDiagnostic(at source: some SyntaxProtocol) -> SourceParseDiagnostic {
+        SourceParseDiagnostic(message: "The #spec builder is no longer supported.", source: source,
+            expected: "a @TLAModel struct",
+            nextSafeAction: "Declare state on the struct and use @Action or @Process methods, "
+                + "or declare a Boolean @Assumption property for an assumption-only model.")
+    }
+
+    package static func requireStructAuthoring(_ declaration: some DeclGroupSyntax) throws {
+        guard declaration.is(StructDeclSyntax.self) else { throw structAuthoringDiagnostic(at: declaration) }
+        // A pair reads both models from its members. Check nested declarations before any lowering.
+        var groups: [any DeclGroupSyntax] = [declaration]
+        while let group = groups.popLast() {
+            if modelAttribute(in: group) != nil, !group.is(StructDeclSyntax.self) {
+                throw structAuthoringDiagnostic(at: group)
+            }
+            for member in group.memberBlock.members {
+                if let nested = member.decl.asProtocol(DeclGroupSyntax.self) { groups.append(nested) }
+                guard let variable = member.decl.as(VariableDeclSyntax.self),
+                      variable.modifiers.contains(where: { $0.name.text == "static" }) else { continue }
+                for binding in variable.bindings where binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "spec" {
+                    let expression = binding.initializer?.value ?? ModelSpecificationSyntax.singleGetterExpression(binding)
+                    if let builder = expression?.as(MacroExpansionExprSyntax.self), builder.macroName.text == "spec" {
+                        throw structAuthoringDiagnostic(at: builder)
+                    }
+                }
+            }
+        }
+    }
+
     private static func structModuleName(_ arguments: [LabeledExprSyntax], defaultName: String) throws -> String {
         guard let argument = arguments.first else { return defaultName }
         guard arguments.count == 1 else {
@@ -189,7 +223,7 @@ package enum ModelSourceCompiler {
     /// declarations stand in for the nested types the authored-State form names.
     private static func parsedStructModel(
         _ model: StructModelSyntax, moduleName: String, linked: LinkedDeclarations,
-        invariantLocation: ((FunctionCallExprSyntax) -> String?)?
+        armLocation: ((Syntax, Syntax) -> String?)?, invariantLocation: ((Syntax) -> String?)?
     ) throws -> ParsedModel {
         let declaration = model.model
         let memberList = declaration.memberBlock.members
@@ -210,7 +244,11 @@ package enum ModelSourceCompiler {
         input.linkedLibrarySources = linked.librarySources
         input.invariantLocation = invariantLocation
         input.structModel = model
-        let source: ModelSpecificationSyntax.Specification = (name: moduleName, closure: closure, effects: nil, header: header)
+        input.armLocation = armLocation
+        input.effectBinding = model.effectDeclaration.map { _ in "effects" }
+        input.observesTransitionEffects = model.effectDeclaration != nil
+        let source: ModelSpecificationSyntax.Specification = (
+            name: moduleName, closure: closure, effects: header.effects.map { $0 + "Requests" }, header: header)
         return ParsedModel(typeName: model.typeName, members: withGenerated, source: source,
             sourceMetadata: sourceMetadata,
             sharedTypeNames: Set(shared.compactMap { $0.asProtocol(NamedDeclSyntax.self)?.name.text })
@@ -258,8 +296,8 @@ package enum ModelSourceCompiler {
 
     private static func verifiedModel<Evidence>(
         _ declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
-        armLocation: ((FunctionCallExprSyntax) -> String?)?,
-        invariantLocation: ((FunctionCallExprSyntax) -> String?)?,
+        armLocation: ((Syntax, Syntax) -> String?)?,
+        invariantLocation: ((Syntax) -> String?)?,
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         try AuthoredSwiftSource.requireComplete(declaration)
@@ -417,6 +455,21 @@ public struct CompiledModel: Sendable {
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
         let declaration = try AuthoredSwiftSource.complete(original)
+        try ModelSourceCompiler.requireStructAuthoring(declaration)
+        try self.init(complete: declaration, original: original, fileName: fileName, fileID: fileID, linked: linked)
+    }
+
+    /// Compiles a declaration whose authoring form the caller has already selected.
+    package init<D: DeclGroupSyntax & NamedDeclSyntax>(
+        uncheckedDeclaration original: D, fileName: String, fileID: String?, linked: [any TLALinked.Type]
+    ) throws {
+        let declaration = try AuthoredSwiftSource.complete(original)
+        try self.init(complete: declaration, original: original, fileName: fileName, fileID: fileID, linked: linked)
+    }
+
+    private init<D: DeclGroupSyntax & NamedDeclSyntax>(
+        complete declaration: D, original: D, fileName: String, fileID: String?, linked: [any TLALinked.Type]
+    ) throws {
         if ModelSourceCompiler.storedInstanceBinding(in: declaration) != nil {
             throw CompiledValueType.diagnostic(declaration.name.text, ModelSourceCompiler.storedInstanceMessage)
         }
@@ -432,11 +485,8 @@ public struct CompiledModel: Sendable {
         // Attached macros receive the declaration as a detached syntax root. Synthetic binders use offsets in that root.
         let verified = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(declaration.detached,
             linked: LinkedDeclarations(linked),
-            armLocation: { arm in
-                guard let end = arm.rightParen else { return nil }
-                return location(from: arm.calledExpression, through: end)
-            },
-            invariantLocation: { call in location(from: call.calledExpression, through: call) })
+            armLocation: { location(from: $0, through: $1) },
+            invariantLocation: { location(from: $0, through: $0) })
         compilation = verified.model
         parsedSpecification = verified.parsed
         specification = verified.specification
@@ -452,28 +502,26 @@ public struct CompiledModel: Sendable {
         fileID: String? = nil, linked: [any TLALinked.Type] = TLAStandardLibrary.linked
     ) throws {
         self = try AuthoredSwiftSource.withCompilerStack {
-            try Self.compile(source, named: name, fileName: fileName, fileID: fileID, linked: linked)
+            let declaration = try Self.sourceDeclaration(in: source, named: name)
+            return try Self(declaration: declaration, fileName: fileName, fileID: fileID, linked: linked)
         }
     }
 
-    private static func compile(_ source: String, named name: String, fileName: String,
-                                fileID: String?, linked: [any TLALinked.Type]) throws -> Self {
+    package static func sourceDeclaration(in source: String, named name: String) throws -> any DeclGroupSyntax & NamedDeclSyntax {
         let file = try AuthoredSwiftSource.parse(source)
-        // Read each model through its statement in the file, so that its positions, and so the lines of the authored
-        // arms' locations, are the file's.
-        let enums = file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.filter { $0.name.text == name }
-        let structs = file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.filter { $0.name.text == name }
-        guard enums.count + structs.count == 1 else {
+        // Keep the declaration attached so source locations still refer to the caller's file.
+        let models = file.statements.compactMap { item -> (any DeclGroupSyntax & NamedDeclSyntax)? in
+            if let model = item.item.as(StructDeclSyntax.self), model.name.text == name { return model }
+            if let model = item.item.as(EnumDeclSyntax.self), model.name.text == name { return model }
+            return nil
+        }
+        guard models.count == 1, let declaration = models.first else {
             throw CompilationDiagnostic(code: .unknownReference, stage: .binding, path: name,
                 expected: "one model declaration in a valid Swift source file",
-                actual: "found \(enums.count + structs.count) matching declarations",
+                actual: "found \(models.count) matching declarations",
                 nextSafeAction: "Supply the model's source and Swift declaration name.")
         }
-        if let model = enums.first {
-            return try Self(declaration: model, fileName: fileName, fileID: fileID, linked: linked)
-        } else if let model = structs.first {
-            return try Self(declaration: model, fileName: fileName, fileID: fileID, linked: linked)
-        } else { throw ModelMacroError.invalidHost }
+        return declaration
     }
 
     public init(contentsOf file: URL, declarationNamed name: String,

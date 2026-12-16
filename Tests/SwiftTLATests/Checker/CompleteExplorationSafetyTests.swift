@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
@@ -35,9 +36,9 @@ struct CompleteExplorationSafetyTests {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum CompleteExplorationSafetyModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int
     }
 

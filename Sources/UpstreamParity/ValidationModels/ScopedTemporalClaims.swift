@@ -2,37 +2,38 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-package enum ScopedTemporalClaims {
-    package struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([0, 1])])) package let members: Set<Int>
+package struct ScopedTemporalClaims {
+    @TLADomain(Set<Set<Int>>([Set<Int>([0, 1])])) package let members: Set<Int>
+    package var value = 0
+    @Control var visited: [Int: Bool]
+
+    init(members: Set<Int>) {
+        self.members = members
+        visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }
 
-    package struct State {
-        package var value: Int = 0
+    @Process("Toggle")
+    mutating func toggler(@In(\Self.members) member: Int) async {
+        while true { await toggle(member) }
     }
 
-    package enum Action: Hashable, Sendable {
-        case toggle(process: Int)
-        case Terminating
+    @TLAName("toggle") mutating func toggle(_ member: Int) {
+        value = 1 - value
+        visited[member] = true
     }
 
-    package static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Algorithm("Toggle") {
-                Each(config.members, fairness: .weak, scoped: { member, process in
-                    let visited = process.localVar(initial: false)
-                    While(Action.Label.toggle, true) {
-                        Assign(state.value, to: 1 - state.value)
-                        Assign(visited, to: true)
-                    }
-                    AlwaysEventually("Recurs", state.value == member)
-                    EventuallyAlways("Settles", visited)
-                })
-                Always("Bounded", state.value >= 0 && state.value <= 1)
-                LeadsTo("Responds", state.value == 0, state.value == 1)
-            }
-            Eventually("Started", state.value == 1)
-            SwiftTLA.Validation("All") { Bind(config.members, to: Set<Int>([0, 1])) }
-        }
+    @Fairness var fairTurns: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
+    @Temporal("Recurs") func recurs(@In(\Self.members) member: Int) -> TemporalProperty {
+        .alwaysEventually(value == member)
+    }
+    @Temporal("Settles") func settles(@In(\Self.members) member: Int) -> TemporalProperty {
+        .eventuallyAlways(visited[member]!)
+    }
+    @Temporal("Bounded") var bounded: TemporalProperty { .always(value >= 0 && value <= 1) }
+    @Temporal("Responds") var responds: TemporalProperty { .leadsTo(value == 0, value == 1) }
+    @Temporal("Started") var started: TemporalProperty { .eventually(value == 1) }
+
+    package static func scenarios() throws -> [Machine.ValidationScenario] {
+        [.run("All", configuration: try .init(members: [0, 1]), checking: Set(Machine.Property.allCases))]
     }
 }

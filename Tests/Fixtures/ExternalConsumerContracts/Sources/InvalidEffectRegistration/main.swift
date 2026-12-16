@@ -6,28 +6,22 @@ import SwiftTLAMacros
 
 typealias LeakedRequest = CommandsRequests.Request
 
-@TLAModel enum Mixed {
-    struct State { var count = 0 }
-    enum Action: String, CaseIterable, Sendable { case stop }
+@TLAModel(effects: Commands.self, effects: Message.self)
+struct Mixed {
+    var count: Int = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, effects: Commands.self, effects: Message.self) { state, effects in
-            Do(Action.stop) {
-                state.count.set(1)
-                effects.stop()
-            }
-        }
+    @Action("stop") mutating func stop() {
+        count = 1
+        effects.stop()
     }
 }
 
-@TLAModel enum Plain {
-    struct State { var count = 0 }
-    enum Action: String, CaseIterable, Sendable { case stop }
+@TLAModel
+struct Plain {
+    var count: Int = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.stop) { state.count.set(1) }
-        }
+    @Action("stop") mutating func stop() {
+        count = 1
     }
 }
 

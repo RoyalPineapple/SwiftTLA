@@ -1,30 +1,17 @@
-/// Compiler-generated fields for a nested Swift state declaration selected by #spec.
+/// Identity and effects associated with a generated machine's state.
 public protocol _AuthoredModelState: Hashable, GeneratedModelFields {
-  associatedtype Fields: Sendable
-  associatedtype InitialDomains: Sendable
   associatedtype Effects = Never
-  static func _fields(in scope: SpecificationScope, initially: InitialDomains) -> Fields
-}
-
-extension _AuthoredModelState {
-  /// Reads a previously initialized field while defining another field's initial value or domain.
-  public static func initial<Value: TLAValueType>(_ field: KeyPath<Self, Value>) -> Expr<Value> {
-    guard let identity = fieldIdentities[field] else {
-      return Expr(.sourceIssue(.recordField(type: String(reflecting: Self.self))))
-    }
-    return Expr(.variable(identity.swiftName))
-  }
 }
 
 extension TLASpec {
-  public init(
+  package init(
     _ name: String,
     @SpecBuilder _ builder: () -> [SpecComponent]
   ) {
     self.init(name, components: builder())
   }
 
-  public init(
+  package init(
     _ name: String,
     @SpecBuilder scoped builder: (SpecificationScope) -> [SpecComponent]
   ) {
@@ -36,7 +23,7 @@ extension TLASpec {
     checkingRegisters = scope.checkingRegisters
   }
 
-  public init<Effects: TransitionEffects>(_ name: String, effects: Effects.Type,
+  package init<Effects: TransitionEffects>(_ name: String, effects: Effects.Type,
     @SpecBuilder scoped builder: (SpecificationScope, Effects) -> [SpecComponent]) {
     let scope = SpecificationScope()
     let body = builder(scope, Effects())

@@ -345,24 +345,7 @@ package struct DependencyOrder {
             self.pc = pc
         }
 
-        public struct Fields: Sendable {
-            public let rank: SwiftTLA.SharedVariable<[Int]>
-            public let onPath: SwiftTLA.SharedVariable<[Int]>
-            public let order: SwiftTLA.SharedVariable<[Int]>
-            public let lowest: SwiftTLA.SharedVariable<Int>
-            public let candidate: SwiftTLA.SharedVariable<Int>
-            public let edge: SwiftTLA.SharedVariable<Int>
-            public let path: SwiftTLA.SharedVariable<[Int]>
-            public let cursor: SwiftTLA.SharedVariable<Int>
-            public let cycle: SwiftTLA.SharedVariable<[Int]>
-            public let pc: SwiftTLA.SharedVariable<Location>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(rank: scope._registerField("rank", tlaName: nil, label: nil, initial: initially.rank), onPath: scope._registerField("onPath", tlaName: nil, label: nil, initial: initially.onPath), order: scope._registerField("order", tlaName: nil, label: nil, fixedValue: []), lowest: scope._registerField("lowest", tlaName: nil, label: nil, fixedValue: 1), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), edge: scope._registerField("edge", tlaName: nil, label: nil, fixedValue: 0), path: scope._registerField("path", tlaName: nil, label: nil, fixedValue: []), cursor: scope._registerField("cursor", tlaName: nil, label: nil, fixedValue: 0), cycle: scope._registerField("cycle", tlaName: nil, label: nil, fixedValue: []), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .scan))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.rank: .init(swiftName: "rank", formalName: "rank"), \State.onPath: .init(swiftName: "onPath", formalName: "onPath"), \State.order: .init(swiftName: "order", formalName: "order"), \State.lowest: .init(swiftName: "lowest", formalName: "lowest"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.edge: .init(swiftName: "edge", formalName: "edge"), \State.path: .init(swiftName: "path", formalName: "path"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.cycle: .init(swiftName: "cycle", formalName: "cycle"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
@@ -370,19 +353,6 @@ package struct DependencyOrder {
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.rank: "rank", \State.onPath: "onPath", \State.order: "order", \State.lowest: "lowest", \State.candidate: "candidate", \State.edge: "edge", \State.path: "path", \State.cursor: "cursor", \State.cycle: "cycle", \State.pc: "pc"]
-        }
-
-        public static func initially(in scope: SwiftTLA.SpecificationScope, rank: SwiftTLA.FieldInitialValue<[Int]>, onPath: SwiftTLA.FieldInitialValue<[Int]>) -> Fields {
-            Fields(rank: scope._registerField("rank", tlaName: nil, label: nil, initial: rank), onPath: scope._registerField("onPath", tlaName: nil, label: nil, initial: onPath), order: scope._registerField("order", tlaName: nil, label: nil, fixedValue: []), lowest: scope._registerField("lowest", tlaName: nil, label: nil, fixedValue: 1), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), edge: scope._registerField("edge", tlaName: nil, label: nil, fixedValue: 0), path: scope._registerField("path", tlaName: nil, label: nil, fixedValue: []), cursor: scope._registerField("cursor", tlaName: nil, label: nil, fixedValue: 0), cycle: scope._registerField("cycle", tlaName: nil, label: nil, fixedValue: []), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .scan))
-        }
-
-        public struct InitialDomains: Sendable {
-            public let rank: SwiftTLA.FieldInitialValue<[Int]>
-            public let onPath: SwiftTLA.FieldInitialValue<[Int]>
-             public init(rank: SwiftTLA.FieldInitialValue<[Int]>, onPath: SwiftTLA.FieldInitialValue<[Int]>) {
-                self.rank = rank
-                self.onPath = onPath
-            }
         }
     }
 
@@ -401,19 +371,6 @@ package struct DependencyOrder {
             self.`targets` = `targets`
          }
 
-        public struct Fields: Sendable {
-            public let `count`: SwiftTLA.ModelParameter<Int>
-            public let `offsets`: SwiftTLA.ModelParameter<[Int]>
-            public let `targets`: SwiftTLA.ModelParameter<[Int]>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 106, _sourceLength: 5)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 137, _sourceLength: 7)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 172, _sourceLength: 7)
-            return Fields(count: _field0, offsets: _field1, targets: _field2)
-        }
-
         public static var modelCompilationIdentity: String? {
             DependencyOrder.Machine._configurationIdentity
         }
@@ -424,14 +381,6 @@ package struct DependencyOrder {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try DependencyOrder.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`count`, to: self.`count`)
-                SwiftTLA.Bind(Self._parameters.fields.`offsets`, to: self.`offsets`)
-                SwiftTLA.Bind(Self._parameters.fields.`targets`, to: self.`targets`)
-            }
         }
     }
 
@@ -542,6 +491,15 @@ package struct DependencyOrder {
                 .pathFollowsTheFirstUnplacedDependency: "pathFollowsTheFirstUnplacedDependency",
                 .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
                 .terminates: "terminates"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 180, column: 5, endLine: 186, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .orderHoldsEachPlacedDeclarationOnce: .init(file: "DependencyOrder.swift", line: 189, column: 5, endLine: 196, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .everyDependencyComesFirst: .init(file: "DependencyOrder.swift", line: 199, column: 5, endLine: 205, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .eachPlacedDeclarationIsTheFirstReadyOne: .init(file: "DependencyOrder.swift", line: 208, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .everyDeclarationBeforeLowestIsPlaced: .init(file: "DependencyOrder.swift", line: 224, column: 5, endLine: 226, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 230, column: 5, endLine: 249, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
+                .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 253, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = DependencyOrder.Machine
@@ -4039,10 +3997,6 @@ package struct DependencyOrder {
             }
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension DependencyOrder.Configuration {
@@ -4067,7 +4021,7 @@ extension DependencyOrder.Location: SwiftTLA.FiniteTLAValueDomain, SwiftTLA.Form
 extension DependencyOrder.State: SwiftTLA._AuthoredModelState {
 }
 
-extension DependencyOrder.Configuration: SwiftTLA._AuthoredConfiguration {
+extension DependencyOrder.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension DependencyOrder: SwiftTLA.ModelDefinition {

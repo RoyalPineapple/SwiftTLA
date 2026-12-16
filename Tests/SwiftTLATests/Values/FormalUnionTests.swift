@@ -1,3 +1,4 @@
+import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
@@ -12,7 +13,7 @@ private enum UnionMember: String, FiniteTLAValueDomain {
 
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum GeneratedFormalUnionAlgorithm {
     enum Node: String, CaseIterable, FiniteTLAValueDomain {
         case first
@@ -58,7 +59,7 @@ private enum GeneratedFormalUnionAlgorithm {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 private enum RecordUnionFieldModel {
     struct Token: Hashable, Sendable {
         let type: String
@@ -70,7 +71,7 @@ private enum RecordUnionFieldModel {
         let src: OneOf<Token, Int>
     }
 
-    struct State {
+    @_FixtureState struct State {
         var message: OneOf<Token, Payload>
         var queue: [Pair<Int, OneOf<Token, Int>>] = []
     }

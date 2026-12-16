@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum WideIntegerArithmeticModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var input: Int = 65_535
         var negative: Int = -4_294_901_760
         var product: Int = 0
@@ -29,9 +30,9 @@ enum WideIntegerArithmeticModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum WideIntegerOverflowModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var operand: Int
         var minusOne: Int = -1
         var result: Int = 0
@@ -53,9 +54,9 @@ enum WideIntegerOverflowModel: Sendable {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum WideProductLimitModel: Sendable {
-    struct State {
+    @_FixtureState struct State {
         var operand: Int
         var result: Int = 0
         var computed: Bool = false

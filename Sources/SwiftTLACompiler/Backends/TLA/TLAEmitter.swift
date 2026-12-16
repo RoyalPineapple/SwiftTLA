@@ -1088,6 +1088,9 @@ struct TLAEmitter {
                     parts.append(try stateSource(value))
                     parts.append(.text(" IN "))
                     schedule([.expression(body), .text(defined == nil ? ")" : ") ELSE FALSE)")])
+                case .and(.guard_(let observation), let body)
+                    where observation.booleanConstant == true && observation.authoredArmOffset != nil:
+                    tasks.append(.expression(body))
                 case .and(let lhs, let rhs):
                     tasks.append(.assemble(.junction, start: parts.count))
                     parts.append(.text("("))
@@ -1162,6 +1165,9 @@ struct TLAEmitter {
                     pending.append(.visit(body))
                 case .define(let binder, let value, let body):
                     pending.append(.bind(binder, value))
+                    pending.append(.visit(body))
+                case .and(.guard_(let observation), let body)
+                    where observation.booleanConstant == true && observation.authoredArmOffset != nil:
                     pending.append(.visit(body))
                 case .and(.guard_(let condition), let body):
                     let failure = try expression(condition)
@@ -1554,6 +1560,9 @@ struct TLAEmitter {
                     pending.append(.branches(selection, failures, context.retainAll))
                     pending.append(.visit(no, child))
                     pending.append(.visit(yes, child))
+                case .and(.guard_(let observation), let body)
+                    where observation.booleanConstant == true && observation.authoredArmOffset != nil:
+                    pending.append(.visit(body, context))
                 case .and(.guard_(let condition), let body):
                     let failures = try expressionEvaluationFailures(condition)
                     guard let selection = try selectedCondition(condition) else {

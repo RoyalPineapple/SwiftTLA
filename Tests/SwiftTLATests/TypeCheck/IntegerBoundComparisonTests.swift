@@ -12,24 +12,21 @@ struct IntegerBoundComparisonTests {
         import SwiftTLAMacros
 
         @TLAModel
-        enum BoundComparisonModel {
-            struct State { var value: Int = 3 }
-            enum Action: String, CaseIterable, Sendable { case tick }
+        struct BoundComparisonModel {
+            private static let maximum = 9_223_372_036_854_775_807
+            var value = 3
 
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) { state in
-                    Algorithm("program") {
-                        Loop(Action.tick) {
-                            Either {
-                                When(state.value <= 9223372036854775807, state.value < 5) {
-                                    state.value += 1
-                                }
-                                When(state.value > 9223372036854775807) {
-                                    state.value.set(0)
-                                }
-                            }
-                        }
-                    }
+            @Process("program") mutating func run() async {
+                while true { await tick() }
+            }
+
+            @TLAName("tick") mutating func tick() {
+                if value <= Self.maximum && value < 5 {
+                    value += 1
+                } else if value > Self.maximum {
+                    value = 0
+                } else {
+                    require(false)
                 }
             }
         }

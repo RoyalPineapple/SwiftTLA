@@ -1,11 +1,12 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum StatementMacroBindingModel {
     typealias Count = Int
 
-    struct State {
+    @_FixtureState struct State {
         var source: Int = 9
         var destination: Int = 4
         var single: Int = 0

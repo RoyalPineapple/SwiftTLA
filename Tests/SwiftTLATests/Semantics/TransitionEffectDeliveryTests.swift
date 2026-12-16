@@ -26,13 +26,47 @@ struct TransitionEffectDeliveryTests {
         #expect(run.status == 0, "\(run.output)")
     }
 
-    @Test("a spec cannot register two effect declarations or expose a protocol request enum")
+    @Test("a model cannot register two effect declarations or expose a protocol request enum")
     func rejectsInvalidEffectSurfaces() throws {
+        let fixture = packageRoot().appendingPathComponent(
+            "Tests/Fixtures/ExternalConsumerContracts/Sources/InvalidEffectRegistration/main.swift")
+        do {
+            _ = try CompiledModel(contentsOf: fixture, declarationNamed: "Mixed")
+            Issue.record("Expected rejection of the second effects declaration")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message == "Register one @TLAEffects declaration.")
+        }
         let build = try buildExternalConsumer("InvalidEffectRegistration")
         #expect(build.status != 0)
         #expect(build.output.contains("'Request' is inaccessible"), "\(build.output)")
-        #expect(build.output.contains("#spec accepts at most one effects declaration"), "\(build.output)")
         #expect(build.output.contains("has no member 'connect'"), "\(build.output)")
+    }
+
+    @Test("struct effect requests are checked against the declared signatures",
+          arguments: ["missingMember", "wrongArgument", "shadowedEffects"])
+    func rejectsUntypedStructEffect(control: String) throws {
+        let source = try String(contentsOf: packageRoot().appendingPathComponent(
+            "Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
+        let original = "effects.startWriter(attempt: currentAttempt)"
+        try #require(source.components(separatedBy: original).count == 2)
+        let bad: String
+        let reason: String
+        switch control {
+        case "missingMember":
+            bad = source.replacingOccurrences(of: original, with: "effects.unregistered(attempt: currentAttempt)")
+            reason = "has no member 'unregistered'"
+        case "wrongArgument":
+            bad = source.replacingOccurrences(of: original, with: #"effects.startWriter(attempt: "one")"#)
+            reason = "expected argument type 'Int'"
+        default:
+            let declaration = "public struct CameraWorkflow {"
+            try #require(source.components(separatedBy: declaration).count == 2)
+            bad = source.replacingOccurrences(of: declaration, with: declaration + "\n    var effects = false")
+            reason = "This effectful model already supplies an effects binding"
+        }
+        let client = try runExternalGeneratedConsumer(bad + "\n@main struct Client { static func main() {} }")
+        #expect(client.status != 0, "\(client.output)")
+        #expect(client.output.contains(reason), "\(client.output)")
     }
 
     @Test("native and pinned TLC identify a wrong writer request with the same destination",
@@ -70,7 +104,7 @@ struct TransitionEffectDeliveryTests {
 
             """ + "\n")
         }
-        let original = "phase.set(Phase.discarding)\n                effects.discardClip(attempt: attempt)"
+        let original = "phase = .discarding\n            effects.discardClip(attempt: attempt)"
         try #require(source.components(separatedBy: original).count == 2)
         for corrupt in [false, true] {
             let code = corrupt ? source.replacingOccurrences(of: original, with:

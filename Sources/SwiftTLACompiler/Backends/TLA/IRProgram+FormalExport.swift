@@ -35,7 +35,7 @@ extension IRProgram {
             sourceTargetPaths: sourceTargetPaths, globalFreeze: scenario.checking.globalFreeze)
         var selected = try base.selectingChecks(scenario.checking, formalPropertyNames: Scenario.Machine.formalPropertyNames,
             behavior: scenario.behavior, symmetry: scenario.selectedSymmetry, fairnessProfile: scenario.selectedFairnessProfileName,
-            view: scenario.selectedViewOperator, publicActions: scenario.formalInteractions())
+            view: scenario.selectedViewOperator, postcondition: scenario.postconditionName, publicActions: scenario.formalInteractions())
         selected.compiledValidation = (scenario.name, identity)
         return selected
     }

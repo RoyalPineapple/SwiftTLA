@@ -1,14 +1,15 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum LabeledParametersModel {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLAName(label: "Visit limit") @TLADomain(IntRange(0, through: 2)) package let limit: Int
         let enabled: Bool
     }
 
-    struct State {
+    @_FixtureState struct State {
         var count: Int = 0
     }
 
@@ -24,7 +25,7 @@ enum LabeledParametersModel {
                     Assign(state.count, to: state.count + 1)
                 }
             }
-            SwiftTLA.Validation("oneVisit", label: "One visit") {
+            Validation("oneVisit", label: "One visit") {
                 Bind(config.limit, to: 1)
                 Bind(config.enabled, to: true)
             }
@@ -32,12 +33,12 @@ enum LabeledParametersModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum UpstreamDeclarationNames {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLAName("Writers") @TLADomain(Set<Set<Int>>([[1, 2]])) let writers: Set<Int>
     }
-    struct State {
+    @_FixtureState struct State {
         var published = -1
         @TLAName("next_sequence") var nextSequence = 0
     }
@@ -51,22 +52,22 @@ enum UpstreamDeclarationNames {
                 state.nextSequence.set(state.nextSequence + 1)
             }
             Invariant("Unpublished") { state.nextSequence == 0 }
-            SwiftTLA.Validation("TwoWriters") { Bind(config.writers, to: Set<Int>([1, 2])) }
+            Validation("TwoWriters") { Bind(config.writers, to: Set<Int>([1, 2])) }
         }
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ParameterAndModelValueNames {
     enum Node: CaseIterable {
         @TLAName("Leader") case leader
         @TLAName("Other") case other
     }
 
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLAName("Leader") let leader: Node
     }
-    struct State {
+    @_FixtureState struct State {
         var fixed: Node = Node.leader
         var selected: Node
     }
@@ -77,8 +78,8 @@ enum ParameterAndModelValueNames {
             let state = State.initially(in: initialScope, selected: .value(config.leader))
             Invariant("Fixed") { state.fixed == Node.leader }
             Invariant("Selected") { state.selected == config.leader }
-            SwiftTLA.Validation("Same") { Bind(config.leader, to: Node.leader) }
-            SwiftTLA.Validation("Different") { Bind(config.leader, to: Node.other) }
+            Validation("Same") { Bind(config.leader, to: Node.leader) }
+            Validation("Different") { Bind(config.leader, to: Node.other) }
         }
     }
 }

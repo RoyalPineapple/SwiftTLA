@@ -28,48 +28,53 @@ private struct GrowthSample: Sendable {
     private var flags: [String] { (0..<(axis == .forks ? size : 0)).map { "branch\($0)" } }
 
     var source: String {
-        let add = "Assign(state.value, to: state.value + 1)"
+        let add = "value += 1"
         let body: [String]
         switch axis {
         case .actions: body = [add]
         case .writes: body = Array(repeating: add, count: size)
         case .depth:
-            let expression = "state.value" + String(repeating: " + 1", count: size)
-            body = ["Assign(state.value, to: \(expression))"]
+            let expression = "value" + String(repeating: " + 1", count: size)
+            body = ["value = \(expression)"]
         case .forks:
             body = flags.map { flag in
                 """
-                If(state.\(flag)) {
+                if \(flag) {
                     \(add)
-                } else: {
-                    Assign(state.value, to: state.value + 2)
+                } else {
+                    value += 2
                 }
                 """
             } + [add]
         }
-        let branches = flags.map { "var \($0): Bool" }.joined(separator: "\n")
-        let starts = flags.map { ", \($0): .oneOf(SetExpr<Bool>.literal(false, true))" }.joined()
-        let statements = body.joined(separator: "\n")
-        let steps = actions.map { "Do(Action.\($0), when: state.ready == true) {\n\(statements)\n}" }.joined(separator: "\n")
-        let behavior = axis == .actions ? "Algorithm(\"growth\") {\n\(steps)\n}" : steps
+        let branches = flags.map { "var \($0): Bool = oneOf(Set([false, true]))" }.joined(separator: "\n")
+        let statements = (["require(ready)"] + body).joined(separator: "\n")
+        let steps = actions.map { name in
+            let annotation = axis == .actions ? "" : "@Action(\"\(name)\") "
+            return "\(annotation)mutating func \(name)() {\n\(statements)\n}"
+        }.joined(separator: "\n")
+        let process: String
+        if axis == .actions {
+            let turns = actions.map { "await \($0)()" }.joined(separator: "\n")
+            process = """
+                @Process("growth") mutating func run() async {
+                    \(turns)
+                }
+                """
+        } else {
+            process = ""
+        }
         return """
             import SwiftTLA
             import SwiftTLAMacros
 
             @TLAModel
-            enum GrowthMachine {
-                struct State {
-                    var value: Int
-                    var ready: Bool
-                    \(branches)
-                }
-                enum Action: String, CaseIterable, Sendable { case \(actions.joined(separator: ", ")) }
-                static let spec: TLASpec = #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-                    let state = State.initially(in: scope,
-                        value: .oneOf(SetExpr<Int>.literal(0, 1, 2, 3, 9223372036854775807)),
-                        ready: .oneOf(SetExpr<Bool>.literal(false, true))\(starts))
-                    \(behavior)
-                }
+            struct GrowthMachine {
+                var value: Int = oneOf(Set([0, 1, 2, 3, 9_223_372_036_854_775_807]))
+                var ready: Bool = oneOf(Set([false, true]))
+                \(branches)
+                \(process)
+                \(steps)
             }
             """
     }

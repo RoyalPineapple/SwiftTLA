@@ -1,15 +1,16 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum IntegerRangeDomainEqualityModel: Sendable {
-    struct Configuration {
+    @_FixtureConfiguration struct Configuration {
         @TLADomain(Set<Set<Int>>([Set<Int>(), Set<Int>([1, 2]), Set<Int>([1, 3])])) package let members: Set<Int>
         @TLADomain(IntRange(-1, through: 3)) package let lower: Int
         @TLADomain(IntRange(0, through: 3)) package let upper: Int
     }
 
-    struct State {
+    @_FixtureState struct State {
         var values: [Int: Int]
         var result: Bool = false
         var zero: Int = 0

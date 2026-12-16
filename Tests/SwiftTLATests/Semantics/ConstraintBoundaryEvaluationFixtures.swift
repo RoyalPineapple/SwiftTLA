@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -49,10 +50,10 @@ struct TemporalSafetyAtBoundary {
     }
 }
 
-@TLAModel enum RegisterSensitiveBoundary {
-    struct Configuration { let failAtBoundary: Bool }
+@TLAModel(.fixture) enum RegisterSensitiveBoundary {
+    @_FixtureConfiguration struct Configuration { let failAtBoundary: Bool }
 
-    struct State {
+    @_FixtureState struct State {
         var x: Int
         var receipt: Int
     }

@@ -25,7 +25,7 @@ struct DecisiveScenarioComparisonTests {
 
     @Test("initial invariant failures use the pinned TLC diagnostic and retain the full one-state witness")
     func comparesInitialFailure() throws {
-        let scenario = try #require(TraceReplayInitialFailure.Machine.validationScenarios().first)
+        let scenario = try #require(TraceReplayInitialFailure.scenarios().first)
         let run = try NativeScenarioRun(scenario, rendered: compiledFixture(TraceReplayInitialFailure.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 1)
         guard case .counterexample(let native) = run.native else {
             Issue.record("Expected an initial counterexample")
@@ -40,7 +40,7 @@ struct DecisiveScenarioComparisonTests {
 
     @Test("a decisive deadlock comparison checks the final state's generated successors")
     func comparesDeadlock() throws {
-        let scenario = try #require(TraceReplayDeadlock.Machine.validationScenarios().first)
+        let scenario = try #require(TraceReplayDeadlock.scenarios().first)
         let run = try NativeScenarioRun(scenario, rendered: compiledFixture(TraceReplayDeadlock.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 1)
         guard case .counterexample(let native) = run.native else {
             Issue.record("Expected a deadlock counterexample")
@@ -55,7 +55,7 @@ struct DecisiveScenarioComparisonTests {
 
     @Test("an infinite scenario compares a complete counterexample without requiring a graph")
     func comparesDecisiveTrace() throws {
-        let scenario = try #require(TraceReplayCounter.Machine.validationScenarios().first)
+        let scenario = try #require(TraceReplayCounter.scenarios().first)
         let run = try NativeScenarioRun(scenario, rendered: compiledFixture(TraceReplayCounter.self, in: "DecisiveScenarioFixtures.swift").render(validation: scenario), maximumStates: 3)
         guard case .counterexample(let native) = run.native else {
             Issue.record("Expected decisive checking")

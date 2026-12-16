@@ -5,28 +5,28 @@ import SwiftSyntaxMacros
 
 /// The checked reparse preserves the plugin's source bytes. Locate its nodes relative to the
 /// original syntax, whose file and position the plugin context still owns.
-final class RecoveredExpansionContext: MacroExpansionContext {
+package final class RecoveredExpansionContext: MacroExpansionContext {
     let base: any MacroExpansionContext
     let original: Syntax
     let converter: SourceLocationConverter
 
-    init(base: any MacroExpansionContext, original: some SyntaxProtocol, reparsed: some SyntaxProtocol) {
+    package init(base: any MacroExpansionContext, original: some SyntaxProtocol, reparsed: some SyntaxProtocol) {
         self.base = base
         self.original = Syntax(original)
         self.converter = SourceLocationConverter(fileName: "", tree: reparsed.root)
     }
 
-    var lexicalContext: [Syntax] { base.lexicalContext }
+    package var lexicalContext: [Syntax] { base.lexicalContext }
 
-    func makeUniqueName(_ name: String) -> TokenSyntax { base.makeUniqueName(name) }
+    package func makeUniqueName(_ name: String) -> TokenSyntax { base.makeUniqueName(name) }
 
-    func diagnose(_ diagnostic: Diagnostic) {
+    package func diagnose(_ diagnostic: Diagnostic) {
         base.diagnose(Diagnostic(node: original,
             position: original.position.advanced(by: diagnostic.position.utf8Offset),
             message: diagnostic.diagMessage, highlights: []))
     }
 
-    func location(
+    package func location(
         of node: some SyntaxProtocol, at position: PositionInSyntaxNode, filePathMode: SourceLocationFilePathMode
     ) -> AbstractSourceLocation? {
         guard let origin = base.location(of: original, at: .beforeLeadingTrivia, filePathMode: filePathMode),

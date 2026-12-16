@@ -20,8 +20,9 @@ This example uses public replay and `Coverage.oneLineSummary` from the revision 
 Copy
 [DraftSave.swift](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
 and [DraftSaveWalkthrough.swift](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSaveWalkthrough.swift)
-from that revision to the same Swift target. In its executable entry point
-or a throwing function, run both modes.
+from that revision to the same Swift target. The current checkout uses
+the struct model form. In the executable entry point or a throwing function,
+run both modes.
 
 ```swift
 print(try DraftSaveWalkthrough.run(repaired: false))
@@ -112,11 +113,10 @@ public enum DraftSaveWalkthrough {
 
 Open the [portable example package](../Tests/Fixtures/GeneratedMachineDocumentation/Package.swift)
 and read [DraftSave.swift](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift).
-`State` holds the revision, last saved revision, badge and pending request
-slots. `Action` names edits, saves, acknowledgments and retired requests.
-Each `Do` is an independent step available when its guard holds. The app
-sends the same typed actions the checker explores. The selected invariant is
-evaluated by the check.
+The stored properties hold the revision, last saved revision, badge and
+pending request slots. The `@Action` methods describe edits, saves,
+acknowledgments and retired requests. Each action can proceed when its
+requirements hold. The app sends the same typed actions the checker explores.
 
 Use the [walkthrough](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSaveWalkthrough.swift)
 with `repaired: false`. Give the checker the ordinary empty editor and the

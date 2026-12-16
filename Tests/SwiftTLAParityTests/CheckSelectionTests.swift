@@ -9,7 +9,7 @@ import Testing
 struct CheckSelectionTests {
     @Test("selected checks preserve the complete graph and report omitted claims")
     func preservesGraph() throws {
-        let scenarios = try SelectedChecksModel.Machine.validationScenarios()
+        let scenarios = SelectedChecksModel.scenarios()
         let runs = try scenarios.map { try NativeScenarioRun($0, maximumStates: 2) }
         for run in runs { try run.validateExpectations() }
         let graphs = try scenarios.map {
@@ -39,8 +39,14 @@ struct CheckSelectionTests {
 
     @Test("native and direct or PlusCal exports share the selected check configuration")
     func exportsSelection() throws {
-        let scenario = try #require(SelectedChecksModel.Machine.validationScenarios().dropFirst().first)
+        let scenario = try #require(SelectedChecksModel.scenarios().dropFirst().first)
         let rendered = try renderCorpusValidation(scenario)
+        let starts = try scenario.initialMachines()
+        #expect(Set(starts.map(\.state.value)) == [0, 1])
+        for machine in starts {
+            let fields = try machine.formalProjection(of: machine.snapshot).entries
+            #expect(fields.first { $0.token.description == "pc" }?.value == .string("advance"))
+        }
         let cfg = try #require(rendered.tlaBundle.root.cfg)
         #expect(cfg.contains("CHECK_DEADLOCK FALSE"))
         #expect(cfg.contains("INVARIANT Safe"))
@@ -79,8 +85,8 @@ struct CheckSelectionTests {
 
     @Test("invalid selection, mode, and expectations for disabled checks fail compilation", arguments: 0..<10)
     func rejectsInvalidSelection(variant: Int) throws {
-        var spec = try syntaxSource(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift")
-        var scenario = try #require(spec.validationScenarios[1...].first)
+        var spec = try selectedCheckCompileInput()
+        var scenario = try #require(spec.validationScenarios.first)
         let selected = try #require(scenario.propertySelections.first)
         switch variant {
         case 0: scenario.propertySelections.append(selected)
@@ -103,15 +109,26 @@ struct CheckSelectionTests {
 
     @Test("selection contributes to compilation identity")
     func fingerprintsSelection() throws {
-        let original = try syntaxSource(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift")
+        let original = try selectedCheckCompileInput()
         var changed = original
-        changed.validationScenarios[1].propertySelections = [[]]
+        changed.validationScenarios[0].propertySelections = [[]]
         #expect(try original.compile().identity != changed.compile().identity)
         changed = original
-        changed.validationScenarios[1].deadlockSelections = [true]
+        changed.validationScenarios[0].deadlockSelections = [true]
         #expect(try original.compile().identity != changed.compile().identity)
         changed = original
-        changed.validationScenarios[1].checkingModeSelections = [.decisiveCounterexample]
+        changed.validationScenarios[0].checkingModeSelections = [.decisiveCounterexample]
         #expect(try original.compile().identity != changed.compile().identity)
+    }
+
+    private func selectedCheckCompileInput() throws -> TLASpec {
+        var spec = try syntaxSource(SelectedChecksModel.self, in: "../../Sources/UpstreamParity/ValidationModels/CheckSelectionModels.swift")
+        let safe = try #require(spec.invariants.first { $0.name == "Safe" }?.reference)
+        let reached = try #require(spec.reachabilityProperties.first { $0.name == "Reached" }?.reference)
+        var selected = ValidationDeclaration(name: "Selected", bindings: [])
+        selected.propertySelections = [[safe, reached]]
+        selected.deadlockSelections = [false]
+        spec.validationScenarios = [selected]
+        return spec
     }
 }

@@ -1,3 +1,4 @@
+import Foundation
 import SortAlgorithmsExampleModel
 import Testing
 @testable import SwiftTLA
@@ -193,31 +194,42 @@ struct ArraySortingAlgorithmTests {
         }
         // A swap is one EXCEPT with two updates. Each new value reads the array before the step.
         let bubble = try module(.bubble)
-        #expect(bubble.contains("[items EXCEPT ![cursor] = items[(cursor + 1)], ![(cursor + 1)] = items[cursor]]"))
+        let first = "((cursor - 1) + 1)"
+        let second = "(cursor + 1)"
+        let bubbleSwap = "[items EXCEPT ![\(first)] = items[\(second)], ![\(second)] = items[\(first)]]"
+        #expect(bubble.contains(bubbleSwap))
         // TLC leaves the array unchanged for an index outside it, so the export states each index failure:
         // the first index, then the second when the first is in the array.
-        #expect(bubble.contains("THEN ~((cursor \\in DOMAIN (items))) ELSE FALSE))"))
-        #expect(bubble.contains("(IF (cursor \\in DOMAIN (items)) THEN ~(((cursor + 1) \\in DOMAIN (items))) ELSE FALSE)"))
-        #expect(bubble.contains("== <<cursor, Len(items)>>") && bubble.contains("== <<(cursor + 1), Len(items)>>"))
+        #expect(bubble.contains("THEN ~((\(first) \\in DOMAIN (items))) ELSE FALSE))"))
+        #expect(bubble.contains("(IF (\(first) \\in DOMAIN (items)) THEN ~((\(second) \\in DOMAIN (items))) ELSE FALSE)"))
+        #expect(bubble.contains("== <<\(first), Len(items)>>") && bubble.contains("== <<\(second), Len(items)>>"))
         #expect(try module(.insertion).contains(
-            "[items EXCEPT ![(cursor - 1)] = items[cursor], ![cursor] = items[(cursor - 1)]]"))
+            "[items EXCEPT ![((cursor - 2) + 1)] = items[\(first)], ![\(first)] = items[((cursor - 2) + 1)]]"))
+        let selectionLeft = "((start - 1) + 1)"
+        let selectionRight = "((smallest - 1) + 1)"
         #expect(try module(.selection).contains(
-            "[items EXCEPT ![start] = items[smallest], ![smallest] = items[start]]"))
+            "[items EXCEPT ![\(selectionLeft)] = items[\(selectionRight)], ![\(selectionRight)] = items[\(selectionLeft)]]"))
         // A replacement is one EXCEPT with one update. The read of the new value is checked before the written index.
         let merge = try module(.merge)
-        #expect(merge.contains("[items EXCEPT ![copied] = output[((copied - low) + 1)]]"))
-        #expect(merge.contains(
-            "(IF (((copied - low) + 1) \\in DOMAIN (output)) THEN ~((copied \\in DOMAIN (items))) ELSE FALSE)"))
+        let write = "((copied - 1) + 1)"
+        let read = "((copied - low) + 1)"
+        let mergeWrite = "[items EXCEPT ![\(write)] = output[\(read)]]"
+        #expect(merge.contains(mergeWrite))
+        let failure = try #require(merge.split(separator: "\n").first { line in
+            line.hasPrefix("__SwiftTLASequenceIndexOutOfBoundsFailure") && line.contains("~((\(write) \\in DOMAIN (items)))")
+        })
+        let reachedRead = try #require(failure.range(of: "\(read) \\in DOMAIN (output)"))
+        let failedWrite = try #require(failure.range(of: "~((\(write) \\in DOMAIN (items)))"))
+        #expect(reachedRead.lowerBound < failedWrite.lowerBound)
 
         // The authored PlusCal binds the new array under a guard that each index is in the array.
         let mergePlusCal = try Algorithm.merge.export([2, 1, 3]).rendered.plusCalBundle().root.tla
-        #expect(mergePlusCal.contains("= [items EXCEPT ![copied] = output[((copied - low) + 1)]]) {"))
-        #expect(mergePlusCal.contains("(IF (copied \\in DOMAIN (items)) THEN TRUE ELSE FALSE)"))
+        #expect(mergePlusCal.contains("= \(mergeWrite)) {"))
+        #expect(mergePlusCal.contains("(IF (\(write) \\in DOMAIN (items)) THEN TRUE ELSE FALSE)"))
         let bubblePlusCal = try Algorithm.bubble.export([2, 1, 3]).rendered.plusCalBundle().root.tla
+        #expect(bubblePlusCal.contains("= \(bubbleSwap)) {"))
         #expect(bubblePlusCal.contains(
-            "= [items EXCEPT ![cursor] = items[(cursor + 1)], ![(cursor + 1)] = items[cursor]]) {"))
-        #expect(bubblePlusCal.contains(
-            "(IF (cursor \\in DOMAIN (items)) THEN (IF ((cursor + 1) \\in DOMAIN (items)) THEN TRUE ELSE FALSE) ELSE FALSE)"))
+            "(IF (\(first) \\in DOMAIN (items)) THEN (IF (\(second) \\in DOMAIN (items)) THEN TRUE ELSE FALSE) ELSE FALSE)"))
     }
 
     @Test("TLC checks each exported sorting model and finds the same number of states",

@@ -43,6 +43,7 @@ extension TLASpec {
             // A variable the compiler adds is checked under the formal name it is exported with.
             (variables.map { $0.origin == .compiler ? $0.tlaName ?? $0.name : $0.name }, "variable", "variables"),
             (constants.map(\.name), "constant", "constants"),
+            (namedPostconditions.map(\.name), "postcondition", "postconditions"),
             (invariants.map(\.name), "invariant", "invariants"),
             (reachabilityProperties.map(\.name), "reachability property", "reachabilityProperties"),
             (temporalProperties.map(\.name), "temporal property", "temporalProperties"),
@@ -130,9 +131,7 @@ extension TLASpec {
             unavailable.formUnion(compiled.semantics.behavior.fairnessProfiles.map(\.operatorName))
             unavailable.formUnion(compiled.generatedRefinements.map(\.instanceName))
             for view in compiled.semantics.behavior.validationViews { unavailable.insert("__SwiftTLAView\(view.index)") }
-            for scenario in compiled.semantics.behavior.validationScenarios {
-                if let postcondition = scenario.postconditionName { unavailable.insert(postcondition) }
-            }
+            unavailable.formUnion(compiled.semantics.behavior.validationPostconditions.map(\.name))
         }
         var instanceReservations = unavailable.union(tlaPredefinedIdentifierNames)
             .union(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint", "Terminating"])
@@ -299,6 +298,14 @@ extension TLASpec {
         let standardModules = Set(extendsModules + [.finiteSets, .sequences]
             + (symmetrySets.isEmpty ? [] : [.tlc])).union(lowerer.requiredStandardModules)
         let importedNames = Set(standardModules.flatMap(\.exportedDeclarationNames))
+        if !namedPostconditions.isEmpty {
+            let declared = renderedDeclarationNames().union(importedNames).union(knownModelValues)
+                .union(layout.parameters.map { $0.reference.tlaName ?? $0.reference.name })
+                .union(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint", "Terminating"])
+            if let collision = namedPostconditions.first(where: { declared.contains($0.name) }) {
+                throw exactNameDiagnostic("postconditions." + collision.swiftName, collision.name)
+            }
+        }
         var operatorReservations = Set(constants.map(\.name))
         operatorReservations.formUnion(formalParameters.map(\.name))
         operatorReservations.formUnion(moduleInstances.map(\.name))
@@ -312,9 +319,7 @@ extension TLASpec {
         if semantics.behavior.constraint != nil { operatorReservations.insert("StateConstraint") }
         if semantics.behavior.actionConstraint != nil { operatorReservations.insert("ActionConstraint") }
         for view in semantics.behavior.validationViews { operatorReservations.insert("__SwiftTLAView\(view.index)") }
-        for scenario in semantics.behavior.validationScenarios {
-            if let postcondition = scenario.postconditionName { operatorReservations.insert(postcondition) }
-        }
+        operatorReservations.formUnion(semantics.behavior.validationPostconditions.map(\.name))
         operatorReservations.formUnion(knownModelValues)
         // A requested parameter name owns the TLA symbol. The model value keeps
         // its name in data and gets a separate declaration for use in expressions.
@@ -334,9 +339,7 @@ extension TLASpec {
             .union(generatedModelInstances.map(\.name))
             .union(semantics.behavior.fairnessProfiles.map(\.operatorName))
         for view in semantics.behavior.validationViews { occupied.insert("__SwiftTLAView\(view.index)") }
-        for scenario in semantics.behavior.validationScenarios {
-            if let postcondition = scenario.postconditionName { occupied.insert(postcondition) }
-        }
+        occupied.formUnion(semantics.behavior.validationPostconditions.map(\.name))
         if semantics.behavior.constraint != nil { occupied.insert("StateConstraint") }
         if semantics.behavior.actionConstraint != nil { occupied.insert("ActionConstraint") }
         var propertyReservations = occupied

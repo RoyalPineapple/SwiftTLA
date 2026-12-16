@@ -127,16 +127,13 @@ print(merge.state.merged)  // [1]
 
 ## Installation
 
-Use Swift 6.2 or newer. For SwiftPM, add this package dependency and include `SwiftTLA` and `SwiftTLAMacros` in your target.
+Use Swift 6.2 or newer. The examples on this page use the struct-model authoring API in this checkout. Add it as a local SwiftPM dependency and include `SwiftTLA` and `SwiftTLAMacros` in your target.
 
 ```swift
-.package(
-    url: "https://github.com/RoyalPineapple/SwiftTLA.git",
-    revision: "d11c2c033e66fa80a912e952582fccfddb33e680"
-)
+.package(name: "SwiftTLA", path: "../SwiftTLA")
 ```
 
-In Xcode, use **Add Package Dependencies** with the same URL, revision and products. The pin includes the public replay API. The `@Process` examples above use the authoring surface in this checkout. [macOS and Ubuntu checks for the pinned revision](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/49145511503)
+In Xcode, select your local SwiftTLA checkout and add both products. [Complete setup instructions](Documentation/GettingStarted.md#try-it-in-swift)
 
 ## Documentation
 

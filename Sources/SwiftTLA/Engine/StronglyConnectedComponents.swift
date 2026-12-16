@@ -439,27 +439,7 @@ package struct StronglyConnectedComponents {
             self.pc = pc
         }
 
-        public struct Fields: Sendable {
-            public let index: SwiftTLA.SharedVariable<[Int]>
-            public let lowlink: SwiftTLA.SharedVariable<[Int]>
-            public let component: SwiftTLA.SharedVariable<[Int]>
-            public let parent: SwiftTLA.SharedVariable<[Int]>
-            public let cursor: SwiftTLA.SharedVariable<[Int]>
-            public let stack: SwiftTLA.SharedVariable<[Int]>
-            public let top: SwiftTLA.SharedVariable<Int>
-            public let discovered: SwiftTLA.SharedVariable<Int>
-            public let components: SwiftTLA.SharedVariable<Int>
-            public let root: SwiftTLA.SharedVariable<Int>
-            public let current: SwiftTLA.SharedVariable<Int>
-            public let candidate: SwiftTLA.SharedVariable<Int>
-            public let pc: SwiftTLA.SharedVariable<Location>
-        }
-
         public typealias Effects = Never
-
-        public static func _fields(in scope: SwiftTLA.SpecificationScope, initially: InitialDomains) -> Fields {
-            Fields(index: scope._registerField("index", tlaName: nil, label: nil, initial: initially.index), lowlink: scope._registerField("lowlink", tlaName: nil, label: nil, initial: initially.lowlink), component: scope._registerField("component", tlaName: nil, label: nil, initial: initially.component), parent: scope._registerField("parent", tlaName: nil, label: nil, initial: initially.parent), cursor: scope._registerField("cursor", tlaName: nil, label: nil, initial: initially.cursor), stack: scope._registerField("stack", tlaName: nil, label: nil, initial: initially.stack), top: scope._registerField("top", tlaName: nil, label: nil, fixedValue: 0), discovered: scope._registerField("discovered", tlaName: nil, label: nil, fixedValue: 0), components: scope._registerField("components", tlaName: nil, label: nil, fixedValue: 0), root: scope._registerField("root", tlaName: nil, label: nil, fixedValue: 0), current: scope._registerField("current", tlaName: nil, label: nil, fixedValue: 0), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .nextRoot))
-        }
 
         public static var fieldIdentities: [PartialKeyPath<Self>: SwiftTLA.GeneratedModelFieldIdentity] {
             [\State.index: .init(swiftName: "index", formalName: "index"), \State.lowlink: .init(swiftName: "lowlink", formalName: "lowlink"), \State.component: .init(swiftName: "component", formalName: "component"), \State.parent: .init(swiftName: "parent", formalName: "parent"), \State.cursor: .init(swiftName: "cursor", formalName: "cursor"), \State.stack: .init(swiftName: "stack", formalName: "stack"), \State.top: .init(swiftName: "top", formalName: "top"), \State.discovered: .init(swiftName: "discovered", formalName: "discovered"), \State.components: .init(swiftName: "components", formalName: "components"), \State.root: .init(swiftName: "root", formalName: "root"), \State.current: .init(swiftName: "current", formalName: "current"), \State.candidate: .init(swiftName: "candidate", formalName: "candidate"), \State.pc: .init(swiftName: "pc", formalName: "pc")]
@@ -467,27 +447,6 @@ package struct StronglyConnectedComponents {
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
             [\State.index: "index", \State.lowlink: "lowlink", \State.component: "component", \State.parent: "parent", \State.cursor: "cursor", \State.stack: "stack", \State.top: "top", \State.discovered: "discovered", \State.components: "components", \State.root: "root", \State.current: "current", \State.candidate: "candidate", \State.pc: "pc"]
-        }
-
-        public static func initially(in scope: SwiftTLA.SpecificationScope, index: SwiftTLA.FieldInitialValue<[Int]>, lowlink: SwiftTLA.FieldInitialValue<[Int]>, component: SwiftTLA.FieldInitialValue<[Int]>, parent: SwiftTLA.FieldInitialValue<[Int]>, cursor: SwiftTLA.FieldInitialValue<[Int]>, stack: SwiftTLA.FieldInitialValue<[Int]>) -> Fields {
-            Fields(index: scope._registerField("index", tlaName: nil, label: nil, initial: index), lowlink: scope._registerField("lowlink", tlaName: nil, label: nil, initial: lowlink), component: scope._registerField("component", tlaName: nil, label: nil, initial: component), parent: scope._registerField("parent", tlaName: nil, label: nil, initial: parent), cursor: scope._registerField("cursor", tlaName: nil, label: nil, initial: cursor), stack: scope._registerField("stack", tlaName: nil, label: nil, initial: stack), top: scope._registerField("top", tlaName: nil, label: nil, fixedValue: 0), discovered: scope._registerField("discovered", tlaName: nil, label: nil, fixedValue: 0), components: scope._registerField("components", tlaName: nil, label: nil, fixedValue: 0), root: scope._registerField("root", tlaName: nil, label: nil, fixedValue: 0), current: scope._registerField("current", tlaName: nil, label: nil, fixedValue: 0), candidate: scope._registerField("candidate", tlaName: nil, label: nil, fixedValue: 0), pc: scope._registerField("pc", tlaName: nil, label: nil, fixedValue: .nextRoot))
-        }
-
-        public struct InitialDomains: Sendable {
-            public let index: SwiftTLA.FieldInitialValue<[Int]>
-            public let lowlink: SwiftTLA.FieldInitialValue<[Int]>
-            public let component: SwiftTLA.FieldInitialValue<[Int]>
-            public let parent: SwiftTLA.FieldInitialValue<[Int]>
-            public let cursor: SwiftTLA.FieldInitialValue<[Int]>
-            public let stack: SwiftTLA.FieldInitialValue<[Int]>
-             public init(index: SwiftTLA.FieldInitialValue<[Int]>, lowlink: SwiftTLA.FieldInitialValue<[Int]>, component: SwiftTLA.FieldInitialValue<[Int]>, parent: SwiftTLA.FieldInitialValue<[Int]>, cursor: SwiftTLA.FieldInitialValue<[Int]>, stack: SwiftTLA.FieldInitialValue<[Int]>) {
-                self.index = index
-                self.lowlink = lowlink
-                self.component = component
-                self.parent = parent
-                self.cursor = cursor
-                self.stack = stack
-            }
         }
     }
 
@@ -506,19 +465,6 @@ package struct StronglyConnectedComponents {
             self.`targets` = `targets`
          }
 
-        public struct Fields: Sendable {
-            public let `count`: SwiftTLA.ModelParameter<Int>
-            public let `offsets`: SwiftTLA.ModelParameter<[Int]>
-            public let `targets`: SwiftTLA.ModelParameter<[Int]>
-        }
-
-        public static let _parameters = SwiftTLA._ConfigurationParameters { scope in
-            let _field0 = scope.parameter(as: Int.self, in: Int.all, _name: "count", _sourceOffset: 118, _sourceLength: 5)
-            let _field1 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "offsets", _sourceOffset: 149, _sourceLength: 7)
-            let _field2 = scope.parameter(as: [Int].self, in: Sequences(of: Int.all), _name: "targets", _sourceOffset: 184, _sourceLength: 7)
-            return Fields(count: _field0, offsets: _field1, targets: _field2)
-        }
-
         public static var modelCompilationIdentity: String? {
             StronglyConnectedComponents.Machine._configurationIdentity
         }
@@ -529,14 +475,6 @@ package struct StronglyConnectedComponents {
 
         public func formalParameters() throws -> SwiftTLA.TLAStateProjection {
             try StronglyConnectedComponents.Machine._projectConfiguration(self)
-        }
-
-        fileprivate func _validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType?) -> SwiftTLA.ValidationDeclaration {
-            SwiftTLA.Validation(name, label: label) {
-                SwiftTLA.Bind(Self._parameters.fields.`count`, to: self.`count`)
-                SwiftTLA.Bind(Self._parameters.fields.`offsets`, to: self.`offsets`)
-                SwiftTLA.Bind(Self._parameters.fields.`targets`, to: self.`targets`)
-            }
         }
     }
 
@@ -647,6 +585,19 @@ package struct StronglyConnectedComponents {
                 .finishedComponentsAreStronglyConnected: "finishedComponentsAreStronglyConnected",
                 .finishedRunPutsEveryStateInAComponent: "finishedRunPutsEveryStateInAComponent",
                 .terminates: "terminates"]
+        }
+        public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
+            [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 210, column: 5, endLine: 224, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 227, column: 5, endLine: 237, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .statesBeforeTheRootAreDiscovered: .init(file: "StronglyConnectedComponents.swift", line: 240, column: 5, endLine: 242, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .stackHoldsExactlyTheOpenStates: .init(file: "StronglyConnectedComponents.swift", line: 245, column: 5, endLine: 256, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .lowlinkNamesAStateOfTheSameComponent: .init(file: "StronglyConnectedComponents.swift", line: 261, column: 5, endLine: 274, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .searchPathFollowsReadEdges: .init(file: "StronglyConnectedComponents.swift", line: 278, column: 5, endLine: 288, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .readEdgesBoundTheLowlink: .init(file: "StronglyConnectedComponents.swift", line: 293, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .componentNumbersAreDense: .init(file: "StronglyConnectedComponents.swift", line: 309, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .edgesLeaveAFinishedComponentOnlyForEarlierOnes: .init(file: "StronglyConnectedComponents.swift", line: 322, column: 5, endLine: 330, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .finishedComponentsAreStronglyConnected: .init(file: "StronglyConnectedComponents.swift", line: 335, column: 5, endLine: 351, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .finishedRunPutsEveryStateInAComponent: .init(file: "StronglyConnectedComponents.swift", line: 354, column: 5, endLine: 359, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = StronglyConnectedComponents.Machine
@@ -5063,10 +5014,6 @@ package struct StronglyConnectedComponents {
             }
         }
     }
-
-    static func Validation(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration) -> SwiftTLA.ValidationDeclaration {
-        configuration._validation(name, label: label)
-    }
 }
 
 extension StronglyConnectedComponents.Configuration {
@@ -5090,7 +5037,7 @@ extension StronglyConnectedComponents.Location: SwiftTLA.FiniteTLAValueDomain, S
 extension StronglyConnectedComponents.State: SwiftTLA._AuthoredModelState {
 }
 
-extension StronglyConnectedComponents.Configuration: SwiftTLA._AuthoredConfiguration {
+extension StronglyConnectedComponents.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension StronglyConnectedComponents: SwiftTLA.ModelDefinition {

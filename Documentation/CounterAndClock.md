@@ -26,9 +26,9 @@ struct IndependentCounter {
 }
 ```
 
-Put the same increment in an `Algorithm` when its control position also
-decides whether it can run. Here `Stop()` finishes the algorithm after the
-first increment.
+Use an async `@Process` when the next action depends on where the process
+has reached. Each awaited method is one atomic turn. This process finishes
+when the first increment returns.
 
 <!-- **Example ID:** `sequential-counter` -->
 
@@ -37,17 +37,16 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @TLAModel
-enum SequentialCounter {
-    struct State { var value: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance }
+struct SequentialCounter {
+    var value = 0
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self) { state in
-        Algorithm("counter") {
-            Do(Action.advance, when: state.value < 5) {
-                state.value += 1
-                Stop()
-            }
-        }
+    @Process("counter") mutating func count() async {
+        await advance()
+    }
+
+    mutating func advance() {
+        require(value < 5)
+        value += 1
     }
 }
 ```
@@ -61,13 +60,12 @@ print(counter.state.value)  // 1
 ```
 
 After that call, `value < 5` still holds. A second `send(.advance)` throws
-`GeneratedMachineError.noMatchingSuccessor` because `Stop()` finished the
-algorithm. The value stays at one.
+`GeneratedMachineError.noMatchingSuccessor` because the process has finished. The value stays at one.
 
-SwiftTLA adds the `.Terminating` case to this enum. After the algorithm finishes,
+SwiftTLA adds `.Terminating` to the generated `Action` enum. After the algorithm finishes,
 sending `.Terminating` leaves the entire snapshot unchanged. A switch over
 `SequentialCounter.Action` that lists each case needs a `.Terminating` branch
-too. An existing model can keep its explicit terminal case.
+too.
 
 ## Write the system rules
 
@@ -82,53 +80,34 @@ import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
-public enum ClockModel {
-    public struct State {
-        public var hour: Int
-        public var minute: Int
-        public var second: Int
+@TLAModel(named: "Clock")
+public struct ClockModel {
+    public var hour: Int = oneOf(0...23)
+    public var minute: Int = oneOf(0...59)
+    public var second: Int = oneOf(0...59)
 
-        public static var initial: Self { .init(hour: 0, minute: 0, second: 0) }
+    public static var initial: State { .init(hour: 0, minute: 0, second: 0) }
+
+    @Process("clock") mutating func clock() async {
+        while true { await tick() }
     }
 
-    public enum Action: String, CaseIterable, Sendable {
-        case tick
-    }
-
-    public static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "Clock",
-              initially: .init(hour: 0...23, minute: 0...59, second: 0...59)) { state in
-            Algorithm("clock", label: "Clock") {
-                Loop(Action.tick) {
-                    Either {
-                        When(state.second < 59) {
-                            state.second += 1
-                        }
-                        When(state.second == 59, state.minute < 59) {
-                            state.second.set(0)
-                            state.minute += 1
-                        }
-                        When(state.second == 59, state.minute == 59, state.hour < 23) {
-                            state.second.set(0)
-                            state.minute.set(0)
-                            state.hour += 1
-                        }
-                        When(state.second == 59, state.minute == 59, state.hour == 23) {
-                            state.second.set(0)
-                            state.minute.set(0)
-                            state.hour.set(0)
-                        }
-                    }
-                }
-            }
-
-            Invariant("validTime") {
-                (0...23).contains(state.hour)
-                (0...59).contains(state.minute)
-                (0...59).contains(state.second)
+    mutating func tick() {
+        if second < 59 {
+            second += 1
+        } else {
+            second = 0
+            if minute < 59 {
+                minute += 1
+            } else {
+                minute = 0
+                hour = hour == 23 ? 0 : hour + 1
             }
         }
+    }
+
+    @Invariant("validTime") var validTime: Bool {
+        (0...23).contains(hour) && (0...59).contains(minute) && (0...59).contains(second)
     }
 }
 
@@ -149,13 +128,13 @@ public enum ClockChecks {
 
 Three declarations describe the clock.
 
-- **Where can it start?** `initially:` admits every combination of the three ranges. `State.initial` picks midnight for a call to `makeMachine()` with no arguments.
+- **Where can it start?** The three `oneOf` expressions admit every combination of the ranges. `ClockModel.initial` picks midnight for a call to `makeMachine()` with no arguments.
 - **What must stay true?** `validTime` checks the reached state after each tick as well as the initial state. If the midnight branch writes hour 24, the invariant catches it.
 - **What should a caller see?** `midnightRollover` sends one public `.tick` from 23:59:59 and expects 00:00:00. `ClockChecks.clockCorrectness.checkPublicActions()` runs that interaction.
 
 ## Run the generated machine
 
-`ClockModel` is a case-less enum that declares the model. Each `ClockModel.Machine` instance has its own state and accepts the clock’s actions.
+Each `ClockModel.Machine` instance has its own state and accepts the clock’s actions.
 
 ```swift
 var clock = try ClockModel.Machine.makeMachine(
@@ -263,6 +242,5 @@ keep using `clock.send(.tick)` without loading either file.
 
 For finite corpus cases, the validation pipeline compares initial states and
 labeled transitions from the native machine and TLC. Each result applies to
-the configuration and properties checked. The proof that every accepted
-`#spec` preserves its meaning across both backends remains open.
+the configuration and properties checked.
 [Graph comparisons](FiniteGraphComparison.md)

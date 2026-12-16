@@ -1,9 +1,10 @@
+import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel
+@TLAModel(.fixture)
 enum RevisitedStateCheckingLevelModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -19,35 +20,25 @@ enum RevisitedStateCheckingLevelModel {
     }
 }
 
-@TLAModel
-enum CandidateSafetySimulationModel {
-    struct State {
-        var value: Int = 2
+@TLAModel(named: "CandidateSafetySimulation")
+struct CandidateSafetySimulationModel {
+    var value: Int = 2
+
+    @Action("choose") mutating func choose() {
+        let selected = oneOf(0...1)
+        value = selected
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case choose
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "CandidateSafetySimulation") { state in
-            Do(Action.choose) {
-                With(IntRange(0, through: 1)) { choice in
-                    Assign(state.value, to: choice)
-                }
-            }
-            Invariant("NonZero") { state.value != 0 }
-        }
-    }
+    @Invariant("NonZero") var nonzero: Bool { value != 0 }
 }
 
 struct LastCandidateGenerator: RandomNumberGenerator {
     mutating func next() -> UInt64 { .max }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum ConstrainedInitialSafetySimulationModel {
-    struct State { var value: Int }
+    @_FixtureState struct State { var value: Int }
     enum Action: Hashable, Sendable {}
     static var spec: TLASpec {
         #spec(State.self, actions: Action.self, named: "ConstrainedInitialSafetySimulation") { (initialScope: SpecificationScope) in
@@ -63,9 +54,9 @@ struct FirstCandidateGenerator: RandomNumberGenerator {
     mutating func next() -> UInt64 { 0 }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum LaterTraceSafetySimulationModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 2
     }
 
@@ -97,9 +88,9 @@ struct LaterTraceCandidateGenerator: RandomNumberGenerator {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SampledTemporalViolationModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -118,9 +109,9 @@ enum SampledTemporalViolationModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SampledTemporalNonproofModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -138,9 +129,9 @@ enum SampledTemporalNonproofModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SampledFairTemporalModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 
@@ -162,9 +153,9 @@ enum SampledFairTemporalModel {
     }
 }
 
-@TLAModel
+@TLAModel(.fixture)
 enum SampledFairTemporalViolationModel {
-    struct State {
+    @_FixtureState struct State {
         var value: Int = 0
     }
 

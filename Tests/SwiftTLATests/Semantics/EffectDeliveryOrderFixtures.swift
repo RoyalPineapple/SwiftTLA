@@ -19,128 +19,114 @@ enum DeliveryCommand: Hashable, Sendable {
 
 /// `begin` issues three requests around its assignment. `reply` is the response a receiver sends back.
 /// `split` has two successors. `overflow` fails in evaluation after it issued a request.
-@TLAModel
-enum ProtocolEffectDelivery {
-    struct State {
-        var stage: Int = 0
-        var load: Int = 9_223_372_036_854_775_807
+@TLAModel(effects: DeliveryEffects.self)
+struct ProtocolEffectDelivery {
+    var stage: Int = 0
+    var load: Int = 9_223_372_036_854_775_807
+
+    @Action("begin") mutating func begin() {
+        require(stage == 0)
+        effects.open(channel: stage)
+        stage = 1
+        effects.label(name: "ready", urgent: true)
+        effects.close()
     }
 
-    enum Action: String, CaseIterable, Sendable { case begin, reply, split, overflow }
+    @Action("reply") mutating func reply() {
+        require(stage == 1)
+        stage = 2
+        effects.close()
+    }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, effects: DeliveryEffects.self) { state, effects in
-            Do(Action.begin, when: state.stage == 0) {
-                effects.open(channel: state.stage)
-                state.stage.set(1)
-                effects.label(name: "ready", urgent: true)
-                effects.close()
-            }
-            Do(Action.reply, when: state.stage == 1) {
-                state.stage.set(2)
-                effects.close()
-            }
-            Do(Action.split) {
-                Either {
-                    effects.close()
-                } or: {
-                    effects.open(channel: state.stage)
-                }
-            }
-            Do(Action.overflow) {
-                effects.close()
-                state.load.set(state.load + 1)
-            }
+    @Action("split") mutating func split() {
+        let close = oneOf(Set<Bool>([false, true]))
+        if close {
+            effects.close()
+        } else {
+            effects.open(channel: stage)
         }
+    }
+
+    @Action("overflow") mutating func overflow() {
+        effects.close()
+        load += 1
     }
 }
 
-/// The same steps as `ProtocolEffectDelivery`, delivered to an enum receiver.
-@TLAModel
-enum EnumEffectDelivery {
-    struct State {
-        var stage: Int = 0
-        var load: Int = 9_223_372_036_854_775_807
+@TLAModel(effects: DeliveryCommand.self)
+struct EnumEffectDelivery {
+    var stage: Int = 0
+    var load: Int = 9_223_372_036_854_775_807
+
+    @Action("begin") mutating func begin() {
+        require(stage == 0)
+        effects.open(channel: stage)
+        stage = 1
+        effects.label(name: "ready", urgent: true)
+        effects.close()
     }
 
-    enum Action: String, CaseIterable, Sendable { case begin, reply, split, overflow }
+    @Action("reply") mutating func reply() {
+        require(stage == 1)
+        stage = 2
+        effects.close()
+    }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, effects: DeliveryCommand.self) { state, effects in
-            Do(Action.begin, when: state.stage == 0) {
-                effects.open(channel: state.stage)
-                state.stage.set(1)
-                effects.label(name: "ready", urgent: true)
-                effects.close()
-            }
-            Do(Action.reply, when: state.stage == 1) {
-                state.stage.set(2)
-                effects.close()
-            }
-            Do(Action.split) {
-                Either {
-                    effects.close()
-                } or: {
-                    effects.open(channel: state.stage)
-                }
-            }
-            Do(Action.overflow) {
-                effects.close()
-                state.load.set(state.load + 1)
-            }
+    @Action("split") mutating func split() {
+        let close = oneOf(Set<Bool>([false, true]))
+        if close {
+            effects.close()
+        } else {
+            effects.open(channel: stage)
         }
+    }
+
+    @Action("overflow") mutating func overflow() {
+        effects.close()
+        load += 1
     }
 }
 
-@TLAModel
-enum AlternativeEffectCommit {
-    struct State {
-        var count: Int = 0
-        var limit: Int = 9_223_372_036_854_775_807
+@TLAModel(effects: DeliveryCommand.self)
+struct AlternativeEffectCommit {
+    var count: Int = 0
+    var limit: Int = 9_223_372_036_854_775_807
+
+    @Action("duplicate") mutating func duplicate() {
+        require(count == 0)
+        let first = oneOf(Set<Bool>([false, true]))
+        if first {
+            count = 7
+            effects.open(channel: count)
+        } else {
+            count = 7
+            effects.open(channel: count)
+        }
     }
 
-    enum Action: String, CaseIterable, Sendable { case duplicate, overflowFirst, overflowLast }
+    @Action("overflowFirst") mutating func overflowFirst() {
+        require(count == 0)
+        let alternative = oneOf(Set<Int>([0, 1]))
+        if alternative == 0 {
+            count = 3
+            effects.open(channel: count)
+            count = limit + 1
+        } else {
+            count = 7
+            effects.open(channel: count)
+        }
+    }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, effects: DeliveryCommand.self) { state, effects in
-            Do(Action.duplicate) {
-                Either {
-                    When(state.count == 0) {
-                        state.count.set(7)
-                        effects.open(channel: state.count)
-                    }
-                    When(state.count == 0) {
-                        state.count.set(7)
-                        effects.open(channel: state.count)
-                    }
-                }
-            }
-            Do(Action.overflowFirst) {
-                Either {
-                    When(state.count == 0) {
-                        state.count.set(3)
-                        effects.open(channel: state.count)
-                        state.count.set(state.limit + 1)
-                    }
-                    When(state.count == 0) {
-                        state.count.set(7)
-                        effects.open(channel: state.count)
-                    }
-                }
-            }
-            Do(Action.overflowLast) {
-                Either {
-                    When(state.count == 0) {
-                        state.count.set(7)
-                        effects.open(channel: state.count)
-                    }
-                    When(state.count == 0) {
-                        state.count.set(3)
-                        effects.open(channel: state.count)
-                        state.count.set(state.limit + 1)
-                    }
-                }
-            }
+    @Action("overflowLast") mutating func overflowLast() {
+        require(count == 0)
+        let alternative = oneOf(Set<Int>([0, 1]))
+        if alternative == 0 {
+            count = 7
+            effects.open(channel: count)
+        } else {
+            count = 3
+            effects.open(channel: count)
+            count = limit + 1
         }
     }
 }
