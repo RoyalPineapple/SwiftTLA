@@ -22,7 +22,7 @@ public enum TicketOfficeCheckCommand {
 
     private struct Output: Encodable {
         let receipt: BuildCheckReceipt
-        let source: BuildCheckCacheResult.Source
+        let source: BuildCheckResult.Source
         let severity: BuildCheckSeverity
         let stagedEntry: String?
     }
@@ -41,7 +41,7 @@ public enum TicketOfficeCheckCommand {
         do {
             let input = try JSONDecoder().decode(Input.self, from: FileHandle.standardInput.readDataToEndOfFile())
             let result = try run(input)
-            let decision = result.receipt.decision(policy: input.strict ? .strict : .warn)
+            let decision = result.decision(policy: input.strict ? .strict : .warn)
             let output = Output(receipt: result.receipt, source: result.source, severity: decision.severity,
                 stagedEntry: result.stagedEntry)
             for diagnostic in decision.diagnostics { writeDiagnostic(diagnostic.xcodeDescription) }
@@ -57,8 +57,7 @@ public enum TicketOfficeCheckCommand {
         }
     }
 
-    private static func run(_ input: Input) throws
-        -> (receipt: BuildCheckReceipt, source: BuildCheckCacheResult.Source, stagedEntry: String?) {
+    private static func run(_ input: Input) throws -> BuildCheckResult {
         guard input.property == "oneSeat" else { throw InputError.unknownProperty(input.property) }
         let expectsViolation = input.expectation == .violated
         let scenario = TicketOffice.Machine.ValidationScenario.run("ticket-office",
@@ -70,11 +69,10 @@ public enum TicketOfficeCheckCommand {
         if let file = input.manifest, let directory = input.cacheDirectory, let stage = input.stagingDirectory {
             let manifest = try JSONDecoder().decode(BuildCheckInputManifest.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
             let cache = BuildCheckCache(directory: URL(fileURLWithPath: directory))
-            let result = try cache.run(request: request, scenario: scenario, origin: origin, inputs: manifest, fresh: input.fresh,
+            return try cache.run(request: request, scenario: scenario, origin: origin, inputs: manifest, fresh: input.fresh,
                 stagingDirectory: URL(fileURLWithPath: stage))
-            return (result.receipt, result.source, result.stagedEntry)
         }
-        return (try BuildCheck.run(request: request, scenario: scenario, origin: origin).receipt, .fresh, nil)
+        return try BuildCheck.run(request: request, scenario: scenario, origin: origin)
     }
 
     private static func writeDiagnostic(_ message: String) {

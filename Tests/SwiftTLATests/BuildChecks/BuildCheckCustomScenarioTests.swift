@@ -30,7 +30,7 @@ struct BuildCheckCustomScenarioTests {
 
         let first = try cache.run(request: request, scenario: safe, origin: .init(runID: "safe", toolVersions: tools), inputs: inputs)
         #expect(first.source == .fresh)
-        #expect(first.receipt.decision(policy: .strict).severity == .success)
+        #expect(first.decision(policy: .strict).severity == .success)
         #expect(!FileManager.default.fileExists(atPath: cache.entry(key).path))
 
         let second = try cache.run(request: secondRequest, scenario: broken,
@@ -38,7 +38,7 @@ struct BuildCheckCustomScenarioTests {
         #expect(second.source == .fresh)
         #expect(second.receipt.origin.runID == "broken")
         #expect(second.receipt.properties["bounded"]?.observed == .violated)
-        #expect(second.receipt.decision(policy: .strict).severity == .error)
+        #expect(second.decision(policy: .strict).severity == .error)
     }
 
     private struct HandwrittenScenario: ModelValidationScenario {

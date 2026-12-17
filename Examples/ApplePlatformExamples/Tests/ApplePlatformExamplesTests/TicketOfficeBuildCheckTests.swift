@@ -11,13 +11,14 @@ final class TicketOfficeBuildCheckTests: XCTestCase {
                 configuration: .init(reserveFirst: reserveFirst), checking: [.oneSeat], deadlock: nil)
             let request = try BuildCheckRequest(name: "oneSeat", scenario: scenario, maximumStates: 32, timeoutSeconds: 15)
             let native = try scenario.checkReport(maximumStates: 32, stateComparison: .exact)
-            let receipt = try BuildCheck.run(request: request, scenario: scenario,
-                origin: .init(runID: "ticket-office-xctest", toolVersions: ["suite": "TicketOfficeBuildCheckTests"])).receipt
+            let result = try BuildCheck.run(request: request, scenario: scenario,
+                origin: .init(runID: "ticket-office-xctest", toolVersions: ["suite": "TicketOfficeBuildCheckTests"]))
+            let receipt = result.receipt
             XCTAssertEqual(receipt.properties["oneSeat"]?.expected, .satisfied)
             XCTAssertEqual(receipt.properties["oneSeat"]?.observed, native.propertyResults[.oneSeat]?.observed)
             XCTAssertEqual(receipt.scope.comparison, .exact)
             XCTAssertEqual(receipt.scope.identity, .fullSnapshot)
-            let decision = receipt.decision(policy: .strict)
+            let decision = result.decision(policy: .strict)
             if reserveFirst {
                 XCTAssertEqual(receipt.properties["oneSeat"]?.observed, .satisfied)
                 XCTAssertEqual(receipt.scope.stop, .exhausted)

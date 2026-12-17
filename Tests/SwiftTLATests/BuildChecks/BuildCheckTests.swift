@@ -19,8 +19,8 @@ struct BuildCheckTests {
         #expect(run.receipt.scope.stop == .exhausted)
         #expect(run.receipt.scope.comparison == .exact)
         #expect(run.receipt.scope.traversal?.distinctStates == 3)
-        #expect(run.receipt.decision(policy: .strict).severity == .success)
-        #expect(run.cacheableReceipt == run.receipt)
+        #expect(run.decision(policy: .strict).severity == .success)
+        #expect(run.receipt.matchesCache(request: request, toolVersions: origin.toolVersions))
 
         let changed = Scenario.run("safe", configuration: .init(violate: true), checking: [.bounded], deadlock: nil)
         #expect(throws: BuildCheckError.requestMismatch) {
@@ -41,12 +41,12 @@ struct BuildCheckTests {
         #expect(detail.publicSendReplay)
         #expect(run.receipt.properties["bounded"]?.observed == .violated)
         #expect(run.receipt.properties["bounded"]?.expected == .satisfied)
-        #expect(run.receipt.decision(policy: .warn).severity == .error)
-        let diagnostic = try #require(run.receipt.decision(policy: .strict).diagnostics.first)
+        #expect(run.decision(policy: .warn).severity == .error)
+        let diagnostic = try #require(run.decision(policy: .strict).diagnostics.first)
         #expect(diagnostic.location?.fileID.hasSuffix("BuildCheckFixtures.swift") == true)
         #expect(diagnostic.xcodeDescription.contains(": error:"))
         #expect(diagnostic.message.contains("tick → tick"))
-        #expect(run.cacheableReceipt == nil)
+        #expect(!run.receipt.matchesCache(request: run.receipt.request, toolVersions: origin.toolVersions))
 
         let expected = Scenario.run("expected", configuration: .init(violate: true), checking: [],
             expectingViolations: [.bounded], deadlock: nil)
@@ -54,9 +54,9 @@ struct BuildCheckTests {
         #expect(anticipated.receipt.properties["bounded"]?.observed == .violated)
         #expect(anticipated.receipt.properties["bounded"]?.expected == .violated)
         #expect(anticipated.receipt.scope.stop == .counterexample)
-        #expect(anticipated.receipt.decision(policy: .warn).severity == .warning)
-        #expect(anticipated.receipt.decision(policy: .strict).severity == .error)
-        #expect(anticipated.cacheableReceipt == nil)
+        #expect(anticipated.decision(policy: .warn).severity == .warning)
+        #expect(anticipated.decision(policy: .strict).severity == .error)
+        #expect(!anticipated.receipt.matchesCache(request: anticipated.receipt.request, toolVersions: origin.toolVersions))
     }
 
     @Test("State limits and projected exploration cannot issue proof of exact completion")
@@ -65,18 +65,18 @@ struct BuildCheckTests {
         let capped = try BuildCheck.run(request: request(for: full, limit: 1), scenario: full, origin: origin)
         #expect(capped.receipt.scope.stop == .stateLimit)
         #expect(capped.receipt.exactIssues.contains(.searchStopped(.stateLimit)))
-        #expect(capped.receipt.decision(policy: .warn).severity == .warning)
-        #expect(capped.receipt.decision(policy: .strict).severity == .error)
-        #expect(capped.cacheableReceipt == nil)
+        #expect(capped.decision(policy: .warn).severity == .warning)
+        #expect(capped.decision(policy: .strict).severity == .error)
+        #expect(!capped.receipt.matchesCache(request: capped.receipt.request, toolVersions: origin.toolVersions))
 
         let projected = Scenario.run("viewed", configuration: .init(violate: true), checking: [.bounded],
             deadlock: nil, view: .collapse)
         let viewed = try BuildCheck.run(request: request(for: projected), scenario: projected, origin: origin)
         #expect(viewed.receipt.scope.identity == .view)
         #expect(viewed.receipt.exactIssues.contains(.projectedSearch))
-        #expect(viewed.receipt.decision(policy: .warn).severity == .warning)
-        #expect(viewed.receipt.decision(policy: .strict).severity == .error)
-        #expect(viewed.cacheableReceipt == nil)
+        #expect(viewed.decision(policy: .warn).severity == .warning)
+        #expect(viewed.decision(policy: .strict).severity == .error)
+        #expect(!viewed.receipt.matchesCache(request: viewed.receipt.request, toolVersions: origin.toolVersions))
     }
 
     @Test("A full message queue keeps a held property from passing a strict build or being reused")
@@ -96,8 +96,8 @@ struct BuildCheckTests {
             let rejected = try #require(checked.receipt.scope.traversal?.queueCapacityRejections)
             #expect(rejected > 0)
             #expect(checked.receipt.exactIssues == [.queueCapacityRejections(rejected)])
-            #expect(checked.receipt.decision(policy: .warn).severity == .warning)
-            let strict = checked.receipt.decision(policy: .strict)
+            #expect(checked.decision(policy: .warn).severity == .warning)
+            let strict = checked.decision(policy: .strict)
             #expect(strict.severity == .error)
             #expect(strict.diagnostics.first?.message.contains("a full message queue refused") == true)
             #expect(!checked.receipt.matchesCache(request: request, toolVersions: origin.toolVersions))

@@ -17,7 +17,7 @@ struct BuildCheckCacheTests {
         let cache = fixture.cache
         let initial = try cache.run(request: request, scenario: scenario, origin: origin("initial"), inputs: fixture.inputs)
         #expect(initial.source == .fresh)
-        #expect(initial.receipt.decision(policy: .strict).severity == .success)
+        #expect(initial.decision(policy: .strict).severity == .success)
 
         try Data("unrelated docs".utf8).write(to: fixture.root.appendingPathComponent("README.md"))
         let reused = try cache.run(request: request, scenario: scenario, origin: origin("reuse"), inputs: fixture.inputs)

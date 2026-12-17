@@ -238,7 +238,7 @@ public struct BuildCheckDecision: Equatable, Sendable {
     public let diagnostics: [BuildCheckDiagnostic]
 }
 
-/// Portable observations scoped to one invocation. Decode through the cache's matching checks before reuse.
+/// Portable observations scoped to one invocation. A decoded receipt is a record. Only a `BuildCheckResult` judges a build.
 public struct BuildCheckReceipt: Codable, Equatable, Sendable {
     public let schemaVersion: Int
     public let request: BuildCheckRequest
@@ -252,40 +252,6 @@ public struct BuildCheckReceipt: Codable, Equatable, Sendable {
     public let propertyLocations: [String: BuildCheckSourceLocation]
     public let counterexample: BuildCheckCounterexample?
     public let summary: String
-
-    public func decision(policy: BuildCheckPolicy) -> BuildCheckDecision {
-        guard hasRequestedResults else {
-            return .init(severity: .error, diagnostics: [
-                .init(severity: .error, message: BuildCheckError.inconsistentReport.description, location: nil)
-            ])
-        }
-
-        let actions = counterexample?.steps.compactMap(\.action) ?? []
-        let trace = actions.isEmpty ? "" : " Trace: " + actions.joined(separator: " → ") + "."
-        var errors: [BuildCheckDiagnostic] = []
-        for name in properties.keys.sorted() {
-            if let result = properties[name], let seen = result.observed, seen != result.expected {
-                errors.append(.init(severity: .error,
-                    message: "\(request.name): \(name) was \(seen.rawValue), expected \(result.expected.rawValue)." + trace,
-                    location: propertyLocations[name]))
-            }
-        }
-        if let deadlock, let seen = deadlock.observed, seen != deadlock.expected {
-            errors.append(.init(severity: .error,
-                message: "\(request.name): deadlock freedom was \(seen.rawValue), expected \(deadlock.expected.rawValue)." + trace,
-                location: nil))
-        }
-        if !errors.isEmpty { return .init(severity: .error, diagnostics: errors) }
-        if exactIssues.isEmpty && scope.supportsExactCompletion
-            && properties.values.allSatisfy({ $0.observed != nil }) && (deadlock == nil || deadlock?.observed != nil) {
-            return .init(severity: .success, diagnostics: [])
-        }
-        let severity: BuildCheckSeverity = policy == .strict ? .error : .warning
-        let reasons = exactIssues.map(\.explanation)
-        let detail = reasons.isEmpty ? "exact completion evidence is incomplete" : reasons.joined(separator: "; ")
-        let message = "\(request.name): \(detail). \(summary)"
-        return .init(severity: severity, diagnostics: [.init(severity: severity, message: message, location: nil)])
-    }
 
     var hasRequestedResults: Bool {
         schemaVersion == 1 && origin.isValid && scope.maximumStates == request.maximumStates

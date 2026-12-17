@@ -1,18 +1,6 @@
 import Foundation
 import SwiftTLA
 
-public struct BuildCheckCacheResult: Sendable {
-    public enum Source: String, Codable, Equatable, Sendable {
-        case fresh
-        case reused
-    }
-
-    public let receipt: BuildCheckReceipt
-    public let source: Source
-    /// The entry staged for the process supervisor to publish after successful exit.
-    public let stagedEntry: String?
-}
-
 /// Local reuse of successful, exact build checks. The host should pass inputs only for checks it can run deterministically.
 public struct BuildCheckCache: Sendable {
     public let directory: URL
@@ -26,7 +14,7 @@ public struct BuildCheckCache: Sendable {
     public func run<Scenario: ModelValidationScenario>(
         request: BuildCheckRequest, scenario: Scenario, origin: BuildCheckOrigin,
         inputs: BuildCheckInputManifest? = nil, fresh: Bool = false, stagingDirectory: URL? = nil
-    ) throws -> BuildCheckCacheResult where Scenario.Machine: PublicDispatchMachine {
+    ) throws -> BuildCheckResult where Scenario.Machine: PublicDispatchMachine {
         try Task.checkCancellation()
         // Check the invocation before lookup. Even a valid receipt for the supplied request cannot authorize another scenario.
         try request.validate(scenario: scenario)
@@ -51,10 +39,11 @@ public struct BuildCheckCache: Sendable {
         if fresh, let key { try withdraw(key) }
 
         try Task.checkCancellation()
-        let run = try BuildCheck.run(request: request, scenario: scenario, origin: origin)
+        let receipt = try BuildCheck.run(request: request, scenario: scenario, origin: origin).receipt
         try Task.checkCancellation()
         var stagedEntry: String?
-        if let key, let receipt = run.cacheableReceipt, let checkedStarts = receipt.startingPopulationDigest,
+        if let key, receipt.matchesCache(request: request, toolVersions: origin.toolVersions),
+           let checkedStarts = receipt.startingPopulationDigest,
            key == cacheKey(request: request, toolVersions: origin.toolVersions, startingPopulation: checkedStarts, inputs: inputs) {
             // A linked input change during a real check invalidates the key captured before the check.
             try Task.checkCancellation()
@@ -66,7 +55,7 @@ public struct BuildCheckCache: Sendable {
                 _ = try? store(receipt, for: key, in: directory)
             }
         }
-        return .init(receipt: run.receipt, source: .fresh, stagedEntry: stagedEntry)
+        return .init(receipt: receipt, source: .fresh, stagedEntry: stagedEntry)
     }
 
     func cacheKey(

@@ -1,9 +1,45 @@
 import SwiftTLA
 
-public struct BuildCheckRun: Sendable {
+/// The evidence of one run, or of one cache entry that matched the request.
+/// Only this module creates it, so a receipt decoded from elsewhere cannot be judged a success.
+public struct BuildCheckResult: Sendable {
+    public enum Source: String, Codable, Equatable, Sendable {
+        case fresh
+        case reused
+    }
+
     public let receipt: BuildCheckReceipt
-    // Only the fresh path with the checker's ExactCompletion can supply a reusable receipt.
-    let cacheableReceipt: BuildCheckReceipt?
+    public let source: Source
+    /// The entry staged for the process supervisor to publish after successful exit.
+    public let stagedEntry: String?
+
+    public func decision(policy: BuildCheckPolicy) -> BuildCheckDecision {
+        let actions = receipt.counterexample?.steps.compactMap(\.action) ?? []
+        let trace = actions.isEmpty ? "" : " Trace: " + actions.joined(separator: " → ") + "."
+        var errors: [BuildCheckDiagnostic] = []
+        for name in receipt.properties.keys.sorted() {
+            if let result = receipt.properties[name], let seen = result.observed, seen != result.expected {
+                errors.append(.init(severity: .error,
+                    message: "\(receipt.request.name): \(name) was \(seen.rawValue), expected \(result.expected.rawValue)." + trace,
+                    location: receipt.propertyLocations[name]))
+            }
+        }
+        if let deadlock = receipt.deadlock, let seen = deadlock.observed, seen != deadlock.expected {
+            errors.append(.init(severity: .error,
+                message: "\(receipt.request.name): deadlock freedom was \(seen.rawValue), expected \(deadlock.expected.rawValue)." + trace,
+                location: nil))
+        }
+        if !errors.isEmpty { return .init(severity: .error, diagnostics: errors) }
+        if receipt.exactIssues.isEmpty && receipt.scope.supportsExactCompletion
+            && receipt.properties.values.allSatisfy({ $0.observed != nil }) && (receipt.deadlock == nil || receipt.deadlock?.observed != nil) {
+            return .init(severity: .success, diagnostics: [])
+        }
+        let severity: BuildCheckSeverity = policy == .strict ? .error : .warning
+        let reasons = receipt.exactIssues.map(\.explanation)
+        let detail = reasons.isEmpty ? "exact completion evidence is incomplete" : reasons.joined(separator: "; ")
+        let message = "\(receipt.request.name): \(detail). \(receipt.summary)"
+        return .init(severity: severity, diagnostics: [.init(severity: severity, message: message, location: nil)])
+    }
 }
 
 /// Runs an explicitly selected check in an already compiled host executable.
@@ -11,7 +47,7 @@ public enum BuildCheck {
     @available(iOS, unavailable, message: "Run build checks in a separate host executable.")
     public static func run<S: ModelValidationScenario>(
         request: BuildCheckRequest, scenario: S, origin: BuildCheckOrigin
-    ) throws -> BuildCheckRun where S.Machine: PublicDispatchMachine {
+    ) throws -> BuildCheckResult where S.Machine: PublicDispatchMachine {
         try request.validate(scenario: scenario)
         guard origin.isValid else { throw BuildCheckError.invalidOrigin }
 
@@ -54,8 +90,7 @@ public enum BuildCheck {
             }, exactIssues: issues, propertyLocations: locations, counterexample: counterexample(report, starts: scenario.initialMachines),
             summary: coverage.oneLineSummary)
         guard receipt.hasRequestedResults else { throw BuildCheckError.inconsistentReport }
-        let canCache = completed && receipt.matchesCache(request: request, toolVersions: origin.toolVersions)
-        return .init(receipt: receipt, cacheableReceipt: canCache ? receipt : nil)
+        return .init(receipt: receipt, source: .fresh, stagedEntry: nil)
     }
 
     private static func observations<M: StateMachine>(
