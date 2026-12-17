@@ -677,15 +677,9 @@ struct SwiftEmitter {
     func projected(_ value: String, from source: CompiledValueType, to destination: CompiledValueType?) throws -> String {
         guard let destination, source != destination else { return value }
         if source.unionAlternatives != nil { return try unionProjection(value, from: source, to: destination, checked: false) }
-        if let alternatives = destination.unionAlternatives {
-            if let index = alternatives.firstIndex(where: { program.canProject(source: source, to: $0) }) {
-                return try unionValue(projected(value, from: source, to: alternatives[index]), type: destination, index: index)
-            }
-            switch source {
-            case .finite, .named: break
-            default:
-                throw unsupported("union injection")
-            }
+        if let alternatives = destination.unionAlternatives,
+           case .alternative(let index)? = try program.unionInjection(from: source, to: destination) {
+            return try unionValue(projected(value, from: source, to: alternatives[index]), type: destination, index: index)
         }
         if case .dictionary(let sourceKey, let sourceValue) = source,
            case .dictionary(let targetKey, let targetValue) = destination {
@@ -727,11 +721,11 @@ struct SwiftEmitter {
         case .named(let name):
             guard let members = program.enums.cases[name] else { throw unsupported("enum declaration for \(name)") }
             cases = try members.map { item in
-                "case .\(enumMember(item.name, of: name)): return \(try literal(item.value, as: destination))"
+                "case .\(enumMember(item.name, of: name)): return \(try injected(item.value, into: destination))"
             }.joined(separator: "\n")
         case .finite(let members):
             cases = try members.indices.map { index in
-                "case .\(finiteCaseName(members, index: index)): return \(try literal(members[index], as: destination))"
+                "case .\(finiteCaseName(members, index: index)): return \(try injected(members[index], into: destination))"
             }.joined(separator: "\n")
         default: throw unsupported("native projection from \(source) to \(destination)")
         }

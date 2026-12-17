@@ -386,11 +386,11 @@ import Testing
         let finite = CompiledValueType.finite([.integer(1)])
         let source = CompiledValueType.tuple([.set(.bool), .set(finite)])
         let target = CompiledValueType.tuple([.set(.int), .set(.int)])
-        var checks: [ResolvedProjectionPair: Bool] = [:]
+        var checks: [ResolvedProjectionPair: ResolvedReadProjection] = [:]
         #expect(!types.canProjectRead(source, to: target, checks: &checks))
-        #expect(checks[.init(source: .bool, target: .int)] == false)
-        #expect(checks[.init(source: finite, target: .int)] == true)
-        #expect(checks[.init(source: .set(finite), target: .set(.int))] == true)
+        #expect(checks[.init(source: .bool, target: .int)] == .rejected)
+        #expect(checks[.init(source: finite, target: .int)] == .standard)
+        #expect(checks[.init(source: .set(finite), target: .set(.int))] == .standard)
         let firstPass = checks
         #expect(!types.canProjectRead(source, to: target, checks: &checks))
         #expect(checks == firstPass)

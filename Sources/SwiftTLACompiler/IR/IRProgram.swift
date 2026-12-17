@@ -92,6 +92,19 @@ package struct ResolvedProjectionPair: Hashable, Sendable {
     package let target: CompiledValueType
 }
 
+/// How a value enters a union. A finite type whose members enter different alternatives has one conversion
+/// for each member, recorded from the type that holds that member alone.
+package enum ResolvedUnionInjection: Equatable, Sendable {
+    case alternative(Int)
+    case members
+}
+
+package enum ResolvedReadProjection: Equatable, Sendable {
+    case rejected
+    case standard
+    case union(ResolvedUnionInjection)
+}
+
 package struct IRProgram: Sendable {
     /// The specialized graph and its backend metadata, awaiting publication.
     struct Storage: Sendable {
@@ -107,7 +120,8 @@ package struct IRProgram: Sendable {
         let refinements: [CompiledRefinementProgram]
         let generatedRefinements: [CompiledGeneratedModelRefinement]
         let enums: CompiledEnums
-        let projections: Set<ResolvedProjectionPair>
+        var projections: [ResolvedProjectionPair: ResolvedReadProjection]
+        var checkedProjectionRoutes = CheckedProjectionRoutes()
         let variableTypes: [VariableID: CompiledValueType]
         let checkingRegisterTypes: [CheckingRegisterID: CompiledValueType]
         let bindingTypes: [BinderID: CompiledValueType]
@@ -129,6 +143,7 @@ package struct IRProgram: Sendable {
         self.storage = storage
         // A checked call can still have no specialized target. Validate the graph that both emitters will actually see.
         // [Compiler invariants](../README.md#program-publication)
+        try validateProjections()
         try validateResolution()
         try validateInitializationDependencies()
         try validateDomains()
@@ -149,7 +164,8 @@ package struct IRProgram: Sendable {
     package var generatedRefinements: [CompiledGeneratedModelRefinement] { storage.generatedRefinements }
     package var enums: CompiledEnums { storage.enums }
     /// Implicit conversions required by this program, including their components.
-    package var projections: Set<ResolvedProjectionPair> { storage.projections }
+    package var projections: [ResolvedProjectionPair: ResolvedReadProjection] { storage.projections }
+    var checkedProjectionRoutes: CheckedProjectionRoutes { storage.checkedProjectionRoutes }
     package var variableTypes: [VariableID: CompiledValueType] { storage.variableTypes }
     package var checkingRegisterTypes: [CheckingRegisterID: CompiledValueType] { storage.checkingRegisterTypes }
     package var bindingTypes: [BinderID: CompiledValueType] { storage.bindingTypes }
@@ -180,7 +196,11 @@ package struct IRProgram: Sendable {
     package var symmetryNames: [String] { moduleMetadata.symmetrySets.map(\.variableName) }
     package var moduleName: String { moduleMetadata.name }
     package func canProject(source: CompiledValueType, to target: CompiledValueType) -> Bool {
-        source == target || projections.contains(.init(source: source, target: target))
+        resolvedProjection(source: source, to: target) != .rejected
+    }
+
+    func resolvedProjection(source: CompiledValueType, to target: CompiledValueType) -> ResolvedReadProjection {
+        source == target ? .standard : projections[.init(source: source, target: target)] ?? .rejected
     }
 
     /// The model's key type parameters that its state or configuration holds, in name order.
@@ -340,6 +360,16 @@ extension IRProgram {
             try validateResolvedExpression(expression, locations: locations)
             return false
         }
+        for refinement in refinements {
+            for mapping in refinement.variableMappings {
+                // A mapped record can keep its own declared type, so the two types agree when merging adds nothing.
+                let type = mapping.query.expression.resultType
+                if let expected = refinement.abstract.variableTypes[mapping.target.id],
+                   (try? CompiledValueType.merge(type, expected)) == type { continue }
+                throw Self.incompleteResolution("refinements.\(refinement.name).mappings.\(mapping.target.declaration.name)",
+                    "the mapped value does not have the type of the abstract variable")
+            }
+        }
     }
 
     private func validateCatalogs() throws {
@@ -360,16 +390,6 @@ extension IRProgram {
             }
         }
         for id in localFunctionScopes.keys.sorted(by: { $0.ordinal < $1.ordinal }) {
-        for refinement in refinements {
-            for mapping in refinement.variableMappings {
-                // A mapped record can keep its own declared type, so the two types agree when merging adds nothing.
-                let type = mapping.query.expression.resultType
-                if let expected = refinement.abstract.variableTypes[mapping.target.id],
-                   (try? CompiledValueType.merge(type, expected)) == type { continue }
-                throw Self.incompleteResolution("refinements.\(refinement.name).mappings.\(mapping.target.declaration.name)",
-                    "the mapped value does not have the type of the abstract variable")
-            }
-        }
             let path = "function[\(id.ordinal)].localScope"
             guard functions.indices.contains(id.ordinal) else {
                 throw Self.incompleteResolution(path, "no resolved declaration for the local scope")
@@ -403,6 +423,13 @@ extension IRProgram {
             try selection.validateSubject(selection.subject.resultType, in: enums)
             for binder in selection.boundBinders where binderNames[binder] == nil {
                 throw Self.incompleteResolution("expression.binder[\(binder.ordinal)]", "no declaration for the resolved binder")
+            }
+        case .convert where !canProject(source: expression.children[0].resultType, to: expression.resultType):
+            throw Self.invalidConversion(from: expression.children[0].resultType, to: expression.resultType)
+        case .assertView:
+            let source = expression.children[0].resultType
+            if source.unionAlternatives == nil, expression.resultType.unionAlternatives != nil, source != expression.resultType {
+                _ = try unionInjection(from: source, to: expression.resultType)
             }
         case .checkedCall, .operatorReference, .operatorApplication, .letIn:
             throw Self.incompleteResolution("expression.\(expression.operation.diagnosticName)", "unresolved formal operation after specialization")

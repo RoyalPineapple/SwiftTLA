@@ -17,40 +17,30 @@ extension SwiftEmitter {
         if program.canProject(source: source, to: target) { return try projected(value, from: source, to: target) }
         if source.unionAlternatives != nil { return try unionProjection(value, from: source, to: target, checked: true) }
         if let alternatives = target.unionAlternatives,
-           alternatives.contains(where: { program.canProject(source: source, to: $0) }) {
-            return try projected(value, from: source, to: target)
-        }
-        if let fields = source.recordFields, let alternatives = target.unionAlternatives {
-            let keys = Set(fields.map(\.name))
-            let matches = alternatives.indices.filter { index in
-                alternatives[index].recordFields.map { Set($0.map(\.name)) == keys } == true
-            }
-            if matches.count == 1, let index = matches.first {
-                let payload = try checkedView(value, from: source, to: alternatives[index])
-                return try unionValue(payload, type: target, index: index)
-            }
+           case .alternative(let index)? = try program.unionInjection(from: source, to: target) {
+            let payload = try checkedView(value, from: source, to: alternatives[index])
+            return try unionValue(payload, type: target, index: index)
         }
         if case .finite(let members) = source {
-            let cases = members.indices.map { index in
-                let result: String
-                if let literal = try? literal(members[index], as: target) { result = "return \(literal)" }
-                else { result = "throw NativeMachineEvaluationError.noMatchingCase" }
+            let cases = try members.indices.map { index in
+                let payload = try viewed(members[index], as: target)
+                let result = payload.map { "return " + $0 } ?? "throw NativeMachineEvaluationError.noMatchingCase"
                 return "case .\(finiteCaseName(members, index: index)): \(result)"
             }.joined(separator: "\n")
             return try projectionSwitch(value, from: source, to: target, cases: cases, checked: true)
         }
         if case .named(let name) = source,
            let members = program.enums.cases[name] {
-            let cases = members.map { item in
-                let payload = try? literal(item.value, as: target)
+            let cases = try members.map { item in
+                let payload = try viewed(item.value, as: target)
                 return "case .\(enumMember(item.name, of: name)): " + (payload.map { "return " + $0 } ?? "throw NativeMachineEvaluationError.noMatchingCase")
             }.joined(separator: "\n")
             return try projectionSwitch(value, from: source, to: target, cases: cases, checked: true)
         }
         if [.int, .bool, .string, .modelValue].contains(source) {
-            let mapped = finiteViewMembers(target).compactMap { member -> (value: CompiledValue, clause: String)? in
+            let mapped = try program.enums.finiteMembers(of: target).compactMap { member -> (value: CompiledValue, clause: String)? in
                 guard let pattern = try? literal(member, as: source),
-                      let payload = try? literal(member, as: target) else { return nil }
+                      let payload = try viewed(member, as: target) else { return nil }
                 return (member, "case \(pattern): return \(payload)")
             }
             let cases = mapped.map(\.clause).joined(separator: "\n")
@@ -67,9 +57,9 @@ extension SwiftEmitter {
             return "(try { (value: \(try swiftType(source))) throws -> \(try swiftType(target)) in\nswitch value { \(cases)\(fallback) } }(\(value)))"
         }
         if let inputs = source.recordFields, let outputs = target.recordFields,
-           inputs.count == outputs.count, Set(inputs.map(\.name)) == Set(outputs.map(\.name)) {
+           let sourceIndices = program.checkedProjectionRoutes.recordFields[.init(source: source, target: target)] {
             let fields = try outputs.enumerated().map { index, output -> String in
-                let sourceIndex = inputs.firstIndex { $0.name == output.name }!
+                let sourceIndex = sourceIndices[index]
                 let projected = try checkedView(fieldRead("value", type: source, index: sourceIndex),
                     from: inputs[sourceIndex].type, to: output.type)
                 return fieldArgument(projected, type: target, index: index)
@@ -97,14 +87,19 @@ extension SwiftEmitter {
         }
     }
 
-    func finiteViewMembers(_ type: CompiledValueType) -> [CompiledValue] {
-        switch type {
-        case .finite(let members): return members
-        case .named(let name): return (program.enums.domains[name] ?? []).sorted()
-        case .union(let alternatives): return Array(Set(alternatives.flatMap(finiteViewMembers))).sorted()
-        case .oneOf(let first, let second): return Array(Set(finiteViewMembers(first) + finiteViewMembers(second))).sorted()
-        default: return []
-        }
+    /// A declared value as `target`. The value enters a union by the route its own conversion resolved.
+    func injected(_ member: CompiledValue, into target: CompiledValueType) throws -> String {
+        guard target.unionAlternatives != nil else { return try literal(member, as: target) }
+        guard let value = try viewed(member, as: target) else { throw unsupported("union injection") }
+        return value
+    }
+
+    /// The same value in a checked view, or nil when the view does not hold it.
+    func viewed(_ member: CompiledValue, as target: CompiledValueType) throws -> String? {
+        guard let alternatives = target.unionAlternatives else { return try? literal(member, as: target) }
+        guard case .alternative(let index)? = try program.unionInjection(from: .finite([member]), to: target),
+              let payload = try viewed(member, as: alternatives[index]) else { return nil }
+        return try unionValue(payload, type: target, index: index)
     }
 
     func checkedFields(_ value: String, from source: CompiledValueType, to target: CompiledValueType, inputs: [CompiledValueType], outputs: [CompiledValueType]) throws -> String {

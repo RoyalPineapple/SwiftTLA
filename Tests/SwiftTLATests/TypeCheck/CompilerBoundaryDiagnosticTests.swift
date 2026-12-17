@@ -109,7 +109,7 @@ struct CompilerBoundaryDiagnosticTests {
         let conversion = try #require(projection)
         let source = try #require(conversion.children.first)
         let types = try CompiledTypeContext(enums: model.program.enums, formalNames: [:])
-        var checks: [ResolvedProjectionPair: Bool] = [:]
+        var checks: [ResolvedProjectionPair: ResolvedReadProjection] = [:]
         try conversion.validateResolvedConversion(from: source, in: types, checks: &checks)
 
         let wrongSource = IRExpr(operation: source.operation, resultType: .bool, children: source.children)

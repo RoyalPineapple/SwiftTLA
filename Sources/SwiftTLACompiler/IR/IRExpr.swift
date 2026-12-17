@@ -224,7 +224,7 @@ package struct IRExpr: Hashable, Sendable {
 
     /// Validate the representations on the resolved occurrence and its resolved child.
     func validateResolvedConversion(from source: Self, in types: CompiledTypeContext,
-                                    checks: inout [ResolvedProjectionPair: Bool]) throws {
+                                    checks: inout [ResolvedProjectionPair: ResolvedReadProjection]) throws {
         guard types.canProjectRead(source.resultType, to: resultType, checks: &checks) else {
             throw CompiledValueType.diagnostic("conversion",
                 "cannot convert checked \(source.resultType.swiftType) to \(resultType.swiftType)")

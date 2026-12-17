@@ -1351,7 +1351,8 @@ struct CompilerPipelineCanonicalizationTests {
                 requiredStandardModules: program.requiredStandardModules, layout: program.layout,
                 behavior: reordered, refinements: program.refinements,
                 generatedRefinements: program.generatedRefinements, enums: program.enums,
-                projections: program.projections, variableTypes: program.variableTypes,
+                projections: program.projections, checkedProjectionRoutes: program.checkedProjectionRoutes,
+                variableTypes: program.variableTypes,
                 checkingRegisterTypes: program.checkingRegisterTypes, bindingTypes: program.bindingTypes,
                 binderNames: program.binderNames, functions: program.functions,
                 authoredAlgorithm: program.authoredAlgorithm)
@@ -1462,7 +1463,8 @@ struct CompilerPipelineCanonicalizationTests {
             requiredStandardModules: program.requiredStandardModules, layout: program.layout,
             behavior: reordered, refinements: program.refinements,
             generatedRefinements: program.generatedRefinements, enums: program.enums,
-            projections: program.projections, variableTypes: program.variableTypes,
+            projections: program.projections, checkedProjectionRoutes: program.checkedProjectionRoutes,
+            variableTypes: program.variableTypes,
             checkingRegisterTypes: program.checkingRegisterTypes, bindingTypes: program.bindingTypes,
             binderNames: program.binderNames, functions: program.functions,
             authoredAlgorithm: program.authoredAlgorithm)

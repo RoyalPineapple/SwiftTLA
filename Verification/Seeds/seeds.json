@@ -1832,6 +1832,26 @@
     "why": "The original action and overflow operands survive, but the matched failed site and earlier unread write of 7 disappear."
   },
   {
+    "id": "conversion-route-published-unchecked",
+    "construct": "value entering a union: publication",
+    "file": "Sources/SwiftTLACompiler/IR/IRProgram.swift",
+    "find": "        try validateProjections()\n",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "ResolvedConversionRouteTests",
+    "why": "An integer routed to the Boolean alternative of a union reaches the generated Swift, where it no longer builds or selects the wrong case."
+  },
+  {
+    "id": "finite-member-conversion-takes-first-alternative",
+    "construct": "finite value entering a union",
+    "file": "Sources/SwiftTLACompiler/IR/CompiledTypeInputs.swift",
+    "find": "targets.firstIndex(of: source).map(ResolvedUnionInjection.alternative) ?? .members",
+    "replace": "targets.firstIndex(of: source).map(ResolvedUnionInjection.alternative) ?? .alternative(0)",
+    "expect_layer": "tests",
+    "expect_test": "ResolvedConversionRouteTests",
+    "why": "A value that is 1 or TRUE enters an integer alternative as a whole, so TRUE has no valid representation."
+  },
+  {
     "id": "variant-switch-accepts-foreign-declaration",
     "construct": "switch over an enum with payloads",
     "file": "Sources/SwiftTLACompiler/IR/CompiledEnums+Variants.swift",
