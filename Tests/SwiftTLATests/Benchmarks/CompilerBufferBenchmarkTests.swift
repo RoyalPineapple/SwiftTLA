@@ -167,8 +167,10 @@ struct CompilerBufferBenchmarkTests {
         let (reportedPath, step) = try selected.get()
         try #require(reportedPath == .inPlace, "Expected both collection writes on the in-place path; found \(reportedPath as Any)")
         let body = try #require(step)
-        try #require(body.contains("[_key0 - 1] = _element0") && body.contains("[_key1 - 1] = _element1"),
-            "The tested step must commit two element stores to its buffers")
+        for (field, ordinal) in [("left", 0), ("right", 1)] {
+            let store = "SwiftTLA._nativeSequenceReplaceInPlace(&_value_\(field)_\(ordinal), at: _key\(ordinal), with: _element\(ordinal))"
+            try #require(body.contains(store), "The tested step must replace one element of \(field) in its own buffer")
+        }
         let files = [
             ("BufferMachine.swift", source),
             ("Client.swift", bufferClient(ownership: mode, width: width)),
