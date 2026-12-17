@@ -65,6 +65,8 @@ package enum CompiledOperation: Hashable, Sendable {
     case tupleSwapping
     case sequenceSelect(BinderID)
     case recordLiteral([String])
+    /// The record of a declared enum case. Its operands are the case's `recordFields`, the tag first.
+    indirect case variantLiteral(CompiledVariantCase)
     case recordAccess(String)
     case domain
     case functionLiteral(BinderID)
@@ -87,8 +89,7 @@ package enum CompiledOperation: Hashable, Sendable {
     case checkedCall(CheckedOperatorCall, origin: OperatorID?, operatorParameters: Set<OperatorID>)
     case operatorApplication(CompiledFormalOperator, [CompiledFormalCallArgument])
     case letIn([OperatorID])
-    /// Children: the subject, then one value for each arm.
-    case variantSwitch([CompiledVariantArm])
+    indirect case variantSwitch(CompiledVariantSwitch)
 
     package var diagnosticName: String {
         Mirror(reflecting: self).children.first?.label ?? String(describing: self)
@@ -123,18 +124,18 @@ package struct IRExpr: Hashable, Sendable {
     package let resultType: CompiledValueType
     private let operands: [Self]
 
-    /// Compatibility projection for flat readers. Structural walks use the named operands directly.
+    /// The direct operand expressions, in the order of `forEachStructuralOperand` and without their roles.
+    ///
+    /// Use it in a walk that treats every operand alike, and to index an operation whose operand count is fixed.
+    /// Do not index it for a CASE, a fold or a variant switch: there a position does not say whether an operand is
+    /// a condition, a result or OTHER. Read the structured operation, or `forEachStructuralOperand`, instead.
+    /// It omits the arguments of an `operatorApplication`, which the operation holds, and the definitions of a
+    /// `letIn`, which the operator table holds.
     package var children: [Self] {
         switch operation {
-        case .caseExpr(let selection):
+        case .caseExpr, .foldFunction, .variantSwitch:
             var projected: [Self] = []
-            projected.reserveCapacity(selection.operandCount)
-            selection.forEachOperand { _, expression in projected.append(expression) }
-            return projected
-        case .foldFunction(let fold):
-            var projected: [Self] = []
-            projected.reserveCapacity(3)
-            fold.forEachOperand(reversed: false) { _, expression in projected.append(expression) }
+            forEachStructuralOperand { _, expression in projected.append(expression) }
             return projected
         default: return operands
         }
@@ -151,6 +152,7 @@ package struct IRExpr: Hashable, Sendable {
         case ordinary(Int)
         case selection(CompiledCase.OperandRole)
         case fold(CompiledFold.OperandRole)
+        case variant(CompiledVariantSwitch.OperandRole)
     }
 
     func forEachStructuralOperand(reversed: Bool = false, _ visit: (OperandRole, Self) throws -> Void) rethrows {
@@ -159,11 +161,21 @@ package struct IRExpr: Hashable, Sendable {
             try selection.forEachOperand(reversed: reversed) { try visit(.selection($0), $1) }
         case .foldFunction(let fold):
             try fold.forEachOperand(reversed: reversed) { try visit(.fold($0), $1) }
+        case .variantSwitch(let selection):
+            try selection.forEachOperand(reversed: reversed) { try visit(.variant($0), $1) }
         default:
             for offset in operands.indices {
                 let index = reversed ? operands.count - 1 - offset : offset
                 try visit(.ordinary(index), operands[index])
             }
+        }
+    }
+
+    /// Whether the operation selects one of several values, so that every value takes the type of the whole.
+    var isSelection: Bool {
+        switch operation {
+        case .caseExpr, .variantSwitch: true
+        default: false
         }
     }
 
@@ -175,6 +187,8 @@ package struct IRExpr: Hashable, Sendable {
             mapped = try .caseExpr(selection.mapOperands { try rewrite(.selection($0), $1) })
         case .foldFunction(let fold):
             mapped = try .foldFunction(fold.mapOperands { try rewrite(.fold($0), $1) })
+        case .variantSwitch(let selection):
+            mapped = try .variantSwitch(selection.mapOperands { try rewrite(.variant($0), $1) })
         default: return nil
         }
         return .init(operation: mapped, resultType: resultType, children: [])
@@ -186,7 +200,7 @@ package struct IRExpr: Hashable, Sendable {
         switch operation {
         case .value, .integerSet, .stringSet, .typeParameterValues, .stateVariable, .boundValue,
              .checkingRegister, .checkingLevel, .checkingDiameter, .controlLocation, .operatorReference,
-             .operatorApplication, .caseExpr, .foldFunction:
+             .operatorApplication, .caseExpr, .foldFunction, .variantSwitch:
             expected = 0
         case .setCheckingRegister, .negate, .assertView, .nextState, .convert, .not, .printT, .cardinality,
              .powerSet, .sequenceSet, .unionAll, .tupleAccess, .tupleLength, .tupleHead, .tupleTail,
@@ -201,7 +215,11 @@ package struct IRExpr: Hashable, Sendable {
         case .ifThenElse, .tupleReplacing, .tupleSwapping, .except:
             expected = 3
         case .recordLiteral(let fields): expected = fields.count
-        case .variantSwitch(let arms): expected = 1 + arms.count
+        case .variantLiteral(let declared):
+            guard operands.first?.computation.operation == .value(.string(declared.tag)) else {
+                throw CompiledValueType.diagnostic("expression.variantLiteral", "the tag does not name the case \(declared.name)")
+            }
+            expected = declared.recordFieldNames.count
         case .checkedCall(let annotation, _, _): expected = annotation.parameters.count
         case .enabledAction:
             guard children.count <= 1 else {
@@ -219,7 +237,7 @@ package struct IRExpr: Hashable, Sendable {
 
     /// Validate the representations on the resolved occurrence and its resolved child.
     func validateResolvedConversion(from source: Self, in types: CompiledTypeContext,
-                                    checks: inout [ResolvedProjectionPair: Bool]) throws {
+                                    checks: inout [ResolvedProjectionPair: ResolvedReadProjection]) throws {
         guard types.canProjectRead(source.resultType, to: resultType, checks: &checks) else {
             throw CompiledValueType.diagnostic("conversion",
                 "cannot convert checked \(source.resultType.swiftType) to \(resultType.swiftType)")

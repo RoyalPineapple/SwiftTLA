@@ -2331,8 +2331,7 @@ extension ParserSession {
                 func armSwitch(_ body: (CompiledVariantCase) -> (bindings: [String?], value: StateExpr)) -> StateExpr {
                     .variantSwitch(subject, variant.cases.map { other in
                         let arm = body(other)
-                        return .init(caseName: other.name, labels: other.labels, bindings: arm.bindings, body: arm.value,
-                            tag: other.tag, tagField: other.tagField)
+                        return .init(variant: variant, declaration: other, bindings: arm.bindings, body: arm.value)
                     })
                 }
                 let unbound = { (other: CompiledVariantCase) in [String?](repeating: nil, count: other.payload.count) }

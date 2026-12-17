@@ -27,7 +27,6 @@ package struct CompiledCase: Hashable, Sendable {
 
     var branchCount: Int { remaining.count + 1 }
     var lastBranch: CompiledCaseBranch { remaining.last ?? first }
-    var operandCount: Int { branchCount * 2 + (otherwise == nil ? 0 : 1) }
 
     func branch(at index: Int) -> CompiledCaseBranch {
         index == 0 ? first : remaining[index - 1]
@@ -436,6 +435,8 @@ package struct CompiledOperatorDefinition: Sendable {
     package let isRecursive: Bool
     /// Lexically enclosing values read by this declaration, including nested bodies.
     package let capturedBindings: Set<BinderID>
+    /// Every value bound around this declaration. No call can make it capture any other value.
+    package let enclosingBindings: Set<BinderID>
     /// Calls can also depend on the captures of other local declarations.
     package let referencedOperators: Set<OperatorID>
     var declaredResultType: CompiledValueType?
@@ -765,6 +766,12 @@ package struct CompiledOperators: Sendable {
                     pending.insert(caller)
                 }
             }
+        }
+        // An operator that it calls can need a value bound elsewhere, such as inside a recursive caller.
+        for (id, definition) in definitions {
+            guard let required = dependencies[id] else { continue }
+            dependencies[id] = .init(bindings: required.bindings.intersection(definition.enclosingBindings),
+                operators: required.operators)
         }
         self.dependencies = dependencies
     }

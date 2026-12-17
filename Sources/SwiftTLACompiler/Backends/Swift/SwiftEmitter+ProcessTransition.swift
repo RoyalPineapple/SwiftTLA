@@ -11,7 +11,7 @@ extension SwiftEmitter {
     func processTransitionDeclarations() throws -> [DeclSyntax] {
         let edges = model.processTransitionPlans.sorted { $0.key.ordinal < $1.key.ordinal }
         guard let counter = edges.first?.value.counter else { return [] }
-        guard edges.allSatisfy({ $0.value.counter == counter && !$0.value.allowsPending }) else {
+        guard edges.allSatisfy({ $0.value.counter == counter }) else {
             throw unsupported("typed Unit process transition layout")
         }
         let locations = Set(edges.flatMap { [$0.value.from, $0.value.to] }).sorted { $0.ordinal < $1.ordinal }
@@ -66,34 +66,7 @@ extension SwiftEmitter {
     mutating func processActionImplementation(
         _ action: CompiledAction, edge: NativeProcessTransitionPlan.Edge, name: String
     ) throws -> (declarations: [DeclSyntax], body: StepBody) {
-        guard action.bindings.isEmpty, machineArguments.isEmpty, !convertsAuthoredStorage, !edge.allowsPending,
-              case .straightLine(let steps) = stepShape(for: action, body: action.body),
-              case .predicate(let entry, _)? = steps.first, entry.operation == .equal,
-              entry.children.count == 2, entry.children[0].operation == .stateVariable(edge.counter),
-              matchesProcessLocation(entry.children[1], edge.from), entry.guardObservation == nil else {
-            throw unsupported("typed Unit process entry for \(name)")
-        }
-        var payload: [CompactStep] = []
-        var foundDestination = false
-        for step in steps.dropFirst() {
-            switch step {
-            case .write(let target, let value, _) where target == edge.counter:
-                guard !foundDestination, matchesProcessLocation(value, edge.to) else {
-                    throw unsupported("typed Unit process destination for \(name)")
-                }
-                foundDestination = true
-            case .binding(_, let value, _), .write(_, let value, _), .predicate(let value, _):
-                guard !readsProcessControl(value, counter: edge.counter), !step.readsEnabledness else {
-                    throw unsupported("typed Unit process operand for \(name)")
-                }
-                payload.append(step)
-            case .condition, .otherwise, .end, .choice:
-                throw unsupported("typed Unit process branch for \(name)")
-            }
-        }
-        guard foundDestination else { throw unsupported("missing typed Unit process destination for \(name)") }
-
-        let body = try stepBody(action, steps: payload, name: name)
+        let body = try stepBody(action, steps: edge.payload, name: name)
         let copies = try body.variables.filter(\.writes).map { "var \(variable($0.id)) = \(try stateValue($0.id))" }
         let prepare = try stepBodyCall(body, action: action, value: { id, writes in
             try writes ? variable(id) : stateValue(id)
@@ -149,18 +122,5 @@ extension SwiftEmitter {
             return true
         }
         """
-    }
-
-    private func matchesProcessLocation(_ value: IRExpr, _ id: ControlLocationID) -> Bool {
-        value.children.isEmpty && (value.operation == .controlLocation(id) || value.operation == .value(.controlLocation(id)))
-    }
-
-    private func readsProcessControl(_ value: IRExpr, counter: VariableID) -> Bool {
-        var pending = [value]
-        while let operand = pending.popLast() {
-            if operand.operation == .stateVariable(counter) { return true }
-            pending.append(contentsOf: operand.children)
-        }
-        return false
     }
 }

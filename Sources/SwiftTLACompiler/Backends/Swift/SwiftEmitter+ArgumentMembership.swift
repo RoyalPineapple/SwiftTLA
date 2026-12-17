@@ -135,7 +135,7 @@ extension SwiftEmitter {
             guard projections[binder] == nil, pattern.resultType == binders[binder] else { return false }
             projections[binder] = path
             return true
-        case .recordLiteral, .tupleLiteral:
+        case .recordLiteral, .variantLiteral, .tupleLiteral:
             let fields: [CompiledValueType]
             switch pattern.resultType {
             case .record(let declared), .nominalRecord(_, let declared): fields = declared.map(\.type)
@@ -179,7 +179,7 @@ extension SwiftEmitter {
         case .value, .boundValue: return true
         case .stateVariable(let id): return !needsStateProjection(id)
         case .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .and, .or, .not,
-             .ifThenElse, .recordAccess, .tupleAccess, .recordLiteral, .tupleLiteral, .setLiteral:
+             .ifThenElse, .recordAccess, .tupleAccess, .recordLiteral, .variantLiteral, .tupleLiteral, .setLiteral:
             return expression.children.allSatisfy(cannotFail)
         default: return false
         }

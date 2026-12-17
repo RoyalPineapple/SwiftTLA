@@ -303,20 +303,19 @@ package struct TypeChecker: Sendable {
     ) {
         let id = operation.declarationID
         let dependencies = inputs.semantics.operators.dependencies[id]
-        let valuesInScope: [BinderID: CompiledValueType]
+        let values: [BinderID: CompiledValueType]
         switch operation {
         case .lambda:
             let required = dependencies?.bindings ?? []
-            valuesInScope = bindings.filter { required.contains($0.key) }
+            values = bindings.filter { required.contains($0.key) }
         case .reference:
-            valuesInScope = localCaptures[id] ?? [:]
+            // The LET recorded the values in scope there, for this operator and for every operator that it needs.
+            // An operator declared inside its body can capture more, but only there.
+            values = localCaptures[id] ?? [:]
         }
-        var values = valuesInScope
         var callbacks: [OperatorID: CheckedCallbackIdentity] = [:]
-        let requiredOperators = (dependencies?.operators ?? []).union([id])
-        for dependency in requiredOperators.sorted(by: { $0.ordinal < $1.ordinal }) {
+        for dependency in (dependencies?.operators ?? []).union([id]) {
             if let callback = boundOperators[dependency] { callbacks[dependency] = callback.identity }
-            values.merge(localCaptures[dependency] ?? [:]) { current, _ in current }
         }
         return (values, callbacks)
     }
@@ -348,6 +347,7 @@ package struct TypeChecker: Sendable {
     }
 
     package mutating func checkProgram() throws -> CheckedIR {
+        try inputs.requireBindersInScope()
         var checkingRegisterInitializations: [CheckingRegisterID: IRExpr] = [:]
         for register in inputs.layout.checkingRegisters {
             guard let type = inputs.checkingRegisterTypes[register.id], type.resolved,
@@ -531,26 +531,17 @@ package struct TypeChecker: Sendable {
             }
         }
         let refinements = try inputs.refinements.map { refinement in
-            let declarations = refinement.abstract.layout.variables
-            guard declarations.count == refinement.variableMappings.count else {
-                throw CompilationDiagnostic(code: .incompleteRefinementMapping, stage: .binding,
-                    path: "refinements.\(refinement.name).mappings",
-                    expected: "one mapping for each abstract variable", actual: "mapping count differs",
-                    nextSafeAction: "Map every abstract variable before generating native code.")
-            }
-            let mappings = try zip(declarations, refinement.variableMappings).map { variable, mapping in
+            try refinement.mapQueries { variable, expression in
                 do {
-                    return try mapping.map {
-                        try checkOperand($0, expected: refinement.abstract.variableTypes[variable.id]!)
+                    guard let expected = refinement.abstract.variableTypes[variable.id] else {
+                        throw CompiledValueType.diagnostic("refinement", "missing abstract target type")
                     }
+                    return try checkOperand(expression, expected: expected)
                 } catch let diagnostic as CompilationDiagnostic {
                     throw Self.contextualDiagnostic("refinements.\(refinement.name).mappings.\(variable.declaration.name)",
                         causedBy: diagnostic)
                 }
             }
-            return CompiledRefinementProgram(id: refinement.id, name: refinement.name, instance: refinement.instance,
-                operator: refinement.operator, abstract: refinement.abstract,
-                variableMappings: mappings)
         }
         let generatedRefinements = try inputs.generatedRefinements.map { refinement in
             try refinement.mapBindings { binding in
@@ -809,17 +800,6 @@ package struct TypeChecker: Sendable {
         case (_, .named): return rhs
         default: return try CompiledValueType.merge(lhs, rhs)
         }
-    }
-
-    /// The fields of a variant case's record and their types: the tag, then the payload tuple or labelled values.
-    private static func variantFields(_ declared: CompiledVariantCase) -> [CompiledFieldType] {
-        var fields = [CompiledFieldType(name: declared.tagField, type: .string)]
-        if let labels = declared.labels {
-            fields += zip(labels, declared.payload).map { CompiledFieldType(name: $0, type: $1) }
-        } else if !declared.payload.isEmpty {
-            fields.append(.init(name: CompiledVariantCase.valuesField, type: .tuple(declared.payload)))
-        }
-        return fields
     }
 
     private func checkedType(
@@ -1343,18 +1323,18 @@ package struct TypeChecker: Sendable {
             guard let expression = ancestors.last else {
                 throw CompiledValueType.diagnostic("checking", "missing checked occurrence")
             }
-            if refineOperands, case .caseExpr(let selection) = expression.operation {
+            if refineOperands, expression.isSelection {
                 let before = pending.count
                 pending.append(.completeOccurrence(annotation))
-                try selection.forEachOperand(reversed: true) { role, source in
-                    let operand = IRExpr.OperandRole.selection(role)
+                try expression.forEachStructuralOperand(reversed: true) { operand, source in
                     guard let child = structuredFrames.last?[operand] else {
-                        throw CompiledValueType.diagnostic("case", "missing checked arm operand")
+                        throw CompiledValueType.diagnostic(expression.diagnosticName, "missing checked arm operand")
                     }
                     let expected: CompiledValueType
-                    switch role {
-                    case .condition: expected = .bool
-                    case .value, .otherwise: expected = annotation.computationType
+                    switch operand {
+                    case .selection(.condition): expected = .bool
+                    case .selection, .variant(.body): expected = annotation.computationType
+                    case .variant(.subject), .fold, .ordinary: return
                     }
                     if child.resultType != expected {
                         pending.append(contentsOf: [.discard, .retainStructuredOperand(operand), .check(source, expected: expected)])
@@ -1439,13 +1419,13 @@ package struct TypeChecker: Sendable {
                         ancestors.append(expression)
                         structuredFrames.append([:])
                         pending.append(.caseOperands(.condition(0), type: expected, expected: expected))
-                    case .variantSwitch:
-                        // The subject first: its variant gives each arm's payload types.
+                    case .variantSwitch(let selection):
+                        // The subject first: its type must be the enum whose cases the arms name.
                         ancestors.append(expression)
-                        operandFrames.append([:])
+                        structuredFrames.append([:])
                         pending.append(contentsOf: [
-                            .variantArm(index: 1, type: expected, expected: expected),
-                            .discard, .retainOperand(0), .check(expression.children[0], expected: .unknown)
+                            .variantArm(index: 0, type: expected, expected: expected),
+                            .discard, .retainStructuredOperand(.variant(.subject)), .check(selection.subject, expected: .unknown)
                         ])
                     case .recordAccess(_):
                         let source = expression.children[0]
@@ -1542,21 +1522,18 @@ package struct TypeChecker: Sendable {
                         operandFrames.append([:])
                         pending.append(contentsOf: [.updateKey(expected: expected), .discard, .retainOperand(0), .check(source, expected: expected)])
                     case .recordLiteral(let declarations):
-                        let record = zip(declarations, expression.children).map { CompiledRecordEntry(name: $0, value: $1) }
-                        if case .named(let name) = expression.resultType, let variant = enums.variants[name] {
-                            // A case of an enum with payloads: the tag names the case, the other fields its payload.
-                            guard case .value(.string(let tag)) = expression.children.first?.operation,
-                                  let declared = variant.variantCase(tagged: tag),
-                                  declarations == declared.recordFieldNames else {
-                                throw CompiledValueType.diagnostic("variant.\(name)", "a case of \(name) is a tagged record of its declared case")
-                            }
-                            _ = try CompiledValueType.merge(expression.resultType, expected)
-                            ancestors.append(expression)
+                        if let (literal, declared) = try enums.variantLiteral(expression, expected: expected) {
+                            ancestors.append(literal)
                             operandFrames.append([:])
-                            pending.append(contentsOf: [.finishRecord(expected: expression.resultType),
-                                .recordFields(record[...], expected: .record(Self.variantFields(declared)))])
+                            pending.append(contentsOf: [.finish(expected: expected), .result(literal.resultType)])
+                            for (index, field) in declared.recordFields.enumerated().reversed() {
+                                pending.append(contentsOf: [
+                                    .discard, .retainOperand(index), .check(expression.children[index], expected: field.type)
+                                ])
+                            }
                             break
                         }
+                        let record = zip(declarations, expression.children).map { CompiledRecordEntry(name: $0, value: $1) }
                         let context: CompiledValueType
                         if case .nominalRecord = expression.resultType {
                             context = try CompiledValueType.merge(expression.resultType, expected)
@@ -2494,33 +2471,22 @@ package struct TypeChecker: Sendable {
                     }()
                 case .variantArm(let index, let type, let expected):
                     try { () throws in
-                    guard let expression = ancestors.last, case .variantSwitch(let arms) = expression.operation,
-                          let subject = operandFrames.last?[0] else {
+                    guard case .variantSwitch(let selection)? = ancestors.last?.operation,
+                          let subject = structuredFrames.last?[.variant(.subject)] else {
                         throw CompiledValueType.diagnostic("variant", "missing checked switch")
                     }
-                    guard case .named(let name) = subject.resultType, let variant = enums.variants[name] else {
-                        throw CompiledValueType.diagnostic("variant", "a switch reads a value of an enum with payloads, "
-                            + "not \(subject.resultType.swiftType)")
-                    }
-                    if index == expression.children.count {
+                    if index == 0 { try selection.validateSubject(subject.resultType, in: enums) }
+                    if index == selection.armCount {
                         let checked = try checkedType(type, expected: expected)
                         results.append(checked.type)
-                        try finish(.init(type: checked.type, computationType: checked.computationType,
-                            operandContexts: [subject.resultType] + Array(repeating: checked.computationType, count: arms.count)),
-                            in: &self)
+                        try finish(checked, in: &self)
                         return
                     }
-                    let arm = arms[index - 1]
-                    guard let declared = variant.variantCase(named: arm.caseName), declared.payload.count == arm.binders.count else {
-                        throw CompiledValueType.diagnostic("variant.\(name)", "\(name) has no case \(arm.caseName) "
-                            + "with \(arm.binders.count) payload values")
-                    }
-                    for (binder, payload) in zip(arm.binders, declared.payload) {
-                        if let binder { bindings[binder] = payload }
-                    }
+                    let arm = selection.arm(at: index)
+                    for payload in arm.boundPayloads { bindings[payload.binder] = payload.type }
                     pending.append(contentsOf: [
                         .variantArmValue(index: index + 1, expected: expected),
-                        .retainOperand(index), .check(expression.children[index], expected: type)
+                        .retainStructuredOperand(.variant(.body(index))), .check(arm.body, expected: type)
                     ])
                     }()
                 case .variantArmValue(let index, let expected):
@@ -2859,18 +2825,6 @@ package struct TypeChecker: Sendable {
                         }
                         return .init(name: name, type: child.resultType)
                     }
-                    if case .named(let name) = expected, let variant = enums.variants[name],
-                       case .value(.string(let tag))? = ancestors.last?.children.first?.operation,
-                       let declared = variant.variantCase(tagged: tag) {
-                        let declaredFields = Self.variantFields(declared)
-                        for (field, declaration) in zip(fields, declaredFields) {
-                            _ = try CompiledValueType.merge(declaration.type, field.type)
-                        }
-                        let checked = try checkedType(expected, expected: expected, operandContexts: declaredFields.map(\.type))
-                        results.append(checked.type)
-                        try finish(checked, in: &self)
-                        return
-                    }
                     let operandContexts = fields.map(\.type)
                     let result: CompiledValueType
                     if case .nominalRecord(_, let declared) = expected {
@@ -3062,6 +3016,7 @@ package struct TypeChecker: Sendable {
              .greaterThan, .greaterOrEqual, .integerRange:
             operands = [.int, .int]
         case .negate: operands = [.int]
+        case .variantLiteral(let declared): operands = declared.recordFields.map(\.type)
         case .and, .or: operands = [.bool, .bool]
         case .not: operands = [.bool]
         case .ifThenElse: operands = [.bool, type, type]

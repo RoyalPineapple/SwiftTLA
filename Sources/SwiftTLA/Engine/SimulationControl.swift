@@ -782,42 +782,6 @@ struct SimulationControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.tracesDone, SimulationControl.Machine._nativeFormalVisit3)
             return true
         }
-        private struct _Updates: Sendable {
-
-            var _value_phase_0: Phase? = nil
-            var _value_outcome_1: Outcome? = nil
-            var _value_result_2: TraceResult? = nil
-            var _value_eligible_3: SwiftTLA.TLAValue.BooleanLiteralType? = nil
-            var _value_tracesDone_4: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_depth_5: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-
-            func merging(_ other: Self) -> Self? {
-                var result = self
-                guard SwiftTLA._nativeMergeUpdate(&result._value_phase_0, other._value_phase_0) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_outcome_1, other._value_outcome_1) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_result_2, other._value_result_2) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_eligible_3, other._value_eligible_3) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_tracesDone_4, other._value_tracesDone_4) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_depth_5, other._value_depth_5) else {
-                    return nil
-                }
-
-                return result
-            }
-            func applying(to state: Snapshot) -> Snapshot {
-                Snapshot(state: State(phase: _value_phase_0 ?? state.state.phase, outcome: _value_outcome_1 ?? state.state.outcome, result: _value_result_2 ?? state.state.result, eligible: _value_eligible_3 ?? state.state.eligible, tracesDone: _value_tracesDone_4 ?? state.state.tracesDone, depth: _value_depth_5 ?? state.state.depth))
-            }
-        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

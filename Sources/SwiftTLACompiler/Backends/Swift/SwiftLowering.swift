@@ -109,7 +109,7 @@ enum SwiftLowering: Sendable {
             return entryReads(node.children[eager ? 0 : 1], parameters: parameters)
         case .add, .subtract, .multiply, .negate,
              .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not,
-             .recordLiteral, .tupleLiteral, .setLiteral,
+             .recordLiteral, .variantLiteral, .tupleLiteral, .setLiteral,
              .cardinality, .tupleLength, .tupleHead, .tupleTail, .domain, .sequenceFromSet, .sequenceFromFunction, .powerSet, .sequenceSet, .unionAll:
             var bindings: [BinderID] = []
             for child in node.children {

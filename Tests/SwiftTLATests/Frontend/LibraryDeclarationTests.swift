@@ -194,6 +194,45 @@ struct LibraryDeclarationTests {
         }
     }
 
+    private enum ReadingLibrary: TLALinked {
+        static var tlaSwiftName: String { "ReadingLibrary" }
+        static var tlaLinkage: TLALinkage {
+            .librarySource("""
+                enum ReadingLibrary {
+                    enum Reading: Hashable, Sendable { case level(Int); case none }
+                    static func advance(_ value: Int) -> Int {
+                        switch Reading.level(value) {
+                        case .level(let amount): amount
+                        case .none: 0
+                        }
+                    }
+                }
+                """)
+        }
+    }
+
+    /// The model's type table holds the model's own declarations. It has no entry for the library's `Reading`.
+    @Test("A library's own enum with payloads is refused, also where the model declares a different enum of that name", arguments: [
+        ("", "a switch reads a value of an enum with payloads"),
+        ("enum Reading: Hashable, Sendable { case none; case level(Int) }", "the switch names the cases of a different declaration")
+    ])
+    func rejectsLibraryEnumWithPayloads(declaration: String, reason: String) throws {
+        let source = """
+            @TLAModel struct ReadingClient {
+                \(declaration)
+                var count: Int = 0
+                @Action("advance") mutating func advance() { count = ReadingLibrary.advance(count) }
+            }
+            """
+        do {
+            _ = try CompiledModel(fixtureSource: source, declarationNamed: "ReadingClient",
+                linked: TLAStandardLibrary.linked + [ReadingLibrary.self])
+            Issue.record("Compiled a library enum that the model does not declare")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.actual.contains(reason), "\(diagnostic)")
+        }
+    }
+
     @Test("A reached linked namespace retains the declaration after a deep unused helper")
     func readsCompleteLinkedLibrarySource() throws {
         let model = try CompiledModel(fixtureSource: Self.source(), declarationNamed: "LibraryCounter",

@@ -15,34 +15,80 @@ extension ExecutableFieldIdentityTests {
         let root = rendered.tlaBundle.root.tla
         let name = try #require(rendered.actions.first { $0.sourceName == "advance" }).emittedBaseName
 
-        func read(in source: String) throws -> (first: String, second: String, operand: ExprSyntax) {
-            let parsed = TLAPlusParser.Parser.parse(source: source)
-            try #require(!parsed.hasError)
-            let action = try #require(parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }
-                .first { $0.definedName == name })
-            var expression = action.body
-            var bindings: [OperatorDeclSyntax] = []
-            while bindings.count < 3 {
-                while let group = expression.as(ParenExprSyntax.self) { expression = group.expression }
-                let scope = try #require(expression.as(LetExprSyntax.self), "Expected ordered LET in \(expression)")
-                try #require(scope.definitions.count == 1)
-                let definition = try #require(scope.definitions.first?.as(OperatorDeclSyntax.self))
-                bindings.append(definition)
-                expression = scope.body
-            }
-            return (try #require(bindings[0].definedName), try #require(bindings[1].definedName), bindings[2].body)
-        }
-
-        let original = try read(in: root)
+        let original = try orderedReads(of: name, in: root)
         try #require(original.first != original.second)
         try #require(original.operand.trimmedDescription == original.second)
-        var bytes = Array(root.utf8)
-        let start = original.operand.positionAfterSkippingLeadingTrivia.utf8Offset
-        let end = original.operand.endPositionBeforeTrailingTrivia.utf8Offset
-        bytes.replaceSubrange(start..<end, with: original.first.utf8)
-        let stale = try read(in: String(decoding: bytes, as: UTF8.self))
+        let stale = try orderedReads(of: name, in: readingFirstWrite(of: name, in: root))
         #expect(stale.operand.trimmedDescription == stale.first)
         #expect(stale.operand.trimmedDescription != stale.second)
+    }
+
+    /// The authored turn writes x = 0, x = 1, y = x, x = y + 1. The altered module differs only in the third read,
+    /// so it ends with x = 1 and y = 0 instead of x = 2 and y = 1.
+    @Test("Pinned TLC accepts the authored parameterized writes and rejects a module that reads the superseded one",
+          .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
+    func configuredStaleParameterizedRead(stale: Bool) throws {
+        let model = try compiledFixture(ParameterizedWrites.self, in: "ParameterizedWriteIdentityFixtures.swift")
+        let rendered = try model.render()
+        let bundle = rendered.tlaBundle
+        let distinct = try #require(rendered.actions.first { $0.sourceName == "distinct" }).emittedBaseName
+        func number(_ value: Int) -> String {
+            bundle.usesConfiguredInt64 ? ConfiguredInt64.literal(value) : String(value)
+        }
+        let original = bundle.root.tla
+        let root = stale ? try readingFirstWrite(of: distinct, in: original) : original
+        try #require((root != original) == stale)
+        let probe = "ParameterizedReadProbe"
+        let result = try runProbe(bundle: bundle, root: root, name: probe, probe: """
+            ---- MODULE \(probe) ----
+            EXTENDS \(bundle.root.name), TLC
+            ProbeNext == x = \(number(0)) /\\ \(distinct)(\(number(1)))
+            AuthoredWrites ==
+                /\\ z = \(number(0))
+                /\\ IF x = \(number(0)) THEN y = \(number(0)) ELSE x = \(number(2)) /\\ y = \(number(1))
+            ExpectedTotal == TLCGet("stats").distinct = 2
+            ====
+            """, cfg: """
+            INIT Init
+            NEXT ProbeNext
+            CHECK_DEADLOCK FALSE
+            INVARIANT AuthoredWrites
+            POSTCONDITION ExpectedTotal
+            """, id: stale ? "parameterized-stale-read" : "parameterized-ordered-read")
+        try #require(result.outcome == (stale ? .safetyViolation : .completed), "\(result.output)")
+        #expect(result.output.contains("Invariant AuthoredWrites is violated") == stale, "\(result.output)")
+    }
+
+    /// The names of the first two ordered definitions of an action, and the body of the third.
+    private func orderedReads(
+        of action: String, in source: String
+    ) throws -> (first: String, second: String, operand: ExprSyntax) {
+        let parsed = TLAPlusParser.Parser.parse(source: source)
+        try #require(!parsed.hasError)
+        let declaration = try #require(parsed.module.units.compactMap { $0.as(OperatorDeclSyntax.self) }
+            .first { $0.definedName == action })
+        var expression = declaration.body
+        var bindings: [OperatorDeclSyntax] = []
+        while bindings.count < 3 {
+            while let group = expression.as(ParenExprSyntax.self) { expression = group.expression }
+            let scope = try #require(expression.as(LetExprSyntax.self), "Expected ordered LET in \(expression)")
+            try #require(scope.definitions.count == 1)
+            let definition = try #require(scope.definitions.first?.as(OperatorDeclSyntax.self))
+            bindings.append(definition)
+            expression = scope.body
+        }
+        return (try #require(bindings[0].definedName), try #require(bindings[1].definedName), bindings[2].body)
+    }
+
+    /// The same module, except that the third ordered definition of the action reads the first write, not the second.
+    private func readingFirstWrite(of action: String, in source: String) throws -> String {
+        let reads = try orderedReads(of: action, in: source)
+        try #require(reads.first != reads.second && reads.operand.trimmedDescription == reads.second)
+        var bytes = Array(source.utf8)
+        let start = reads.operand.positionAfterSkippingLeadingTrivia.utf8Offset
+        let end = reads.operand.endPositionBeforeTrailingTrivia.utf8Offset
+        bytes.replaceSubrange(start..<end, with: reads.first.utf8)
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     @Test("Pinned TLC observes ordered parameterized writes before overflow and a false guard",

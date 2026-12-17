@@ -42,6 +42,24 @@ struct BehavioralMutationTests {
             """)
     }
 
+    /// Three seats reach 19 states. If a philosopher can eat while a neighbor still holds the left fork, the machine
+    /// reaches 287, and neighbors eat together in 9 of them. A separate search outside SwiftTLA gave these counts.
+    @Test("The Dining Philosophers machine keeps neighbors from eating together only with the left fork's holder check",
+          arguments: [false, true])
+    func nativeDiningForkHolderMutation(mutated: Bool) throws {
+        let file = packageRoot().appendingPathComponent(
+            "Ports/Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift")
+        let source = try replacing("canEatAtStart = leftFork.holder == process && rightFork", with: "canEatAtStart = rightFork",
+            in: String(contentsOf: file, encoding: .utf8), when: mutated)
+        let observation = try nativeObservation(source: source, packageInternal: true, body: #"""
+            let graph = try DiningPhilosophersModel.Machine.ValidationScenario.run("ThreeSeats",
+                configuration: .init(tableSize: 3), checking: [.TypeOK, .ExclusiveAccess]).explore(maximumStates: 1_000)
+            let shared = graph.safetyViolations.values.filter { $0 == [.invariant(.ExclusiveAccess)] }
+            print("\(graph.transitions.count),\(graph.safetyViolations.count),\(shared.count)")
+            """#)
+        #expect(observation == (mutated ? "287,9,9" : "19,0,0"))
+    }
+
     private func overflowSource(mutated: Bool) throws -> String {
         try replacing("        count = limit + 1\n", with: "", in: """
             import SwiftTLA

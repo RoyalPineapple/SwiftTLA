@@ -19,9 +19,10 @@ struct NativeAuthoredStateStorageTests {
         let membership = try #require(members["_invariant1"])
         #expect(membership.contains("SwiftTLA._nativeSetContains("))
         #expect(membership.contains("SwiftTLA._nativeFunctionValue(at: Key.`second`, in: state.state.members)"))
-        let updates = try #require(members["_Updates"])
-        #expect(updates.contains("values: _value_values_0 ?? state.state.values"))
-        #expect(updates.contains("members: _value_members_1 ?? state.state.members"))
+        let shift = try #require(members["_visitSuccessors0"])
+        #expect(shift.contains("var _value_values_0 = state.state.values"), "\(shift)")
+        #expect(shift.contains("var _value_members_1 = state.state.members"), "\(shift)")
+        #expect(shift.contains("Snapshot(state: State(values: _value_values_0, members: _value_members_1))"), "\(shift)")
         for (name, source) in members {
             #expect(!source.contains("checkedProjection") && !source.contains("_nativeCheckedProjection"), "\(name) projects stored state")
         }

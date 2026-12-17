@@ -12,6 +12,13 @@ struct SharedDeclarationTests {
         static var tlaLinkage: TLALinkage { .source(SharedPhase._tlaSource) }
     }
 
+    private enum LinkedReading: TLALinked {
+        static var tlaSwiftName: String { "SharedReading" }
+        static var tlaLinkage: TLALinkage {
+            .source("enum SharedReading: Hashable, Sendable { case none; case level(amount: Int, limit: Int) }")
+        }
+    }
+
     /// A model that names the shared types. `types` declares them nested instead, for the comparison below.
     private static func queue(named name: String, types: String = "") -> String {
         """
@@ -129,6 +136,35 @@ struct SharedDeclarationTests {
             #expect(!swift.contains("enum SharedPhase"))
             #expect(!swift.contains("struct SharedTicket"))
         }
+    }
+
+    @Test("two models build and switch over one shared enum with payloads by its declared cases", arguments: ["FirstGauge", "SecondGauge"])
+    func modelsShareEnumWithPayloads(name: String) throws {
+        let source = """
+            @TLAModel struct \(name) {
+                var reading: SharedReading = SharedReading.none
+
+                static func limit(_ value: SharedReading) -> Int {
+                    switch value {
+                    case .none: 0
+                    case .level(_, let bound): bound
+                    }
+                }
+
+                @Action("measure") mutating func measure() {
+                    require(Self.limit(reading) == 0)
+                    reading = SharedReading.level(amount: 1, limit: 3)
+                }
+            }
+            """
+        let tla = try CompiledModel(fixtureSource: source, declarationNamed: name, linked: Self.linked + [LinkedReading.self])
+            .render().tlaBundle.root.tla
+        // Hand-written expectation: each case is a record tagged with its name, and the switch reads that tag.
+        #expect(tla.contains(#"reading = [tag |-> "none"]"#), "\(tla)")
+        #expect(tla.contains(#"[tag |-> "level", amount |-> 1, limit |-> 3]"#), "\(tla)")
+        let (limit, value) = try RecursiveDataContractTests.definition(of: "limit", in: tla)
+        #expect(limit.contains("(CASE (\(value)).tag = \"none\" -> 0 [] (\(value)).tag = \"level\" -> "
+            + "(LET bound == (\(value)).limit IN bound))"), "\(tla)")
     }
 
     @Test("generated Swift names a shared type at top level, not as a member of the model")

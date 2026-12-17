@@ -1,46 +1,87 @@
+import SwiftTLA
+
 extension IRAction {
+    /// The rebuild cases hold a node's own parts until its children are rewritten.
+    private enum TraversalWork {
+        case visit(IRAction, IRStructuralScope)
+        case existsAction(BinderID, IRExpr)
+        case define(IRDefinition, IRExpr)
+        case ifElse(IRExpr)
+        case and
+        case or
+    }
+
     func traverse(
         scope: IRStructuralScope, mode: IRStructuralMode,
         observe: IRStructuralObserver, expression: IRStructuralExpression
     ) rethrows -> Self {
-        // Swift 6.4 miscompiles the rethrow path when the switch is inlined in this closure.
-        try IRStructuralChildren<Self>.walk([self], scope: scope, mode: mode) {
-            try $0.structuralChildren(scope: $1, observe: observe, expression: expression)
-        }[0]
+        var pending: [TraversalWork] = [.visit(self, scope)]
+        var results: [Self] = []
+        while let work = pending.popLast() {
+            switch work {
+            case .visit(let action, let scope):
+                let leaf = try action.visit(
+                    scope: scope, mode: mode, observe: observe, expression: expression, pending: &pending)
+                if mode == .rewrite, let leaf { results.append(leaf) }
+            case .existsAction(let binder, let domain):
+                results.append(.existsAction(binder, domain, results.removeLast()))
+            case .define(let definition, let value):
+                results.append(.define(definition, value, results.removeLast()))
+            case .ifElse(let condition):
+                let no = results.removeLast()
+                results.append(.ifElse(condition, results.removeLast(), no))
+            case .and:
+                let right = results.removeLast()
+                results.append(.and(results.removeLast(), right))
+            case .or:
+                let right = results.removeLast()
+                results.append(.or(results.removeLast(), right))
+            }
+        }
+        return mode == .read ? self : results[0]
     }
 
-    private func structuralChildren(
-        scope: IRStructuralScope, observe: IRStructuralObserver, expression: IRStructuralExpression
-    ) rethrows -> IRStructuralChildren<Self> {
+    /// Visits this node's own parts. Returns the visited leaf, or schedules the children and, for a rewrite, the rebuild.
+    private func visit(
+        scope: IRStructuralScope, mode: IRStructuralMode,
+        observe: IRStructuralObserver, expression: IRStructuralExpression,
+        pending: inout [TraversalWork]
+    ) rethrows -> Self? {
         switch self {
         case .assign(let target, let value):
             try observe(.actionDestination(target), scope)
-            let updated = try expression(value, scope, .assignmentValue(target))
-            return .leaf { .assign(target, updated) }
+            return .assign(target, try expression(value, scope, .assignmentValue(target)))
         case .unchanged(let target):
             try observe(.actionDestination(target), scope)
-            return .leaf { self }
+            return self
         case .guard_(let predicate):
-            let updated = try expression(predicate, scope, .condition)
-            return .leaf { .guard_(updated.recordingGuard(predicate.guardObservation)) }
+            return .guard_(try expression(predicate, scope, .condition).recordingGuard(predicate.guardObservation))
         case .existsAction(let binder, let domain, let body):
             try observe(.actionBinder(binder), scope)
             let updated = try expression(domain, scope, .domain)
-            return .branch([body], scope.binding(binder)) { .existsAction(binder, updated, $0[0]) }
+            if mode == .rewrite { pending.append(.existsAction(binder, updated)) }
+            pending.append(.visit(body, scope.binding(binder)))
         case .define(let definition, let value, let body):
-            let binder = definition.binder
-            try observe(.actionBinder(binder), scope)
+            try observe(.actionBinder(definition.binder), scope)
             if let target = definition.target { try observe(.actionDestination(target), scope) }
             let updated = try expression(value, scope, .value)
-            return .branch([body], scope.binding(binder)) { .define(definition, updated, $0[0]) }
+            if mode == .rewrite { pending.append(.define(definition, updated)) }
+            pending.append(.visit(body, scope.binding(definition.binder)))
         case .ifElse(let condition, let yes, let no):
             let updated = try expression(condition, scope, .condition)
-            return .branch([yes, no], scope) { .ifElse(updated, $0[0], $0[1]) }
+            if mode == .rewrite { pending.append(.ifElse(updated)) }
+            pending.append(.visit(no, scope))
+            pending.append(.visit(yes, scope))
         case .and(let left, let right):
-            return .branch([left, right], scope) { .and($0[0], $0[1]) }
+            if mode == .rewrite { pending.append(.and) }
+            pending.append(.visit(right, scope))
+            pending.append(.visit(left, scope))
         case .or(let left, let right):
-            return .branch([left, right], scope) { .or($0[0], $0[1]) }
+            if mode == .rewrite { pending.append(.or) }
+            pending.append(.visit(right, scope))
+            pending.append(.visit(left, scope))
         }
+        return nil
     }
 }
 

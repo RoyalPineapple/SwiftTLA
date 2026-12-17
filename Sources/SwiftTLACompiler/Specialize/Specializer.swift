@@ -66,7 +66,8 @@ private final class Specializer {
     var letDeclaringFunctions: [OperatorID: Set<ResolvedFunctionID>] = [:]
     /// The operator that each resolved function is an instance of.
     var functionOperators: [OperatorID] = []
-    var projectionChecks: [ResolvedProjectionPair: Bool] = [:]
+    var projectionChecks: [ResolvedProjectionPair: ResolvedReadProjection] = [:]
+    var checkedProjectionRoutes = CheckedProjectionRoutes()
     var resolvedExpressions: [CheckedCallSite: IRExpr] = [:]
     private var functions: [FunctionResolution] = []
     var functionIDs: [CheckedOperatorSpecialization: ResolvedFunctionID] = [:]
@@ -110,14 +111,11 @@ private final class Specializer {
                 definitionName: $0.definitionName, expression: try root($0.expression))
         }
         let refinements = try checked.refinements.map { refinement in
-            CompiledRefinementProgram(id: refinement.id, name: refinement.name, instance: refinement.instance,
-                operator: refinement.operator, abstract: refinement.abstract,
-                variableMappings: try refinement.variableMappings.map { try $0.map(root) })
+            try refinement.mapQueries { _, expression in try root(expression) }
         }
         let generatedRefinements = try checked.generatedRefinements.map { refinement in
             try refinement.map(root)
         }
-        let projections = Set(projectionChecks.compactMap { pair, allowed in allowed ? pair : nil })
         let resolvedFunctions: [ResolvedFunction] = try functions.map { resolution in
             guard case .resolved(let function) = resolution else { return try require(nil) }
             return function
@@ -139,7 +137,8 @@ private final class Specializer {
             requiredStandardModules: inputs.requiredStandardModules, layout: inputs.layout,
             expressionOutlining: outlines, operatorParameters: export, behavior: behavior, refinements: refinements,
             generatedRefinements: generatedRefinements, enums: types.enums,
-            projections: projections, variableTypes: checked.variableTypes,
+            projections: projectionChecks.filter { $0.value != .rejected }, checkedProjectionRoutes: checkedProjectionRoutes,
+            variableTypes: checked.variableTypes,
             checkingRegisterTypes: inputs.checkingRegisterTypes, bindingTypes: checked.bindingTypes, binderNames: binderNames,
             functions: resolvedFunctions,
             authoredFunctionNames: authoredFunctionNames(allowingCallbacks: export.map { Set($0.signatures.keys) } ?? []),
@@ -319,11 +318,18 @@ private final class Specializer {
                    let parameter = captures[.init(callbacks: [], binder: binder)] {
                     operation = .boundValue(parameter)
                 }
-                if case .boundValue(let binder) = operation, binderNames[binder] == nil {
-                    throw CompiledValueType.diagnostic("resolution.binding[\(binder.ordinal)]", "no declaration for the resolved binder")
+                if case .boundValue(let binder) = operation {
+                    guard binderNames[binder] != nil else {
+                        throw CompiledValueType.diagnostic("resolution.binding[\(binder.ordinal)]", "no declaration for the resolved binder")
+                    }
+                    // A read can have a wider type than its declaration, and its emission then converts it.
+                    if let stored = self.checked.bindingTypes[binder] {
+                        _ = types.canProjectRead(stored, to: node.resultType, checks: &projectionChecks)
+                    }
                 }
                 if case .assertView = operation, let source = children.first {
-                    _ = types.canProjectRead(source.resultType, to: node.resultType, checks: &projectionChecks)
+                    checkedProjectionRoutes.resolve(source.resultType, to: node.resultType, in: types,
+                        checks: &projectionChecks)
                 }
                 if case .convert = operation, let source = children.first {
                     try node.validateResolvedConversion(from: source, in: types, checks: &projectionChecks)

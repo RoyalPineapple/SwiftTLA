@@ -116,7 +116,7 @@ struct RefinementDeclarationTests {
     #expect(refinement.name == "Refines")
     #expect(refinement.abstract.variableTypes.values.allSatisfy { $0 == .int })
     #expect(refinement.variableMappings.count == 1)
-    #expect(refinement.variableMappings.first?.expression.resultType == .int)
+    #expect(refinement.variableMappings.first?.query.expression.resultType == .int)
     #expect(refinement.abstract.behavior.actions.count == 1)
   }
 
@@ -310,7 +310,7 @@ struct RefinementDeclarationTests {
     let compilation = try concrete.compile()
     let refinement = try #require(compilation.refinements.first)
     let mapping = try #require(refinement.variableMappings.first)
-    #expect(mapping.enabledActions == Set(compilation.semantics.behavior.actions.map(\.id)))
+    #expect(mapping.query.enabledActions == Set(compilation.semantics.behavior.actions.map(\.id)))
   }
 
   @Test("refinement owns instance substitutions")

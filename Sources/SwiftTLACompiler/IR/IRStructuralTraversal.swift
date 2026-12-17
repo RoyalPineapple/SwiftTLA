@@ -99,52 +99,5 @@ enum IRStructuralMode {
     }
 }
 
-/// A node provides ordered children and the constructor that gives those children their roles.
-/// The driver has no action or statement cases, and visits children even on unselected branches.
-enum IRStructuralChildren<Node> {
-    case leaf(() -> Node)
-    case branch([Node], IRStructuralScope, ([Node]) -> Node)
-    case branches([Node], [Node], IRStructuralScope, ([Node], [Node]) -> Node)
-
-    private enum Work {
-        case visit(Node, IRStructuralScope)
-        case finish(Int, ([Node]) -> Node)
-    }
-
-    static func walk(
-        _ roots: [Node], scope: IRStructuralScope, mode: IRStructuralMode,
-        _ describe: (Node, IRStructuralScope) throws -> Self
-    ) rethrows -> [Node] {
-        var pending = roots.reversed().map { Work.visit($0, scope) }
-        var results: [Node] = []
-
-        func enqueue(_ children: [Node], _ childScope: IRStructuralScope, _ build: @escaping ([Node]) -> Node) {
-            if mode == .rewrite { pending.append(.finish(children.count, build)) }
-            pending.append(contentsOf: children.reversed().map { .visit($0, childScope) })
-        }
-
-        while let task = pending.popLast() {
-            switch task {
-            case .visit(let node, let scope):
-                switch try describe(node, scope) {
-                case .leaf(let build):
-                    if mode == .rewrite { results.append(build()) }
-                case .branch(let children, let childScope, let build):
-                    enqueue(children, childScope, build)
-                case .branches(let first, let second, let childScope, let build):
-                    enqueue(first + second, childScope) { children in
-                        build(Array(children.prefix(first.count)), Array(children.dropFirst(first.count)))
-                    }
-                }
-            case .finish(let arity, let build):
-                let children = Array(results.suffix(arity))
-                results.removeLast(arity)
-                results.append(build(children))
-            }
-        }
-        return mode == .read ? roots : results
-    }
-}
-
 typealias IRStructuralExpression = (IRExpr, IRStructuralScope, IRStructuralRole) throws -> IRExpr
 typealias IRStructuralObserver = (IRStructuralNode, IRStructuralScope) throws -> Void

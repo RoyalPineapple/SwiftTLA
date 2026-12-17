@@ -169,8 +169,7 @@ extension ParserSession {
                     bodyScope = bodyScope.extending(binding: name, to: .variable(name), shape: type)
                 }
                 guard let body = decodeTypedFacadeValue(bodySyntax, scope: bodyScope) else { return nil }
-                arms.append(.init(caseName: pattern.caseName, labels: declared.labels, bindings: bindings, body: body,
-                    tag: declared.tag, tagField: declared.tagField))
+                arms.append(.init(variant: variant, declaration: declared, bindings: bindings, body: body))
             }
         }
         // `default` stands for each case the switch does not name, in declaration order.
@@ -178,9 +177,8 @@ extension ParserSession {
             guard let otherwise else {
                 return failure("A `switch` over \(typeName) handles every case; `.\(declared.name)` is missing.")
             }
-            arms.append(.init(caseName: declared.name, labels: declared.labels,
-                bindings: Array(repeating: nil, count: declared.payload.count), body: otherwise,
-                tag: declared.tag, tagField: declared.tagField))
+            arms.append(.init(variant: variant, declaration: declared,
+                bindings: Array(repeating: nil, count: declared.payload.count), body: otherwise))
         }
         let order = variant.cases.map(\.name)
         arms.sort { order.firstIndex(of: $0.caseName)! < order.firstIndex(of: $1.caseName)! }

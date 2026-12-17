@@ -39,6 +39,23 @@ package struct CompiledEnums: Sendable {
         return members
     }
 
+    /// The values that a finite type declares, in order; nil for a type that declares none.
+    func declaredMembers(of type: CompiledValueType) -> [CompiledValue]? {
+        let members: [CompiledValue]
+        switch type {
+        case .finite(let values): members = values
+        case .named(let name): members = domains[name]?.sorted() ?? []
+        default: return nil
+        }
+        return members.isEmpty ? nil : members
+    }
+
+    /// The declared values of a type or of the alternatives of a union.
+    func finiteMembers(of type: CompiledValueType) -> [CompiledValue] {
+        guard let alternatives = type.unionAlternatives else { return declaredMembers(of: type) ?? [] }
+        return Set(alternatives.flatMap(finiteMembers)).sorted()
+    }
+
     /// The enums whose cases carry payloads, by name. A value type names one as `.named(name)`.
     package let variants: [String: CompiledVariantType]
 
@@ -73,12 +90,8 @@ package final class CompiledTypeInputs: Sendable {
         types: CompiledTypeContext,
         resolveSourceType: (String) throws -> CompiledValueType
     ) throws {
-        refinements = try compilation.refinements.map { refinement in
-            let abstractInputs = try CompiledTypeInputs(compilation: refinement.abstract,
-                types: types, resolveSourceType: resolveSourceType)
-            return .init(id: refinement.id, name: refinement.name, instance: refinement.instance, operator: refinement.operator,
-                abstract: try Pipeline.typedIR(abstractInputs),
-                variableMappings: refinement.variableMappings)
+        refinements = try compilation.refinements.map {
+            try .init(source: $0, types: types, resolveSourceType: resolveSourceType)
         }
         generatedRefinements = compilation.generatedRefinements
         identity = compilation.identity
@@ -154,44 +167,60 @@ package struct CompiledTypeContext: Sendable {
     }
 
     package func canProjectRead(_ source: CompiledValueType, to expected: CompiledValueType) -> Bool {
-        var checks: [ResolvedProjectionPair: Bool] = [:]
+        var checks: [ResolvedProjectionPair: ResolvedReadProjection] = [:]
         return canProjectRead(source, to: expected, checks: &checks)
     }
 
     /// Record component results during checking so conversion planning does not walk them again.
     package func canProjectRead(
         _ source: CompiledValueType, to expected: CompiledValueType,
-        checks: inout [ResolvedProjectionPair: Bool]
+        checks: inout [ResolvedProjectionPair: ResolvedReadProjection]
     ) -> Bool {
-        if source == expected { return true }
+        resolveReadProjection(source, to: expected, checks: &checks) != .rejected
+    }
+
+    func resolveReadProjection(
+        _ source: CompiledValueType, to expected: CompiledValueType,
+        checks: inout [ResolvedProjectionPair: ResolvedReadProjection]
+    ) -> ResolvedReadProjection {
+        if source == expected { return .standard }
         let pair = ResolvedProjectionPair(source: source, target: expected)
         if let allowed = checks[pair] { return allowed }
-        let allowed = checkProjection(source, to: expected, checks: &checks)
-        checks[pair] = allowed
-        return allowed
+        let decision = checkProjection(source, to: expected, checks: &checks)
+        checks[pair] = decision
+        return decision
     }
 
     private func checkProjection(
         _ source: CompiledValueType, to expected: CompiledValueType,
-        checks: inout [ResolvedProjectionPair: Bool]
-    ) -> Bool {
+        checks: inout [ResolvedProjectionPair: ResolvedReadProjection]
+    ) -> ResolvedReadProjection {
         if let sources = source.unionAlternatives {
             return sources.map { canProjectRead($0, to: expected, checks: &checks) }.allSatisfy { $0 }
+                ? .standard : .rejected
         }
         if let targets = expected.unionAlternatives {
-            let members: [CompiledValue]?
-            switch source {
-            case .finite(let values): members = values
-            case .named(let name): members = namedDomains[name].map(Array.init)
-            default: members = nil
+            if membersConvertSeparately(source), let members = enums.declaredMembers(of: source) {
+                guard members.allSatisfy({ canProjectRead(.finite([$0]), to: expected, checks: &checks) }) else { return .rejected }
+                return .union(targets.firstIndex(of: source).map(ResolvedUnionInjection.alternative) ?? .members)
             }
-            if let members, !members.isEmpty {
-                return members.allSatisfy { member in
-                    targets.filter { canProjectRead(.finite([member]), to: $0, checks: &checks) }.count == 1
-                }
-            }
-            return targets.filter { canProjectRead(source, to: $0, checks: &checks) }.count == 1
+            let candidates = targets.indices.filter { canProjectRead(source, to: targets[$0], checks: &checks) }
+            return candidates.count == 1 ? .union(.alternative(candidates[0])) : .rejected
         }
+        return checkNonUnionProjection(source, to: expected, checks: &checks) ? .standard : .rejected
+    }
+
+    /// The members of a finite type can enter different alternatives of a union. The type of one member is its
+    /// own conversion.
+    func membersConvertSeparately(_ type: CompiledValueType) -> Bool {
+        guard let members = enums.declaredMembers(of: type), let first = members.first else { return false }
+        return type != .finite([first])
+    }
+
+    private func checkNonUnionProjection(
+        _ source: CompiledValueType, to expected: CompiledValueType,
+        checks: inout [ResolvedProjectionPair: ResolvedReadProjection]
+    ) -> Bool {
         switch (source, expected) {
         case (.dictionary(let a, let b), .dictionary(let c, let d)):
             let key = canProjectRead(a, to: c, checks: &checks)

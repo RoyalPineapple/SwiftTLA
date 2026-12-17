@@ -92,6 +92,19 @@ package struct ResolvedProjectionPair: Hashable, Sendable {
     package let target: CompiledValueType
 }
 
+/// How a value enters a union. A finite type whose members enter different alternatives has one conversion
+/// for each member, recorded from the type that holds that member alone.
+package enum ResolvedUnionInjection: Equatable, Sendable {
+    case alternative(Int)
+    case members
+}
+
+package enum ResolvedReadProjection: Equatable, Sendable {
+    case rejected
+    case standard
+    case union(ResolvedUnionInjection)
+}
+
 package struct IRProgram: Sendable {
     /// The specialized graph and its backend metadata, awaiting publication.
     struct Storage: Sendable {
@@ -107,7 +120,9 @@ package struct IRProgram: Sendable {
         let refinements: [CompiledRefinementProgram]
         let generatedRefinements: [CompiledGeneratedModelRefinement]
         let enums: CompiledEnums
-        let projections: Set<ResolvedProjectionPair>
+        var projections: [ResolvedProjectionPair: ResolvedReadProjection]
+        /// Only the specializer plans these routes. No later pass can change one.
+        let checkedProjectionRoutes: CheckedProjectionRoutes
         let variableTypes: [VariableID: CompiledValueType]
         let checkingRegisterTypes: [CheckingRegisterID: CompiledValueType]
         let bindingTypes: [BinderID: CompiledValueType]
@@ -129,6 +144,7 @@ package struct IRProgram: Sendable {
         self.storage = storage
         // A checked call can still have no specialized target. Validate the graph that both emitters will actually see.
         // [Compiler invariants](../README.md#program-publication)
+        try validateProjections()
         try validateResolution()
         try validateInitializationDependencies()
         try validateDomains()
@@ -149,7 +165,8 @@ package struct IRProgram: Sendable {
     package var generatedRefinements: [CompiledGeneratedModelRefinement] { storage.generatedRefinements }
     package var enums: CompiledEnums { storage.enums }
     /// Implicit conversions required by this program, including their components.
-    package var projections: Set<ResolvedProjectionPair> { storage.projections }
+    package var projections: [ResolvedProjectionPair: ResolvedReadProjection] { storage.projections }
+    var checkedProjectionRoutes: CheckedProjectionRoutes { storage.checkedProjectionRoutes }
     package var variableTypes: [VariableID: CompiledValueType] { storage.variableTypes }
     package var checkingRegisterTypes: [CheckingRegisterID: CompiledValueType] { storage.checkingRegisterTypes }
     package var bindingTypes: [BinderID: CompiledValueType] { storage.bindingTypes }
@@ -180,7 +197,11 @@ package struct IRProgram: Sendable {
     package var symmetryNames: [String] { moduleMetadata.symmetrySets.map(\.variableName) }
     package var moduleName: String { moduleMetadata.name }
     package func canProject(source: CompiledValueType, to target: CompiledValueType) -> Bool {
-        source == target || projections.contains(.init(source: source, target: target))
+        resolvedProjection(source: source, to: target) != .rejected
+    }
+
+    func resolvedProjection(source: CompiledValueType, to target: CompiledValueType) -> ResolvedReadProjection {
+        source == target ? .standard : projections[.init(source: source, target: target)] ?? .rejected
     }
 
     /// The model's key type parameters that its state or configuration holds, in name order.
@@ -288,7 +309,27 @@ package struct CompiledRefinementProgram: Sendable {
     let instance: ModuleInstanceID
     let `operator`: RefinementDecl.Operator
     package let abstract: IRProgram
-    package let variableMappings: [CompiledStateQuery]
+    package private(set) var variableMappings: [BoundRefinementVariable]
+
+    init(source: CompiledRefinement, types: CompiledTypeContext,
+         resolveSourceType: (String) throws -> CompiledValueType) throws {
+        id = source.id
+        name = source.name
+        instance = source.instance
+        self.operator = source.operator
+        // The mappings name the variables of this same module.
+        abstract = try Pipeline.typedIR(CompiledTypeInputs(compilation: source.abstract,
+            types: types, resolveSourceType: resolveSourceType))
+        variableMappings = source.variableMappings
+    }
+
+    func mapQueries(_ transform: (CompiledVariableLayout, IRExpr) throws -> IRExpr) rethrows -> Self {
+        var result = self
+        result.variableMappings = try variableMappings.map { binding in
+            try binding.map { try transform(binding.target, $0) }
+        }
+        return result
+    }
 }
 
 extension IRProgram {
@@ -300,11 +341,11 @@ extension IRProgram {
 
     private func validateResolution() throws {
         try validateCatalogs()
-        var pending: [IRExpr] = []
+        var roots: [(expression: IRExpr, scope: IRStructuralScope)] = []
         let variables = Set(layout.variables.map(\.id))
         try visitExpressionRoots(observe: { node, scope in
             try validateStructuralNode(node, in: scope, variables: variables)
-        }) { expression, _, _ in pending.append(expression) }
+        }) { expression, scope, _ in roots.append((expression, scope)) }
         for (index, function) in functions.enumerated() {
             for (offset, parameter) in function.parameters.enumerated() where !parameter.type.resolved {
                 throw CompiledValueType.unresolvedDiagnostic(parameter.type, at: "function[\(index)].parameter[\(offset)]")
@@ -314,9 +355,22 @@ extension IRProgram {
             }
         }
         let locations = Set(layout.controlLocations.map(\.id))
-        _ = try containsExpression(in: pending) { expression in
+        _ = try containsExpression(in: roots.map(\.expression)) { expression in
             try validateResolvedExpression(expression, locations: locations)
             return false
+        }
+        // Specialization replaces captured binders with parameters, so check the scopes that the emitters will see.
+        var scopes = BinderScopeCheck(parameters: layout.parameters)
+        for root in roots { try scopes.require(root.expression, in: root.scope, at: path(of: root.scope.owner)) }
+        for refinement in refinements {
+            for mapping in refinement.variableMappings {
+                // A mapped record can keep its own declared type, so the two types agree when merging adds nothing.
+                let type = mapping.query.expression.resultType
+                if let expected = refinement.abstract.variableTypes[mapping.target.id],
+                   (try? CompiledValueType.merge(type, expected)) == type { continue }
+                throw Self.incompleteResolution("refinements.\(refinement.name).mappings.\(mapping.target.declaration.name)",
+                    "the mapped value does not have the type of the abstract variable")
+            }
         }
     }
 
@@ -367,6 +421,20 @@ extension IRProgram {
             throw Self.incompleteResolution("expression.controlLocation[\(id.ordinal)]", "no resolved control location")
         case .enabledAction(let id) where !behavior.actions.indices.contains(id.ordinal):
             throw Self.incompleteResolution("expression.enabledAction[\(id.ordinal)]", "no resolved action for enabledness")
+        case .variantSwitch(let selection):
+            try selection.validateSubject(selection.subject.resultType, in: enums)
+            for binder in selection.boundBinders where binderNames[binder] == nil {
+                throw Self.incompleteResolution("expression.binder[\(binder.ordinal)]", "no declaration for the resolved binder")
+            }
+        case .recordLiteral, .variantLiteral:
+            try enums.validateRecordLiteral(expression)
+        case .convert where !canProject(source: expression.children[0].resultType, to: expression.resultType):
+            throw Self.invalidConversion(from: expression.children[0].resultType, to: expression.resultType)
+        case .assertView:
+            let source = expression.children[0].resultType
+            if source.unionAlternatives == nil, expression.resultType.unionAlternatives != nil, source != expression.resultType {
+                _ = try unionInjection(from: source, to: expression.resultType)
+            }
         case .checkedCall, .operatorReference, .operatorApplication, .letIn:
             throw Self.incompleteResolution("expression.\(expression.operation.diagnosticName)", "unresolved formal operation after specialization")
         default: break
@@ -378,15 +446,15 @@ extension IRProgram {
     ) throws {
         switch node {
         case .action(let action):
-            try action.body.verifyBranchwiseContinuation(at: actionBodyPath(action.id))
+            try action.body.verifyBranchwiseContinuation(at: path(of: scope.owner))
         case .actionDestination(let target):
             guard variables.contains(target) else {
-                throw Self.incompleteResolution(actionBodyPath(scope),
+                throw Self.incompleteResolution(path(of: scope.owner),
                     "no state declaration for destination \(target.ordinal)")
             }
         case .actionBinder(let binder):
             guard binderNames[binder] != nil else {
-                throw Self.incompleteResolution(actionBodyPath(scope), "no declaration for binder \(binder.ordinal)")
+                throw Self.incompleteResolution(path(of: scope.owner), "no declaration for binder \(binder.ordinal)")
             }
         case .plusCalProcedure(let id):
             guard let declaration = layout.procedure(id), declaration.algorithm == authoredAlgorithm?.algorithmName else {
@@ -394,11 +462,11 @@ extension IRProgram {
             }
         case .plusCalDestination(let target):
             guard variableTypes[target] != nil else {
-                throw Self.incompleteResolution(plusCalPath(scope), "no state declaration for destination \(target.ordinal)")
+                throw Self.incompleteResolution(path(of: scope.owner), "no state declaration for destination \(target.ordinal)")
             }
         case .plusCalStep(let label):
             guard let owner = plusCalOwner(scope), layout.controlLocation(label)?.owner == owner else {
-                throw Self.incompleteResolution(plusCalPath(scope), "step \(label.ordinal) belongs to a different or missing control owner")
+                throw Self.incompleteResolution(path(of: scope.owner), "step \(label.ordinal) belongs to a different or missing control owner")
             }
         case .plusCalTransfer(let id):
             guard let algorithm = authoredAlgorithm?.algorithmName,
@@ -406,31 +474,13 @@ extension IRProgram {
                   let destination = layout.controlLocation(id),
                   destination.owner == owner || destination.owner == .generated(algorithm: algorithm,
                       purpose: CompilerControlSymbol.done.rawValue) else {
-                throw Self.incompleteResolution(plusCalPath(scope), "exit \(id.ordinal) belongs to a different or missing control owner")
+                throw Self.incompleteResolution(path(of: scope.owner), "exit \(id.ordinal) belongs to a different or missing control owner")
             }
         case .plusCalCall(let id, let count):
             guard let procedure = authoredAlgorithm?.procedures.first(where: { $0.id == id }),
                   procedure.parameters.count == count else {
-                throw Self.incompleteResolution(plusCalPath(scope), "call \(id.ordinal) has no matching procedure signature")
+                throw Self.incompleteResolution(path(of: scope.owner), "call \(id.ordinal) has no matching procedure signature")
             }
-        }
-    }
-
-    private func actionBodyPath(_ id: ActionID) -> String {
-        "actions.\(self[id].declaration.name).body"
-    }
-
-    private func actionBodyPath(_ scope: IRStructuralScope) -> String {
-        if case .action(let id) = scope.owner { return actionBodyPath(id) }
-        return "actions"
-    }
-
-    private func plusCalPath(_ scope: IRStructuralScope) -> String {
-        switch scope.owner {
-        case .sequential: "authoredPlusCal.sequentialSteps"
-        case .process(let index): "authoredPlusCal.processes[\(index)]"
-        case .procedure(let id): "authoredPlusCal.procedures[\(id.ordinal)]"
-        default: "authoredPlusCal"
         }
     }
 

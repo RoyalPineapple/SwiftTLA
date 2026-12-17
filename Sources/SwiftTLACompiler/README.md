@@ -4,6 +4,8 @@ The compiler resolves a Swift model into one program for native execution and fo
 
 ## Validation policy
 
+**When two pieces of information must always agree, store their relationship in one place.** Give the relationship one owner. Derive lookup tables and output views from it. Keep independent evidence independent.
+
 **Never discard a semantic decision a later pass will need to make again.** Preserve the selected declaration, operation, conversion or failure payload in the resolved program. A consumer chooses how to emit it. When an independent check recomputes an expected result, keep its inputs independent of the decision under test.
 
 For every proposed check, ask whether a different representation could make the invalid combination impossible. Prefer required fields, scoped references and restricted constructors when all producers can use them. Validate external input where it enters the compiler. Check properties that depend on the complete program after specialization and properties that depend on live state at execution.
@@ -29,7 +31,7 @@ A dictionary keyed by destination loses the first write. To detect a stale read 
 
 ## Program publication
 
-Type checking can finish before the concrete instances of a generic function are known. The [pipeline](Driver/Pipeline.swift) separates checked input, specialized storage and the sealed program accepted by emitters. Final validation covers references, declarations, initialization, domains and postconditions.
+Type checking can finish before the concrete instances of a generic function are known. The [pipeline](Driver/Pipeline.swift) separates checked input, specialized storage and the sealed program accepted by emitters. Final validation covers references, declarations, binder scopes, initialization, domains and postconditions.
 
 An in-range slot establishes that a declaration exists. Establishing ownership also requires its originating scope or a validated import mapping. Exercise the same ordinal in two scopes, a missing declaration, a foreign control destination and a valid polymorphic call. A lookup can be removed once every construction and rewrite path preserves the stronger reference.
 

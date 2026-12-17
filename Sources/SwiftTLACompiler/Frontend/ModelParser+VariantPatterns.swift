@@ -175,11 +175,10 @@ extension ParserSession {
         bindings = Self.used(bindings, by: body)
         let arms = match.variant.cases.map { declared in
             declared.name == match.declared.name
-                ? StateVariantArm(caseName: declared.name, labels: declared.labels, bindings: bindings,
-                    body: body ?? .value(.bool(true)), tag: declared.tag, tagField: declared.tagField)
-                : StateVariantArm(caseName: declared.name, labels: declared.labels,
-                    bindings: Array(repeating: nil, count: declared.payload.count), body: .value(.bool(false)),
-                    tag: declared.tag, tagField: declared.tagField)
+                ? StateVariantArm(variant: match.variant, declaration: declared,
+                    bindings: bindings, body: body ?? .value(.bool(true)))
+                : StateVariantArm(variant: match.variant, declaration: declared,
+                    bindings: Array(repeating: nil, count: declared.payload.count), body: .value(.bool(false)))
         }
         return .variantSwitch(match.subject, arms)
     }
@@ -187,9 +186,8 @@ extension ParserSession {
     /// `value`, read from the matched payload where the subject is known to hold the matched case: a `switch` with
     /// the matching arm alone.
     private func variantProjection(_ match: VariantMatch, _ value: StateExpr) -> StateExpr {
-        .variantSwitch(match.subject, [.init(caseName: match.declared.name, labels: match.declared.labels,
-            bindings: Self.used(match.bindings, by: value), body: value, tag: match.declared.tag,
-            tagField: match.declared.tagField)])
+        .variantSwitch(match.subject, [.init(variant: match.variant, declaration: match.declared,
+            bindings: Self.used(match.bindings, by: value), body: value)])
     }
 
     /// The bindings `value` reads; a payload value it does not read is not bound.

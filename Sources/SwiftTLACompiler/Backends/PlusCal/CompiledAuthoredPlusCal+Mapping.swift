@@ -84,56 +84,113 @@ extension CompiledAuthoredPlusCalStep {
         observe: IRStructuralObserver, expression: IRStructuralExpression
     ) rethrows -> Self {
         try observe(.plusCalStep(label), scope)
-        let statements = try IRStructuralChildren<CompiledAuthoredPlusCalStatement>.walk(statements, scope: scope, mode: mode) {
-            try $0.traverse(scope: $1, mode: mode, observe: observe, expression: expression)
-        }
+        let statements = try CompiledAuthoredPlusCalStatement.traverse(
+            statements, scope: scope, mode: mode, observe: observe, expression: expression)
         let condition = try loopCondition.map { try expression($0, scope, .condition) }
         return mode.assemble(self) { .init(label: label, statements: statements, loopCondition: condition) }
     }
 }
 
 extension CompiledAuthoredPlusCalStatement {
-    fileprivate func traverse(
-        scope: IRStructuralScope, mode: IRStructuralMode,
+    /// The rebuild cases hold a statement's own parts and the size of each body until the bodies are rewritten.
+    private enum TraversalWork {
+        case visit(CompiledAuthoredPlusCalStatement, IRStructuralScope)
+        case letBinding(BinderID, IRExpr, count: Int)
+        case with(BinderID, IRExpr, count: Int)
+        case ifElse(IRExpr, yes: Int, no: Int)
+        case either(first: Int, second: Int)
+    }
+
+    fileprivate static func traverse(
+        _ statements: [Self], scope: IRStructuralScope, mode: IRStructuralMode,
         observe: IRStructuralObserver, expression: IRStructuralExpression
-    ) rethrows -> IRStructuralChildren<Self> {
+    ) rethrows -> [Self] {
+        var pending: [TraversalWork] = []
+        schedule(statements, scope, on: &pending)
+        var results: [Self] = []
+        while let work = pending.popLast() {
+            switch work {
+            case .visit(let statement, let scope):
+                let leaf = try statement.visit(
+                    scope: scope, mode: mode, observe: observe, expression: expression, pending: &pending)
+                if mode == .rewrite, let leaf { results.append(leaf) }
+            case .letBinding(let binder, let value, let count):
+                let body = takeLast(count, from: &results)
+                results.append(.letBinding(variable: binder, value: value, body))
+            case .with(let binder, let domain, let count):
+                let body = takeLast(count, from: &results)
+                results.append(.with(variable: binder, source: domain, body))
+            case .ifElse(let condition, let yesCount, let noCount):
+                let no = takeLast(noCount, from: &results)
+                let yes = takeLast(yesCount, from: &results)
+                results.append(.ifElse(condition, yes, no))
+            case .either(let firstCount, let secondCount):
+                let second = takeLast(secondCount, from: &results)
+                let first = takeLast(firstCount, from: &results)
+                results.append(.either(first, second))
+            }
+        }
+        return mode == .read ? statements : results
+    }
+
+    private static func schedule(
+        _ statements: [Self], _ scope: IRStructuralScope, on pending: inout [TraversalWork]
+    ) {
+        for statement in statements.reversed() { pending.append(.visit(statement, scope)) }
+    }
+
+    private static func takeLast(_ count: Int, from results: inout [Self]) -> [Self] {
+        let body = Array(results.suffix(count))
+        results.removeLast(count)
+        return body
+    }
+
+    /// Visits this statement's own parts. Returns the visited leaf, or schedules the bodies and, for a rewrite, the rebuild.
+    private func visit(
+        scope: IRStructuralScope, mode: IRStructuralMode,
+        observe: IRStructuralObserver, expression: IRStructuralExpression,
+        pending: inout [TraversalWork]
+    ) rethrows -> Self? {
         switch self {
         case .when(let condition):
-            let updated = try expression(condition, scope, .condition)
-            return .leaf { .when(updated) }
+            return .when(try expression(condition, scope, .condition))
         case .assert(let condition):
-            let updated = try expression(condition, scope, .condition)
-            return .leaf { .assert(updated) }
+            return .assert(try expression(condition, scope, .condition))
         case .set(let target, let value):
             let write = try CompiledAuthoredPlusCalAssignment(target: target, value: value)
                 .traverse(scope: scope, mode: mode, observe: observe, expression: expression)
-            return .leaf { .set(target: write.target, value: write.value) }
+            return .set(target: write.target, value: write.value)
         case .parallel(let assignments):
-            let writes = try mode.map(assignments) {
+            return .parallel(try mode.map(assignments) {
                 try $0.traverse(scope: scope, mode: mode, observe: observe, expression: expression)
-            }
-            return .leaf { .parallel(writes) }
+            })
         case .letBinding(let binder, let value, let body):
             let updated = try expression(value, scope, .value)
-            return .branch(body, scope.binding(binder)) { .letBinding(variable: binder, value: updated, $0) }
+            if mode == .rewrite { pending.append(.letBinding(binder, updated, count: body.count)) }
+            Self.schedule(body, scope.binding(binder), on: &pending)
         case .with(let binder, let domain, let body):
             let updated = try expression(domain, scope, .domain)
-            return .branch(body, scope.binding(binder)) { .with(variable: binder, source: updated, $0) }
+            if mode == .rewrite { pending.append(.with(binder, updated, count: body.count)) }
+            Self.schedule(body, scope.binding(binder), on: &pending)
         case .ifElse(let condition, let yes, let no):
             let updated = try expression(condition, scope, .condition)
-            return .branches(yes, no, scope) { .ifElse(updated, $0, $1) }
+            if mode == .rewrite { pending.append(.ifElse(updated, yes: yes.count, no: no.count)) }
+            Self.schedule(no, scope, on: &pending)
+            Self.schedule(yes, scope, on: &pending)
         case .either(let first, let second):
-            return .branches(first, second, scope) { .either($0, $1) }
+            if mode == .rewrite { pending.append(.either(first: first.count, second: second.count)) }
+            Self.schedule(second, scope, on: &pending)
+            Self.schedule(first, scope, on: &pending)
         case .goto(let target):
             try observe(.plusCalTransfer(target), scope)
-            return .leaf { self }
+            return self
         case .call(let target, let arguments):
             try observe(.plusCalCall(target, argumentCount: arguments.count), scope)
-            let arguments = try mode.map(arguments) { try expression($0, scope, .argument) }
-            return .leaf { .call(target: target, arguments: arguments) }
+            return .call(target: target, arguments: try mode.map(arguments) { try expression($0, scope, .argument) })
         case .return, .skip:
-            return .leaf { self }
+            return self
         }
+        return nil
     }
 }
 
