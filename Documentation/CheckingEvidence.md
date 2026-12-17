@@ -109,7 +109,9 @@ and its observed outcomes before reporting the admission failure.
 Read the comparison the run reports. A VIEW uses equality even when the
 requested comparison was fingerprinting.
 
-Omitting `--comparison` preserves the scenario's selection. To retain a graph
+Omitting `--comparison` preserves the scenario's selection, except that
+`--require-exact` selects equality. A strict request that names
+`fingerprint64` runs that search and is then refused. To retain a graph
 or decisive witness with an explicit policy, use `native run` with that option
 and pass the same option to `compare run`. The latter verifies the retained
 policy against the requested run, applying the checker defaults and the VIEW

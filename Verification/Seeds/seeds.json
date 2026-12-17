@@ -2090,5 +2090,15 @@
     "expect_layer": "tests",
     "expect_test": "ExactExplorationEvidenceTests/expectationWithoutSelection",
     "why": "BelowTwo is false at the last state and was not checked. Dropping its expectation lets the one selected invariant report every requirement as met."
+  },
+  {
+    "id": "strict-report-request-uses-fingerprints",
+    "construct": "comparison selected by a strict report request",
+    "file": "Sources/SwiftTLAPortChecker/NativeCommand.swift",
+    "find": "comparison = requested ?? (exact ? .exact : nil)",
+    "replace": "comparison = requested",
+    "expect_layer": "tests",
+    "expect_test": "NativeReportCommandTests/strictRequestDefaultsToEquality",
+    "why": "The same three-state search runs with 64-bit fingerprints, so a satisfiable strict request is refused instead of admitted."
   }
 ]

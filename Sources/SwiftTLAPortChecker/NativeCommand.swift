@@ -133,7 +133,8 @@ private struct NativeSearchOptions {
             default: throw NativeCommandError.usage
             }
         }
-        comparison = requested
+        // Only equality can substantiate exact completion. A named comparison is run and then refused, never replaced.
+        comparison = requested ?? (exact ? .exact : nil)
         allStarts = listStarts
         guard exact || properties.isEmpty else { throw NativeCommandError.usage }
         requireExact = exact
