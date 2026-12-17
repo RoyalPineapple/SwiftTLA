@@ -39,81 +39,81 @@ package struct BarriersModel {
 
     @Assumption var validPopulation: Bool { processCount > 0 }
 
-    @Action("a0") mutating func startBarrierRound(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .startBarrierRound)
+    @Action("a0") mutating func startBarrierRound(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .startBarrierRound)
         locations[process] = .lockForArrival
     }
 
-    @Action("a1") mutating func lockForArrival(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .lockForArrival)
-        require(lock == 1)
+    @Action("a1") mutating func lockForArrival(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .lockForArrival)
+        try require(lock == 1)
         lock = 0
         locations[process] = .countArrival
     }
 
-    @Action("a2") mutating func countArrival(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .countArrival)
+    @Action("a2") mutating func countArrival(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .countArrival)
         arrivalCount += 1
         locations[process] = .checkForLastArrival
     }
 
-    @Action("a3") mutating func checkForLastArrival(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .checkForLastArrival)
+    @Action("a3") mutating func checkForLastArrival(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .checkForLastArrival)
         locations[process] = arrivalCount == processCount ? Location.openFirstGate : Location.unlockAfterArrival
     }
 
-    @Action("a4") mutating func openFirstGate(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .openFirstGate)
+    @Action("a4") mutating func openFirstGate(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .openFirstGate)
         firstGatePermits += processCount
         locations[process] = .unlockAfterArrival
     }
 
-    @Action("a5") mutating func unlockAfterArrival(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .unlockAfterArrival)
+    @Action("a5") mutating func unlockAfterArrival(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .unlockAfterArrival)
         lock = 1
         locations[process] = .passFirstGate
     }
 
-    @Action("a6") mutating func passFirstGate(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .passFirstGate)
-        require(firstGatePermits > 0)
+    @Action("a6") mutating func passFirstGate(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .passFirstGate)
+        try require(firstGatePermits > 0)
         firstGatePermits -= 1
         locations[process] = .lockForDeparture
     }
 
-    @Action("a7") mutating func lockForDeparture(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .lockForDeparture)
-        require(lock == 1)
+    @Action("a7") mutating func lockForDeparture(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .lockForDeparture)
+        try require(lock == 1)
         lock = 0
         locations[process] = .countDeparture
     }
 
-    @Action("a8") mutating func countDeparture(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .countDeparture)
+    @Action("a8") mutating func countDeparture(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .countDeparture)
         arrivalCount -= 1
         locations[process] = .checkForLastDeparture
     }
 
-    @Action("a9") mutating func checkForLastDeparture(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .checkForLastDeparture)
+    @Action("a9") mutating func checkForLastDeparture(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .checkForLastDeparture)
         locations[process] = arrivalCount == 0 ? Location.openSecondGate : Location.unlockAfterDeparture
     }
 
-    @Action("a10") mutating func openSecondGate(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .openSecondGate)
+    @Action("a10") mutating func openSecondGate(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .openSecondGate)
         secondGatePermits += processCount
         locations[process] = .unlockAfterDeparture
     }
 
-    @Action("a11") mutating func unlockAfterDeparture(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .unlockAfterDeparture)
+    @Action("a11") mutating func unlockAfterDeparture(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .unlockAfterDeparture)
         lock = 1
         locations[process] = .passSecondGate
     }
 
-    @Action("a12") mutating func passSecondGate(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .passSecondGate)
-        require(secondGatePermits > 0)
+    @Action("a12") mutating func passSecondGate(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .passSecondGate)
+        try require(secondGatePermits > 0)
         secondGatePermits -= 1
         locations[process] = .startBarrierRound
     }

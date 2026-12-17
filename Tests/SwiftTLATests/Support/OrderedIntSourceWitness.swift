@@ -191,7 +191,7 @@ enum OrderedIntSourceWitness {
         let methodsByName = Dictionary(grouping: methods, by: { $0.name.sourceIdentifierName })
         let turns = try awaited.names.map { name -> (label: String, declaration: FunctionDeclSyntax) in
             guard let candidates = methodsByName[name], candidates.count == 1, let turn = candidates.first,
-                  turn.signature.effectSpecifiers == nil, turn.signature.parameterClause.parameters.isEmpty else {
+                  hasPlainEffects(turn), turn.signature.parameterClause.parameters.isEmpty else {
                 throw structMismatch("\(location).authoredLabels")
             }
             if let marker = structAttribute("TLAName", in: turn.attributes) {
@@ -240,7 +240,16 @@ enum OrderedIntSourceWitness {
     }
 
     private static func expression(in item: CodeBlockItemSyntax) -> ExprSyntax? {
-        item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
+        let expression = item.item.as(ExprSyntax.self) ?? item.item.as(ExpressionStmtSyntax.self)?.expression
+        // `try` says how Swift leaves the method. It is no part of the step.
+        if let marked = expression?.as(TryExprSyntax.self), marked.questionOrExclamationMark == nil { return marked.expression }
+        return expression
+    }
+
+    /// No effects, or the plain word `throws`.
+    private static func hasPlainEffects(_ method: FunctionDeclSyntax) -> Bool {
+        guard let effects = method.signature.effectSpecifiers else { return true }
+        return effects.tokens(viewMode: .sourceAccurate).map(\.text) == ["throws"]
     }
 
     private struct StructScope {

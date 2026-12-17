@@ -9,8 +9,8 @@ package struct AtomicCounter {
     @TLAName("pc") package var phase: [Int: String] = [1: "start", 2: "start"]
     package var counter = 0
 
-    @Action("Next") mutating func increment(@In(1...2) thread: Int) {
-        require(phase[thread]! == "start")
+    @Action("Next") mutating func increment(@In(1...2) thread: Int) throws {
+        try require(phase[thread]! == "start")
         phase[thread] = "done"
         counter += 1
     }

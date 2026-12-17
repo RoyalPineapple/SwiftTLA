@@ -11,8 +11,8 @@ struct InitialSelectionCounter {
 
     @Invariant("BeforeTwo") var beforeTwo: Bool { count < 2 || keepGoing }
 
-    @Action("Advance") mutating func advance() {
-        require(count < 2)
+    @Action("Advance") mutating func advance() throws {
+        try require(count < 2)
         count += 1
     }
 }

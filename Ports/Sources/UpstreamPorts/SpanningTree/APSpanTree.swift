@@ -27,11 +27,11 @@ package struct APSpanTreeModel {
     @Assumption var validRootAndBound: Bool { nodes.contains(root) && maxCardinality >= nodes.count }
     @Assumption var validEdges: Bool { edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 } }
 
-    @Action("Next") mutating func relax() {
-        let node = oneOf(nodes)
-        let neighbor = oneOf(nodes)
-        require(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
-        let distance = oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
+    @Action("Next") mutating func relax() throws {
+        let node = try oneOf(nodes)
+        let neighbor = try oneOf(nodes)
+        try require(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        let distance = try oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
         distanceFromRoot[node] = distance
         parent[node] = neighbor
     }

@@ -14,28 +14,28 @@ enum CompileAssumptionFixtures {
             var flags: Swift.Set<Bool> = [false]
             var ready: Bool = true
 
-            @Action("ordered") mutating func ordered() {
-                require(ready)
+            @Action("ordered") mutating func ordered() throws {
+                try require(ready)
                 count += 1
                 seen.insert(count)
                 ready = count < 0
             }
 
-            @Action("reordered") mutating func reordered() {
-                require(ready)
+            @Action("reordered") mutating func reordered() throws {
+                try require(ready)
                 seen.insert(count)
                 count = spare
                 ready = false
             }
 
-            @Action("flag") mutating func flag() {
-                require(ready)
+            @Action("flag") mutating func flag() throws {
+                try require(ready)
                 flags.insert(ready)
                 ready = false
             }
 
-            @Action("fails") mutating func fails() {
-                require(ready)
+            @Action("fails") mutating func fails() throws {
+                try require(ready)
                 seen.insert(spare)
                 maximum += 1
             }

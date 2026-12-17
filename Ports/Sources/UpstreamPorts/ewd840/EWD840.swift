@@ -30,15 +30,15 @@ package struct EWD840Model {
     var nodes: Range<Int> { 0..<nodeCount }
     @Assumption var validPopulation: Bool { nodeCount > 0 }
 
-    @Action("InitiateProbe") mutating func initiateProbe() {
-        require(tpos == 0 && (tcolor == .black || color[0]! == .black))
+    @Action("InitiateProbe") mutating func initiateProbe() throws {
+        try require(tpos == 0 && (tcolor == .black || color[0]! == .black))
         tpos = nodeCount - 1
         tcolor = .white
         color[0] = .white
     }
 
-    @Action("PassToken") mutating func passToken(@In(\Self.nodes) i: Int) {
-        require(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
+    @Action("PassToken") mutating func passToken(@In(\Self.nodes) i: Int) throws {
+        try require(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
         tpos = i - 1
         tcolor = color[i]! == .black ? .black : tcolor
         color[i] = .white
@@ -46,16 +46,16 @@ package struct EWD840Model {
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiateProbe, .passToken]) }
 
-    @Action("SendMsg") mutating func sendMessage(@In(\Self.nodes) i: Int) {
-        require(active[i]!)
-        let recipient = oneOf(nodes)
-        require(recipient != i)
+    @Action("SendMsg") mutating func sendMessage(@In(\Self.nodes) i: Int) throws {
+        try require(active[i]!)
+        let recipient = try oneOf(nodes)
+        try require(recipient != i)
         active[recipient] = true
         if recipient > i { color[i] = .black }
     }
 
-    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) i: Int) {
-        require(active[i]!)
+    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) i: Int) throws {
+        try require(active[i]!)
         active[i] = false
     }
 

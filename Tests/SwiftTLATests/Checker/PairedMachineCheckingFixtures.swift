@@ -35,13 +35,13 @@ struct LendingDesk {
 
         var phase: Phase = .closed
 
-        @Action("open") mutating func open() {
-            require(phase == .closed)
+        @Action("open") mutating func open() throws {
+            try require(phase == .closed)
             phase = .open
         }
 
-        @Action("close") mutating func close() {
-            require(phase == .open)
+        @Action("close") mutating func close() throws {
+            try require(phase == .open)
             phase = .closed
             effects.notice()
             effects.recall()
@@ -68,19 +68,19 @@ struct LendingDesk {
 
         var phase: Phase = .idle
 
-        @Action("request") mutating func request() {
-            require(phase == .idle)
+        @Action("request") mutating func request() throws {
+            try require(phase == .idle)
             phase = .waiting
             effects.request()
         }
 
-        @Action("received") mutating func received() {
-            require(phase == .waiting)
+        @Action("received") mutating func received() throws {
+            try require(phase == .waiting)
             phase = .holding
         }
 
-        @Action("giveBack") mutating func giveBack() {
-            require(phase != .idle)
+        @Action("giveBack") mutating func giveBack() throws {
+            try require(phase != .idle)
             phase = .idle
             effects.dropOff()
         }
@@ -119,13 +119,13 @@ struct LendingDeskWithoutRecall {
 
         var phase: Phase = .closed
 
-        @Action("open") mutating func open() {
-            require(phase == .closed)
+        @Action("open") mutating func open() throws {
+            try require(phase == .closed)
             phase = .open
         }
 
-        @Action("close") mutating func close() {
-            require(phase == .open)
+        @Action("close") mutating func close() throws {
+            try require(phase == .open)
             phase = .closed
             effects.notice()
         }
@@ -153,19 +153,19 @@ struct LendingDeskWithoutRecall {
 
         var phase: Phase = .idle
 
-        @Action("request") mutating func request() {
-            require(phase == .idle)
+        @Action("request") mutating func request() throws {
+            try require(phase == .idle)
             phase = .waiting
             effects.request()
         }
 
-        @Action("received") mutating func received() {
-            require(phase == .waiting)
+        @Action("received") mutating func received() throws {
+            try require(phase == .waiting)
             phase = .holding
         }
 
-        @Action("giveBack") mutating func giveBack() {
-            require(phase != .idle)
+        @Action("giveBack") mutating func giveBack() throws {
+            try require(phase != .idle)
             phase = .idle
             effects.dropOff()
         }
@@ -201,13 +201,13 @@ struct LendingDeskReportingUnaccepted {
 
         var phase: Phase = .closed
 
-        @Action("open") mutating func open() {
-            require(phase == .closed)
+        @Action("open") mutating func open() throws {
+            try require(phase == .closed)
             phase = .open
         }
 
-        @Action("close") mutating func close() {
-            require(phase == .open)
+        @Action("close") mutating func close() throws {
+            try require(phase == .open)
             phase = .closed
             effects.notice()
             effects.recall()
@@ -234,19 +234,19 @@ struct LendingDeskReportingUnaccepted {
 
         var phase: Phase = .idle
 
-        @Action("request") mutating func request() {
-            require(phase == .idle)
+        @Action("request") mutating func request() throws {
+            try require(phase == .idle)
             phase = .waiting
             effects.request()
         }
 
-        @Action("received") mutating func received() {
-            require(phase == .waiting)
+        @Action("received") mutating func received() throws {
+            try require(phase == .waiting)
             phase = .holding
         }
 
-        @Action("giveBack") mutating func giveBack() {
-            require(phase != .idle)
+        @Action("giveBack") mutating func giveBack() throws {
+            try require(phase != .idle)
             phase = .idle
             effects.dropOff()
         }
@@ -275,8 +275,8 @@ struct MeterAndLog {
     struct Meter {
         var ticks: Int = 0
 
-        @Action("tick") mutating func tick() {
-            require(ticks < 2)
+        @Action("tick") mutating func tick() throws {
+            try require(ticks < 2)
             ticks += 1
             effects.reading(value: ticks * 10 + 1)
             effects.reading(value: ticks * 10 + 2)
@@ -307,8 +307,8 @@ struct MisleadingMeterAndLog {
     struct Meter {
         var ticked: Bool = false
 
-        @Action("tick") mutating func tick() {
-            require(!ticked)
+        @Action("tick") mutating func tick() throws {
+            try require(!ticked)
             ticked = true
             effects.reading(value: 11)
             effects.reading(value: 12)
@@ -360,8 +360,8 @@ struct QueuePriorityPair {
     struct Sender {
         var started: Bool = false
 
-        @Action("begin") mutating func begin() {
-            require(!started)
+        @Action("begin") mutating func begin() throws {
+            try require(!started)
             started = true
             effects.reading(value: 1)
             effects.reading(value: 2)
@@ -377,13 +377,13 @@ struct QueuePriorityPair {
         var latest: Int = 0
         var acceptsSecond: Bool = true
 
-        @Action("refuseSecond") mutating func refuseSecond() {
-            require(acceptsSecond)
+        @Action("refuseSecond") mutating func refuseSecond() throws {
+            try require(acceptsSecond)
             acceptsSecond = false
         }
 
-        @Action("record") mutating func record(@In(1...2) value: Int) {
-            require(value == 1 || acceptsSecond)
+        @Action("record") mutating func record(@In(1...2) value: Int) throws {
+            try require(value == 1 || acceptsSecond)
             latest = value
             effects.observedReading(value: value)
             if value == 1 {
@@ -412,8 +412,8 @@ struct EndlessRally {
     struct Server {
         var serves: Int = 0
 
-        @Action("serve") mutating func serve() {
-            require(serves < 1)
+        @Action("serve") mutating func serve() throws {
+            try require(serves < 1)
             serves += 1
             effects.ball()
         }
@@ -427,8 +427,8 @@ struct EndlessRally {
     struct Returner {
         var ready: Bool = true
 
-        @Action("hit") mutating func hit() {
-            require(ready)
+        @Action("hit") mutating func hit() throws {
+            try require(ready)
             effects.ball()
         }
     }

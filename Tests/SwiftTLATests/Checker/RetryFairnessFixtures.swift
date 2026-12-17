@@ -8,12 +8,12 @@ struct RetryFairnessFamily {
     var workers: ClosedRange<Int> { 1...2 }
 
     @Process("RetryFamily")
-    mutating func serve(@In(\Self.workers) worker: Int) async {
-        await attempt(worker)
+    mutating func serve(@In(\Self.workers) worker: Int) async throws {
+        try await attempt(worker)
     }
 
-    mutating func attempt(_ worker: Int) -> Progress<Void> {
-        let choice = oneOf(0...1)
+    mutating func attempt(_ worker: Int) throws -> Progress<Void> {
+        let choice = try oneOf(0...1)
         if choice == 1 {
             pulsing.insert(worker)
             finished.insert(worker)
@@ -60,14 +60,14 @@ struct IntermittentRetryFairness {
     }
 
     @Action("finishWeak", fairness: .weak)
-    mutating func finishWeak() {
-        require(strong == 0 && eligible && !completed)
+    mutating func finishWeak() throws {
+        try require(strong == 0 && eligible && !completed)
         completed = true
     }
 
     @Action("finishStrong", fairness: .strong)
-    mutating func finishStrong() {
-        require(strong == 1 && eligible && !completed)
+    mutating func finishStrong() throws {
+        try require(strong == 1 && eligible && !completed)
         completed = true
     }
 

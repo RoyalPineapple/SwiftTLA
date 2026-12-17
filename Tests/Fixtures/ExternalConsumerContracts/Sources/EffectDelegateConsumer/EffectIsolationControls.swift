@@ -9,8 +9,8 @@ struct RecorderPair {
     struct Sender {
         var sent: Bool = false
 
-        @Action("cancel") mutating func cancel() {
-            require(!sent)
+        @Action("cancel") mutating func cancel() throws {
+            try require(!sent)
             sent = true
             effects.mark(name: "queued", enabled: true)
             effects.flush()
@@ -21,8 +21,8 @@ struct RecorderPair {
     struct Receiver {
         var attempt: Int = 7
 
-        @Action("cancel") mutating func cancel() {
-            require(attempt == 7)
+        @Action("cancel") mutating func cancel() throws {
+            try require(attempt == 7)
             effects.stopWriter(attempt: attempt)
             attempt = 8
             effects.stopWriter(attempt: attempt)

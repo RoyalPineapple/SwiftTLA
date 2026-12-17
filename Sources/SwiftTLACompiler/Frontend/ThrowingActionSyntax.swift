@@ -17,16 +17,22 @@ import SwiftTLACompilerSupport
 struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
     /// The declaration with every plain `try` and `throws` of its methods blanked.
     let declaration: Declaration
+    /// The names of the methods written with `throws`.
+    let throwingMethods: Set<String>
     private let authored: Declaration
 
     /// `nil` when no method of `authored` is written with `throws` or `try`.
     init?(_ authored: Declaration) {
-        let methods = Set(authored.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self)?.id })
+        // A pair holds its two models as nested types, so the methods of every nested type count.
+        let collector = Methods(viewMode: .sourceAccurate)
+        collector.walk(authored.memberBlock)
+        let methods = collector.found
         let blanking = Blanking(methods: methods)
         let root = blanking.rewrite(authored.root)
         guard blanking.changed, let declaration = Self.node(in: root, matching: Syntax(authored))?.as(Declaration.self) else { return nil }
         self.declaration = declaration
         self.authored = authored
+        throwingMethods = blanking.throwing
     }
 
     /// The authored node that `node` of `declaration` was read from.
@@ -41,21 +47,37 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
     }
 
     /// The node of `root` with the kind and the trimmed source range of `target`, which belongs to another tree
-    /// with the same offsets.
+    /// with the same offsets. A node that began with `try` in one tree begins after it in the other, so words
+    /// `try` before the start of `target` are part of the match.
     private static func node(in root: Syntax, matching target: Syntax) -> Syntax? {
         let start = target.positionAfterSkippingLeadingTrivia, end = target.endPositionBeforeTrailingTrivia
         var candidate = root.token(at: start).map(Syntax.init)
-        while let current = candidate, current.positionAfterSkippingLeadingTrivia == start {
-            if current.kind == target.kind, current.endPositionBeforeTrailingTrivia == end { return current }
+        while let current = candidate, current.endPositionBeforeTrailingTrivia <= end {
+            if current.kind == target.kind, current.endPositionBeforeTrailingTrivia == end,
+               current.tokens(viewMode: .sourceAccurate).prefix(while: { $0.positionAfterSkippingLeadingTrivia < start })
+                   .allSatisfy({ $0.tokenKind == .keyword(.try) }) {
+                return current
+            }
             candidate = current.parent
         }
         return nil
+    }
+
+    /// The methods that are members of the declaration or of a type nested in it. A function inside a method is not one.
+    private final class Methods: SyntaxVisitor {
+        private(set) var found: Set<SyntaxIdentifier> = []
+
+        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+            if node.parent?.is(MemberBlockItemSyntax.self) == true { found.insert(node.id) }
+            return .skipChildren
+        }
     }
 
     private final class Blanking: SyntaxRewriter {
         private let methods: Set<SyntaxIdentifier>
         private var insideMethod = false
         private(set) var changed = false
+        private(set) var throwing: Set<String> = []
 
         init(methods: Set<SyntaxIdentifier>) {
             self.methods = methods
@@ -70,6 +92,7 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
             // A thrown type or `rethrows` is not the plain word, so it stays for the reader to refuse.
             guard var effects = function.signature.effectSpecifiers, let thrown = effects.throwsClause, thrown.type == nil,
                   thrown.throwsSpecifier.tokenKind == .keyword(.throws) else { return DeclSyntax(function) }
+            throwing.insert(node.name.text)
             let space = Self.blank(thrown.description)
             effects.throwsClause = nil
             if var asynchronous = effects.asyncSpecifier {

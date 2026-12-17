@@ -42,23 +42,23 @@ package struct FolkloreBroadcastModel {
         processCount > 0 && threshold >= faultLimit && faultLimit >= 0 && threshold <= (processCount - 1) / 2
     }
 
-    @Action("Step") mutating func deliverOrCrash(@In(\Self.processes) process: Int) {
-        require(correct.contains(process) && phases[process]! != .cr)
-        let delivery = oneOf(Set.all(subsetsOf: sent))
-        require(inboxes[process]!.isSubset(of: delivery))
+    @Action("Step") mutating func deliverOrCrash(@In(\Self.processes) process: Int) throws {
+        try require(correct.contains(process) && phases[process]! != .cr)
+        let delivery = try oneOf(Set.all(subsetsOf: sent))
+        try require(inboxes[process]!.isSubset(of: delivery))
         inboxes[process] = delivery
-        let move = oneOf(Move.allCases)
+        let move = try oneOf(Move.allCases)
         switch move {
         case .originate:
-            require(phases[process]! == .v1)
+            try require(phases[process]! == .v1)
             phases[process] = .ac
             sent.insert(Pair(first: process, second: "ECHO"))
         case .echo:
-            require((phases[process]! == .v0 || phases[process]! == .v1) && !delivery.isEmpty)
+            try require((phases[process]! == .v0 || phases[process]! == .v1) && !delivery.isEmpty)
             phases[process] = .ac
             sent.insert(Pair(first: process, second: "ECHO"))
         case .crash:
-            require(crashes < faultLimit)
+            try require(crashes < faultLimit)
             crashes += 1
             phases[process] = .cr
             correct.remove(process)

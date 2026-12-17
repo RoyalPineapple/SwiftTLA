@@ -151,8 +151,8 @@ struct SharedDeclarationTests {
                     }
                 }
 
-                @Action("measure") mutating func measure() {
-                    require(Self.limit(reading) == 0)
+                @Action("measure") mutating func measure() throws {
+                    try require(Self.limit(reading) == 0)
                     reading = SharedReading.level(amount: 1, limit: 3)
                 }
             }

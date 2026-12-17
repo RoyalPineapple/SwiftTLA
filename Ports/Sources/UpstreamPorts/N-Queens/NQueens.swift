@@ -27,16 +27,16 @@ package struct NQueensModel {
     @Assumption var positiveBoardSize: Bool { boardSize > 0 }
 
     @Process("QueensPluscal")
-    mutating func placeQueens() async {
-        await nextQueen()
+    mutating func placeQueens() async throws {
+        try await nextQueen()
     }
 
     @TLAName("nxtQ")
-    mutating func nextQueen() -> Progress<Void> {
+    mutating func nextQueen() throws -> Progress<Void> {
         if pending.isEmpty {
             return .completed()
         } else {
-            let queens = oneOf(pending)
+            let queens = try oneOf(pending)
             let nextRow = queens.count
             let freeColumns = Set(columns.filter { column in
                 !(0..<nextRow).contains { row in

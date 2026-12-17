@@ -11,8 +11,8 @@ package struct ParameterizedAbstractCounter {
         abstractValue = limit
     }
 
-    @Action("advance") mutating func advance() {
-        require(abstractValue < limit + 1)
+    @Action("advance") mutating func advance() throws {
+        try require(abstractValue < limit + 1)
         abstractValue += 1
     }
 }
@@ -27,8 +27,8 @@ package struct ParameterizedRefinementCounter {
         count = limit + 1
     }
 
-    @Action("advance") mutating func advance() {
-        require(count < limit + 2)
+    @Action("advance") mutating func advance() throws {
+        try require(count < limit + 2)
         count += 1
     }
 

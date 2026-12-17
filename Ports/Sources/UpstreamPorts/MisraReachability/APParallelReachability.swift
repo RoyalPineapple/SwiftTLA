@@ -40,20 +40,20 @@ package struct APParallelReachabilityModel {
     @Assumption var validPopulation: Bool { nodes.contains(root) && !workers.isEmpty }
     @Assumption var validSuccessors: Bool { nodes.allSatisfy { node in successors[node]!.isSubset(of: nodes) } }
 
-    @Action("a") mutating func claimFrontierNode(@In(\Self.workers) process: String) {
-        require(locations[process]! == .claim)
+    @Action("a") mutating func claimFrontierNode(@In(\Self.workers) process: String) throws {
+        try require(locations[process]! == .claim)
         if frontier.isEmpty {
             locations[process] = .done
         } else {
             // Choosing a node leaves it on the frontier, so another worker can pick the same node.
-            let node = oneOf(frontier)
+            let node = try oneOf(frontier)
             current[process] = node
             locations[process] = .mark
         }
     }
 
-    @Action("b") mutating func markOrRemoveNode(@In(\Self.workers) process: String) {
-        require(locations[process]! == .mark)
+    @Action("b") mutating func markOrRemoveNode(@In(\Self.workers) process: String) throws {
+        try require(locations[process]! == .mark)
         let node = current[process]!
         if marked.contains(node) {
             frontier.remove(node)
@@ -65,20 +65,20 @@ package struct APParallelReachabilityModel {
         }
     }
 
-    @Action("c") mutating func publishNextSuccessor(@In(\Self.workers) process: String) {
-        require(locations[process]! == .publish)
+    @Action("c") mutating func publishNextSuccessor(@In(\Self.workers) process: String) throws {
+        try require(locations[process]! == .publish)
         let outstanding = pending[process]!
         if outstanding.isEmpty {
             locations[process] = .claim
         } else {
-            let node = oneOf(outstanding)
+            let node = try oneOf(outstanding)
             frontier.insert(node)
             pending[process] = outstanding.subtracting(Set([node]))
         }
     }
 
-    @Action("Terminating") mutating func terminated() {
-        require(allFinished)
+    @Action("Terminating") mutating func terminated() throws {
+        try require(allFinished)
     }
 
     @Fairness func progress(@In(\Self.workers) worker: String) -> FairnessRule<Action> {

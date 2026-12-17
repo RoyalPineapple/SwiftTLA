@@ -40,8 +40,8 @@ struct UnionResultInitialization {
         Set(Set([useString]).map { choice in Participant(tag: tag(choice)) })
     }
 
-    @Action("Stay") mutating func stay() {
-        require(true)
+    @Action("Stay") mutating func stay() throws {
+        try require(true)
     }
 }
 
@@ -72,13 +72,13 @@ struct NestedUnionPresence {
         value.firstValue != nil && value.firstValue!.value > 0
     }
 
-    @Action("Read") mutating func read() {
-        require(Self.canRead(entry))
+    @Action("Read") mutating func read() throws {
+        try require(Self.canRead(entry))
         entry = Entry.second(Empty(missing: true))
     }
 
-    @Action("Reset") mutating func reset() {
-        require(entry.secondValue != nil && entry.firstValue == nil)
+    @Action("Reset") mutating func reset() throws {
+        try require(entry.secondValue != nil && entry.firstValue == nil)
         entry = Entry.first(Number(value: 3))
     }
 }

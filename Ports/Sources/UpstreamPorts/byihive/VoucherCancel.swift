@@ -85,94 +85,94 @@ package struct VoucherCancelModel {
 
     @Action("VTPRcvPrepared") mutating func providerRecordsPreparedPair(
         @In(\Self.participants) holder: Participant,
-        @In(\Self.participants) issuer: Participant) {
-        require(allVouchersAreValid)
-        require(allLifecyclesAreWorking)
-        require(transactionProviderState == ProviderPhase.initial)
-        require(messages.contains(Message.first(HolderPrepared(type: MessageKind.prepared, vh: holder))))
-        require(messages.contains(Message.second(OtherMessage.first(IssuerPrepared(type: MessageKind.prepared, vi: issuer)))))
+        @In(\Self.participants) issuer: Participant) throws {
+        try require(allVouchersAreValid)
+        try require(allLifecyclesAreWorking)
+        try require(transactionProviderState == ProviderPhase.initial)
+        try require(messages.contains(Message.first(HolderPrepared(type: MessageKind.prepared, vh: holder))))
+        try require(messages.contains(Message.second(OtherMessage.first(IssuerPrepared(type: MessageKind.prepared, vi: issuer)))))
         preparedParticipants.insert(holder)
         preparedParticipants.insert(issuer)
     }
 
-    @Action("VTPCancel") mutating func providerCancel(@In(\Self.vouchers) voucher: Voucher) {
-        require(voucherStatus[voucher]! == VoucherStatus.valid)
-        require(lifecyclePhase[voucher]! == LifecyclePhase.working)
-        require(transactionProviderState == ProviderPhase.initial)
-        require(preparedParticipants == participants)
+    @Action("VTPCancel") mutating func providerCancel(@In(\Self.vouchers) voucher: Voucher) throws {
+        try require(voucherStatus[voucher]! == VoucherStatus.valid)
+        try require(lifecyclePhase[voucher]! == LifecyclePhase.working)
+        try require(transactionProviderState == ProviderPhase.initial)
+        try require(preparedParticipants == participants)
         transactionProviderState = ProviderPhase.done
         voucherStatus[voucher] = VoucherStatus.cancelled
         lifecyclePhase[voucher] = LifecyclePhase.done
         messages.insert(cancelMessage)
     }
 
-    @Action("VTPAbort") mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) {
-        require(voucherStatus[voucher]! == VoucherStatus.valid)
-        require(lifecyclePhase[voucher]! == LifecyclePhase.working)
-        require(transactionProviderState == ProviderPhase.initial)
+    @Action("VTPAbort") mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) throws {
+        try require(voucherStatus[voucher]! == VoucherStatus.valid)
+        try require(lifecyclePhase[voucher]! == LifecyclePhase.working)
+        try require(transactionProviderState == ProviderPhase.initial)
         transactionProviderState = ProviderPhase.done
         messages.insert(abortMessage)
     }
 
-    @Action("HPrepare") mutating func holderPrepare(@In(\Self.holders) holder: Participant) {
-        require(allVouchersAreValid)
-        require(allLifecyclesAreWorking)
-        require(holderState[holder]! == ParticipantPhase.holding)
+    @Action("HPrepare") mutating func holderPrepare(@In(\Self.holders) holder: Participant) throws {
+        try require(allVouchersAreValid)
+        try require(allLifecyclesAreWorking)
+        try require(holderState[holder]! == ParticipantPhase.holding)
         holderState[holder] = ParticipantPhase.prepared
         messages.insert(Message.first(HolderPrepared(type: MessageKind.prepared, vh: holder)))
     }
 
-    @Action("HChooseToAbort") mutating func holderChooseToAbort(@In(\Self.holders) holder: Participant) {
-        require(allVouchersAreValid)
-        require(allLifecyclesAreWorking)
-        require(holderState[holder]! == ParticipantPhase.holding)
+    @Action("HChooseToAbort") mutating func holderChooseToAbort(@In(\Self.holders) holder: Participant) throws {
+        try require(allVouchersAreValid)
+        try require(allLifecyclesAreWorking)
+        try require(holderState[holder]! == ParticipantPhase.holding)
         holderState[holder] = ParticipantPhase.aborted
     }
 
-    @Action("HRcvCancelMsg") mutating func holderReceivesCancel(@In(\Self.holders) holder: Participant) {
-        require(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid, .cancelled])).contains(voucherStatus))
-        require(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working, .done])).contains(lifecyclePhase))
-        require(holderState[holder]! == ParticipantPhase.holding)
-        require(messages.contains(cancelMessage))
+    @Action("HRcvCancelMsg") mutating func holderReceivesCancel(@In(\Self.holders) holder: Participant) throws {
+        try require(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid, .cancelled])).contains(voucherStatus))
+        try require(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working, .done])).contains(lifecyclePhase))
+        try require(holderState[holder]! == ParticipantPhase.holding)
+        try require(messages.contains(cancelMessage))
         holderState[holder] = ParticipantPhase.cancelled
     }
 
-    @Action("HRcvAbortMsg") mutating func holderReceivesAbort(@In(\Self.holders) holder: Participant) {
-        require(allVouchersAreValid)
-        require(allLifecyclesAreWorking)
-        require(holderState[holder]! == ParticipantPhase.holding)
-        require(messages.contains(abortMessage))
+    @Action("HRcvAbortMsg") mutating func holderReceivesAbort(@In(\Self.holders) holder: Participant) throws {
+        try require(allVouchersAreValid)
+        try require(allLifecyclesAreWorking)
+        try require(holderState[holder]! == ParticipantPhase.holding)
+        try require(messages.contains(abortMessage))
         holderState[holder] = ParticipantPhase.aborted
     }
 
-    @Action("IPrepare") mutating func issuerPrepare(@In(\Self.issuers) issuer: Participant) {
-        require(allVouchersAreValid)
-        require(allLifecyclesAreWorking)
-        require(issuerState[issuer]! == ParticipantPhase.waiting)
+    @Action("IPrepare") mutating func issuerPrepare(@In(\Self.issuers) issuer: Participant) throws {
+        try require(allVouchersAreValid)
+        try require(allLifecyclesAreWorking)
+        try require(issuerState[issuer]! == ParticipantPhase.waiting)
         issuerState[issuer] = ParticipantPhase.prepared
         messages.insert(Message.second(OtherMessage.first(IssuerPrepared(type: MessageKind.prepared, vi: issuer))))
     }
 
-    @Action("IChooseToAbort") mutating func issuerChooseToAbort(@In(\Self.issuers) issuer: Participant) {
-        require(allVouchersAreValid)
-        require(allLifecyclesAreWorking)
-        require(issuerState[issuer]! == ParticipantPhase.waiting)
+    @Action("IChooseToAbort") mutating func issuerChooseToAbort(@In(\Self.issuers) issuer: Participant) throws {
+        try require(allVouchersAreValid)
+        try require(allLifecyclesAreWorking)
+        try require(issuerState[issuer]! == ParticipantPhase.waiting)
         issuerState[issuer] = ParticipantPhase.aborted
     }
 
-    @Action("IRcvCancelMsg") mutating func issuerReceivesCancel(@In(\Self.issuers) issuer: Participant) {
-        require(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid, .cancelled])).contains(voucherStatus))
-        require(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working, .done])).contains(lifecyclePhase))
-        require(issuerState[issuer]! == ParticipantPhase.waiting)
-        require(messages.contains(cancelMessage))
+    @Action("IRcvCancelMsg") mutating func issuerReceivesCancel(@In(\Self.issuers) issuer: Participant) throws {
+        try require(Dictionary.all(from: vouchers, to: Set<VoucherStatus>([.valid, .cancelled])).contains(voucherStatus))
+        try require(Dictionary.all(from: vouchers, to: Set<LifecyclePhase>([.working, .done])).contains(lifecyclePhase))
+        try require(issuerState[issuer]! == ParticipantPhase.waiting)
+        try require(messages.contains(cancelMessage))
         issuerState[issuer] = ParticipantPhase.cancelled
     }
 
-    @Action("IRcvAbortMsg") mutating func issuerReceivesAbort(@In(\Self.issuers) issuer: Participant) {
-        require(allVouchersAreValid)
-        require(allLifecyclesAreWorking)
-        require(issuerState[issuer]! == ParticipantPhase.waiting)
-        require(messages.contains(abortMessage))
+    @Action("IRcvAbortMsg") mutating func issuerReceivesAbort(@In(\Self.issuers) issuer: Participant) throws {
+        try require(allVouchersAreValid)
+        try require(allLifecyclesAreWorking)
+        try require(issuerState[issuer]! == ParticipantPhase.waiting)
+        try require(messages.contains(abortMessage))
         issuerState[issuer] = ParticipantPhase.aborted
     }
 

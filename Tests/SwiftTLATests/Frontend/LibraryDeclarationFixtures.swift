@@ -18,8 +18,8 @@ struct LibraryCounterModel {
 struct NestedLibraryModel {
     var flag = false
 
-    @Action("advance") mutating func advance() {
-        require(!flag)
+    @Action("advance") mutating func advance() throws {
+        try require(!flag)
         flag = NestedOuterLibrary.outer(flag)
     }
 }

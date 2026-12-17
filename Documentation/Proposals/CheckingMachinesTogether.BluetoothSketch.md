@@ -8,8 +8,8 @@ method connects the effects to their receiving actions.
 The device starts a connection by requesting a link.
 
 ```swift
-@Action("connect") mutating func connect() {
-    require(phase == .disconnected)
+@Action("connect") mutating func connect() throws {
+    try require(phase == .disconnected)
     phase = .connecting
     effects.requestLink()
 }
@@ -26,8 +26,8 @@ The central handles the request and reports when its radio resets.
     }
 }
 
-@Action("resetting") mutating func resetting() {
-    require(phase != .resetting)
+@Action("resetting") mutating func resetting() throws {
+    try require(phase != .resetting)
     phase = .resetting
     effects.connectionsLost()
 }

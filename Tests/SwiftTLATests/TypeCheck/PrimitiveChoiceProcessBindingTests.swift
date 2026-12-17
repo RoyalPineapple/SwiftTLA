@@ -41,9 +41,9 @@ struct PrimitiveChoiceProcessBindingTests {
         }
         @TLAModel struct LocalChoiceOwner {
             var value: Int = 0
-            @Action("choose") mutating func choose() {
+            @Action("choose") mutating func choose() throws {
                 let SwiftTLA = [0]
-                let choice = SwiftTLA.oneOf([2, 4])
+                let choice = try SwiftTLA.oneOf([2, 4])
                 value = choice
             }
         }
@@ -55,14 +55,14 @@ struct PrimitiveChoiceProcessBindingTests {
         let source = """
         @TLAModel struct InitialChoiceOwner {
             enum Other {
-                static func oneOf(_ values: [Int]) -> Int { 7 }
+                static func anyOf(_ values: [Int]) -> Int { 7 }
             }
             typealias SwiftTLA = Other
             var value: Int = SwiftTLA.anyOf([0, 1])
             @Action("choose") mutating func choose() { value = 2 }
         }
         """
-        try requiresRejection(source, model: "InitialChoiceOwner", token: "SwiftTLA.oneOf", reason: "'SwiftTLA' is declared in this scope.")
+        try requiresRejection(source, model: "InitialChoiceOwner", token: "SwiftTLA.anyOf", reason: "'SwiftTLA' is declared in this scope.")
     }
 
     @Test func aliasedLibraryProgressPreservesPendingAndCompletion() throws {

@@ -21,8 +21,8 @@ struct SwiftSignedMatrixModel: Sendable {
     var computed: Bool = false
 
     @Action("compute")
-    mutating func compute() {
-        require(!computed)
+    mutating func compute() throws {
+        try require(!computed)
         quotient = dividend / divisor
         remainder = dividend % divisor
         computed = true

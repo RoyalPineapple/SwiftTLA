@@ -64,21 +64,21 @@ package struct BackupTransactionManagerModel {
     }
 
     @Action("RS", fairness: .weakForEach)
-    mutating func prepareDecideOrFail(@In(\Self.resourceManagers) process: Manager) {
+    mutating func prepareDecideOrFail(@In(\Self.resourceManagers) process: Manager) throws {
         let key: Process = Process.first(process)
-        require(locations[key]! == .rs)
+        try require(locations[key]! == .rs)
         let phase = resourceManagerStates[process]!
         if phase == .working || phase == .prepared {
-            let move = oneOf(ManagerMove.allCases)
+            let move = try oneOf(ManagerMove.allCases)
             switch move {
             case .prepare:
-                require(phase == .working)
+                try require(phase == .working)
                 resourceManagerStates[process] = .prepared
             case .commit:
-                require(coordinatorDecision == .commit)
+                try require(coordinatorDecision == .commit)
                 resourceManagerStates[process] = .committed
             case .abort:
-                require(phase == .working || coordinatorDecision == .abort)
+                try require(phase == .working || coordinatorDecision == .abort)
                 resourceManagerStates[process] = .aborted
             case .fail:
                 if resourceManagersMayFail && !resourceManagers.contains(where: { manager in resourceManagerStates[manager]! == .failed }) {
@@ -90,57 +90,57 @@ package struct BackupTransactionManagerModel {
         }
     }
 
-    @Action("TS") mutating func choosePrimaryDecision() {
-        require(locations[Process.second(0)]! == .ts)
-        let commit = oneOf([false, true])
-        require(commit ? canCommit : canAbort)
+    @Action("TS") mutating func choosePrimaryDecision() throws {
+        try require(locations[Process.second(0)]! == .ts)
+        let commit = try oneOf([false, true])
+        try require(commit ? canCommit : canAbort)
         locations[Process.second(0)] = commit ? Location.tc : Location.ta
     }
 
-    @Action("TC") mutating func recordPrimaryCommit() {
-        require(locations[Process.second(0)]! == .tc)
+    @Action("TC") mutating func recordPrimaryCommit() throws {
+        try require(locations[Process.second(0)]! == .tc)
         coordinatorDecision = .commit
         locations[Process.second(0)] = .f1
     }
 
-    @Action("F1") mutating func finishAfterCommit() {
-        require(locations[Process.second(0)]! == .f1)
+    @Action("F1") mutating func finishAfterCommit() throws {
+        try require(locations[Process.second(0)]! == .f1)
         if transactionManagerMayFail { coordinatorDecision = .hidden }
         locations[Process.second(0)] = .done
     }
 
-    @Action("TA") mutating func recordPrimaryAbort() {
-        require(locations[Process.second(0)]! == .ta)
+    @Action("TA") mutating func recordPrimaryAbort() throws {
+        try require(locations[Process.second(0)]! == .ta)
         coordinatorDecision = .abort
         locations[Process.second(0)] = .f2
     }
 
-    @Action("F2") mutating func finishAfterAbort() {
-        require(locations[Process.second(0)]! == .f2)
+    @Action("F2") mutating func finishAfterAbort() throws {
+        try require(locations[Process.second(0)]! == .f2)
         if transactionManagerMayFail { coordinatorDecision = .hidden }
         locations[Process.second(0)] = .done
     }
 
-    @Action("BTS") mutating func recoverHiddenDecision() {
-        require(locations[Process.second(10)]! == .bts && coordinatorDecision == .hidden)
-        let commit = oneOf([false, true])
-        require(commit ? canCommit : canAbort)
+    @Action("BTS") mutating func recoverHiddenDecision() throws {
+        try require(locations[Process.second(10)]! == .bts && coordinatorDecision == .hidden)
+        let commit = try oneOf([false, true])
+        try require(commit ? canCommit : canAbort)
         locations[Process.second(10)] = commit ? Location.btc : Location.bta
     }
 
-    @Action("BTC") mutating func recordBackupCommit() {
-        require(locations[Process.second(10)]! == .btc)
+    @Action("BTC") mutating func recordBackupCommit() throws {
+        try require(locations[Process.second(10)]! == .btc)
         coordinatorDecision = .commit
         locations[Process.second(10)] = .done
     }
 
-    @Action("BTA") mutating func recordBackupAbort() {
-        require(locations[Process.second(10)]! == .bta)
+    @Action("BTA") mutating func recordBackupAbort() throws {
+        try require(locations[Process.second(10)]! == .bta)
         coordinatorDecision = .abort
         locations[Process.second(10)] = .done
     }
 
-    @Action("Terminating") mutating func terminating() { require(finished) }
+    @Action("Terminating") mutating func terminating() throws { try require(finished) }
 
     @Fairness var primaryProgress: FairnessRule<Action> {
         .weak(anyOf: [.choosePrimaryDecision, .recordPrimaryCommit, .finishAfterCommit, .recordPrimaryAbort, .finishAfterAbort])

@@ -28,8 +28,8 @@ package struct MajorityModel {
 
     @Assumption var validInputs: Bool { !choices.isEmpty && maximumLength >= 0 }
 
-    @Action("Next") mutating func next() {
-        require(nextVote <= votes.count)
+    @Action("Next") mutating func next() throws {
+        try require(nextVote <= votes.count)
         let vote = votes[nextVote - 1]
         if balance == 0 {
             candidate = vote

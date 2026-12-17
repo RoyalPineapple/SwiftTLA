@@ -167,7 +167,7 @@ private func compileAgainstTestProducts(
         let classicModules = products.appendingPathComponent("Modules")
         let modules = fm.fileExists(atPath: classicModules.path) ? classicModules : products
         let linksSwiftTLA = benchmark?.linksSwiftTLA != false
-        var names = linksSwiftTLA ? ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA",
+        var names = linksSwiftTLA ? ["SwiftTLAMacros", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLA", "SwiftTLADirect",
                      "TLAPlusSyntaxBuilder", "TLAPlusParserDiagnostics", "TLAPlusBasicFormat", "TLAPlusDiagnostics",
                      "TLAPlusParser", "TLAPlusSyntax", "Crypto"] : []
         #if os(Linux)

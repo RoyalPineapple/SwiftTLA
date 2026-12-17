@@ -9,18 +9,18 @@ struct FairProgressMatrix {
     @TLADomain(IntRange(2, through: 3)) let stateLimit: Int
     @TLADomain(IntRange(2, through: 3)) let edgeLimit: Int
 
-    @Action("freeStep") mutating func freeStep() {
-        require(rule == 0 && position < 3)
+    @Action("freeStep") mutating func freeStep() throws {
+        try require(rule == 0 && position < 3)
         position += 1
     }
 
-    @Action("weakStep", fairness: .weak) mutating func weakStep() {
-        require(rule == 1 && position < 3)
+    @Action("weakStep", fairness: .weak) mutating func weakStep() throws {
+        try require(rule == 1 && position < 3)
         position += 1
     }
 
-    @Action("strongStep", fairness: .strong) mutating func strongStep() {
-        require(rule == 2 && position < 3)
+    @Action("strongStep", fairness: .strong) mutating func strongStep() throws {
+        try require(rule == 2 && position < 3)
         position += 1
     }
 

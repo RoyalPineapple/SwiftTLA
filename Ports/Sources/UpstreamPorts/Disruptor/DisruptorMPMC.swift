@@ -84,11 +84,11 @@ package struct DisruptorMPMCModel {
         return bits[Self.indexOf(sequence, size: size)]! == (lap % 2 == 0)
     }
 
-    @Action("BeginWrite") mutating func beginWrite(@In(\Self.writers) writer: ThreadID) {
+    @Action("BeginWrite") mutating func beginWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = nextSequence
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        require(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
-        require(phase[writer]! == .advance)
+        try require(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
+        try require(phase[writer]! == .advance)
         claimedSequence[writer] = sequence
         phase[writer] = .access
         buffer.writers[slotIndex]!.insert(writer)
@@ -96,28 +96,28 @@ package struct DisruptorMPMCModel {
         nextSequence = sequence + 1
     }
 
-    @Action("EndWrite") mutating func endWrite(@In(\Self.writers) writer: ThreadID) {
+    @Action("EndWrite") mutating func endWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = claimedSequence[writer]!
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        require(phase[writer]! == .access)
+        try require(phase[writer]! == .access)
         phase[writer] = .advance
         buffer.writers[slotIndex]!.remove(writer)
         published[slotIndex] = !published[slotIndex]!
     }
 
-    @Action("BeginRead", fairness: .weakForEach) mutating func beginRead(@In(\Self.readers) reader: ThreadID) {
+    @Action("BeginRead", fairness: .weakForEach) mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        require(phase[reader]! == .advance && Self.isPublished(sequence, size: bufferSize, bits: published))
+        try require(phase[reader]! == .advance && Self.isPublished(sequence, size: bufferSize, bits: published))
         phase[reader] = .access
         buffer.readers[slotIndex]!.insert(reader)
         consumed[reader]!.append(buffer.slots[slotIndex]!.firstValue!)
     }
 
-    @Action("EndRead", fairness: .weakForEach) mutating func endRead(@In(\Self.readers) reader: ThreadID) {
+    @Action("EndRead", fairness: .weakForEach) mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        require(phase[reader]! == .access)
+        try require(phase[reader]! == .access)
         phase[reader] = .advance
         buffer.readers[slotIndex]!.remove(reader)
         readPosition[reader] = sequence

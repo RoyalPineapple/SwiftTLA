@@ -186,8 +186,8 @@ package struct VisibleSymbols {
 
     var progress: FairnessRule<Action> { .weak(.next) }
 
-    mutating func nextModule() {
-        require(pc == .nextModule)
+    mutating func nextModule() throws {
+        try require(pc == .nextModule)
         if module < moduleCount {
             module += 1
             start[module - 1] = members.count
@@ -200,14 +200,14 @@ package struct VisibleSymbols {
         }
     }
 
-    mutating func finish() {
-        require(pc == .finish)
+    mutating func finish() throws {
+        try require(pc == .finish)
         start[moduleCount] = members.count
         pc = .done
     }
 
-    mutating func nextLocal() {
-        require(pc == .nextLocal)
+    mutating func nextLocal() throws {
+        try require(pc == .nextLocal)
         if local < localOffsets[module] {
             local += 1
             // A step assigns each variable once, as a PlusCal label does.
@@ -222,8 +222,8 @@ package struct VisibleSymbols {
         }
     }
 
-    mutating func nextEdge() {
-        require(pc == .nextEdge)
+    mutating func nextEdge() throws {
+        try require(pc == .nextEdge)
         if edge < edgeOffsets[module] {
             edge += 1
             member = start[edgeTargets[edge - 1] - 1]
@@ -233,8 +233,8 @@ package struct VisibleSymbols {
         }
     }
 
-    mutating func nextMember() {
-        require(pc == .nextMember)
+    mutating func nextMember() throws {
+        try require(pc == .nextMember)
         if member < start[edgeTargets[edge - 1]] {
             member += 1
             value = members[member - 1]
@@ -246,8 +246,8 @@ package struct VisibleSymbols {
         }
     }
 
-    mutating func qualify() {
-        require(pc == .qualify)
+    mutating func qualify() throws {
+        try require(pc == .qualify)
         if position < low {
             pc = .insert
         } else {
@@ -256,8 +256,8 @@ package struct VisibleSymbols {
         }
     }
 
-    mutating func intern() {
-        require(pc == .intern)
+    mutating func intern() throws {
+        try require(pc == .intern)
         if probe == pairAtoms.count {
             pairAtoms.append(chainAtoms[position - 1])
             pairSymbols.append(value)
@@ -275,8 +275,8 @@ package struct VisibleSymbols {
         }
     }
 
-    mutating func insert() {
-        require(pc == .insert)
+    mutating func insert() throws {
+        try require(pc == .insert)
         if (start[module - 1]..<members.count).contains(where: { position in
             members[position] == value
         }) {
@@ -292,8 +292,8 @@ package struct VisibleSymbols {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() {
-        require(pc == .done)
+    mutating func Terminating() throws {
+        try require(pc == .done)
     }
 
     var cursorsStayInRange: Bool {

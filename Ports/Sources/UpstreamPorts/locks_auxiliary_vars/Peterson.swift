@@ -44,41 +44,41 @@ package struct PetersonModel {
         location == .outside ? "l0" : (location == .critical ? "cs" : (location == .clearing ? "l2" : "l1"))
     }
 
-    @Action("a0") mutating func noncriticalSection(process: Process) {
+    @Action("a0") mutating func noncriticalSection(process: Process) throws {
         let number = Self.processNumber(process)
-        require(pc[number]! == .outside)
+        try require(pc[number]! == .outside)
         pc[number] = .raising
     }
 
-    @Action("a1") mutating func raiseInterestFlag(process: Process) {
+    @Action("a1") mutating func raiseInterestFlag(process: Process) throws {
         let number = Self.processNumber(process)
-        require(pc[number]! == .raising)
+        try require(pc[number]! == .raising)
         interested[process] = true
         pc[number] = .yielding
     }
 
-    @Action("a2") mutating func giveOtherProcessPriority(process: Process) {
+    @Action("a2") mutating func giveOtherProcessPriority(process: Process) throws {
         let number = Self.processNumber(process)
-        require(pc[number]! == .yielding)
+        try require(pc[number]! == .yielding)
         turn = Self.otherProcess(process)
         pc[number] = .waiting
     }
 
-    @Action("a3") mutating func awaitPermissionToEnter(process: Process) {
+    @Action("a3") mutating func awaitPermissionToEnter(process: Process) throws {
         let number = Self.processNumber(process)
-        require(pc[number]! == .waiting && (!interested[Self.otherProcess(process)]! || turn == process))
+        try require(pc[number]! == .waiting && (!interested[Self.otherProcess(process)]! || turn == process))
         pc[number] = .critical
     }
 
-    @Action("cs") mutating func criticalSection(process: Process) {
+    @Action("cs") mutating func criticalSection(process: Process) throws {
         let number = Self.processNumber(process)
-        require(pc[number]! == .critical)
+        try require(pc[number]! == .critical)
         pc[number] = .clearing
     }
 
-    @Action("a4") mutating func clearInterestFlag(process: Process) {
+    @Action("a4") mutating func clearInterestFlag(process: Process) throws {
         let number = Self.processNumber(process)
-        require(pc[number]! == .clearing)
+        try require(pc[number]! == .clearing)
         interested[process] = false
         pc[number] = .outside
     }

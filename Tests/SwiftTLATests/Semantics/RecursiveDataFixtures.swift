@@ -162,13 +162,13 @@ struct NamedEventProbe {
         .named(label: label(event), count: count(event) + 1)
     }
 
-    @Action("start") mutating func start() {
-        require(Self.count(event) == 0)
+    @Action("start") mutating func start() throws {
+        try require(Self.count(event) == 0)
         event = Event.named(label: "go", count: 1)
     }
 
-    @Action("repeatLast") mutating func repeatLast() {
-        require(Self.count(event) > 0 && Self.count(event) < 3)
+    @Action("repeatLast") mutating func repeatLast() throws {
+        try require(Self.count(event) > 0 && Self.count(event) < 3)
         event = Self.repeated(event)
     }
 

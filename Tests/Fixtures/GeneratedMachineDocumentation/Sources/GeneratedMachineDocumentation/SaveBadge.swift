@@ -9,20 +9,20 @@ struct SaveBadge {
     var saving: Bool = false
     var clean: Bool = true
 
-    @Action("edit") mutating func edit() {
-        require(edited < 2)
+    @Action("edit") mutating func edit() throws {
+        try require(edited < 2)
         edited += 1
         clean = false
     }
 
-    @Action("save") mutating func save() {
-        require(!saving && !clean)
+    @Action("save") mutating func save() throws {
+        try require(!saving && !clean)
         sent = edited
         saving = true
     }
 
-    @Action("finished") mutating func finished() {
-        require(saving)
+    @Action("finished") mutating func finished() throws {
+        try require(saving)
         saved = sent
         saving = false
         clean = true  // Bug: which revision finished?

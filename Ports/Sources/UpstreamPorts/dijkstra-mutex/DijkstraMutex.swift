@@ -39,7 +39,7 @@ package struct DijkstraMutexModel {
     }
 
     @Process("DijkstraMutex")
-    mutating func compete(@In(\Self.processes) process: Process) async {
+    mutating func compete(@In(\Self.processes) process: Process) async throws {
         while true {
             await announceIntent(process)
             while true {
@@ -52,7 +52,7 @@ package struct DijkstraMutexModel {
                     await retryTurn(process)
                 }
                 await beginPeerCheck(process)
-                if await checkNextPeer(process) { break }
+                if try await checkNextPeer(process) { break }
             }
             await critical(process)
             await releaseClaim(process)
@@ -105,12 +105,12 @@ package struct DijkstraMutexModel {
     }
 
     @TLAName("Li4b")
-    mutating func checkNextPeer(_ process: Process) -> Progress<Bool> {
+    mutating func checkNextPeer(_ process: Process) throws -> Progress<Bool> {
         let remaining = temporary[process]!.secondValue!.secondValue!
         if remaining.isEmpty {
             return .completed(true)
         } else {
-            let peer = oneOf(remaining)
+            let peer = try oneOf(remaining)
             let peers = remaining.subtracting(Set([peer]))
             let pending: ActiveTemporary = OneOf<Process, Set<Process>>.second(peers)
             temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(pending)

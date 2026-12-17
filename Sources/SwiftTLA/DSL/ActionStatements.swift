@@ -1,15 +1,21 @@
-// Plain-Swift statements of a model action. The compiler reads them from the action's source and lowers them to
-// the step's formal meaning; Swift only type-checks them, so calling them at run time is a programming error.
-// They stay available, since `unavailable` would also stop Swift from type-checking the action that names them.
+import SwiftTLADirect
+
+// The words of a model action. `require` and `oneOf` run: a check or a machine calls the author's compiled method.
+// The compiler also reads them from the action's source for the model's formal meaning.
 
 /// Enables the action only when `condition` holds.
-public func require(_ condition: Bool) { // swiftlint:disable:this unavailable_function
-    preconditionFailure("require(_:) is only meaningful inside a model action.")
+///
+/// A false condition stops the action. Its writes go to a copy of the state, so none of them lands.
+@inlinable
+@inline(__always)
+public func require(_ condition: Bool) throws {
+    try SwiftTLADirect.require(condition)
 }
 
-/// Chooses any element of `elements`: `let x = oneOf(s)` is `with (x \in s)`, one successor for each element.
-public func oneOf<Elements: Sequence>(_ elements: Elements) -> Elements.Element { // swiftlint:disable:this unavailable_function
-    preconditionFailure("oneOf(_:) is only meaningful inside a model action.")
+/// Chooses any element of `elements`: `let x = try oneOf(s)` is `with (x \in s)`, one successor for each element.
+@inlinable
+public func oneOf<Elements: Collection>(_ elements: Elements) throws -> Elements.Element {
+    try SwiftTLADirect.oneOf(elements)
 }
 
 /// The values a state property starts from: `var ready: Int = anyOf(0...1)`. A check starts from each of them.

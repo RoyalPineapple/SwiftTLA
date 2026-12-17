@@ -6,11 +6,11 @@ import UpstreamParity
 struct DeadlockScenarios {
     var value = 0
 
-    @Process("blocked", label: "Blocked") mutating func run() async {
-        while true { await wait() }
+    @Process("blocked", label: "Blocked") mutating func run() async throws {
+        while true { try await wait() }
     }
 
-    @TLAName("wait") mutating func wait() { require(value < 0) }
+    @TLAName("wait") mutating func wait() throws { try require(value < 0) }
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [

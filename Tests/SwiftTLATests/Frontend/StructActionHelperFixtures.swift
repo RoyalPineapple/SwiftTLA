@@ -6,28 +6,28 @@ struct ActionHelperMachine {
     var input = 0
     var output = 0
 
-    @Action("Repeat") mutating func twice() {
+    @Action("Repeat") mutating func twice() throws {
         input += 1
         let input = 10
         output = input
-        accumulate()
-        self.accumulate()
+        try accumulate()
+        try self.accumulate()
     }
 
-    private mutating func accumulate() {
+    private mutating func accumulate() throws {
         let prior = output
-        require(input < 3)
+        try require(input < 3)
         output = prior + input
         input += 1
     }
 
-    @Action("Sample") mutating func sample() {
+    @Action("Sample") mutating func sample() throws {
         input += 1
-        chooseOutput()
+        try chooseOutput()
     }
 
-    private mutating func chooseOutput() {
-        let choice = oneOf([input, input + 1])
+    private mutating func chooseOutput() throws {
+        let choice = try oneOf([input, input + 1])
         output = choice
     }
 
@@ -46,12 +46,12 @@ struct ActionHelperMachine {
         output = 100 * left + right
     }
 
-    @Action("PotentialOverflow") mutating func potentialOverflow() {
+    @Action("PotentialOverflow") mutating func potentialOverflow() throws {
         output = 7
-        reject(9_223_372_036_854_775_807 + input + 1)
+        try reject(9_223_372_036_854_775_807 + input + 1)
     }
 
-    private mutating func reject(_ amount: Int) { require(false) }
+    private mutating func reject(_ amount: Int) throws { try require(false) }
 }
 
 @TLAModel

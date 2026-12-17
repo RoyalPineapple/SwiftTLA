@@ -19,8 +19,8 @@ import SwiftTLAMacros
 struct IndependentCounter {
     var value: Int = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 5)
+    @Action("advance") mutating func advance() throws {
+        try require(value < 5)
         value += 1
     }
 }
@@ -40,12 +40,12 @@ import SwiftTLAMacros
 struct SequentialCounter {
     var value = 0
 
-    @Process("counter") mutating func count() async {
-        await advance()
+    @Process("counter") mutating func count() async throws {
+        try await advance()
     }
 
-    mutating func advance() {
-        require(value < 5)
+    mutating func advance() throws {
+        try require(value < 5)
         value += 1
     }
 }

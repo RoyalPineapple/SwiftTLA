@@ -41,45 +41,45 @@ package struct APGermanControlModel {
     @Assumption var validNodes: Bool { !nodes.contains(noNode) }
     @Assumption var validOther: Bool { !nodes.contains(other) && other != noNode }
 
-    @Action("SendReq") mutating func sendRequest(@In(\Self.nodes) node: Node) {
-        require(requestChannel[node]! == .empty)
-        let command = oneOf(Self.requests)
-        require(cache[node]! == .invalid || (command == .requestExclusive && cache[node]! == .shared))
+    @Action("SendReq") mutating func sendRequest(@In(\Self.nodes) node: Node) throws {
+        try require(requestChannel[node]! == .empty)
+        let command = try oneOf(Self.requests)
+        try require(cache[node]! == .invalid || (command == .requestExclusive && cache[node]! == .shared))
         requestChannel[node] = command
     }
 
-    @Action("RecvReq") mutating func receiveRequest(@In(\Self.nodes) node: Node) {
-        require(currentCommand == .empty && Self.requests.contains(requestChannel[node]!))
+    @Action("RecvReq") mutating func receiveRequest(@In(\Self.nodes) node: Node) throws {
+        try require(currentCommand == .empty && Self.requests.contains(requestChannel[node]!))
         currentCommand = requestChannel[node]!
         requester = node
         requestChannel[node] = .empty
         awaitingInvalidation = sharers
     }
 
-    @Action("SendInv") mutating func sendInvalidation(@In(\Self.nodes) node: Node) {
-        require(responseChannel[node]! == .empty && awaitingInvalidation.contains(node))
-        require(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
+    @Action("SendInv") mutating func sendInvalidation(@In(\Self.nodes) node: Node) throws {
+        try require(responseChannel[node]! == .empty && awaitingInvalidation.contains(node))
+        try require(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
         responseChannel[node] = .invalidate
         awaitingInvalidation.remove(node)
     }
 
-    @Action("SendInvAck") mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) {
-        require(responseChannel[node]! == .invalidate && acknowledgementChannel[node]! == .empty)
+    @Action("SendInvAck") mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) throws {
+        try require(responseChannel[node]! == .invalidate && acknowledgementChannel[node]! == .empty)
         responseChannel[node] = .empty
         acknowledgementChannel[node] = .acknowledge
         cache[node] = .invalid
     }
 
-    @Action("RecvInvAck") mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) {
-        require(acknowledgementChannel[node]! == .acknowledge && currentCommand != .empty)
+    @Action("RecvInvAck") mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) throws {
+        try require(acknowledgementChannel[node]! == .acknowledge && currentCommand != .empty)
         acknowledgementChannel[node] = .empty
         sharers.remove(node)
         exclusiveGranted = false
     }
 
-    @Action("SendGnt") mutating func sendGrant(@In(\Self.nodes) node: Node) {
-        require(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]! == .empty)
-        require(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
+    @Action("SendGnt") mutating func sendGrant(@In(\Self.nodes) node: Node) throws {
+        try require(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]! == .empty)
+        try require(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
         responseChannel[node] = currentCommand == .requestShared ? Command.grantShared : Command.grantExclusive
         sharers.insert(node)
         exclusiveGranted = currentCommand == .requestExclusive
@@ -87,8 +87,8 @@ package struct APGermanControlModel {
         requester = noNode
     }
 
-    @Action("RecvGnt") mutating func receiveGrant(@In(\Self.nodes) node: Node) {
-        require(Self.grants.contains(responseChannel[node]!))
+    @Action("RecvGnt") mutating func receiveGrant(@In(\Self.nodes) node: Node) throws {
+        try require(Self.grants.contains(responseChannel[node]!))
         cache[node] = responseChannel[node]! == .grantShared ? CacheState.shared : CacheState.exclusive
         responseChannel[node] = .empty
     }

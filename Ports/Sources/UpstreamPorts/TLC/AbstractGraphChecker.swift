@@ -27,18 +27,18 @@ package struct AbstractGraphChecker {
         s = initials
     }
 
-    @Action("InitCheck") mutating func initial() {
-        require(!done && successors.isEmpty)
-        let node = oneOf(s.subtracting(c))
+    @Action("InitCheck") mutating func initial() throws {
+        try require(!done && successors.isEmpty)
+        let node = try oneOf(s.subtracting(c))
         c.insert(node)
         levels.updateValue(0, forKey: node)
         done = violations.contains(node)
         if violations.contains(node) { counterexample = [node] }
     }
 
-    @Action("Explore") mutating func explore() {
-        require(!done && successors.isEmpty && s.isSubset(of: c))
-        let node = oneOf(s)
+    @Action("Explore") mutating func explore() throws {
+        try require(!done && successors.isEmpty && s.isSubset(of: c))
+        let node = try oneOf(s)
         // Node names remain one-based even though Swift arrays start at zero.
         let neighbors = graph[node - 1].subtracting(Set([node]))
         let fresh = neighbors.subtracting(c)
@@ -49,9 +49,9 @@ package struct AbstractGraphChecker {
         if neighbors.isEmpty { counterexample = [node] }
     }
 
-    @Action("Each") mutating func each() {
-        require(!done)
-        let item = oneOf(successors)
+    @Action("Each") mutating func each() throws {
+        try require(!done)
+        let item = try oneOf(successors)
         let node = item.second
         successors.remove(item)
         c.insert(node)
@@ -61,13 +61,13 @@ package struct AbstractGraphChecker {
         if violations.contains(node) { counterexample = [item.third, node] }
     }
 
-    @Action("Trc") mutating func trace() {
-        require(done && !counterexample.isEmpty && !initials.contains(counterexample[0]))
+    @Action("Trc") mutating func trace() throws {
+        try require(done && !counterexample.isEmpty && !initials.contains(counterexample[0]))
         let parent = tree.first(where: { edge in edge.second == counterexample[0] })!
         counterexample = [parent.first] + counterexample
     }
 
-    @Action("Terminating") mutating func stop() { require(done) }
+    @Action("Terminating") mutating func stop() throws { try require(done) }
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 

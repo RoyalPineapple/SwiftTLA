@@ -23,9 +23,9 @@ struct OrderedUpdateLesson {
         left = originalRight
     }
 
-    @Action("alternatives") mutating func alternatives() {
-        let option = oneOf(3...4)
-        require(option == 3 ? left < right : right > 0)
+    @Action("alternatives") mutating func alternatives() throws {
+        let option = try oneOf(3...4)
+        try require(option == 3 ? left < right : right > 0)
         left = option
     }
 
@@ -34,8 +34,8 @@ struct OrderedUpdateLesson {
         else if right > 0 { left = 4 }
     }
 
-    @Action("refused") mutating func refused() {
+    @Action("refused") mutating func refused() throws {
         left = 3
-        require(left < right)
+        try require(left < right)
     }
 }

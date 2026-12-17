@@ -21,14 +21,14 @@ public struct DraftSave {
     public var secondRequest: Int = 0
     public var secondRevision: Int = 0
 
-    @Action("edit") public mutating func edit() {
-        require(revision < 2)
+    @Action("edit") public mutating func edit() throws {
+        try require(revision < 2)
         revision += 1
         looksSaved = false
     }
 
-    @Action("save") public mutating func save() {
-        require(savedRevision < revision && nextRequest <= 4 && (firstRequest == 0 || secondRequest == 0))
+    @Action("save") public mutating func save() throws {
+        try require(savedRevision < revision && nextRequest <= 4 && (firstRequest == 0 || secondRequest == 0))
         if firstRequest == 0 {
             firstRequest = nextRequest
             firstRevision = revision
@@ -40,8 +40,8 @@ public struct DraftSave {
         nextRequest += 1
     }
 
-    @Action("acknowledged") public mutating func acknowledged(@In(1...4) request: Int) {
-        require(firstRequest == request || secondRequest == request)
+    @Action("acknowledged") public mutating func acknowledged(@In(1...4) request: Int) throws {
+        try require(firstRequest == request || secondRequest == request)
         if firstRequest == request {
             if firstRevision > savedRevision {
                 savedRevision = firstRevision
@@ -59,8 +59,8 @@ public struct DraftSave {
         looksSaved = acknowledgeEveryEdit || savedRevision == revision
     }
 
-    @Action("retire") public mutating func retire(@In(1...4) request: Int) {
-        require(firstRequest == request || secondRequest == request)
+    @Action("retire") public mutating func retire(@In(1...4) request: Int) throws {
+        try require(firstRequest == request || secondRequest == request)
         if firstRequest == request {
             firstRequest = 0
             firstRevision = 0

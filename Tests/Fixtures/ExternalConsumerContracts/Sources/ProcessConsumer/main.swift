@@ -32,12 +32,12 @@ struct Counter {
     @Control var visits: [Node: Int] = [Node.only: 0]
 
     @Process("counterAlgorithm", label: "Counting algorithm")
-    mutating func count(@In(Set<Node>([.only])) node: Node) async {
-        await advance(node)
+    mutating func count(@In(Set<Node>([.only])) node: Node) async throws {
+        try await advance(node)
     }
 
-    mutating func advance(_ node: Node) {
-        require(value < 1)
+    mutating func advance(_ node: Node) throws {
+        try require(value < 1)
         value += 1
         cars[CarID.one]!.floor = 2
         visits[node] = visits[node]! + 1

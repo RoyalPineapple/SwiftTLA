@@ -12,8 +12,8 @@ struct SharedIdentityStateModel {
         Key.first: FormalSet<Key>([]), Key.second: FormalSet<Key>([Key.first]),
     ]
 
-    @Action("shift") mutating func shift() {
-        require(values[.first]! <= values[.second]!)
+    @Action("shift") mutating func shift() throws {
+        try require(values[.first]! <= values[.second]!)
         values[.first] = values[.second]! + 1
         members[.first] = members[.second]!
     }

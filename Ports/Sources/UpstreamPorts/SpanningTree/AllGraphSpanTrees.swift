@@ -29,11 +29,11 @@ package struct AllGraphSpanTreesModel {
 
     @Assumption var validGraphInputs: Bool { nodes.contains(root) && maxCardinality >= nodes.count }
 
-    @Action("Next") mutating func relax() {
-        let node = oneOf(nodes)
-        let neighbor = oneOf(nodes)
-        require(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
-        let distance = oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
+    @Action("Next") mutating func relax() throws {
+        let node = try oneOf(nodes)
+        let neighbor = try oneOf(nodes)
+        try require(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        let distance = try oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
         distanceFromRoot[node] = distance
         parent[node] = neighbor
     }

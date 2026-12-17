@@ -7,15 +7,15 @@ struct GuardedAlgorithm {
     var value = 0
 
     @Process("guardedAlgorithm")
-    mutating func run() async {
-        await choose()
+    mutating func run() async throws {
+        try await choose()
         await finish()
     }
 
-    mutating func choose() {
-        require(ready == 1)
+    mutating func choose() throws {
+        try require(ready == 1)
         let quotient = 1 / ready
-        let choice = oneOf(1...2)
+        let choice = try oneOf(1...2)
         value = quotient * choice
     }
 
@@ -32,24 +32,24 @@ struct GuardedProcesses {
     var nodes: Set<Node> { Set(Node.allCases) }
 
     @Process("guardedProcesses")
-    mutating func run(@In(\Self.nodes) node: Node) async {
-        await enter(node)
+    mutating func run(@In(\Self.nodes) node: Node) async throws {
+        try await enter(node)
         await finish(node)
     }
 
-    mutating func enter(_ node: Node) async {
-        require(entryReady == 1)
+    mutating func enter(_ node: Node) async throws {
+        try require(entryReady == 1)
         let quotient = 1 / entryReady
-        let choice = oneOf(0...1)
+        let choice = try oneOf(0...1)
         value = quotient * choice
-        require(value == 1)
-        await choose(bodyReady)
+        try require(value == 1)
+        try await choose(bodyReady)
     }
 
     @Procedure
-    mutating func choose(_ divisor: Int) async {
+    mutating func choose(_ divisor: Int) async throws {
         while await prepare(divisor) {}
-        await body(divisor)
+        try await body(divisor)
     }
 
     mutating func prepare(_ divisor: Int) -> Bool {
@@ -62,12 +62,12 @@ struct GuardedProcesses {
         }
     }
 
-    mutating func body(_ divisor: Int) {
-        require(divisor > 0)
+    mutating func body(_ divisor: Int) throws {
+        try require(divisor > 0)
         let quotient = 1 / divisor
-        let choice = oneOf(0...2)
+        let choice = try oneOf(0...2)
         value = quotient * choice
-        require(value > 0)
+        try require(value > 0)
     }
 
     func finish(_ node: Node) {}
@@ -78,10 +78,10 @@ struct CheckedGuardOverflow {
     var count: Int = anyOf(Set([1, 9_223_372_036_854_775_807]))
 
     @Process("algorithm")
-    mutating func run() async { await advance() }
+    mutating func run() async throws { try await advance() }
 
-    mutating func advance() {
-        require(count + 1 > 0)
+    mutating func advance() throws {
+        try require(count + 1 > 0)
         count = 0
     }
 }
@@ -91,7 +91,7 @@ struct PrioritizedStep {
     var input: Int = anyOf(0...3)
     var value = 0
 
-    @Action("select") mutating func select() {
+    @Action("select") mutating func select() throws {
         if input == 0 {
             value = 10
         } else if 6 / input >= 3 {
@@ -101,6 +101,6 @@ struct PrioritizedStep {
         } else {
             value = 40
         }
-        require(value != 40)
+        try require(value != 40)
     }
 }

@@ -115,8 +115,8 @@ package struct StronglyConnectedComponents {
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-    @Action("nextRoot") mutating func nextRoot() {
-        require(pc == .nextRoot)
+    @Action("nextRoot") mutating func nextRoot() throws {
+        try require(pc == .nextRoot)
         if root < count {
             root += 1
             if index[root - 1] == 0 {
@@ -128,13 +128,13 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action("finish") mutating func finish() throws {
+        try require(pc == .finish)
         pc = .done
     }
 
-    @Action("discover") mutating func discover() {
-        require(pc == .discover)
+    @Action("discover") mutating func discover() throws {
+        try require(pc == .discover)
         discovered += 1
         index[candidate - 1] = discovered
         lowlink[candidate - 1] = discovered
@@ -146,8 +146,8 @@ package struct StronglyConnectedComponents {
         pc = .scan
     }
 
-    @Action("scan") mutating func scan() {
-        require(pc == .scan)
+    @Action("scan") mutating func scan() throws {
+        try require(pc == .scan)
         if cursor[current - 1] == offsets[current] {
             if lowlink[current - 1] == index[current - 1] {
                 pc = .pop
@@ -171,8 +171,8 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    @Action("pop") mutating func pop() {
-        require(pc == .pop)
+    @Action("pop") mutating func pop() throws {
+        try require(pc == .pop)
         candidate = stack[top - 1]
         if candidate == current {
             component[candidate - 1] = components + 1
@@ -186,8 +186,8 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    @Action("leave") mutating func leave() {
-        require(pc == .leave)
+    @Action("leave") mutating func leave() throws {
+        try require(pc == .leave)
         if parent[current - 1] == 0 {
             current = 0
             pc = .nextRoot
@@ -203,8 +203,8 @@ package struct StronglyConnectedComponents {
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func Terminating() throws {
+        try require(pc == .done)
     }
 
     @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {

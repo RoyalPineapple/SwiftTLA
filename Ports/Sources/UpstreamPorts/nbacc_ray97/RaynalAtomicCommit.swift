@@ -38,33 +38,33 @@ package struct RaynalAtomicCommitModel {
 
     @Assumption var validProcessCount: Bool { processCount >= 0 }
 
-    @Action("Step") mutating func advance(@In(\Self.processes) process: Int) {
+    @Action("Step") mutating func advance(@In(\Self.processes) process: Int) throws {
         let phase = phases[process]!
         let previouslyReceived = inboxes[process]!
-        let suspected = oneOf([true, false])
-        let incoming = oneOf(Set.all(subsetsOf: sent))
+        let suspected = try oneOf([true, false])
+        let incoming = try oneOf(Set.all(subsetsOf: sent))
         let received = previouslyReceived.union(incoming)
-        let move = oneOf(Move.allCases)
+        let move = try oneOf(Move.allCases)
         switch move {
         case .crash:
-            require(phase != Phase.crash)
+            try require(phase != Phase.crash)
             phases[process] = Phase.crash
         case .sendYes:
-            require(phase == Phase.yes)
+            try require(phase == Phase.yes)
             phases[process] = Phase.sent
             sent.insert(Pair(first: process, second: "YES"))
         case .sendNo:
-            require(phase == Phase.no)
+            try require(phase == Phase.no)
             phases[process] = Phase.sent
             sent.insert(Pair(first: process, second: "NO"))
         case .abort:
             // A NO vote is read from the old inbox. The YES test below uses the new inbox.
-            require(phase == Phase.sent && (suspected || processes.contains { sender in
+            try require(phase == Phase.sent && (suspected || processes.contains { sender in
                 previouslyReceived.contains(Pair(first: sender, second: "NO"))
             }))
             phases[process] = Phase.abort
         case .commit:
-            require(phase == Phase.sent && !suspected && processes.allSatisfy { sender in
+            try require(phase == Phase.sent && !suspected && processes.allSatisfy { sender in
                 received.contains(Pair(first: sender, second: "YES"))
             })
             phases[process] = Phase.commit

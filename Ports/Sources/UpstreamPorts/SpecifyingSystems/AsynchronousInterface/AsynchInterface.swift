@@ -32,15 +32,15 @@ package struct AsynchInterfaceModel {
         acknowledged = ready
     }
 
-    @Action("Send") mutating func send() {
-        require(ready == acknowledged)
-        let datum = oneOf(dataValues)
+    @Action("Send") mutating func send() throws {
+        try require(ready == acknowledged)
+        let datum = try oneOf(dataValues)
         value = datum
         ready = 1 - ready
     }
 
-    @Action("Rcv") mutating func receive() {
-        require(ready != acknowledged)
+    @Action("Rcv") mutating func receive() throws {
+        try require(ready != acknowledged)
         acknowledged = 1 - acknowledged
     }
 

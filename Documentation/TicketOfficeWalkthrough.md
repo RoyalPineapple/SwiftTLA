@@ -77,7 +77,7 @@ reply. Both end with two owners of the same seat.
 Find the guard in `begin`:
 
 ```swift
-require(!reserveFirst || pending.isEmpty)
+try require(!reserveFirst || pending.isEmpty)
 ```
 
 With `reserveFirst: true`, checking for a hold and creating it happen in the

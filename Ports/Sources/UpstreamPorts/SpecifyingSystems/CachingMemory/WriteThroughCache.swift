@@ -99,27 +99,27 @@ package struct WriteThroughCacheModel {
     var omem: [Atom: Atom] { Self.projectedMemory(addresses, queue, writes, memory) }
     var octl: [Atom: String] { Self.projectedPhase(processes, phase) }
 
-    @Action("Req") mutating func request(@In(\Self.processes) p: Atom) {
-        require(phase[p]! == "rdy")
-        let request = oneOf(requestMessages)
+    @Action("Req") mutating func request(@In(\Self.processes) p: Atom) throws {
+        try require(phase[p]! == "rdy")
+        let request = try oneOf(requestMessages)
         memoryInterface = Pair(first: p, second: request)
         buffer[p] = request
         phase[p] = "busy"
     }
 
-    @Action("RdMiss") mutating func miss(@In(\Self.processes) p: Atom) {
-        require(phase[p]! == "busy" && !writeMessages.contains(buffer[p]!))
+    @Action("RdMiss") mutating func miss(@In(\Self.processes) p: Atom) throws {
+        try require(phase[p]! == "busy" && !writeMessages.contains(buffer[p]!))
         let request = buffer[p]!.firstValue!
         let address = request.firstValue!.adr
-        require(cache[p]![address]! == noValue && queue.count < queueLimit)
+        try require(cache[p]![address]! == noValue && queue.count < queueLimit)
         queue.append(Pair(first: p, second: request))
         phase[p] = "waiting"
     }
 
-    @Action("DoRd") mutating func read(@In(\Self.processes) p: Atom) {
-        require((phase[p]! == "busy" || phase[p]! == "waiting") && !writeMessages.contains(buffer[p]!))
+    @Action("DoRd") mutating func read(@In(\Self.processes) p: Atom) throws {
+        try require((phase[p]! == "busy" || phase[p]! == "waiting") && !writeMessages.contains(buffer[p]!))
         let cached = cache[p]![buffer[p]!.firstValue!.firstValue!.adr]!
-        require(cached != noValue)
+        try require(cached != noValue)
         buffer[p] = Message.second(cached)
         phase[p] = "done"
     }
@@ -128,8 +128,8 @@ package struct WriteThroughCacheModel {
         Dictionary(uniqueKeysWithValues: Set(entries.keys).map { a in (a, a == address ? value : entries[a]!) })
     }
 
-    @Action("DoWr") mutating func write(@In(\Self.processes) p: Atom) {
-        require(phase[p]! == "busy" && writeMessages.contains(buffer[p]!) && queue.count < queueLimit)
+    @Action("DoWr") mutating func write(@In(\Self.processes) p: Atom) throws {
+        try require(phase[p]! == "busy" && writeMessages.contains(buffer[p]!) && queue.count < queueLimit)
         let request = buffer[p]!.firstValue!
         let write = request.secondValue!
         cache = Dictionary(uniqueKeysWithValues: processes.map { q in
@@ -141,28 +141,28 @@ package struct WriteThroughCacheModel {
         phase[p] = "done"
     }
 
-    @Action("MemQWr") mutating func flush() {
-        require(!queue.isEmpty && writes.contains(queue[0].second))
+    @Action("MemQWr") mutating func flush() throws {
+        try require(!queue.isEmpty && writes.contains(queue[0].second))
         let write = queue[0].second.secondValue!
         memory[write.adr] = write.val
         queue = Array(queue.dropFirst())
     }
 
-    @Action("MemQRd") mutating func fill() {
-        require(!queue.isEmpty && !writes.contains(queue[0].second))
+    @Action("MemQRd") mutating func fill() throws {
+        try require(!queue.isEmpty && !writes.contains(queue[0].second))
         let p = queue[0].first
         let a = queue[0].second.firstValue!.adr
         cache[p]![a] = omem[a]!
         queue = Array(queue.dropFirst())
     }
 
-    @Action("Evict") mutating func evict(@In(\Self.processes) p: Atom, @In(\Self.addresses) a: Atom) {
-        require(phase[p]! != "waiting" || buffer[p]!.firstValue!.firstValue!.adr != a)
+    @Action("Evict") mutating func evict(@In(\Self.processes) p: Atom, @In(\Self.addresses) a: Atom) throws {
+        try require(phase[p]! != "waiting" || buffer[p]!.firstValue!.firstValue!.adr != a)
         cache[p]![a] = noValue
     }
 
-    @Action("Rsp") mutating func respond(@In(\Self.processes) p: Atom) {
-        require(phase[p]! == "done")
+    @Action("Rsp") mutating func respond(@In(\Self.processes) p: Atom) throws {
+        try require(phase[p]! == "done")
         memoryInterface = Pair(first: p, second: buffer[p]!)
         phase[p] = "rdy"
     }

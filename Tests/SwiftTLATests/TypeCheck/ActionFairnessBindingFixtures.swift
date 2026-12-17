@@ -15,14 +15,14 @@ struct TogglingFairnessModel {
     mutating func toggle() { ready = !ready }
 
     @Action("fire", fairness: SwiftTLA.ActionFairness.strong)
-    mutating func fire() {
-        SwiftTLA.require(ready)
+    mutating func fire() throws {
+        try SwiftTLA.require(ready)
         fired = true
     }
 
     @Action("wait", fairness: SwiftTLA.ActionFairness.weak)
-    mutating func wait() {
-        SwiftTLA.require(!ready)
+    mutating func wait() throws {
+        try SwiftTLA.require(!ready)
         waited = true
     }
 }

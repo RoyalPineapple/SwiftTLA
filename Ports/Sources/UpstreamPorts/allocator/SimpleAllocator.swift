@@ -30,22 +30,22 @@ package struct SimpleAllocatorModel {
     var choices: Set<Set<Resource>> { Set.all(subsetsOf: resources) }
 
     @Action("Request")
-    mutating func request(@In(\Self.clients) client: Client, @In(\Self.choices) requested: Set<Resource>) {
-        require(unsat[client]!.isEmpty && alloc[client]!.isEmpty && !requested.isEmpty)
+    mutating func request(@In(\Self.clients) client: Client, @In(\Self.choices) requested: Set<Resource>) throws {
+        try require(unsat[client]!.isEmpty && alloc[client]!.isEmpty && !requested.isEmpty)
         unsat[client] = requested
     }
 
     @Action("Allocate")
-    mutating func allocate(@In(\Self.clients) client: Client, @In(\Self.choices) granted: Set<Resource>) {
-        require(!granted.isEmpty && granted.isSubset(of: unsat[client]!))
-        require(clients.allSatisfy { other in alloc[other]!.intersection(granted).isEmpty })
+    mutating func allocate(@In(\Self.clients) client: Client, @In(\Self.choices) granted: Set<Resource>) throws {
+        try require(!granted.isEmpty && granted.isSubset(of: unsat[client]!))
+        try require(clients.allSatisfy { other in alloc[other]!.intersection(granted).isEmpty })
         alloc[client] = alloc[client]!.union(granted)
         unsat[client] = unsat[client]!.subtracting(granted)
     }
 
     @Action("Return")
-    mutating func giveBack(@In(\Self.clients) client: Client, @In(\Self.choices) returned: Set<Resource>) {
-        require(!returned.isEmpty && returned.isSubset(of: alloc[client]!))
+    mutating func giveBack(@In(\Self.clients) client: Client, @In(\Self.choices) returned: Set<Resource>) throws {
+        try require(!returned.isEmpty && returned.isSubset(of: alloc[client]!))
         alloc[client] = alloc[client]!.subtracting(returned)
     }
 

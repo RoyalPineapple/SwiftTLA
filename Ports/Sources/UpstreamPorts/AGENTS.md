@@ -45,8 +45,8 @@ struct Counter {
     @Assumption var validLimit: Bool { limit >= 0 }
 
     @Action("Advance", fairness: .weak)
-    mutating func advance() {
-        require(value < limit)
+    mutating func advance() throws {
+        try require(value < limit)
         value += 1
     }
 

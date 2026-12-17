@@ -28,25 +28,25 @@ package struct ForkOrdering {
     }
 
     // A seat's number is also the number of its left fork.
-    @Action("TakeLeft") mutating func takeLeft(@In(\Self.seats) seat: Int) {
+    @Action("TakeLeft") mutating func takeLeft(@In(\Self.seats) seat: Int) throws {
         let right = seat % seatCount + 1
-        require(seat % 2 != 0 || held[seat]! == Set([right]))
-        require(available.contains(seat))
+        try require(seat % 2 != 0 || held[seat]! == Set([right]))
+        try require(available.contains(seat))
         available.remove(seat)
         held[seat] = held[seat]!.union(Set([seat]))
     }
 
-    @Action("TakeRight") mutating func takeRight(@In(\Self.seats) seat: Int) {
+    @Action("TakeRight") mutating func takeRight(@In(\Self.seats) seat: Int) throws {
         let right = seat % seatCount + 1
-        require(seat % 2 != 1 || held[seat]! == Set([seat]))
-        require(available.contains(right))
+        try require(seat % 2 != 1 || held[seat]! == Set([seat]))
+        try require(available.contains(right))
         available.remove(right)
         held[seat] = held[seat]!.union(Set([right]))
     }
 
-    @Action("Release") mutating func release(@In(\Self.seats) seat: Int) {
+    @Action("Release") mutating func release(@In(\Self.seats) seat: Int) throws {
         let both = Set([seat, seat % seatCount + 1])
-        require(held[seat]! == both)
+        try require(held[seat]! == both)
         available.formUnion(both)
         held[seat] = Set<Int>()
     }

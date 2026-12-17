@@ -31,5 +31,5 @@ struct UnboundedSequenceInput {
         row = anyOf(Array.all(of: alphabet))
     }
 
-    @Action("Keep") mutating func keep() { require(true) }
+    @Action("Keep") mutating func keep() throws { try require(true) }
 }

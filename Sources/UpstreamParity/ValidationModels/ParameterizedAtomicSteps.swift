@@ -14,8 +14,8 @@ package struct ParameterizedAtomicSteps: Sendable {
         assert(copied == member)
     }
 
-    @Action("transfer") mutating func transfer(@In(\Self.members) source: Int, @In(\Self.members) destination: Int) {
-        require(source != destination && value == source)
+    @Action("transfer") mutating func transfer(@In(\Self.members) source: Int, @In(\Self.members) destination: Int) throws {
+        try require(source != destination && value == source)
         value = destination
         copied = value
         assert(copied == destination)

@@ -46,26 +46,26 @@ package struct TransactionalKeyValueStoreModel {
     @Assumption var valuesExcludeSentinel: Bool { !values.contains(.absent) }
     @Symmetry("transactionSymmetry") var transactionSymmetry: Set<Transaction> { transactions }
 
-    @Action("OpenTx") mutating func open(@In(\Self.transactions) transaction: Transaction) {
-        require(!openTransactions.contains(transaction))
+    @Action("OpenTx") mutating func open(@In(\Self.transactions) transaction: Transaction) throws {
+        try require(!openTransactions.contains(transaction))
         openTransactions.insert(transaction)
         snapshots[transaction] = store
     }
 
     // The published Next chooses an open transaction internally for every remaining operation.
-    @Action("Next") mutating func advanceOpenTransaction() {
-        let transaction = oneOf(openTransactions)
-        let operation = oneOf(Operation.allCases)
+    @Action("Next") mutating func advanceOpenTransaction() throws {
+        let transaction = try oneOf(openTransactions)
+        let operation = try oneOf(Operation.allCases)
         switch operation {
         case .write:
-            let key = oneOf(keys)
-            let value = oneOf(values)
-            require(snapshots[transaction]![key]! != value)
+            let key = try oneOf(keys)
+            let value = try oneOf(values)
+            try require(snapshots[transaction]![key]! != value)
             snapshots[transaction]![key] = value
             written[transaction]!.insert(key)
         case .delete:
-            let key = oneOf(keys)
-            require(snapshots[transaction]![key]! != .absent)
+            let key = try oneOf(keys)
+            try require(snapshots[transaction]![key]! != .absent)
             snapshots[transaction]![key] = .absent
             written[transaction]!.insert(key)
         case .abort:
@@ -74,7 +74,7 @@ package struct TransactionalKeyValueStoreModel {
             written[transaction] = Set<Key>()
             missed[transaction] = Set<Key>()
         case .commit:
-            require(missed[transaction]!.intersection(written[transaction]!).isEmpty)
+            try require(missed[transaction]!.intersection(written[transaction]!).isEmpty)
             store = Dictionary(uniqueKeysWithValues: keys.map { key in
                 (key, written[transaction]!.contains(key) ? snapshots[transaction]![key]! : store[key]!)
             })

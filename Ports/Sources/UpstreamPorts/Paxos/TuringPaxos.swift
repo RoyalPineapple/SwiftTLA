@@ -89,29 +89,29 @@ package struct TuringPaxosModel {
         msgs.insert(Message.first(PhaseOne.first(Prepare(type: "1a", bal: b))))
     }
 
-    @Action("Phase1b") mutating func promise(@In(\Self.acceptors) a: Atom) {
-        let b = oneOf(ballots)
-        require(msgs.contains(Message.first(PhaseOne.first(Prepare(type: "1a", bal: b)))))
-        require(b > maxBal[a]!)
+    @Action("Phase1b") mutating func promise(@In(\Self.acceptors) a: Atom) throws {
+        let b = try oneOf(ballots)
+        try require(msgs.contains(Message.first(PhaseOne.first(Prepare(type: "1a", bal: b)))))
+        try require(b > maxBal[a]!)
         msgs.insert(Message.first(PhaseOne.second(Promise(type: "1b", acc: a, bal: b, mbal: maxVBal[a]!, mval: maxVal[a]!))))
         maxBal[a] = b
     }
 
-    @Action("Phase2a") mutating func propose(@In(\Self.ballots) b: Int, @In(\Self.values) v: Atom) {
-        require(!proposals.contains { m in m.bal == b })
-        let quorum = oneOf(quorums)
+    @Action("Phase2a") mutating func propose(@In(\Self.ballots) b: Int, @In(\Self.values) v: Atom) throws {
+        try require(!proposals.contains { m in m.bal == b })
+        let quorum = try oneOf(quorums)
         let replies = promises.filter { m in m.bal == b && quorum.contains(m.acc) }
         let voted = replies.filter { m in m.mbal >= 0 }
-        require(quorum.allSatisfy { a in replies.contains { m in m.acc == a } })
-        require(voted.isEmpty || voted.contains { m in m.mval == v && voted.allSatisfy { other in m.mbal >= other.mbal } })
+        try require(quorum.allSatisfy { a in replies.contains { m in m.acc == a } })
+        try require(voted.isEmpty || voted.contains { m in m.mval == v && voted.allSatisfy { other in m.mbal >= other.mbal } })
         msgs.insert(Message.second(PhaseTwo.first(Propose(type: "2a", bal: b, val: v))))
     }
 
-    @Action("Phase2b") mutating func accept(@In(\Self.acceptors) a: Atom) {
-        let b = oneOf(ballots)
-        let v = oneOf(values)
-        require(msgs.contains(Message.second(PhaseTwo.first(Propose(type: "2a", bal: b, val: v)))))
-        require(b >= maxBal[a]!)
+    @Action("Phase2b") mutating func accept(@In(\Self.acceptors) a: Atom) throws {
+        let b = try oneOf(ballots)
+        let v = try oneOf(values)
+        try require(msgs.contains(Message.second(PhaseTwo.first(Propose(type: "2a", bal: b, val: v)))))
+        try require(b >= maxBal[a]!)
         maxBal[a] = b
         maxVBal[a] = b
         maxVal[a] = v

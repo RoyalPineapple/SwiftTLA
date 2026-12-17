@@ -8,13 +8,13 @@ package struct ConditionalTemporalClaims {
     package var value: Int = anyOf(0...1)
     @Control var pc: Location = .converge
 
-    @Action("converge", fairness: .weak) mutating func converge() {
-        require(pc == .converge)
+    @Action("converge", fairness: .weak) mutating func converge() throws {
+        try require(pc == .converge)
         value = 2
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func terminating() throws {
+        try require(pc == .done)
     }
 
     @Temporal("startsHere") var startsHere: TemporalProperty {

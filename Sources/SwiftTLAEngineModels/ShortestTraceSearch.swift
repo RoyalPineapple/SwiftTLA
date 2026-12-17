@@ -129,8 +129,8 @@ package struct ShortestTraceSearch {
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-    @Action("admit") mutating func admit() {
-        require(pc == .admit)
+    @Action("admit") mutating func admit() throws {
+        try require(pc == .admit)
         if admitted < initial.count {
             admitted += 1
             candidate = initial[admitted - 1]
@@ -143,8 +143,8 @@ package struct ShortestTraceSearch {
         }
     }
 
-    @Action("take") mutating func take() {
-        require(pc == .take)
+    @Action("take") mutating func take() throws {
+        try require(pc == .take)
         if head < queue.count && !found {
             head += 1
             current = queue[head - 1]
@@ -155,8 +155,8 @@ package struct ShortestTraceSearch {
         }
     }
 
-    @Action("endSearch") mutating func endSearch() {
-        require(pc == .endSearch)
+    @Action("endSearch") mutating func endSearch() throws {
+        try require(pc == .endSearch)
         if found {
             pc = .startTrace
         } else {
@@ -164,21 +164,21 @@ package struct ShortestTraceSearch {
         }
     }
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action("finish") mutating func finish() throws {
+        try require(pc == .finish)
         pc = .done
     }
 
-    @Action("admitState") mutating func admitState() {
-        require(pc == .admitState)
+    @Action("admitState") mutating func admitState() throws {
+        try require(pc == .admitState)
         level[candidate - 1] = 1
         queue.append(candidate)
         found = found || candidate == goal
         pc = .admit
     }
 
-    @Action("scan") mutating func scan() {
-        require(pc == .scan)
+    @Action("scan") mutating func scan() throws {
+        try require(pc == .scan)
         if found || edge == offsets[current] {
             pc = .take
         } else {
@@ -192,8 +192,8 @@ package struct ShortestTraceSearch {
         }
     }
 
-    @Action("discover") mutating func discover() {
-        require(pc == .discover)
+    @Action("discover") mutating func discover() throws {
+        try require(pc == .discover)
         level[candidate - 1] = level[current - 1] + 1
         parent[candidate - 1] = current
         parentEdge[candidate - 1] = edge + 1
@@ -203,16 +203,16 @@ package struct ShortestTraceSearch {
         pc = .scan
     }
 
-    @Action("startTrace") mutating func startTrace() {
-        require(pc == .startTrace)
+    @Action("startTrace") mutating func startTrace() throws {
+        try require(pc == .startTrace)
         trace = Array(repeating: 0, count: level[goal - 1])
         traceEdges = Array(repeating: 0, count: level[goal - 1])
         walker = goal
         pc = .walk
     }
 
-    @Action("walk") mutating func walk() {
-        require(pc == .walk)
+    @Action("walk") mutating func walk() throws {
+        try require(pc == .walk)
         if walker == 0 {
             pc = .finish
         } else {
@@ -220,8 +220,8 @@ package struct ShortestTraceSearch {
         }
     }
 
-    @Action("extendTrace") mutating func extendTrace() {
-        require(pc == .extendTrace)
+    @Action("extendTrace") mutating func extendTrace() throws {
+        try require(pc == .extendTrace)
         trace[level[walker - 1] - 1] = walker
         traceEdges[level[walker - 1] - 1] = parentEdge[walker - 1]
         walker = parent[walker - 1]
@@ -229,8 +229,8 @@ package struct ShortestTraceSearch {
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func Terminating() throws {
+        try require(pc == .done)
     }
 
     @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {

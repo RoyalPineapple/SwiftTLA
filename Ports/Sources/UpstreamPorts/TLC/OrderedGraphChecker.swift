@@ -39,8 +39,8 @@ package struct OrderedGraphChecker {
         })
     }
 
-    @Action("init") mutating func scan() {
-        require(pc == "init")
+    @Action("init") mutating func scan() throws {
+        try require(pc == "init")
         if i <= s.count {
             let node = s[i - 1]
             state = Current.second(node)
@@ -56,20 +56,20 @@ package struct OrderedGraphChecker {
         }
     }
 
-    @Action("initPost") mutating func finishScan() {
-        require(pc == "initPost")
+    @Action("initPost") mutating func finishScan() throws {
+        try require(pc == "initPost")
         assert(c == Set(s))
         pc = "scsr"
     }
 
-    @Action("scsr") mutating func dequeue() {
-        require(pc == "scsr")
+    @Action("scsr") mutating func dequeue() throws {
+        try require(pc == "scsr")
         if s.isEmpty {
             assert(s.isEmpty)
             pc = "Done"
         } else {
             let limit = workers <= s.count ? workers : s.count
-            let position = oneOf(1...limit)
+            let position = try oneOf(1...limit)
             let index = position - 1
             let node = s[index]
             let neighbors = graph[node - 1].subtracting(Set([node]))
@@ -85,12 +85,12 @@ package struct OrderedGraphChecker {
         }
     }
 
-    @Action("each") mutating func visit() {
-        require(pc == "each")
+    @Action("each") mutating func visit() throws {
+        try require(pc == "each")
         if successors.isEmpty {
             pc = "scsr"
         } else {
-            let node = oneOf(successors)
+            let node = try oneOf(successors)
             let parent = state.secondValue!
             successors.remove(node)
             c.insert(node)
@@ -104,8 +104,8 @@ package struct OrderedGraphChecker {
         }
     }
 
-    @Action("trc") mutating func trace() {
-        require(pc == "trc")
+    @Action("trc") mutating func trace() throws {
+        try require(pc == "trc")
         if initials.contains(counterexample[0]) {
             assert(!counterexample.isEmpty)
             pc = "Done"
@@ -115,7 +115,7 @@ package struct OrderedGraphChecker {
         }
     }
 
-    @Action("Terminating") mutating func stop() { require(pc == "Done") }
+    @Action("Terminating") mutating func stop() throws { try require(pc == "Done") }
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 

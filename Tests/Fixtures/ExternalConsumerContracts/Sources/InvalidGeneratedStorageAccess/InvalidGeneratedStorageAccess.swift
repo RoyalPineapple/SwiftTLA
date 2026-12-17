@@ -5,12 +5,12 @@ import SwiftTLAMacros
 struct GeneratedStorageAccess {
     var value = 0
 
-    @Process("generatedStorageAccess") mutating func run() async {
-        await advance()
+    @Process("generatedStorageAccess") mutating func run() async throws {
+        try await advance()
     }
 
-    @TLAName("advance") mutating func advance() {
-        require(value < 1)
+    @TLAName("advance") mutating func advance() throws {
+        try require(value < 1)
         value += 1
     }
 }

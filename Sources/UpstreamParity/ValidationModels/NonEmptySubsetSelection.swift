@@ -14,13 +14,13 @@ package struct NonEmptySubsetSelectionModel: Sendable {
         selectedKeys = anyOf(Set.all(subsetsOf: members).filter { subset in !subset.isEmpty })
     }
 
-    @Action("keep") mutating func keep() {
-        require(pc == .keep)
+    @Action("keep") mutating func keep() throws {
+        try require(pc == .keep)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func terminating() throws {
+        try require(pc == .done)
     }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {

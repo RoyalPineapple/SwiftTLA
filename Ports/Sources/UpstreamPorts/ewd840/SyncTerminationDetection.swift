@@ -21,20 +21,20 @@ package struct SyncTerminationDetectionModel {
 
     var terminated: Bool { nodes.allSatisfy { !active[$0]! } }
 
-    @Action("Terminate") mutating func terminate(@In(\Self.nodes) node: Int) {
-        require(active[node]!)
+    @Action("Terminate") mutating func terminate(@In(\Self.nodes) node: Int) throws {
+        try require(active[node]!)
         active[node] = false
-        let detected = oneOf([terminationDetected, terminated])
+        let detected = try oneOf([terminationDetected, terminated])
         terminationDetected = detected
     }
 
-    @Action("Wakeup") mutating func wakeUp(@In(\Self.nodes) node: Int, @In(\Self.nodes) destination: Int) {
-        require(active[node]!)
+    @Action("Wakeup") mutating func wakeUp(@In(\Self.nodes) node: Int, @In(\Self.nodes) destination: Int) throws {
+        try require(active[node]!)
         active[destination] = true
     }
 
-    @Action("DetectTermination", fairness: .weak) mutating func detectTermination() {
-        require(terminated)
+    @Action("DetectTermination", fairness: .weak) mutating func detectTermination() throws {
+        try require(terminated)
         terminationDetected = true
     }
 

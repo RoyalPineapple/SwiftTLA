@@ -159,8 +159,8 @@ struct EffectDelivery {
     var positiveMaximumRequests: Bool { maximumRequests > 0 }
     var nonnegativeMaximumNesting: Bool { maximumNesting >= 0 }
 
-    mutating func begin() {
-        require(phase == .idle || (outerIssued.count < maximumNesting
+    mutating func begin() throws {
+        try require(phase == .idle || (outerIssued.count < maximumNesting
             && (phase == .stepping || (phase == .delivering && delivered > 0))))
         if phase != .idle {
             outerIssued.append(issued)
@@ -171,13 +171,13 @@ struct EffectDelivery {
         delivered = 0
     }
 
-    mutating func issue() {
-        require(phase == .stepping && issued < maximumRequests)
+    mutating func issue() throws {
+        try require(phase == .stepping && issued < maximumRequests)
         issued += 1
     }
 
-    mutating func rejectStep() {
-        require(phase == .stepping)
+    mutating func rejectStep() throws {
+        try require(phase == .stepping)
         outcome = .rejected
         lastIssued = issued
         lastDelivered = delivered
@@ -198,18 +198,18 @@ struct EffectDelivery {
         }
     }
 
-    mutating func commit() {
-        require(phase == .stepping)
+    mutating func commit() throws {
+        try require(phase == .stepping)
         phase = .delivering
     }
 
-    mutating func deliver() {
-        require(phase == .delivering && delivered < issued)
+    mutating func deliver() throws {
+        try require(phase == .delivering && delivered < issued)
         delivered += 1
     }
 
-    mutating func finish() {
-        require(phase == .delivering && delivered == issued)
+    mutating func finish() throws {
+        try require(phase == .delivering && delivered == issued)
         outcome = .delivered
         lastIssued = issued
         lastDelivered = delivered
@@ -237,8 +237,8 @@ struct EffectDelivery {
         lastDelivered = 0
     }
 
-    mutating func release() {
-        require(phase == .idle)
+    mutating func release() throws {
+        try require(phase == .idle)
         phase = .released
     }
 

@@ -26,12 +26,12 @@ struct Counter {
     var count = 0
 
     @Process("counter")
-    mutating func countOnce() async {
-        await advance()
+    mutating func countOnce() async throws {
+        try await advance()
     }
 
-    mutating func advance() {
-        require(count < 1)
+    mutating func advance() throws {
+        try require(count < 1)
         count += 1
     }
 

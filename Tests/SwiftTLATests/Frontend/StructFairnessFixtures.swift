@@ -12,8 +12,8 @@ struct FairGroup {
     }
 
     @Action("Drop")
-    mutating func drop(@In(\Self.seats) seat: Int) {
-        require(value == seat)
+    mutating func drop(@In(\Self.seats) seat: Int) throws {
+        try require(value == seat)
         value = 0
     }
 

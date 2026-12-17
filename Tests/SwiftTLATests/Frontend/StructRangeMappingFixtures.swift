@@ -24,8 +24,8 @@ struct RangeMapping {
         refreshed || Set(numbers.map { member in member % 2 }) == image
     }
 
-    @Action("Refresh") mutating func refresh() {
-        require(!refreshed)
+    @Action("Refresh") mutating func refresh() throws {
+        try require(!refreshed)
         image = Set(image.map { member in member + 1 })
         refreshed = true
     }

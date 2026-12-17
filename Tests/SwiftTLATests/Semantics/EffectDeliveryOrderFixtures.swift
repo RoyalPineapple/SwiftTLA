@@ -24,22 +24,22 @@ struct ProtocolEffectDelivery {
     var stage: Int = 0
     var load: Int = 9_223_372_036_854_775_807
 
-    @Action("begin") mutating func begin() {
-        require(stage == 0)
+    @Action("begin") mutating func begin() throws {
+        try require(stage == 0)
         effects.open(channel: stage)
         stage = 1
         effects.label(name: "ready", urgent: true)
         effects.close()
     }
 
-    @Action("reply") mutating func reply() {
-        require(stage == 1)
+    @Action("reply") mutating func reply() throws {
+        try require(stage == 1)
         stage = 2
         effects.close()
     }
 
-    @Action("split") mutating func split() {
-        let close = oneOf(Set<Bool>([false, true]))
+    @Action("split") mutating func split() throws {
+        let close = try oneOf(Set<Bool>([false, true]))
         if close {
             effects.close()
         } else {
@@ -59,22 +59,22 @@ struct EnumEffectDelivery {
     var stage: Int = 0
     var load: Int = 9_223_372_036_854_775_807
 
-    @Action("begin") mutating func begin() {
-        require(stage == 0)
+    @Action("begin") mutating func begin() throws {
+        try require(stage == 0)
         effects.open(channel: stage)
         stage = 1
         effects.label(name: "ready", urgent: true)
         effects.close()
     }
 
-    @Action("reply") mutating func reply() {
-        require(stage == 1)
+    @Action("reply") mutating func reply() throws {
+        try require(stage == 1)
         stage = 2
         effects.close()
     }
 
-    @Action("split") mutating func split() {
-        let close = oneOf(Set<Bool>([false, true]))
+    @Action("split") mutating func split() throws {
+        let close = try oneOf(Set<Bool>([false, true]))
         if close {
             effects.close()
         } else {
@@ -94,9 +94,9 @@ struct AlternativeEffectCommit {
     var count: Int = 0
     var limit: Int = 9_223_372_036_854_775_807
 
-    @Action("duplicate") mutating func duplicate() {
-        require(count == 0)
-        let first = oneOf(Set<Bool>([false, true]))
+    @Action("duplicate") mutating func duplicate() throws {
+        try require(count == 0)
+        let first = try oneOf(Set<Bool>([false, true]))
         if first {
             count = 7
             effects.open(channel: count)
@@ -106,9 +106,9 @@ struct AlternativeEffectCommit {
         }
     }
 
-    @Action("overflowFirst") mutating func overflowFirst() {
-        require(count == 0)
-        let alternative = oneOf(Set<Int>([0, 1]))
+    @Action("overflowFirst") mutating func overflowFirst() throws {
+        try require(count == 0)
+        let alternative = try oneOf(Set<Int>([0, 1]))
         if alternative == 0 {
             count = 3
             effects.open(channel: count)
@@ -119,9 +119,9 @@ struct AlternativeEffectCommit {
         }
     }
 
-    @Action("overflowLast") mutating func overflowLast() {
-        require(count == 0)
-        let alternative = oneOf(Set<Int>([0, 1]))
+    @Action("overflowLast") mutating func overflowLast() throws {
+        try require(count == 0)
+        let alternative = try oneOf(Set<Int>([0, 1]))
         if alternative == 0 {
             count = 7
             effects.open(channel: count)

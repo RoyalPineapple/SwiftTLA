@@ -39,22 +39,22 @@ package struct EWD998SequenceChannel {
     var passers: Range<Int> { 1..<n }
     @Assumption var validPopulation: Bool { n > 0 }
 
-    @Action("InitiateProbe") mutating func initiate() {
-        let index = oneOf(0..<inbox[0]!.count)
+    @Action("InitiateProbe") mutating func initiate() throws {
+        let index = try oneOf(0..<inbox[0]!.count)
         let message = inbox[0]![index]
-        require(message.secondValue != nil)
+        try require(message.secondValue != nil)
         let token = message.secondValue!
-        require(token.color == .black || color[0]! == .black || counter[0]! + token.q != 0)
+        try require(token.color == .black || color[0]! == .black || counter[0]! + token.q != 0)
         inbox[n - 1]!.append(OneOf<Payload, Token>.second(Token(type: "tok", q: 0, color: .white)))
         inbox[0]!.remove(at: index)
         color[0] = .white
     }
 
-    @Action("PassToken") mutating func pass(@In(\Self.passers) i: Int) {
-        require(!active[i]!)
-        let index = oneOf(0..<inbox[i]!.count)
+    @Action("PassToken") mutating func pass(@In(\Self.passers) i: Int) throws {
+        try require(!active[i]!)
+        let index = try oneOf(0..<inbox[i]!.count)
         let message = inbox[i]![index]
-        require(message.secondValue != nil)
+        try require(message.secondValue != nil)
         let token = message.secondValue!
         let forwarded = Token(type: "tok", q: token.q + counter[i]!, color: color[i]! == .black ? .black : token.color)
         inbox[i - 1]!.append(OneOf<Payload, Token>.second(forwarded))
@@ -64,24 +64,24 @@ package struct EWD998SequenceChannel {
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiate, .pass]) }
 
-    @Action("SendMsg") mutating func send(@In(\Self.nodes) i: Int) {
-        require(active[i]!)
-        let recipient = oneOf(nodes.filter { $0 != i })
+    @Action("SendMsg") mutating func send(@In(\Self.nodes) i: Int) throws {
+        try require(active[i]!)
+        let recipient = try oneOf(nodes.filter { $0 != i })
         counter[i] = counter[i]! + 1
         inbox[recipient]!.append(OneOf<Payload, Token>.first(Payload(type: "pl")))
     }
 
-    @Action("RecvMsg") mutating func receive(@In(\Self.nodes) i: Int) {
-        let index = oneOf(0..<inbox[i]!.count)
-        require(inbox[i]![index].firstValue != nil)
+    @Action("RecvMsg") mutating func receive(@In(\Self.nodes) i: Int) throws {
+        let index = try oneOf(0..<inbox[i]!.count)
+        try require(inbox[i]![index].firstValue != nil)
         counter[i] = counter[i]! - 1
         color[i] = .black
         active[i] = true
         inbox[i]!.remove(at: index)
     }
 
-    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) i: Int) {
-        require(active[i]!)
+    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) i: Int) throws {
+        try require(active[i]!)
         active[i] = false
     }
 

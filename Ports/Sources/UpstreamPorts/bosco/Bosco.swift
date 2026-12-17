@@ -57,9 +57,9 @@ package struct BoscoModel {
     var decideAt: Int { (population + 3 * tolerance) / 2 + 1 }
     var proposeAt: Int { (population - tolerance) / 2 + 1 }
 
-    @Action("Step") mutating func receiveAndAdvance(@In(\Self.correct) process: Int) {
-        let inbox = oneOf(Set.all(subsetsOf: sent.union(byzantineVotes)))
-        require(received[process]!.isSubset(of: inbox))
+    @Action("Step") mutating func receiveAndAdvance(@In(\Self.correct) process: Int) throws {
+        let inbox = try oneOf(Set.all(subsetsOf: sent.union(byzantineVotes)))
+        try require(received[process]!.isSubset(of: inbox))
         received[process] = inbox
         let zeros = inbox.filter { vote in vote.echo == Echo.zero }.count
         let ones = inbox.filter { vote in vote.echo == Echo.one }.count
@@ -68,31 +68,31 @@ package struct BoscoModel {
         let canDecide = reachedQuorum && (previousPhase == .s0 || previousPhase == .s1)
         let canPropose = canDecide && zeros < decideAt && ones < decideAt
 
-        let move = oneOf(Move.allCases)
+        let move = try oneOf(Move.allCases)
 
         switch move {
         case .sendZero:
-            require(previousPhase == .v0)
+            try require(previousPhase == .v0)
             sent.insert(Vote(sender: process, echo: Echo.zero))
             phase[process] = .s0
         case .sendOne:
-            require(previousPhase == .v1)
+            try require(previousPhase == .v1)
             sent.insert(Vote(sender: process, echo: Echo.one))
             phase[process] = .s1
         case .decideZero:
-            require(canDecide && zeros >= decideAt)
+            try require(canDecide && zeros >= decideAt)
             phase[process] = .d0
         case .decideOne:
-            require(canDecide && ones >= decideAt)
+            try require(canDecide && ones >= decideAt)
             phase[process] = .d1
         case .proposeZero:
-            require(canPropose && zeros >= proposeAt && ones < proposeAt)
+            try require(canPropose && zeros >= proposeAt && ones < proposeAt)
             phase[process] = .u0
         case .proposeOne:
-            require(canPropose && ones >= proposeAt && zeros < proposeAt)
+            try require(canPropose && ones >= proposeAt && zeros < proposeAt)
             phase[process] = .u1
         case .proposeOwn:
-            require(canPropose && zeros >= proposeAt && ones >= proposeAt)
+            try require(canPropose && zeros >= proposeAt && ones >= proposeAt)
             phase[process] = previousPhase == .s0 ? Phase.u0 : Phase.u1
         case .receiveOnly:
             break

@@ -11,13 +11,13 @@ package struct TwoPhaseModel {
     package var c = 0
     package var x = 0
 
-    @Action("ProducerStep") mutating func produce() {
-        require(p == c)
+    @Action("ProducerStep") mutating func produce() throws {
+        try require(p == c)
         p = (p + 1) % 2
     }
 
-    @Action("ConsumerStep") mutating func consume() {
-        require(p != c)
+    @Action("ConsumerStep") mutating func consume() throws {
+        try require(p != c)
         c = (c + 1) % 2
     }
 

@@ -7,10 +7,10 @@ struct OrderedCandidateChoices {
     var second: Int = 0
     var previous: Int = -1
 
-    @Action("pick") mutating func pick() {
-        let selected = oneOf(1...2)
-        let other = oneOf(1...2)
-        require(selected != 2 || other != 1)
+    @Action("pick") mutating func pick() throws {
+        let selected = try oneOf(1...2)
+        let other = try oneOf(1...2)
+        try require(selected != 2 || other != 1)
         previous = first
         first = selected
         second = other

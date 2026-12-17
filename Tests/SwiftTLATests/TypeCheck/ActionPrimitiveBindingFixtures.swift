@@ -6,8 +6,8 @@ struct UnqualifiedRequirementModel {
     var count: Int = 0
 
     @Action("increment")
-    mutating func increment() {
-        require(count == 0)
+    mutating func increment() throws {
+        try require(count == 0)
         count += 1
     }
 }
@@ -19,8 +19,8 @@ struct QualifiedRequirementModel {
     private func require(_ condition: Bool) {}
 
     @Action("increment")
-    mutating func increment() {
-        SwiftTLA.require(count == 0)
+    mutating func increment() throws {
+        try SwiftTLA.require(count == 0)
         count += 1
     }
 }

@@ -6,34 +6,34 @@ package struct IndependentAtomicSteps {
     package var value: Int = 0
     package var copied: Int = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action("advance") mutating func advance() throws {
+        try require(value < 2)
         value += 1
         copied = value
         assert(value <= 2)
     }
 
-    @Action("reset") mutating func reset() {
-        require(value == 2)
+    @Action("reset") mutating func reset() throws {
+        try require(value == 2)
         value = 0
         copied = value
     }
 
-    @Action("choose") mutating func choose() {
-        require(value == 0)
-        let selected = oneOf(1...2)
+    @Action("choose") mutating func choose() throws {
+        try require(value == 0)
+        let selected = try oneOf(1...2)
         value = selected
         copied = value
     }
 
-    @Action("blocked") mutating func blocked() {
-        require(false)
+    @Action("blocked") mutating func blocked() throws {
+        try require(false)
         value = 1 / (value - value)
     }
 
-    @Action("rollback") mutating func rollback() {
+    @Action("rollback") mutating func rollback() throws {
         value = 42
-        require(value == 0)
+        try require(value == 0)
         copied = value
     }
 

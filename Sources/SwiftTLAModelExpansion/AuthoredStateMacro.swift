@@ -105,8 +105,8 @@ extension FormalNameExpansion {
             return []
         case "Procedure":
             guard let method = declaration.as(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first),
-                  method.signature.effectSpecifiers?.throwsClause == nil else {
-                throw SourceParseDiagnostic(message: "Put @Procedure on a nonthrowing method of a @TLAModel struct.", source: node)
+                  Self.throwsPlainlyOrNot(method) else {
+                throw SourceParseDiagnostic(message: "Put @Procedure on a method of a @TLAModel struct.", source: node)
             }
             return []
         case "Action":
@@ -190,7 +190,7 @@ extension FormalNameExpansion {
         // A struct model's own properties are its State and Configuration fields.
         if declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) { return [] }
         if let function = declaration.as(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first),
-           function.signature.effectSpecifiers?.throwsClause == nil,
+           Self.throwsPlainlyOrNot(function),
            node.arguments?.as(LabeledExprListSyntax.self)?.first?.label == nil {
             return []
         }
@@ -217,6 +217,12 @@ extension FormalNameExpansion {
     }
 
     static func isModelStruct(_ syntax: Syntax?) -> Bool { isTLAModelStruct(syntax) }
+
+    /// A model method may be written `throws`, which the model is read without. A thrown type or `rethrows` is refused.
+    private static func throwsPlainlyOrNot(_ function: FunctionDeclSyntax) -> Bool {
+        guard let thrown = function.signature.effectSpecifiers?.throwsClause else { return true }
+        return thrown.type == nil && thrown.throwsSpecifier.tokenKind == .keyword(.throws)
+    }
 
     private static func hasAuthoredModelOwner(_ context: some MacroExpansionContext) -> Bool {
         // Lexical contexts omit the model's members. The full model parser checks `actions:`.

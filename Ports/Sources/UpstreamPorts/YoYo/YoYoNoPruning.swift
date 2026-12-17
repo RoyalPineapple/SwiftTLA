@@ -84,41 +84,41 @@ package struct YoYoNoPruningModel {
         })
     }
 
-    @Action("DownSource") mutating func sendFromSource(@In(\Self.nodes) node: Int) {
-        require(phases[node]! == .down)
-        require(incoming[node]!.isEmpty)
+    @Action("DownSource") mutating func sendFromSource(@In(\Self.nodes) node: Int) throws {
+        try require(phases[node]! == .down)
+        try require(incoming[node]!.isEmpty)
         mailbox = Self.deliver(Self.downMessage(from: node, value: node), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
         phases[node] = .up
     }
 
-    @Action("DownOther") mutating func forwardDownstream(@In(\Self.nodes) node: Int) {
-        require(phases[node]! == .down)
-        require(!incoming[node]!.isEmpty)
+    @Action("DownOther") mutating func forwardDownstream(@In(\Self.nodes) node: Int) throws {
+        try require(phases[node]! == .down)
+        try require(!incoming[node]!.isEmpty)
         let proposals = mailbox[node]!.filter { message in Self.isDown(message) }
-        require(Set(proposals.map { $0.firstValue!.sndr }) == incoming[node]!)
+        try require(Set(proposals.map { $0.firstValue!.sndr }) == incoming[node]!)
         let value = Self.minimum(Set(proposals.map { $0.firstValue!.val }))
         mailbox = Self.deliver(Self.downMessage(from: node, value: value), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
         phases[node] = .up
     }
 
-    @Action("UpSource") mutating func receiveAtSource(@In(\Self.nodes) node: Int) {
-        require(phases[node]! == .up)
-        require(incoming[node]!.isEmpty)
+    @Action("UpSource") mutating func receiveAtSource(@In(\Self.nodes) node: Int) throws {
+        try require(phases[node]! == .up)
+        try require(incoming[node]!.isEmpty)
         let replies = mailbox[node]!.filter { $0.secondValue != nil }
         let rejected = Set(replies.filter { $0.secondValue!.reply == .no }.map { $0.secondValue!.sndr })
-        require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
+        try require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
         outgoing[node] = outgoing[node]!.subtracting(rejected)
         incoming[node] = rejected
         mailbox[node] = mailbox[node]!.subtracting(replies)
         phases[node] = .down
     }
 
-    @Action("UpOther") mutating func replyUpstream(@In(\Self.nodes) node: Int) {
-        require(phases[node]! == .up)
-        require(!incoming[node]!.isEmpty)
+    @Action("UpOther") mutating func replyUpstream(@In(\Self.nodes) node: Int) throws {
+        try require(phases[node]! == .up)
+        try require(!incoming[node]!.isEmpty)
         let replies = mailbox[node]!.filter { $0.secondValue != nil }
         let rejected = Set(replies.filter { $0.secondValue!.reply == .no }.map { $0.secondValue!.sndr })
-        require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
+        try require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
         let previous = incoming[node]!
         let proposals = mailbox[node]!.filter { message in Self.isDown(message) && previous.contains(Self.sender(of: message)) }
         let minimum = Self.minimum(Set(proposals.map { $0.firstValue!.val }))

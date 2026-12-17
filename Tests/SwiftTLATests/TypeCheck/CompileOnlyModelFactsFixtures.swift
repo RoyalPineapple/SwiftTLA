@@ -10,8 +10,8 @@ struct CompileOnlyModelFacts {
     var seen: Set<Int> = [0]
     var result: Int = 0
 
-    @Action("tick") mutating func tick() {
-        require(ready)
+    @Action("tick") mutating func tick() throws {
+        try require(ready)
         count += 1
         seen.insert(count)
         result = count

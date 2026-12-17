@@ -69,9 +69,9 @@ package struct SingleLaneBridgeModel {
     }
 
     @Action("MoveOutsideBridge", fairness: .weakForEach)
-    mutating func moveOutsideBridge(@In(\Self.cars) car: Car) {
+    mutating func moveOutsideBridge(@In(\Self.cars) car: Car) throws {
         let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
-        require(!bridge.contains(next))
+        try require(!bridge.contains(next))
         if rightLane.contains(car) && next == bridgeEnd + 1 || leftLane.contains(car) && next == bridgeStart - 1 {
             waiting.append(car)
         }
@@ -79,23 +79,23 @@ package struct SingleLaneBridgeModel {
     }
 
     @Action("MoveInsideBridge", fairness: .weakForEach)
-    mutating func moveInsideBridge(@In(\Self.cars) car: Car) {
+    mutating func moveInsideBridge(@In(\Self.cars) car: Car) throws {
         let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
-        require(carsOnBridge.contains(car) && cars.allSatisfy { other in location[other]! != next })
+        try require(carsOnBridge.contains(car) && cars.allSatisfy { other in location[other]! != next })
         if rightLane.contains(car) && next == bridgeEnd + 1 || leftLane.contains(car) && next == bridgeStart - 1 {
             waiting.append(car)
         }
         location[car] = next
     }
 
-    @Action("EnterBridge", fairness: .weak) mutating func enterBridge() {
-        require(!waiting.isEmpty)
+    @Action("EnterBridge", fairness: .weak) mutating func enterBridge() throws {
+        try require(!waiting.isEmpty)
         let car = waiting[0]
         let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
         let canFollow = !carsOnBridge.contains(car)
             && carsOnBridge.allSatisfy { other in rightLane.contains(other) == rightLane.contains(car) }
             && cars.allSatisfy { other in location[other]! != next }
-        require(carsOnBridge.isEmpty || canFollow)
+        try require(carsOnBridge.isEmpty || canFollow)
         location[car] = next
         waiting = Array(waiting.dropFirst())
     }

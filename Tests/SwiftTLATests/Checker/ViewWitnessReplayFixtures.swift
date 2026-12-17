@@ -6,8 +6,8 @@ struct ViewLassoCounter {
     var phase: Int = 0
     var history: Int = 0
 
-    @Action("advance", fairness: .weak, on: \Self.history) mutating func advance() {
-        require(history < 2)
+    @Action("advance", fairness: .weak, on: \Self.history) mutating func advance() throws {
+        try require(history < 2)
         phase = 1 - phase
         history += 1
     }
@@ -25,14 +25,14 @@ struct RepeatableViewedCycle {
     var phase: Int = 0
     var history: Int = 0
 
-    @Action("advance", fairness: .weak, on: \Self.history) mutating func advance() {
-        require(history < 2)
+    @Action("advance", fairness: .weak, on: \Self.history) mutating func advance() throws {
+        try require(history < 2)
         phase = 1 - phase
         history = 1 - history
     }
 
-    @Action("abandon") mutating func abandon() {
-        require(history == 1)
+    @Action("abandon") mutating func abandon() throws {
+        try require(history == 1)
         phase = 0
         history = 2
     }

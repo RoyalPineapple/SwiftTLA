@@ -6,13 +6,13 @@ import SwiftTLAMacros
 package struct StringLiteralModel {
     package var text: FormalString = "plain"
 
-    @Action("Escape") mutating func escape() {
-        require(text == "plain")
+    @Action("Escape") mutating func escape() throws {
+        try require(text == "plain")
         text = "quote\" slash\\ newline\n return\r tab\t form\u{c} e\u{301}"
     }
 
-    @Action("Reset") mutating func reset() {
-        require(text != "plain")
+    @Action("Reset") mutating func reset() throws {
+        try require(text != "plain")
         text = "plain"
     }
 

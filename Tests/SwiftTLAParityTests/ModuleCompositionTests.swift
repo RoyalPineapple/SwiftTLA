@@ -11,8 +11,8 @@ import Testing
       struct Counter {
         var x = 0
 
-        @Action("\(action)") mutating func \(action)() {
-          require(x < \(bound))
+        @Action("\(action)") mutating func \(action)() throws {
+          try require(x < \(bound))
           x += 1
         }
         \(declarations)

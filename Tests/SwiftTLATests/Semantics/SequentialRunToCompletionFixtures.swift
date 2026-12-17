@@ -126,15 +126,15 @@ struct SequentialTwoMemberChoice {
     var value = 0
 
     @Process("algorithm", label: "SequentialTwoMemberChoice")
-    mutating func run() async {
+    mutating func run() async throws {
         await prepare()
-        await pick()
+        try await pick()
     }
 
     mutating func prepare() { value = 1 }
 
-    mutating func pick() {
-        let selected = oneOf(2...3)
+    mutating func pick() throws {
+        let selected = try oneOf(2...3)
         value = selected
     }
 }
@@ -145,15 +145,15 @@ struct SequentialBlockedStep {
     var value = 0
 
     @Process("algorithm", label: "SequentialBlockedStep")
-    mutating func run() async {
+    mutating func run() async throws {
         await prepare()
-        await wait()
+        try await wait()
     }
 
     mutating func prepare() { value = 1 }
 
-    mutating func wait() {
-        require(value > 1)
+    mutating func wait() throws {
+        try require(value > 1)
         value = 0
     }
 }

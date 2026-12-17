@@ -6,12 +6,12 @@ struct GuardedEndlessLoop {
     var value = 0
 
     @Process("loop", label: "Loop")
-    mutating func run() async {
-        while true { await advance() }
+    mutating func run() async throws {
+        while true { try await advance() }
     }
 
-    mutating func advance() {
-        require(value < 1)
+    mutating func advance() throws {
+        try require(value < 1)
         value += 1
     }
 }

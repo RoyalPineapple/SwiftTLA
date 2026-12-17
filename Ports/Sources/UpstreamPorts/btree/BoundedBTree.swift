@@ -104,24 +104,24 @@ package struct BoundedBTree {
         })
     }
 
-    @Action("GetReq") mutating func get(@In(\Self.keys) k: Int) {
-        require(state == .ready)
+    @Action("GetReq") mutating func get(@In(\Self.keys) k: Int) throws {
+        try require(state == .ready)
         op = Reply.first("get")
         args = Argument.first([Entry.first(k)])
         ret = Self.noReply
         state = .get
     }
 
-    @Action("InsertReq") mutating func insert(@In(\Self.keys) k: Int, @In(\Self.values) v: Atom) {
-        require(state == .ready)
+    @Action("InsertReq") mutating func insert(@In(\Self.keys) k: Int, @In(\Self.values) v: Atom) throws {
+        try require(state == .ready)
         op = Reply.first("insert")
         args = Argument.first([Entry.first(k), Entry.second(v)])
         ret = Self.noReply
         state = .find
     }
 
-    @Action("UpdateReq") mutating func update(@In(\Self.keys) k: Int, @In(\Self.values) v: Atom) {
-        require(state == .ready)
+    @Action("UpdateReq") mutating func update(@In(\Self.keys) k: Int, @In(\Self.values) v: Atom) throws {
+        try require(state == .ready)
         op = Reply.first("update")
         args = Argument.first([Entry.first(k), Entry.second(v)])
         ret = Self.noReply
@@ -129,16 +129,16 @@ package struct BoundedBTree {
         state = .update
     }
 
-    @Action("GetValue") mutating func read() {
-        require(state == .get)
+    @Action("GetValue") mutating func read() throws {
+        try require(state == .get)
         let k = args.firstValue![0].firstValue!
         let leaf = Self.FindLeafNode(k, root, isLeaf, keysOf, childOf, lastOf)
         ret = Reply.second(keysOf[leaf]!.contains(k) ? valOf[Pair(first: leaf, second: k)]! : Atom.missing)
         state = .ready
     }
 
-    @Action("UpdateLeaf") mutating func replace() {
-        require(state == .update)
+    @Action("UpdateLeaf") mutating func replace() throws {
+        try require(state == .update)
         let k = args.firstValue![0].firstValue!
         let n = focus.firstValue!
         if keysOf[n]!.contains(k) {
@@ -151,16 +151,16 @@ package struct BoundedBTree {
         state = .ready
     }
 
-    @Action("FindLeafToAdd") mutating func find() {
-        require(state == .find)
+    @Action("FindLeafToAdd") mutating func find() throws {
+        try require(state == .find)
         let n = Self.FindLeafNode(args.firstValue![0].firstValue!, root, isLeaf, keysOf, childOf, lastOf)
         focus = Node.first(n)
         toSplit = keysOf[n]!.count == capacity ? [n] : [Int]()
         state = keysOf[n]!.count == capacity ? Atom.which : Atom.add
     }
 
-    @Action("WhichToSplit") mutating func split() {
-        require(state == .which)
+    @Action("WhichToSplit") mutating func split() throws {
+        try require(state == .which)
         let n = toSplit[0]
         if n == root {
             state = isLeaf[n]! ? Atom.rootLeaf : Atom.rootInner
@@ -174,8 +174,8 @@ package struct BoundedBTree {
         }
     }
 
-    @Action("AddToLeaf") mutating func add() {
-        require(state == .add)
+    @Action("AddToLeaf") mutating func add() throws {
+        try require(state == .add)
         let k = args.firstValue![0].firstValue!
         let n = focus.firstValue!
         if !keysOf[n]!.contains(k) {
@@ -188,8 +188,8 @@ package struct BoundedBTree {
         state = .ready
     }
 
-    @Action("SplitLeaf") mutating func leaf() {
-        require(state == .splitLeaf)
+    @Action("SplitLeaf") mutating func leaf() throws {
+        try require(state == .splitLeaf)
         let left = toSplit[0]
         let right = free.first(where: { _ in true })!
         let parent = Self.ParentOf(left, nodes, Set(keys), lastOf, childOf)
@@ -214,8 +214,8 @@ package struct BoundedBTree {
         state = .add
     }
 
-    @Action("SplitRootLeaf") mutating func rootLeaf() {
-        require(state == .rootLeaf)
+    @Action("SplitRootLeaf") mutating func rootLeaf() throws {
+        try require(state == .rootLeaf)
         let left = toSplit[0]
         let right = free.first(where: { _ in true })!
         let parent = free.subtracting(Set([right])).first(where: { _ in true })!
@@ -234,8 +234,8 @@ package struct BoundedBTree {
         state = .add
     }
 
-    @Action("SplitRootInner") mutating func rootInner() {
-        require(state == .rootInner)
+    @Action("SplitRootInner") mutating func rootInner() throws {
+        try require(state == .rootInner)
         let left = toSplit[0]
         let right = free.first(where: { _ in true })!
         let parent = free.subtracting(Set([right])).first(where: { _ in true })!

@@ -31,14 +31,14 @@ package struct TowerOfHanoiModel {
         bits(count).foldRight(0) { diskBit, total in diskBit + total }
     }
 
-    @Action("Next") mutating func moveTopDisk() {
-        let rank = oneOf(diskRanks)
-        let sourcePeg = oneOf(pegs)
-        let destinationPeg = oneOf(pegs)
+    @Action("Next") mutating func moveTopDisk() throws {
+        let rank = try oneOf(diskRanks)
+        let sourcePeg = try oneOf(pegs)
+        let destinationPeg = try oneOf(pegs)
         let diskBit = diskBits[rank - 1]
-        require(sourcePeg != destinationPeg)
+        try require(sourcePeg != destinationPeg)
         // Both pegs must have every smaller bit clear, and the source must contain the moving disk.
-        require(towers[sourcePeg - 1] % (2 * diskBit) == diskBit && towers[destinationPeg - 1] % diskBit == 0)
+        try require(towers[sourcePeg - 1] % (2 * diskBit) == diskBit && towers[destinationPeg - 1] % diskBit == 0)
         towers = (1...pegCount).map { peg in
             peg == sourcePeg ? towers[peg - 1] - diskBit
                 : (peg == destinationPeg ? towers[peg - 1] + diskBit : towers[peg - 1])

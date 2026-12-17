@@ -38,111 +38,111 @@ struct SimulationControl {
     @Assumption var positiveTraceCount: Bool { traceCount > 0 }
     @Assumption var positiveMaximumDepth: Bool { maximumDepth > 0 }
 
-    @Action("admitInitial") mutating func admitInitial() {
-        require(phase == .admitting)
+    @Action("admitInitial") mutating func admitInitial() throws {
+        try require(phase == .admitting)
         eligible = true
     }
 
-    @Action("initialViolation") mutating func initialViolation() {
-        require(phase == .admitting)
+    @Action("initialViolation") mutating func initialViolation() throws {
+        try require(phase == .admitting)
         phase = .reporting
         result = .violation
     }
 
-    @Action("initialFailure") mutating func initialFailure() {
-        require(phase == .admitting)
+    @Action("initialFailure") mutating func initialFailure() throws {
+        try require(phase == .admitting)
         phase = .done
         outcome = .failed
     }
 
-    @Action("finishAdmission") mutating func finishAdmission() {
-        require(phase == .admitting && eligible)
+    @Action("finishAdmission") mutating func finishAdmission() throws {
+        try require(phase == .admitting && eligible)
         phase = .ready
     }
 
-    @Action("noInitialStates") mutating func noInitialStates() {
-        require(phase == .admitting && !eligible)
+    @Action("noInitialStates") mutating func noInitialStates() throws {
+        try require(phase == .admitting && !eligible)
         phase = .done
         outcome = .noInitialStates
     }
 
-    @Action("startTrace") mutating func startTrace() {
-        require(phase == .ready)
+    @Action("startTrace") mutating func startTrace() throws {
+        try require(phase == .ready)
         phase = .walking
         result = .none
         depth = 0
     }
 
-    @Action("step") mutating func step() {
-        require(phase == .walking && depth < maximumDepth)
+    @Action("step") mutating func step() throws {
+        try require(phase == .walking && depth < maximumDepth)
         depth += 1
     }
 
-    @Action("successorViolation") mutating func successorViolation() {
-        require(phase == .walking && depth < maximumDepth)
+    @Action("successorViolation") mutating func successorViolation() throws {
+        try require(phase == .walking && depth < maximumDepth)
         phase = .reporting
         result = .violation
         tracesDone += 1
     }
 
-    @Action("deadlock") mutating func deadlock() {
-        require(phase == .walking && depth < maximumDepth)
+    @Action("deadlock") mutating func deadlock() throws {
+        try require(phase == .walking && depth < maximumDepth)
         phase = .reporting
         result = .deadlock
         tracesDone += 1
     }
 
-    @Action("deadEnd") mutating func deadEnd() {
-        require(phase == .walking && depth < maximumDepth)
+    @Action("deadEnd") mutating func deadEnd() throws {
+        try require(phase == .walking && depth < maximumDepth)
         phase = .finishing
         result = .deadEnd
     }
 
-    @Action("reachMaximumDepth") mutating func reachMaximumDepth() {
-        require(phase == .walking && depth == maximumDepth)
+    @Action("reachMaximumDepth") mutating func reachMaximumDepth() throws {
+        try require(phase == .walking && depth == maximumDepth)
         phase = .finishing
         result = .maximumDepth
     }
 
-    @Action("walkFailure") mutating func walkFailure() {
-        require(phase == .walking && depth < maximumDepth)
+    @Action("walkFailure") mutating func walkFailure() throws {
+        try require(phase == .walking && depth < maximumDepth)
         phase = .done
         outcome = .failed
     }
 
-    @Action("finishInconclusive") mutating func finishInconclusive() {
-        require(phase == .finishing)
+    @Action("finishInconclusive") mutating func finishInconclusive() throws {
+        try require(phase == .finishing)
         phase = .reporting
         tracesDone += 1
     }
 
-    @Action("temporalViolation") mutating func temporalViolation() {
-        require(phase == .finishing)
+    @Action("temporalViolation") mutating func temporalViolation() throws {
+        try require(phase == .finishing)
         phase = .reporting
         result = .temporalViolation
         tracesDone += 1
     }
 
-    @Action("finishFailure") mutating func finishFailure() {
-        require(phase == .finishing)
+    @Action("finishFailure") mutating func finishFailure() throws {
+        try require(phase == .finishing)
         phase = .done
         outcome = .failed
     }
 
-    @Action("reportFailure") mutating func reportFailure() {
-        require(phase == .reporting)
+    @Action("reportFailure") mutating func reportFailure() throws {
+        try require(phase == .reporting)
         phase = .done
         outcome = .failed
     }
 
-    @Action("continueRun") mutating func continueRun() {
-        require(phase == .reporting && tracesDone < traceCount
+    @Action("continueRun") mutating func continueRun() throws {
+        try require(phase == .reporting && tracesDone < traceCount
             && (result == .maximumDepth || result == .deadEnd))
         phase = .ready
     }
 
-    @Action("returnResult") mutating func returnResult() {
-        require(phase == .reporting && (tracesDone == traceCount
+    @Action("returnResult") mutating func returnResult() throws {
+        try require(phase == .reporting && (tracesDone == traceCount
             || (result != .maximumDepth && result != .deadEnd)))
         phase = .done
         outcome = .returned

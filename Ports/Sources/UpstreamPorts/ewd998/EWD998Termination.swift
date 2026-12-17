@@ -26,26 +26,26 @@ package struct EWD998TerminationModel {
     @Assumption var positiveNodeCount: Bool { nodeCount > 0 }
     @Constraint var boundedPendingMessages: Bool { nodes.allSatisfy { node in pendingMessages[node]! <= 3 } }
 
-    @Action("Terminate") mutating func deactivateNode(@In(\Self.nodes) node: Int) {
-        require(active[node]!)
+    @Action("Terminate") mutating func deactivateNode(@In(\Self.nodes) node: Int) throws {
+        try require(active[node]!)
         active[node] = false
-        let detected = oneOf([terminationDetected, terminated])
+        let detected = try oneOf([terminationDetected, terminated])
         terminationDetected = detected
     }
 
-    @Action("SendMsg") mutating func sendMessage(@In(\Self.nodes) sender: Int, @In(\Self.nodes) receiver: Int) {
-        require(active[sender]!)
+    @Action("SendMsg") mutating func sendMessage(@In(\Self.nodes) sender: Int, @In(\Self.nodes) receiver: Int) throws {
+        try require(active[sender]!)
         pendingMessages[receiver] = pendingMessages[receiver]! + 1
     }
 
-    @Action("RcvMsg") mutating func receiveMessage(@In(\Self.nodes) node: Int) {
-        require(pendingMessages[node]! > 0)
+    @Action("RcvMsg") mutating func receiveMessage(@In(\Self.nodes) node: Int) throws {
+        try require(pendingMessages[node]! > 0)
         active[node] = true
         pendingMessages[node] = pendingMessages[node]! - 1
     }
 
-    @Action("DetectTermination", fairness: .weak) mutating func detectTermination() {
-        require(terminated)
+    @Action("DetectTermination", fairness: .weak) mutating func detectTermination() throws {
+        try require(terminated)
         terminationDetected = true
     }
 

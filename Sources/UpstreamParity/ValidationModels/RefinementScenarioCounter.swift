@@ -5,8 +5,8 @@ import SwiftTLAMacros
 package struct RefinementUnitCounter {
     package var value = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action("advance") mutating func advance() throws {
+        try require(value < 2)
         value += 1
     }
 }
@@ -16,12 +16,12 @@ package struct RefinementScenarioCounter {
     @TLADomain(IntRange(1, through: 2)) package let stride: Int
     package var count = 0
 
-    @Process("Loop") mutating func loop() async {
-        while true { await advance() }
+    @Process("Loop") mutating func loop() async throws {
+        while true { try await advance() }
     }
 
-    @TLAName("advance") mutating func advance() {
-        require(count < 2)
+    @TLAName("advance") mutating func advance() throws {
+        try require(count < 2)
         count += stride
     }
 

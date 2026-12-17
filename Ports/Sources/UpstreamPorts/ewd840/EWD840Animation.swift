@@ -44,16 +44,16 @@ package struct EWD840AnimationModel {
     var nodes: Range<Int> { 0..<nodeCount }
     @Assumption var validPopulation: Bool { nodeCount > 0 }
 
-    @Action("AnimInitiateProbe") mutating func animInitiateProbe() {
-        require(tpos == 0 && (tcolor == .black || color[0]! == .black))
+    @Action("AnimInitiateProbe") mutating func animInitiateProbe() throws {
+        try require(tpos == 0 && (tcolor == .black || color[0]! == .black))
         tpos = nodeCount - 1
         tcolor = .white
         color[0] = .white
         history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .initiateProbe)
     }
 
-    @Action("AnimPassToken") mutating func animPassToken(@In(\Self.nodes) i: Int) {
-        require(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
+    @Action("AnimPassToken") mutating func animPassToken(@In(\Self.nodes) i: Int) throws {
+        try require(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
         tpos = i - 1
         tcolor = color[i]! == .black ? .black : tcolor
         color[i] = .white
@@ -62,17 +62,17 @@ package struct EWD840AnimationModel {
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.animInitiateProbe, .animPassToken]) }
 
-    @Action("AnimSendMsg") mutating func animSendMsg(@In(\Self.nodes) i: Int) {
-        require(active[i]!)
-        let recipient = oneOf(nodes)
-        require(recipient != i)
+    @Action("AnimSendMsg") mutating func animSendMsg(@In(\Self.nodes) i: Int) throws {
+        try require(active[i]!)
+        let recipient = try oneOf(nodes)
+        try require(recipient != i)
         active[recipient] = true
         if recipient > i { color[i] = .black }
         history = AnimationHistory(lastSender: i, lastRecipient: recipient, action: .sendMessage)
     }
 
-    @Action("AnimDeactivate") mutating func animDeactivate(@In(\Self.nodes) i: Int) {
-        require(active[i]!)
+    @Action("AnimDeactivate") mutating func animDeactivate(@In(\Self.nodes) i: Int) throws {
+        try require(active[i]!)
         active[i] = false
         history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .deactivate)
     }

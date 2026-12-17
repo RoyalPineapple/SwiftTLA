@@ -12,8 +12,8 @@ struct MeterAndLog {
     struct Meter {
         var sent: Bool = false
 
-        @Action("tick") mutating func tick() {
-            require(!sent)
+        @Action("tick") mutating func tick() throws {
+            try require(!sent)
             sent = true
             effects.reading(value: 11)
             effects.reading(value: 12)

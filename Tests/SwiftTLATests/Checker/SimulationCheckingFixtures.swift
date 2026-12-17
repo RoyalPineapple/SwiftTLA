@@ -24,8 +24,8 @@ enum RevisitedStateCheckingLevelModel {
 struct CandidateSafetySimulationModel {
     var value: Int = 2
 
-    @Action("choose") mutating func choose() {
-        let selected = oneOf(0...1)
+    @Action("choose") mutating func choose() throws {
+        let selected = try oneOf(0...1)
         value = selected
     }
 

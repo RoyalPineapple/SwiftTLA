@@ -21,5 +21,5 @@ struct DependentRecordSetModel {
         }).filter { candidate in candidate.first + candidate.second <= maximum })
     }
 
-    @Action("stay") mutating func stay() { require(true) }
+    @Action("stay") mutating func stay() throws { try require(true) }
 }

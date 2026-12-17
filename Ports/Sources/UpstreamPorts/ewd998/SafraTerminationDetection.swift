@@ -38,38 +38,38 @@ package struct SafraTerminationDetectionModel {
 
     @Assumption var validPopulation: Bool { n > 0 }
 
-    @Action("InitiateProbe") mutating func initiateProbe() {
-        require(token.pos == 0 && (token.color == .black || color[0]! == .black || counter[0]! + token.q > 0))
+    @Action("InitiateProbe") mutating func initiateProbe() throws {
+        try require(token.pos == 0 && (token.color == .black || color[0]! == .black || counter[0]! + token.q > 0))
         token = Token(pos: n - 1, q: 0, color: .white)
         color[0] = .white
     }
 
-    @Action("PassToken") mutating func passToken(@In(\Self.passers) node: Int) {
-        require(!active[node]! && token.pos == node)
+    @Action("PassToken") mutating func passToken(@In(\Self.passers) node: Int) throws {
+        try require(!active[node]! && token.pos == node)
         token = Token(pos: node - 1, q: token.q + counter[node]!, color: color[node]! == .black ? .black : token.color)
         color[node] = .white
     }
 
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiateProbe, .passToken]) }
 
-    @Action("SendMsg") mutating func sendMessage(@In(\Self.nodes) sender: Int) {
-        require(active[sender]!)
-        let recipient = oneOf(nodes)
-        require(recipient != sender)
+    @Action("SendMsg") mutating func sendMessage(@In(\Self.nodes) sender: Int) throws {
+        try require(active[sender]!)
+        let recipient = try oneOf(nodes)
+        try require(recipient != sender)
         counter[sender] = counter[sender]! + 1
         pending[recipient] = pending[recipient]! + 1
     }
 
-    @Action("RecvMsg") mutating func receiveMessage(@In(\Self.nodes) recipient: Int) {
-        require(pending[recipient]! > 0)
+    @Action("RecvMsg") mutating func receiveMessage(@In(\Self.nodes) recipient: Int) throws {
+        try require(pending[recipient]! > 0)
         pending[recipient] = pending[recipient]! - 1
         counter[recipient] = counter[recipient]! - 1
         color[recipient] = .black
         active[recipient] = true
     }
 
-    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) node: Int) {
-        require(active[node]!)
+    @Action("Deactivate") mutating func deactivate(@In(\Self.nodes) node: Int) throws {
+        try require(active[node]!)
         active[node] = false
     }
 

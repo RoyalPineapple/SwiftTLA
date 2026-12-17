@@ -40,47 +40,47 @@ package struct TwoPhaseCommitModel {
         resourceManagerStates = Dictionary(uniqueKeysWithValues: resourceManagers.map { manager in (manager, Phase.working) })
     }
 
-    @Action("TMRcvPrepared") mutating func recordPreparedManager(manager: Manager) {
-        require(resourceManagers.contains(manager))
-        require(coordinatorState == .undecided)
-        require(messages.contains(.prepared(rm: manager)))
+    @Action("TMRcvPrepared") mutating func recordPreparedManager(manager: Manager) throws {
+        try require(resourceManagers.contains(manager))
+        try require(coordinatorState == .undecided)
+        try require(messages.contains(.prepared(rm: manager)))
         preparedManagers.insert(manager)
     }
 
-    @Action("TMCommit") mutating func broadcastCommit() {
-        require(coordinatorState == .undecided && preparedManagers == resourceManagers)
+    @Action("TMCommit") mutating func broadcastCommit() throws {
+        try require(coordinatorState == .undecided && preparedManagers == resourceManagers)
         coordinatorState = .committed
         messages.insert(.commit)
     }
 
-    @Action("TMAbort") mutating func broadcastAbort() {
-        require(coordinatorState == .undecided)
+    @Action("TMAbort") mutating func broadcastAbort() throws {
+        try require(coordinatorState == .undecided)
         coordinatorState = .aborted
         messages.insert(.abort)
     }
 
-    @Action("RMPrepare") mutating func prepareAndNotifyCoordinator(manager: Manager) {
-        require(resourceManagers.contains(manager))
-        require(resourceManagerStates[manager] == .working)
+    @Action("RMPrepare") mutating func prepareAndNotifyCoordinator(manager: Manager) throws {
+        try require(resourceManagers.contains(manager))
+        try require(resourceManagerStates[manager] == .working)
         resourceManagerStates[manager] = .prepared
         messages.insert(.prepared(rm: manager))
     }
 
-    @Action("RMChooseToAbort") mutating func abortLocally(manager: Manager) {
-        require(resourceManagers.contains(manager))
-        require(resourceManagerStates[manager] == .working)
+    @Action("RMChooseToAbort") mutating func abortLocally(manager: Manager) throws {
+        try require(resourceManagers.contains(manager))
+        try require(resourceManagerStates[manager] == .working)
         resourceManagerStates[manager] = .aborted
     }
 
-    @Action("RMRcvCommitMsg") mutating func applyCommitMessage(manager: Manager) {
-        require(resourceManagers.contains(manager))
-        require(messages.contains(.commit))
+    @Action("RMRcvCommitMsg") mutating func applyCommitMessage(manager: Manager) throws {
+        try require(resourceManagers.contains(manager))
+        try require(messages.contains(.commit))
         resourceManagerStates[manager] = .committed
     }
 
-    @Action("RMRcvAbortMsg") mutating func applyAbortMessage(manager: Manager) {
-        require(resourceManagers.contains(manager))
-        require(messages.contains(.abort))
+    @Action("RMRcvAbortMsg") mutating func applyAbortMessage(manager: Manager) throws {
+        try require(resourceManagers.contains(manager))
+        try require(messages.contains(.abort))
         resourceManagerStates[manager] = .aborted
     }
 

@@ -13,13 +13,13 @@ package struct ConfiguredCounter {
     package var copied = 0
 
     @SwiftTLAMacros.Process("Counter")
-    mutating func count(@In(Set<Process>([.only])) id: Process) async {
-        await advance(id)
+    mutating func count(@In(Set<Process>([.only])) id: Process) async throws {
+        try await advance(id)
     }
 
     @TLAName("advance")
-    mutating func advance(_ id: Process) -> Progress<Void> {
-        require(value < limit)
+    mutating func advance(_ id: Process) throws -> Progress<Void> {
+        try require(value < limit)
         let saved = value
         value += 1
         previous = saved

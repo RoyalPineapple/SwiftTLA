@@ -37,13 +37,13 @@ struct TraceReplaySampledConstraints {
     let includeBoundary: Bool
     var x = 0
 
-    @Action("advance") mutating func advance() {
-        require(x < 4)
+    @Action("advance") mutating func advance() throws {
+        try require(x < 4)
         x += 1
     }
 
-    @Action("jump") mutating func jump() {
-        require(x == 0)
+    @Action("jump") mutating func jump() throws {
+        try require(x == 0)
         x = 2
     }
 
@@ -57,8 +57,8 @@ struct TraceReplaySampledConstraints {
 struct TraceReplayDeadlock {
     var x = 0
 
-    @Action("Next") mutating func Next() { // swiftlint:disable:this identifier_name
-        require(x < 0)
+    @Action("Next") mutating func Next() throws { // swiftlint:disable:this identifier_name
+        try require(x < 0)
         x += 1
     }
 

@@ -40,8 +40,8 @@ private enum FeatureShape: String {
             struct Counter {
                 var value: Int = 0
 
-                @Action("advance") mutating func advance() {
-                    require(value < \(limit))
+                @Action("advance") mutating func advance() throws {
+                    try require(value < \(limit))
                     value += 1
                 }
             }

@@ -40,23 +40,23 @@ package struct APSpanningModel {
         processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
     }
 
-    @Action("Next") mutating func takeSpanningTreeStep() {
-        let node = oneOf(processes)
-        let candidateParent = oneOf(processes)
+    @Action("Next") mutating func takeSpanningTreeStep() throws {
+        let node = try oneOf(processes)
+        let candidateParent = try oneOf(processes)
         let incoming = Pair(first: candidateParent, second: node)
         if node != root && parent[node]! == missingParent && messages.contains(incoming) {
             parent[node] = candidateParent
         } else {
-            let move = oneOf(Move.allCases)
+            let move = try oneOf(Move.allCases)
             switch move {
             case .send:
-                require(node == root || parent[node]! != missingParent)
-                let destination = oneOf(processes)
+                try require(node == root || parent[node]! != missingParent)
+                let destination = try oneOf(processes)
                 let link = Pair(first: node, second: destination)
-                require(neighbors[node]!.contains(destination) && !messages.contains(link))
+                try require(neighbors[node]!.contains(destination) && !messages.contains(link))
                 messages.insert(link)
             case .report:
-                require(parent[node]! != missingParent && !reported[node]!)
+                try require(parent[node]! != missingParent && !reported[node]!)
                 reported[node] = true
             case .idle:
                 break

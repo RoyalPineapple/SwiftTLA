@@ -63,43 +63,43 @@ package struct APGermanDataModel {
         responseChannel = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Message(cmd: .empty, data: noData)) })
         acknowledgementChannel = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, Message(cmd: .empty, data: noData)) })
         requester = noNode
-        memoryData = oneOf(data)
+        memoryData = anyOf(data)
         latestData = memoryData
     }
 
     @Assumption var validNodes: Bool { !nodes.contains(noNode) }
     @Assumption var validData: Bool { !data.contains(noData) }
 
-    @Action("Store") mutating func writeData(@In(\Self.nodes) node: Node, @In(\Self.data) value: Payload) {
-        require(cache[node]!.state == .exclusive)
+    @Action("Store") mutating func writeData(@In(\Self.nodes) node: Node, @In(\Self.data) value: Payload) throws {
+        try require(cache[node]!.state == .exclusive)
         cache[node]!.data = value
         latestData = value
     }
 
-    @Action("SendReq") mutating func sendRequest(@In(\Self.nodes) node: Node) {
-        require(requestChannel[node]!.cmd == .empty)
-        let command = oneOf(Self.requests)
-        require(cache[node]!.state == .invalid || (command == .requestExclusive && cache[node]!.state == .shared))
+    @Action("SendReq") mutating func sendRequest(@In(\Self.nodes) node: Node) throws {
+        try require(requestChannel[node]!.cmd == .empty)
+        let command = try oneOf(Self.requests)
+        try require(cache[node]!.state == .invalid || (command == .requestExclusive && cache[node]!.state == .shared))
         requestChannel[node]!.cmd = command
     }
 
-    @Action("RecvReq") mutating func receiveRequest(@In(\Self.nodes) node: Node) {
-        require(currentCommand == .empty && Self.requests.contains(requestChannel[node]!.cmd))
+    @Action("RecvReq") mutating func receiveRequest(@In(\Self.nodes) node: Node) throws {
+        try require(currentCommand == .empty && Self.requests.contains(requestChannel[node]!.cmd))
         currentCommand = requestChannel[node]!.cmd
         requester = node
         requestChannel[node]!.cmd = .empty
         awaitingInvalidation = sharers
     }
 
-    @Action("SendInv") mutating func sendInvalidation(@In(\Self.nodes) node: Node) {
-        require(responseChannel[node]!.cmd == .empty && awaitingInvalidation.contains(node))
-        require(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
+    @Action("SendInv") mutating func sendInvalidation(@In(\Self.nodes) node: Node) throws {
+        try require(responseChannel[node]!.cmd == .empty && awaitingInvalidation.contains(node))
+        try require(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
         responseChannel[node]!.cmd = .invalidate
         awaitingInvalidation.remove(node)
     }
 
-    @Action("SendInvAck") mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) {
-        require(responseChannel[node]!.cmd == .invalidate && acknowledgementChannel[node]!.cmd == .empty)
+    @Action("SendInvAck") mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) throws {
+        try require(responseChannel[node]!.cmd == .invalidate && acknowledgementChannel[node]!.cmd == .empty)
         responseChannel[node]!.cmd = .empty
         responseChannel[node]!.data = noData
         acknowledgementChannel[node]!.cmd = .acknowledge
@@ -109,8 +109,8 @@ package struct APGermanDataModel {
         cache[node]!.data = noData
     }
 
-    @Action("RecvInvAck") mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) {
-        require(acknowledgementChannel[node]!.cmd == .acknowledge && currentCommand != .empty)
+    @Action("RecvInvAck") mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) throws {
+        try require(acknowledgementChannel[node]!.cmd == .acknowledge && currentCommand != .empty)
         acknowledgementChannel[node]!.cmd = .empty
         sharers.remove(node)
         if exclusiveGranted {
@@ -120,9 +120,9 @@ package struct APGermanDataModel {
         }
     }
 
-    @Action("SendGnt") mutating func sendGrant(@In(\Self.nodes) node: Node) {
-        require(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]!.cmd == .empty)
-        require(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
+    @Action("SendGnt") mutating func sendGrant(@In(\Self.nodes) node: Node) throws {
+        try require(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]!.cmd == .empty)
+        try require(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
         responseChannel[node]!.cmd = currentCommand == .requestShared ? Command.grantShared : Command.grantExclusive
         responseChannel[node]!.data = memoryData
         sharers.insert(node)
@@ -131,8 +131,8 @@ package struct APGermanDataModel {
         requester = noNode
     }
 
-    @Action("RecvGnt") mutating func receiveGrant(@In(\Self.nodes) node: Node) {
-        require(Self.grants.contains(responseChannel[node]!.cmd))
+    @Action("RecvGnt") mutating func receiveGrant(@In(\Self.nodes) node: Node) throws {
+        try require(Self.grants.contains(responseChannel[node]!.cmd))
         cache[node]!.state = responseChannel[node]!.cmd == .grantShared ? CacheState.shared : CacheState.exclusive
         cache[node]!.data = responseChannel[node]!.data
         responseChannel[node]!.cmd = .empty

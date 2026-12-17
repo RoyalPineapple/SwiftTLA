@@ -5,12 +5,12 @@ import SwiftTLAMacros
 struct SelectedChecksModel {
     var value: Int = anyOf(Set([0, 1]))
 
-    @Process("Advance") mutating func loop() async {
-        while true { await advance() }
+    @Process("Advance") mutating func loop() async throws {
+        while true { try await advance() }
     }
 
-    @TLAName("advance") mutating func advance() {
-        require(value == 0)
+    @TLAName("advance") mutating func advance() throws {
+        try require(value == 0)
         value = 1
     }
 
@@ -38,12 +38,12 @@ struct UnselectedPredicateModel {
     var divisor = 0
     @Control var pc: Location = .wait
 
-    @Action("wait") mutating func wait() {
-        require(pc == .wait && divisor < 0)
+    @Action("wait") mutating func wait() throws {
+        try require(pc == .wait && divisor < 0)
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func terminating() throws {
+        try require(pc == .done)
     }
 
     @Invariant("UndefinedInvariant") var undefinedInvariant: Bool { 1 / divisor == 0 }

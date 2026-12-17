@@ -13,7 +13,7 @@ struct QuantifiedDictionaryReadModel {
     var keys: ClosedRange<Int> { 0...1 }
     var missing: ClosedRange<Int> { 2...2 }
 
-    @Action("stay") mutating func stay() { require(true) }
+    @Action("stay") mutating func stay() throws { try require(true) }
 
     @Invariant("guarded") var guarded: Bool {
         (0...2).allSatisfy { k in k == 2 || (values[k]! >= 0 && values[k]! == k) }

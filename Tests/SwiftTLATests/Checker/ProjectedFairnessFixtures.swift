@@ -14,8 +14,8 @@ struct ProjectedProgress {
         position.noise = 1 - position.noise
     }
 
-    @Action("advance") mutating func advance() {
-        require(position.progress == 0)
+    @Action("advance") mutating func advance() throws {
+        try require(position.progress == 0)
         position.progress = 1
     }
 

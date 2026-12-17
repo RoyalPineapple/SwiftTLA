@@ -53,31 +53,31 @@ package struct KeyValueStoreModel {
         !values.contains(noResult) && !Self.operations.contains(noResult) && noResult != missingValue
     }
 
-    @Action("GetReq") mutating func getRequest(@In(\Self.keys) key: Atom) {
-        require(phase == .ready)
+    @Action("GetReq") mutating func getRequest(@In(\Self.keys) key: Atom) throws {
+        try require(phase == .ready)
         operation = .get
         arguments = Arguments.second([key])
         result = noResult
         phase = .working
     }
 
-    @Action("GetResp") mutating func getResponse() {
-        require(operation == .get)
+    @Action("GetResp") mutating func getResponse() throws {
+        try require(operation == .get)
         let values = arguments.secondValue!
         result = entries[values[0]]!
         phase = .ready
     }
 
-    @Action("InsertReq") mutating func insertRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) {
-        require(phase == .ready)
+    @Action("InsertReq") mutating func insertRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) throws {
+        try require(phase == .ready)
         operation = .insert
         arguments = Arguments.second([key, value])
         result = noResult
         phase = .working
     }
 
-    @Action("InsertResp") mutating func insertResponse() {
-        require(operation == .insert && phase == .working)
+    @Action("InsertResp") mutating func insertResponse() throws {
+        try require(operation == .insert && phase == .working)
         let args = arguments.secondValue!
         let absent = entries[args[0]]! == missingValue
         result = absent ? Atom.ok : Atom.error
@@ -85,16 +85,16 @@ package struct KeyValueStoreModel {
         phase = .ready
     }
 
-    @Action("UpdateReq") mutating func updateRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) {
-        require(phase == .ready)
+    @Action("UpdateReq") mutating func updateRequest(@In(\Self.keys) key: Atom, @In(\Self.values) value: Atom) throws {
+        try require(phase == .ready)
         operation = .update
         arguments = Arguments.second([key, value])
         result = noResult
         phase = .working
     }
 
-    @Action("UpdateResp") mutating func updateResponse() {
-        require(operation == .update)
+    @Action("UpdateResp") mutating func updateResponse() throws {
+        try require(operation == .update)
         let args = arguments.secondValue!
         let present = values.contains(entries[args[0]]!)
         result = present ? Atom.ok : Atom.error
@@ -102,16 +102,16 @@ package struct KeyValueStoreModel {
         phase = .ready
     }
 
-    @Action("DeleteReq") mutating func deleteRequest(@In(\Self.keys) key: Atom) {
-        require(phase == .ready)
+    @Action("DeleteReq") mutating func deleteRequest(@In(\Self.keys) key: Atom) throws {
+        try require(phase == .ready)
         operation = .delete
         arguments = Arguments.second([key])
         result = noResult
         phase = .working
     }
 
-    @Action("DeleteResp") mutating func deleteResponse() {
-        require(operation == .delete)
+    @Action("DeleteResp") mutating func deleteResponse() throws {
+        try require(operation == .delete)
         result = .ok
         phase = .ready
         entries[arguments.secondValue![0]] = missingValue

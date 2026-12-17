@@ -5,12 +5,12 @@ import SwiftTLAMacros
 struct ReachabilityExportModel {
     var value = 0
 
-    @Process("counter", label: "Counter") mutating func run() async {
-        while true { await advance() }
+    @Process("counter", label: "Counter") mutating func run() async throws {
+        while true { try await advance() }
     }
 
-    @TLAName("advance") mutating func advance() {
-        require(value < 2)
+    @TLAName("advance") mutating func advance() throws {
+        try require(value < 2)
         value += 1
     }
 
@@ -36,8 +36,8 @@ struct ReachabilityExportModel {
 struct FailingExportModel {
     var value: Int = anyOf(0...1)
 
-    @Action("advance") mutating func advance() {
-        require(value == 1)
+    @Action("advance") mutating func advance() throws {
+        try require(value == 1)
         value = 2
     }
 

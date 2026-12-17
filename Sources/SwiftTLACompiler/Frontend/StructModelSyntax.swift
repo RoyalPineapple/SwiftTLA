@@ -72,6 +72,8 @@ package struct StructModelSyntax {
     /// Computed instance properties: values derived from the configuration, constants or state, read by name.
     let derived: [(name: TokenSyntax, body: CodeBlockItemListSyntax)]
     let process: ProcessMethod?
+    /// The methods the author wrote with `throws`, by name. The async twin of such a turn throws too.
+    var throwingMethods: Set<String> = []
     let procedures: [ProcedureMethod]
     let effectDeclaration: String?
     let actions: [ActionMethod]
@@ -117,6 +119,12 @@ package struct StructModelSyntax {
 
     package static func read(_ declaration: some DeclGroupSyntax) throws -> Self? {
         guard let model = declaration.as(StructDeclSyntax.self), recognizes(model) else { return nil }
+        // Every reader of a model reads it without `throws` and `try`, whichever entry it came through.
+        if let throwing = ThrowingActionSyntax(model) {
+            var read = try read(throwing.declaration)
+            read?.throwingMethods = throwing.throwingMethods
+            return read
+        }
         try validateInitialPlacement(in: model)
         try validateTransitionPlacement(in: model)
         let members = model.memberBlock.members
@@ -383,7 +391,7 @@ package struct StructModelSyntax {
         }
         if let process {
             source += process.declarations(actions.filter(\.isProcessTurn),
-                procedureTurns: procedures.filter(\.isAsync).flatMap(\.turns))
+                procedureTurns: procedures.filter(\.isAsync).flatMap(\.turns), throwing: throwingMethods)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }

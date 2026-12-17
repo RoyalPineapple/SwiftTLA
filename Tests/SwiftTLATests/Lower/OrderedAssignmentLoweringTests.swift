@@ -308,8 +308,8 @@ struct OrderedAssignmentLoweringTests {
             var cursor = 0
             var result = 0
 
-            @Action("Copy") mutating func copy() {
-                require(cursor < row.count)
+            @Action("Copy") mutating func copy() throws {
+                try require(cursor < row.count)
                 if cursor == 0 {
                     let saved = row[cursor]
                     let other = row[1]

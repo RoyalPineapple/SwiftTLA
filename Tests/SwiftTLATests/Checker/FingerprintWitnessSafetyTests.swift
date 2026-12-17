@@ -59,8 +59,8 @@ struct FingerprintWitnessSafetyTests {
 struct FingerprintCollisionModel {
     var value = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action("advance") mutating func advance() throws {
+        try require(value < 2)
         value += 1
     }
 

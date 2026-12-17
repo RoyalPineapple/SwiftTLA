@@ -8,9 +8,9 @@ struct QualifiedChoiceBindingModel {
     private func oneOf(named value: Int) -> Int { value }
 
     @Action("choose")
-    mutating func choose() {
-        let selected = SwiftTLA.oneOf([2, 4])
-        if SwiftTLA.oneOf([false, true]) {
+    mutating func choose() throws {
+        let selected = try SwiftTLA.oneOf([2, 4])
+        if try SwiftTLA.oneOf([false, true]) {
             value = selected
         } else {
             value = oneOf(named: 7)

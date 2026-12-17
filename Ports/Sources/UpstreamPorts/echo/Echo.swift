@@ -85,9 +85,9 @@ package struct EchoModel {
     }
 
     @Process("Echo")
-    mutating func echo(@In(\Self.nodes) id: NodeID) async {
+    mutating func echo(@In(\Self.nodes) id: NodeID) async throws {
         await startBroadcast(id)
-        await receiveUntilAllNeighborsReply(id)
+        try await receiveUntilAllNeighborsReply(id)
         await acknowledgeParent(id)
     }
 
@@ -100,9 +100,9 @@ package struct EchoModel {
     }
 
     @TLAName("n1")
-    mutating func receiveUntilAllNeighborsReply(_ id: NodeID) -> Progress<Void> {
+    mutating func receiveUntilAllNeighborsReply(_ id: NodeID) throws -> Progress<Void> {
         if received[id]! < neighbors[id]!.count {
-            let message = oneOf(inbox[id]!)
+            let message = try oneOf(inbox[id]!)
             let networkAfterReceive = Dictionary(uniqueKeysWithValues: inbox.keys.map { node in
                 (node, node == id ? inbox[node]!.subtracting(Set([message])) : inbox[node]!)
             })

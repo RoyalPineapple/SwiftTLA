@@ -34,8 +34,8 @@ struct EvidenceShapesModel {
     var events: Set<Event> = []
     var last: Event = .first(Tick(kind: "tick", at: 0))
 
-    @Action("advance") mutating func advance() {
-        require(step < 3)
+    @Action("advance") mutating func advance() throws {
+        try require(step < 3)
         step += 1
         flag = !flag
         label = flag ? "even" : "odd"
@@ -49,8 +49,8 @@ struct EvidenceShapesModel {
         last = tick
     }
 
-    @Action("paint") mutating func paint() {
-        require(step < 3 && color == .red)
+    @Action("paint") mutating func paint() throws {
+        try require(step < 3 && color == .red)
         color = .green
         let mark = Event.second(Mark(kind: "mark", color: .green, seen: flag))
         events.insert(mark)

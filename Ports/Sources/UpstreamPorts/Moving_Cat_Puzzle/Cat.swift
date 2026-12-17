@@ -29,9 +29,9 @@ package struct CatModel {
 
     @Assumption var enoughBoxes: Bool { boxCount >= 2 }
 
-    @Action("Next") mutating func next() {
-        let destination = oneOf(boxes)
-        require(destination == catBox + 1 || destination == catBox - 1)
+    @Action("Next") mutating func next() throws {
+        let destination = try oneOf(boxes)
+        try require(destination == catBox + 1 || destination == catBox - 1)
         catBox = destination
 
         let nextBox = direction == Direction.right ? observedBox + 1 : observedBox - 1

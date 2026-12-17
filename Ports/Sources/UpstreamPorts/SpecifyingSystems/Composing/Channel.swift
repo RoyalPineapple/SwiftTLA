@@ -35,13 +35,13 @@ package struct ChannelModel {
         }))
     }
 
-    @Action("Send") mutating func send(@In(\Self.dataValues) d: Datum) {
-        require(chan.rdy == chan.ack)
+    @Action("Send") mutating func send(@In(\Self.dataValues) d: Datum) throws {
+        try require(chan.rdy == chan.ack)
         chan = Channel(ack: chan.ack, rdy: 1 - chan.rdy, val: d)
     }
 
-    @Action("Rcv") mutating func receive() {
-        require(chan.rdy != chan.ack)
+    @Action("Rcv") mutating func receive() throws {
+        try require(chan.rdy != chan.ack)
         chan = Channel(ack: 1 - chan.ack, rdy: chan.rdy, val: chan.val)
     }
 

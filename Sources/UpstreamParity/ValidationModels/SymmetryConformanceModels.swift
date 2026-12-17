@@ -18,8 +18,8 @@ package struct SymmetryConformanceScope2: Sendable {
 
     @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) {
-        require(chosen[member]! == 0)
+    @Action("Choose") mutating func choose(member: Member) throws {
+        try require(chosen[member]! == 0)
         chosen[member] = 1
     }
 }
@@ -41,8 +41,8 @@ package struct SymmetryConformanceScope3: Sendable {
 
     @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) {
-        require(chosen[member]! == 0)
+    @Action("Choose") mutating func choose(member: Member) throws {
+        try require(chosen[member]! == 0)
         chosen[member] = 1
     }
 }
@@ -64,8 +64,8 @@ package struct SymmetryConformanceScope4: Sendable {
 
     @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) {
-        require(chosen[member]! == 0)
+    @Action("Choose") mutating func choose(member: Member) throws {
+        try require(chosen[member]! == 0)
         chosen[member] = 1
     }
 }
@@ -87,8 +87,8 @@ package struct SymmetryConformanceScope5: Sendable {
 
     @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
-    @Action("Choose") mutating func choose(member: Member) {
-        require(chosen[member]! == 0)
+    @Action("Choose") mutating func choose(member: Member) throws {
+        try require(chosen[member]! == 0)
         chosen[member] = 1
     }
 }

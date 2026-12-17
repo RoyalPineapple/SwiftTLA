@@ -41,8 +41,8 @@ struct StructNamedHelperTests {
         @TLAModel struct StaleCapture {
             var input = 2
             var output = 0
-            @Action("Run") mutating func run() {
-                if oneOf([true, false]) { input = 7 }
+            @Action("Run") mutating func run() throws {
+                if try oneOf([true, false]) { input = 7 }
                 output = self.relay(3)
             }
             private func relay(_ delta: Int) -> Int { readInput(delta) }

@@ -10,21 +10,21 @@ public struct TicketOffice {
 
     static let buyers = 1...2
 
-    @Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) {
-        require(booked.isEmpty)
-        require(!pending.contains(buyer))
-        require(!reserveFirst || pending.isEmpty)
+    @Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) throws {
+        try require(booked.isEmpty)
+        try require(!pending.contains(buyer))
+        try require(!reserveFirst || pending.isEmpty)
         pending.insert(buyer)
     }
 
-    @Action("approve") mutating func approve(@In(Self.buyers) buyer: Int) {
-        require(pending.contains(buyer))
+    @Action("approve") mutating func approve(@In(Self.buyers) buyer: Int) throws {
+        try require(pending.contains(buyer))
         pending.remove(buyer)
         booked.insert(buyer)
     }
 
-    @Action("decline") mutating func decline(@In(Self.buyers) buyer: Int) {
-        require(pending.contains(buyer))
+    @Action("decline") mutating func decline(@In(Self.buyers) buyer: Int) throws {
+        try require(pending.contains(buyer))
         pending.remove(buyer)
     }
 

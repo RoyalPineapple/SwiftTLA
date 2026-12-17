@@ -7,23 +7,23 @@ import SwiftTLAMacros
 private struct UnfairTemporalMatrix {
     var x: Int = 0
 
-    @Action("A") mutating func reachTwo() {
-        require(x == 0)
+    @Action("A") mutating func reachTwo() throws {
+        try require(x == 0)
         x = 2
     }
 
-    @Action("B") mutating func enterCycle() {
-        require(x == 0)
+    @Action("B") mutating func enterCycle() throws {
+        try require(x == 0)
         x = 1
     }
 
-    @Action("C") mutating func returnToZero() {
-        require(x == 1)
+    @Action("C") mutating func returnToZero() throws {
+        try require(x == 1)
         x = 0
     }
 
-    @Action("Stay") mutating func stay() {
-        require(x == 2)
+    @Action("Stay") mutating func stay() throws {
+        try require(x == 2)
         x = 2
     }
 
@@ -39,23 +39,23 @@ private struct UnfairTemporalMatrix {
 private struct WeaklyFairTemporalMatrix {
     var x: Int = 0
 
-    @Action("A", fairness: .weak) mutating func reachTwo() {
-        require(x == 0)
+    @Action("A", fairness: .weak) mutating func reachTwo() throws {
+        try require(x == 0)
         x = 2
     }
 
-    @Action("B") mutating func enterCycle() {
-        require(x == 0)
+    @Action("B") mutating func enterCycle() throws {
+        try require(x == 0)
         x = 1
     }
 
-    @Action("C") mutating func returnToZero() {
-        require(x == 1)
+    @Action("C") mutating func returnToZero() throws {
+        try require(x == 1)
         x = 0
     }
 
-    @Action("Stay") mutating func stay() {
-        require(x == 2)
+    @Action("Stay") mutating func stay() throws {
+        try require(x == 2)
         x = 2
     }
 
@@ -71,23 +71,23 @@ private struct WeaklyFairTemporalMatrix {
 private struct StronglyFairTemporalMatrix {
     var x: Int = 0
 
-    @Action("A", fairness: .strong) mutating func reachTwo() {
-        require(x == 0)
+    @Action("A", fairness: .strong) mutating func reachTwo() throws {
+        try require(x == 0)
         x = 2
     }
 
-    @Action("B") mutating func enterCycle() {
-        require(x == 0)
+    @Action("B") mutating func enterCycle() throws {
+        try require(x == 0)
         x = 1
     }
 
-    @Action("C") mutating func returnToZero() {
-        require(x == 1)
+    @Action("C") mutating func returnToZero() throws {
+        try require(x == 1)
         x = 0
     }
 
-    @Action("Stay") mutating func stay() {
-        require(x == 2)
+    @Action("Stay") mutating func stay() throws {
+        try require(x == 2)
         x = 2
     }
 

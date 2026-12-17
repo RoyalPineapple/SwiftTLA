@@ -26,8 +26,8 @@ package struct QueensModel {
 
     @Assumption var positiveBoardSize: Bool { boardSize > 0 }
 
-    @Action("PlaceQueen") mutating func placeQueen() {
-        let queens = oneOf(pending)
+    @Action("PlaceQueen") mutating func placeQueen() throws {
+        let queens = try oneOf(pending)
         let nextRow = queens.count
         let freeColumns = Set(columns.filter { column in
             !(0..<nextRow).contains { row in

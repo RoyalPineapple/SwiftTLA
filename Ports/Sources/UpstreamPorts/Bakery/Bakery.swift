@@ -32,18 +32,18 @@ package struct BakeryModel {
     @Assumption var validPopulation: Bool { tickets.contains(processCount) }
 
     @Process("Bakery")
-    mutating func baker(@In(\Self.processes) id: Int) async {
+    mutating func baker(@In(\Self.processes) id: Int) async throws {
         while true {
             await outside(id)
-            await beginChoosing(id)
-            let maximum = await findMaximum(id)
-            await chooseTicket(id, above: maximum)
-            await finishChoosing(id)
-            while let peer = await selectPeer(id) {
-                await waitForTicket(id, peer: peer)
+            try await beginChoosing(id)
+            let maximum = try await findMaximum(id)
+            try await chooseTicket(id, above: maximum)
+            try await finishChoosing(id)
+            while let peer = try await selectPeer(id) {
+                try await waitForTicket(id, peer: peer)
             }
             await criticalSection(id)
-            await releaseTicket(id)
+            try await releaseTicket(id)
         }
     }
 
@@ -51,8 +51,8 @@ package struct BakeryModel {
     func outside(_ id: Int) {}
 
     @TLAName("e1")
-    mutating func beginChoosing(_ id: Int) -> Progress<Void> {
-        let retry = oneOf(Set([false, true]))
+    mutating func beginChoosing(_ id: Int) throws -> Progress<Void> {
+        let retry = try oneOf(Set([false, true]))
         if retry {
             choosing[id] = !choosing[id]!
             return .pending
@@ -65,11 +65,11 @@ package struct BakeryModel {
     }
 
     @TLAName("e2")
-    mutating func findMaximum(_ id: Int) -> Progress<Int> {
+    mutating func findMaximum(_ id: Int) throws -> Progress<Int> {
         if unchecked[id]!.isEmpty {
             return .completed(maxima[id]!)
         } else {
-            let other = oneOf(unchecked[id]!)
+            let other = try oneOf(unchecked[id]!)
             unchecked[id]!.remove(other)
             if numbers[other]! > maxima[id]! {
                 maxima[id] = numbers[other]!
@@ -79,22 +79,22 @@ package struct BakeryModel {
     }
 
     @TLAName("e3")
-    mutating func chooseTicket(_ id: Int, above maximum: Int) -> Progress<Void> {
-        let retry = oneOf(Set([false, true]))
-        let ticket = oneOf(tickets)
+    mutating func chooseTicket(_ id: Int, above maximum: Int) throws -> Progress<Void> {
+        let retry = try oneOf(Set([false, true]))
+        let ticket = try oneOf(tickets)
         if retry {
             numbers[id] = ticket
             return .pending
         } else {
-            require(ticket > maximum)
+            try require(ticket > maximum)
             numbers[id] = ticket
             return .completed()
         }
     }
 
     @TLAName("e4")
-    mutating func finishChoosing(_ id: Int) -> Progress<Void> {
-        let retry = oneOf(Set([false, true]))
+    mutating func finishChoosing(_ id: Int) throws -> Progress<Void> {
+        let retry = try oneOf(Set([false, true]))
         if retry {
             choosing[id] = !choosing[id]!
             return .pending
@@ -106,22 +106,22 @@ package struct BakeryModel {
     }
 
     @TLAName("w1")
-    mutating func selectPeer(_ id: Int) -> Int? {
+    mutating func selectPeer(_ id: Int) throws -> Int? {
         if unchecked[id]!.isEmpty {
             return nil
         } else {
-            let other = oneOf(unchecked[id]!)
+            let other = try oneOf(unchecked[id]!)
             nextMembers[id] = other
-            require(!choosing[other]!)
+            try require(!choosing[other]!)
             return nextMembers[id]!
         }
     }
 
     @TLAName("w2")
-    mutating func waitForTicket(_ id: Int, peer other: Int) {
+    mutating func waitForTicket(_ id: Int, peer other: Int) throws {
         let mine = numbers[id]!
         let theirs = numbers[other]!
-        require(theirs == 0 || mine < theirs || (mine == theirs && id < other))
+        try require(theirs == 0 || mine < theirs || (mine == theirs && id < other))
         unchecked[id]!.remove(other)
     }
 
@@ -129,10 +129,10 @@ package struct BakeryModel {
     func criticalSection(_ id: Int) {}
 
     @TLAName("exit")
-    mutating func releaseTicket(_ id: Int) -> Progress<Void> {
-        let retry = oneOf(Set([false, true]))
+    mutating func releaseTicket(_ id: Int) throws -> Progress<Void> {
+        let retry = try oneOf(Set([false, true]))
         if retry {
-            let ticket = oneOf(tickets)
+            let ticket = try oneOf(tickets)
             numbers[id] = ticket
             return .pending
         } else {

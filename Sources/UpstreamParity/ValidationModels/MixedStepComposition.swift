@@ -15,12 +15,12 @@ package struct MixedStepComposition {
     }
 
     @SwiftTLAMacros.Process("Advance")
-    mutating func advancing(@In(Set<Process>([.only])) process: Process) async {
-        while true { await advance(process) }
+    mutating func advancing(@In(Set<Process>([.only])) process: Process) async throws {
+        while true { try await advance(process) }
     }
 
-    @TLAName("advance") mutating func advance(_ process: Process) {
-        require(value < 2)
+    @TLAName("advance") mutating func advance(_ process: Process) throws {
+        try require(value < 2)
         if advanced[process]! {
             value = 2
         } else {
@@ -29,8 +29,8 @@ package struct MixedStepComposition {
         advanced[process] = true
     }
 
-    @Action("reset") mutating func reset() {
-        require(value == 1)
+    @Action("reset") mutating func reset() throws {
+        try require(value == 1)
         value = 0
     }
 

@@ -301,10 +301,10 @@ In the [Ticket Office](../Examples/ApplePlatformExamples/Sources/TicketBooking/T
 `@In(Self.buyers)` gives the argument its finite domain.
 
 ```swift
-@Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) {
-    require(booked.isEmpty)
-    require(!pending.contains(buyer))
-    require(!reserveFirst || pending.isEmpty)
+@Action("begin") mutating func begin(@In(Self.buyers) buyer: Int) throws {
+    try require(booked.isEmpty)
+    try require(!pending.contains(buyer))
+    try require(!reserveFirst || pending.isEmpty)
     pending.insert(buyer)
 }
 ```

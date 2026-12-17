@@ -84,8 +84,8 @@ package struct DependencyOrder {
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-    @Action("scan") mutating func scan() {
-        require(pc == .scan)
+    @Action("scan") mutating func scan() throws {
+        try require(pc == .scan)
         if order.count < count {
             candidate = lowest
             pc = .check
@@ -94,13 +94,13 @@ package struct DependencyOrder {
         }
     }
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action("finish") mutating func finish() throws {
+        try require(pc == .finish)
         pc = .done
     }
 
-    @Action("check") mutating func check() {
-        require(pc == .check)
+    @Action("check") mutating func check() throws {
+        try require(pc == .check)
         if candidate > count {
             pc = .startCycle
         } else if rank[candidate - 1] == 0
@@ -113,15 +113,15 @@ package struct DependencyOrder {
         }
     }
 
-    @Action("place") mutating func place() {
-        require(pc == .place)
+    @Action("place") mutating func place() throws {
+        try require(pc == .place)
         rank[candidate - 1] = order.count + 1
         order.append(candidate)
         pc = .advance
     }
 
-    @Action("advance") mutating func advance() {
-        require(pc == .advance)
+    @Action("advance") mutating func advance() throws {
+        try require(pc == .advance)
         if lowest <= count && rank[lowest - 1] > 0 {
             lowest += 1
             pc = .advance
@@ -130,14 +130,14 @@ package struct DependencyOrder {
         }
     }
 
-    @Action("startCycle") mutating func startCycle() {
-        require(pc == .startCycle)
+    @Action("startCycle") mutating func startCycle() throws {
+        try require(pc == .startCycle)
         candidate = lowest
         pc = .enterPath
     }
 
-    @Action("enterPath") mutating func enterPath() {
-        require(pc == .enterPath)
+    @Action("enterPath") mutating func enterPath() throws {
+        try require(pc == .enterPath)
         if onPath[candidate - 1] > 0 {
             cursor = onPath[candidate - 1]
             pc = .copy
@@ -149,8 +149,8 @@ package struct DependencyOrder {
         }
     }
 
-    @Action("follow") mutating func follow() {
-        require(pc == .follow)
+    @Action("follow") mutating func follow() throws {
+        try require(pc == .follow)
         if rank[targets[edge] - 1] > 0 {
             edge += 1
             pc = .follow
@@ -160,8 +160,8 @@ package struct DependencyOrder {
         }
     }
 
-    @Action("copy") mutating func copy() {
-        require(pc == .copy)
+    @Action("copy") mutating func copy() throws {
+        try require(pc == .copy)
         if cursor <= path.count {
             cycle.append(path[cursor - 1])
             cursor += 1
@@ -173,8 +173,8 @@ package struct DependencyOrder {
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func Terminating() throws {
+        try require(pc == .done)
     }
 
     @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {

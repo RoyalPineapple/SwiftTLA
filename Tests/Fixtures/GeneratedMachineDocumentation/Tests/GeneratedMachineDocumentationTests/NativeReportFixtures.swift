@@ -6,8 +6,8 @@ struct ViewedHistoryReport {
     var phase = 0
     var history = 0
 
-    @Action("advance") mutating func advance() {
-        require(history < 2)
+    @Action("advance") mutating func advance() throws {
+        try require(history < 2)
         phase = 1 - phase
         history += 1
     }
@@ -29,13 +29,13 @@ extension ViewedHistoryReport {
 struct ConstraintReport {
     var value: Int = anyOf(0...1)
 
-    @Action("stateExcluded") mutating func stateExcluded() {
-        require(value == 0)
+    @Action("stateExcluded") mutating func stateExcluded() throws {
+        try require(value == 0)
         value = 2
     }
 
-    @Action("actionExcluded") mutating func actionExcluded() {
-        require(value == 0)
+    @Action("actionExcluded") mutating func actionExcluded() throws {
+        try require(value == 0)
         value = 3
     }
 
@@ -49,8 +49,8 @@ struct BrokenMidnightReport {
     var minute: Int = 59
     var second: Int = 59
 
-    @Action("tick") mutating func tick() {
-        require(minute == 59 && second == 59)
+    @Action("tick") mutating func tick() throws {
+        try require(minute == 59 && second == 59)
         hour = 23
         minute = 0
         second = 0

@@ -5,8 +5,8 @@ import SwiftTLAMacros
 package struct RecursiveStep {
     package var total: Int = 0
 
-    @Action("compute") mutating func compute() {
-        require(total == 0)
+    @Action("compute") mutating func compute() throws {
+        try require(total == 0)
         total = Self.sumTo(4)
     }
 

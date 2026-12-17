@@ -5,8 +5,8 @@ import SwiftTLAMacros
 package struct CheckingPostconditionModel: Sendable {
     package var count: Int = 0
 
-    @Action("advance") mutating func advance() {
-        require(count < 2)
+    @Action("advance") mutating func advance() throws {
+        try require(count < 2)
         count += 1
     }
 

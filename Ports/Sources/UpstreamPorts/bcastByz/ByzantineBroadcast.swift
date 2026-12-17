@@ -50,25 +50,25 @@ package struct ByzantineBroadcastModel {
         processCount > 0 && threshold >= faultLimit && faultLimit >= 0 && threshold <= (processCount - 1) / 3
     }
 
-    @Action("Next") mutating func deliverOrRelay() {
-        let move = oneOf(Move.allCases)
+    @Action("Next") mutating func deliverOrRelay() throws {
+        let move = try oneOf(Move.allCases)
         if move == .receive {
             let relayThreshold = processCount - 2 * threshold
             let acceptThreshold = processCount - threshold
-            let process = oneOf(correct)
+            let process = try oneOf(correct)
             let current = phases[process]!
             let previouslyReceived = inboxes[process]!
-            let incoming = oneOf(Set.all(subsetsOf: sent.union(byzantineMessages)))
+            let incoming = try oneOf(Set.all(subsetsOf: sent.union(byzantineMessages)))
             let received = previouslyReceived.union(incoming)
-            let reception = oneOf(Reception.allCases)
+            let reception = try oneOf(Reception.allCases)
             switch reception {
             case .relay:
-                require(current == .v1 || (current == .v0 && received.count >= relayThreshold && received.count < acceptThreshold))
+                try require(current == .v1 || (current == .v0 && received.count >= relayThreshold && received.count < acceptThreshold))
                 inboxes[process] = received
                 phases[process] = .se
                 sent.insert(Pair(first: process, second: "ECHO"))
             case .accept:
-                require(current != .ac && received.count >= acceptThreshold)
+                try require(current != .ac && received.count >= acceptThreshold)
                 inboxes[process] = received
                 phases[process] = .ac
                 if current != .se {

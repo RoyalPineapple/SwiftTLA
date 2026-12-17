@@ -21,13 +21,13 @@ package struct BarrierModel {
         locations = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Location.arriving) })
     }
 
-    @Action("b0") mutating func arrive(@In(\Self.processes) process: Int) {
-        require(locations[process]! == .arriving)
+    @Action("b0") mutating func arrive(@In(\Self.processes) process: Int) throws {
+        try require(locations[process]! == .arriving)
         locations[process] = .waiting
     }
 
-    @Action("b1") mutating func release() {
-        require(processes.allSatisfy { process in locations[process]! == .waiting })
+    @Action("b1") mutating func release() throws {
+        try require(processes.allSatisfy { process in locations[process]! == .waiting })
         locations = Dictionary(uniqueKeysWithValues: processes.map { process in (process, Location.arriving) })
     }
 

@@ -15,8 +15,8 @@ struct CollectionDomainModel {
         row = anyOf(Array.all(of: alphabet, counts: lengths))
     }
 
-    @Action("Choose") mutating func choose() {
-        let selection = oneOf(Set.all(subsetsOf: row))
+    @Action("Choose") mutating func choose() throws {
+        let selection = try oneOf(Set.all(subsetsOf: row))
         chosen = selection
     }
 

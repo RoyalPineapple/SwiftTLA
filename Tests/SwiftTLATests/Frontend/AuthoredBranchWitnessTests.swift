@@ -13,9 +13,9 @@ struct AuthoredBranchWitnessTests {
         struct SameLine {
             var result: Int = 0
 
-            @Action("choose") mutating func choose(@In(1...2) value: Int) {
-                let arm = oneOf(1...2)
-                require(arm == value)
+            @Action("choose") mutating func choose(@In(1...2) value: Int) throws {
+                let arm = try oneOf(1...2)
+                try require(arm == value)
                 /* 🧪 */ if arm == 1 { result = 1 } else { result = 2 }
             }
 
@@ -73,22 +73,22 @@ struct AuthoredBranchWitnessTests {
             var value: Int = anyOf(0...2)
             var route: Int = anyOf(0...2)
 
-            @Process("advanceValue") mutating func process() async {
+            @Process("advanceValue") mutating func process() async throws {
                 while true {
-                    if await advance() {
+                    if try await advance() {
                         await alternate()
                     }
                 }
             }
 
-            mutating func advance() -> SwiftTLA.Progress<Bool> {
-                require(value < 2)
-                let arm = oneOf(1...2)
+            mutating func advance() throws -> SwiftTLA.Progress<Bool> {
+                try require(value < 2)
+                let arm = try oneOf(1...2)
                 if arm == 1 { // first
                     value += 1
                     return .completed(false)
                 } else { // second
-                    require(route != 1)
+                    try require(route != 1)
                     value += 1
                     return .completed(route == 2)
                 }

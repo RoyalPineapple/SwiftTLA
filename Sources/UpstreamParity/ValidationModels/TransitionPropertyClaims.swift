@@ -8,13 +8,13 @@ package struct TransitionPropertyClaims {
     @TLADomain(IntRange(2, through: 3)) package let limit: Int
     package var value: Value = anyOf(Set((0...1).map { count in Value(count: count, marker: 7) }))
 
-    @Action("advance") mutating func advance() {
-        require(value.count < limit)
+    @Action("advance") mutating func advance() throws {
+        try require(value.count < limit)
         value = Value(count: value.count + 1, marker: value.marker)
     }
 
-    @Action("stay") mutating func stay() {
-        require(value.count == limit)
+    @Action("stay") mutating func stay() throws {
+        try require(value.count == limit)
     }
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next) }

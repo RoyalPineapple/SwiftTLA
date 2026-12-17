@@ -9,13 +9,13 @@ struct EnablednessCounter {
 
     var canMove: Bool { isEnabled(.next) }
 
-    @Action("Raise") mutating func raise(@In(1...2) to target: Int) {
-        require(value == 0 && target > 1)
+    @Action("Raise") mutating func raise(@In(1...2) to target: Int) throws {
+        try require(value == 0 && target > 1)
         value = target
     }
 
-    @Action("Finish") mutating func next() {
-        require(value == 2)
+    @Action("Finish") mutating func next() throws {
+        try require(value == 2)
         value = 3
     }
 
@@ -38,8 +38,8 @@ struct EnablednessSignal {
 
     var gate = false
 
-    @Action("Accept") mutating func receive(from signal: Signal) {
-        require(signal == .ready && !gate)
+    @Action("Accept") mutating func receive(from signal: Signal) throws {
+        try require(signal == .ready && !gate)
         gate = true
     }
 

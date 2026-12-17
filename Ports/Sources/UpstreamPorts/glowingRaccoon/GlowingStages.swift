@@ -24,8 +24,8 @@ package struct GlowingStagesModel {
         dna = initialDNA
     }
 
-    @Action("heat", fairness: .weak) mutating func heat() {
-        require(tee == "Hot" && (stage == "init" || stage == "extended"))
+    @Action("heat", fairness: .weak) mutating func heat() throws {
+        try require(tee == "Hot" && (stage == "init" || stage == "extended"))
         stage = "denatured"
         tee = "TooHot"
         primer += hybrid
@@ -34,15 +34,15 @@ package struct GlowingStagesModel {
         hybrid = 0
     }
 
-    @Action("cool", fairness: .weak) mutating func cool() {
-        require(tee == "TooHot" && stage == "denatured")
+    @Action("cool", fairness: .weak) mutating func cool() throws {
+        try require(tee == "TooHot" && stage == "denatured")
         tee = "Hot"
         stage = "ready"
     }
 
-    @Action("anneal", fairness: .weak) mutating func anneal() {
-        require(tee == "Hot" && stage == "ready")
-        let count = oneOf(1...(primer < template ? primer : template))
+    @Action("anneal", fairness: .weak) mutating func anneal() throws {
+        try require(tee == "Hot" && stage == "ready")
+        let count = try oneOf(1...(primer < template ? primer : template))
         tee = "Warm"
         stage = "annealed"
         primer = primer - count
@@ -50,8 +50,8 @@ package struct GlowingStagesModel {
         hybrid += count
     }
 
-    @Action("extend", fairness: .weak) mutating func extend() {
-        require(tee == "Warm" && stage == "annealed")
+    @Action("extend", fairness: .weak) mutating func extend() throws {
+        try require(tee == "Warm" && stage == "annealed")
         stage = "extended"
         cycle += 1
         tee = "Hot"

@@ -52,9 +52,9 @@ package struct ChameneosModel {
 
     @Assumption var validPopulation: Bool { meetingLimit > 0 && creatureCount > 0 }
 
-    @Action("Next") mutating func next() {
-        let creature = oneOf(creatureIDs)
-        require(chameneoses[creature]!.first != fadedColor)
+    @Action("Next") mutating func next() throws {
+        let creature = try oneOf(creatureIDs)
+        try require(chameneoses[creature]!.first != fadedColor)
         // A later Next must choose a different creature to complete the meeting.
         if meetingPlace == emptyPlace {
             if numMeetings < meetingLimit {
@@ -63,7 +63,7 @@ package struct ChameneosModel {
                 chameneoses[creature] = Pair(first: fadedColor, second: chameneoses[creature]!.second)
             }
         } else {
-            require(meetingPlace != WaitingPlace.first(creature))
+            try require(meetingPlace != WaitingPlace.first(creature))
             let waiting = meetingPlace.firstValue!
             let myColor = chameneoses[creature]!.first.firstValue!
             let otherColor = chameneoses[waiting]!.first.firstValue!

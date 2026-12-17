@@ -24,8 +24,8 @@ struct DivisionAdmission {
 
     @Action("inc") mutating func inc() { x += 1 }
 
-    @Action("divide") mutating func divide() {
-        require(!guardDivision || (x != 3 && 10 / (3 - x) >= 0))
+    @Action("divide") mutating func divide() throws {
+        try require(!guardDivision || (x != 3 && 10 / (3 - x) >= 0))
         y = 10 / (3 - x)
     }
 
@@ -86,8 +86,8 @@ struct BoundaryOverflowPrefix {
     var sum: Int = 0
     var limit: Int = 9_223_372_036_854_775_807
 
-    @Action("advance") mutating func advance() {
-        require(x == 0)
+    @Action("advance") mutating func advance() throws {
+        try require(x == 0)
         x = 1
     }
 
@@ -106,13 +106,13 @@ struct BoundaryOverflowPrefix {
 struct BoundaryProbeBeforeStop {
     var x: Int = 0
 
-    @Action("probe") mutating func probe() {
-        require(x == 0)
+    @Action("probe") mutating func probe() throws {
+        try require(x == 0)
         x = 1
     }
 
-    @Action("step") mutating func step() {
-        require(x == 0)
+    @Action("step") mutating func step() throws {
+        try require(x == 0)
         x = 2
     }
 

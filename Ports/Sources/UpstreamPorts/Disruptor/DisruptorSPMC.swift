@@ -67,38 +67,38 @@ package struct DisruptorSPMCModel {
 
     @Assumption var positiveBounds: Bool { bufferSize > 0 && maxPublished > 0 }
 
-    @Action("BeginWrite") mutating func beginWrite(@In(\Self.writers) writer: ThreadID) {
+    @Action("BeginWrite") mutating func beginWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = published + 1
         let slotIndex = sequence % bufferSize
-        require(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
-        require(phase[writer]! == .advance)
+        try require(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
+        try require(phase[writer]! == .advance)
         phase[writer] = .access
         buffer.writers[slotIndex]!.insert(writer)
         buffer.slots[slotIndex] = Slot.first(sequence)
     }
 
-    @Action("EndWrite") mutating func endWrite(@In(\Self.writers) writer: ThreadID) {
+    @Action("EndWrite") mutating func endWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = published + 1
         let slotIndex = sequence % bufferSize
-        require(phase[writer]! == .access)
+        try require(phase[writer]! == .access)
         phase[writer] = .advance
         buffer.writers[slotIndex]!.remove(writer)
         published = sequence
     }
 
-    @Action("BeginRead", fairness: .weakForEach) mutating func beginRead(@In(\Self.readers) reader: ThreadID) {
+    @Action("BeginRead", fairness: .weakForEach) mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = sequence % bufferSize
-        require(phase[reader]! == .advance && published >= sequence)
+        try require(phase[reader]! == .advance && published >= sequence)
         phase[reader] = .access
         buffer.readers[slotIndex]!.insert(reader)
         consumed[reader]!.append(buffer.slots[slotIndex]!.firstValue!)
     }
 
-    @Action("EndRead", fairness: .weakForEach) mutating func endRead(@In(\Self.readers) reader: ThreadID) {
+    @Action("EndRead", fairness: .weakForEach) mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = sequence % bufferSize
-        require(phase[reader]! == .access)
+        try require(phase[reader]! == .access)
         phase[reader] = .advance
         buffer.readers[slotIndex]!.remove(reader)
         readPosition[reader] = sequence

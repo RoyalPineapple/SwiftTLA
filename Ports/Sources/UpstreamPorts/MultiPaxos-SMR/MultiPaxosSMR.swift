@@ -106,34 +106,34 @@ package struct MultiPaxosSMRModel {
     @Symmetry("replicaSymmetry") var replicaSymmetry: Set<Atom> { replicas }
 
     @Process("MultiPaxos")
-    mutating func replicaLoop(@In(\Self.replicas) replica: Atom) async {
-        await rloop(replica)
+    mutating func replicaLoop(@In(\Self.replicas) replica: Atom) async throws {
+        try await rloop(replica)
     }
 
     @TLAName("rloop")
-    mutating func rloop(_ replica: Atom) -> Progress<Void> {
+    mutating func rloop(_ replica: Atom) throws -> Progress<Void> {
         if terminated {
             return .completed()
         } else {
             let current = node[replica]!
-            let turn = oneOf(Turn.allCases)
+            let turn = try oneOf(Turn.allCases)
             switch turn {
-            case .becomeLeader: becomeLeader(replica, current: current)
-            case .handlePrepare: handlePrepare(replica, current: current)
-            case .handlePrepareReplies: handlePrepareReplies(replica, current: current)
-            case .takeRequest: takeRequest(replica, current: current)
-            case .handleAccept: handleAccept(replica, current: current)
-            case .commitNextSlot: commitNextSlot(replica, current: current)
+            case .becomeLeader: try becomeLeader(replica, current: current)
+            case .handlePrepare: try handlePrepare(replica, current: current)
+            case .handlePrepareReplies: try handlePrepareReplies(replica, current: current)
+            case .takeRequest: try takeRequest(replica, current: current)
+            case .handleAccept: try handleAccept(replica, current: current)
+            case .commitNextSlot: try commitNextSlot(replica, current: current)
             }
             return .pending
         }
     }
 
-    private mutating func becomeLeader(_ replica: Atom, current: Node) {
-        require(current.leader != Value.second(replica))
-        let ballot = oneOf(ballots)
-        require(ballot > current.balMaxKnown)
-        require(!replicas.contains { source in messages.contains(Self.prepare(source, ballot: ballot)) })
+    private mutating func becomeLeader(_ replica: Atom, current: Node) throws {
+        try require(current.leader != Value.second(replica))
+        let ballot = try oneOf(ballots)
+        try require(ballot > current.balMaxKnown)
+        try require(!replicas.contains { source in messages.contains(Self.prepare(source, ballot: ballot)) })
         let reset = Self.resetSlots(current.insts)
         node[replica] = Node(leader: Value.second(replica), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
             balPrepared: 0, balMaxKnown: ballot, insts: reset)
@@ -141,22 +141,22 @@ package struct MultiPaxosSMRModel {
             Self.prepareReply(replica, ballot: ballot, votes: Self.votes(current.insts))]))
     }
 
-    private mutating func handlePrepare(_ replica: Atom, current: Node) {
-        let source = oneOf(replicas)
-        let ballot = oneOf(ballots)
-        require(messages.contains(Self.prepare(source, ballot: ballot)))
-        require(ballot > current.balMaxKnown)
+    private mutating func handlePrepare(_ replica: Atom, current: Node) throws {
+        let source = try oneOf(replicas)
+        let ballot = try oneOf(ballots)
+        try require(messages.contains(Self.prepare(source, ballot: ballot)))
+        try require(ballot > current.balMaxKnown)
         let reset = Self.resetSlots(current.insts)
         node[replica] = Node(leader: Value.second(source), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
             balPrepared: current.balPrepared, balMaxKnown: ballot, insts: reset)
         messages.insert(Self.prepareReply(replica, ballot: ballot, votes: Self.votes(current.insts)))
     }
 
-    private mutating func handlePrepareReplies(_ replica: Atom, current: Node) {
-        require(current.leader == Value.second(replica) && current.balPrepared == 0)
+    private mutating func handlePrepareReplies(_ replica: Atom, current: Node) throws {
+        try require(current.leader == Value.second(replica) && current.balPrepared == 0)
         let received = Set(messages.filter { message in Self.isPrepareReply(message) }.map { message in message.firstValue!.secondValue! })
         let replies = received.filter { reply in reply.bal == current.balMaxKnown }
-        require(replies.count >= majority)
+        try require(replies.count >= majority)
         let recovered = Self.recover(replies, count: slotCount)
         let prepared = Self.preparedSlots(current.insts, recovered: recovered, count: slotCount)
         node[replica] = Node(leader: current.leader, kvalue: current.kvalue, commitUpTo: current.commitUpTo,
@@ -167,13 +167,13 @@ package struct MultiPaxosSMRModel {
         }))
     }
 
-    private mutating func takeRequest(_ replica: Atom, current: Node) {
-        require(current.leader == Value.second(replica) && current.balPrepared == current.balMaxKnown)
+    private mutating func takeRequest(_ replica: Atom, current: Node) throws {
+        try require(current.leader == Value.second(replica) && current.balPrepared == current.balMaxKnown)
         let emptySlots = Set(slots).filter { index in current.insts[index - 1].status == "Empty" }
         let unseen = Set(0..<pending.count).filter { index in
             current.insts.allSatisfy { slot in slot.cmd != Value.second(pending[index]) }
         }
-        require(!emptySlots.isEmpty && !unseen.isEmpty)
+        try require(!emptySlots.isEmpty && !unseen.isEmpty)
         let index = emptySlots.first { candidate in emptySlots.allSatisfy { other in candidate <= other } }!
         let first = unseen.first { candidate in unseen.allSatisfy { other in candidate <= other } }!
         let command = pending[first]
@@ -188,10 +188,10 @@ package struct MultiPaxosSMRModel {
         if !observed.contains(request) { observed.append(request) }
     }
 
-    private mutating func handleAccept(_ replica: Atom, current: Node) {
+    private mutating func handleAccept(_ replica: Atom, current: Node) throws {
         let accepts = Set(messages.filter { message in Self.isAccept(message) }.map { message in message.secondValue!.firstValue! })
-        let accept = oneOf(accepts)
-        require(accept.bal >= current.balMaxKnown && accept.bal > current.insts[accept.slot - 1].voted.bal)
+        let accept = try oneOf(accepts)
+        try require(accept.bal >= current.balMaxKnown && accept.bal > current.insts[accept.slot - 1].voted.bal)
         let updated = Slot(status: "Accepting", cmd: accept.cmd, voted: Vote(bal: accept.bal, cmd: accept.cmd))
         let insts = Self.replaceSlot(current.insts, slot: accept.slot, with: updated, count: slotCount)
         node[replica] = Node(leader: Value.second(accept.src), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
@@ -199,22 +199,22 @@ package struct MultiPaxosSMRModel {
         messages.insert(Self.acceptReply(replica, ballot: accept.bal, slot: accept.slot))
     }
 
-    private mutating func commitNextSlot(_ replica: Atom, current: Node) {
-        require(current.commitUpTo < slotCount)
+    private mutating func commitNextSlot(_ replica: Atom, current: Node) throws {
+        try require(current.commitUpTo < slotCount)
         let index = current.commitUpTo + 1
         let slot = current.insts[index - 1]
-        require(slot.status == "Accepting")
+        try require(slot.status == "Accepting")
         let notice = Self.commitNotice(index)
         if current.leader == Value.second(replica) {
-            require(current.balPrepared == current.balMaxKnown)
+            try require(current.balPrepared == current.balMaxKnown)
             let replies = replicas.filter { source in messages.contains(Self.acceptReply(source, ballot: current.balPrepared, slot: index)) }
-            require(replies.count >= majority)
+            try require(replies.count >= majority)
             let ack = Event.second(Ack(type: "Ack", cmd: slot.cmd.secondValue!, val: current.kvalue))
             if !observed.contains(ack) { observed.append(ack) }
             pending = pending.filter { command in Value.second(command) != slot.cmd }
             messages.insert(notice)
         } else {
-            require(messages.contains(notice))
+            try require(messages.contains(notice))
         }
         let committed = Slot(status: "Committed", cmd: slot.cmd, voted: slot.voted)
         let insts = Self.replaceSlot(current.insts, slot: index, with: committed, count: slotCount)

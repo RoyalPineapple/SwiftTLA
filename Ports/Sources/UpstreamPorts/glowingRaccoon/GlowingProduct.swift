@@ -35,8 +35,8 @@ package struct GlowingProductModel {
     var hybrids: Int { longHybrid + shortHybrid + tinyHybrid }
     var doubles: Int { longLongDouble + shortLongDouble + tinyShortDouble + product }
 
-    @Action("heat", fairness: .weak) mutating func heat() {
-        require(tee == "Hot" && (stage == "init" || stage == "extended"))
+    @Action("heat", fairness: .weak) mutating func heat() throws {
+        try require(tee == "Hot" && (stage == "init" || stage == "extended"))
         stage = "denatured"
         tee = "TooHot"
         primer += hybrids
@@ -52,19 +52,19 @@ package struct GlowingProductModel {
         product = 0
     }
 
-    @Action("cool", fairness: .weak) mutating func cool() {
-        require(tee == "TooHot" && stage == "denatured")
+    @Action("cool", fairness: .weak) mutating func cool() throws {
+        try require(tee == "TooHot" && stage == "denatured")
         tee = "Hot"
         stage = "ready"
     }
 
-    @Action("anneal", fairness: .weak) mutating func anneal() {
-        require(tee == "Hot" && stage == "ready")
-        let long = oneOf(0...longTemplate)
-        let short = oneOf(0...shortTemplate)
-        let tiny = oneOf(0...tinyTemplate)
+    @Action("anneal", fairness: .weak) mutating func anneal() throws {
+        try require(tee == "Hot" && stage == "ready")
+        let long = try oneOf(0...longTemplate)
+        let short = try oneOf(0...shortTemplate)
+        let tiny = try oneOf(0...tinyTemplate)
         let count = long + short + tiny
-        require(count >= 1 && count <= primer)
+        try require(count >= 1 && count <= primer)
         tee = "Warm"
         stage = "annealed"
         primer = primer - count
@@ -76,8 +76,8 @@ package struct GlowingProductModel {
         tinyHybrid += tiny
     }
 
-    @Action("extend", fairness: .weak) mutating func extend() {
-        require(tee == "Warm" && stage == "annealed")
+    @Action("extend", fairness: .weak) mutating func extend() throws {
+        try require(tee == "Warm" && stage == "annealed")
         stage = "extended"
         cycle += 1
         tee = "Hot"

@@ -8,13 +8,13 @@ struct SearchAgreementDiamond {
     var left: Int = 0
     var right: Int = 0
 
-    @Action("raiseLeft") mutating func raiseLeft() {
-        require(left == 0)
+    @Action("raiseLeft") mutating func raiseLeft() throws {
+        try require(left == 0)
         left = 1
     }
 
-    @Action("raiseRight") mutating func raiseRight() {
-        require(right == 0)
+    @Action("raiseRight") mutating func raiseRight() throws {
+        try require(right == 0)
         right = 1
     }
 }
@@ -24,13 +24,13 @@ struct SearchAgreementDiamond {
 struct SearchAgreementLimitBeforeViolation {
     var value: Int = 0
 
-    @Action("stepToOne") mutating func stepToOne() {
-        require(value == 0)
+    @Action("stepToOne") mutating func stepToOne() throws {
+        try require(value == 0)
         value = 1
     }
 
-    @Action("stepToTwo") mutating func stepToTwo() {
-        require(value == 0)
+    @Action("stepToTwo") mutating func stepToTwo() throws {
+        try require(value == 0)
         value = 2
     }
 
@@ -68,8 +68,8 @@ struct SearchAgreementFailingStep {
         quotient = 2 / value
     }
 
-    @Action("advance") mutating func advance() {
-        require(value < 1)
+    @Action("advance") mutating func advance() throws {
+        try require(value < 1)
         value += 1
     }
 }
@@ -79,8 +79,8 @@ struct SearchAgreementFailingStep {
 struct SearchAgreementRepeatedGoal {
     var value: Int = 0
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action("advance") mutating func advance() throws {
+        try require(value < 2)
         value += 1
     }
 

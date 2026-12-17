@@ -23,28 +23,28 @@ package struct VoucherLifeCycleModel {
         lifecyclePhase = Dictionary(uniqueKeysWithValues: vouchers.map { v in (v, Phase.initial) })
     }
 
-    @Action("Issue") mutating func issue(v: Voucher) {
-        require(vouchers.contains(v))
-        require(voucherStatus[v]! == .phantom && lifecyclePhase[v]! == .initial)
+    @Action("Issue") mutating func issue(v: Voucher) throws {
+        try require(vouchers.contains(v))
+        try require(voucherStatus[v]! == .phantom && lifecyclePhase[v]! == .initial)
         voucherStatus[v] = .valid
         lifecyclePhase[v] = .working
     }
 
-    @Action("Transfer") mutating func transfer(v: Voucher) {
-        require(vouchers.contains(v))
-        require(voucherStatus[v]! == .valid)
+    @Action("Transfer") mutating func transfer(v: Voucher) throws {
+        try require(vouchers.contains(v))
+        try require(voucherStatus[v]! == .valid)
     }
 
-    @Action("Redeem") mutating func redeem(v: Voucher) {
-        require(vouchers.contains(v))
-        require(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
+    @Action("Redeem") mutating func redeem(v: Voucher) throws {
+        try require(vouchers.contains(v))
+        try require(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
         voucherStatus[v] = .redeemed
         lifecyclePhase[v] = .done
     }
 
-    @Action("Cancel") mutating func cancel(v: Voucher) {
-        require(vouchers.contains(v))
-        require(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
+    @Action("Cancel") mutating func cancel(v: Voucher) throws {
+        try require(vouchers.contains(v))
+        try require(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
         voucherStatus[v] = .cancelled
         lifecyclePhase[v] = .done
     }

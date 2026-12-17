@@ -73,20 +73,20 @@ struct PublicActionExpectationTests {
         @TLAModel struct Branch {
             var value = 0
 
-            @Process("branch") mutating func run() async {
+            @Process("branch") mutating func run() async throws {
                 while true {
-                    while await choose() {}
+                    while try await choose() {}
                     await other()
                 }
             }
 
-            mutating func choose() -> Bool {
-                let repeatChoice = oneOf(Set([false, true]))
+            mutating func choose() throws -> Bool {
+                let repeatChoice = try oneOf(Set([false, true]))
                 if repeatChoice {
-                    require(value == 0)
+                    try require(value == 0)
                     return true
                 } else {
-                    require(value == 1)
+                    try require(value == 1)
                     return false
                 }
             }
@@ -211,9 +211,9 @@ struct PublicActionExpectationTests {
     func clockMutations() throws {
         let url = packageRoot().appendingPathComponent("Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift")
         var clock = try String(contentsOf: url, encoding: .utf8)
-        for (before, after) in [("hour: Int = oneOf(0...23)", "hour: Int = oneOf(23...23)"),
-                                ("minute: Int = oneOf(0...59)", "minute: Int = oneOf(59...59)"),
-                                ("second: Int = oneOf(0...59)", "second: Int = oneOf(59...59)"),
+        for (before, after) in [("hour: Int = anyOf(0...23)", "hour: Int = anyOf(23...23)"),
+                                ("minute: Int = anyOf(0...59)", "minute: Int = anyOf(59...59)"),
+                                ("second: Int = anyOf(0...59)", "second: Int = anyOf(59...59)"),
                                 ("static var initial: State { .init(hour: 0, minute: 0, second: 0) }",
                                  "static var initial: State { .init(hour: 23, minute: 59, second: 59) }"),
                                 ("expectations: [midnightRollover]", "deadlock: nil, expectations: [midnightRollover]")] {
@@ -227,7 +227,9 @@ struct PublicActionExpectationTests {
         let wrong = clock.replacingOccurrences(of: reset, with: "hour = hour == 23 ? 23 : hour + 1")
         let disabled = clock.replacingOccurrences(of: "ClockModel", with: "DisabledClock")
             .replacingOccurrences(of: "ClockChecks", with: "DisabledClockChecks")
-            .replacingOccurrences(of: tick, with: tick + "\n        require(hour != 23 || minute != 59 || second != 59)")
+            .replacingOccurrences(of: tick, with: "mutating func tick() throws {\n        try require(hour != 23 || minute != 59 || second != 59)")
+            .replacingOccurrences(of: "mutating func clock() async {\n        while true { await tick() }",
+                with: "mutating func clock() async throws {\n        while true { try await tick() }")
         let client = try runExternalGeneratedConsumer([wrong, disabled, #"""
         @main struct Client {
             static func verify<S: ModelValidationScenario>(_ scenario: S, observed: String) throws {

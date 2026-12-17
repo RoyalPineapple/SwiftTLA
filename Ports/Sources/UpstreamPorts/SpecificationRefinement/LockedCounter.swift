@@ -11,17 +11,17 @@ package struct LockedCounter {
     @TLAName("tmp") package var savedCounter: [Int: Int] = [1: 0, 2: 0]
     @TLAName("lock") package var lockOwner = 0
 
-    @Action("GetCounter") mutating func read(@In(1...2) thread: Int) {
-        require(phase[thread]! == "start")
-        require(lockOwner == 0)
+    @Action("GetCounter") mutating func read(@In(1...2) thread: Int) throws {
+        try require(phase[thread]! == "start")
+        try require(lockOwner == 0)
         lockOwner = thread
         phase[thread] = "inc"
         savedCounter[thread] = counter
     }
 
-    @Action("IncCounter") mutating func write(@In(1...2) thread: Int) {
-        require(phase[thread]! == "inc")
-        require(lockOwner == thread)
+    @Action("IncCounter") mutating func write(@In(1...2) thread: Int) throws {
+        try require(phase[thread]! == "inc")
+        try require(lockOwner == thread)
         lockOwner = 0
         phase[thread] = "done"
         counter = savedCounter[thread]! + 1

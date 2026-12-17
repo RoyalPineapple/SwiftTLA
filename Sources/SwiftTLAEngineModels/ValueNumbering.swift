@@ -92,8 +92,8 @@ package struct ValueNumbering {
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-    @Action("admit") mutating func admit() {
-        require(pc == .admit)
+    @Action("admit") mutating func admit() throws {
+        try require(pc == .admit)
         if admitted < roots.count {
             admitted += 1
             if visited[roots[admitted - 1] - 1] {
@@ -111,13 +111,13 @@ package struct ValueNumbering {
         }
     }
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action("finish") mutating func finish() throws {
+        try require(pc == .finish)
         pc = .done
     }
 
-    @Action("descend") mutating func descend() {
-        require(pc == .descend)
+    @Action("descend") mutating func descend() throws {
+        try require(pc == .descend)
         if frames.count == 0 {
             pc = .admit
         } else if cursors[cursors.count - 1] == offsets[frames[frames.count - 1]] {
@@ -140,8 +140,8 @@ package struct ValueNumbering {
         }
     }
 
-    @Action("number") mutating func numberNode() {
-        require(pc == .number)
+    @Action("number") mutating func numberNode() throws {
+        try require(pc == .number)
         if code[node - 1] == 0
             || !(offsets[node - 1]..<offsets[node])
                 .allSatisfy({ position in value[targets[position] - 1] > 0 }) {
@@ -164,8 +164,8 @@ package struct ValueNumbering {
         }
     }
 
-    @Action("price") mutating func price() {
-        require(pc == .price)
+    @Action("price") mutating func price() throws {
+        try require(pc == .price)
         if edge == offsets[node] {
             pc = .record
         } else {
@@ -176,8 +176,8 @@ package struct ValueNumbering {
         }
     }
 
-    @Action("record") mutating func record() {
-        require(pc == .record)
+    @Action("record") mutating func record() throws {
+        try require(pc == .record)
         value[node - 1] = number
         counts[number - 1] += 1
         order.append(node)
@@ -185,8 +185,8 @@ package struct ValueNumbering {
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func Terminating() throws {
+        try require(pc == .done)
     }
 
     @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {

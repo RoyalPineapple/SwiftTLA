@@ -83,8 +83,8 @@ struct FirstStepBoundary {
 
     var value: Int = 0
 
-    @Action("advance") mutating func advance() {
-        require(value == 0)
+    @Action("advance") mutating func advance() throws {
+        try require(value == 0)
         value = 1
     }
 

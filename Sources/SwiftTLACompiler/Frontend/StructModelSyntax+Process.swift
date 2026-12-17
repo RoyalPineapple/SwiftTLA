@@ -30,13 +30,14 @@ extension StructModelSyntax {
         }
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
-        func declarations(_ turns: [ActionMethod], procedureTurns: [ActionMethod]) -> String {
+        func declarations(_ turns: [ActionMethod], procedureTurns: [ActionMethod], throwing: Set<String>) -> String {
             var source = "\n"
             for turn in turns + procedureTurns where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {
                 let function = turn.function
                 let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
+                let effects = throwing.contains(function.name.text) ? " async throws" : " async"
                 source += """
-                private mutating func \(function.name.trimmedDescription)\(function.signature.parameterClause.trimmedDescription) async\(result) {
+                private mutating func \(function.name.trimmedDescription)\(function.signature.parameterClause.trimmedDescription)\(effects)\(result) {
                     Swift.preconditionFailure("Execute the process through its generated Machine.")
                 }
 

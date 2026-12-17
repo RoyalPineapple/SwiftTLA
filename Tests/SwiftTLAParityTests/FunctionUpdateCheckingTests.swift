@@ -59,8 +59,8 @@ private struct FunctionUpdateMachine {
 
     var phases: [Process: Phase] = [Process.first: Phase.initial, Process.second: Phase.initial]
 
-    @Action("advance") mutating func advance(process: Process) {
-        require(phases[process]! == .initial)
+    @Action("advance") mutating func advance(process: Process) throws {
+        try require(phases[process]! == .initial)
         phases[process] = .done
     }
 }

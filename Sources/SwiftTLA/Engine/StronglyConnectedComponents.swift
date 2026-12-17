@@ -163,8 +163,8 @@ package struct StronglyConnectedComponents {
 
     var progress: FairnessRule<Action> { .weak(.next) }
 
-    mutating func nextRoot() {
-        require(pc == .nextRoot)
+    mutating func nextRoot() throws {
+        try require(pc == .nextRoot)
         if root < count {
             root += 1
             if index[root - 1] == 0 {
@@ -176,13 +176,13 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    mutating func finish() {
-        require(pc == .finish)
+    mutating func finish() throws {
+        try require(pc == .finish)
         pc = .done
     }
 
-    mutating func discover() {
-        require(pc == .discover)
+    mutating func discover() throws {
+        try require(pc == .discover)
         discovered += 1
         index[candidate - 1] = discovered
         lowlink[candidate - 1] = discovered
@@ -194,8 +194,8 @@ package struct StronglyConnectedComponents {
         pc = .scan
     }
 
-    mutating func scan() {
-        require(pc == .scan)
+    mutating func scan() throws {
+        try require(pc == .scan)
         if cursor[current - 1] == offsets[current] {
             if lowlink[current - 1] == index[current - 1] {
                 pc = .pop
@@ -219,8 +219,8 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    mutating func pop() {
-        require(pc == .pop)
+    mutating func pop() throws {
+        try require(pc == .pop)
         candidate = stack[top - 1]
         if candidate == current {
             component[candidate - 1] = components + 1
@@ -234,8 +234,8 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    mutating func leave() {
-        require(pc == .leave)
+    mutating func leave() throws {
+        try require(pc == .leave)
         if parent[current - 1] == 0 {
             current = 0
             pc = .nextRoot
@@ -251,8 +251,8 @@ package struct StronglyConnectedComponents {
     }
 
     // swiftlint:disable:next identifier_name
-    mutating func Terminating() {
-        require(pc == .done)
+    mutating func Terminating() throws {
+        try require(pc == .done)
     }
 
     var cursorsStayInRange: Bool {

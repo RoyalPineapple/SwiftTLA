@@ -25,18 +25,18 @@ package struct DieHardestModel {
     }
 
     /// Upstream `NextInterleaved`: pick a copy of the puzzle and one fill, empty or pour step on its jugs.
-    @Action("NextInterleaved") mutating func nextInterleaved() {
-        let copy = oneOf(Self.copies)
-        let operation = oneOf(Self.operations)
+    @Action("NextInterleaved") mutating func nextInterleaved() throws {
+        let copy = try oneOf(Self.copies)
+        let operation = try oneOf(Self.operations)
         if copy == 1 {
-            let j = oneOf(Set(capacities[0].keys))
+            let j = try oneOf(Set(capacities[0].keys))
             if operation == 0 {
                 c1[j] = capacities[0][j]!
             } else if operation == 1 {
                 c1[j] = 0
             } else {
-                let k = oneOf(Set(capacities[0].keys))
-                require(j != k)
+                let k = try oneOf(Set(capacities[0].keys))
+                try require(j != k)
                 if c1[j]! < capacities[0][k]! - c1[k]! {
                     let amount = c1[j]!
                     c1[j] = 0
@@ -49,14 +49,14 @@ package struct DieHardestModel {
             }
             s1 = s1 + 1
         } else {
-            let j = oneOf(Set(capacities[1].keys))
+            let j = try oneOf(Set(capacities[1].keys))
             if operation == 0 {
                 c2[j] = capacities[1][j]!
             } else if operation == 1 {
                 c2[j] = 0
             } else {
-                let k = oneOf(Set(capacities[1].keys))
-                require(j != k)
+                let k = try oneOf(Set(capacities[1].keys))
+                try require(j != k)
                 if c2[j]! < capacities[1][k]! - c2[k]! {
                     let amount = c2[j]!
                     c2[j] = 0

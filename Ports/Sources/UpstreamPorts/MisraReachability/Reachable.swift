@@ -48,12 +48,12 @@ package struct ReachableModel {
         }
     }
 
-    @Action("a") mutating func processFrontierOrFinish() {
-        require(location == .explore)
+    @Action("a") mutating func processFrontierOrFinish() throws {
+        try require(location == .explore)
         if frontier.isEmpty {
             location = .done
         } else {
-            let node = oneOf(frontier)
+            let node = try oneOf(frontier)
             if marked.contains(node) {
                 frontier.remove(node)
             } else {
@@ -63,8 +63,8 @@ package struct ReachableModel {
         }
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(location == .done)
+    @Action("Terminating") mutating func terminating() throws {
+        try require(location == .done)
     }
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.processFrontierOrFinish, .terminating]) }

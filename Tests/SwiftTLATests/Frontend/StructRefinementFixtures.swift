@@ -6,8 +6,8 @@ struct UnitCounter {
     var count = 0
 
     @Action("Increment", fairness: .weak)
-    mutating func increment() {
-        require(count < 2)
+    mutating func increment() throws {
+        try require(count < 2)
         count += 1
     }
 }
@@ -17,13 +17,13 @@ struct DelayedCounter {
     var count = 0
     var pending = false
 
-    @Action("Read") mutating func read() {
-        require(!pending && count < 2)
+    @Action("Read") mutating func read() throws {
+        try require(!pending && count < 2)
         pending = true
     }
 
-    @Action("Write") mutating func write() {
-        require(pending)
+    @Action("Write") mutating func write() throws {
+        try require(pending)
         count += 1
         pending = false
     }
@@ -42,8 +42,8 @@ struct BoundedUnitCounter {
     let limit: Int
     var value = 0
 
-    @Action("Advance") mutating func advance() {
-        require(value < limit)
+    @Action("Advance") mutating func advance() throws {
+        try require(value < limit)
         value += 1
     }
 }
@@ -53,8 +53,8 @@ struct ConfiguredProjection {
     let bound: Int
     var number = 0
 
-    @Action("Tick") mutating func tick() {
-        require(number < bound)
+    @Action("Tick") mutating func tick() throws {
+        try require(number < bound)
         number += 1
     }
 
@@ -69,13 +69,13 @@ struct PhasedUnitCounter {
     var count = 0
     @Control var ready = false
 
-    @Action("Read") mutating func read() {
-        require(!ready && count < 2)
+    @Action("Read") mutating func read() throws {
+        try require(!ready && count < 2)
         ready = true
     }
 
-    @Action("Write") mutating func write() {
-        require(ready)
+    @Action("Write") mutating func write() throws {
+        try require(ready)
         ready = false
         count += 1
     }
@@ -86,8 +86,8 @@ struct MixedProjectionCounter {
     var number = 0
     var pending = false
 
-    @Action("Tick") mutating func tick() {
-        require(number < 2)
+    @Action("Tick") mutating func tick() throws {
+        try require(number < 2)
         if pending { number += 1 }
         pending = !pending
     }

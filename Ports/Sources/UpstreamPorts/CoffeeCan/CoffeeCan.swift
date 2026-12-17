@@ -32,24 +32,24 @@ package struct CoffeeCanModel {
 
     @Assumption var enoughBeans: Bool { maximumBeans >= 1 }
 
-    @Action("PickSameColorWhite") mutating func pickSameColorWhite() {
-        require(beanCount > 1 && can.white >= 2)
+    @Action("PickSameColorWhite") mutating func pickSameColorWhite() throws {
+        try require(beanCount > 1 && can.white >= 2)
         can.black += 1
         can.white -= 2
     }
 
-    @Action("PickSameColorBlack") mutating func pickSameColorBlack() {
-        require(beanCount > 1 && can.black >= 2)
+    @Action("PickSameColorBlack") mutating func pickSameColorBlack() throws {
+        try require(beanCount > 1 && can.black >= 2)
         can.black -= 1
     }
 
-    @Action("PickDifferentColor") mutating func pickDifferentColor() {
-        require(beanCount > 1 && can.black >= 1 && can.white >= 1)
+    @Action("PickDifferentColor") mutating func pickDifferentColor() throws {
+        try require(beanCount > 1 && can.black >= 1 && can.white >= 1)
         can.black -= 1
     }
 
-    @Action("Termination") mutating func termination() {
-        require(beanCount == 1)
+    @Action("Termination") mutating func termination() throws {
+        try require(beanCount == 1)
     }
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next) }

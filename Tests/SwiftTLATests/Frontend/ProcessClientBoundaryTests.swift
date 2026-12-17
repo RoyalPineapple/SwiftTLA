@@ -114,7 +114,7 @@ struct ProcessClientBoundaryTests {
             struct GuardBoundary {
                 var value: Int = anyOf(0...1)
 
-                @Action("guarded") mutating func guarded() { require(value == 1) }
+                @Action("guarded") mutating func guarded() throws { try require(value == 1) }
                 @Action("idle") mutating func idle() {}
             }
 

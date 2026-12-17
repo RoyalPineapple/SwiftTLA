@@ -27,11 +27,11 @@ package struct PublishedSpanTreeModel {
         distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { n in (n, n == root ? 0 : maxCardinality) })
     }
 
-    @Action("Next") mutating func relax() {
-        let n = oneOf(nodes)
-        let m = oneOf(nodes)
-        require(edges.contains(Set([n, m])) && distanceFromRoot[m]! < 1 + distanceFromRoot[n]!)
-        let distance = oneOf((distanceFromRoot[m]! + 1)...(distanceFromRoot[n]! - 1))
+    @Action("Next") mutating func relax() throws {
+        let n = try oneOf(nodes)
+        let m = try oneOf(nodes)
+        try require(edges.contains(Set([n, m])) && distanceFromRoot[m]! < 1 + distanceFromRoot[n]!)
+        let distance = try oneOf((distanceFromRoot[m]! + 1)...(distanceFromRoot[n]! - 1))
         distanceFromRoot[n] = distance
         parent[n] = m
     }

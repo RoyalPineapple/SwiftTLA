@@ -104,8 +104,8 @@ package struct InitializationCertificate {
 
     @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
-    @Action("admit") mutating func admit() {
-        require(pc == .admit)
+    @Action("admit") mutating func admit() throws {
+        try require(pc == .admit)
         if admitted == entries.count {
             pc = .cover
         } else if complete[admitted] {
@@ -125,8 +125,8 @@ package struct InitializationCertificate {
         }
     }
 
-    @Action("cover") mutating func cover() {
-        require(pc == .cover)
+    @Action("cover") mutating func cover() throws {
+        try require(pc == .cover)
         if entries.count == declared && (0..<declared).allSatisfy({ number in position[number] > 0 }) {
             cursor = 1
             pc = .certify
@@ -136,8 +136,8 @@ package struct InitializationCertificate {
         }
     }
 
-    @Action("certify") mutating func certify() {
-        require(pc == .certify)
+    @Action("certify") mutating func certify() throws {
+        try require(pc == .certify)
         if cursor > entries.count {
             pc = .finish
         } else {
@@ -146,8 +146,8 @@ package struct InitializationCertificate {
         }
     }
 
-    @Action("compare") mutating func compare() {
-        require(pc == .compare)
+    @Action("compare") mutating func compare() throws {
+        try require(pc == .compare)
         if candidate == entries[cursor - 1] {
             cursor += 1
             pc = .certify
@@ -165,14 +165,14 @@ package struct InitializationCertificate {
         }
     }
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action("finish") mutating func finish() throws {
+        try require(pc == .finish)
         pc = .done
     }
 
     // swiftlint:disable:next identifier_name
-    @Action("Terminating") mutating func Terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func Terminating() throws {
+        try require(pc == .done)
     }
 
     @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {

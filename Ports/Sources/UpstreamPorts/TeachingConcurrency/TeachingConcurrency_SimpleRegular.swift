@@ -23,10 +23,10 @@ package struct TeachingSimpleRegularModel {
     @Assumption var validPopulation: Bool { processCount > 0 }
 
     @Process("SimpleRegular")
-    mutating func run(@In(\Self.processes) process: Int) async {
+    mutating func run(@In(\Self.processes) process: Int) async throws {
         await beginWrite(process)
         await finishWrite(process)
-        await readPredecessor(process)
+        try await readPredecessor(process)
     }
 
     @TLAName("a1")
@@ -40,9 +40,9 @@ package struct TeachingSimpleRegularModel {
     }
 
     @TLAName("b")
-    mutating func readPredecessor(_ process: Int) {
+    mutating func readPredecessor(_ process: Int) throws {
         let predecessor = process == 0 ? processCount - 1 : process - 1
-        let observed = oneOf(flags[predecessor]!)
+        let observed = try oneOf(flags[predecessor]!)
         observations[process] = observed
     }
 

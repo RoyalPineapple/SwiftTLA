@@ -81,19 +81,19 @@ package struct KVsnapModel {
     }
 
     @Process("KVsnap")
-    mutating func transaction(@In(\Self.transactions) id: Transaction) async {
-        await start(id)
+    mutating func transaction(@In(\Self.transactions) id: Transaction) async throws {
+        try await start(id)
         await read(id)
         await update(id)
         await commit(id)
     }
 
     @TLAName("START")
-    mutating func start(_ id: Transaction) {
+    mutating func start(_ id: Transaction) throws {
         tx.insert(id)
         snapshotStore[id] = store
-        let reads = oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
-        let writes = oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
+        let reads = try oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
+        let writes = try oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
         readKeys[id] = reads
         writeKeys[id] = writes
     }

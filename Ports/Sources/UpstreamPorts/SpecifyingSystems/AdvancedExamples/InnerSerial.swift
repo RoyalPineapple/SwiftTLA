@@ -102,21 +102,21 @@ package struct InnerSerialModel {
         operationIDs.filter { id in operationQueues[id.proc]![id.idx - 1].secondValue != nil }
     }
 
-    private mutating func selectOrderExtension() {
+    private mutating func selectOrderExtension() throws {
         let ids = operationIDs
         let edges = Set(ids.flatMap { first in ids.map { second in [first, second] } })
-        let total = oneOf(Set.all(subsetsOf: edges))
-        require(ids.allSatisfy { id in !total.contains([id, id]) })
-        require(ids.allSatisfy { first in ids.allSatisfy { second in
+        let total = try oneOf(Set.all(subsetsOf: edges))
+        try require(ids.allSatisfy { id in !total.contains([id, id]) })
+        try require(ids.allSatisfy { first in ids.allSatisfy { second in
             first == second || total.contains([first, second]) || total.contains([second, first])
         } })
-        require(ids.allSatisfy { first in ids.allSatisfy { second in ids.allSatisfy { third in
+        try require(ids.allSatisfy { first in ids.allSatisfy { second in ids.allSatisfy { third in
             !total.contains([first, second]) || !total.contains([second, third]) || total.contains([first, third])
         } } })
-        require(ids.allSatisfy { first in ids.allSatisfy { second in
+        try require(ids.allSatisfy { first in ids.allSatisfy { second in
             first.proc != second.proc || first.idx >= second.idx || total.contains([first, second])
         } })
-        require(completedReads.allSatisfy { read in
+        try require(completedReads.allSatisfy { read in
             !ids.contains { write in
                 let source = operationQueues[read.proc]![read.idx - 1].secondValue!.source
                 let isInitial = source == Origin.second(initialWrite)
@@ -127,24 +127,24 @@ package struct InnerSerialModel {
                     && total.contains([write, read]) && afterSource
             }
         })
-        require(operationOrder.isSubset(of: total))
-        let candidate = oneOf(Set.all(subsetsOf: total))
-        require(operationOrder.isSubset(of: candidate))
+        try require(operationOrder.isSubset(of: total))
+        let candidate = try oneOf(Set.all(subsetsOf: total))
+        try require(operationOrder.isSubset(of: candidate))
         operationOrder = candidate
     }
 
     @Action("IssueRequest")
-    mutating func issueRequest(@In(\Self.processes) proc: Atom, @In(\Self.requests) req: RegisterValue, @In(\Self.registers) reg: Atom) {
-        require(registerFile[proc]![reg]!.op == "Free")
+    mutating func issueRequest(@In(\Self.processes) proc: Atom, @In(\Self.requests) req: RegisterValue, @In(\Self.registers) reg: Atom) throws {
+        try require(registerFile[proc]![reg]!.op == "Free")
         registerFile[proc]![reg] = req
         operationQueues[proc]!.append(QueueEntry.first(Operation(req: req, reg: reg)))
-        selectOrderExtension()
+        try selectOrderExtension()
     }
 
     @Action("RespondToWr")
-    mutating func completeWrite(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) {
+    mutating func completeWrite(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) throws {
         let current = registerFile[proc]![reg]!
-        require(current.op == "Wr")
+        try require(current.op == "Wr")
         let offset = Set(0..<operationQueues[proc]!.count).first { offset in
             registerAt[OperationID(proc: proc, idx: offset + 1)]! == reg
         }!
@@ -152,19 +152,19 @@ package struct InnerSerialModel {
         let done = QueueEntry.first(Operation(req: requestAt[id]!, reg: Atom.done))
         registerFile[proc]![reg] = RegisterValue(adr: current.adr, val: current.val, op: "Free")
         operationQueues[proc]![offset] = done
-        selectOrderExtension()
+        try selectOrderExtension()
     }
 
     @Action("RespondToRd")
-    mutating func completeRead(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) {
+    mutating func completeRead(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) throws {
         let req = registerFile[proc]![reg]!
-        require(req.op == "Rd")
+        try require(req.op == "Rd")
         let offset = Set(0..<operationQueues[proc]!.count).first { offset in
             registerAt[OperationID(proc: proc, idx: offset + 1)]! == reg
         }!
         let writes = operationIDs.filter { write in requestAt[write]!.op == "Wr" && requestAt[write]!.adr == req.adr }
         let sources = Set(writes.map { write in Origin.first(write) }).union(Set([Origin.second(initialWrite)]))
-        let source = oneOf(sources)
+        let source = try oneOf(sources)
         let value = source == Origin.second(initialWrite) ? initialValue : requestAt[writes.first { write in
             write == source.firstValue!
         }!]!.val
@@ -172,11 +172,11 @@ package struct InnerSerialModel {
         let done = QueueEntry.second(ReadOperation(req: reply, reg: Atom.done, source: source))
         registerFile[proc]![reg] = RegisterValue(adr: req.adr, val: value, op: "Free")
         operationQueues[proc]![offset] = done
-        selectOrderExtension()
+        try selectOrderExtension()
     }
 
     @Action("Internal", fairness: .weak)
-    mutating func extendOperationOrder() { selectOrderExtension() }
+    mutating func extendOperationOrder() throws { try selectOrderExtension() }
 
     @Fairness func responseProgress(@In(\Self.processes) proc: Atom) -> FairnessRule<Action> {
         .weak(anyOf: [.completeRead(proc: proc), .completeWrite(proc: proc)])

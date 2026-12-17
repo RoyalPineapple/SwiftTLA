@@ -16,9 +16,9 @@ package struct PaxosInductiveConsensusModel {
 
     @Assumption var nonemptyValues: Bool { !values.isEmpty }
 
-    @Action("Next") mutating func choose() {
-        require(chosen.isEmpty)
-        let value = oneOf(values)
+    @Action("Next") mutating func choose() throws {
+        try require(chosen.isEmpty)
+        let value = try oneOf(values)
         chosen.insert(value)
     }
 

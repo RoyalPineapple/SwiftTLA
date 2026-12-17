@@ -6,8 +6,8 @@ struct UnicodeChoice {
     var candidates: Set<FormalString> = Set<FormalString>(["é", "z"])
     var selected: FormalString = ""
 
-    @Action("pick") mutating func pick() {
-        require(selected == "")
+    @Action("pick") mutating func pick() throws {
+        try require(selected == "")
         selected = candidates.first(where: { _ in true })!
     }
 

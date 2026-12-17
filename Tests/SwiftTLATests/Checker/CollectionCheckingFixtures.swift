@@ -10,8 +10,8 @@ struct SetStepMachine {
         seen.insert(1)
     }
 
-    @Action("remove") mutating func remove() {
-        require(seen.contains(1))
+    @Action("remove") mutating func remove() throws {
+        try require(seen.contains(1))
         seen.remove(1)
     }
 
@@ -22,8 +22,8 @@ struct SetStepMachine {
 struct ArrayStepMachine {
     var values: [Int] = []
 
-    @Action("append") mutating func append() {
-        require(values.count < 2)
+    @Action("append") mutating func append() throws {
+        try require(values.count < 2)
         values.append(1)
     }
 
@@ -35,8 +35,8 @@ struct SequenceConcatenationMachine {
     var front: [Int] = [1]
     var back: [Int] = [2, 2]
 
-    @Action("combine") mutating func combine() {
-        require(front.count == 1)
+    @Action("combine") mutating func combine() throws {
+        try require(front.count == 1)
         front = front + back
     }
 
@@ -119,8 +119,8 @@ enum FallibleSequenceHeadMachine {
 struct FiniteInitialStepMachine {
     var phase: Int = anyOf(Set<Int>([1, 2]))
 
-    @Action("prepare") mutating func prepare() {
-        require(phase == 1)
+    @Action("prepare") mutating func prepare() throws {
+        try require(phase == 1)
         phase = 2
     }
 

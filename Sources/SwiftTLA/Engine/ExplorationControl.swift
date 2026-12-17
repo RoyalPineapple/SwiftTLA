@@ -124,111 +124,111 @@ struct ExplorationControl {
 
     var positiveBudget: Bool { budget > 0 }
 
-    mutating func admitInitial() {
-        require(phase == .admitting && discovered < budget)
+    mutating func admitInitial() throws {
+        try require(phase == .admitting && discovered < budget)
         discovered += 1
     }
 
-    mutating func initialOverBudget() {
-        require(phase == .admitting && discovered == budget)
+    mutating func initialOverBudget() throws {
+        try require(phase == .admitting && discovered == budget)
         phase = .done
         outcome = .stateLimit
     }
 
-    mutating func initialViolation() {
-        require(phase == .admitting)
+    mutating func initialViolation() throws {
+        try require(phase == .admitting)
         phase = .done
         outcome = .violation
     }
 
-    mutating func initialReachability() {
-        require(phase == .admitting)
+    mutating func initialReachability() throws {
+        try require(phase == .admitting)
         phase = .done
         outcome = .reachability
     }
 
-    mutating func initialEvaluationFailure() {
-        require(phase == .admitting)
+    mutating func initialEvaluationFailure() throws {
+        try require(phase == .admitting)
         phase = .done
         outcome = .evaluationFailure
     }
 
-    mutating func finishAdmission() {
-        require(phase == .admitting && discovered > 0)
+    mutating func finishAdmission() throws {
+        try require(phase == .admitting && discovered > 0)
         phase = .expanding
     }
 
-    mutating func noInitialStates() {
-        require(phase == .admitting && discovered == 0)
+    mutating func noInitialStates() throws {
+        try require(phase == .admitting && discovered == 0)
         phase = .done
         outcome = .noInitialStates
     }
 
-    mutating func startLayer() {
-        require(phase == .expanding && !visiting
+    mutating func startLayer() throws {
+        try require(phase == .expanding && !visiting
             && head == layerEnd && head < discovered)
         level += 1
         layerEnd = discovered
     }
 
-    mutating func takeSource() {
-        require(phase == .expanding && !visiting && head < layerEnd)
+    mutating func takeSource() throws {
+        try require(phase == .expanding && !visiting && head < layerEnd)
         head += 1
         visiting = true
     }
 
-    mutating func discoverSuccessor() {
-        require(phase == .expanding && visiting && discovered < budget)
+    mutating func discoverSuccessor() throws {
+        try require(phase == .expanding && visiting && discovered < budget)
         discovered += 1
     }
 
-    mutating func successorOverBudget() {
-        require(phase == .expanding && visiting && discovered == budget)
+    mutating func successorOverBudget() throws {
+        try require(phase == .expanding && visiting && discovered == budget)
         phase = .done
         outcome = .stateLimit
         visiting = false
     }
 
-    mutating func successorViolation() {
-        require(phase == .expanding && visiting)
+    mutating func successorViolation() throws {
+        try require(phase == .expanding && visiting)
         phase = .done
         outcome = .violation
         visiting = false
     }
 
-    mutating func successorReachability() {
-        require(phase == .expanding && visiting)
+    mutating func successorReachability() throws {
+        try require(phase == .expanding && visiting)
         phase = .done
         outcome = .reachability
         visiting = false
     }
 
-    mutating func successorEvaluationFailure() {
-        require(phase == .expanding && visiting)
+    mutating func successorEvaluationFailure() throws {
+        try require(phase == .expanding && visiting)
         phase = .done
         outcome = .evaluationFailure
         visiting = false
     }
 
-    mutating func recordEvaluationFailure() {
-        require(phase != .done && !failureRecorded)
+    mutating func recordEvaluationFailure() throws {
+        try require(phase != .done && !failureRecorded)
         failureRecorded = true
     }
 
-    mutating func finishSource() {
-        require(phase == .expanding && visiting)
+    mutating func finishSource() throws {
+        try require(phase == .expanding && visiting)
         visiting = false
     }
 
-    mutating func exhaust() {
-        require(phase == .expanding && !visiting && head == discovered
+    mutating func exhaust() throws {
+        try require(phase == .expanding && !visiting && head == discovered
             && !failureRecorded)
         phase = .done
         outcome = .exhausted
     }
 
-    mutating func exhaustAfterFailure() {
-        require(phase == .expanding && !visiting
+    mutating func exhaustAfterFailure() throws {
+        try require(phase == .expanding && !visiting
             && head == discovered && failureRecorded)
         phase = .done
         outcome = .evaluationFailure

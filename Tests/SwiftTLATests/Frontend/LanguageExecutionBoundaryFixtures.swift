@@ -8,8 +8,8 @@ struct LanguageExecutionBoundaryModel {
     var table: [Int: Int] = [1: 8]
     var value = 0
 
-    @Action("pick") mutating func pick() {
-        let selected = oneOf(1...limit)
+    @Action("pick") mutating func pick() throws {
+        let selected = try oneOf(1...limit)
         value = selected
     }
 
@@ -18,8 +18,8 @@ struct LanguageExecutionBoundaryModel {
         value = table[key]!
     }
 
-    @Action("guardedRead") mutating func guardedRead() {
-        require(key == 1)
+    @Action("guardedRead") mutating func guardedRead() throws {
+        try require(key == 1)
         value = table[key]!
     }
 }

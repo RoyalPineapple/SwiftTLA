@@ -6,15 +6,15 @@ struct BranchingControl {
     var value = 0
 
     @Process("branchingControl")
-    mutating func branch() async {
+    mutating func branch() async throws {
         await enter()
-        await choose()
+        try await choose()
     }
 
     @TLAName("enter") mutating func enter() {}
 
-    @TLAName("choose") mutating func choose() {
-        let selection = oneOf(1...2)
+    @TLAName("choose") mutating func choose() throws {
+        let selection = try oneOf(1...2)
         value = selection
     }
 
@@ -26,12 +26,12 @@ struct BlockedControl {
     var value = 0
 
     @Process("blockedControl")
-    mutating func run() async {
-        await wait()
+    mutating func run() async throws {
+        try await wait()
     }
 
-    @TLAName("wait") mutating func wait() {
-        require(value == 1)
+    @TLAName("wait") mutating func wait() throws {
+        try require(value == 1)
         value = 2
     }
 }

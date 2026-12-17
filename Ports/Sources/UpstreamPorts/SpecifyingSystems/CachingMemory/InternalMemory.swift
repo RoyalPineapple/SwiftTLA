@@ -66,16 +66,16 @@ package struct InternalMemoryModel {
         Set(values.union(Set([noValue])).map { v in Message.second(v) })
     }
 
-    @Action("Req") mutating func acceptRequest(@In(\Self.processes) p: Atom) {
-        require(requestPhase[p]! == "rdy")
-        let request = oneOf(requestMessages)
+    @Action("Req") mutating func acceptRequest(@In(\Self.processes) p: Atom) throws {
+        try require(requestPhase[p]! == "rdy")
+        let request = try oneOf(requestMessages)
         memoryInterface = Pair(first: p, second: request)
         messageBuffer[p] = request
         requestPhase[p] = "busy"
     }
 
-    @Action("Do") mutating func serviceRequest(@In(\Self.processes) p: Atom) {
-        require(requestPhase[p]! == "busy")
+    @Action("Do") mutating func serviceRequest(@In(\Self.processes) p: Atom) throws {
+        try require(requestPhase[p]! == "busy")
         let request = messageBuffer[p]!
         if writeMessages.contains(request) {
             let write = request.firstValue!.secondValue!
@@ -88,8 +88,8 @@ package struct InternalMemoryModel {
         requestPhase[p] = "done"
     }
 
-    @Action("Rsp") mutating func sendReply(@In(\Self.processes) p: Atom) {
-        require(requestPhase[p]! == "done")
+    @Action("Rsp") mutating func sendReply(@In(\Self.processes) p: Atom) throws {
+        try require(requestPhase[p]! == "done")
         memoryInterface = Pair(first: p, second: messageBuffer[p]!)
         requestPhase[p] = "rdy"
     }

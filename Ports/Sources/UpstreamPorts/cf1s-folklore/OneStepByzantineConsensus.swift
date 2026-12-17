@@ -44,42 +44,42 @@ package struct OneStepByzantineConsensusModel {
     var quorum: Int { processCount - faultTolerance }
     var counts: ClosedRange<Int> { 0...processCount }
 
-    @Action("Next") mutating func next() {
-        let process = oneOf(processes)
+    @Action("Next") mutating func next() throws {
+        let process = try oneOf(processes)
         let phase = pc[process]!
         let receivedZero = nRcvd0[process]!
         let receivedOne = nRcvd1[process]!
         let canDecide = (phase == .s0 || phase == .s1) && receivedZero + receivedOne >= quorum
 
-        let move = oneOf(Move.allCases)
+        let move = try oneOf(Move.allCases)
 
         switch move {
         case .receiveZero:
-            require(receivedZero < nSnt0 + nSnt0F)
+            try require(receivedZero < nSnt0 + nSnt0F)
             nRcvd0[process]! += 1
         case .receiveOne:
-            require(receivedOne < nSnt1 + nSnt1F)
+            try require(receivedOne < nSnt1 + nSnt1F)
             nRcvd1[process]! += 1
         case .proposeZero:
-            require(phase == .v0)
+            try require(phase == .v0)
             pc[process] = .s0
             nSnt0 += 1
         case .proposeOne:
-            require(phase == .v1)
+            try require(phase == .v1)
             pc[process] = .s1
             nSnt1 += 1
         case .decideZero:
-            require(canDecide && receivedZero >= quorum)
+            try require(canDecide && receivedZero >= quorum)
             pc[process] = .d0
         case .decideOne:
-            require(canDecide && receivedOne >= quorum)
+            try require(canDecide && receivedOne >= quorum)
             pc[process] = .d1
         case .fallback:
-            require(canDecide && receivedZero < quorum && receivedOne < quorum)
+            try require(canDecide && receivedZero < quorum && receivedOne < quorum)
             pc[process] = phase == .s0 ? Phase.u0 : Phase.u1
         case .becomeByzantine:
             // With at most one fault, the published V1 branch requires nSnt0F' to be both 0 and 1.
-            require(nFaulty < faultCount && phase != .byz && phase != .v1)
+            try require(nFaulty < faultCount && phase != .byz && phase != .v1)
             pc[process] = .byz
             nFaulty += 1
             if phase == .v0 {

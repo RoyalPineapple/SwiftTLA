@@ -33,8 +33,8 @@ package struct DieHarderModel {
         contents[j] = 0
     }
 
-    @Action("JugToJug") mutating func jugToJug(@In(\Self.jugs) j: String, @In(\Self.jugs) k: String) {
-        require(j != k)
+    @Action("JugToJug") mutating func jugToJug(@In(\Self.jugs) j: String, @In(\Self.jugs) k: String) throws {
+        try require(j != k)
         if contents[j]! < capacities[k]! - contents[k]! {
             let amountPoured = contents[j]!
             contents[j] = 0

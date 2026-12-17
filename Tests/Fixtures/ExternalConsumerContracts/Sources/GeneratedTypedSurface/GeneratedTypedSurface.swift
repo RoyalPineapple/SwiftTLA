@@ -21,8 +21,8 @@ public struct GeneratedTypedSurface: Sendable {
     Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")
   ])
 
-  @Action("advance") mutating func advance() {
-    require(value < 1)
+  @Action("advance") mutating func advance() throws {
+    try require(value < 1)
     value = packet.count + 1
     packet.count += 1
     packet.ready = true

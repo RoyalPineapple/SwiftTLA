@@ -157,19 +157,19 @@ struct PlainActionStatementTests {
 
                 var event: Event = .none
 
-                @Action("start") mutating func start() {
+                @Action("start") mutating func start() throws {
                     switch event {
                     case .none: event = .named(label: "go", count: 1)
-                    case .named: require(false)
+                    case .named: try require(false)
                     }
                 }
 
-                @Action("repeatLast") mutating func repeatLast() {
+                @Action("repeatLast") mutating func repeatLast() throws {
                     switch event {
                     case .none:
-                        require(false)
+                        try require(false)
                     case .named(_, let times):
-                        require(times < 3)
+                        try require(times < 3)
                         event = .named(label: "go", count: times + 1)
                     }
                 }

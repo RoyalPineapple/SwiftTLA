@@ -25,26 +25,26 @@ struct AccessoryResetPair {
         var powered = false
         var sendsResetNotice = false
 
-        @Action("installResetNotice") mutating func installResetNotice() {
-            require(!powered && !sendsResetNotice)
+        @Action("installResetNotice") mutating func installResetNotice() throws {
+            try require(!powered && !sendsResetNotice)
             sendsResetNotice = true
             // A reset may already have left the accessory connected while the hub was off.
             effects.linkLost()
         }
 
-        @Action("powerOn") mutating func powerOn() {
-            require(!powered)
+        @Action("powerOn") mutating func powerOn() throws {
+            try require(!powered)
             powered = true
         }
 
-        @Action("reset") mutating func reset() {
-            require(powered)
+        @Action("reset") mutating func reset() throws {
+            try require(powered)
             powered = false
             if sendsResetNotice { effects.linkLost() }
         }
 
-        @Action("linkRequested") mutating func linkRequested() {
-            require(powered)
+        @Action("linkRequested") mutating func linkRequested() throws {
+            try require(powered)
             powered = true
         }
     }
@@ -53,14 +53,14 @@ struct AccessoryResetPair {
     struct Accessory {
         var connected = false
 
-        @Action("connect") mutating func connect() {
-            require(!connected)
+        @Action("connect") mutating func connect() throws {
+            try require(!connected)
             connected = true
             effects.requestLink()
         }
 
-        @Action("disconnect") mutating func disconnect() {
-            require(connected)
+        @Action("disconnect") mutating func disconnect() throws {
+            try require(connected)
             connected = false
         }
     }

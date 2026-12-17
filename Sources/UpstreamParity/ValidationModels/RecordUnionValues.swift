@@ -16,22 +16,22 @@ package struct RecordUnionSentinelModel {
         Value.first(SignedBlock(block: Block(account: "account", balance: 3), signature: "signature"))
     ]))
 
-    @Action("create") mutating func create() {
-        require(value == Value.second(Sentinel.noBlock))
+    @Action("create") mutating func create() throws {
+        try require(value == Value.second(Sentinel.noBlock))
         value = Value.first(SignedBlock(block: Block(account: "NoBlock", balance: 0), signature: "NoBlock"))
     }
 
-    @Action("advance") mutating func advance() {
-        require(value != Value.second(Sentinel.noBlock))
+    @Action("advance") mutating func advance() throws {
+        try require(value != Value.second(Sentinel.noBlock))
         let signed = value.firstValue!
-        require(signed.block.balance < 3)
+        try require(signed.block.balance < 3)
         value = Value.first(SignedBlock(
             block: Block(account: signed.block.account, balance: signed.block.balance + 1),
             signature: signed.signature))
     }
 
-    @Action("clear") mutating func clear() {
-        require(value != Value.second(Sentinel.noBlock))
+    @Action("clear") mutating func clear() throws {
+        try require(value != Value.second(Sentinel.noBlock))
         value = Value.second(Sentinel.noBlock)
     }
 }
@@ -65,13 +65,13 @@ package struct RecordUnionOrderingModel {
     ]))
     @Control var pc: Location = .finish
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action("finish") mutating func finish() throws {
+        try require(pc == .finish)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func terminating() throws {
+        try require(pc == .done)
     }
 
     package static func scenarios() -> [Machine.ValidationScenario] {
@@ -96,13 +96,13 @@ package struct RecordUnionFieldDomainModel {
     ]))
     @Control var pc: Location = .finish
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action("finish") mutating func finish() throws {
+        try require(pc == .finish)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func terminating() throws {
+        try require(pc == .done)
     }
 
     package static func scenarios() -> [Machine.ValidationScenario] {
@@ -169,13 +169,13 @@ package struct SignedBlockAlternativesModel {
     package var pending: [Value] = [.second(NoBlock.value)]
     @Control var pc: Location = .finish
 
-    @Action("finish") mutating func finish() {
-        require(pc == .finish)
+    @Action("finish") mutating func finish() throws {
+        try require(pc == .finish)
         pc = .done
     }
 
-    @Action("Terminating") mutating func terminating() {
-        require(pc == .done)
+    @Action("Terminating") mutating func terminating() throws {
+        try require(pc == .done)
     }
 
     package static func scenarios() -> [Machine.ValidationScenario] {

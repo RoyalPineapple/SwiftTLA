@@ -54,8 +54,8 @@ package struct BufferedRandomAccessFileModel {
     var logicalFile: FileArray { length > bufferStart ? overlaid : file }
     var bufferedOffsets: Range<Int> { bufferStart..<(flushEnd >= bufferStart ? flushEnd : bufferStart) }
 
-    @Action("FlushBuffer") mutating func flush() {
-        require(dirty)
+    @Action("FlushBuffer") mutating func flush() throws {
+        try require(dirty)
         if length > bufferStart {
             file = overlaid
             pointer = flushEnd
@@ -64,9 +64,9 @@ package struct BufferedRandomAccessFileModel {
         dirty = false
     }
 
-    @Action("Seek") mutating func seek(@In(\Self.offsets) offset: Int) {
+    @Action("Seek") mutating func seek(@In(\Self.offsets) offset: Int) throws {
         if offset < bufferStart || offset >= bufferEnd {
-            require(!dirty)
+            try require(!dirty)
             bufferStart = (offset / bufferSize) * bufferSize
             buffer = FileArray(elems: (0..<bufferSize).map { index in
                 bufferStart + index < file.elems.count ? file.elems[bufferStart + index] : Byte.arbitrary
@@ -77,9 +77,9 @@ package struct BufferedRandomAccessFileModel {
         cursor = offset
     }
 
-    @Action("SetLength") mutating func setLength(@In(\Self.offsets) newLength: Int) {
-        let nextPointer = oneOf(offsets)
-        require(file.elems.count <= newLength || pointer <= newLength || nextPointer == newLength)
+    @Action("SetLength") mutating func setLength(@In(\Self.offsets) newLength: Int) throws {
+        let nextPointer = try oneOf(offsets)
+        try require(file.elems.count <= newLength || pointer <= newLength || nextPointer == newLength)
         file = FileArray(elems: (0..<newLength).map { index in
             index < file.elems.count ? file.elems[index] : Byte.arbitrary
         })
@@ -92,14 +92,14 @@ package struct BufferedRandomAccessFileModel {
         })
     }
 
-    @Action("Read1") mutating func readByte(@In(\Self.bytes) byte: Byte) {
-        require(inBuffer && cursor < length)
-        require(byte == buffer.elems[cursor - bufferStart])
+    @Action("Read1") mutating func readByte(@In(\Self.bytes) byte: Byte) throws {
+        try require(inBuffer && cursor < length)
+        try require(byte == buffer.elems[cursor - bufferStart])
         cursor += 1
     }
 
-    @Action("Write1") mutating func writeByte(@In(\Self.bytes) byte: Byte) {
-        require(inBuffer && cursor + 1 <= maxOffset)
+    @Action("Write1") mutating func writeByte(@In(\Self.bytes) byte: Byte) throws {
+        try require(inBuffer && cursor + 1 <= maxOffset)
         buffer = FileArray(elems: (0..<bufferSize).map { index in
             index == cursor - bufferStart ? byte : buffer.elems[index]
         })
@@ -108,20 +108,20 @@ package struct BufferedRandomAccessFileModel {
         length = length > cursor ? length : cursor
     }
 
-    @Action("Read") mutating func read(@In(\Self.arguments) data: FileArray) {
-        require(inBuffer)
-        require(data.elems.count <= length - cursor && data.elems.count <= bufferEnd - cursor)
-        require((0..<data.elems.count).allSatisfy { index in
+    @Action("Read") mutating func read(@In(\Self.arguments) data: FileArray) throws {
+        try require(inBuffer)
+        try require(data.elems.count <= length - cursor && data.elems.count <= bufferEnd - cursor)
+        try require((0..<data.elems.count).allSatisfy { index in
             data.elems[index] == buffer.elems[cursor - bufferStart + index]
         })
         cursor += data.elems.count
     }
 
-    @Action("WriteAtMost") mutating func write(@In(\Self.arguments) data: FileArray) {
-        require(inBuffer)
+    @Action("WriteAtMost") mutating func write(@In(\Self.arguments) data: FileArray) throws {
+        try require(inBuffer)
         let room = bufferEnd - cursor
         let written = room < data.elems.count ? room : data.elems.count
-        require(cursor + written <= maxOffset)
+        try require(cursor + written <= maxOffset)
         buffer = FileArray(elems: (0..<bufferSize).map { index in
             index >= cursor - bufferStart && index < cursor - bufferStart + written
                 ? data.elems[index - (cursor - bufferStart)] : buffer.elems[index]

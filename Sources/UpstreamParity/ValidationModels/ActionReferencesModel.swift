@@ -5,13 +5,13 @@ import SwiftTLAMacros
 package struct ActionReferencesModel {
     package var count: Int = 0
 
-    @Action("Advance", fairness: .weak) mutating func advance(@In(1...2) amount: Int) {
-        require(count == 0)
+    @Action("Advance", fairness: .weak) mutating func advance(@In(1...2) amount: Int) throws {
+        try require(count == 0)
         count = amount
     }
 
-    @Action("Stay") mutating func stay() {
-        require(count > 0)
+    @Action("Stay") mutating func stay() throws {
+        try require(count > 0)
     }
 
     @Invariant("CanAdvance") var canAdvance: Bool {

@@ -15,9 +15,9 @@ struct ConditionalScalarScan {
     var parked: Int = 0
 
     @Process("scan", label: "ConditionalScalarScan")
-    mutating func run() async {
+    mutating func run() async throws {
         while await scan() {}
-        await settle()
+        try await settle()
     }
 
     mutating func scan() -> Bool {
@@ -38,8 +38,8 @@ struct ConditionalScalarScan {
         }
     }
 
-    mutating func settle() {
-        require(total > 0)
+    mutating func settle() throws {
+        try require(total > 0)
         total += total
         parked = input[bound - 1]
     }

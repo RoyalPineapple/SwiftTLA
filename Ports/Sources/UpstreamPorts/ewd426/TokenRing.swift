@@ -24,13 +24,13 @@ package struct TokenRingModel {
         counters = anyOf(Dictionary.all(from: 0..<nodeCount, to: 0..<counterModulus))
     }
 
-    @Action("CreateToken") mutating func createToken() {
-        require(counters[0]! == counters[nodeCount - 1]!)
+    @Action("CreateToken") mutating func createToken() throws {
+        try require(counters[0]! == counters[nodeCount - 1]!)
         counters[0] = (counters[nodeCount - 1]! + 1) % counterModulus
     }
 
-    @Action("PassToken") mutating func passToken(@In(\Self.passers) i: Int) {
-        require(counters[i]! != counters[i - 1]!)
+    @Action("PassToken") mutating func passToken(@In(\Self.passers) i: Int) throws {
+        try require(counters[i]! != counters[i - 1]!)
         counters[i] = counters[i - 1]!
     }
 

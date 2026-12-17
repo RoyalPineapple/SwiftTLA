@@ -8,9 +8,9 @@ struct GuardedEnabledness {
     var count: Int = 0
 
     @Action("divide") mutating func divide() { count = 1 / count }
-    @Action("stay") mutating func stay() { require(true) }
-    @Action("guardedStay") mutating func guardedStay() { require(count == 0 || isEnabled(.action(.divide))) }
-    @Action("blocked") mutating func blocked() { require(count > 0 && isEnabled(.action(.divide))) }
+    @Action("stay") mutating func stay() throws { try require(true) }
+    @Action("guardedStay") mutating func guardedStay() throws { try require(count == 0 || isEnabled(.action(.divide))) }
+    @Action("blocked") mutating func blocked() throws { try require(count > 0 && isEnabled(.action(.divide))) }
 
     @Constraint var admissibleCount: Bool { count == 0 || isEnabled(.action(.divide)) }
     @Invariant("guardedInvariant") var guardedInvariant: Bool { count == 0 || isEnabled(.action(.divide)) }
@@ -34,9 +34,9 @@ struct EnablednessFailureHistory {
         count = 1 / count
     }
 
-    @Action("query") mutating func query() {
+    @Action("query") mutating func query() throws {
         started = true
-        require(isEnabled(.action(.divide)))
+        try require(isEnabled(.action(.divide)))
     }
 }
 

@@ -96,17 +96,17 @@ package struct MultiCarElevator {
         }
     }
 
-    @Action("PickNewDestination") mutating func pickNewDestination(@In(\Self.people) person: PersonID) {
-        require(!riders[person]!.waiting && floors.contains { floor in riders[person]!.location == Location.first(floor) })
-        let floor = oneOf(floors)
-        require(riders[person]!.location != Location.first(floor))
+    @Action("PickNewDestination") mutating func pickNewDestination(@In(\Self.people) person: PersonID) throws {
+        try require(!riders[person]!.waiting && floors.contains { floor in riders[person]!.location == Location.first(floor) })
+        let floor = try oneOf(floors)
+        try require(riders[person]!.location != Location.first(floor))
         riders[person]!.destination = floor
     }
 
     @Action("CallElevator", fairness: .weakForEach)
-    mutating func callElevator(@In(\Self.people) person: PersonID) {
+    mutating func callElevator(@In(\Self.people) person: PersonID) throws {
         let rider = riders[person]!
-        require(!rider.waiting && rider.location != Location.first(rider.destination))
+        try require(!rider.waiting && rider.location != Location.first(rider.destination))
         let floor = rider.location.firstValue!
         let call = Call(floor: floor, direction: Self.direction(floor, rider.destination))
         if !carIDs.contains(where: { car in Self.canService(cars[car]!, call) && cars[car]!.doorsOpen }) {
@@ -116,9 +116,9 @@ package struct MultiCarElevator {
     }
 
     @Action("OpenElevatorDoors", fairness: .weakForEach)
-    mutating func openElevatorDoors(@In(\Self.carIDs) car: CarID) {
+    mutating func openElevatorDoors(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
-        require(!current.doorsOpen && (calls.contains { call in Self.canService(current, call) }
+        try require(!current.doorsOpen && (calls.contains { call in Self.canService(current, call) }
             || current.buttonsPressed.contains(current.floor)))
         calls.remove(Call(floor: current.floor, direction: current.direction))
         cars[car]!.buttonsPressed.remove(current.floor)
@@ -126,10 +126,10 @@ package struct MultiCarElevator {
     }
 
     @Action("EnterElevator", fairness: .weakForEach)
-    mutating func enterElevator(@In(\Self.carIDs) car: CarID) {
+    mutating func enterElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let gettingOn = Self.waitingRiders(people, riders, current.floor, current.direction)
-        require(current.doorsOpen && current.direction != .stationary && !gettingOn.isEmpty)
+        try require(current.doorsOpen && current.direction != .stationary && !gettingOn.isEmpty)
         let destinations = Set(gettingOn.map { person in riders[person]!.destination })
         cars[car]!.buttonsPressed.formUnion(destinations)
         riders = Dictionary(uniqueKeysWithValues: people.map { person in
@@ -140,12 +140,12 @@ package struct MultiCarElevator {
     }
 
     @Action("ExitElevator", fairness: .weakForEach)
-    mutating func exitElevator(@In(\Self.carIDs) car: CarID) {
+    mutating func exitElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let gettingOff = people.filter { person in
             riders[person]!.location == Location.second(car) && riders[person]!.destination == current.floor
         }
-        require(current.doorsOpen && !gettingOff.isEmpty)
+        try require(current.doorsOpen && !gettingOff.isEmpty)
         riders = Dictionary(uniqueKeysWithValues: people.map { person in
             (person, gettingOff.contains(person)
                 ? Rider(location: Location.first(current.floor), destination: riders[person]!.destination, waiting: false)
@@ -154,43 +154,43 @@ package struct MultiCarElevator {
     }
 
     @Action("CloseElevatorDoors", fairness: .strongForEach)
-    mutating func closeElevatorDoors(@In(\Self.carIDs) car: CarID) {
-        require(cars[car]!.doorsOpen)
-        require(!isEnabled(.action(.enterElevator(car: car))))
-        require(!isEnabled(.action(.exitElevator(car: car))))
+    mutating func closeElevatorDoors(@In(\Self.carIDs) car: CarID) throws {
+        try require(cars[car]!.doorsOpen)
+        try require(!isEnabled(.action(.enterElevator(car: car))))
+        try require(!isEnabled(.action(.exitElevator(car: car))))
         cars[car]!.doorsOpen = false
     }
 
     @Action("MoveElevator", fairness: .strongForEach)
-    mutating func moveElevator(@In(\Self.carIDs) car: CarID) {
+    mutating func moveElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let next = current.direction == .up ? current.floor + 1 : current.floor - 1
-        require(current.direction != .stationary && !current.doorsOpen && !current.buttonsPressed.contains(current.floor))
-        require(calls.allSatisfy { call in
+        try require(current.direction != .stationary && !current.doorsOpen && !current.buttonsPressed.contains(current.floor))
+        try require(calls.allSatisfy { call in
             !Self.canService(current, call) || carIDs.contains { other in other != car && Self.canService(cars[other]!, call) }
         })
-        require(floors.contains(next))
+        try require(floors.contains(next))
         cars[car]!.floor = next
     }
 
     @Action("StopElevator", fairness: .weakForEach)
-    mutating func stopElevator(@In(\Self.carIDs) car: CarID) {
+    mutating func stopElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let next = current.direction == .up ? current.floor + 1 : current.floor - 1
-        require(!current.doorsOpen && !isEnabled(.action(.openElevatorDoors(car: car))) && !floors.contains(next))
+        try require(!current.doorsOpen && !isEnabled(.action(.openElevatorDoors(car: car))) && !floors.contains(next))
         cars[car]!.direction = Direction.stationary
     }
 
     @Action("DispatchElevator", fairness: .strongForEach)
-    mutating func dispatchElevator(@In(\Self.possibleCalls) call: Call) {
-        require(calls.contains(call))
+    mutating func dispatchElevator(@In(\Self.possibleCalls) call: Call) throws {
+        try require(calls.contains(call))
         let stationary = carIDs.filter { car in cars[car]!.direction == .stationary }
         let approaching = carIDs.filter { car in
             cars[car]!.direction == call.direction && (cars[car]!.floor == call.floor
                 || Self.direction(cars[car]!.floor, call.floor) == call.direction)
         }
         let eligible = stationary.union(approaching)
-        require(!eligible.isEmpty)
+        try require(!eligible.isEmpty)
         let closest = eligible.first(where: { car in eligible.allSatisfy { other in
             Self.distance(cars[car]!.floor, call.floor) <= Self.distance(cars[other]!.floor, call.floor)
         } })!

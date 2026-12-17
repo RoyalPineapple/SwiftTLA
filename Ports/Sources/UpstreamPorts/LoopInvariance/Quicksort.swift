@@ -60,23 +60,23 @@ package struct QuicksortModel {
     }
 
     @Process("Quicksort")
-    mutating func sort() async {
-        await partitionOrRemoveSingleton()
+    mutating func sort() async throws {
+        try await partitionOrRemoveSingleton()
     }
 
     @TLAName("a")
-    mutating func partitionOrRemoveSingleton() -> Progress<Void> {
+    mutating func partitionOrRemoveSingleton() throws -> Progress<Void> {
         if pendingRanges.isEmpty {
             return .completed()
         } else {
-            let range = oneOf(pendingRanges)
+            let range = try oneOf(pendingRanges)
             if range.count == 1 {
                 pendingRanges.remove(range)
             } else {
                 let lower = range.first(where: { value in range.allSatisfy { other in value <= other } })!
                 let upper = range.first(where: { value in range.allSatisfy { other in value >= other } })!
-                let pivot = oneOf(lower..<(upper))
-                let next = oneOf(Array.all(of: values, counts: sequence.count...sequence.count).filter { candidate in
+                let pivot = try oneOf(lower..<(upper))
+                let next = try oneOf(Array.all(of: values, counts: sequence.count...sequence.count).filter { candidate in
                     Self.partitionMatches(candidate, sequence, range, pivot, values)
                 })
                 sequence = next

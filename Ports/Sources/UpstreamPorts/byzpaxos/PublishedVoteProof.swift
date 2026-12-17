@@ -121,23 +121,23 @@ package struct PublishedVoteProofModel {
         }
     }
 
-    @Action("acceptor") mutating func acceptor(@In(\Self.voters) acceptor: Voter) {
-        let round = oneOf(ballots)
-        if oneOf([true, false]) {
-            require(round > maxBal[acceptor]!)
+    @Action("acceptor") mutating func acceptor(@In(\Self.voters) acceptor: Voter) throws {
+        let round = try oneOf(ballots)
+        if try oneOf([true, false]) {
+            try require(round > maxBal[acceptor]!)
             maxBal[acceptor] = round
         } else {
-            let proposal = oneOf(proposals)
-            require(maxBal[acceptor]! <= round)
-            require(proposals.allSatisfy { candidate in
+            let proposal = try oneOf(proposals)
+            try require(maxBal[acceptor]! <= round)
+            try require(proposals.allSatisfy { candidate in
                 !votes[acceptor]!.contains(Pair(first: round, second: candidate))
             })
-            require(voters.subtracting(Set([acceptor])).allSatisfy { peer in
+            try require(voters.subtracting(Set([acceptor])).allSatisfy { peer in
                 proposals.allSatisfy { candidate in
                     !votes[peer]!.contains(Pair(first: round, second: candidate)) || candidate == proposal
                 }
             })
-            require(Self.safeAt(round, proposal, quorums, proposals, votes, maxBal))
+            try require(Self.safeAt(round, proposal, quorums, proposals, votes, maxBal))
             votes[acceptor]!.insert(Pair(first: round, second: proposal))
             maxBal[acceptor] = round
         }

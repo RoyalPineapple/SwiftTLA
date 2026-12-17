@@ -18,9 +18,9 @@ struct StateConstructionIdentityModel {
 
     @Initial @Invariant("ValidStart") var validStart: Bool { untouched == 8 }
 
-    @Action("Choose") mutating func choose() {
-        let picked = oneOf(1...2)
-        require(picked == 2)
+    @Action("Choose") mutating func choose() throws {
+        let picked = try oneOf(1...2)
+        try require(picked == 2)
         changed = picked
         status = nil
     }

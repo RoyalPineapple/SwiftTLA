@@ -14,9 +14,9 @@ struct RootedVisit<Key: TLAKey> {
     var seen: Set<Key> = []
     var last: [Key] = []
 
-    @Action("insert") mutating func insert(@In(\Self.keys) key: Key) {
-        require(!seen.contains(key))
-        require(key == first || seen.contains(first))
+    @Action("insert") mutating func insert(@In(\Self.keys) key: Key) throws {
+        try require(!seen.contains(key))
+        try require(key == first || seen.contains(first))
         seen.insert(key)
         last.append(key)
     }
@@ -32,8 +32,8 @@ struct SettlingKeyedVisit<Key: TLAKey> {
 
     var seen: Set<Key> = []
 
-    @Action("insert") mutating func insert(@In(\Self.keys) key: Key) {
-        require(!seen.contains(key))
+    @Action("insert") mutating func insert(@In(\Self.keys) key: Key) throws {
+        try require(!seen.contains(key))
         seen.insert(key)
     }
 

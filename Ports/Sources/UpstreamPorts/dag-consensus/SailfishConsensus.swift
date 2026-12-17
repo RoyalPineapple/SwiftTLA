@@ -101,24 +101,24 @@ package struct SailfishConsensus {
         return walk(root)
     }
 
-    @Action("correctNode") mutating func correctNode(@In(\Self.correct) node: Member) {
+    @Action("correctNode") mutating func correctNode(@In(\Self.correct) node: Member) throws {
         if round[node]! == 0 {
             let vertex: Vertex = [Coordinate.first(node), Coordinate.second(1)]
             vs.insert(vertex)
             es.insert(Pair(first: vertex, second: Self.genesisVertex()))
             round[node] = 1
         } else {
-            let nextRound = oneOf(Self.rounds.filter { candidate in candidate > round[node]! })
-            let delivered = oneOf(Set.all(subsetsOf: vs.filter { vertex in Self.vertexRound(vertex) == nextRound - 1 }))
+            let nextRound = try oneOf(Self.rounds.filter { candidate in candidate > round[node]! })
+            let delivered = try oneOf(Set.all(subsetsOf: vs.filter { vertex in Self.vertexRound(vertex) == nextRound - 1 }))
             let members = Set(delivered.map { vertex in vertex[0].firstValue! })
             let previous = Self.leaderVertex(nextRound - 1, schedule)
             let earlier = Self.leaderVertex(nextRound - 2, schedule)
             let vertex: Vertex = [Coordinate.first(node), Coordinate.second(nextRound)]
-            require(Self.quorum(members, schedule) && (nextRound < gst || correct.isSubset(of: members)))
-            require(!delivered.contains(previous) || Self.children(previous, es).contains(earlier)
+            try require(Self.quorum(members, schedule) && (nextRound < gst || correct.isSubset(of: members)))
+            try require(!delivered.contains(previous) || Self.children(previous, es).contains(earlier)
                 || Self.quorum(Set(delivered.filter { item in !Self.children(item, es).contains(earlier) }
                     .map { item in item[0].firstValue! }), schedule))
-            require(vertex != Self.leaderVertex(nextRound, schedule) || delivered.contains(previous)
+            try require(vertex != Self.leaderVertex(nextRound, schedule) || delivered.contains(previous)
                 || Self.noLeaderVoteQuorum(nextRound, node, vs, es, schedule))
             if nextRound > 2 && Self.quorum(Set(delivered.filter { item in Self.children(item, es).contains(earlier) }
                 .map { item in item[0].firstValue! }), schedule) {
@@ -130,18 +130,18 @@ package struct SailfishConsensus {
         }
     }
 
-    @Action("byzantineNode") mutating func byzantineNode() {
+    @Action("byzantineNode") mutating func byzantineNode() throws {
         let node = Member.n1
-        let nextRound = oneOf(Self.rounds)
+        let nextRound = try oneOf(Self.rounds)
         let vertex: Vertex = [Coordinate.first(node), Coordinate.second(nextRound)]
-        require(!vs.contains(vertex))
+        try require(!vs.contains(vertex))
         if nextRound == 1 {
             vs.insert(vertex)
             es.insert(Pair(first: vertex, second: Self.genesisVertex()))
         } else {
-            let delivered = oneOf(Set.all(subsetsOf: vs.filter { item in Self.vertexRound(item) == nextRound - 1 }))
-            require(Self.quorum(Set(delivered.map { item in item[0].firstValue! }), schedule))
-            require(vertex != Self.leaderVertex(nextRound, schedule)
+            let delivered = try oneOf(Set.all(subsetsOf: vs.filter { item in Self.vertexRound(item) == nextRound - 1 }))
+            try require(Self.quorum(Set(delivered.map { item in item[0].firstValue! }), schedule))
+            try require(vertex != Self.leaderVertex(nextRound, schedule)
                 || delivered.contains(Self.leaderVertex(nextRound - 1, schedule))
                 || Self.noLeaderVoteQuorum(nextRound, node, vs, es, schedule))
             vs.insert(vertex)
@@ -149,8 +149,8 @@ package struct SailfishConsensus {
         }
     }
 
-    @Action("Terminate") mutating func terminate() {
-        require(correct.allSatisfy { node in round[node]! == 5 })
+    @Action("Terminate") mutating func terminate() throws {
+        try require(correct.allSatisfy { node in round[node]! == 5 })
     }
 
     @Constraint var stateConstraint: Bool {

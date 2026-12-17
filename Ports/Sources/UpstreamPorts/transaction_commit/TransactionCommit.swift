@@ -40,19 +40,19 @@ package struct TransactionCommitModel {
         !resourceManagers.contains { manager in resourceManagerStates[manager]! == .committed }
     }
 
-    @Action("Prepare") mutating func prepare(manager: Manager) {
-        require(resourceManagers.contains(manager))
-        require(resourceManagerStates[manager]! == .working)
+    @Action("Prepare") mutating func prepare(manager: Manager) throws {
+        try require(resourceManagers.contains(manager))
+        try require(resourceManagerStates[manager]! == .working)
         resourceManagerStates[manager] = .prepared
     }
 
-    @Action("Decide") mutating func commitOrAbort(manager: Manager) {
-        require(resourceManagers.contains(manager))
-        if oneOf([true, false]) {
-            require(resourceManagerStates[manager]! == .prepared && canCommit)
+    @Action("Decide") mutating func commitOrAbort(manager: Manager) throws {
+        try require(resourceManagers.contains(manager))
+        if try oneOf([true, false]) {
+            try require(resourceManagerStates[manager]! == .prepared && canCommit)
             resourceManagerStates[manager] = .committed
         } else {
-            require((resourceManagerStates[manager]! == .working || resourceManagerStates[manager]! == .prepared)
+            try require((resourceManagerStates[manager]! == .working || resourceManagerStates[manager]! == .prepared)
                 && noManagerHasCommitted)
             resourceManagerStates[manager] = .aborted
         }

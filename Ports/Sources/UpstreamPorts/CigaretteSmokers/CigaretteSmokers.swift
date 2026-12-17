@@ -38,20 +38,20 @@ package struct CigaretteSmokersModel {
         offered = anyOf(offers)
     }
 
-    @Action("startSmoking") mutating func startSmoking() {
-        require(!offered.isEmpty)
+    @Action("startSmoking") mutating func startSmoking() throws {
+        try require(!offered.isEmpty)
         smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in
             (ingredient, Smoker(smoking: Set([ingredient]).union(offered) == ingredients))
         })
         offered = []
     }
 
-    @Action("stopSmoking") mutating func stopSmoking() {
-        require(offered.isEmpty)
+    @Action("stopSmoking") mutating func stopSmoking() throws {
+        try require(offered.isEmpty)
         let ingredient = ingredients.first(where: { ingredient in
             smokers[ingredient]!.smoking && ingredients.allSatisfy { other in !smokers[other]!.smoking || other == ingredient }
         })!
-        let offer = oneOf(offers)
+        let offer = try oneOf(offers)
         smokers[ingredient]!.smoking = false
         offered = offer
     }

@@ -14,10 +14,10 @@ struct ScheduledBranchHistoryMatrix {
         branches()
     }
 
-    @Action("pickTree") mutating func pickTree() {
+    @Action("pickTree") mutating func pickTree() throws {
         prefix()
-        let candidate = oneOf(0...1)
-        require(candidate == 0)
+        let candidate = try oneOf(0...1)
+        try require(candidate == 0)
         branches()
     }
 

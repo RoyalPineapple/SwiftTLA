@@ -25,28 +25,28 @@ package struct LockModel {
 
     static func processNumber(_ process: Process) -> Int { process == .one ? 1 : 2 }
 
-    @Action("l0") mutating func waitOutside(process: Process) {
+    @Action("l0") mutating func waitOutside(process: Process) throws {
         let number = Self.processNumber(process)
-        require(pc[number]! == .outside)
+        try require(pc[number]! == .outside)
         pc[number] = .waiting
     }
 
-    @Action("l1") mutating func acquireLock(process: Process) {
+    @Action("l1") mutating func acquireLock(process: Process) throws {
         let number = Self.processNumber(process)
-        require(pc[number]! == .waiting && lock == 1)
+        try require(pc[number]! == .waiting && lock == 1)
         lock = 0
         pc[number] = .critical
     }
 
-    @Action("cs") mutating func useCriticalSection(process: Process) {
+    @Action("cs") mutating func useCriticalSection(process: Process) throws {
         let number = Self.processNumber(process)
-        require(pc[number]! == .critical)
+        try require(pc[number]! == .critical)
         pc[number] = .releasing
     }
 
-    @Action("l2") mutating func releaseLock(process: Process) {
+    @Action("l2") mutating func releaseLock(process: Process) throws {
         let number = Self.processNumber(process)
-        require(pc[number]! == .releasing)
+        try require(pc[number]! == .releasing)
         lock = 1
         pc[number] = .outside
     }

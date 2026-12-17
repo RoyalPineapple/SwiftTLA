@@ -10,13 +10,13 @@ struct StructHandshake {
     var p = 0
     var c = 0
 
-    @Action("ProducerStep") mutating func produce() {
-        require(p == c)
+    @Action("ProducerStep") mutating func produce() throws {
+        try require(p == c)
         p = 1 - p
     }
 
-    @Action("ConsumerStep") mutating func consume() {
-        require(p != c)
+    @Action("ConsumerStep") mutating func consume() throws {
+        try require(p != c)
         c = 1 - c
     }
 
@@ -41,22 +41,22 @@ struct StructTokens {
 
     var tokens: [Holder: Int] = [.left: 0, .right: 0]
 
-    @Action("Give") mutating func give(from giver: Holder) {
-        require(tokens[giver]! > 0)
-        let taker = oneOf(Set(Holder.allCases))
-        require(taker != giver)
-        require(tokens[taker]! < limit)
+    @Action("Give") mutating func give(from giver: Holder) throws {
+        try require(tokens[giver]! > 0)
+        let taker = try oneOf(Set(Holder.allCases))
+        try require(taker != giver)
+        try require(tokens[taker]! < limit)
         tokens[giver] = tokens[giver]! - 1
         tokens[taker] = tokens[taker]! + 1
     }
 
-    @Action("Mint") mutating func mint(to holder: Holder, @In(amounts) amount: Int) {
-        require(tokens[holder]! + amount <= limit)
+    @Action("Mint") mutating func mint(to holder: Holder, @In(amounts) amount: Int) throws {
+        try require(tokens[holder]! + amount <= limit)
         tokens[holder] = tokens[holder]! + amount
     }
 
-    @Action("Burn") mutating func burn(from holder: Holder) {
-        require(tokens[holder]! > 0)
+    @Action("Burn") mutating func burn(from holder: Holder) throws {
+        try require(tokens[holder]! > 0)
         tokens[holder] = tokens[holder]! - 1
     }
 
@@ -76,13 +76,13 @@ struct StructBallots {
 
     var ballot = 0
 
-    @Action("Raise") mutating func raise(@In(\Self.laterBallots) to next: Int) {
-        require(next > ballot)
+    @Action("Raise") mutating func raise(@In(\Self.laterBallots) to next: Int) throws {
+        try require(next > ballot)
         ballot = next
     }
 
-    @Action("Restart") mutating func restart() {
-        require(ballot == maxBallot)
+    @Action("Restart") mutating func restart() throws {
+        try require(ballot == maxBallot)
         ballot = 0
     }
 
@@ -107,8 +107,8 @@ struct StructCountdown {
         count = anyOf(0...start)
     }
 
-    @Action("Tick", fairness: .weak) mutating func tick() {
-        require(count > 0)
+    @Action("Tick", fairness: .weak) mutating func tick() throws {
+        try require(count > 0)
         count = count - 1
     }
 
@@ -129,8 +129,8 @@ struct StructUnfairCountdown {
         count = anyOf(0...start)
     }
 
-    @Action("Tick") mutating func tick() {
-        require(count > 0)
+    @Action("Tick") mutating func tick() throws {
+        try require(count > 0)
         count = count - 1
     }
 
@@ -150,8 +150,8 @@ struct StructNextFairCountdown {
         count = anyOf(0...start)
     }
 
-    @Action("Tick") mutating func tick() {
-        require(count > 0)
+    @Action("Tick") mutating func tick() throws {
+        try require(count > 0)
         count = count - 1
     }
 
@@ -170,8 +170,8 @@ struct QualifiedNextFairCountdown {
         count = anyOf(0...start)
     }
 
-    @Action("Tick") mutating func tick() {
-        require(count > 0)
+    @Action("Tick") mutating func tick() throws {
+        try require(count > 0)
         count = count - 1
     }
 
@@ -182,8 +182,8 @@ struct QualifiedNextFairCountdown {
 struct HashCollisionCounter {
     var value = 0
 
-    @Action("Advance") mutating func advance() {
-        require(value < 2)
+    @Action("Advance") mutating func advance() throws {
+        try require(value < 2)
         value += 1
     }
 
@@ -198,8 +198,8 @@ struct StructCanonicalChoice {
     let members: Set<Int>
     var chosen = 0
 
-    @Action("Choose") mutating func choose() {
-        require(chosen == 0)
+    @Action("Choose") mutating func choose() throws {
+        try require(chosen == 0)
         chosen = members.first(where: { $0 > 2 })!
     }
 }
@@ -211,9 +211,9 @@ struct StructCanonicalPick {
     let members: Set<Int>
     var picked = 0
 
-    @Action("Pick") mutating func pick() {
-        require(picked == 0)
-        let member = oneOf(members)
+    @Action("Pick") mutating func pick() throws {
+        try require(picked == 0)
+        let member = try oneOf(members)
         picked = member
     }
 }

@@ -39,9 +39,9 @@ package struct ChangRobertsModel {
     }
 
     @Process("ChangRoberts")
-    mutating func electLeader(@In(\Self.nodes) process: Int) async {
+    mutating func electLeader(@In(\Self.nodes) process: Int) async throws {
         await sendIDIfInitiator(process)
-        while true { await processIncomingID(process) }
+        while true { try await processIncomingID(process) }
     }
 
     @TLAName("n0") mutating func sendIDIfInitiator(_ process: Int) {
@@ -51,8 +51,8 @@ package struct ChangRobertsModel {
         }
     }
 
-    @TLAName("n1") mutating func processIncomingID(_ process: Int) {
-        let candidate = oneOf(messages[process]!)
+    @TLAName("n1") mutating func processIncomingID(_ process: Int) throws {
+        let candidate = try oneOf(messages[process]!)
         let ownID = nodeIDs[process - 1]
         let remaining = messages[process]!.subtracting(Set([candidate]))
         if status[process]! == .lost || candidate < ownID {

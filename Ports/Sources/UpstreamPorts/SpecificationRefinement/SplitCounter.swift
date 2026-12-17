@@ -10,14 +10,14 @@ package struct SplitCounter {
     package var counter = 0
     @TLAName("tmp") package var savedCounter: [Int: Int] = [1: 0, 2: 0]
 
-    @Action("GetCounter") mutating func read(@In(1...2) thread: Int) {
-        require(phase[thread]! == "start")
+    @Action("GetCounter") mutating func read(@In(1...2) thread: Int) throws {
+        try require(phase[thread]! == "start")
         phase[thread] = "inc"
         savedCounter[thread] = counter
     }
 
-    @Action("IncCounter") mutating func write(@In(1...2) thread: Int) {
-        require(phase[thread]! == "inc")
+    @Action("IncCounter") mutating func write(@In(1...2) thread: Int) throws {
+        try require(phase[thread]! == "inc")
         phase[thread] = "done"
         counter = savedCounter[thread]! + 1
     }

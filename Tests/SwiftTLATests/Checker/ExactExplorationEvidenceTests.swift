@@ -117,8 +117,8 @@ struct ExactExplorationEvidenceTests {
 struct ExactExplorationCounter {
     var value: Int = anyOf(0...1)
 
-    @Action("advance") mutating func advance() {
-        require(value < 2)
+    @Action("advance") mutating func advance() throws {
+        try require(value < 2)
         value += 1
     }
 

@@ -10,24 +10,24 @@ struct SourceLayoutModel {
 
     @Assumption var validSequence: Bool { [1, 2].map { $0 * 2 } == [2, 4] }
 
-    @Process("sourceLayoutModel", label: "SourceLayoutModel") mutating func run() async {
-        await advance()
-        await adjust()
+    @Process("sourceLayoutModel", label: "SourceLayoutModel") mutating func run() async throws {
+        try await advance()
+        try await adjust()
     }
 
-    @TLAName("advance") mutating func advance() {
-        let selected = oneOf(1...2)
+    @TLAName("advance") mutating func advance() throws {
+        let selected = try oneOf(1...2)
         let doubled = selected + selected
-        let allowed = oneOf([1, 2, 3, 4].filter { $0 <= doubled })
+        let allowed = try oneOf([1, 2, 3, 4].filter { $0 <= doubled })
         position = allowed
     }
 
-    @TLAName("adjust") mutating func adjust() {
-        if oneOf([true, false]) {
-            require(total < 3)
+    @TLAName("adjust") mutating func adjust() throws {
+        if try oneOf([true, false]) {
+            try require(total < 3)
             total += 1
         } else {
-            require(total > 0)
+            try require(total > 0)
             total -= 1
         }
     }
