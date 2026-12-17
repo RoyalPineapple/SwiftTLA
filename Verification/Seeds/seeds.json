@@ -2190,5 +2190,15 @@
     "expect_layer": "tests",
     "expect_test": "ExactExplorationEvidenceTests/deadlockNeedsCompleteSearch",
     "why": "The state limit stops the search before any deadlock verdict. The reasons name the limit and no longer say that the requested deadlock check has no answer."
+  },
+  {
+    "id": "pair-check-drops-requested-comparison",
+    "construct": "state comparison of a check started from a live pair",
+    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Pair.swift",
+    "find": "stateComparison: stateComparison)",
+    "replace": "stateComparison: nil)",
+    "expect_layer": "tests",
+    "expect_test": "PairedQueueCapacityTests/livePairNamesItsComparison",
+    "why": "The generated pair accepts the request for equality and then searches with fingerprints. Only the report's actual comparison shows the difference."
   }
 ]

@@ -54,4 +54,20 @@ struct PairedQueueCapacityTests {
         #expect(roomy.coverage.context.traversal?.queueCapacityRejections == 0)
         #expect(roomy.coverage.exactExplorationUnmetReasons(requiring: []).isEmpty)
     }
+
+    @Test("A check from the live pair uses the state comparison it names")
+    func livePairNamesItsComparison() throws {
+        let pair = try CapacityThree.Machine.makeMachine()
+        let exact = try pair.checkReport(properties: [], checkDeadlock: false, maximumStates: 100, stateComparison: .exact)
+        #expect(exact.stateComparison == .exact)
+        #expect(exact.coverage.exactExplorationUnmetReasons(requiring: []) == [.startsNotExhaustive(.currentSnapshot)])
+
+        let hashed = try pair.checkReport(properties: [], checkDeadlock: false, maximumStates: 100, stateComparison: .fingerprint64)
+        #expect(hashed.stateComparison == .fingerprint64)
+        #expect(hashed.coverage.exactExplorationUnmetReasons(requiring: [])
+            == [.fingerprintComparison, .startsNotExhaustive(.currentSnapshot)])
+        // A check that names no comparison keeps the default.
+        let unnamed = try pair.checkReport(properties: [], checkDeadlock: false, maximumStates: 100)
+        #expect(unnamed.stateComparison == .fingerprint64)
+    }
 }

@@ -254,9 +254,11 @@ extension SwiftEmitter {
 
             /// Checks the pair: every order of the two models' steps and of the deliveries.
             public func checkReport(
-                properties: Set<Property>, checkDeadlock: \(nativeBoolType), maximumStates: \(nativeIntType)
+                properties: Set<Property>, checkDeadlock: \(nativeBoolType), maximumStates: \(nativeIntType),
+                stateComparison: SwiftTLA.NativeStateComparison? = nil
             ) throws -> SwiftTLA.CheckReport<\(checked)> {
-                try \(member).checkReport(properties: properties, checkDeadlock: checkDeadlock, maximumStates: maximumStates)
+                try \(member).checkReport(properties: properties, checkDeadlock: checkDeadlock, maximumStates: maximumStates,
+                    stateComparison: stateComparison)
             }
             \(observe)
         }
