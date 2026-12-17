@@ -12,12 +12,12 @@ import MachO
 /// A build's declared closure of inputs that can affect the check.
 /// Include sources, helpers, dependencies, toolchain inputs and linked modules. Pass no manifest when the closure is unknown.
 public struct BuildCheckInputManifest: Codable, Equatable, Sendable {
-    public let target: String
-    public let compilerFlags: [String]
+    let target: String
+    let compilerFlags: [String]
     /// Stable input role to absolute file path. Each file is read and hashed before use.
-    public let files: [String: String]
+    let files: [String: String]
     /// Environment variables on which the check depends, as observed in the host process.
-    public let environmentKeys: [String]
+    let environmentKeys: [String]
 
     public init(target: String, compilerFlags: [String], files: [String: String], environmentKeys: [String] = []) {
         self.target = target

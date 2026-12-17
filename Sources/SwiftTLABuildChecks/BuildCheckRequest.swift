@@ -1,8 +1,8 @@
 import SwiftTLA
 
-public struct BuildCheckParameter: Codable, Equatable, Sendable {
-    public let name: String
-    public let value: TLAValue
+struct BuildCheckParameter: Codable, Equatable, Sendable {
+    let name: String
+    let value: TLAValue
 
     fileprivate var hasStableEncoding: Bool {
         Self.hasStableEncoding(value)
@@ -18,34 +18,34 @@ public struct BuildCheckParameter: Codable, Equatable, Sendable {
     }
 }
 
-public struct BuildCheckScenarioScope: Codable, Equatable, Sendable {
-    public let behavior: ModelBehavior
-    public let startingSelection: NativeStartingSelection
-    public let enumeratesAllInitialStates: Bool
-    public let usesView: Bool
-    public let viewOperator: String?
-    public let viewName: String?
-    public let fairnessProfile: String?
-    public let formalSymmetry: String?
-    public let hasActionConstraint: Bool
-    public let hasStateConstraint: Bool?
-    public let usesGlobalFreeze: Bool
+struct BuildCheckScenarioScope: Codable, Equatable, Sendable {
+    let behavior: ModelBehavior
+    let startingSelection: NativeStartingSelection
+    let enumeratesAllInitialStates: Bool
+    let usesView: Bool
+    let viewOperator: String?
+    let viewName: String?
+    let fairnessProfile: String?
+    let formalSymmetry: String?
+    let hasActionConstraint: Bool
+    let hasStateConstraint: Bool?
+    let usesGlobalFreeze: Bool
 }
 
 /// One named host check bound to the scenario's actual selections.
 public struct BuildCheckRequest: Codable, Equatable, Sendable {
-    public let name: String
-    public let model: String
-    public let scenario: String
-    public let compilationIdentity: String
-    public let configuration: [BuildCheckParameter]?
-    public let properties: [String: ValidationExpectation]
-    public let deadlock: ValidationExpectation?
-    public let scenarioScope: BuildCheckScenarioScope
-    public let maximumStates: Int
+    let name: String
+    let model: String
+    let scenario: String
+    let compilationIdentity: String
+    let configuration: [BuildCheckParameter]?
+    let properties: [String: ValidationExpectation]
+    let deadlock: ValidationExpectation?
+    let scenarioScope: BuildCheckScenarioScope
+    let maximumStates: Int
     /// Deadline to enforce around the already compiled host process.
-    public let timeoutSeconds: Double
-    public let stateComparison: NativeStateComparison
+    let timeoutSeconds: Double
+    let stateComparison: NativeStateComparison
 
     public init<S: ModelValidationScenario>(
         name: String, scenario: S, maximumStates: Int, timeoutSeconds: Double, stateComparison: NativeStateComparison = .exact

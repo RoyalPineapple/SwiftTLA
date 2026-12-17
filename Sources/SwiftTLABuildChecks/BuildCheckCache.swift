@@ -3,7 +3,7 @@ import SwiftTLA
 
 /// Local reuse of successful, exact build checks. The host should pass inputs only for checks it can run deterministically.
 public struct BuildCheckCache: Sendable {
-    public let directory: URL
+    let directory: URL
 
     public init(directory: URL) {
         self.directory = directory

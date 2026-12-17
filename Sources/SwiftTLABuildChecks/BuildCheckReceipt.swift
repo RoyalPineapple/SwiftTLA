@@ -2,9 +2,9 @@ import Foundation
 import SwiftTLA
 
 public struct BuildCheckOrigin: Codable, Equatable, Sendable {
-    public let runID: String
-    public let toolVersions: [String: String]
-    public let startedAt: Date
+    let runID: String
+    let toolVersions: [String: String]
+    let startedAt: Date
 
     public init(runID: String, toolVersions: [String: String], startedAt: Date = Date()) {
         self.runID = runID
@@ -18,7 +18,7 @@ public struct BuildCheckOrigin: Codable, Equatable, Sendable {
     }
 }
 
-public enum BuildCheckStop: String, Codable, Sendable {
+enum BuildCheckStop: String, Codable, Sendable {
     case exhausted, counterexample, stateLimit
 
     init<M: StateMachine>(_ stop: CheckReport<M>.StopReason, machine: M.Type) {
@@ -38,7 +38,7 @@ public enum BuildCheckStop: String, Codable, Sendable {
     }
 }
 
-public enum BuildCheckExactIssue: Codable, Equatable, Sendable {
+enum BuildCheckExactIssue: Codable, Equatable, Sendable {
     case projectedSearch
     case fingerprintComparison
     case startsNotExhaustive(NativeStartingSelection)
@@ -74,17 +74,17 @@ public enum BuildCheckExactIssue: Codable, Equatable, Sendable {
     }
 }
 
-public struct BuildCheckTraversal: Codable, Equatable, Sendable {
-    public let identity: NativeSearchIdentity
-    public let comparison: NativeStateComparison
-    public let initialIdentities: Int
-    public let distinctStates: Int
-    public let retainedTransitions: Int
-    public let exclusions: NativeConstraintExclusions
-    public let viewOmittedSnapshots: Bool?
-    public let fingerprintOmittedSnapshots: Bool?
-    public let dependsOnTraversal: Bool
-    public let queueCapacityRejections: Int?
+struct BuildCheckTraversal: Codable, Equatable, Sendable {
+    let identity: NativeSearchIdentity
+    let comparison: NativeStateComparison
+    let initialIdentities: Int
+    let distinctStates: Int
+    let retainedTransitions: Int
+    let exclusions: NativeConstraintExclusions
+    let viewOmittedSnapshots: Bool?
+    let fingerprintOmittedSnapshots: Bool?
+    let dependsOnTraversal: Bool
+    let queueCapacityRejections: Int?
 
     init(_ traversal: NativeTraversalCoverage) {
         identity = traversal.identity
@@ -100,19 +100,19 @@ public struct BuildCheckTraversal: Codable, Equatable, Sendable {
     }
 }
 
-public struct BuildCheckScope: Codable, Equatable, Sendable {
-    public let stop: BuildCheckStop
-    public let identity: NativeSearchIdentity
-    public let comparison: NativeStateComparison?
-    public let startingSelection: NativeStartingSelection
-    public let enumeratesAllInitialStates: Bool
-    public let startingCandidates: Int
-    public let maximumStates: Int
-    public let viewOperator: String?
-    public let viewName: String?
-    public let behavior: ModelBehavior
-    public let selectedFairnessProfile: String?
-    public let traversal: BuildCheckTraversal?
+struct BuildCheckScope: Codable, Equatable, Sendable {
+    let stop: BuildCheckStop
+    let identity: NativeSearchIdentity
+    let comparison: NativeStateComparison?
+    let startingSelection: NativeStartingSelection
+    let enumeratesAllInitialStates: Bool
+    let startingCandidates: Int
+    let maximumStates: Int
+    let viewOperator: String?
+    let viewName: String?
+    let behavior: ModelBehavior
+    let selectedFairnessProfile: String?
+    let traversal: BuildCheckTraversal?
 
     init<M: StateMachine>(_ coverage: CheckReport<M>.Coverage, machine: M.Type) {
         let context = coverage.context
@@ -146,21 +146,21 @@ public struct BuildCheckScope: Codable, Equatable, Sendable {
     }
 }
 
-public struct BuildCheckObservation: Codable, Equatable, Sendable {
-    public let expected: ValidationExpectation
-    public let observed: ValidationExpectation?
-    public let reason: String?
+struct BuildCheckObservation: Codable, Equatable, Sendable {
+    let expected: ValidationExpectation
+    let observed: ValidationExpectation?
+    let reason: String?
 }
 
-public struct BuildCheckCounterexample: Codable, Equatable, Sendable {
-    public struct Step: Codable, Equatable, Sendable {
-        public let action: String?
-        public let state: String
-        public let location: AuthoredBranchLocation?
+struct BuildCheckCounterexample: Codable, Equatable, Sendable {
+    struct Step: Codable, Equatable, Sendable {
+        let action: String?
+        let state: String
+        let location: AuthoredBranchLocation?
     }
 
-    public let steps: [Step]
-    public let publicSendReplay: Bool
+    let steps: [Step]
+    let publicSendReplay: Bool
 }
 
 public enum BuildCheckPolicy: String, Codable, Sendable {
@@ -172,9 +172,9 @@ public enum BuildCheckSeverity: String, Codable, Sendable {
 }
 
 public struct BuildCheckDiagnostic: Equatable, Sendable {
-    public let severity: BuildCheckSeverity
-    public let message: String
-    public let location: AuthoredBranchLocation?
+    let severity: BuildCheckSeverity
+    let message: String
+    let location: AuthoredBranchLocation?
 
     public var xcodeDescription: String {
         let text = message.split(whereSeparator: \.isNewline).joined(separator: " ")
@@ -193,18 +193,18 @@ public struct BuildCheckDecision: Equatable, Sendable {
 
 /// Portable observations scoped to one invocation. A decoded receipt is a record. Only a `BuildCheckResult` judges a build.
 public struct BuildCheckReceipt: Codable, Equatable, Sendable {
-    public let schemaVersion: Int
-    public let request: BuildCheckRequest
-    public let origin: BuildCheckOrigin
-    public let scope: BuildCheckScope
+    let schemaVersion: Int
+    let request: BuildCheckRequest
+    let origin: BuildCheckOrigin
+    let scope: BuildCheckScope
     /// SHA-256 of the complete initial snapshots supplied to an exact exhausted traversal, when projection is available.
-    public let startingPopulationDigest: String?
-    public let properties: [String: BuildCheckObservation]
-    public let deadlock: BuildCheckObservation?
-    public let exactIssues: [BuildCheckExactIssue]
-    public let propertyLocations: [String: AuthoredBranchLocation]
-    public let counterexample: BuildCheckCounterexample?
-    public let summary: String
+    let startingPopulationDigest: String?
+    let properties: [String: BuildCheckObservation]
+    let deadlock: BuildCheckObservation?
+    let exactIssues: [BuildCheckExactIssue]
+    let propertyLocations: [String: AuthoredBranchLocation]
+    let counterexample: BuildCheckCounterexample?
+    let summary: String
 
     var hasRequestedResults: Bool {
         schemaVersion == 1 && origin.isValid && scope.maximumStates == request.maximumStates
