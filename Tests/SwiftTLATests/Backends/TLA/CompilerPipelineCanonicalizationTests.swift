@@ -1294,6 +1294,37 @@ struct CompilerPipelineCanonicalizationTests {
         #expect(repeated.identity == compilation.identity)
     }
 
+    /// The same resolved program with its initializers in the given order, not yet sealed again.
+    private func reorderedStorage(_ program: IRProgram, positions: [Int]) throws -> IRProgram.Storage {
+        try #require(program.behavior.initializations.count == positions.count)
+        let source = program.behavior
+        let reorderedInitials = positions.map { source.initializations[$0] }
+        try #require(reorderedInitials.map(\.variable) != source.initializations.map(\.variable))
+        let reordered = CompiledBehavior(checkDeadlock: source.checkDeadlock,
+            parameterDomains: source.parameterDomains,
+            checkingRegisterInitializations: source.checkingRegisterInitializations,
+            validationScenarios: source.validationScenarios,
+            initializations: reorderedInitials,
+            initialInvariant: source.initialInvariant, actions: source.actions,
+            enabledActionIndices: source.enabledActionIndices,
+            enabledActionDependencies: source.enabledActionDependencies,
+            invariants: source.invariants, reachabilityProperties: source.reachabilityProperties,
+            temporalProperties: source.temporalProperties, fairness: source.fairness,
+            fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
+            actionConstraint: source.actionConstraint, assume: source.assume)
+        return IRProgram.Storage(identity: program.identity, moduleMetadata: program.moduleMetadata,
+            moduleImports: program.moduleImports,
+            formalModuleReplacements: program.formalModuleReplacements,
+            requiredStandardModules: program.requiredStandardModules, layout: program.layout,
+            behavior: reordered, refinements: program.refinements,
+            generatedRefinements: program.generatedRefinements, enums: program.enums,
+            projections: program.projections, checkedProjectionRoutes: program.checkedProjectionRoutes,
+            variableTypes: program.variableTypes,
+            checkingRegisterTypes: program.checkingRegisterTypes, bindingTypes: program.bindingTypes,
+            binderNames: program.binderNames, functions: program.functions,
+            authoredAlgorithm: program.authoredAlgorithm)
+    }
+
     @Test("variable initialization follows dependencies instead of declaration order")
     func variableInitializationFollowsDependencies() throws {
         let specification = TLASpec(
@@ -1328,35 +1359,6 @@ struct CompilerPipelineCanonicalizationTests {
 
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         try program.validateInitializationDependencies()
-        func reorderedStorage(_ program: IRProgram, positions: [Int]) throws -> IRProgram.Storage {
-            try #require(program.behavior.initializations.count == positions.count)
-            let source = program.behavior
-            let reorderedInitials = positions.map { source.initializations[$0] }
-            try #require(reorderedInitials.map(\.variable) != source.initializations.map(\.variable))
-            let reordered = CompiledBehavior(checkDeadlock: source.checkDeadlock,
-                parameterDomains: source.parameterDomains,
-                checkingRegisterInitializations: source.checkingRegisterInitializations,
-                validationScenarios: source.validationScenarios,
-                initializations: reorderedInitials,
-                initialInvariant: source.initialInvariant, actions: source.actions,
-                enabledActionIndices: source.enabledActionIndices,
-                enabledActionDependencies: source.enabledActionDependencies,
-                invariants: source.invariants, reachabilityProperties: source.reachabilityProperties,
-                temporalProperties: source.temporalProperties, fairness: source.fairness,
-                fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
-                actionConstraint: source.actionConstraint, assume: source.assume)
-            return IRProgram.Storage(identity: program.identity, moduleMetadata: program.moduleMetadata,
-                moduleImports: program.moduleImports,
-                formalModuleReplacements: program.formalModuleReplacements,
-                requiredStandardModules: program.requiredStandardModules, layout: program.layout,
-                behavior: reordered, refinements: program.refinements,
-                generatedRefinements: program.generatedRefinements, enums: program.enums,
-                projections: program.projections, checkedProjectionRoutes: program.checkedProjectionRoutes,
-                variableTypes: program.variableTypes,
-                checkingRegisterTypes: program.checkingRegisterTypes, bindingTypes: program.bindingTypes,
-                binderNames: program.binderNames, functions: program.functions,
-                authoredAlgorithm: program.authoredAlgorithm)
-        }
         for (label, positions, target, ready) in [
             ("independentTie", [1, 0, 2, 3, 4, 5], "secondIndependent", "firstIndependent"),
             ("laterReadyLimit", [0, 2, 1, 3, 4, 5], "limit", "secondIndependent"),
@@ -1431,6 +1433,42 @@ struct CompilerPipelineCanonicalizationTests {
         }
     }
 
+    /// Initializers that compute with `seed` directly, in a helper's argument, in a condition and in a domain.
+    private static let computedSeedReads: [VariableInitialization] = [
+        .expression(.add(.variable("seed"), .int(1))),
+        .expression(.add(.int(1), .operatorApplication(.reference("Successor", arity: 1), [.value(.variable("seed"))]))),
+        .expression(.ifThenElse(.equal(.variable("seed"), .int(1)), .int(2), .int(3))),
+        .memberOf(.integerRange(.int(0), .add(.variable("seed"), .int(1))))
+    ]
+
+    @Test("The program seal refuses a computed initializer placed before a field that it reads",
+          arguments: computedSeedReads)
+    func resolvedInitializationRejectsForwardComputedRead(initialization: VariableInitialization) throws {
+        let compilation = try TLASpec(
+            name: "ComputedInitializerOrder",
+            variables: [
+                .init(name: "dependent", initialization: initialization, generatedSwiftType: "Int", origin: .source),
+                .init(name: "seed", initial: .int(1))
+            ], actions: [], invariants: [],
+            formalOperatorDefinitions: [
+                .init(name: "Successor", parameters: [.value("value")], body: .add(.variable("value"), .int(1)))
+            ]
+        ).compile()
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+        let order = program.behavior.initializations.map { program.layout.variables[$0.variable.ordinal].declaration.name }
+        try #require(order == ["seed", "dependent"])
+        let altered = try reorderedStorage(program, positions: [1, 0])
+
+        do {
+            _ = try IRProgram(sealing: altered)
+            Issue.record("The program seal accepted an initializer before the field that it reads")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.stage == .validation)
+            #expect(diagnostic.path == "variables.dependent.initialization")
+            #expect(diagnostic.actual == "unavailable variables seed")
+        }
+    }
+
     @Test("resolved initialization rejects a forward state read through a formal call")
     func resolvedInitializationRejectsForwardCallRead() throws {
         let compilation = try TLASpec(
@@ -1444,30 +1482,7 @@ struct CompilerPipelineCanonicalizationTests {
             formalOperatorDefinitions: [.init(name: "ReadSeed", parameters: [], body: .variable("seed"))]
         ).compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let source = program.behavior
-        let reordered = CompiledBehavior(checkDeadlock: source.checkDeadlock,
-            parameterDomains: source.parameterDomains,
-            checkingRegisterInitializations: source.checkingRegisterInitializations,
-            validationScenarios: source.validationScenarios,
-            initializations: Array(source.initializations.reversed()),
-            initialInvariant: source.initialInvariant, actions: source.actions,
-            enabledActionIndices: source.enabledActionIndices,
-            enabledActionDependencies: source.enabledActionDependencies,
-            invariants: source.invariants, reachabilityProperties: source.reachabilityProperties,
-            temporalProperties: source.temporalProperties, fairness: source.fairness,
-            fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
-            actionConstraint: source.actionConstraint, assume: source.assume)
-        let altered = IRProgram.Storage(identity: program.identity, moduleMetadata: program.moduleMetadata,
-            moduleImports: program.moduleImports,
-            formalModuleReplacements: program.formalModuleReplacements,
-            requiredStandardModules: program.requiredStandardModules, layout: program.layout,
-            behavior: reordered, refinements: program.refinements,
-            generatedRefinements: program.generatedRefinements, enums: program.enums,
-            projections: program.projections, checkedProjectionRoutes: program.checkedProjectionRoutes,
-            variableTypes: program.variableTypes,
-            checkingRegisterTypes: program.checkingRegisterTypes, bindingTypes: program.bindingTypes,
-            binderNames: program.binderNames, functions: program.functions,
-            authoredAlgorithm: program.authoredAlgorithm)
+        let altered = try reorderedStorage(program, positions: [1, 0])
 
         do {
             _ = try IRProgram(sealing: altered)
