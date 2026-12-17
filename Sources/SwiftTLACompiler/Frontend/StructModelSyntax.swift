@@ -85,6 +85,21 @@ package struct StructModelSyntax {
 
     package var typeName: String { model.name.text }
 
+    /// What the generated machine needs to build the author's struct and call its `@Action` methods.
+    var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
+        func name(_ field: MemberBlockItemSyntax) -> String? {
+            field.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+        }
+        let initializer = model.memberBlock.members.lazy.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
+        let inputs = initializer.map { $0.signature.parameterClause.parameters.map(\.firstName.text) }
+            ?? configurationFields.compactMap(name)
+        let methods = actions.filter { !$0.isProcessTurn }.map { action in
+            (action.function.name.text, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
+                .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }))
+        }
+        return .init(inputs: inputs, state: stateFields.compactMap(name), actions: Dictionary(methods) { first, _ in first })
+    }
+
     /// Every part of the model the parser reads, for finding the helper functions it calls.
     var definitionNodes: [Syntax] {
         stateFields.map { Syntax($0) } + constants.map { Syntax($0) } + derived.map { Syntax($0.body) }

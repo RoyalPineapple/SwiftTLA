@@ -46,6 +46,22 @@ package struct GeneratedSurface: Sendable {
     package var publicActionArguments: [String: String] = [:]
     /// Set when the model is a pair of machines. Its generated surface is the pair's, not a single model's.
     package var pair: PairedModelSurface?
+    /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
+    package var authoredStruct: AuthoredStruct?
+
+    package struct AuthoredStruct: Sendable {
+        package struct Method: Sendable {
+            /// The argument label of each parameter, `nil` for `_`.
+            package var labels: [String?]
+        }
+
+        /// The configuration inputs in the order the struct's initializer takes them.
+        package var inputs: [String]
+        /// The stored state properties.
+        package var state: [String]
+        /// The `@Action` methods by Swift name.
+        package var actions: [String: Method]
+    }
 
     package init(typeName: String) {
         self.typeName = typeName

@@ -1727,177 +1727,308 @@ package struct DependencyOrder {
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var _value_candidate_4 = state.state.candidate
-            var _value_pc_9 = state.state.pc
-            do {
-                guard try Self._step0(state.state.order, state.state.lowest, &_value_candidate_4, &_value_pc_9, configuration: configuration, checking: &context) else {
-                return []
-            }
-            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                return [failure]
-            }
+            var _model = Self._authoredModel(configuration: configuration)
+            _model.`rank` = state.state.`rank`
+            _model.`onPath` = state.state.`onPath`
+            _model.`order` = state.state.`order`
+            _model.`lowest` = state.state.`lowest`
+            _model.`candidate` = state.state.`candidate`
+            _model.`edge` = state.state.`edge`
+            _model.`path` = state.state.`path`
+            _model.`cursor` = state.state.`cursor`
+            _model.`cycle` = state.state.`cycle`
+            _model.`pc` = state.state.`pc`
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
-                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
+                SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try visit(Snapshot(state: State(rank: state.state.rank, onPath: state.state.onPath, order: state.state.order, lowest: state.state.lowest, candidate: _value_candidate_4, edge: state.state.edge, path: state.state.path, cursor: state.state.cursor, cycle: state.state.cycle, pc: _value_pc_9)))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`scan`())
+                }) { _next in
+                let candidate = Snapshot(state: State(rank: _next.`rank`, onPath: _next.`onPath`, order: _next.`order`, lowest: _next.`lowest`, candidate: _next.`candidate`, edge: _next.`edge`, path: _next.`path`, cursor: _next.`cursor`, cycle: _next.`cycle`, pc: _next.`pc`))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
             return []
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var _value_pc_9 = state.state.pc
-            do {
-                guard try Self._step1(&_value_pc_9, configuration: configuration, checking: &context) else {
-                return []
-            }
-            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                return [failure]
-            }
+            var _model = Self._authoredModel(configuration: configuration)
+            _model.`rank` = state.state.`rank`
+            _model.`onPath` = state.state.`onPath`
+            _model.`order` = state.state.`order`
+            _model.`lowest` = state.state.`lowest`
+            _model.`candidate` = state.state.`candidate`
+            _model.`edge` = state.state.`edge`
+            _model.`path` = state.state.`path`
+            _model.`cursor` = state.state.`cursor`
+            _model.`cycle` = state.state.`cycle`
+            _model.`pc` = state.state.`pc`
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
-                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
+                SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try visit(Snapshot(state: State(rank: state.state.rank, onPath: state.state.onPath, order: state.state.order, lowest: state.state.lowest, candidate: state.state.candidate, edge: state.state.edge, path: state.state.path, cursor: state.state.cursor, cycle: state.state.cycle, pc: _value_pc_9)))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`finish`())
+                }) { _next in
+                let candidate = Snapshot(state: State(rank: _next.`rank`, onPath: _next.`onPath`, order: _next.`order`, lowest: _next.`lowest`, candidate: _next.`candidate`, edge: _next.`edge`, path: _next.`path`, cursor: _next.`cursor`, cycle: _next.`cycle`, pc: _next.`pc`))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
             return []
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var _value_candidate_4 = state.state.candidate
-            var _value_pc_9 = state.state.pc
-            do {
-                guard try Self._step2(state.state.rank, &_value_candidate_4, &_value_pc_9, configuration: configuration, checking: &context) else {
-                return []
-            }
-            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                return [failure]
-            }
+            var _model = Self._authoredModel(configuration: configuration)
+            _model.`rank` = state.state.`rank`
+            _model.`onPath` = state.state.`onPath`
+            _model.`order` = state.state.`order`
+            _model.`lowest` = state.state.`lowest`
+            _model.`candidate` = state.state.`candidate`
+            _model.`edge` = state.state.`edge`
+            _model.`path` = state.state.`path`
+            _model.`cursor` = state.state.`cursor`
+            _model.`cycle` = state.state.`cycle`
+            _model.`pc` = state.state.`pc`
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
-                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
+                SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try visit(Snapshot(state: State(rank: state.state.rank, onPath: state.state.onPath, order: state.state.order, lowest: state.state.lowest, candidate: _value_candidate_4, edge: state.state.edge, path: state.state.path, cursor: state.state.cursor, cycle: state.state.cycle, pc: _value_pc_9)))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`check`())
+                }) { _next in
+                let candidate = Snapshot(state: State(rank: _next.`rank`, onPath: _next.`onPath`, order: _next.`order`, lowest: _next.`lowest`, candidate: _next.`candidate`, edge: _next.`edge`, path: _next.`path`, cursor: _next.`cursor`, cycle: _next.`cycle`, pc: _next.`pc`))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
             return []
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var _value_rank_0 = state.state.rank
-            var _value_order_2 = state.state.order
-            var _value_pc_9 = state.state.pc
-            do {
-                guard try Self._step3(&_value_rank_0, &_value_order_2, state.state.candidate, &_value_pc_9, configuration: configuration, checking: &context) else {
-                return []
-            }
-            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                return [failure]
-            }
+            var _model = Self._authoredModel(configuration: configuration)
+            _model.`rank` = state.state.`rank`
+            _model.`onPath` = state.state.`onPath`
+            _model.`order` = state.state.`order`
+            _model.`lowest` = state.state.`lowest`
+            _model.`candidate` = state.state.`candidate`
+            _model.`edge` = state.state.`edge`
+            _model.`path` = state.state.`path`
+            _model.`cursor` = state.state.`cursor`
+            _model.`cycle` = state.state.`cycle`
+            _model.`pc` = state.state.`pc`
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
-                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
+                SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try visit(Snapshot(state: State(rank: _value_rank_0, onPath: state.state.onPath, order: _value_order_2, lowest: state.state.lowest, candidate: state.state.candidate, edge: state.state.edge, path: state.state.path, cursor: state.state.cursor, cycle: state.state.cycle, pc: _value_pc_9)))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`place`())
+                }) { _next in
+                let candidate = Snapshot(state: State(rank: _next.`rank`, onPath: _next.`onPath`, order: _next.`order`, lowest: _next.`lowest`, candidate: _next.`candidate`, edge: _next.`edge`, path: _next.`path`, cursor: _next.`cursor`, cycle: _next.`cycle`, pc: _next.`pc`))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
             return []
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var _value_lowest_3 = state.state.lowest
-            var _value_pc_9 = state.state.pc
-            do {
-                guard try Self._step4(state.state.rank, &_value_lowest_3, &_value_pc_9, configuration: configuration, checking: &context) else {
-                return []
-            }
-            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                return [failure]
-            }
+            var _model = Self._authoredModel(configuration: configuration)
+            _model.`rank` = state.state.`rank`
+            _model.`onPath` = state.state.`onPath`
+            _model.`order` = state.state.`order`
+            _model.`lowest` = state.state.`lowest`
+            _model.`candidate` = state.state.`candidate`
+            _model.`edge` = state.state.`edge`
+            _model.`path` = state.state.`path`
+            _model.`cursor` = state.state.`cursor`
+            _model.`cycle` = state.state.`cycle`
+            _model.`pc` = state.state.`pc`
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
-                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
+                SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try visit(Snapshot(state: State(rank: state.state.rank, onPath: state.state.onPath, order: state.state.order, lowest: _value_lowest_3, candidate: state.state.candidate, edge: state.state.edge, path: state.state.path, cursor: state.state.cursor, cycle: state.state.cycle, pc: _value_pc_9)))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`advance`())
+                }) { _next in
+                let candidate = Snapshot(state: State(rank: _next.`rank`, onPath: _next.`onPath`, order: _next.`order`, lowest: _next.`lowest`, candidate: _next.`candidate`, edge: _next.`edge`, path: _next.`path`, cursor: _next.`cursor`, cycle: _next.`cycle`, pc: _next.`pc`))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
             return []
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var _value_candidate_4 = state.state.candidate
-            var _value_pc_9 = state.state.pc
-            do {
-                guard try Self._step5(state.state.lowest, &_value_candidate_4, &_value_pc_9, configuration: configuration, checking: &context) else {
-                return []
-            }
-            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                return [failure]
-            }
+            var _model = Self._authoredModel(configuration: configuration)
+            _model.`rank` = state.state.`rank`
+            _model.`onPath` = state.state.`onPath`
+            _model.`order` = state.state.`order`
+            _model.`lowest` = state.state.`lowest`
+            _model.`candidate` = state.state.`candidate`
+            _model.`edge` = state.state.`edge`
+            _model.`path` = state.state.`path`
+            _model.`cursor` = state.state.`cursor`
+            _model.`cycle` = state.state.`cycle`
+            _model.`pc` = state.state.`pc`
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
-                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
+                SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try visit(Snapshot(state: State(rank: state.state.rank, onPath: state.state.onPath, order: state.state.order, lowest: state.state.lowest, candidate: _value_candidate_4, edge: state.state.edge, path: state.state.path, cursor: state.state.cursor, cycle: state.state.cycle, pc: _value_pc_9)))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`startCycle`())
+                }) { _next in
+                let candidate = Snapshot(state: State(rank: _next.`rank`, onPath: _next.`onPath`, order: _next.`order`, lowest: _next.`lowest`, candidate: _next.`candidate`, edge: _next.`edge`, path: _next.`path`, cursor: _next.`cursor`, cycle: _next.`cycle`, pc: _next.`pc`))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
             return []
         }
         private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var _value_onPath_1 = state.state.onPath
-            var _value_edge_5 = state.state.edge
-            var _value_path_6 = state.state.path
-            var _value_cursor_7 = state.state.cursor
-            var _value_pc_9 = state.state.pc
-            do {
-                guard try Self._step6(&_value_onPath_1, state.state.candidate, &_value_edge_5, &_value_path_6, &_value_cursor_7, &_value_pc_9, configuration: configuration, checking: &context) else {
-                return []
-            }
-            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                return [failure]
-            }
+            var _model = Self._authoredModel(configuration: configuration)
+            _model.`rank` = state.state.`rank`
+            _model.`onPath` = state.state.`onPath`
+            _model.`order` = state.state.`order`
+            _model.`lowest` = state.state.`lowest`
+            _model.`candidate` = state.state.`candidate`
+            _model.`edge` = state.state.`edge`
+            _model.`path` = state.state.`path`
+            _model.`cursor` = state.state.`cursor`
+            _model.`cycle` = state.state.`cycle`
+            _model.`pc` = state.state.`pc`
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
-                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
+                SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try visit(Snapshot(state: State(rank: state.state.rank, onPath: _value_onPath_1, order: state.state.order, lowest: state.state.lowest, candidate: state.state.candidate, edge: _value_edge_5, path: _value_path_6, cursor: _value_cursor_7, cycle: state.state.cycle, pc: _value_pc_9)))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`enterPath`())
+                }) { _next in
+                let candidate = Snapshot(state: State(rank: _next.`rank`, onPath: _next.`onPath`, order: _next.`order`, lowest: _next.`lowest`, candidate: _next.`candidate`, edge: _next.`edge`, path: _next.`path`, cursor: _next.`cursor`, cycle: _next.`cycle`, pc: _next.`pc`))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
             return []
         }
         private static func _visitSuccessors7(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var _value_candidate_4 = state.state.candidate
-            var _value_edge_5 = state.state.edge
-            var _value_pc_9 = state.state.pc
-            do {
-                guard try Self._step7(state.state.rank, &_value_candidate_4, &_value_edge_5, &_value_pc_9, configuration: configuration, checking: &context) else {
-                return []
-            }
-            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                return [failure]
-            }
+            var _model = Self._authoredModel(configuration: configuration)
+            _model.`rank` = state.state.`rank`
+            _model.`onPath` = state.state.`onPath`
+            _model.`order` = state.state.`order`
+            _model.`lowest` = state.state.`lowest`
+            _model.`candidate` = state.state.`candidate`
+            _model.`edge` = state.state.`edge`
+            _model.`path` = state.state.`path`
+            _model.`cursor` = state.state.`cursor`
+            _model.`cycle` = state.state.`cycle`
+            _model.`pc` = state.state.`pc`
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
-                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
+                SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try visit(Snapshot(state: State(rank: state.state.rank, onPath: state.state.onPath, order: state.state.order, lowest: state.state.lowest, candidate: _value_candidate_4, edge: _value_edge_5, path: state.state.path, cursor: state.state.cursor, cycle: state.state.cycle, pc: _value_pc_9)))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`follow`())
+                }) { _next in
+                let candidate = Snapshot(state: State(rank: _next.`rank`, onPath: _next.`onPath`, order: _next.`order`, lowest: _next.`lowest`, candidate: _next.`candidate`, edge: _next.`edge`, path: _next.`path`, cursor: _next.`cursor`, cycle: _next.`cycle`, pc: _next.`pc`))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
             return []
         }
         private static func _visitSuccessors8(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            var _value_cursor_7 = state.state.cursor
-            var _value_cycle_8 = state.state.cycle
-            var _value_pc_9 = state.state.pc
-            do {
-                guard try Self._step8(state.state.candidate, state.state.path, &_value_cursor_7, &_value_cycle_8, &_value_pc_9, configuration: configuration, checking: &context) else {
-                return []
-            }
-            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                return [failure]
-            }
+            var _model = Self._authoredModel(configuration: configuration)
+            _model.`rank` = state.state.`rank`
+            _model.`onPath` = state.state.`onPath`
+            _model.`order` = state.state.`order`
+            _model.`lowest` = state.state.`lowest`
+            _model.`candidate` = state.state.`candidate`
+            _model.`edge` = state.state.`edge`
+            _model.`path` = state.state.`path`
+            _model.`cursor` = state.state.`cursor`
+            _model.`cycle` = state.state.`cycle`
+            _model.`pc` = state.state.`pc`
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
-                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
+                SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try visit(Snapshot(state: State(rank: state.state.rank, onPath: state.state.onPath, order: state.state.order, lowest: state.state.lowest, candidate: state.state.candidate, edge: state.state.edge, path: state.state.path, cursor: _value_cursor_7, cycle: _value_cycle_8, pc: _value_pc_9)))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`copy`())
+                }) { _next in
+                let candidate = Snapshot(state: State(rank: _next.`rank`, onPath: _next.`onPath`, order: _next.`order`, lowest: _next.`lowest`, candidate: _next.`candidate`, edge: _next.`edge`, path: _next.`path`, cursor: _next.`cursor`, cycle: _next.`cycle`, pc: _next.`pc`))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
             return []
         }
         private static func _visitSuccessors9(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-
-            do {
-                guard try Self._step9(state.state.pc, configuration: configuration) else {
-                    return []
-                }
-            } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                return [failure]
-            }
+            var _model = Self._authoredModel(configuration: configuration)
+            _model.`rank` = state.state.`rank`
+            _model.`onPath` = state.state.`onPath`
+            _model.`order` = state.state.`order`
+            _model.`lowest` = state.state.`lowest`
+            _model.`candidate` = state.state.`candidate`
+            _model.`edge` = state.state.`edge`
+            _model.`path` = state.state.`path`
+            _model.`cursor` = state.state.`cursor`
+            _model.`cycle` = state.state.`cycle`
+            _model.`pc` = state.state.`pc`
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
-                SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil)
+                SwiftTLA._nativePublishBranchYields(&context, yields)
             }
-            try visit(Snapshot(state: State(rank: state.state.rank, onPath: state.state.onPath, order: state.state.order, lowest: state.state.lowest, candidate: state.state.candidate, edge: state.state.edge, path: state.state.path, cursor: state.state.cursor, cycle: state.state.cycle, pc: state.state.pc)))
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`Terminating`())
+                }) { _next in
+                let candidate = Snapshot(state: State(rank: _next.`rank`, onPath: _next.`onPath`, order: _next.`order`, lowest: _next.`lowest`, candidate: _next.`candidate`, edge: _next.`edge`, path: _next.`path`, cursor: _next.`cursor`, cycle: _next.`cycle`, pc: _next.`pc`))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                try visit(candidate)
+            }
+            }
             return []
+        }
+        private static func _authoredModel(configuration: Configuration) -> DependencyOrder {
+            SwiftTLA._buildAuthoredModel {
+                DependencyOrder(count: configuration.`count`, offsets: configuration.`offsets`, targets: configuration.`targets`)
+            }
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {

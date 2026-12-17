@@ -19,16 +19,13 @@ public func oneOf<Elements: Collection>(_ elements: Elements) throws -> Elements
 }
 
 /// The values a state property starts from: `var ready: Int = anyOf(0...1)`. A check starts from each of them.
-public func anyOf<Elements: Sequence>(_ elements: Elements) -> Elements.Element { // swiftlint:disable:this unavailable_function
-    preconditionFailure("anyOf(_:) is only meaningful as the starting value of a model's state property.")
+@inlinable
+public func anyOf<Elements: Collection>(_ elements: Elements) -> Elements.Element {
+    SwiftTLADirect.startingValue(among: elements)
 }
 
 /// An initial sequence selected from `Seq(S)`. A supplied initial state can check membership in this domain.
-public func anyOf<Element: Hashable & Sendable>( // swiftlint:disable:this unavailable_function
-    _ domain: Array<Element>.UnboundedDomain
-) -> [Element] {
-    preconditionFailure("Choose an unbounded sequence through the generated model's initial-state interface.")
-}
+public func anyOf<Element: Hashable & Sendable>(_ domain: Array<Element>.UnboundedDomain) -> [Element] { [] }
 
 /// The values an action parameter ranges over, written on the parameter: `@In(0...2) ballot: Int`, or a model
 /// property by key path, `@In(\Self.ballots) ballot: Int`, which may be computed from the configuration. A Bool or

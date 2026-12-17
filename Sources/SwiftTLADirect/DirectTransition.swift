@@ -34,3 +34,47 @@ public struct DirectMachine<Model: DirectModel>: Sendable {
         }
     }
 }
+
+/// Runs `body` on a copy of `state` once for each combination of its choices, and gives each state it leaves to
+/// `visit`. A run that refuses gives none. `state` is never written.
+///
+/// A generated machine steps through this function, so the step it checks is the author's compiled method.
+@inlinable
+public func forEachSuccessor<Model>(
+    of state: Model, _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
+) throws {
+    let script = ChoiceScript()
+    try ChoiceScript.$current.withValue(script) {
+        var choices: [Int]? = []
+        while let current = choices {
+            script.start(current)
+            var copy = state
+            do {
+                try body(&copy)
+            } catch is Refused {
+                choices = script.next
+                continue
+            }
+            try visit(copy)
+            choices = script.next
+        }
+    }
+}
+
+/// Runs `body` with every choice at its first value. A generated machine builds the author's struct this way
+/// before it sets the state: the starting values that `anyOf` picks are replaced at once.
+@inlinable
+public func withFirstChoices<Output>(_ body: () throws -> Output) rethrows -> Output {
+    let script = ChoiceScript()
+    script.start([])
+    return try ChoiceScript.$current.withValue(script, operation: body)
+}
+
+/// Any element of `values`, for a state property's starting value.
+@inlinable
+public func startingValue<Values: Collection>(among values: Values) -> Values.Element {
+    guard let script = ChoiceScript.current, let index = try? script.choose(among: values.count) else {
+        preconditionFailure("anyOf(_:) needs a value to start from, while a check or a machine builds the model.")
+    }
+    return values[values.index(values.startIndex, offsetBy: index)]
+}

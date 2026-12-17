@@ -246,6 +246,7 @@ extension SwiftEmitter {
             declarations.append(try successorFunction(action, api: apiAction, configurationParameters: appendedParameters,
                 configurationArguments: appendedArguments, body: bodies[action.id]))
         }
+        if let build = authoredModelFunction(configurationParameters: appendedParameters) { declarations += try nativeDeclarations(build) }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments, bodies: bodies)
         if !api.actions.isEmpty {
             let entry: DeclSyntax
@@ -1469,6 +1470,56 @@ extension SwiftEmitter {
         return declarations
     }
 
+    /// Whether the machine steps by calling the author's own methods: a struct model whose whole state is its
+    /// stored properties, with no process, effects or pair.
+    var stepsThroughAuthoredMethods: Bool {
+        model.surface.authoredStruct != nil && model.pair == nil && model.surface.effectsType == nil
+            && model.processTransitionPlans.isEmpty && !convertsAuthoredStorage
+            && program.layout.variables.allSatisfy { stateMemberNames[$0.id] != nil }
+    }
+
+    /// Builds the author's struct for one configuration. The caller sets the state properties.
+    func authoredModelFunction(configurationParameters: String) -> String? {
+        guard stepsThroughAuthoredMethods, let authored = model.surface.authoredStruct else { return nil }
+        let inputs = authored.inputs.map { "\($0): configuration.`\($0)`" }.joined(separator: ", ")
+        let parameters = configurationParameters.drop { $0 == "," || $0 == " " }
+        return """
+        private static func _authoredModel(\(parameters)) -> \(model.surface.typeName) {
+            SwiftTLA._buildAuthoredModel { \(model.surface.typeName)(\(inputs)) }
+        }
+        """
+    }
+
+    /// The step of `action` as one call of the author's method on a copy of the author's struct.
+    func authoredStepBody(_ action: CompiledAction, api: GeneratedMachineAPI.Action, configurationArguments: String) throws -> String? {
+        let name = api.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
+        guard stepsThroughAuthoredMethods, let authored = model.surface.authoredStruct, let method = authored.actions[name],
+              method.labels.count == action.bindings.count else { return nil }
+        let field = fieldIdentityArgument(action.id)
+        let arguments = zip(method.labels, action.bindings).map { label, binding in
+            let name = binder(binding.binder)
+            let value = field?.name == name ? "SwiftTLA._authoredArgument(\(name))" : name
+            return label.map { "\($0): \(value)" } ?? value
+        }.joined(separator: ", ")
+        let load = authored.state.map { "_model.`\($0)` = state.state.`\($0)`" }.joined(separator: "\n")
+        let successor = executionState { id in "_next.`\(stateMemberNames[id]!)`" }
+        let configuration = configurationArguments.drop { $0 == "," || $0 == " " }
+        return """
+        var _model = Self._authoredModel(\(configuration))
+        \(load)
+        var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+        var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+        defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, { try SwiftTLA._authoredStep($0.`\(name)`(\(arguments))) }) { _next in
+            let candidate = \(successor)
+            let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+            SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+            if retained { try visit(candidate) }
+        }
+        return []
+        """
+    }
+
     func successorFunction(_ action: CompiledAction, api: GeneratedMachineAPI.Action, configurationParameters: String, configurationArguments: String, body stepBody: StepBody?) throws -> DeclSyntax {
         let fieldArgument = fieldIdentityArgument(action.id)
         let parameters: String
@@ -1537,7 +1588,7 @@ extension SwiftEmitter {
         return DeclSyntax(stringLiteral: """
         private static func _visitSuccessors\(action.id.ordinal)(from state: Snapshot\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            \(body)
+            \(try authoredStepBody(action, api: api, configurationArguments: configurationArguments) ?? body)
         }
         """)
     }
