@@ -233,12 +233,16 @@ extension IRProgram {
         }
         if let symmetry {
             // The PlusCal modules share the root's configuration, so they define the operator it selects.
-            func adding(_ module: TLAModuleSource) -> TLAModuleSource {
-                (extendingTLC(module) ?? module).appending(symmetry.definitions)
+            func adding(_ module: TLAModuleSource) throws -> TLAModuleSource {
+                try (extendingTLC(module) ?? module).appending(symmetry.definitions)
             }
-            source = adding(source)
-            plusCalModule = plusCalModule.map { $0.map(adding) }
-            profiles = profiles.mapValues { $0.map(adding) }
+            func adding(_ result: Result<TLAModuleSource, CompilationDiagnostic>) throws -> Result<TLAModuleSource, CompilationDiagnostic> {
+                guard case .success(let module) = result else { return result }
+                return .success(try adding(module))
+            }
+            source = try adding(source)
+            plusCalModule = try plusCalModule.map { try adding($0) }
+            profiles = try profiles.mapValues { try adding($0) }
             if let classes = symmetry.classes { parameters.append(classes) }
         }
         func allModelValues(_ members: Set<TLAValue>) -> Bool {

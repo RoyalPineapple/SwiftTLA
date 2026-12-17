@@ -366,6 +366,12 @@ extension ExprSyntax {
     }
 
     fileprivate static func assembled(pieces: [TLASourceTemplate.Piece]) -> ExprSyntax? {
+        assembledNode(pieces: pieces, parse: parsed)
+    }
+
+    fileprivate static func assembledNode<Node: SyntaxProtocol>(
+        pieces: [TLASourceTemplate.Piece], parse: (String) -> Node?
+    ) -> Node? {
         var operands: [ExprSyntax] = []
         var skeleton = ""
         var outline = TLASourceOutline()
@@ -386,22 +392,42 @@ extension ExprSyntax {
                 outline.append(operand)
             }
         }
-        guard let parsedSkeleton = parsed(skeleton) else { return nil }
+        guard let parsedSkeleton = parse(skeleton) else { return nil }
         if operands.isEmpty { return parsedSkeleton }
         if outline.needsCheck {
-            guard let parsedOutline = parsed(outline.text) else { return nil }
+            guard let parsedOutline = parse(outline.text) else { return nil }
             let spans = ExpressionSpans(viewMode: .sourceAccurate)
             spans.walk(parsedOutline)
             guard outline.operands.allSatisfy({ spans.ranges.contains([$0.lowerBound, $0.upperBound]) }) else { return nil }
         }
         let filler = PlaceholderFiller(operands)
-        let result = filler.rewrite(parsedSkeleton).as(ExprSyntax.self)
+        let result = filler.rewrite(Syntax(parsedSkeleton)).as(Node.self)
         guard filler.filled == operands.count else { return nil }
         return result
     }
 
     package var isNegation: Bool {
         self.as(PrefixOperatorExprSyntax.self)?.operator.text == "-"
+    }
+}
+
+extension DeclSyntax {
+    /// The declaration whose source is exactly `text`, when it parses without diagnostics.
+    package static func parsed(_ text: String) -> DeclSyntax? {
+        let declaration = DeclSyntax(stringLiteral: text)
+        guard !declaration.hasError, declaration.description == text else { return nil }
+        return declaration
+    }
+
+    /// Build the template's declaration around its operand trees, as `ExprSyntax.assembled` builds an expression.
+    package static func assembled(_ template: TLASourceTemplate) -> DeclSyntax? {
+        var declaration: DeclSyntax?
+        _ = TemplateResolution(template) { pieces in
+            declaration = ExprSyntax.assembledNode(pieces: pieces, parse: parsed)
+            return declaration != nil
+        }
+        guard let declaration, declaration.description == template.text else { return nil }
+        return declaration
     }
 }
 
@@ -413,6 +439,16 @@ private struct TemplateResolution {
     var pieces: [TLASourceTemplate.Piece]
 
     init(_ template: TLASourceTemplate) {
+        var whole: ExprSyntax?
+        self.init(template) { pieces in
+            whole = ExprSyntax.assembled(pieces: pieces)
+            return whole != nil
+        }
+        expression = whole
+    }
+
+    /// Resolves the nested parts of a template whose whole `assembles` reads, such as a declaration.
+    init(_ template: TLASourceTemplate, assembles: ([TLASourceTemplate.Piece]) -> Bool) {
         let children = template.pieces.compactMap { piece -> TemplateResolution? in
             guard case .nested(let nested) = piece else { return nil }
             return TemplateResolution(nested)
@@ -433,20 +469,13 @@ private struct TemplateResolution {
             }
             return result
         }
+        expression = nil
         let first = pieces(splicingOpen: false)
-        if let expression = ExprSyntax.assembled(pieces: first) {
-            self.expression = expression
-            self.pieces = first
-            return
-        }
-        guard children.contains(where: { $0.expression.map { !$0.isClosed } ?? false }) else {
-            self.expression = nil
-            self.pieces = first
-            return
-        }
+        self.pieces = first
+        guard !assembles(first), children.contains(where: { $0.expression.map { !$0.isClosed } ?? false }) else { return }
         let second = pieces(splicingOpen: true)
-        self.expression = ExprSyntax.assembled(pieces: second)
         self.pieces = second
+        _ = assembles(second)
     }
 }
 

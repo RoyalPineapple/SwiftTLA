@@ -56,7 +56,7 @@ package struct TLAModuleSource: Sendable, Hashable {
         let wire: Section?
         let constants: [String]
         let assumptions: [TLARecord.Field]
-        let symmetry: [String]
+        let symmetry: [Section]
         let variables: [String]
 
         var sections: [Section] {
@@ -74,7 +74,7 @@ package struct TLAModuleSource: Sendable, Hashable {
                 }
                 result.append(.blank)
             }
-            if !symmetry.isEmpty { result += symmetry.map(Section.rendered) + [.blank] }
+            if !symmetry.isEmpty { result += symmetry + [.blank] }
             if !variables.isEmpty { result += [TLAModuleSource.nameSection(.variables, variables), .blank] }
             return result
         }
@@ -102,8 +102,8 @@ package struct TLAModuleSource: Sendable, Hashable {
     }
 
     /// The module with these definitions after its body, before the terminator.
-    package func appending(_ definitions: [String]) -> Self {
-        appending(sections: definitions.map(Section.rendered))
+    package func appending(_ definitions: [String]) throws -> Self {
+        appending(sections: try definitions.map { $0.isEmpty ? .blank : try .parsed($0) })
     }
 
     func appending(sections: [Section]) -> Self {

@@ -459,13 +459,13 @@ struct TLAEmitter {
 
     private(set) var guardCalls: [IRExpr: String] = [:]
 
-    mutating func outlineGuards(for action: CompiledAction) throws -> [String] {
+    mutating func outlineGuards(for action: CompiledAction) throws -> [TLASpelling] {
         guard let plan = action.guardOutlining else { return [] }
         var names = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
             .union(declaredNames).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName)).union(actions.map(\.renderedName))
         var operators: [Int: String] = [:]
-        var declarations: [String] = []
+        var declarations: [TLASpelling] = []
         func application(_ name: String, _ arguments: [BinderID]) throws -> String {
             try "\(name)(\(arguments.map(binderName).joined(separator: ", ")))"
         }
@@ -474,7 +474,7 @@ struct TLAEmitter {
             var name = "__SwiftTLACheckingGuard\(action.id.ordinal)_\(index)"
             while !names.insert(name).inserted { name += "_" }
             operators[index] = name
-            declarations.append(try "LOCAL \(application(name, definition.parameters)) == \(state(definition.predicate))")
+            declarations.append("LOCAL \(try application(name, definition.parameters)) == \(try stateSource(definition.predicate))")
         }
         for (site, call) in plan.calls {
             if let name = operators[call.definition] {
@@ -594,7 +594,7 @@ struct TLAEmitter {
                 items: ConstantItemListSyntax(signatures))
             sections.append(.syntax([DeclSyntax(declaration)]))
         }
-        return try sections + (higherOrder + recursive).map { .rendered(try resolvedFunctionDefinition($0)) }
+        return try sections + (higherOrder + recursive).map { try .parsed(try resolvedFunctionDefinition($0)) }
     }
 
     /// The functions, each after every function in the list that it reaches through calls or the callbacks it passes.

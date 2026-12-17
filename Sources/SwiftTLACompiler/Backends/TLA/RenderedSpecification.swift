@@ -116,7 +116,7 @@ public struct RenderedSpecification: Sendable {
                 return module.configured(try moduleConfiguration.render(usesSymmetryReduction: false))
             }
             let constants = newSymbols.isEmpty ? [] : [TLAModuleSource.names(.constants, newSymbols)]
-            return module.appending(constants + definitions, cfg: try moduleConfiguration.render(usesSymmetryReduction: false))
+            return try module.appending(constants + definitions, cfg: try moduleConfiguration.render(usesSymmetryReduction: false))
         }
         let plusCalConfiguration = try Self.selectingPlusCalChecks(
             Set(configuration.invariants + configuration.reachabilityProperties + configuration.properties + configuration.refinements),
@@ -714,8 +714,8 @@ struct FramedModuleBundle: Sendable {
             imports: imports, provenance: provenance)
     }
 
-    func appending(_ definitions: [String], cfg: String) -> Self {
-        .init(source: source.appending(definitions), cfg: cfg, imports: bundle.imports, provenance: bundle.provenance)
+    func appending(_ definitions: [String], cfg: String) throws -> Self {
+        .init(source: try source.appending(definitions), cfg: cfg, imports: bundle.imports, provenance: bundle.provenance)
     }
 
     func configured(_ cfg: String) -> Self {
