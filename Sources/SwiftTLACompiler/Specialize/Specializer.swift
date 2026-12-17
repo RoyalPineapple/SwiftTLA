@@ -323,7 +323,7 @@ private final class Specializer {
                         throw CompiledValueType.diagnostic("resolution.binding[\(binder.ordinal)]", "no declaration for the resolved binder")
                     }
                     // A read can have a wider type than its declaration, and its emission then converts it.
-                    if let stored = checked.bindingTypes[binder] {
+                    if let stored = self.checked.bindingTypes[binder] {
                         _ = types.canProjectRead(stored, to: node.resultType, checks: &projectionChecks)
                     }
                 }
