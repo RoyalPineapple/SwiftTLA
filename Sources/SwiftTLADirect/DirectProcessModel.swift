@@ -2,13 +2,13 @@
 ///
 /// A process function awaits one turn after another. Each turn is a synchronous method of the model, and a check
 /// runs it like an action: on a copy of the state, kept when it returns. The function itself only orders the turns.
-/// It is static, so it cannot read or write the state. It must also keep nothing in a local variable from one await
-/// to the next. A process is then fully described by the await it waits at.
+/// It is static, so it cannot read or write the state, and it declares no local variable. A process is then fully
+/// described by the await it waits at, the procedure calls around that await and their arguments.
 public protocol DirectProcessModel: DirectModel {
     associatedtype ProcessID: Hashable & Sendable
 
-    /// The turns that the process functions await.
-    static var turns: [DirectTurn] { get }
+    /// The names of the turns that the process functions await.
+    static var turns: [String] { get }
 
     /// The processes of this model.
     var processIDs: [ProcessID] { get }
@@ -19,99 +19,144 @@ public protocol DirectProcessModel: DirectModel {
     /// Calls the authored process function for `process`.
     static func run(_ process: ProcessID) async throws
 
-    /// Calls the authored method of the turn at `index` of `turns` for `process`.
-    mutating func turn(_ index: Int, of process: ProcessID) throws -> TurnOutcome
-}
-
-/// Why a process function cannot be checked.
-public enum ProcessControlError: Error, Equatable, Sendable {
-    /// After the await of `turn` at this line and column, the function carried on differently in two runs that
-    /// gave that turn the same result. It keeps a value from an earlier turn. Keep that value in the model's state.
-    case dependsOnEarlierTurns(turn: String, line: Int, column: Int)
+    /// Calls the authored method of the turn at `index` of `turns` with the arguments that the process function
+    /// gave it at the await.
+    mutating func turn(_ index: Int, with arguments: ProcessValue) throws -> TurnOutcome
 }
 
 /// The order of each process's turns, observed by running the model's own process functions.
+///
+/// It grows as a check or a machine meets a turn result that it has not followed yet: the process function runs
+/// once more, fed the way to that await and the new result, and the await it stops at is kept.
 public struct ProcessControlGraph: Sendable {
     @usableFromInline
     struct Step: Hashable, Sendable {
-        let process: Int
-        let position: ProcessPosition
-        let result: TurnResult
+        @usableFromInline let process: Int
+        @usableFromInline let position: ProcessPosition
+        @usableFromInline let result: ProcessValue
 
         @usableFromInline
-        init(process: Int, position: ProcessPosition, result: TurnResult) {
+        init(process: Int, position: ProcessPosition, result: ProcessValue) {
             self.process = process
             self.position = position
             self.result = result
         }
     }
 
-    /// The first await of each process.
-    public private(set) var starts: [ProcessPosition] = []
-    @usableFromInline var successors: [Step: ProcessPosition] = [:]
+    /// Where a step leads. Most steps lead to one position. A step after which the process function reads the
+    /// state, for the argument of a procedure call, leads to one position for each value it can read.
+    @usableFromInline
+    indirect enum Continuation: Sendable {
+        case position(ProcessPosition)
+        case reading(@Sendable (any Sendable) -> ProcessValue, [ProcessValue: Continuation])
+    }
+
+    /// A step that the graph has not followed, with the state after the turn of the step.
+    @usableFromInline
+    struct Unobserved: Error {
+        @usableFromInline let step: Step
+        @usableFromInline let state: any Sendable
+
+        @usableFromInline
+        init(step: Step, state: any Sendable) {
+            self.step = step
+            self.state = state
+        }
+    }
+
+    private struct Place: Hashable, Sendable {
+        let process: Int
+        let position: ProcessPosition
+    }
+
+    @usableFromInline var continuations: [Step: Continuation] = [:]
+    @usableFromInline var contexts: [ProcessContext] = []
+    private var contextNumbers: [ProcessContext: Int] = [:]
+    /// What to feed a run of the process function so that it arrives at each known position.
+    private var ways: [Place: [ProcessValue]] = [:]
     /// How many times a process function ran to find this graph.
     public private(set) var observedRuns = 0
 
     /// The graph that the current task's check or machine follows.
     @TaskLocal @usableFromInline static var current: ProcessControlGraph?
 
-    /// Runs each process function of `model` with every result that each of its turns can complete with.
-    ///
-    /// When two different runs arrive at one await, the function must carry on from it in the same way after both.
-    /// A function that does not has kept something from an earlier turn in a local variable, and the await alone
-    /// does not describe its process: `ProcessControlError.dependsOnEarlierTurns` is thrown.
-    public init<Model: DirectProcessModel>(observing model: Model) async throws {
+    public init() {}
+
+    /// The first await of each process of `model`.
+    public mutating func starts<Model: DirectProcessModel>(of model: Model) async throws -> [ProcessPosition] {
+        var starts: [ProcessPosition] = []
         for process in model.processIDs.indices {
-            let start = try await reach(model, process: process, feeding: [])
-            starts.append(start)
-            var histories = [start: [TurnResult]()]
-            var pending = [start]
-            var arrivals: [(position: ProcessPosition, history: [TurnResult])] = []
-            while let position = pending.popLast() {
-                guard case .awaiting(let turn, _, _) = position, let history = histories[position] else { continue }
-                for result in Model.turns[turn].results {
-                    let next = try await reach(model, process: process, feeding: history + [result])
-                    successors[Step(process: process, position: position, result: result)] = next
-                    if histories[next] == nil {
-                        histories[next] = history + [result]
-                        pending.append(next)
-                    } else {
-                        arrivals.append((next, history + [result]))
-                    }
-                }
-            }
-            for arrival in arrivals {
-                guard case .awaiting(let turn, let line, let column) = arrival.position else { continue }
-                for result in Model.turns[turn].results {
-                    let next = try await reach(model, process: process, feeding: arrival.history + [result])
-                    guard next == successors[Step(process: process, position: arrival.position, result: result)] else {
-                        throw ProcessControlError.dependsOnEarlierTurns(turn: Model.turns[turn].name, line: line, column: column)
-                    }
-                }
-            }
+            let (position, readings) = try await reach(model, process: process, feeding: [])
+            remember(position, ofProcess: process, reachedBy: readings.map(\.value))
+            starts.append(position)
         }
+        return starts
+    }
+
+    /// Follows `unobserved` by one more run of the process function of `Model`.
+    @usableFromInline
+    mutating func observe<Model: DirectProcessModel>(_ unobserved: Unobserved, of type: Model.Type) async throws {
+        guard let model = unobserved.state as? Model else { preconditionFailure("A check follows the steps of its own model.") }
+        let step = unobserved.step
+        guard let way = ways[Place(process: step.process, position: step.position)] else {
+            preconditionFailure("A process steps from a position that its control graph gave it.")
+        }
+        let fed = way + [step.result]
+        let (position, readings) = try await reach(model, process: step.process, feeding: fed)
+        remember(position, ofProcess: step.process, reachedBy: fed + readings.map(\.value))
+        continuations[step] = Self.adding(position, after: readings[...], to: continuations[step])
+    }
+
+    private static func adding(
+        _ position: ProcessPosition, after readings: ArraySlice<ProcessRun.Reading>, to known: Continuation?
+    ) -> Continuation {
+        guard let reading = readings.first else { return .position(position) }
+        var branches: [ProcessValue: Continuation] = [:]
+        if case .reading(_, let knownBranches) = known { branches = knownBranches }
+        branches[reading.value] = adding(position, after: readings.dropFirst(), to: branches[reading.value])
+        return .reading(reading.read, branches)
+    }
+
+    private mutating func remember(_ position: ProcessPosition, ofProcess process: Int, reachedBy way: [ProcessValue]) {
+        let place = Place(process: process, position: position)
+        if ways[place] == nil { ways[place] = way }
     }
 
     private mutating func reach<Model: DirectProcessModel>(
-        _ model: Model, process: Int, feeding results: [TurnResult]
-    ) async throws -> ProcessPosition {
+        _ model: Model, process: Int, feeding values: [ProcessValue]
+    ) async throws -> (ProcessPosition, [ProcessRun.Reading]) {
         observedRuns += 1
-        let run = ProcessRun(feeding: results)
+        let run = ProcessRun(feeding: values, reading: model)
         do {
             try await ProcessRun.$current.withValue(run) { try await Model.run(model.processIDs[process]) }
-            return .finished
+            return (.finished, run.readings)
         } catch is ProcessRun.ReachedAwait {
-            guard let reached = run.reached else { preconditionFailure("A run stopped at an await without recording it.") }
-            return reached
+            guard let arrival = run.arrival else { preconditionFailure("A run stopped at an await without recording it.") }
+            let context: Int
+            if let known = contextNumbers[arrival.context] {
+                context = known
+            } else {
+                context = contexts.count
+                contexts.append(arrival.context)
+                contextNumbers[arrival.context] = context
+            }
+            return (.awaiting(turn: arrival.turn, line: arrival.line, column: arrival.column, context: context), run.readings)
         }
     }
 
+    /// The position after `step` in `state`, or `nil` when the graph has not followed the step from such a state.
     @usableFromInline
-    func position(after step: Step) -> ProcessPosition {
-        guard let next = successors[step] else {
-            preconditionFailure("A turn completed with \(step.result.value), which its DirectTurn does not list.")
+    func position(after step: Step, in state: some Sendable) -> ProcessPosition? {
+        guard var continuation = continuations[step] else { return nil }
+        while true {
+            switch continuation {
+            case .position(let position):
+                return position
+            case .reading(let read, let branches):
+                guard let branch = branches[read(state)] else { return nil }
+                continuation = branch
+            }
         }
-        return next
     }
 }
 
@@ -125,31 +170,40 @@ extension DirectProcessModel {
         }
         let process = try oneOf(processIDs.indices)
         let position = control.waiting[process]
-        guard case .awaiting(let turn, _, _) = position else { throw Refused() }
-        let id = processIDs[process]
-        if case .completed(let result) = try self.turn(turn, of: id) {
-            control.waiting[process] = graph.position(after: .init(process: process, position: position, result: result))
+        guard case .awaiting(let turn, _, _, let context) = position else { throw Refused() }
+        if case .completed(let result) = try self.turn(turn, with: graph.contexts[context].arguments) {
+            let step = ProcessControlGraph.Step(process: process, position: position, result: result)
+            guard let next = graph.position(after: step, in: self) else {
+                throw ProcessControlGraph.Unobserved(step: step, state: self)
+            }
+            control.waiting[process] = next
         }
-        return "\(Self.turns[turn].name)(\(id))"
+        return "\(Self.turns[turn])(\(processIDs[process]))"
     }
 }
 
 /// Checks every state that the initial states can reach by the model's actions and by the turns of its processes.
 ///
-/// It first runs the process functions to observe the order of their turns, then searches as for any model.
+/// The search runs each turn as an action. When a turn completes with a result that no earlier step had at that
+/// await, the search stops for one run of the process function, which gives the next await, and carries on.
 public func check<Model: DirectProcessModel>(
     _ initial: [Model],
     comparison: DirectStateComparison = .exact,
     recordsTrace: Bool = true
 ) async throws -> DirectCheckReport<Model> {
-    guard let first = initial.first else { preconditionFailure("A check needs an initial state.") }
-    let graph = try await ProcessControlGraph(observing: first)
-    let started = initial.map { model in
-        var model = model
-        model.control.waiting = graph.starts
-        return model
+    var graph = ProcessControlGraph()
+    var started: [Model] = []
+    for var model in initial {
+        model.control.waiting = try await graph.starts(of: model)
+        started.append(model)
     }
-    return ProcessControlGraph.$current.withValue(graph) {
-        check(started, comparison: comparison, recordsTrace: recordsTrace)
+    let script = ChoiceScript()
+    var search = DirectSearch(started, comparison: comparison, recordsTrace: recordsTrace, script: script)
+    while true {
+        let unobserved = ChoiceScript.$current.withValue(script) {
+            ProcessControlGraph.$current.withValue(graph) { search.run() }
+        }
+        guard let unobserved else { return search.report }
+        try await graph.observe(unobserved, of: Model.self)
     }
 }

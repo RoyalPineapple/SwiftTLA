@@ -1,25 +1,44 @@
-/// Where a process waits.
-public enum ProcessPosition: Hashable, Sendable {
-    /// The process awaits the turn at `turn` of its model's `turns`, at this line and column of the source.
-    case awaiting(turn: Int, line: Int, column: Int)
-    /// The process function returned.
-    case finished
-}
-
-/// The value a completed turn gives back to the process function that awaited it.
-public struct TurnResult: Hashable, Sendable {
+/// A value that a process function hands to the library or takes from it: the result of a turn, the arguments of
+/// an awaited turn, or the arguments of a procedure call.
+public struct ProcessValue: Hashable, Sendable, CustomStringConvertible {
     private struct NoValue: Hashable, Sendable {}
 
     @usableFromInline let value: any Hashable & Sendable
 
     public init(_ value: some Hashable & Sendable) { self.value = value }
 
-    /// The result of a turn that returns nothing.
-    public static let none = TurnResult(NoValue())
+    /// The value of a turn that returns nothing or of a call that passes nothing.
+    public static let none = ProcessValue(NoValue())
 
-    public static func == (first: TurnResult, second: TurnResult) -> Bool { AnyHashable(first.value) == AnyHashable(second.value) }
+    /// The wrapped value. It is a programming error to ask for another type than the one wrapped.
+    public func unwrapped<Value>(as type: Value.Type = Value.self) -> Value {
+        guard let value = value as? Value else { preconditionFailure("\(self.value) is not a \(Value.self).") }
+        return value
+    }
+
+    public static func == (first: ProcessValue, second: ProcessValue) -> Bool { AnyHashable(first.value) == AnyHashable(second.value) }
 
     public func hash(into hasher: inout Hasher) { hasher.combine(AnyHashable(value)) }
+
+    public var description: String { value is NoValue ? "()" : String(describing: value) }
+}
+
+/// One call of a procedure that has not returned: the procedure, the place that called it and its arguments.
+public struct ProcedureCall: Hashable, Sendable {
+    public let procedure: String
+    public let line: Int
+    public let column: Int
+    public let arguments: ProcessValue
+}
+
+/// Where a process waits.
+public enum ProcessPosition: Hashable, Sendable {
+    /// The process awaits the turn at `turn` of its model's `turns`, at this line and column of the source.
+    /// `context` names the procedure calls around the await and the arguments of the turn. A check or a machine
+    /// gives the number, and it means the same for as long as that check or machine runs.
+    case awaiting(turn: Int, line: Int, column: Int, context: Int)
+    /// The process function returned.
+    case finished
 }
 
 /// What one run of a turn's method did.
@@ -27,22 +46,7 @@ public enum TurnOutcome: Equatable, Sendable {
     /// The turn did not finish. Its writes land and the process awaits the same turn again.
     case pending
     /// The turn finished with this result. The process moves to its next await.
-    case completed(TurnResult)
-}
-
-/// One turn of a model's processes.
-public struct DirectTurn: Equatable, Sendable {
-    public let name: String
-    /// Every result the turn can complete with.
-    public let results: [TurnResult]
-
-    public init(_ name: String, results: [TurnResult] = [.none]) {
-        self.name = name
-        self.results = results
-    }
-
-    /// A turn that completes with true or false.
-    public static func deciding(_ name: String) -> DirectTurn { DirectTurn(name, results: [TurnResult(true), TurnResult(false)]) }
+    case completed(ProcessValue)
 }
 
 /// The position of every process of a model. It is part of the model's state.
@@ -57,7 +61,7 @@ public struct ProcessControl: Hashable, Sendable {
 
     /// The index in `turns` of the turn that the process at `process` awaits, or `nil` when it has finished.
     public func awaitedTurn(ofProcessAt process: Int) -> Int? {
-        guard case .awaiting(let turn, _, _) = positions[process] else { return nil }
+        guard case .awaiting(let turn, _, _, _) = positions[process] else { return nil }
         return turn
     }
 }

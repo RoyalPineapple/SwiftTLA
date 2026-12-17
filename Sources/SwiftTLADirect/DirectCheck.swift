@@ -74,11 +74,8 @@ public func check<Model: DirectModel>(
     let script = ChoiceScript()
     return ChoiceScript.$current.withValue(script) {
         var search = DirectSearch(initial, comparison: comparison, recordsTrace: recordsTrace, script: script)
-        search.run()
-        return DirectCheckReport(
-            comparison: comparison, outcome: search.outcome, states: search.states, transitions: search.transitions,
-            distinctEdges: search.distinctEdges, depth: search.depth
-        )
+        guard search.run() == nil else { preconditionFailure("Only a process model follows a control graph.") }
+        return search.report
     }
 }
 
@@ -98,6 +95,11 @@ struct DirectSearch<Model: DirectModel> {
     @usableFromInline var transitions = 0
     @usableFromInline var distinctEdges = 0
     @usableFromInline var depth = 0
+    @usableFromInline var started = false
+    @usableFromInline var frontier: [Model] = []
+    @usableFromInline var next: [Model] = []
+    @usableFromInline var stateIndex = 0
+    @usableFromInline var actionIndex = 0
 
     @inlinable
     init(_ initial: [Model], comparison: DirectStateComparison, recordsTrace: Bool, script: ChoiceScript) {
@@ -108,30 +110,65 @@ struct DirectSearch<Model: DirectModel> {
     }
 
     @inlinable
-    mutating func run() {
-        var frontier: [Model] = []
-        for state in initial where isNew(state) {
-            states += 1
-            if let broken = brokenInvariant(of: state) {
-                outcome = .invariantViolated(name: broken, trace: trace(to: state))
-                return
-            }
-            frontier.append(state)
-        }
-        while !frontier.isEmpty {
-            var next: [Model] = []
-            for state in frontier {
-                for action in Model.actions.indices where !expand(state, action: action, into: &next) { return }
-            }
-            frontier = next
-            if !frontier.isEmpty { depth += 1 }
-        }
+    var report: DirectCheckReport<Model> {
+        DirectCheckReport(
+            comparison: comparison, outcome: outcome, states: states, transitions: transitions,
+            distinctEdges: distinctEdges, depth: depth
+        )
     }
 
-    /// Runs one action from one state under every combination of choices. Returns false at a finding.
+    /// Searches until the end, a finding, or a process step that the control graph has not followed. In the last
+    /// case it returns the step, and the next call carries on from the same state and action.
     @inlinable
-    mutating func expand(_ state: Model, action: Int, into next: inout [Model]) -> Bool {
+    mutating func run() -> ProcessControlGraph.Unobserved? {
+        if !started {
+            started = true
+            for state in initial where isNew(state) {
+                states += 1
+                if let broken = brokenInvariant(of: state) {
+                    outcome = .invariantViolated(name: broken, trace: trace(to: state))
+                    return nil
+                }
+                frontier.append(state)
+            }
+        }
+        while !frontier.isEmpty {
+            while stateIndex < frontier.count {
+                let state = frontier[stateIndex]
+                while actionIndex < Model.actions.count {
+                    switch expand(state, action: actionIndex) {
+                    case .expanded:
+                        actionIndex += 1
+                    case .finding:
+                        frontier = []
+                        return nil
+                    case .unobserved(let step):
+                        return step
+                    }
+                }
+                actionIndex = 0
+                stateIndex += 1
+            }
+            frontier = next
+            next = []
+            stateIndex = 0
+            if !frontier.isEmpty { depth += 1 }
+        }
+        return nil
+    }
+
+    @usableFromInline
+    enum Expansion {
+        case expanded
+        case finding
+        case unobserved(ProcessControlGraph.Unobserved)
+    }
+
+    /// Runs one action from one state under every combination of choices.
+    @inlinable
+    mutating func expand(_ state: Model, action: Int) -> Expansion {
         let parameterCount = Model.actions[action].parameterCount
+        let (transitionsBefore, distinctEdgesBefore) = (transitions, distinctEdges)
         var edges: [(parameters: [Int], target: Model)] = []
         var choices: [Int]? = []
         while let current = choices {
@@ -149,20 +186,24 @@ struct DirectSearch<Model: DirectModel> {
                     if let broken = brokenInvariant(of: target) {
                         let steps = recordsTrace ? trace(to: target) : [Step(action: label, state: target)]
                         outcome = .invariantViolated(name: broken, trace: steps)
-                        return false
+                        return .finding
                     }
                     next.append(target)
                 }
             } catch is Refused {
                 // The action is not enabled under these choices.
+            } catch let unobserved as ProcessControlGraph.Unobserved {
+                // The states this expansion found stay found. Its counts start again when it runs again.
+                (transitions, distinctEdges) = (transitionsBefore, distinctEdgesBefore)
+                return .unobserved(unobserved)
             } catch {
                 let steps = recordsTrace ? trace(to: state) : [Step(action: "start", state: state)]
                 outcome = .actionFailed(action: Model.actions[action].name, error: String(describing: error), trace: steps)
-                return false
+                return .finding
             }
             choices = script.next
         }
-        return true
+        return .expanded
     }
 
     @inlinable

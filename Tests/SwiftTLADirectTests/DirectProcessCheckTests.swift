@@ -14,21 +14,6 @@ struct DirectProcessCheckTests {
         #expect(report.depth == 4)
     }
 
-    @Test("A process function runs once for its start and once for each result of each await")
-    func controlGraphIsObservedFromTheProcessFunction() async throws {
-        let sum = try await ProcessControlGraph(observing: SumSequenceDirectModel(seq: [3, 1, 4]))
-        #expect(sum.starts.count == 1)
-        #expect(sum.observedRuns == 2)
-        // Thirteen awaits, three of them with two results, for each of two processes, and one run to start each.
-        let processes: [DijkstraMutexDirectModel.Process] = [.one, .two]
-        let mutex = try await ProcessControlGraph(observing: DijkstraMutexDirectModel(processes: processes, preferred: .one))
-        // Four of those runs arrive at an await that an earlier run found. Each is followed once more with every
-        // result of that await, to see that the function carries on in the same way: Li1 twice (two results), Li3d
-        // and Li0 once.
-        #expect(mutex.observedRuns == 2 * (1 + 13 + 3 + 2 + 2 + 1 + 1))
-        #expect(mutex.starts.first == mutex.starts.last)
-    }
-
     @Test("Dijkstra's mutex with three processes has the published 90,882 states and 282,807 transitions")
     func dijkstraMutexMatchesThePublishedGraph() async throws {
         // tlaplus/Examples, specifications/dijkstra-mutex: TLC finds these counts on the original specification.
@@ -59,13 +44,16 @@ struct DirectProcessCheckTests {
         #expect(trace.dropFirst().allSatisfy { $0.action.hasSuffix("(one)") || $0.action.hasSuffix("(two)") })
     }
 
-    @Test("A process function that keeps a count in a local variable across awaits is refused")
-    func localStateAcrossAwaitsIsRefused() async {
-        await #expect {
-            try await check([LocalCounterDirectModel()])
-        } throws: { error in
-            guard case .dependsOnEarlierTurns(turn: "tick", _, _) = error as? ProcessControlError else { return false }
-            return true
-        }
+    @Test("A procedure called from two places returns to each, with the argument the state had at the call")
+    func procedureCallsKeepTheirPlaceAndArguments() async throws {
+        // By hand: the first call adds 1 twice. `raise` then keeps the amount at 1 or sets it to 5, and the second
+        // call adds that twice, so the totals are 4 and 12. Three states before `raise`, then four on each branch:
+        // the chosen amount, two additions and the end. Each state but the start is reached by one step.
+        // With the amount still 1, the second call differs from the first only in the place that made it.
+        let report = try await check([RepeatedCallDirectModel()])
+        #expect(report.outcome == .holds)
+        #expect(report.states == 11)
+        #expect(report.transitions == 10)
+        #expect(report.depth == 6)
     }
 }
