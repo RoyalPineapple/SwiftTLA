@@ -1,5 +1,7 @@
 # 0011 · Language and checking integrity
 
+[Delivery plan and scoreboard](0011-delivery.md)
+
 **Implementing · Working draft**
 
 Can a developer tell which machine ran, what the checker explored and why the result was accepted? Train 11 joins two investigations. The [semantic core](0011a-semantic-core.md) carries a model's meaning into Swift and TLA+. The [generated runtime](0011b-generated-runtime.md) explores how much behavior can live in the library.

@@ -2,11 +2,13 @@
 
 This directory holds ideas we are trying. Designs, names and priorities can change as we learn from real models. For current behavior, start with the [project README](../../README.md).
 
+**Train 11** · [Delivery plan and scoreboard](0011-delivery.md) · [Acceptance gates](0011-gates.md)
+
 | Proposal | Status | Question |
 |---|---|---|
 | [0011 · Language and checking integrity](0011-language-and-checking-integrity.md) | Implementing | What does a successful check establish? |
 | [0011a · Semantic core](0011a-semantic-core.md) | Implementing | Which decisions should survive from authored Swift to both outputs? |
-| [0011b · Generated runtime](0011b-generated-runtime.md) | Proposed | What can we stop emitting for every model? |
+| [0011b · Generated runtime](0011b-generated-runtime.md) | Implementing | What can we stop emitting for every model? |
 
 ## Reading a status
 

@@ -1,6 +1,8 @@
 # 0011b · Generated runtime
 
-**Proposed · Working draft** · [Parent proposal](0011-language-and-checking-integrity.md)
+[Delivery plan and scoreboard](0011-delivery.md)
+
+**Implementing · Working draft** · [Parent proposal](0011-language-and-checking-integrity.md)
 
 **Generate the model. Ship the machinery in the library.**
 

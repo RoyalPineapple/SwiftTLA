@@ -2,7 +2,7 @@
 
 [Proposal index](README.md) · [Checking](0011-language-and-checking-integrity.md) · [Compiler](0011a-semantic-core.md) · [Runtime](0011b-generated-runtime.md)
 
-This page owns the completion decision for this train. A design sketch, an implementation on a branch and an accepted result are different stages. **Open** as of [PR 504 at 974a1b11](https://github.com/RoyalPineapple/SwiftTLA/tree/974a1b11e8b38cf1bf142bf735104b9ccd4b1218). No row has final integrated sign-off.
+This page owns the completion decision for this train. A design sketch, an implementation on a branch and an accepted result are different stages. **Open** as of [PR 504 at 974a1b11](https://github.com/RoyalPineapple/SwiftTLA/tree/974a1b11e8b38cf1bf142bf735104b9ccd4b1218). No row has final integrated sign-off. The gates apply at train close. Individual PRs use their own exit criteria in the [delivery plan](0011-delivery.md#landing-order).
 
 | Gate | Required before marking complete |
 |---|---|

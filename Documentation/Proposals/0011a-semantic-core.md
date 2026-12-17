@@ -1,5 +1,7 @@
 # 0011a · Semantic core
 
+[Delivery plan and scoreboard](0011-delivery.md)
+
 **Implementing · Working draft** · [Parent proposal](0011-language-and-checking-integrity.md)
 
 The working idea is to give each semantic decision one owner. Before adding a validation pass, ask whether the producer could make the invalid combination impossible to construct. Before dropping information, check whether a later pass would have to infer it again. Try the existing representation first.
