@@ -38,9 +38,7 @@ extension SwiftEmitter {
             """
             \(registers.isEmpty ? "" : "public static var _recordsArrivalCheckingRegisters: \(nativeBoolType) { true }")
             public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
-                var probe: CheckingContext<CheckingRegisters>? = context
-                defer { context = probe! }
-                _ = try _visitSuccessors(checking: &probe) { _, _ in true }
+                _ = try visitSuccessors(checking: &context) { _, _ in true }
             }
             """
         } else { "" }
@@ -85,9 +83,9 @@ extension SwiftEmitter {
         }
         public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Action, Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
-            var run: CheckingContext<CheckingRegisters>? = context
-            defer { context = run! }
-            return try _visitSuccessors(checking: &run, visit)
+            try visitValidationOutcomes(checking: &context, visit, onEvaluationFailure: { action, reason in
+                throw MachineActionEvaluationFailure(action: action, reason: reason)
+            })
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> \(nativeBoolType),
@@ -1626,8 +1624,6 @@ extension SwiftEmitter {
             public func enabledActions() throws -> [Action] { [] }
             public func successors() throws -> [(action: Action, machine: Self)] { [] }
             private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
-                                          _ visit: (Action, Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) { false }
-            private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                           _ visit: (Action, Self) throws -> \(nativeBoolType),
                                           onEvaluationFailure: (Action, NativeMachineEvaluationError) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) { false }
             public func formalCall(for action: Action) throws -> FormalActionCall {\(formalBody)}
@@ -1869,17 +1865,13 @@ extension SwiftEmitter {
         public func successors() throws -> [(action: Action, machine: Self)] {
             var context: CheckingContext<CheckingRegisters>?
             var result: [(action: Action, machine: Self)] = []
-            _ = try _visitSuccessors(checking: &context) { action, machine in
+            _ = try _visitSuccessors(checking: &context, { action, machine in
                 SwiftTLA._appendNativeOutcome(&result, (action, machine))
                 return true
-            }
-            return result
-        }
-        private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
-                                      _ visit: (Action, Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            }, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
+            return result
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> \(nativeBoolType),
