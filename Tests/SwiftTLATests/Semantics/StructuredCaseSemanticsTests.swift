@@ -222,6 +222,38 @@ struct StructuredCaseSemanticsTests {
         }
     }
 
+    /// The arms are `result = 1 -> 7` and `result = 2 -> 19`. Nothing covers a start of 0.
+    @Test("Pinned TLC takes the one matching arm and refuses a CASE that no arm matches and OTHER does not cover",
+          .enabled(if: pinnedTLCIsInstalled), arguments: 0...2)
+    func configuredTLCRejectsAnUnmatchedCase(start: Int) throws {
+        let selected: Int? = [nil, 7, 19][start]
+        let result = StateExpr.variable("result")
+        let value = StateExpr.firstMatch(
+            (when: .equal(result, .int(1)), then: .int(7)),
+            (when: .equal(result, .int(2)), then: .int(19)))
+        let choose = NamedAction(name: "choose", body: .and(.guard_(.lessThan(result, .int(3))), .assign(.named("result"), value)))
+        let atStart = StateExpr.equal(result, .int(start))
+        let outcome = selected.map { StateExpr.or(atStart, .equal(result, .int($0))) } ?? atStart
+        let spec = TLASpec(name: "CaseWithoutOther", variables: [.init(name: "result", initial: .int(start))], actions: [choose],
+            invariants: [.init(name: "AuthoredOutcome", body: outcome)])
+        let rendered = try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver()).render(validation: nil)
+        let bundle = try rendered.tlaBundle(checking: ["AuthoredOutcome"], checkDeadlock: false)
+        let run = try pinnedTLCRun(bundle: bundle, id: "case-without-other-\(start)")
+        let unmatched = "CASE with no conditions true."
+        if selected == nil {
+            // A violated invariant would mean that TLC found a successor. TLC must stop on the expression instead.
+            guard case .failed = run.outcome else {
+                Issue.record("TLC gave the unmatched CASE a value: \(run.outcome)\n\(run.output)")
+                return
+            }
+            #expect(run.output.contains(unmatched), "\(run.output)")
+        } else {
+            try #require(run.outcome == .completed, "\(run.output)")
+            #expect(run.output.contains("2 distinct states found"), "\(run.output)")
+            #expect(!run.output.contains(unmatched), "\(run.output)")
+        }
+    }
+
     private func makeEvaluator() throws -> IREvaluator {
         let compilation = try TLASpec(name: "CaseEvaluator", variables: [], actions: [], invariants: []).compile()
         return IREvaluator(variableValues: [:], operators: compilation.semantics.operators)
