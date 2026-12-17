@@ -27,7 +27,6 @@ package struct CompiledCase: Hashable, Sendable {
 
     var branchCount: Int { remaining.count + 1 }
     var lastBranch: CompiledCaseBranch { remaining.last ?? first }
-    var operandCount: Int { branchCount * 2 + (otherwise == nil ? 0 : 1) }
 
     func branch(at index: Int) -> CompiledCaseBranch {
         index == 0 ? first : remaining[index - 1]

@@ -130,15 +130,10 @@ extension IRProgram {
                 effect = children[1]
                 let isRead = effect.binders.remove(binder) != nil
                 if eager || isRead { effect.formUnion(children[0]) }
-            case .variantSwitch(let arms):
-                // An arm's bound payload values are reads of the subject.
-                guard children.count == arms.count + 1 else { throw CompiledEvaluationError.unresolvedOperator }
-                for (arm, body) in zip(arms, children.dropFirst()) {
-                    var armEffect = body
-                    armEffect.binders.subtract(arm.binders.compactMap { $0 })
-                    effect.formUnion(armEffect)
-                }
-                effect.formUnion(children[0])
+            case .variantSwitch(let selection):
+                // An arm's bound payload values are reads of the subject. Each payload binder belongs to one arm.
+                children.forEach { effect.formUnion($0) }
+                effect.binders.subtract(selection.boundBinders)
             case .call(let id):
                 guard functions.indices.contains(id.ordinal) else { throw CompiledEvaluationError.unresolvedOperator }
                 let function = functions[id.ordinal]

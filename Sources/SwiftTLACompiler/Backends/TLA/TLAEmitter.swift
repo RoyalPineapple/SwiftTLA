@@ -2988,23 +2988,24 @@ struct TLAEmitter {
                     if prefixCount > 0 { template.append(.text(String(repeating: ")", count: prefixCount))) }
                     tasks.append(.constructTemplate(template, start: parts.count))
                     tasks.append(contentsOf: operands.reversed().map(StateRenderingTask.operand))
-                case .variantSwitch(let arms):
+                case .variantSwitch(let selection):
                     // CASE on the tag; the arms are disjoint and cover every case, so the CASE needs no OTHER. A
                     // switch read only where a test has matched its cases names those cases alone, and is not
                     // evaluated elsewhere. A test, whose other cases are FALSE, is the disjunction of its true cases.
-                    let subject = expression.children[0]
+                    let subject = selection.subject
                     func field(_ name: String) -> String { isTLARecordFieldName(name) ? ".\(name)" : "[\(TLAValue.string(name))]" }
-                    let isFalse = expression.children.dropFirst().map { $0.operation == .value(.boolean(false)) }
-                    let isTest = isFalse.contains(true) && isFalse.contains(false)
+                    func isFalse(_ arm: CompiledVariantArm) -> Bool { arm.body.operation == .value(.boolean(false)) }
+                    let isTest = selection.arms.contains(where: isFalse) && !selection.arms.allSatisfy(isFalse)
                     var rendered: [StateRenderingTask] = [.text(isTest ? "(" : "(CASE ")]
                     var shown = 0
-                    for (index, (arm, body)) in zip(arms, expression.children.dropFirst()).enumerated() {
-                        if isTest && isFalse[index] { continue }
+                    for arm in selection.arms {
+                        if isTest && isFalse(arm) { continue }
+                        let body = arm.body
                         if shown > 0 { rendered.append(.text(isTest ? " \\/ " : " [] ")) }
                         shown += 1
                         // In a test each case is `(tag /\ (value))`, since TLA+ does not order `/\` and `\/`.
-                        let tag = ")\(field(arm.tagField)) = \(TLAValue.string(arm.tag))"
-                        let bound = arm.binders.enumerated().compactMap { offset, binder in binder.map { (offset, $0) } }
+                        let tag = ")\(field(arm.declaration.tagField)) = \(TLAValue.string(arm.declaration.tag))"
+                        let bound = arm.boundPayloads
                         if isTest, bound.isEmpty, body.operation == .value(.boolean(true)) {
                             rendered += [.text("("), .expression(subject), .text(tag)]
                             continue
@@ -3015,10 +3016,13 @@ struct TLAEmitter {
                             continue
                         }
                         rendered.append(.text("(LET "))
-                        for (position, (offset, binder)) in bound.enumerated() {
-                            let payload = arm.payloadField(offset)
-                            rendered += [.text("\(position > 0 ? " " : "")\(try binderName(binder)) == ("), .expression(subject),
-                                         .text(")\(field(payload.field))\(payload.position.map { "[\($0)]" } ?? "")")]
+                        for (position, payload) in bound.enumerated() {
+                            let read = switch payload.access {
+                            case .field(let name): field(name)
+                            case .tupleElement(let element): "\(field(CompiledVariantCase.valuesField))[\(element)]"
+                            }
+                            rendered += [.text("\(position > 0 ? " " : "")\(try binderName(payload.binder)) == ("),
+                                         .expression(subject), .text(")\(read)")]
                         }
                         rendered += [.text(" IN "), .expression(body), .text(isTest ? "))" : ")")]
                     }

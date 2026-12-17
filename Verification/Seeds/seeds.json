@@ -875,8 +875,8 @@
     "id": "variant-switch-reads-wrong-payload-position",
     "construct": "switch with payload bindings: TLA+ CASE and LET",
     "file": "Sources/SwiftTLACompiler/IR/CompiledEnums+Variants.swift",
-    "find": "return (CompiledVariantCase.valuesField, index + 1)",
-    "replace": "return (CompiledVariantCase.valuesField, index)",
+    "find": "?? .tupleElement(index + 1)",
+    "replace": "?? .tupleElement(index)",
     "expect_layer": "tests",
     "expect_test": "RecursiveDataContractTests",
     "why": "The exported LET binds a payload value to the element before it (values[0] for the first), so TLC reads a different tree than the machine."
@@ -885,8 +885,8 @@
     "id": "variant-switch-binds-payload-in-reverse",
     "construct": "switch with payload bindings: generated Swift",
     "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter.swift",
-    "find": "for (binder, type) in zip(arm.binders, declared.payload) {",
-    "replace": "for (binder, type) in zip(arm.binders.reversed(), declared.payload) {",
+    "find": "for slot in arm.slots {",
+    "replace": "for slot in arm.slots.reversed() {",
     "expect_layer": "tests",
     "expect_test": "RecursiveDataContractTests",
     "why": "The generated switch binds the left subtree to the right and the right to the left, so the machine builds mirrored trees and disagrees with the Swift helpers."
@@ -1830,6 +1830,16 @@
     "expect_layer": "tests",
     "expect_test": "ConstraintBoundaryEvaluationTests/boundaryOverflowRetainsUnreadWrite",
     "why": "The original action and overflow operands survive, but the matched failed site and earlier unread write of 7 disappear."
+  },
+  {
+    "id": "variant-switch-accepts-foreign-declaration",
+    "construct": "switch over an enum with payloads",
+    "file": "Sources/SwiftTLACompiler/IR/CompiledEnums+Variants.swift",
+    "find": "guard declared == variant else {",
+    "replace": "guard declared.name == variant.name else {",
+    "expect_layer": "tests",
+    "expect_test": "StructuredCaseSemanticsTests/malformedVariantSwitchesAreRejected",
+    "why": "A switch resolved against another enum with the same name is accepted, so its arms no longer correspond to the subject's declared cases."
   },
   {
     "id": "refinement-mapping-binds-foreign-abstract-module",

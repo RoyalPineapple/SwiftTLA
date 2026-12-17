@@ -408,22 +408,23 @@ public indirect enum StateExpr: Hashable, Sendable {
 /// One arm of a `switch` over an enum whose cases carry payloads: the case, its payload labels (nil when the payload
 /// is an unlabelled tuple), a name for each payload value the pattern binds (nil for `_`), and the arm's value.
 public struct StateVariantArm: Hashable, Sendable {
-    public let caseName: String
-    public let labels: [String]?
+    package let variant: CompiledVariantType
+    package let declaration: CompiledVariantCase
+    public var caseName: String { declaration.name }
+    public var labels: [String]? { declaration.labels }
     public let bindings: [String?]
     public let body: StateExpr
-    /// The string the subject's tag field holds in this case, and that field's name (`CompiledVariantCase`).
-    package let tag: String
-    package let tagField: String
 
-    package init(caseName: String, labels: [String]?, bindings: [String?], body: StateExpr,
-                 tag: String, tagField: String) {
-        self.caseName = caseName
-        self.tag = tag
-        self.tagField = tagField
-        self.labels = labels
+    package init(variant: CompiledVariantType, declaration: CompiledVariantCase,
+                 bindings: [String?], body: StateExpr) {
+        self.variant = variant
+        self.declaration = declaration
         self.bindings = bindings
         self.body = body
+    }
+
+    package func updating(bindings: [String?], body: StateExpr) -> Self {
+        .init(variant: variant, declaration: declaration, bindings: bindings, body: body)
     }
 }
 

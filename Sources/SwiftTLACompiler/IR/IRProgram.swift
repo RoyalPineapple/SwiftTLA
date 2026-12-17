@@ -399,6 +399,11 @@ extension IRProgram {
             throw Self.incompleteResolution("expression.controlLocation[\(id.ordinal)]", "no resolved control location")
         case .enabledAction(let id) where !behavior.actions.indices.contains(id.ordinal):
             throw Self.incompleteResolution("expression.enabledAction[\(id.ordinal)]", "no resolved action for enabledness")
+        case .variantSwitch(let selection):
+            try selection.validateSubject(selection.subject.resultType, in: enums)
+            for binder in selection.boundBinders where binderNames[binder] == nil {
+                throw Self.incompleteResolution("expression.binder[\(binder.ordinal)]", "no declaration for the resolved binder")
+            }
         case .checkedCall, .operatorReference, .operatorApplication, .letIn:
             throw Self.incompleteResolution("expression.\(expression.operation.diagnosticName)", "unresolved formal operation after specialization")
         default: break

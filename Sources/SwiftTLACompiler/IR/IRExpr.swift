@@ -87,8 +87,7 @@ package enum CompiledOperation: Hashable, Sendable {
     case checkedCall(CheckedOperatorCall, origin: OperatorID?, operatorParameters: Set<OperatorID>)
     case operatorApplication(CompiledFormalOperator, [CompiledFormalCallArgument])
     case letIn([OperatorID])
-    /// Children: the subject, then one value for each arm.
-    case variantSwitch([CompiledVariantArm])
+    indirect case variantSwitch(CompiledVariantSwitch)
 
     package var diagnosticName: String {
         Mirror(reflecting: self).children.first?.label ?? String(describing: self)
@@ -126,15 +125,9 @@ package struct IRExpr: Hashable, Sendable {
     /// Compatibility projection for flat readers. Structural walks use the named operands directly.
     package var children: [Self] {
         switch operation {
-        case .caseExpr(let selection):
+        case .caseExpr, .foldFunction, .variantSwitch:
             var projected: [Self] = []
-            projected.reserveCapacity(selection.operandCount)
-            selection.forEachOperand { _, expression in projected.append(expression) }
-            return projected
-        case .foldFunction(let fold):
-            var projected: [Self] = []
-            projected.reserveCapacity(3)
-            fold.forEachOperand(reversed: false) { _, expression in projected.append(expression) }
+            forEachStructuralOperand { _, expression in projected.append(expression) }
             return projected
         default: return operands
         }
@@ -151,6 +144,7 @@ package struct IRExpr: Hashable, Sendable {
         case ordinary(Int)
         case selection(CompiledCase.OperandRole)
         case fold(CompiledFold.OperandRole)
+        case variant(CompiledVariantSwitch.OperandRole)
     }
 
     func forEachStructuralOperand(reversed: Bool = false, _ visit: (OperandRole, Self) throws -> Void) rethrows {
@@ -159,11 +153,21 @@ package struct IRExpr: Hashable, Sendable {
             try selection.forEachOperand(reversed: reversed) { try visit(.selection($0), $1) }
         case .foldFunction(let fold):
             try fold.forEachOperand(reversed: reversed) { try visit(.fold($0), $1) }
+        case .variantSwitch(let selection):
+            try selection.forEachOperand(reversed: reversed) { try visit(.variant($0), $1) }
         default:
             for offset in operands.indices {
                 let index = reversed ? operands.count - 1 - offset : offset
                 try visit(.ordinary(index), operands[index])
             }
+        }
+    }
+
+    /// Whether the operation selects one of several values, so that every value takes the type of the whole.
+    var isSelection: Bool {
+        switch operation {
+        case .caseExpr, .variantSwitch: true
+        default: false
         }
     }
 
@@ -175,6 +179,8 @@ package struct IRExpr: Hashable, Sendable {
             mapped = try .caseExpr(selection.mapOperands { try rewrite(.selection($0), $1) })
         case .foldFunction(let fold):
             mapped = try .foldFunction(fold.mapOperands { try rewrite(.fold($0), $1) })
+        case .variantSwitch(let selection):
+            mapped = try .variantSwitch(selection.mapOperands { try rewrite(.variant($0), $1) })
         default: return nil
         }
         return .init(operation: mapped, resultType: resultType, children: [])
@@ -186,7 +192,7 @@ package struct IRExpr: Hashable, Sendable {
         switch operation {
         case .value, .integerSet, .stringSet, .typeParameterValues, .stateVariable, .boundValue,
              .checkingRegister, .checkingLevel, .checkingDiameter, .controlLocation, .operatorReference,
-             .operatorApplication, .caseExpr, .foldFunction:
+             .operatorApplication, .caseExpr, .foldFunction, .variantSwitch:
             expected = 0
         case .setCheckingRegister, .negate, .assertView, .nextState, .convert, .not, .printT, .cardinality,
              .powerSet, .sequenceSet, .unionAll, .tupleAccess, .tupleLength, .tupleHead, .tupleTail,
@@ -201,7 +207,6 @@ package struct IRExpr: Hashable, Sendable {
         case .ifThenElse, .tupleReplacing, .tupleSwapping, .except:
             expected = 3
         case .recordLiteral(let fields): expected = fields.count
-        case .variantSwitch(let arms): expected = 1 + arms.count
         case .checkedCall(let annotation, _, _): expected = annotation.parameters.count
         case .enabledAction:
             guard children.count <= 1 else {

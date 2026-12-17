@@ -939,7 +939,7 @@ struct SwiftEmitter {
                 case .foldFunction(let fold):
                     bound.insert(fold.member)
                     bound.insert(fold.accumulator)
-                case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
+                case .variantSwitch(let selection): bound.formUnion(selection.boundBinders)
                 case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                      .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
                     inputs.contextDependent = true
@@ -1291,7 +1291,7 @@ struct SwiftEmitter {
             case .foldFunction(let fold):
                 bound.insert(fold.member)
                 bound.insert(fold.accumulator)
-            case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
+            case .variantSwitch(let selection): bound.formUnion(selection.boundBinders)
             case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
                  .checkedCall, .operatorReference, .operatorApplication, .letIn,
@@ -2768,31 +2768,30 @@ struct SwiftEmitter {
             defer { successorBindings[binding] = previous }
             let bodyCode = try self.expression(node.children[1], state: state, substitutions: nested, activeFunctions: activeFunctions)
             return "(try { () throws -> \(try swiftType(result)) in\n\(value.declaration)\nreturn \(bodyCode)\n}())"
-        case .variantSwitch(let arms):
+        case .variantSwitch(let selection):
             // Swift's own switch over the authored enum: one case for each arm, binding each named payload value.
-            guard case .named(let name) = childType(0), let variant = program.enums.variants[name] else {
-                throw unsupported("switch over \(childType(0).swiftType)")
-            }
             var cases: [String] = []
-            for (index, arm) in arms.enumerated() {
-                guard let declared = variant.variantCase(named: arm.caseName) else { throw unsupported("case \(arm.caseName)") }
+            for arm in selection.arms {
                 var nested = substitutions
                 var patterns: [String] = []
-                for (binder, type) in zip(arm.binders, declared.payload) {
-                    guard let binder else { patterns.append("_"); continue }
+                for slot in arm.slots {
+                    guard case .bound(let payload) = slot else { patterns.append("_"); continue }
                     // The authored payload holds a Swift String; generated code computes with formal strings.
-                    nested[binder] = self.binder(binder)
-                    nativeBinderTypes[binder] = type
-                    patterns.append("let \(self.binder(binder))")
+                    nested[payload.binder] = self.binder(payload.binder)
+                    nativeBinderTypes[payload.binder] = payload.type
+                    patterns.append("let \(self.binder(payload.binder))")
                 }
-                let value = try self.expression(node.children[index + 1], state: state, substitutions: nested,
+                let value = try self.expression(arm.body, state: state, substitutions: nested,
                     activeFunctions: activeFunctions)
-                let pattern = "`\(arm.caseName)`" + (patterns.isEmpty ? "" : "(\(patterns.joined(separator: ", ")))")
+                let pattern = "`\(arm.declaration.name)`" + (patterns.isEmpty ? "" : "(\(patterns.joined(separator: ", ")))")
                 cases.append("case .\(pattern): return \(value)")
             }
             // A switch read only where a test has matched its cases names those cases alone.
-            if arms.count < variant.cases.count { cases.append("default: throw NativeMachineEvaluationError.noMatchingCase") }
-            return "(try { () throws -> \(try swiftType(node.resultType)) in\nswitch \(try emit(0)) {\n\(cases.joined(separator: "\n"))\n}\n}())"
+            if !selection.coversAllCases { cases.append("default: throw NativeMachineEvaluationError.noMatchingCase") }
+            let result = try swiftType(node.resultType)
+            let subject = try self.expression(selection.subject, state: state, substitutions: substitutions,
+                activeFunctions: activeFunctions)
+            return "(try { () throws -> \(result) in\nswitch \(subject) {\n\(cases.joined(separator: "\n"))\n}\n}())"
         case .call(let call):
             return try resolvedCall(call, argumentRoots: node.children, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         default: throw unsupported("controlExpression operation")

@@ -95,17 +95,70 @@ struct StructuredCaseSemanticsTests {
         let evaluator = try makeEvaluator()
         let rejected = BinderID(ordinal: 0)
         let selected = BinderID(ordinal: 1)
-        let arms = [
-            CompiledVariantArm(caseName: "first", labels: ["wrongField"], binders: [rejected], tag: "first", tagField: "kind"),
-            CompiledVariantArm(caseName: "second", labels: ["amount"], binders: [selected], tag: "second", tagField: "kind")
-        ]
+        let first = CompiledVariantCase(name: "first", labels: ["wrongField"], payload: [.int], tagField: "kind")
+        let second = CompiledVariantCase(name: "second", labels: ["amount"], payload: [.int], tagField: "kind")
         let payload = IRExpr.value(.record(.init([
             .init(key: .string("kind"), value: .string("second")),
             .init(key: .string("amount"), value: .integer(19))
         ])))
-        let variant = IRExpr(operation: .variantSwitch(arms), resultType: .int,
-            children: [payload, .boundValue(rejected), .boundValue(selected)])
+        let selection = try CompiledVariantSwitch(variant: .init(name: "Choice", cases: [first, second]), subject: payload,
+            first: .init(declaration: first, binders: [rejected], body: .boundValue(rejected)),
+            remaining: [.init(declaration: second, binders: [selected], body: .boundValue(selected))])
+        let variant = IRExpr(operation: .variantSwitch(selection), resultType: .int, children: [])
         #expect(try evaluator.evaluate(variant) == .integer(19))
+    }
+
+    /// The subject is `debit(from: 3, to: 5)`. Its arm returns 7, or `from - to = -2`.
+    @Test("Swapping two arms or two payload names of the same type changes the selected value")
+    func sameTypedVariantSwapsAreObserved() throws {
+        let evaluator = try makeEvaluator()
+        let debit = CompiledVariantCase(name: "debit", labels: ["from", "to"], payload: [.int, .int])
+        let credit = CompiledVariantCase(name: "credit", labels: ["from", "to"], payload: [.int, .int])
+        let transfer = CompiledVariantType(name: "Transfer", cases: [debit, credit])
+        let subject = IRExpr.value(.record(.init([
+            .init(key: .string("tag"), value: .string("debit")),
+            .init(key: .string("from"), value: .integer(3)),
+            .init(key: .string("to"), value: .integer(5))
+        ])))
+        func select(_ arms: [CompiledVariantArm]) throws -> CompiledValue {
+            let selection = try CompiledVariantSwitch(variant: transfer, subject: subject, first: arms[0],
+                remaining: Array(arms.dropFirst()))
+            return try evaluator.evaluate(.init(operation: .variantSwitch(selection), resultType: .int, children: []))
+        }
+        let seven = IRExpr.value(.integer(7)), nineteen = IRExpr.value(.integer(19))
+        #expect(try select([.init(declaration: debit, binders: [nil, nil], body: seven),
+                            .init(declaration: credit, binders: [nil, nil], body: nineteen)]) == .integer(7))
+        #expect(try select([.init(declaration: debit, binders: [nil, nil], body: nineteen),
+                            .init(declaration: credit, binders: [nil, nil], body: seven)]) == .integer(19))
+        let from = BinderID(ordinal: 0), to = BinderID(ordinal: 1)
+        let difference = IRExpr(operation: .subtract, resultType: .int, children: [.boundValue(from), .boundValue(to)])
+        #expect(try select([.init(declaration: debit, binders: [from, to], body: difference)]) == .integer(-2))
+        #expect(try select([.init(declaration: debit, binders: [to, from], body: difference)]) == .integer(2))
+    }
+
+    @Test("A switch rejects a repeated case, a wrong payload count and the cases of a different declaration")
+    func malformedVariantSwitchesAreRejected() throws {
+        let debit = CompiledVariantCase(name: "debit", labels: nil, payload: [.int])
+        let credit = CompiledVariantCase(name: "credit", labels: nil, payload: [.int])
+        let transfer = CompiledVariantType(name: "Transfer", cases: [debit, credit])
+        let zero = IRExpr.value(.integer(0))
+        let arm = try CompiledVariantArm(declaration: debit, binders: [nil], body: zero)
+        #expect(throws: CompilationDiagnostic.self) {
+            try CompiledVariantSwitch(variant: transfer, subject: zero, first: arm, remaining: [arm])
+        }
+        #expect(throws: CompilationDiagnostic.self) {
+            try CompiledVariantArm(declaration: debit, binders: [nil, nil], body: zero)
+        }
+        let selection = try CompiledVariantSwitch(variant: transfer, subject: zero, first: arm, remaining: [])
+        try selection.validateSubject(.named("Transfer"), in: .init(cases: [:], variants: ["Transfer": transfer]))
+        // A declaration with the same name, case names and types, whose cases are in the other order.
+        let foreign = CompiledVariantType(name: "Transfer", cases: [credit, debit])
+        #expect(throws: CompilationDiagnostic.self) {
+            try selection.validateSubject(.named("Transfer"), in: .init(cases: [:], variants: ["Transfer": foreign]))
+        }
+        #expect(throws: CompilationDiagnostic.self) {
+            try selection.validateSubject(.int, in: .init(cases: [:], variants: ["Transfer": transfer]))
+        }
     }
 
     @Test("The native machine follows the first matching arm and distinguishes same-type value swaps")

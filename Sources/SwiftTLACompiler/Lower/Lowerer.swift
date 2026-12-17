@@ -1880,21 +1880,32 @@ struct Lowerer {
                     }()
                 case .variantSwitch(let subject, let arms):
                     try { () throws in
+                    guard let variant = arms.first?.variant, arms.allSatisfy({ $0.variant == variant }) else {
+                        throw diagnostic(path: path, actual: "a switch requires cases from one enum declaration")
+                    }
                     var children: [(expression: StateExpr, path: String)] = [(subject, "\(path).subject")]
                     var childScopes = [scope]
-                    var compiledArms: [CompiledVariantArm] = []
+                    var binders: [[BinderID?]] = []
                     for (index, arm) in arms.enumerated() {
                         let armPath = "\(path).arms[\(index)]"
                         let names = arm.bindings.compactMap { $0 }
                         let nested = try bind(names, at: "\(armPath).bindings", scope: scope)
-                        compiledArms.append(.init(caseName: arm.caseName, labels: arm.labels, binders: try arm.bindings.map { name in
+                        binders.append(try arm.bindings.map { name in
                             try name.map { try bound($0, in: nested, at: armPath) }
-                        }, tag: arm.tag, tagField: arm.tagField))
+                        })
                         children.append((arm.body, "\(armPath).body"))
                         childScopes.append(nested)
                     }
-                    schedule(children, at: path, scope: scope, childScopes: childScopes, build: {
-                        .init(operation: .variantSwitch(compiledArms), children: $0.map(\.expression))
+                    schedule(children, at: path, scope: scope, childScopes: childScopes, build: { results in
+                        var loweredArms: [CompiledVariantArm] = []
+                        for (index, arm) in arms.enumerated() {
+                            loweredArms.append(try .init(declaration: arm.declaration, binders: binders[index],
+                                body: results[index + 1].expression))
+                        }
+                        guard let first = loweredArms.first else { throw Self.invalidTraversal(at: path) }
+                        let selection = try CompiledVariantSwitch(variant: variant, subject: results[0].expression,
+                            first: first, remaining: Array(loweredArms.dropFirst()))
+                        return .init(operation: .variantSwitch(selection), children: [])
                     }, on: &tasks)
                     }()
                 case .letIn(let operators, let body):

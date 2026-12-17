@@ -1269,9 +1269,8 @@ enum AlgorithmLowerer {
                 return expression.isSwiftLetValue ? .swiftLetValue(name, initializer, result) : .letValue(name, initializer, result)
             case .variantSwitch(let subject, let arms):
                 return .variantSwitch(rewritten(subject, localRoots: localRoots), arms.map { arm in
-                    StateVariantArm(caseName: arm.caseName, labels: arm.labels, bindings: arm.bindings,
-                        body: rewritten(arm.body, localRoots: localRoots.subtracting(arm.bindings.compactMap { $0 })),
-                        tag: arm.tag, tagField: arm.tagField)
+                    arm.updating(bindings: arm.bindings,
+                        body: rewritten(arm.body, localRoots: localRoots.subtracting(arm.bindings.compactMap { $0 })))
                 })
             case .letIn(let operators, let body):
                 return .letIn(

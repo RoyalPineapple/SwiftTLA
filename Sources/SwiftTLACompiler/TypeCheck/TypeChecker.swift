@@ -1334,18 +1334,18 @@ package struct TypeChecker: Sendable {
             guard let expression = ancestors.last else {
                 throw CompiledValueType.diagnostic("checking", "missing checked occurrence")
             }
-            if refineOperands, case .caseExpr(let selection) = expression.operation {
+            if refineOperands, expression.isSelection {
                 let before = pending.count
                 pending.append(.completeOccurrence(annotation))
-                try selection.forEachOperand(reversed: true) { role, source in
-                    let operand = IRExpr.OperandRole.selection(role)
+                try expression.forEachStructuralOperand(reversed: true) { operand, source in
                     guard let child = structuredFrames.last?[operand] else {
-                        throw CompiledValueType.diagnostic("case", "missing checked arm operand")
+                        throw CompiledValueType.diagnostic(expression.diagnosticName, "missing checked arm operand")
                     }
                     let expected: CompiledValueType
-                    switch role {
-                    case .condition: expected = .bool
-                    case .value, .otherwise: expected = annotation.computationType
+                    switch operand {
+                    case .selection(.condition): expected = .bool
+                    case .selection, .variant(.body): expected = annotation.computationType
+                    case .variant(.subject), .fold, .ordinary: return
                     }
                     if child.resultType != expected {
                         pending.append(contentsOf: [.discard, .retainStructuredOperand(operand), .check(source, expected: expected)])
@@ -1430,13 +1430,13 @@ package struct TypeChecker: Sendable {
                         ancestors.append(expression)
                         structuredFrames.append([:])
                         pending.append(.caseOperands(.condition(0), type: expected, expected: expected))
-                    case .variantSwitch:
-                        // The subject first: its variant gives each arm's payload types.
+                    case .variantSwitch(let selection):
+                        // The subject first: its type must be the enum whose cases the arms name.
                         ancestors.append(expression)
-                        operandFrames.append([:])
+                        structuredFrames.append([:])
                         pending.append(contentsOf: [
-                            .variantArm(index: 1, type: expected, expected: expected),
-                            .discard, .retainOperand(0), .check(expression.children[0], expected: .unknown)
+                            .variantArm(index: 0, type: expected, expected: expected),
+                            .discard, .retainStructuredOperand(.variant(.subject)), .check(selection.subject, expected: .unknown)
                         ])
                     case .recordAccess(_):
                         let source = expression.children[0]
@@ -2485,33 +2485,22 @@ package struct TypeChecker: Sendable {
                     }()
                 case .variantArm(let index, let type, let expected):
                     try { () throws in
-                    guard let expression = ancestors.last, case .variantSwitch(let arms) = expression.operation,
-                          let subject = operandFrames.last?[0] else {
+                    guard case .variantSwitch(let selection)? = ancestors.last?.operation,
+                          let subject = structuredFrames.last?[.variant(.subject)] else {
                         throw CompiledValueType.diagnostic("variant", "missing checked switch")
                     }
-                    guard case .named(let name) = subject.resultType, let variant = enums.variants[name] else {
-                        throw CompiledValueType.diagnostic("variant", "a switch reads a value of an enum with payloads, "
-                            + "not \(subject.resultType.swiftType)")
-                    }
-                    if index == expression.children.count {
+                    if index == 0 { try selection.validateSubject(subject.resultType, in: enums) }
+                    if index == selection.armCount {
                         let checked = try checkedType(type, expected: expected)
                         results.append(checked.type)
-                        try finish(.init(type: checked.type, computationType: checked.computationType,
-                            operandContexts: [subject.resultType] + Array(repeating: checked.computationType, count: arms.count)),
-                            in: &self)
+                        try finish(checked, in: &self)
                         return
                     }
-                    let arm = arms[index - 1]
-                    guard let declared = variant.variantCase(named: arm.caseName), declared.payload.count == arm.binders.count else {
-                        throw CompiledValueType.diagnostic("variant.\(name)", "\(name) has no case \(arm.caseName) "
-                            + "with \(arm.binders.count) payload values")
-                    }
-                    for (binder, payload) in zip(arm.binders, declared.payload) {
-                        if let binder { bindings[binder] = payload }
-                    }
+                    let arm = selection.arm(at: index)
+                    for payload in arm.boundPayloads { bindings[payload.binder] = payload.type }
                     pending.append(contentsOf: [
                         .variantArmValue(index: index + 1, expected: expected),
-                        .retainOperand(index), .check(expression.children[index], expected: type)
+                        .retainStructuredOperand(.variant(.body(index))), .check(arm.body, expected: type)
                     ])
                     }()
                 case .variantArmValue(let index, let expected):
