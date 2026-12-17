@@ -5,6 +5,7 @@ import TicketBooking
 
 public enum TicketOfficeCheckCommand {
     private struct Input: Decodable {
+        let runID: String
         let reserveFirst: Bool
         let property: String
         let expectation: ValidationExpectation
@@ -65,7 +66,7 @@ public enum TicketOfficeCheckCommand {
             checking: expectsViolation ? [] : [.oneSeat], expectingViolations: expectsViolation ? [.oneSeat] : [], deadlock: nil)
         let request = try BuildCheckRequest(name: "oneSeat", scenario: scenario, maximumStates: input.maximumStates,
             timeoutSeconds: input.timeoutSeconds, stateComparison: input.comparison)
-        let origin = BuildCheckOrigin(runID: UUID().uuidString, toolVersions: input.toolVersions)
+        let origin = BuildCheckOrigin(runID: input.runID, toolVersions: input.toolVersions)
         if let file = input.manifest, let directory = input.cacheDirectory, let stage = input.stagingDirectory {
             let manifest = try JSONDecoder().decode(BuildCheckInputManifest.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
             let cache = BuildCheckCache(directory: URL(fileURLWithPath: directory))

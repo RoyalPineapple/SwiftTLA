@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 
 def validate_host_result(output, request):
@@ -75,6 +76,9 @@ def validate_host_result(output, request):
     if output["source"] == "reused" and (request["fresh"] or request["manifest"] is None or not completed
                                          or output.get("stagedEntry") is not None or not cacheable_observation(receipt)):
         raise ValueError("unexpected reused checker evidence")
+    # A fresh receipt carries this invocation's ID. A reused one keeps the ID of the run that produced it.
+    if (origin["runID"] == request["runID"]) != (output["source"] == "fresh"):
+        raise ValueError("checker receipt belongs to another run")
 
 
 def cacheable_observation(receipt):
@@ -168,6 +172,7 @@ def main():
         versions[tool] = version
 
     invocation = {
+        "runID": str(uuid.uuid4()),
         "reserveFirst": args.reserve_first == "true",
         "property": args.property,
         "expectation": args.expect,
