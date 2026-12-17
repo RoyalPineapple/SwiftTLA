@@ -1870,5 +1870,15 @@
     "expect_layer": "tests",
     "expect_test": "RefinementDeclarationTests/rejectsForeignAbstractOwner",
     "why": "A mapping for one module binds to the same-named variable of another, and the refinement is checked against the wrong behavior."
+  },
+  {
+    "id": "direct-machine-declares-update-type",
+    "construct": "update type of a machine whose steps each have one outcome",
+    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",
+    "find": "            if case .updates = stepImplementation(of: $0) { true } else { false }",
+    "replace": "            if case .updates = stepImplementation(of: $0) { true } else { true }",
+    "expect_layer": "tests",
+    "expect_test": "UpdateTypeEmissionTests/singleOutcomeMachine",
+    "why": "The emitter and the validator read one selection, so both accept the unused type. Only the hand-written expectation for a machine with direct steps sees it."
   }
 ]

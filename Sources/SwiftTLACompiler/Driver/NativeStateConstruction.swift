@@ -24,18 +24,10 @@ enum NativeStateConstruction {
         let hidden = layout.variables.filter { !$0.exposesPublicState }.map { slots[$0.id]! }
         let structs = members.compactMap { $0.as(StructDeclSyntax.self) }
         let updates = structs.filter { $0.name.text == "_Updates" }
-        guard updates.count == 1, let update = updates.first,
-              let applying = method(named: "applying", in: update.memberBlock.members.map(\.decl)),
-              let body = applying.body, body.statements.count == 1,
-              let snapshot = body.statements.first.flatMap(FieldIdentityProjection.expression) else {
-            throw invalid("expected the direct successor constructor", at: source)
+        guard updates.count == (emitter.needsUpdateType ? 1 : 0) else {
+            throw invalid("expected one update type when a step collects updates, and none otherwise", at: source)
         }
-        let parameter = applying.signature.parameterClause.parameters
-        guard parameter.count == 1, parameter.first?.firstName.text == "to", parameter.first?.secondName?.text == "state",
-              parameter.first?.type.as(IdentifierTypeSyntax.self)?.name.text == "Snapshot" else {
-            throw invalid("expected the original Snapshot for successor construction", at: applying)
-        }
-        try validateSuccessor(snapshot, fields: fields, hidden: hidden)
+        if let update = updates.first { try validateUpdate(update, fields: fields, hidden: hidden) }
 
         guard let initial = method(named: "_initialStates", in: members), let initialBody = initial.body else {
             throw invalid("expected the initial outcome constructor", at: source)
@@ -47,6 +39,20 @@ enum NativeStateConstruction {
             throw invalid("expected one Snapshot published as the initial result", at: initial)
         }
         try validateInitial(published, fields: fields, hidden: hidden)
+    }
+
+    private static func validateUpdate(_ update: StructDeclSyntax, fields: [Field], hidden: [String]) throws {
+        guard let applying = method(named: "applying", in: update.memberBlock.members.map(\.decl)),
+              let body = applying.body, body.statements.count == 1,
+              let snapshot = body.statements.first.flatMap(FieldIdentityProjection.expression) else {
+            throw invalid("expected the direct successor constructor", at: update)
+        }
+        let parameter = applying.signature.parameterClause.parameters
+        guard parameter.count == 1, parameter.first?.firstName.text == "to", parameter.first?.secondName?.text == "state",
+              parameter.first?.type.as(IdentifierTypeSyntax.self)?.name.text == "Snapshot" else {
+            throw invalid("expected the original Snapshot for successor construction", at: applying)
+        }
+        try validateSuccessor(snapshot, fields: fields, hidden: hidden)
     }
 
     private static func method(named name: String, in declarations: [DeclSyntax]) -> FunctionDeclSyntax? {

@@ -14,11 +14,10 @@ struct AuthoredStorageTests {
         for (name, source) in members {
             #expect(!source.contains("NativeRecord"), "\(name) declares or uses a mirror record")
         }
-        let updates = try #require(members["_Updates"])
-        let application = try #require(updates.split(separator: "\n").first { $0.contains("Snapshot(state: State(") })
-        let fields = application.components(separatedBy: "links:")
-        try #require(fields.count == 2, "\(application)")
-        #expect(!application.contains("checkedProjection(") && !application.contains("_nativeCheckedProjection("))
+        // `mark` writes the note. Its successor carries the stored dictionaries themselves.
+        let mark = try #require(members["_visitSuccessors2"])
+        let successor = try #require(mark.split(separator: "\n").first { $0.contains("Snapshot(state: State(") })
+        #expect(successor.contains("State(note: _value_note_0, counts: state.state.counts, links: state.state.links)"), "\(successor)")
         let generated = members.values.joined(separator: "\n")
         #expect(!generated.contains("checkedProjection(") && !generated.contains("_nativeCheckedProjection("))
     }

@@ -198,7 +198,6 @@ extension SwiftEmitter {
     }
 
     private mutating func machineBody(nested: Bool) throws -> [DeclSyntax] {
-        let api = model.api
         let configurationParameters = machineParameters
         let configurationArguments = machineArguments
         let appendedParameters = configurationParameters.isEmpty ? "" : ", \(configurationParameters)"
@@ -207,10 +206,11 @@ extension SwiftEmitter {
             configurationArguments: configurationArguments)
         declarations += try formalProjectionDeclarations()
         declarations += try actionDeclarations()
-        declarations += try updateDeclarations()
+        declarations += try branchLocationDeclarations()
+        if needsUpdateType { declarations += try updateDeclarations() }
         declarations += try initialDeclarations(parameters: configurationParameters, arguments: configurationArguments)
-        let emittedActionIDs = Set(api.actions.map(\.compiledAction)).union(enabledActionIDs)
-        if !emittedActionIDs.isEmpty {
+        let emitted = emittedActions
+        if !emitted.isEmpty {
             declarations += try nativeDeclarations("""
             private struct _StopSuccessorTraversal: Error {
                 let cause: (any Error)?
@@ -221,7 +221,7 @@ extension SwiftEmitter {
         // The step body of each action with one outcome at most: the checker, `send` and the run all take it.
         declarations += try processTransitionDeclarations()
         var bodies: [ActionID: StepBody] = [:]
-        for action in program.behavior.actions where emittedActionIDs.contains(action.id) {
+        for action in emitted {
             let implementation = try actionImplementation(action, configurationParameters: appendedParameters)
             declarations += implementation.declarations
             bodies[action.id] = implementation.body
@@ -734,7 +734,14 @@ extension SwiftEmitter {
         return "Snapshot(state: \(publicState)\(privateFields))"
     }
 
-    func updateDeclarations() throws -> [DeclSyntax] {
+    private func branchLocationDeclarations() throws -> [DeclSyntax] {
+        guard !branchLocations.isEmpty else { return [] }
+        let locations = branchLocations.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ",\n")
+        return try nativeDeclarations(
+            "public static var authoredBranchLocations: [\(nativeIntType): SwiftTLA.AuthoredBranchLocation] { [\(locations)] }")
+    }
+
+    private func updateDeclarations() throws -> [DeclSyntax] {
         let fields = try program.layout.variables.map {
             "var \(variable($0.id)): \(try swiftType(program.variableTypes[$0.id]!))? = nil"
         }.joined(separator: "\n")
@@ -764,7 +771,6 @@ extension SwiftEmitter {
                 return result
             }
         """
-        let locations = branchLocations.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: ",\n")
         let publicFields = model.api.variables.map { field in
             let previous = "state.state.\(field.swiftIdentifier)"
             let slot = variable(field.id)
@@ -783,7 +789,6 @@ extension SwiftEmitter {
         let hiddenFields = hiddenSlots.map { ", \($0): \($0) ?? state.\($0)" }.joined()
         let updated = "Snapshot(state: State(\(publicFields))\(hiddenFields))"
         let declarations = try nativeDeclarations("""
-        \(locations.isEmpty ? "" : "public static var authoredBranchLocations: [\(nativeIntType): SwiftTLA.AuthoredBranchLocation] { [\(locations)] }")
         private struct _Updates: Sendable {
             \(armMembers)
             \(fields)
@@ -1316,23 +1321,22 @@ extension SwiftEmitter {
         defer { checkingContextName = previous }
         let name = model.api.actions.first { $0.compiledAction == action.id }?.swiftIdentifier
             ?? action.declaration.name
-        if let plan = model.fieldIdentityPlans[action.id] {
+        let line: [CompactStep]?
+        switch stepImplementation(of: action) {
+        case .fieldIdentity(let plan):
             return try fieldIdentityStep(action, plan: plan, name: name.filter { $0 != "`" })
-        }
-        if let edge = model.processTransitionPlans[action.id] {
+        case .process(let edge):
             return try processActionImplementation(action, edge: edge, name: name.filter { $0 != "`" })
+        case .body(let steps):
+            let body = try stepBody(action, steps: steps, name: name.filter { $0 != "`" })
+            return ([body.declaration], body)
+        case .updates(let steps): line = steps
         }
         let signature = try updateSignature(action, configurationParameters: configurationParameters)
         let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
-        if let steps = inlineSteps(of: action) {
-            let body = try stepBody(action, steps: steps, name: name.filter { $0 != "`" })
-            return ([body.declaration], body)
-        }
-        switch stepPath(for: action) {
-        case .straightLine(let steps, _):
+        if let steps = line {
             let declaration = try compactTransition(steps, action: action.id, signature: signature, name: name, guards: guards)
             return ([guards?.outlining(declaration) ?? declaration], nil)
-        case .inPlace, .tree: break
         }
         let fragments = NativeExpressionFragments()
         // Every action part reads the visitor's one snapshot `state`.
@@ -2305,6 +2309,16 @@ enum StepPath {
     case tree(TreeStepReason)
 }
 
+/// The declaration the machine emits for the step of one action.
+enum StepImplementation {
+    case fieldIdentity(NativeFieldIdentityPlan)
+    case process(NativeProcessTransitionPlan.Edge)
+    /// One body that writes the variables it is given.
+    case body([CompactStep])
+    /// A visitor that collects each outcome as `_Updates`: over one straight line, or over a tree when nil.
+    case updates([CompactStep]?)
+}
+
 enum CompactStep {
     case binding(IRDefinition, IRExpr, [BinderID])
     case write(VariableID, IRExpr, [BinderID])
@@ -2338,6 +2352,27 @@ enum CompactStep {
 }
 
 extension SwiftEmitter {
+    /// The actions the machine implements: its public actions, and those whose enabledness it reads.
+    var emittedActions: [CompiledAction] {
+        let ids = Set(model.api.actions.map(\.compiledAction)).union(enabledActionIDs)
+        return program.behavior.actions.filter { ids.contains($0.id) }
+    }
+
+    /// Whether the machine declares `_Updates`. Only the visitors that collect outcomes use it.
+    var needsUpdateType: Bool {
+        emittedActions.contains {
+            if case .updates = stepImplementation(of: $0) { true } else { false }
+        }
+    }
+
+    func stepImplementation(of action: CompiledAction) -> StepImplementation {
+        if let plan = model.fieldIdentityPlans[action.id] { return .fieldIdentity(plan) }
+        if let edge = model.processTransitionPlans[action.id] { return .process(edge) }
+        if let steps = inlineSteps(of: action) { return .body(steps) }
+        guard case .straightLine(let steps, _) = stepPath(for: action) else { return .updates(nil) }
+        return .updates(steps)
+    }
+
     /// Reads `body` as one straight line of steps, or gives the first reason it has to be a tree of outcomes.
     func stepShape(for action: CompiledAction, body: IRAction) -> StepShape {
         enum Segment {
