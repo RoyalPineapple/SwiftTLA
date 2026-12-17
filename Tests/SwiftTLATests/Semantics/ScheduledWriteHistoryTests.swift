@@ -69,13 +69,9 @@ import UpstreamParity
 
     @Test("Only values that can reach a write failure are projected")
     func generatedHistoryProjections() throws {
-        let source = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
-        let file = SwiftParser.Parser.parse(source: source)
-        let expander = ExecutableFieldIdentityTests()
-        func expandedCalls(for name: String) throws -> IdentityStepSites {
-            let model = try #require(file.statements.compactMap { $0.item.as(SwiftSyntax.StructDeclSyntax.self) }
-                .first { $0.name.text == name })
-            let emitted = try expander.expandedModel("import SwiftTLA\nimport SwiftTLAMacros\n" + model.trimmedDescription)
+        func expandedCalls(for file: String) throws -> IdentityStepSites {
+            let source = try String(contentsOf: testSourceFile(file), encoding: .utf8)
+            let emitted = try ExecutableFieldIdentityTests().expandedModel(source)
             let calls = IdentityStepSites(viewMode: .sourceAccurate)
             calls.walk(SwiftParser.Parser.parse(source: emitted))
             return calls
@@ -97,7 +93,7 @@ import UpstreamParity
             return try (writtenTargets("_nativeRecordReachedWrite"), writtenTargets("_nativeRecordReachedWriteFailure"),
                 actionCalls("_nativeWriteHistoryCheckpoint").count)
         }
-        let continuations = try expandedCalls(for: "WriteHistoryContinuations")
+        let continuations = try expandedCalls(for: "WriteHistoryContinuations.swift")
         let infallible = try targets(in: continuations, action: 0)
         #expect(infallible.writes.isEmpty && infallible.failures.isEmpty && infallible.checkpoints == 0)
         let final = try targets(in: continuations, action: 1)
@@ -105,7 +101,7 @@ import UpstreamParity
         let middle = try targets(in: continuations, action: 2)
         #expect(middle.writes == ["0"] && middle.failures == ["1"] && middle.checkpoints == 1)
 
-        let nested = try targets(in: expandedCalls(for: "ScheduledWriteHistoryMatrix"), action: 4)
+        let nested = try targets(in: expandedCalls(for: fixture), action: 4)
         // The successful sibling also writes y, but only the failing sibling's y belongs to the prefix.
         // The third route has a false guard before its potentially throwing RHS.
         #expect(nested.writes.sorted() == ["0", "1", "2"])

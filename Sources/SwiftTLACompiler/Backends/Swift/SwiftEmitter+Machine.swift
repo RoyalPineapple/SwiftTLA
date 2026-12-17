@@ -1290,6 +1290,9 @@ extension SwiftEmitter {
                 if observed.contains(write.definition.binder) {
                     prefix.append(writeHistoryScopeSource)
                     prefix.append(try reachedWriteSource(write.definition, value: binder(write.definition.binder), type: write.type))
+                } else {
+                    // Leaf sharing can remove the last forwarded argument. Its RHS must still execute.
+                    prefix.append("_ = \(binder(write.definition.binder))")
                 }
             }
             return """
