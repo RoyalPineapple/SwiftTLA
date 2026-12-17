@@ -6,7 +6,7 @@ SwiftTLA uses a [defined subset of Swift](Documentation/ModelAuthoring.md#langua
 
 The native checker explores the same generated machine your app runs. When a rule breaks, inspect the sequence of actions that led there. You can also export the model to TLA+ and check it independently with TLC.
 
-[Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Validation](#from-five-states-to-33-million)
+[Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Validation](#from-five-states-to-33-million) · [Philosophy](AGENTS.md#philosophy)
 
 ## Two buyers, one seat
 
@@ -136,6 +136,10 @@ Use Swift 6.2 or newer. The examples on this page use the struct-model authoring
 ```
 
 In Xcode, select your local SwiftTLA checkout and add both products. [Complete setup instructions](Documentation/GettingStarted.md#try-it-in-swift)
+
+## Philosophy
+
+SwiftTLA aims for one reaction: *I cannot believe this is ordinary Swift*, and then the discovery that it really is. The machine you check is the machine you run. Ten principles guide every design, plan and review: [read the SwiftTLA philosophy](AGENTS.md#philosophy).
 
 ## Documentation
 
