@@ -16,23 +16,25 @@ public struct BuildCheckResult: Sendable {
     public func decision(policy: BuildCheckPolicy) -> BuildCheckDecision {
         let actions = receipt.counterexample?.steps.compactMap(\.action) ?? []
         let trace = actions.isEmpty ? "" : " Trace: " + actions.joined(separator: " → ") + "."
+        let reasons = receipt.exactIssues.map(\.explanation).joined(separator: "; ")
+        // A property can hold only because a full queue or a VIEW hid a state. The diagnostic states that beside the result.
+        let detail = trace + (reasons.isEmpty ? "" : " Search limits: \(reasons).")
         var errors: [BuildCheckDiagnostic] = []
         for name in receipt.properties.keys.sorted() {
             if let result = receipt.properties[name], let seen = result.observed, seen != result.expected {
                 errors.append(.init(severity: .error,
-                    message: "\(receipt.request.name): \(name) was \(seen.rawValue), expected \(result.expected.rawValue)." + trace,
+                    message: "\(receipt.request.name): \(name) was \(seen.rawValue), expected \(result.expected.rawValue)." + detail,
                     location: receipt.propertyLocations[name]))
             }
         }
         if let deadlock = receipt.deadlock, let seen = deadlock.observed, seen != deadlock.expected {
             errors.append(.init(severity: .error,
-                message: "\(receipt.request.name): deadlock freedom was \(seen.rawValue), expected \(deadlock.expected.rawValue)." + trace,
+                message: "\(receipt.request.name): deadlock freedom was \(seen.rawValue), expected \(deadlock.expected.rawValue)." + detail,
                 location: nil))
         }
         if !errors.isEmpty { return .init(severity: .error, diagnostics: errors) }
         if receipt.exactIssues.isEmpty { return .init(severity: .success, diagnostics: []) }
         let severity: BuildCheckSeverity = policy == .strict ? .error : .warning
-        let reasons = receipt.exactIssues.map(\.explanation).joined(separator: "; ")
         let message = "\(receipt.request.name): \(reasons). \(receipt.summary)"
         return .init(severity: severity, diagnostics: [.init(severity: severity, message: message, location: nil)])
     }

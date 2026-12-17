@@ -105,6 +105,32 @@ struct BuildCheckTests {
         #expect(!FileManager.default.fileExists(atPath: directory.path))
     }
 
+    @Test("A wrong expectation is reported with the limits of the search that produced the result")
+    func mismatchStatesSearchLimits() throws {
+        func diagnostic(_ result: BuildCheckResult) throws -> String {
+            let decision = result.decision(policy: .warn)
+            #expect(decision.severity == .error)
+            #expect(decision.diagnostics.count == 1)
+            return try #require(decision.diagnostics.first).message
+        }
+        let queue = CapacityOne.Machine.ValidationScenario.run("one waiting", checking: [],
+            expectingViolations: [.NoThreeWaiting], deadlock: nil)
+        let queueRequest = try BuildCheckRequest(name: "queue", scenario: queue, maximumStates: 100, timeoutSeconds: 30)
+        let full = try diagnostic(BuildCheck.run(request: queueRequest, scenario: queue, origin: origin))
+        #expect(full.contains("was satisfied, expected violated. Search limits: a full message queue refused "))
+
+        let projected = Scenario.run("viewed", configuration: .init(violate: true), checking: [],
+            expectingViolations: [.bounded], deadlock: nil, view: .collapse)
+        let viewed = try diagnostic(BuildCheck.run(request: request(for: projected), scenario: projected, origin: origin))
+        #expect(viewed.contains("bounded was satisfied, expected violated. Search limits: search used VIEW"))
+
+        // The control: an exact, complete search has no limits to state.
+        let safe = Scenario.run("safe", configuration: .init(violate: false), checking: [],
+            expectingViolations: [.bounded], deadlock: nil)
+        let complete = try diagnostic(BuildCheck.run(request: request(for: safe), scenario: safe, origin: origin))
+        #expect(complete == "counter-check: bounded was satisfied, expected violated.")
+    }
+
     @Test("The request rejects missing selections and invalid resource limits")
     func invalidRequest() throws {
         let empty = Scenario.run("nothing", configuration: .init(violate: false), checking: [], deadlock: nil)

@@ -2260,5 +2260,15 @@
     "expect_layer": "tests",
     "expect_test": "BuildCheckCacheTests/rejectsContradictoryScope",
     "why": "A stored receipt that reports excluded candidates or a full queue is reused as a complete check."
+  },
+  {
+    "id": "build-check-mismatch-hides-search-limits",
+    "construct": "diagnostic of a wrong expectation",
+    "file": "Sources/SwiftTLABuildChecks/BuildCheck.swift",
+    "find": "(reasons.isEmpty ? \"\" : \" Search limits: \\(reasons).\")",
+    "replace": "\"\"",
+    "expect_layer": "tests",
+    "expect_test": "BuildCheckTests/mismatchStatesSearchLimits",
+    "why": "A property that held only because a full queue refused a step is reported as satisfied without saying so."
   }
 ]
