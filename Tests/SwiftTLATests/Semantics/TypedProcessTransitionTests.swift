@@ -141,6 +141,55 @@ struct TypedProcessTransitionTests {
                 || twice.output.contains("used after consume")), "\(twice.output)")
     }
 
+    @Test("The process marker rejects another process at the same locations, and the locations reject it elsewhere")
+    func processMarker() throws {
+        let authored = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
+        let compilation = try ModelSourceCompiler.parseAndVerify(modelDeclaration(authored))
+        let source = try expandedModel(authored)
+        try ProcessTransitionValidation.validate(in: modelDeclaration(source), for: compilation)
+        let collect = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "collect" }).id.ordinal
+        func location(_ name: String) throws -> String {
+            let control = try #require(compilation.program.layout.controlLocations.first { $0.sourceName == name })
+            return "_TurnLocation\(control.id.ordinal)"
+        }
+
+        /// Prepares `collect` for `_Process1` at the given locations.
+        func prepared(from entry: String, to exit: String, declaring process: String) throws -> String {
+            let machine = try machineDeclaration(in: modelDeclaration(source))
+            let prepare = try #require(machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+                .first { $0.name.text == "_prepareTurn\(collect)" })
+            let calls = TurnCalls(viewMode: .sourceAccurate)
+            calls.walk(prepare)
+            let factories = calls.calls["complete\(collect)", default: []]
+            try #require(factories.count == 1)
+            let changed = replacing(factories[0].calledExpression,
+                with: "PreparedTransition<_Process1, \(try location(entry)), \(try location(exit))>.complete\(collect)", in: source)
+            let owner = try #require(machineDeclaration(in: modelDeclaration(changed)).memberBlock.members
+                .compactMap { $0.decl.as(EnumDeclSyntax.self) }.first { $0.name.text == "_Process0" })
+            return replacing(owner, with: "\(owner.trimmedDescription)\n\(process)", in: changed)
+        }
+
+        let distinct = "private enum _Process1 {}"
+        // The alias removes the only difference between the two process types.
+        let indistinct = "private typealias _Process1 = _Process0"
+        let baseline = try runClient(source, run: false)
+        try #require(baseline.status == 0, "\(baseline.output)")
+        let foreign = try prepared(from: "collect", to: "finish", declaring: distinct)
+        let rejected = try runClient(foreign, run: false)
+        #expect(rejected.status != 0, "\(rejected.output)")
+        #expect(rejected.output.contains("error:") && rejected.output.contains("_Process1"), "\(rejected.output)")
+        #expect(throws: SourceParseDiagnostic.self) {
+            try ProcessTransitionValidation.validate(in: modelDeclaration(foreign), for: compilation)
+        }
+        let accepted = try runClient(prepared(from: "collect", to: "finish", declaring: indistinct), run: false)
+        #expect(accepted.status == 0, "\(accepted.output)")
+
+        // Each process owns its control locations, so a turn of another process also has other location types.
+        let elsewhere = try runClient(prepared(from: "finish", to: "Done", declaring: indistinct), run: false)
+        #expect(elsewhere.status != 0, "\(elsewhere.output)")
+        #expect(try elsewhere.output.contains("error:") && elsewhere.output.contains(location("Done")), "\(elsewhere.output)")
+    }
+
     @Test("A forged location marker and a wrong shared Snapshot commit both fail the independent control check")
     func markerAndCommitMutations() throws {
         let authored = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
