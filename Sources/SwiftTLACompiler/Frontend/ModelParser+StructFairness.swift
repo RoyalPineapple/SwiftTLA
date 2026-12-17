@@ -49,8 +49,17 @@ extension ParserSession {
         _ property: StructModelSyntax.CheckingProperty, model: StructModelSyntax
     ) throws(SourceParseDiagnostic) -> [FairnessCondition] {
         let primitives = ModelPrimitiveBindings(model: model.model)
-        guard let call = Self.singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self),
-              let operation = try primitives.fairnessOperation(in: call), ["weak", "strong"].contains(operation.baseName.text),
+        let written = Self.singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self)
+        var resolved: DeclReferenceExprSyntax?
+        if let written { resolved = try primitives.fairnessOperation(in: written) }
+        // Fairness is written on the thing that is fair. A process family's fairness belongs on its `@Process`.
+        if let written, let kind = resolved?.baseName.text, ["weakForEachProcess", "strongForEachProcess"].contains(kind) {
+            let strength = kind == "strongForEachProcess" ? "strong" : "weak"
+            throw SourceParseDiagnostic(message: "Write a process family's fairness on the process: "
+                + "`@Process(\"Name\", fairness: .\(strength))`, or `.\(strength)(excluding: [Position.turn])` to leave out turns.",
+                source: written)
+        }
+        guard let call = written, let operation = resolved, ["weak", "strong"].contains(operation.baseName.text),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, let target = call.arguments.first else {
             throw SourceParseDiagnostic(message: "Write one .weak or .strong fairness rule.", source: property.body)
         }
@@ -76,6 +85,8 @@ extension ParserSession {
         } else if name == "next" {
             base = strong ? .strongFairnessNext : .weakFairnessNext
         } else if let action = model.actions.first(where: { $0.function.name.sourceIdentifierName == name }) {
+            try rejectFairnessOfOneAction(action, strong: strong, projection: arguments.dropFirst().first?.expression,
+                parameterized: !property.parameters.isEmpty, source: call)
             base = strong ? .strongFairness(action.formalName) : .weakFairness(action.formalName)
         } else {
             throw SourceParseDiagnostic(message: "Select an action declared by this model.", source: family)
@@ -111,6 +122,23 @@ extension ParserSession {
             conditions.append(.projected(base, projection))
         }
         return conditions
+    }
+
+    /// Fairness is written on the thing that is fair. `@Action(fairness:)` lowers one action's rule, and `on:` a model
+    /// property, to the same condition, so a property that says only that is a second spelling. A process turn has no
+    /// `@Action`, a parameter quantifies the rule, and `@Action(on:)` names only a model property: those stay here.
+    private func rejectFairnessOfOneAction(
+        _ action: StructModelSyntax.ActionMethod, strong: Bool, projection: ExprSyntax?, parameterized: Bool,
+        source: FunctionCallExprSyntax
+    ) throws(SourceParseDiagnostic) {
+        guard !action.isProcessTurn, !parameterized else { return }
+        var replacement = "fairness: .\(strong ? "strong" : "weak")"
+        if let projection {
+            guard let property = projection.as(DeclReferenceExprSyntax.self), property.argumentNames == nil else { return }
+            replacement += ", on: \\Self.\(property.baseName.text)"
+        }
+        throw SourceParseDiagnostic(message: "Write the fairness of one action on the action: "
+            + "`@Action(\(String(reflecting: action.formalName)), \(replacement))`.", source: source)
     }
 
     /// The existing process-group rule quantifies the first argument and existentially

@@ -80,7 +80,7 @@ package struct KVsnapModel {
         return (1..<end).map { position in ordering[position]! }
     }
 
-    @Process("KVsnap")
+    @Process("KVsnap", fairness: .weak)
     static func transaction(@In(\Self.transactions) id: Transaction) async throws {
         try await start(id)
         try await read(id)
@@ -134,7 +134,6 @@ package struct KVsnapModel {
     }
 
     @Symmetry("TxId") var transactionSymmetry: Set<Transaction> { Set(Transaction.allCases) }
-    @Fairness var transactionFairness: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
 
     @Invariant("SnapshotIsolation") var snapshotIsolation: Bool {
         cc.SnapshotIsolation(Self.initialState(Self.keys), FunctionOperators.range(ops))

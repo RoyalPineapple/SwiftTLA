@@ -30,11 +30,22 @@ struct ProjectedStuttering {
     var progress: Int = 0
     var noise: Int = 0
 
-    @Action("toggle") mutating func toggle() {
+    @Action("toggle", fairness: .weak, on: \Self.progress) mutating func toggle() {
         noise = 1 - noise
     }
 
-    @Fairness var weakProgress: FairnessRule<Action> { .weak(.toggle, on: progress) }
-    @Fairness var strongProgress: FairnessRule<Action> { .strong(.toggle, on: progress) }
+    @Temporal("Changed") var changed: TemporalProperty { .eventually(noise == 1) }
+}
+
+// One action carries one fairness, so strong fairness on the same unchanged projection is its own model.
+@TLAModel
+struct StronglyProjectedStuttering {
+    var progress: Int = 0
+    var noise: Int = 0
+
+    @Action("toggle", fairness: .strong, on: \Self.progress) mutating func toggle() {
+        noise = 1 - noise
+    }
+
     @Temporal("Changed") var changed: TemporalProperty { .eventually(noise == 1) }
 }

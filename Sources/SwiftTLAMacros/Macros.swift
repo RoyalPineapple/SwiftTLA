@@ -42,7 +42,8 @@ public macro Action(_ name: StaticString, fairness: ActionFairness) =
 public macro Action(_ name: StaticString, fairness: ActionFairness, on value: AnyKeyPath) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A fairness obligation on a struct model, optionally quantified over one method parameter.
+/// A fairness obligation that is not one action or one process: the whole next step, a group of actions taken
+/// together, or a selectable profile, optionally quantified over one method parameter.
 /// `@Fairness var progress: FairnessRule<Action> { .weak(.next) }`
 @attached(peer)
 public macro Fairness() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
@@ -151,6 +152,11 @@ public macro Refinement(_ name: StaticString? = nil, behavior: ModelBehavior = .
 /// An explicit algorithm name preserves the spelling in an existing PlusCal specification.
 @attached(peer)
 public macro Process(_ name: StaticString? = nil, label: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// A process family whose every member is fair: `@Process("Bakery", fairness: .weak)`. Leave out turns where a member
+/// may stop forever with `.weak(excluding: [Position.outside])`.
+@attached(peer)
+public macro Process(_ name: StaticString? = nil, label: StaticString? = nil, fairness: ProcessFamilyFairness) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// A framed procedure called at the end of a process turn. A synchronous method supplies one turn.
 /// An asynchronous method awaits its labeled turns. `@TLAName` preserves a turn's formal label.

@@ -38,7 +38,7 @@ package struct DijkstraMutexModel {
         })
     }
 
-    @Process("DijkstraMutex")
+    @Process("DijkstraMutex", fairness: .weak)
     static func compete(@In(\Self.processes) process: Process) async throws {
         while true {
             try await announceIntent(process)
@@ -138,7 +138,6 @@ package struct DijkstraMutexModel {
     @TLAName("ncs")
     func nonCritical(_ process: Process) {}
 
-    @Fairness var progress: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
     @Fairness var NonCriticalMayStutter: FairnessRule<Action> { .excluding([.nonCritical]) }
 
     @Invariant("MutualExclusion") var mutualExclusion: Bool {

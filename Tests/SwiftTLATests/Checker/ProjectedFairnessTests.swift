@@ -46,7 +46,19 @@ struct ProjectedFairnessTests {
         #expect(witness.cycleActions == [nil])
         let tla = try compiledFixture(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift").render().tlaBundle.tla
         #expect(tla.contains("  /\\ WF_(progress)(toggle)\n"))
-        #expect(tla.contains("  /\\ SF_(progress)(toggle)\n"))
+
+        let strongMachine = try StronglyProjectedStuttering.Machine.makeMachine()
+        let strongGraph = try ReachabilityGraph(initialMachines: [strongMachine], maximumStates: 10,
+            checking: .init(properties: [.Changed], checkDeadlock: false))
+        #expect(strongGraph.transitions.count == 2)
+        let strongResult = try #require(strongGraph.temporalResults[.Changed])
+        #expect(strongResult.status == .violated)
+        let strongWitness = try #require(strongResult.witness)
+        #expect(strongWitness.cycle == [strongMachine.snapshot, strongMachine.snapshot])
+        #expect(strongWitness.cycleActions == [nil])
+        let strongTLA = try compiledFixture(StronglyProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
+            .render().tlaBundle.tla
+        #expect(strongTLA.contains("  /\\ SF_(progress)(toggle)\n"))
     }
 
     @Test("fairness arguments must name a resolved current-state projection")

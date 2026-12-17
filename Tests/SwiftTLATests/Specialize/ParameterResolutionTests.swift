@@ -24,19 +24,22 @@ struct ParameterResolutionTests {
     @Test("parameter identity survives variable substitution")
     func retainsIdentity() {
         let reference = ParameterReference(name: "limit")
-        let parameter = ModelParameter<Int>(reference: reference)
-        #expect(StateExpr.substituteVariable("limit", .int(99), in: parameter.stateExpr) == .parameter(reference))
-        #expect(parameter.stateExpr.freeVariableNames.isEmpty)
+        let parameter = StateExpr.parameter(reference)
+        #expect(StateExpr.substituteVariable("limit", .int(99), in: parameter) == .parameter(reference))
+        #expect(parameter.freeVariableNames.isEmpty)
         #expect(ParameterReference(name: "limit") != reference)
+    }
+
+    /// The configured model `limit >= 0`, written in the formal core so the test holds the parameter's reference.
+    private func nonnegative(_ read: ParameterReference) -> TLASpec {
+        TLASpec(name: "Configured", variables: [], actions: [],
+            invariants: [.init(name: "Nonnegative", body: .greaterOrEqual(.parameter(read), .int(0)))])
     }
 
     @Test("lowering retains a parameter as a resolved binder rather than a literal")
     func resolvesParameter() throws {
         let reference = ParameterReference(name: "limit")
-        let parameter = ModelParameter<Int>(reference: reference)
-        var spec = TLASpec("Configured") {
-            Invariant("Nonnegative") { parameter >= 0 }
-        }
+        var spec = nonnegative(reference)
         spec.parameters = [.init(reference: reference, swiftType: "Int", domain: .setLiteral([.value(.int(0)), .value(.int(1))]))]
         let compilation = try spec.compile()
         let binding = try #require(compilation.layout.parameters.first)
@@ -51,17 +54,14 @@ struct ParameterResolutionTests {
 
     @Test("a same-named foreign parameter cannot bind to this model")
     func rejectsForeignParameter() throws {
-        let foreign = ModelParameter<Int>(reference: .init(name: "limit"))
-        var spec = TLASpec("Configured") {
-            Invariant("Nonnegative") { foreign >= 0 }
-        }
+        var spec = nonnegative(.init(name: "limit"))
         spec.parameters = [.init(reference: .init(name: "limit"), swiftType: "Int", domain: .setLiteral([.value(.int(0))]))]
         #expect(throws: CompilationDiagnostic.self) { try spec.compile() }
     }
 
     @Test("parameter domains must match the declared type")
     func rejectsIncompatibleDomain() throws {
-        var spec = TLASpec("Configured") {}
+        var spec = TLASpec(name: "Configured", variables: [], actions: [], invariants: [])
         spec.parameters = [.init(reference: .init(name: "enabled"), swiftType: "Bool", domain: .setLiteral([.value(.int(1))]))]
         let compilation = try spec.compile()
         #expect(throws: CompilationDiagnostic.self) {

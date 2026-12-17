@@ -7,7 +7,7 @@ struct RetryFairnessFamily {
     var finished: Set<Int> = []
     var workers: ClosedRange<Int> { 1...2 }
 
-    @Process("RetryFamily")
+    @Process("RetryFamily", fairness: .weak)
     static func serve(@In(\Self.workers) worker: Int) async throws {
         try await attempt(worker)
     }
@@ -29,7 +29,6 @@ struct RetryFairnessFamily {
     }
 
     @Fairness var globalScheduling: FairnessRule<Action> { .weak(.next) }
-    @Fairness var memberScheduling: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
     @Fairness var globalOnly: FairnessRule<Action> { .excluding([.attempt]) }
 
     @Temporal("RightPulses") var rightPulses: TemporalProperty { .eventually(pulsing.contains(2)) }

@@ -88,7 +88,7 @@ struct PrimitiveChoiceProcessBindingTests {
 
     @Test func qualifiedAndAliasedFairnessReachTheConfiguredModule() throws {
         let source = try fixture()
-        let explicit = source.replacingOccurrences(of: "Rule.strong(.flip)", with: "SwiftTLA.FairnessRule<Action>.strong(.flip)")
+        let explicit = source.replacingOccurrences(of: "Rule.strong(.next)", with: "SwiftTLA.FairnessRule<Action>.strong(.next)")
         let implicit = source.replacingOccurrences(of: "SwiftTLA.ActionFairness.weak", with: ".weak")
             .replacingOccurrences(of: "schedule: Rule { Rule.strong", with: "schedule: FairnessRule<Action> { .strong")
         let modules = try [source, explicit, implicit].map {
@@ -96,9 +96,10 @@ struct PrimitiveChoiceProcessBindingTests {
         }
         #expect(modules[0] == modules[1])
         #expect(modules[0] == modules[2])
-        let fairness = modules[0].split(separator: "\n").filter { $0.contains("(flip)") }
-        #expect(fairness.contains { $0.contains("WF_") })
-        #expect(fairness.contains { $0.contains("SF_") })
+        // The action's own fairness is weak; the aliased `@Fairness` rule adds strong fairness of the next step.
+        let lines = modules[0].split(separator: "\n")
+        #expect(lines.filter { $0.contains("(flip)") }.contains { $0.contains("WF_") })
+        #expect(lines.filter { $0.contains("(Next)") }.contains { $0.contains("SF_") })
     }
 
     @Test func anotherQualifierCannotSelectActionFairness() throws {

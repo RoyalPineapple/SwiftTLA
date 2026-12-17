@@ -12,7 +12,7 @@ package struct ScopedTemporalClaims {
         visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }
 
-    @Process("Toggle")
+    @Process("Toggle", fairness: .weak)
     static func toggler(@In(\Self.members) member: Int) async throws {
         while true { try await toggle(member) }
     }
@@ -22,7 +22,6 @@ package struct ScopedTemporalClaims {
         visited[member] = true
     }
 
-    @Fairness var fairTurns: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
     @Temporal("Recurs") func recurs(@In(\Self.members) member: Int) -> TemporalProperty {
         .alwaysEventually(value == member)
     }

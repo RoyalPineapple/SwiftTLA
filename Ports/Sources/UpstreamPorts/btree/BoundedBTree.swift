@@ -104,7 +104,7 @@ package struct BoundedBTree {
         })
     }
 
-    @Action("GetReq") mutating func get(@In(\Self.keys) k: Int) throws {
+    @Action("GetReq", fairness: .weak, on: \Self.op) mutating func get(@In(\Self.keys) k: Int) throws {
         try require(state == .ready)
         op = Reply.first("get")
         args = Argument.first([Entry.first(k)])
@@ -261,8 +261,6 @@ package struct BoundedBTree {
         toSplit = [Int]()
         state = .add
     }
-
-    @Fairness var getProgress: FairnessRule<Action> { .weak(.get, on: op) }
 
     var validNodes: Set<Node> { Set(nodes.map { n in Node.first(n) }).union(Set([Self.noNode])) }
     var validRequest: Bool {

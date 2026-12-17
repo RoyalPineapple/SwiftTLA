@@ -102,7 +102,7 @@ package struct KeyValueStoreModel {
         phase = .ready
     }
 
-    @Action("DeleteReq") mutating func deleteRequest(@In(\Self.keys) key: Atom) throws {
+    @Action("DeleteReq", fairness: .weak, on: \Self.operation) mutating func deleteRequest(@In(\Self.keys) key: Atom) throws {
         try require(phase == .ready)
         operation = .delete
         arguments = Arguments.second([key])
@@ -116,8 +116,6 @@ package struct KeyValueStoreModel {
         phase = .ready
         entries[arguments.secondValue![0]] = missingValue
     }
-
-    @Fairness var deleteProgress: FairnessRule<Action> { .weak(.deleteRequest, on: operation) }
 
     @Invariant("TypeOK") var typeOK: Bool {
         (arguments == Arguments.first(noResult) || keys.contains { key in

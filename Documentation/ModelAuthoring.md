@@ -359,6 +359,7 @@ receiver's generated `Action.Delivery` member.
 | Swift authoring | Formal role |
 | --- | --- |
 | `@Process` method | Sequential algorithm body, or a process family when its parameter has a domain |
+| `@Process(..., fairness: .weak)` or `.strong` on a family | `fair process` or `fair+ process`; each turn in `excluding: [Position.turn]` gets a `:-` label |
 | Await of a synchronous turn | One labeled atomic step |
 | `try require(predicate)` | An enabling guard at the point where it appears |
 | Assignment | Sequential write in the reached turn |
@@ -438,13 +439,28 @@ report the unavailable verdict.
 
 ### Fairness and symmetry
 
-Fairness is explicit. Use the fairness argument of `@Action` or a typed
-`@Fairness` property. A projection identifies which state change counts as
-progress. Weak fairness concerns continuously enabled actions. Strong fairness
-concerns actions enabled infinitely often. Parameterized declarations can
-express one obligation per member. In
+Fairness is explicit, and it is written on the thing that is fair. Weak
+fairness concerns continuously enabled actions. Strong fairness concerns
+actions enabled infinitely often.
+
+- One action: `@Action("Receive", fairness: .weak)` or `.strong`. Add
+  `on: \Self.value` to count only steps that change that property.
+  `.weakForEach` and `.strongForEach` make the action fair for each choice of
+  its arguments.
+- One process family: `@Process("Bakery", fairness: .weak)` or `.strong`
+  gives each member one obligation over its turns, like a PlusCal
+  `fair process`. `.weak(excluding: [Position.outside])` leaves out turns
+  where a member may stop forever, like PlusCal's `ncs:-` label.
+- Anything else is a typed `@Fairness` property: the whole next step
+  (`.weak(.next)`, with `on:` or `preserving:`), a group of actions taken
+  together (`.weak(anyOf: [...])`), a rule quantified over a method
+  parameter, a projection that is not one model property, or a selectable
+  profile (`.excluding([...])`).
+
+The compiler rejects a `@Fairness` property that only restates one action's
+or one process's fairness, and names the attribute to write instead. In
 [Dijkstra's mutex](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift),
-`.weakForEachProcess(excluding: [])` supplies per-process progress and
+`@Process("DijkstraMutex", fairness: .weak)` supplies per-process progress and
 `.excluding([.nonCritical])` declares a selectable profile. A profile changes
 temporal assumptions without removing executable transitions.
 

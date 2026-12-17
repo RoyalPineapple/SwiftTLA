@@ -33,7 +33,7 @@ package struct DiningPhilosophersModel {
 
     @Assumption var validTableSize: Bool { tableSize > 0 }
 
-    @Process("DiningPhilosophers")
+    @Process("DiningPhilosophers", fairness: .weak)
     static func philosopherAtSeat(@In(\Self.seats) process: Int) async throws {
         while true {
             if try await takeTurn(process) {
@@ -80,10 +80,6 @@ package struct DiningPhilosophersModel {
         forks = Dictionary(uniqueKeysWithValues: seats.map { seat in
             (seat, seat == process || seat == right ? Fork(holder: forks[seat]!.holder, clean: false) : forks[seat]!)
         })
-    }
-
-    @Fairness var progress: FairnessRule<Action> {
-        .weakForEachProcess(excluding: [])
     }
 
     @Invariant("TypeOK") var typeOK: Bool {

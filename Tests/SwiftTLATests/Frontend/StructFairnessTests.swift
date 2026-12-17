@@ -129,4 +129,143 @@ struct StructFairnessTests {
             _ = try CompiledModel(source: source, declarationNamed: "Bad")
         }
     }
+
+    /// The message a model's rejection carries, or nil when the model compiles.
+    private func rejection(_ source: String, model: String) -> String? {
+        do {
+            _ = try CompiledModel(source: source, declarationNamed: model)
+            return nil
+        } catch {
+            return String(describing: error)
+        }
+    }
+
+    private static func family(fairness: String, extra: String = "") -> String {
+        """
+        @TLAModel struct FairFamily {
+            var value = 0
+            var members: ClosedRange<Int> { 1...2 }
+
+            @Process("Visits", fairness: \(fairness))
+            static func visit(@In(\\Self.members) member: Int) async throws {
+                while true {
+                    try await rest(member)
+                    try await work(member)
+                }
+            }
+
+            func rest(_ member: Int) {}
+            mutating func work(_ member: Int) { value = member }
+            \(extra)
+        }
+        """
+    }
+
+    @Test("Fairness on a family's @Process makes each member fair over its turns, without the excluded ones", arguments: [
+        (".weak", AlgorithmFairness.weak, [String]()),
+        (".strong", AlgorithmFairness.strong, [String]()),
+        (".weak(excluding: [Position.rest])", AlgorithmFairness.weak, ["rest"]),
+        (".strong(excluding: [Position.rest])", AlgorithmFairness.strong, ["rest"])
+    ])
+    func processFairness(written: String, policy: AlgorithmFairness, excluded: [String]) throws {
+        let spec = try CompiledModel(source: Self.family(fairness: written), declarationNamed: "FairFamily").parsedSpecification
+        let processes = spec.sourceAlgorithms.flatMap(\.model.processes)
+        try #require(processes.count == 1)
+        #expect(processes[0].fairness == policy)
+        #expect(processes[0].fairnessExcludedLabels == excluded.map { AlgorithmLabelModel(name: $0) })
+        #expect(spec.fairness.isEmpty)
+        // Two turns per member: an excluded turn leaves one in the member's group.
+        let lowered = try spec.loweredSourceModel().fairness
+        try #require(lowered.count == 1)
+        switch (policy, lowered[0]) {
+        case (.weak, .weakFairnessEachActionGroup(let names)), (.strong, .strongFairnessEachActionGroup(let names)):
+            #expect(names.count == 2 - excluded.count)
+        default:
+            Issue.record("Expected one obligation per member, found \(lowered[0])")
+        }
+    }
+
+    @Test("Process fairness names the family's own turns once, by position", arguments: [
+        (".weak(excluding: [])", "Process fairness is `.weak` or `.strong`"),
+        (".weakForEach", "Process fairness is `.weak` or `.strong`"),
+        (".weak(excluding: [.rest])", "Name an excluded turn by its position"),
+        (".weak(excluding: [Position.missing])", "Exclude an awaited turn of this process."),
+        (".weak(excluding: [Position.rest, Position.rest])", "Exclude each process turn only once.")
+    ])
+    func rejectsProcessFairness(written: String, message: String) {
+        let reason = rejection(Self.family(fairness: written), model: "FairFamily")
+        #expect(reason?.contains(message) == true, "\(reason ?? "accepted")")
+    }
+
+    @Test("A single process has no members to be fair to")
+    func rejectsSingleProcessFairness() {
+        let source = """
+        @TLAModel struct FairSingle {
+            var value = 0
+            @Process("Count", fairness: .weak)
+            static func count() async throws {
+                while true { try await step() }
+            }
+            mutating func step() { value = 1 - value }
+        }
+        """
+        let reason = rejection(source, model: "FairSingle")
+        #expect(reason?.contains("Only a process family takes fairness") == true, "\(reason ?? "accepted")")
+    }
+
+    @Test("A process family's fairness is written on its @Process, not in @Fairness", arguments: [
+        (".weakForEachProcess(excluding: [])", "fairness: .weak)"),
+        (".strongForEachProcess(excluding: [.rest])", "fairness: .strong)")
+    ])
+    func rejectsProcessFairnessRule(rule: String, replacement: String) {
+        let source = Self.family(fairness: ".weak", extra: "@Fairness var progress: FairnessRule<Action> { \(rule) }")
+            .replacingOccurrences(of: "@Process(\"Visits\", fairness: .weak)", with: "@Process(\"Visits\")")
+        let reason = rejection(source, model: "FairFamily")
+        #expect(reason?.contains("Write a process family's fairness on the process: `@Process(\"Name\", \(replacement)") == true,
+            "\(reason ?? "accepted")")
+    }
+
+    @Test("The fairness of one action is written on the action", arguments: [
+        (".weak(.inc)", "`@Action(\"Inc\", fairness: .weak)`"),
+        (".strong(.inc)", "`@Action(\"Inc\", fairness: .strong)`"),
+        (".weak(.inc, on: n)", "`@Action(\"Inc\", fairness: .weak, on: \\Self.n)`")
+    ])
+    func rejectsFairnessOfOneAction(rule: String, replacement: String) {
+        let source = """
+        @TLAModel struct OneAction {
+            var n = 0
+            @Action("Inc") mutating func inc() throws {
+                try require(n < 2)
+                n += 1
+            }
+            @Fairness var progress: FairnessRule<Action> { \(rule) }
+        }
+        """
+        let reason = rejection(source, model: "OneAction")
+        #expect(reason?.contains("Write the fairness of one action on the action: \(replacement)") == true,
+            "\(reason ?? "accepted")")
+    }
+
+    @Test("@Fairness keeps one action's rule that @Action cannot write: a projection beyond a model property")
+    func keepsProjectionBeyondProperty() throws {
+        let source = """
+        @TLAModel struct OneAction {
+            struct Counter: Hashable, Sendable {
+                var value: Int
+            }
+            var counter = Counter(value: 0)
+            @Action("Inc") mutating func inc() throws {
+                try require(counter.value < 2)
+                counter.value += 1
+            }
+            @Fairness var progress: FairnessRule<Action> { .weak(.inc, on: counter.value) }
+        }
+        """
+        let spec = try CompiledModel(source: source, declarationNamed: "OneAction").parsedSpecification
+        try #require(spec.fairness.count == 1)
+        guard case .projected(.weakFairness("Inc"), _) = spec.fairness[0] else {
+            Issue.record("Expected projected weak fairness of Inc, found \(spec.fairness[0])")
+            return
+        }
+    }
 }

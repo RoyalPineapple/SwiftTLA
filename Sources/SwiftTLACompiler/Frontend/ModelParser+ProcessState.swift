@@ -3,47 +3,24 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 extension ParserSession {
-    static func processFairnessOperation(
-        _ property: StructModelSyntax.CheckingProperty, primitives: ModelPrimitiveBindings
-    ) throws(SourceParseDiagnostic) -> (FunctionCallExprSyntax, String)? {
-        guard property.role == .fairness,
-              let call = singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self),
-              let operation = try primitives.fairnessOperation(in: call)?.baseName.text,
-              ["weakForEachProcess", "strongForEachProcess"].contains(operation) else { return nil }
-        return (call, operation)
-    }
-
-    func processFairness(_ model: StructModelSyntax)
+    /// `fairness:` on a family's `@Process`: one obligation per member over its turns, without the excluded ones.
+    func processFairness(_ process: StructModelSyntax.ProcessMethod, model: StructModelSyntax)
         throws(SourceParseDiagnostic) -> (AlgorithmFairness, [AlgorithmLabelModel]) {
-        let primitives = ModelPrimitiveBindings(model: model.model)
-        var declarations: [(property: StructModelSyntax.CheckingProperty, call: FunctionCallExprSyntax, rule: String)] = []
-        for property in model.properties {
-            if let (call, rule) = try Self.processFairnessOperation(property, primitives: primitives) {
-                declarations.append((property, call, rule))
-            }
-        }
-        guard let (property, call, rule) = declarations.first else { return (.none, []) }
-        guard declarations.count == 1, property.parameters.isEmpty,
-              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              call.arguments.count == 1, let argument = call.arguments.first,
-              argument.label?.text == "excluding", let array = argument.expression.as(ArrayExprSyntax.self) else {
-            throw SourceParseDiagnostic(message: "Declare one .weakForEachProcess(excluding:) or .strongForEachProcess(excluding:) property.",
-                source: property.declaration)
-        }
+        guard let fairness = process.fairness else { return (.none, []) }
         var excluded: [AlgorithmLabelModel] = []
-        for element in array.elements {
-            guard let member = element.expression.as(MemberAccessExprSyntax.self),
-                  member.base == nil, member.declName.argumentNames == nil,
-                  let turn = model.actions.first(where: { $0.isProcessTurn && $0.swiftName == member.declName.baseName.sourceIdentifierName }) else {
-                throw SourceParseDiagnostic(message: "Exclude an awaited turn of this process.", source: element)
+        for turn in fairness.excluded {
+            guard let action = model.actions.first(where: {
+                $0.isProcessTurn && $0.swiftName == turn.declName.baseName.sourceIdentifierName
+            }) else {
+                throw SourceParseDiagnostic(message: "Exclude an awaited turn of this process.", source: turn)
             }
-            let label = AlgorithmLabelModel(name: turn.formalName)
+            let label = AlgorithmLabelModel(name: action.formalName)
             guard !excluded.contains(label) else {
-                throw SourceParseDiagnostic(message: "Exclude each process turn only once.", source: element)
+                throw SourceParseDiagnostic(message: "Exclude each process turn only once.", source: turn)
             }
             excluded.append(label)
         }
-        return (rule == "strongForEachProcess" ? .strong : .weak, excluded)
+        return (fairness.strong ? .strong : .weak, excluded)
     }
 
     func decodeProcessFinished(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {

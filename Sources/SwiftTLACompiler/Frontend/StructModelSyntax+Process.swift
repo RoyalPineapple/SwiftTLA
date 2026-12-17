@@ -10,6 +10,15 @@ extension StructModelSyntax {
         let parameter: Parameter?
         let names: Set<String>
         var displayLabel: String?
+        /// `fairness:` on the family's `@Process`.
+        var fairness: Fairness?
+
+        /// One obligation per member over its turns, without the turns written in `excluding:`.
+        struct Fairness {
+            let strong: Bool
+            /// As written, `Position.outside`. The parser resolves each against the process's turns.
+            let excluded: [MemberAccessExprSyntax]
+        }
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
             let parameters = try StructModelSyntax.parameters(of: method)
@@ -152,11 +161,17 @@ extension StructModelSyntax {
             }
             var name = method.name.sourceIdentifierName
             var displayLabel: String?
+            var fairness: ProcessMethod.Fairness?
             var seen: Set<String> = []
             for argument in marker.arguments?.as(LabeledExprListSyntax.self) ?? [] {
                 let key = argument.label?.text ?? ""
-                guard ["", "label"].contains(key), seen.insert(key).inserted else {
-                    throw SourceParseDiagnostic(message: "Give @Process one formal name and one display label.", source: argument)
+                guard ["", "label", "fairness"].contains(key), seen.insert(key).inserted else {
+                    throw SourceParseDiagnostic(message: "Give @Process one formal name, one display label and one fairness.",
+                        source: argument)
+                }
+                if key == "fairness" {
+                    fairness = try processFairness(argument.expression)
+                    continue
                 }
                 if argument.expression.is(NilLiteralExprSyntax.self) { continue }
                 guard let literal = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !literal.isEmpty else {
@@ -170,13 +185,47 @@ extension StructModelSyntax {
                 }
                 return Parameter(label: "process", name: id.name, type: id.type, domain: domain, syntax: id.syntax)
             }
+            // A single process has no members to be fair to one by one; only a family lowers this to a `fair process`.
+            if fairness != nil, parameter == nil {
+                throw SourceParseDiagnostic(message: "Only a process family takes fairness: give its ID an @In population. "
+                    + "For one process, write `@Fairness` with `.weak(.next)`.", source: marker)
+            }
             let names = ProcessFlow.stepNames(in: body.statements)
             guard !names.isEmpty else {
                 throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: body)
             }
-            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names, displayLabel: displayLabel)
+            result = ProcessMethod(function: method, name: name, parameter: parameter, names: names, displayLabel: displayLabel,
+                fairness: fairness)
         }
         return result
+    }
+
+    /// `.weak` or `.strong`, either with `excluding: [Position.turn, ...]`. The written form is kept for the parser, which
+    /// knows the process's turns.
+    private static func processFairness(_ expression: ExprSyntax) throws -> ProcessMethod.Fairness {
+        let usage = "Process fairness is `.weak` or `.strong`, or `.weak(excluding: [Position.turn])` to leave out turns."
+        if let kind = expression.as(MemberAccessExprSyntax.self), kind.base == nil, kind.declName.argumentNames == nil,
+           ["weak", "strong"].contains(kind.declName.baseName.text) {
+            return .init(strong: kind.declName.baseName.text == "strong", excluded: [])
+        }
+        guard let call = expression.as(FunctionCallExprSyntax.self),
+              let kind = call.calledExpression.as(MemberAccessExprSyntax.self), kind.base == nil,
+              kind.declName.argumentNames == nil, ["weak", "strong"].contains(kind.declName.baseName.text),
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "excluding",
+              let list = argument.expression.as(ArrayExprSyntax.self), !list.elements.isEmpty else {
+            throw SourceParseDiagnostic(message: usage, source: expression)
+        }
+        var excluded: [MemberAccessExprSyntax] = []
+        for element in list.elements {
+            guard let turn = element.expression.as(MemberAccessExprSyntax.self), turn.declName.argumentNames == nil,
+                  turn.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Position" else {
+                throw SourceParseDiagnostic(message: "Name an excluded turn by its position, as in `Position.outside`.",
+                    source: element)
+            }
+            excluded.append(turn)
+        }
+        return .init(strong: kind.declName.baseName.text == "strong", excluded: excluded)
     }
 }
 

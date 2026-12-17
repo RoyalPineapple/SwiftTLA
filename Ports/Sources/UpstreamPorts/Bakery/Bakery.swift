@@ -31,7 +31,7 @@ package struct BakeryModel {
     @Assumption var validMaximum: Bool { maximumNatural >= 0 }
     @Assumption var validPopulation: Bool { tickets.contains(processCount) }
 
-    @Process("Bakery")
+    @Process("Bakery", fairness: .weak(excluding: [Position.outside]))
     static func baker(@In(\Self.processes) id: Int) async throws {
         while true {
             try await outside(id)
@@ -139,10 +139,6 @@ package struct BakeryModel {
             numbers[id] = 0
             return .completed()
         }
-    }
-
-    @Fairness var fairScheduling: FairnessRule<Action> {
-        .weakForEachProcess(excluding: [.outside])
     }
 
     @Invariant("MutualExclusion") var mutualExclusion: Bool {

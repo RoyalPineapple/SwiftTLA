@@ -48,14 +48,13 @@ package struct WeaklyFairConfiguredProcessMachine {
         selected = Set<Int>()
     }
 
-    @Process("Visits")
+    @Process("Visits", fairness: .weak)
     static func visits(@In(\Self.nodes) member: Int) async throws {
         while true { try await visit(member) }
     }
 
     @TLAName("visit") mutating func visit(_ member: Int) { selected.insert(member) }
 
-    @Fairness var fairVisits: FairnessRule<Action> { .weakForEachProcess(excluding: []) }
     @Temporal("AllVisited") var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
@@ -79,14 +78,13 @@ package struct StronglyFairConfiguredProcessMachine {
         selected = Set<Int>()
     }
 
-    @Process("Visits")
+    @Process("Visits", fairness: .strong)
     static func visits(@In(\Self.nodes) member: Int) async throws {
         while true { try await visit(member) }
     }
 
     @TLAName("visit") mutating func visit(_ member: Int) { selected.insert(member) }
 
-    @Fairness var fairVisits: FairnessRule<Action> { .strongForEachProcess(excluding: []) }
     @Temporal("AllVisited") var allVisited: TemporalProperty { .eventually(selected == nodes) }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {

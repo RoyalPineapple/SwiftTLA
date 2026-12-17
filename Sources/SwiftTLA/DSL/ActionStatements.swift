@@ -54,6 +54,21 @@ public enum ActionFairness: Sendable {
     case weak, strong, weakForEach, strongForEach
 }
 
+/// The fairness a process family asks for, one obligation per member over its turns:
+/// `@Process("Bakery", fairness: .weak)`, like a PlusCal `fair process`.
+/// `.weak(excluding: [Position.outside])` leaves out turns where a member may stop forever, like PlusCal's `ncs:-` label.
+/// The compiler reads the attribute's source; the value is never used.
+public struct ProcessFamilyFairness: Sendable {
+    private init() {}
+
+    public static var weak: Self { Self() }
+    public static var strong: Self { Self() }
+
+    /// Name each turn by the process's generated `Position` enum, so a misspelled turn does not type-check.
+    public static func weak<Turn>(excluding turns: [Turn]) -> Self { Self() }
+    public static func strong<Turn>(excluding turns: [Turn]) -> Self { Self() }
+}
+
 /// A temporal property of a struct model: `@Temporal("Liveness") var liveness: TemporalProperty { .leadsTo(a, b) }`.
 /// The compiler reads the property's source; the value is never computed.
 public typealias TemporalProperty = TemporalCondition<Bool>

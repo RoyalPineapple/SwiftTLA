@@ -75,7 +75,7 @@ package struct TCPModel {
         hasControlBlock[local] = true
     }
 
-    @Action("CLOSE_SYN_SENT")
+    @Action("CLOSE_SYN_SENT", fairness: .weak)
     mutating func closeSynSent(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.synSent)
         phase[local] = Phase.closed
@@ -241,8 +241,6 @@ package struct TCPModel {
         .weak(anyOf: [.synSent, .synReceived, .listen, .established, .finWait1,
             .finWait2, .closing, .lastAck, .timeWait, .note2])
     }
-
-    @Fairness var closeProgress: FairnessRule<Action> { .weak(.closeSynSent) }
 
     @Invariant("TypeOK") var typeOK: Bool {
         Dictionary.all(from: peers, to: [true, false]).contains(hasControlBlock)

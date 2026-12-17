@@ -57,5 +57,5 @@ struct QualifiedFairnessBindingModel {
     @Action("flip", fairness: SwiftTLA.ActionFairness.weak)
     mutating func flip() { flag = !flag }
 
-    @Fairness var schedule: Rule { Rule.strong(.flip) }
+    @Fairness var schedule: Rule { Rule.strong(.next) }
 }
