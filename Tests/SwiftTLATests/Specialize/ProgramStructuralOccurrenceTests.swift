@@ -180,6 +180,76 @@ struct ProgramStructuralOccurrenceTests {
         #expect(condition.operation == .value(.boolean(false)))
     }
 
+    @Test("Nested PlusCal bodies are visited in source order and rebuilt with their own statements")
+    func rebuildsNestedPlusCalBodies() {
+        struct Stop: Error {}
+        func number(_ value: Int) -> IRExpr { .value(.integer(value)) }
+        let outer = BinderID(ordinal: 1)
+        let inner = BinderID(ordinal: 2)
+        let step = CompiledAuthoredPlusCalStep(label: .init(ordinal: 0), statements: [
+            .ifElse(number(1), [
+                .letBinding(variable: outer, value: number(2), [
+                    .assert(number(3)), .with(variable: inner, source: number(4), [.when(number(5))])
+                ]),
+                .skip
+            ], [.assert(number(6))]),
+            .either([], [.assert(number(7)), .assert(number(8))])
+        ], loopCondition: nil)
+        let plan = CompiledAuthoredPlusCalAlgorithmPlan(algorithmName: "Nested", name: "Nested",
+            sequentialFairness: .none, shared: [], procedures: [], processes: [], sequentialSteps: [step],
+            properties: [], translatorOwnedPropertyNames: [])
+
+        func integer(_ expression: IRExpr) -> Int {
+            guard case .value(.integer(let value)) = expression.operation else { return -1 }
+            return value
+        }
+        func text(_ statements: [CompiledAuthoredPlusCalStatement]) -> String {
+            statements.map { statement in
+                switch statement {
+                case .assert(let value): "assert \(integer(value))"
+                case .when(let value): "when \(integer(value))"
+                case .skip: "skip"
+                case .letBinding(let binder, let value, let body): "let \(binder.ordinal) = \(integer(value)) {\(text(body))}"
+                case .with(let binder, let value, let body): "with \(binder.ordinal) in \(integer(value)) {\(text(body))}"
+                case .ifElse(let value, let yes, let no): "if \(integer(value)) {\(text(yes))} else {\(text(no))}"
+                case .either(let first, let second): "either {\(text(first))} or {\(text(second))}"
+                default: "other"
+                }
+            }.joined(separator: "; ")
+        }
+
+        for mode in [IRStructuralMode.read, .rewrite] {
+            var visits: [[Int]] = []
+            _ = plan.traverse(mode: mode, observe: { _, _ in }) { expression, scope, _ in
+                var visit = [integer(expression)]
+                var bindings = scope.bindings
+                while case .binding(let binder, let enclosing) = bindings {
+                    visit.append(binder.ordinal)
+                    bindings = enclosing
+                }
+                visits.append(visit)
+                return expression
+            }
+            #expect(visits == [[1], [2], [3, 1], [4, 1], [5, 2, 1], [6], [7], [8]])
+
+            var visited: [Int] = []
+            #expect(throws: Stop.self) {
+                try plan.traverse(mode: mode, observe: { _, _ in }) { expression, _, _ in
+                    visited.append(integer(expression))
+                    if visited.count == 4 { throw Stop() }
+                    return expression
+                }
+            }
+            #expect(visited == [1, 2, 3, 4])
+        }
+
+        let changed = plan.map { number(integer($0) + 100) }
+        #expect(text(changed.sequentialSteps[0].statements) == """
+            if 101 {let 1 = 102 {assert 103; with 2 in 104 {when 105}}; skip} else {assert 106}; \
+            either {} or {assert 107; assert 108}
+            """)
+    }
+
     @Test("The program seal rejects a malformed operand in an unselected authored alternative")
     func validatesUnselectedAuthoredOperand() throws {
         let model = try compiledFixture(ScopedControlProjectionMachine.self, in: "ScopedControlProjectionFixtures.swift")
