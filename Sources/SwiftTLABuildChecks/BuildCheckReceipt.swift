@@ -45,6 +45,7 @@ public enum BuildCheckExactIssue: Codable, Equatable, Sendable {
     case searchStopped(BuildCheckStop)
     case traversalUnavailable
     case excludedCandidates
+    case queueCapacityRejections(Int)
     case traversalDependentBehavior
     case propertiesNotSelected([String])
     case propertiesUndetermined([String])
@@ -59,6 +60,7 @@ public enum BuildCheckExactIssue: Codable, Equatable, Sendable {
         case .searchStopped(let stop): stop.explanation
         case .traversalUnavailable: "traversal evidence is unavailable"
         case .excludedCandidates: "the traversal excluded candidates"
+        case .queueCapacityRejections(let count): "a full message queue refused \(count == 1 ? "1 step" : "\(count) steps")"
         case .traversalDependentBehavior: "behavior may depend on traversal"
         case .propertiesNotSelected(let names): "missing selected properties \(names.joined(separator: ", "))"
         case .propertiesUndetermined(let names): "undetermined properties \(names.joined(separator: ", "))"

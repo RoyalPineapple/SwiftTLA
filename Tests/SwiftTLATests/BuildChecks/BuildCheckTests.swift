@@ -79,6 +79,32 @@ struct BuildCheckTests {
         #expect(viewed.cacheableReceipt == nil)
     }
 
+    @Test("A full message queue keeps a held property from passing a strict build or being reused")
+    func fullQueueIsIncomplete() throws {
+        let scenario = CapacityOne.Machine.ValidationScenario.run("one waiting", checking: [.NoThreeWaiting], deadlock: nil)
+        let request = try BuildCheckRequest(name: "queue", scenario: scenario, maximumStates: 100, timeoutSeconds: 30)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = BuildCheckCache(directory: directory)
+        let inputs = BuildCheckInputManifest(target: "queue-test", compilerFlags: [], files: ["test": #filePath])
+        for _ in 1...2 {
+            let checked = try cache.run(request: request, scenario: scenario, origin: origin, inputs: inputs)
+            #expect(checked.source == .fresh)
+            // The property is false with room for three messages. It holds here only because the queue refused a push.
+            #expect(checked.receipt.scope.stop == .exhausted)
+            #expect(checked.receipt.properties.values.map(\.observed) == [.satisfied])
+            let rejected = try #require(checked.receipt.scope.traversal?.queueCapacityRejections)
+            #expect(rejected > 0)
+            #expect(checked.receipt.exactIssues == [.queueCapacityRejections(rejected)])
+            #expect(checked.receipt.decision(policy: .warn).severity == .warning)
+            let strict = checked.receipt.decision(policy: .strict)
+            #expect(strict.severity == .error)
+            #expect(strict.diagnostics.first?.message.contains("a full message queue refused") == true)
+            #expect(!checked.receipt.matchesCache(request: request, toolVersions: origin.toolVersions))
+        }
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+    }
+
     @Test("The request rejects missing selections and invalid resource limits")
     func invalidRequest() throws {
         let empty = Scenario.run("nothing", configuration: .init(violate: false), checking: [], deadlock: nil)

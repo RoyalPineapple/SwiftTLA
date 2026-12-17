@@ -2220,5 +2220,15 @@
     "expect_layer": "tests",
     "expect_test": "ClientModelMacroTests/sourceCompilerReadsClientArguments",
     "why": "The compiler takes an unrelated attribute written before the model macro as the model, so the model loses its formal name without a diagnostic."
+  },
+  {
+    "id": "build-check-hides-full-queue",
+    "construct": "reasons a build check is incomplete",
+    "file": "Sources/SwiftTLABuildChecks/BuildCheck.swift",
+    "find": "case .queueCapacityRejections(let count): .queueCapacityRejections(count)",
+    "replace": "case .queueCapacityRejections: .excludedCandidates",
+    "expect_layer": "tests",
+    "expect_test": "BuildCheckTests/fullQueueIsIncomplete",
+    "why": "A build that stops on a full message queue names a state constraint instead, so the author looks for a constraint the model does not have."
   }
 ]

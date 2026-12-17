@@ -81,6 +81,7 @@ public enum BuildCheck {
         case .searchStopped(let stop): .searchStopped(.init(stop, machine: M.self))
         case .traversalUnavailable: .traversalUnavailable
         case .excludedCandidates: .excludedCandidates
+        case .queueCapacityRejections(let count): .queueCapacityRejections(count)
         case .traversalDependentBehavior: .traversalDependentBehavior
         case .propertiesNotSelected(let properties): .propertiesNotSelected(properties.compactMap { names[$0] }.sorted())
         case .propertiesUndetermined(let properties): .propertiesUndetermined(properties.compactMap { names[$0] }.sorted())

@@ -78,6 +78,18 @@ class SupervisorTests(unittest.TestCase):
     def test_rejects_an_undetermined_property_reported_as_success(self):
         self.assertRejected('del receipt["properties"]["oneSeat"]["observed"]', "disposition")
 
+    def test_rejects_a_full_queue_reported_as_success(self):
+        self.assertRejected('receipt["scope"]["traversal"]["queueCapacityRejections"] = 1', "lacks exact completion")
+        self.assertRejected('receipt["exactIssues"] = [{"queueCapacityRejections": {"_0": 1}}]', "disposition")
+
+    def test_a_full_queue_warns_only_under_the_warn_policy(self):
+        issue = ('receipt["exactIssues"] = [{"queueCapacityRejections": {"_0": 1}}]; output["severity"] = "warning"\n'
+                 'receipt["scope"]["traversal"]["queueCapacityRejections"] = 1')
+        self.assertRejected(issue, "disposition")
+        warned = self.supervise(issue, "--policy", "warn")
+        self.assertEqual(warned.returncode, 0, warned.stderr)
+        self.assertRegex(warned.stderr, "(?m)^warning: .*exact completion evidence is incomplete")
+
     def test_rejects_a_missing_requested_property(self):
         self.assertRejected('receipt["properties"] = {}', "incomplete or inconsistent scope")
 
