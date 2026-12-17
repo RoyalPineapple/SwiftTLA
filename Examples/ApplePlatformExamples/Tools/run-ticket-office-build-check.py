@@ -131,8 +131,10 @@ def run_host(args, invocation):
     # subprocess counts its deadline after launch. A late success is a timeout, but a failure stays a failure.
     if result is None or (result.returncode == 0 and time.monotonic() - started > args.timeout):
         sys.stderr.write(reported)
-        # The host can report a violation and then miss the deadline. The violation decides the build.
-        failed = invocation["strict"] or re.search(r"(?m)^(.*: )?error: ", reported) is not None
+        # The host writes only diagnostics. Any line that is not a warning is a violation, a crash or unexplained,
+        # so the deadline cannot excuse it.
+        failed = invocation["strict"] or not all(re.match(r"(.+:\d+:\d+: )?warning: ", line)
+                                                 for line in reported.splitlines() if line.strip())
         print(f"{'error' if failed else 'warning'}: Ticket Office {args.property} timed out after {args.timeout:g}s "
               f"(reserveFirst={args.reserve_first}, expectation={args.expect}, "
               f"comparison={args.comparison}, maximumStates={args.maximum_states}).", file=sys.stderr)

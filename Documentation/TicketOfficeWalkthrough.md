@@ -115,8 +115,8 @@ exact comparison and no deadlock expectation.
 
 `TICKET_CHECK_MAXIMUM_STATES=1` exercises the state limit. `TICKET_CHECK_TIMEOUT=0.000001` exercises the
 supervisor's wall-clock deadline, in seconds, on the linked tool. Both warn by default. Each fails with
-`TICKET_CHECK_POLICY=strict`. A timeout has no checker receipt. If the tool reported a violation before the
-deadline, the build fails under either policy. An unexpected violation, unknown property, invalid configuration
+`TICKET_CHECK_POLICY=strict`. A timeout has no checker receipt. If the tool wrote anything other than
+warnings before the deadline, such as a violation or a crash message, the build fails under either policy. An unexpected violation, unknown property, invalid configuration
 or host failure also fails under either policy. An anticipated violation (`TICKET_CHECK_EXPECT=violated`) retains
 the observed violation and replay in the receipt. This decisive result does not supply exact exploration
 completion, so it warns by default.

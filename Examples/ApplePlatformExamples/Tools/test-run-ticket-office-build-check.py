@@ -171,11 +171,25 @@ class DeadlineTests(unittest.TestCase):
         self.assertRegex(err, "(?m)^error: .*timed out")
         self.assertEqual(json.loads(out)["outcome"], "timeout")
 
+    def test_a_crash_reported_before_the_deadline_fails_the_build(self):
+        for report in ("TicketBooking/TicketOffice.swift:12: Fatal error: Index out of range",
+                       "TicketBooking/TicketOffice.swift:12: Fatal error: warning: not a diagnostic", "Fatal error",
+                       "Fatal access conflict detected.", "libc++abi: terminating due to uncaught exception",
+                       "warning: oneSeat: state limit reached.\nTicketOffice.swift:12: Assertion failed"):
+            with self.subTest(report):
+                status, out, err = self.supervise(f"printf '%s\\n' '{report}' >&2; exec sleep 30")
+                self.assertEqual(status, 1, err)
+                self.assertIn(report, err)
+                self.assertRegex(err, "(?m)^error: .*timed out")
+                self.assertEqual(json.loads(out)["outcome"], "timeout")
+
     def test_a_timeout_prints_what_the_host_reported(self):
-        status, _, err = self.supervise("echo 'warning: oneSeat: state limit reached.' >&2; exec sleep 30")
-        self.assertEqual(status, 0, err)
-        self.assertIn("state limit reached", err)
-        self.assertRegex(err, "(?m)^warning: .*timed out")
+        for report in ("", "warning: oneSeat: state limit reached.", "/a model/TicketOffice.swift:31:5: warning: oneSeat: limited."):
+            with self.subTest(report):
+                status, _, err = self.supervise(f"printf '%s\\n' '{report}' >&2; exec sleep 30")
+                self.assertEqual(status, 0, err)
+                self.assertIn(report, err)
+                self.assertRegex(err, "(?m)^warning: .*timed out")
 
 
 class XcodePhaseTests(unittest.TestCase):
