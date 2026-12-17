@@ -165,14 +165,17 @@ struct OperatorCaptureScopeTests {
             .program.renderModule().renderedModuleSource
         // TLA+ has no recursive operator with an operator parameter, so each call of one is a separate definition.
         let function = "__RecursiveCallbackScope_resolvedFunction"
-        #expect(module.contains("\nRECURSIVE LastMatch(_), \(function)1(_, _), \(function)2(_, _), "
-            + "\(function)3(_), \(function)4(_)\n"
-            + "LastMatch(n) == (IF (n <= 0) THEN 0 ELSE (IF (\\E z \\in {1, 3} : "
-            + "\(function)1(n, z)) THEN n ELSE \(function)3((n - 1))))\n"
-            + "\(function)1(item, z) == \(function)2(item, z)\n"
-            + "\(function)2(r, z) == (r = z)\n"
-            + "\(function)3(input) == \(function)4(input)\n"
-            + "\(function)4(q) == LastMatch(q)\n"), "\(module)")
+        let definitions = """
+
+            RECURSIVE LastMatch(_), \(function)1(_, _), \(function)2(_, _), \(function)3(_), \(function)4(_)
+            LastMatch(n) == (IF (n <= 0) THEN 0 ELSE (IF (\\E z \\in {1, 3} : \(function)1(n, z)) THEN n ELSE \(function)3((n - 1))))
+            \(function)1(item, z) == \(function)2(item, z)
+            \(function)2(r, z) == (r = z)
+            \(function)3(input) == \(function)4(input)
+            \(function)4(q) == LastMatch(q)
+
+            """
+        #expect(module.contains(definitions), "\(module)")
     }
 
     @Test("A lambda passes on a captured value whose name an inner binder reuses")
