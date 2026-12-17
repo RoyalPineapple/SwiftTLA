@@ -20,25 +20,35 @@ struct VariantCaseLiteralTests {
     func misplacedFieldsAreRejected(fields: [String], typed: Bool) throws {
         let checker = try TypeChecker(inputs: Self.types().resolve(in: Pipeline.lower(Self.specification)))
         let declared = Self.literal(Self.declaredFields, typed: typed)
-        #expect(try checker.resolutionScope(declared, expected: Self.transfer).resultType == Self.transfer)
+        let checked = try checker.resolutionScope(declared, expected: Self.transfer)
+        #expect(checked.resultType == Self.transfer)
+        #expect(checked.operation == .variantLiteral(Self.debit))
         #expect(throws: CompilationDiagnostic.self) {
             try checker.resolutionScope(Self.literal(fields, typed: typed), expected: Self.transfer)
         }
     }
 
-    @Test("A specialized program does not publish an enum case whose payload fields were exchanged after checking")
-    func exchangedPayloadIsNotPublished() throws {
+    /// Each change keeps the operand count and the type of every value.
+    @Test("A specialized program does not publish an enum case that was changed after checking", arguments: [
+        (CompiledOperation.recordLiteral(["tag", "to", "from"]), "debit"),
+        (.variantLiteral(.init(name: "debit", labels: ["to", "from"], payload: [.int, .int])), "debit"),
+        (.variantLiteral(VariantCaseLiteralTests.debit), "credit")
+    ])
+    func changedCaseIsNotPublished(operation: CompiledOperation, tag: String) throws {
         var storage = try Self.specialized()
         _ = try IRProgram(sealing: storage)
         var replaced = 0
         storage.behavior = storage.behavior.map { root in
             guard root.resultType == Self.transfer else { return root }
             replaced += 1
-            return IRExpr(operation: .recordLiteral(["tag", "to", "from"]), resultType: root.resultType, children: root.children)
+            let name = IRExpr(operation: .value(.string(tag)), resultType: .string, children: [])
+            return IRExpr(operation: operation, resultType: root.resultType, children: [name] + Array(root.children.dropFirst()))
         }
         try #require(replaced > 0)
         #expect(throws: CompilationDiagnostic.self) { try IRProgram(sealing: storage) }
     }
+
+    private static let debit = CompiledVariantCase(name: "debit", labels: ["from", "to"], payload: [.int, .int])
 
     private static let specification = TLASpec(name: "Transfers", variables: [
         .init(name: "last", initialization: .expression(.recordLiteral(.init(orderedFields: [

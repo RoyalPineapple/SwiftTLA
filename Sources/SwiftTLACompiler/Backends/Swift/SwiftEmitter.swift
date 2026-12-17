@@ -1348,7 +1348,7 @@ struct SwiftEmitter {
             return try functionLiteralExpression(id, binding: binding, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .functionApply:
             return try functionApplicationExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
-        case .except, .recordLiteral, .recordAccess:
+        case .except, .recordLiteral, .variantLiteral, .recordAccess:
             return try aggregateExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         case .caseExpr, .letValue, .call, .variantSwitch:
             return try controlExpression(id, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
@@ -2525,26 +2525,14 @@ struct SwiftEmitter {
     }
 
     /// A case of an authored enum with payloads, built with the enum's own case: `Tree.node(left, key, right)`.
-    /// The tag operand names the case; the payload is one tuple of values, or one operand for each labelled value.
     private mutating func variantCaseValue(
-        _ node: IRExpr, variant: CompiledVariantType, state: String, substitutions: [BinderID: String],
+        _ node: IRExpr, declared: CompiledVariantCase, state: String, substitutions: [BinderID: String],
         activeFunctions: Set<ResolvedFunctionID>
     ) throws -> String {
-        guard case .value(.string(let tag)) = node.children.first?.computation.operation,
-              let declared = variant.variantCase(tagged: tag) else { throw unsupported("case of \(variant.name)") }
         let caseName = declared.name
         let typeName = try swiftType(node.resultType)
         guard !declared.payload.isEmpty else { return "\(typeName).`\(caseName)`" }
-        let operands: [IRExpr]
-        if declared.labels == nil {
-            let tuple = node.children[1].computation
-            guard case .tupleLiteral = tuple.operation, tuple.children.count == declared.payload.count else {
-                throw unsupported("payload of \(variant.name).\(caseName)")
-            }
-            operands = tuple.children
-        } else {
-            operands = Array(node.children.dropFirst())
-        }
+        guard let operands = node.variantPayload(of: declared) else { throw unsupported("payload of \(typeName).\(caseName)") }
         var arguments: [String] = []
         for (index, operand) in operands.enumerated() {
             let value = try expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
@@ -2625,11 +2613,10 @@ struct SwiftEmitter {
                 \(update)
             }())
             """
+        case .variantLiteral(let declared):
+            return try variantCaseValue(node, declared: declared, state: state, substitutions: substitutions,
+                activeFunctions: activeFunctions)
         case .recordLiteral(let declarations):
-            if case .named(let name) = node.resultType, let variant = program.enums.variants[name] {
-                return try variantCaseValue(node, variant: variant, state: state, substitutions: substitutions,
-                    activeFunctions: activeFunctions)
-            }
             let result = node.resultType
             guard let fields = result.recordFields else { throw unsupported("record literal") }
             if fields.map(\.name) == declarations {

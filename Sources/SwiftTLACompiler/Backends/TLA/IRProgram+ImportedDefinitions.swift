@@ -98,7 +98,8 @@ extension CompiledTypeInputs {
                 case .stateVariable(let id):
                     guard layout.variables.indices.contains(id.ordinal) else { return false }
                 case .integerSet, .stringSet, .typeParameterValues, .add, .subtract, .multiply, .negate,
-                     .setLiteral, .union, .intersection, .setDifference, .integerRange, .tupleLiteral, .recordLiteral:
+                     .setLiteral, .union, .intersection, .setDifference, .integerRange, .tupleLiteral, .recordLiteral,
+                     .variantLiteral:
                     break
                 case .boundValue(let binder) where parameters.contains(binder) && bindings.binderName(binder) != nil: break
                 default: return false

@@ -427,6 +427,8 @@ extension IRProgram {
             for binder in selection.boundBinders where binderNames[binder] == nil {
                 throw Self.incompleteResolution("expression.binder[\(binder.ordinal)]", "no declaration for the resolved binder")
             }
+        case .recordLiteral, .variantLiteral:
+            try enums.validateRecordLiteral(expression)
         case .convert where !canProject(source: expression.children[0].resultType, to: expression.resultType):
             throw Self.invalidConversion(from: expression.children[0].resultType, to: expression.resultType)
         case .assertView:

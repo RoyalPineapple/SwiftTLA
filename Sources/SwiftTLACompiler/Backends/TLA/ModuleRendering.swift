@@ -1114,7 +1114,7 @@ extension CompiledModuleMetadata {
                     var value = expression
                     while case .convert = value.operation { value = value.children[0] }
                     switch value.operation {
-                    case .recordLiteral, .value(.record): return true
+                    case .recordLiteral, .variantLiteral, .value(.record): return true
                     default: return false
                     }
                 }

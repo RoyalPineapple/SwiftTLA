@@ -802,17 +802,6 @@ package struct TypeChecker: Sendable {
         }
     }
 
-    /// The fields of a variant case's record and their types: the tag, then the payload tuple or labelled values.
-    private static func variantFields(_ declared: CompiledVariantCase) -> [CompiledFieldType] {
-        var fields = [CompiledFieldType(name: declared.tagField, type: .string)]
-        if let labels = declared.labels {
-            fields += zip(labels, declared.payload).map { CompiledFieldType(name: $0, type: $1) }
-        } else if !declared.payload.isEmpty {
-            fields.append(.init(name: CompiledVariantCase.valuesField, type: .tuple(declared.payload)))
-        }
-        return fields
-    }
-
     private func checkedType(
         _ source: CompiledValueType, expected: CompiledValueType, operandContexts: [CompiledValueType] = []
     ) throws -> CheckedType {
@@ -1533,21 +1522,18 @@ package struct TypeChecker: Sendable {
                         operandFrames.append([:])
                         pending.append(contentsOf: [.updateKey(expected: expected), .discard, .retainOperand(0), .check(source, expected: expected)])
                     case .recordLiteral(let declarations):
-                        let record = zip(declarations, expression.children).map { CompiledRecordEntry(name: $0, value: $1) }
-                        if case .named(let name) = expression.resultType, let variant = enums.variants[name] {
-                            // A case of an enum with payloads: the tag names the case, the other fields its payload.
-                            guard case .value(.string(let tag)) = expression.children.first?.operation,
-                                  let declared = variant.variantCase(tagged: tag),
-                                  declarations == declared.recordFieldNames else {
-                                throw CompiledValueType.diagnostic("variant.\(name)", "a case of \(name) is a tagged record of its declared case")
-                            }
-                            _ = try CompiledValueType.merge(expression.resultType, expected)
-                            ancestors.append(expression)
+                        if let (literal, declared) = try enums.variantLiteral(expression, expected: expected) {
+                            ancestors.append(literal)
                             operandFrames.append([:])
-                            pending.append(contentsOf: [.finishRecord(expected: expression.resultType),
-                                .recordFields(record[...], expected: .record(Self.variantFields(declared)))])
+                            pending.append(contentsOf: [.finish(expected: expected), .result(literal.resultType)])
+                            for (index, field) in declared.recordFields.enumerated().reversed() {
+                                pending.append(contentsOf: [
+                                    .discard, .retainOperand(index), .check(expression.children[index], expected: field.type)
+                                ])
+                            }
                             break
                         }
+                        let record = zip(declarations, expression.children).map { CompiledRecordEntry(name: $0, value: $1) }
                         let context: CompiledValueType
                         if case .nominalRecord = expression.resultType {
                             context = try CompiledValueType.merge(expression.resultType, expected)
@@ -2839,18 +2825,6 @@ package struct TypeChecker: Sendable {
                         }
                         return .init(name: name, type: child.resultType)
                     }
-                    if case .named(let name) = expected, let variant = enums.variants[name],
-                       case .value(.string(let tag))? = ancestors.last?.children.first?.operation,
-                       let declared = variant.variantCase(tagged: tag) {
-                        let declaredFields = Self.variantFields(declared)
-                        for (field, declaration) in zip(fields, declaredFields) {
-                            _ = try CompiledValueType.merge(declaration.type, field.type)
-                        }
-                        let checked = try checkedType(expected, expected: expected, operandContexts: declaredFields.map(\.type))
-                        results.append(checked.type)
-                        try finish(checked, in: &self)
-                        return
-                    }
                     let operandContexts = fields.map(\.type)
                     let result: CompiledValueType
                     if case .nominalRecord(_, let declared) = expected {
@@ -3042,6 +3016,7 @@ package struct TypeChecker: Sendable {
              .greaterThan, .greaterOrEqual, .integerRange:
             operands = [.int, .int]
         case .negate: operands = [.int]
+        case .variantLiteral(let declared): operands = declared.recordFields.map(\.type)
         case .and, .or: operands = [.bool, .bool]
         case .not: operands = [.bool]
         case .ifThenElse: operands = [.bool, type, type]

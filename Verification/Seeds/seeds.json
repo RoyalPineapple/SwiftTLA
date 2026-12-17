@@ -1940,5 +1940,15 @@
     "expect_layer": "tests",
     "expect_test": "OperatorCaptureScopeTests/exportsRecursionThroughLambda",
     "why": "A lambda after a quantifier calls the recursive operator that contains the quantifier, so it takes the quantified value as a capture. The call names a value that does not exist there."
+  },
+  {
+    "id": "variant-literal-ignores-field-names",
+    "construct": "enum with payloads: a case's tagged record",
+    "file": "Sources/SwiftTLACompiler/IR/CompiledEnums+Variants.swift",
+    "find": "guard let declared, fields == declared.recordFieldNames else {",
+    "replace": "guard let declared, fields.count == declared.recordFieldNames.count else {",
+    "expect_layer": "tests",
+    "expect_test": "VariantCaseLiteralTests/misplacedFieldsAreRejected",
+    "why": "A record whose payload fields are exchanged or renamed is accepted as the enum case, so the machine builds a case from values that the record gives to other fields."
   }
 ]

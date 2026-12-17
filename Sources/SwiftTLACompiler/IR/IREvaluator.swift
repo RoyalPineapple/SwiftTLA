@@ -837,8 +837,8 @@ struct IREvaluator: Sendable {
                      .assertView, .negate, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual, .not, .printT,
                      .printReturning, .setLiteral, .in, .subset, .union, .intersection, .setDifference, .cardinality, .powerSet, .sequenceSet,
                      .unionAll, .integerRange, .tupleLiteral, .tupleAccess, .tupleDynamicAccess, .tupleLength, .tupleAppend, .tupleHead,
-                     .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .recordAccess, .domain, .sequenceFromSet,
-                     .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
+                     .tupleTail, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .recordLiteral, .variantLiteral, .recordAccess, .domain,
+                     .sequenceFromSet, .sequenceFromFunction, .setSum, .functionSet, .randomSubset, .randomElement:
                     schedule(expression.operation, expression.children)
                 case .tupleReplacing, .tupleSwapping:
                     schedule(expression.operation, expression.children)
@@ -1070,6 +1070,8 @@ extension CompiledOperation {
             values.append(.record(CompiledRecord(zip(fields, fieldValues).map {
                 .init(key: .string($0.0), value: $0.1)
             })))
+        case .variantLiteral(let declared):
+            try Self.recordLiteral(declared.recordFieldNames).apply(to: &values, operandCount: operandCount)
         case .recordAccess(let field):
             let recordValue = try popValue(from: &values)
             guard case .record(let record) = recordValue,

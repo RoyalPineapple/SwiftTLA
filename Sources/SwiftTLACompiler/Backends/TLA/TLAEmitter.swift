@@ -3228,8 +3228,8 @@ struct TLAEmitter {
                      .tupleConcatenate, .tupleRemoving, .tuplePrefix, .sequenceSelect, .functionApply, .functionSet, .randomSubset,
                      .randomElement, .setSum, .integerRange, .negate, .not, .printT, .printReturning, .cardinality, .powerSet,
                      .sequenceSet, .tupleLength, .tupleHead, .tupleTail, .domain, .sequenceFromSet, .sequenceFromFunction,
-                     .ifThenElse, .setFilter, .tupleLiteral, .tupleAccess, .recordLiteral, .recordAccess, .functionLiteral, .except,
-                     .forAll, .exists, .choose, .letValue:
+                     .ifThenElse, .setFilter, .tupleLiteral, .tupleAccess, .recordLiteral, .variantLiteral, .recordAccess, .functionLiteral,
+                     .except, .forAll, .exists, .choose, .letValue:
                     try schedule(expression.operation, expression.children)
                 case .tupleReplacing, .tupleSwapping:
                     try schedule(expression.operation, expression.children)
@@ -3607,6 +3607,9 @@ extension CompiledOperation {
             }
             record.append(.text("]"))
             parts = record
+        case .variantLiteral(let declared):
+            return try Self.recordLiteral(declared.recordFieldNames).tlaSyntax(
+                operandCount: operandCount, binderName: binderName, recordName: recordName)
         case .recordAccess(let field):
             parts = [.text("("), .operand(0), .text(isTLARecordFieldName(field)
                 ? ").\(field)" : ")[\(TLAValue.string(field))]")]

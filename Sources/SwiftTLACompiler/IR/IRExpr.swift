@@ -65,6 +65,8 @@ package enum CompiledOperation: Hashable, Sendable {
     case tupleSwapping
     case sequenceSelect(BinderID)
     case recordLiteral([String])
+    /// The record of a declared enum case. Its operands are the case's `recordFields`, the tag first.
+    case variantLiteral(CompiledVariantCase)
     case recordAccess(String)
     case domain
     case functionLiteral(BinderID)
@@ -207,6 +209,11 @@ package struct IRExpr: Hashable, Sendable {
         case .ifThenElse, .tupleReplacing, .tupleSwapping, .except:
             expected = 3
         case .recordLiteral(let fields): expected = fields.count
+        case .variantLiteral(let declared):
+            guard operands.first?.computation.operation == .value(.string(declared.tag)) else {
+                throw CompiledValueType.diagnostic("expression.variantLiteral", "the tag does not name the case \(declared.name)")
+            }
+            expected = declared.recordFieldNames.count
         case .checkedCall(let annotation, _, _): expected = annotation.parameters.count
         case .enabledAction:
             guard children.count <= 1 else {

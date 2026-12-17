@@ -28,11 +28,15 @@ package struct CompiledVariantCase: Hashable, Sendable {
     /// The field of an unlabelled case's record that holds the payload, a tuple.
     package static let valuesField = "values"
 
-    /// The fields of the case's record, in order: the tag, then the labels or the one tuple of values.
-    package var recordFieldNames: [String] {
-        if payload.isEmpty { return [tagField] }
-        return [tagField] + (labels ?? [Self.valuesField])
+    /// The fields of the case's record, in order: the tag, then the labelled values or the one tuple of values.
+    package var recordFields: [CompiledFieldType] {
+        let tag = CompiledFieldType(name: tagField, type: .string)
+        if payload.isEmpty { return [tag] }
+        guard let labels else { return [tag, .init(name: Self.valuesField, type: .tuple(payload))] }
+        return [tag] + zip(labels, payload).map { CompiledFieldType(name: $0, type: $1) }
     }
+
+    package var recordFieldNames: [String] { recordFields.map(\.name) }
 }
 
 /// An authored enum whose cases carry payloads: a sum of tagged records. Its payloads may name the enum itself,

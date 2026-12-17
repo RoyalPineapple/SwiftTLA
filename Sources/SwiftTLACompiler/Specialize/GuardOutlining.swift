@@ -105,6 +105,7 @@ package struct GuardOutlining: Sendable {
             switch node.operation {
             case .recordAccess(let field): operation = .recordField(Array(field.utf8))
             case .recordLiteral(let fields): operation = .recordFields(fields.map { Array($0.utf8) })
+            case .variantLiteral(let declared): operation = .recordFields(declared.recordFieldNames.map { Array($0.utf8) })
             case .setCheckingRegister:
                 writesRegister = true
                 operation = .exact(node.operation)

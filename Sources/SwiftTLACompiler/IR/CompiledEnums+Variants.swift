@@ -15,6 +15,46 @@ extension CompiledEnums {
         }
         return false
     }
+
+    /// The declared case that a record literal builds, chosen once from its tag and kept as the literal's operation.
+    /// An untyped literal builds a case where the enum is expected. Nil when the literal builds another type.
+    func variantLiteral(
+        _ literal: IRExpr, expected: CompiledValueType
+    ) throws -> (expression: IRExpr, declaration: CompiledVariantCase)? {
+        let untyped = literal.resultType == .unknown
+        guard case .recordLiteral(let fields) = literal.operation,
+              case .named(let name) = untyped ? expected : literal.resultType, let variant = variants[name] else { return nil }
+        var declared: CompiledVariantCase?
+        if case .value(.string(let tag))? = literal.children.first?.operation { declared = variant.variantCase(tagged: tag) }
+        if untyped, declared == nil { return nil }
+        guard let declared, fields == declared.recordFieldNames else {
+            throw CompiledValueType.diagnostic("variant.\(name)", "a case of \(name) is a tagged record of its declared case")
+        }
+        return (.init(operation: .variantLiteral(declared), resultType: .named(name), children: literal.children), declared)
+    }
+
+    /// A resolved literal of an enum with payloads names one of that enum's own cases.
+    func validateRecordLiteral(_ literal: IRExpr) throws {
+        var variant: CompiledVariantType?
+        if case .named(let name) = literal.resultType { variant = variants[name] }
+        let valid = if case .variantLiteral(let declared) = literal.operation {
+            variant?.cases.contains(declared) == true
+        } else { variant == nil }
+        guard valid else {
+            throw CompiledValueType.diagnostic("variant", "the literal does not build a declared case of \(literal.resultType.swiftType)")
+        }
+    }
+}
+
+extension IRExpr {
+    /// The payload of a literal that builds `declared`, in declared order. The operands are the fields of the case's
+    /// record: the tag, then each labelled value or the one tuple of values. Nil when that tuple is not a literal.
+    func variantPayload(of declared: CompiledVariantCase) -> [IRExpr]? {
+        let fields = Array(children.dropFirst())
+        guard declared.labels == nil, let tuple = fields.first?.computation else { return fields }
+        guard case .tupleLiteral = tuple.operation, tuple.children.count == declared.payload.count else { return nil }
+        return tuple.children
+    }
 }
 
 /// A case declaration, its ordered pattern and its body travel together through checking and emission.
