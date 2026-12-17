@@ -1,6 +1,6 @@
 # SwiftTLA proposals
 
-This directory holds ideas we are trying. Designs, names and priorities can change as we learn from real models. For current behavior, start with the [project README](../README.md).
+This directory holds ideas we are trying. Designs, names and priorities can change as we learn from real models. For current behavior, start with the [project README](../../README.md).
 
 | Proposal | Status | Question |
 |---|---|---|
@@ -17,3 +17,13 @@ This directory holds ideas we are trying. Designs, names and priorities can chan
 - **Superseded** means a later design replaced this one. Link its successor.
 
 Edit a proposal in place as the design changes. When an experiment settles a question, record what was tested, the revision and the result. A proposal alone makes no API or release commitment.
+
+## Earlier proposals
+
+- [Algorithms, second wave](AlgorithmsWave2.md)
+- [Checking machines together](CheckingMachinesTogether.md) and [Bluetooth sketch](CheckingMachinesTogether.BluetoothSketch.md)
+- [Engine graph types](EngineGraphTypes.md)
+
+## Where decisions live
+
+This is the repository's proposal directory. For Train 11 the [tracked acceptance gates](0011-gates.md) define what it takes to claim completion. The designs can change. Change a gate explicitly in review before relying on a different criterion. Working notes, experiment logs and CI dashboards provide evidence and scheduling only. These gates do not change GitHub branch protection.
