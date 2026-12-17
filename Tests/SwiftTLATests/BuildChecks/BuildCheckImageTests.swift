@@ -47,7 +47,7 @@ struct BuildCheckImageTests {
 
     private func command(for uuid: UUID) -> Data {
         var value = uuid_command()
-        value.cmd = LC_UUID
+        value.cmd = UInt32(LC_UUID)
         value.cmdsize = UInt32(MemoryLayout<uuid_command>.size)
         value.uuid = uuid.uuid
         return withUnsafeBytes(of: value) { Data($0) }
