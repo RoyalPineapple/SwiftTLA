@@ -216,8 +216,8 @@ extension SwiftEmitter {
                 \(hasConfiguration ? "configuration: \(model.authoredHeader?.configuration == nil || !model.constrainedConfigurationFields.isEmpty ? "try " : "")Configuration(\(bindings))," : "")
                 \(interactionArgument)
                 checkingMode: \(checkingMode),
-                behavior: .\(scenario.behavior.rawValue),
                 selectedSymmetry: \(symmetry),
+                behavior: .\(scenario.behavior.rawValue),
                 selectedFairnessProfile: \(scenario.fairnessProfileIndex.map(String.init) ?? "nil"),
                 selectedFairnessProfileName: \(profileName),
                 selectedView: \(scenario.view == nil ? "nil" : String(index)),
@@ -351,8 +351,11 @@ extension SwiftEmitter {
                 Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
                     checkingMode: checkingMode,
-                    behavior: behavior, selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"), selectedFairnessProfile: \(ordinal),
-                    selectedFairnessProfileName: \(profile), selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"),
+                    selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"),
+                    behavior: behavior,
+                    selectedFairnessProfile: \(ordinal),
+                    selectedFairnessProfileName: \(profile),
+                    selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"),
                     selectedPostcondition: \(postconditionSelection),
                     expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
                     deadlockExpectation: deadlock\(searchArgument), isExternal: true)
@@ -382,8 +385,8 @@ extension SwiftEmitter {
                 .init(properties: \(set)(expectations.keys), checkDeadlock: deadlockExpectation != nil\(freezeArgument))
             }
             public let checkingMode: ValidationCheckingMode
-            public let behavior: ModelBehavior
             public let selectedSymmetry: \(nativeStringType)?
+            public let behavior: ModelBehavior
             let selectedFairnessProfile: \(nativeIntType)?
             public let selectedFairnessProfileName: \(nativeStringType)?
             let selectedView: \(nativeIntType)?
