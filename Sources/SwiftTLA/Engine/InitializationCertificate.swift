@@ -909,7 +909,6 @@ package struct InitializationCertificate {
                 }
                 if (SwiftTLA._nativeEqual(_value_admitted_1, SwiftTLA._nativeCount(configuration.`entries`))) {
                     let ___atomic_0_9 = Location.`cover`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 9, target: 7, value: try Self._nativeFormalValue2(___atomic_0_9))
                     _next7 = ___atomic_0_9
                 } else {
                     if (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -934,11 +933,8 @@ package struct InitializationCertificate {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 2, site: 10, target: 5, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 10, target: 5, value: SwiftTLA._nativeFormalInt(___atomic_1_10))
                         let ___atomic_2_11 = 1
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 11, target: 4, value: SwiftTLA._nativeFormalInt(___atomic_2_11))
                         let ___atomic_3_12 = Location.`finish`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 12, target: 7, value: try Self._nativeFormalValue2(___atomic_3_12))
                         _next5 = ___atomic_1_10
                         _next7 = ___atomic_3_12
                         _next4 = ___atomic_2_11
@@ -1059,11 +1055,8 @@ package struct InitializationCertificate {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 4, site: 16, target: 5, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 16, target: 5, value: SwiftTLA._nativeFormalInt(___atomic_4_16))
                             let ___atomic_5_17 = 2
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 17, target: 4, value: SwiftTLA._nativeFormalInt(___atomic_5_17))
                             let ___atomic_6_18 = Location.`finish`
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 18, target: 7, value: try Self._nativeFormalValue2(___atomic_6_18))
                             _next5 = ___atomic_4_16
                             _next7 = ___atomic_6_18
                             _next4 = ___atomic_5_17
@@ -1111,9 +1104,7 @@ package struct InitializationCertificate {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 5, site: 20, target: 0, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 20, target: 0, value: try Self._nativeFormalValue0(___atomic_8_20))
                             let ___atomic_9_21 = Location.`admit`
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 21, target: 7, value: try Self._nativeFormalValue2(___atomic_9_21))
                             _next1 = ___atomic_7_19
                             _next7 = ___atomic_9_21
                             _next0 = ___atomic_8_20
@@ -1144,12 +1135,8 @@ package struct InitializationCertificate {
         }
         /// cover: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step1(_ _value_position_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_2: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_reason_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_7: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step1(_ _value_position_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_2: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_reason_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_7: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_position_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_pc_7: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, Location?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next2: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next4: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next7: Location? = nil
@@ -1214,16 +1201,12 @@ package struct InitializationCertificate {
                         return try _predicate6()
                     }()) {
                     let ___atomic_0_25 = 1
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 25, target: 2, value: SwiftTLA._nativeFormalInt(___atomic_0_25))
                     let ___atomic_1_26 = Location.`certify`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 26, target: 7, value: try Self._nativeFormalValue2(___atomic_1_26))
                     _next2 = ___atomic_0_25
                     _next7 = ___atomic_1_26
                 } else {
                     let ___atomic_2_27 = 3
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 27, target: 4, value: SwiftTLA._nativeFormalInt(___atomic_2_27))
                     let ___atomic_3_28 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 28, target: 7, value: try Self._nativeFormalValue2(___atomic_3_28))
                     _next7 = ___atomic_3_28
                     _next4 = ___atomic_2_27
                 }
@@ -1245,12 +1228,8 @@ package struct InitializationCertificate {
         }
         /// certify: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step2(_ _value_cursor_2: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_3: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_7: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step2(_ _value_cursor_2: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_3: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_7: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_cursor_2: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_7: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, Location?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next3: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next7: Location? = nil
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1265,13 +1244,10 @@ package struct InitializationCertificate {
                 }
                 if SwiftTLA._nativeGreater(_value_cursor_2, SwiftTLA._nativeCount(configuration.`entries`)) {
                     let ___atomic_0_29 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 29, target: 7, value: try Self._nativeFormalValue2(___atomic_0_29))
                     _next7 = ___atomic_0_29
                 } else {
                     let ___atomic_1_30 = 1
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 30, target: 3, value: SwiftTLA._nativeFormalInt(___atomic_1_30))
                     let ___atomic_2_31 = Location.`compare`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 31, target: 7, value: try Self._nativeFormalValue2(___atomic_2_31))
                     _next3 = ___atomic_1_30
                     _next7 = ___atomic_2_31
                 }
@@ -1292,10 +1268,6 @@ package struct InitializationCertificate {
         @inline(__always)
         private static func _step3(_ _value_position_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_2: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_3: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_reason_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_offendingEntry_5: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_offender_6: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_7: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_position_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursor_2: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_3: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_7: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, Location?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next2: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next3: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next4: SwiftTLA.TLAValue.IntegerLiteralType? = nil
@@ -1336,9 +1308,7 @@ package struct InitializationCertificate {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 0, site: 32, target: 2, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 32, target: 2, value: SwiftTLA._nativeFormalInt(___atomic_0_32))
                     let ___atomic_1_33 = Location.`certify`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 33, target: 7, value: try Self._nativeFormalValue2(___atomic_1_33))
                     _next2 = ___atomic_0_32
                     _next7 = ___atomic_1_33
                 } else {
@@ -1485,13 +1455,9 @@ package struct InitializationCertificate {
                             return try _predicate9()
                         }()) {
                         let ___atomic_2_37 = _value_cursor_2
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 37, target: 5, value: SwiftTLA._nativeFormalInt(___atomic_2_37))
                         let ___atomic_3_38 = _value_candidate_3
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 38, target: 6, value: SwiftTLA._nativeFormalInt(___atomic_3_38))
                         let ___atomic_4_39 = 4
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 39, target: 4, value: SwiftTLA._nativeFormalInt(___atomic_4_39))
                         let ___atomic_5_40 = Location.`finish`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 40, target: 7, value: try Self._nativeFormalValue2(___atomic_5_40))
                         _next6 = ___atomic_3_38
                         _next5 = ___atomic_2_37
                         _next7 = ___atomic_5_40
@@ -1509,9 +1475,7 @@ package struct InitializationCertificate {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 3, site: 41, target: 3, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 41, target: 3, value: SwiftTLA._nativeFormalInt(___atomic_6_41))
                         let ___atomic_7_42 = Location.`compare`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 42, target: 7, value: try Self._nativeFormalValue2(___atomic_7_42))
                         _next3 = ___atomic_6_41
                         _next7 = ___atomic_7_42
                     }
@@ -1543,24 +1507,19 @@ package struct InitializationCertificate {
         }
         /// finish: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step4(_ _value_pc_7: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step4(_ _value_pc_7: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_pc_7: Location) throws -> Location? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Location = _value_pc_7
-                    let _recordRight: Location = Location.`finish`
-                    let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Location = _value_pc_7
+            let _recordRight: Location = Location.`finish`
+            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return InitializationCertificate.Machine._nativeValueRank12(lhs) < InitializationCertificate.Machine._nativeValueRank12(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
                 let ___atomic_0_43 = Location.`done`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 43, target: 7, value: try Self._nativeFormalValue2(___atomic_0_43))
                 let _next7: Location = ___atomic_0_43
                 return _next7
             }
@@ -1618,7 +1577,7 @@ package struct InitializationCertificate {
             var _value_reason_4 = state.state.reason
             var _value_pc_7 = state.state.pc
             do {
-                guard try Self._step1(state.state.position, &_value_cursor_2, &_value_reason_4, &_value_pc_7, configuration: configuration, checking: &context) else {
+                guard try Self._step1(state.state.position, &_value_cursor_2, &_value_reason_4, &_value_pc_7, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -1635,7 +1594,7 @@ package struct InitializationCertificate {
             var _value_candidate_3 = state.state.candidate
             var _value_pc_7 = state.state.pc
             do {
-                guard try Self._step2(state.state.cursor, &_value_candidate_3, &_value_pc_7, configuration: configuration, checking: &context) else {
+                guard try Self._step2(state.state.cursor, &_value_candidate_3, &_value_pc_7, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -1672,7 +1631,7 @@ package struct InitializationCertificate {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_pc_7 = state.state.pc
             do {
-                guard try Self._step4(&_value_pc_7, configuration: configuration, checking: &context) else {
+                guard try Self._step4(&_value_pc_7, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -1929,8 +1888,7 @@ package struct InitializationCertificate {
             defer {
                 _execution = Snapshot(state: State(position: _execution.state.position, admitted: _execution.state.admitted, cursor: _value_cursor_2, candidate: _execution.state.candidate, reason: _value_reason_4, offendingEntry: _execution.state.offendingEntry, offender: _execution.state.offender, pc: _value_pc_7))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step1(_execution.state.position, &_value_cursor_2, &_value_reason_4, &_value_pc_7, configuration: configuration, checking: &context) else {
+                guard try Self._step1(_execution.state.position, &_value_cursor_2, &_value_reason_4, &_value_pc_7, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -1940,8 +1898,7 @@ package struct InitializationCertificate {
             defer {
                 _execution = Snapshot(state: State(position: _execution.state.position, admitted: _execution.state.admitted, cursor: _execution.state.cursor, candidate: _value_candidate_3, reason: _execution.state.reason, offendingEntry: _execution.state.offendingEntry, offender: _execution.state.offender, pc: _value_pc_7))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step2(_execution.state.cursor, &_value_candidate_3, &_value_pc_7, configuration: configuration, checking: &context) else {
+                guard try Self._step2(_execution.state.cursor, &_value_candidate_3, &_value_pc_7, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -1965,8 +1922,7 @@ package struct InitializationCertificate {
             defer {
                 _execution = Snapshot(state: State(position: _execution.state.position, admitted: _execution.state.admitted, cursor: _execution.state.cursor, candidate: _execution.state.candidate, reason: _execution.state.reason, offendingEntry: _execution.state.offendingEntry, offender: _execution.state.offender, pc: _value_pc_7))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step4(&_value_pc_7, configuration: configuration, checking: &context) else {
+                guard try Self._step4(&_value_pc_7, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2025,7 +1981,7 @@ package struct InitializationCertificate {
                     }
                 case .`certify`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "certify")
-                    guard try Self._step2(_value_cursor_2, &_value_candidate_3, &_value_pc_7, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step2(_value_cursor_2, &_value_candidate_3, &_value_pc_7, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "certify")
                     }
                 case .`compare`:
@@ -2035,12 +1991,12 @@ package struct InitializationCertificate {
                     }
                 case .`cover`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "cover")
-                    guard try Self._step1(_value_position_0, &_value_cursor_2, &_value_reason_4, &_value_pc_7, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step1(_value_position_0, &_value_cursor_2, &_value_reason_4, &_value_pc_7, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "cover")
                     }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    guard try Self._step4(&_value_pc_7, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step4(&_value_pc_7, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "finish")
                     }
                 }

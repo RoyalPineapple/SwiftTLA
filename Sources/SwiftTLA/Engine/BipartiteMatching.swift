@@ -1149,22 +1149,14 @@ struct BipartiteMatching {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 0, site: 17, target: 5, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 17, target: 5, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_cursor_5
-                        SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                        return try Self._nativeFormalValue0(_historyValue)
-                            })())
                     let ___atomic_2_18 = ___atomic_0_16
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 18, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_2_18))
                     let ___atomic_3_19 = Location.`scan`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 19, target: 12, value: try Self._nativeFormalValue1(___atomic_3_19))
                     _next7 = ___atomic_2_18
                     _pending0 = (_key0, _element0)
                     _next12 = ___atomic_3_19
                     _next6 = ___atomic_0_16
                 } else {
                     let ___atomic_4_20 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 20, target: 12, value: try Self._nativeFormalValue1(___atomic_4_20))
                     _next12 = ___atomic_4_20
                 }
                 return (_next6, _next7, _next12, _pending0)
@@ -1189,24 +1181,19 @@ struct BipartiteMatching {
         }
         /// finish: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step1(_ _value_pc_12: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step1(_ _value_pc_12: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_pc_12: Location) throws -> Location? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Location = _value_pc_12
-                    let _recordRight: Location = Location.`finish`
-                    let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Location = _value_pc_12
+            let _recordRight: Location = Location.`finish`
+            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return BipartiteMatching.Machine._nativeValueRank12(lhs) < BipartiteMatching.Machine._nativeValueRank12(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
                 let ___atomic_0_21 = Location.`done`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 21, target: 12, value: try Self._nativeFormalValue1(___atomic_0_21))
                 let _next12: Location = ___atomic_0_21
                 return _next12
             }
@@ -1267,11 +1254,8 @@ struct BipartiteMatching {
                             }()))) {
                     if (SwiftTLA._nativeEqual(_value_current_7, _value_root_6)) {
                         let ___atomic_0_22 = true
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 22, target: 11, value: SwiftTLA.TLAValue.bool(___atomic_0_22))
                         let ___atomic_1_23 = 0
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 23, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_1_23))
                         let ___atomic_2_24 = Location.`nextLeft`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 24, target: 12, value: try Self._nativeFormalValue1(___atomic_2_24))
                         _next7 = ___atomic_1_23
                         _next11 = ___atomic_0_22
                         _next12 = ___atomic_2_24
@@ -1294,9 +1278,7 @@ struct BipartiteMatching {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 3, site: 25, target: 7, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 25, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_3_25))
                         let ___atomic_4_26 = Location.`scan`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 26, target: 12, value: try Self._nativeFormalValue1(___atomic_4_26))
                         _next7 = ___atomic_3_25
                         _next12 = ___atomic_4_26
                     }
@@ -1374,13 +1356,7 @@ struct BipartiteMatching {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 4, site: 28, target: 5, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 28, target: 5, value: try ({ () throws -> SwiftTLA.TLAValue in
-                            var _historyValue = _value_cursor_5
-                            SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                            return try Self._nativeFormalValue0(_historyValue)
-                                })())
                         let ___atomic_7_29 = Location.`scan`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 29, target: 12, value: try Self._nativeFormalValue1(___atomic_7_29))
                         _next8 = ___atomic_5_27
                         _pending0 = (_key0, _element0)
                         _next12 = ___atomic_7_29
@@ -1452,17 +1428,9 @@ struct BipartiteMatching {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 6, site: 31, target: 2, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 31, target: 2, value: try ({ () throws -> SwiftTLA.TLAValue in
-                                var _historyValue = _value_seen_2
-                                SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key2, with: _element2)
-                                return try Self._nativeFormalValue0(_historyValue)
-                                    })())
                             let ___atomic_10_32 = _value_current_7
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 32, target: 9, value: SwiftTLA._nativeFormalInt(___atomic_10_32))
                             let ___atomic_11_33 = ___atomic_5_27
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 33, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_11_33))
                             let ___atomic_12_34 = Location.`augment`
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 34, target: 12, value: try Self._nativeFormalValue1(___atomic_12_34))
                             _next8 = ___atomic_5_27
                             _pending1 = (_key1, _element1)
                             _next10 = ___atomic_11_33
@@ -1503,13 +1471,7 @@ struct BipartiteMatching {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 7, site: 35, target: 5, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 35, target: 5, value: try ({ () throws -> SwiftTLA.TLAValue in
-                                var _historyValue = _value_cursor_5
-                                SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key3, with: _element3)
-                                return try Self._nativeFormalValue0(_historyValue)
-                                    })())
                             let ___atomic_14_36 = Location.`descend`
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 36, target: 12, value: try Self._nativeFormalValue1(___atomic_14_36))
                             _next8 = ___atomic_5_27
                             _pending3 = (_key3, _element3)
                             _next12 = ___atomic_14_36
@@ -1736,9 +1698,7 @@ struct BipartiteMatching {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 0, site: 41, target: 7, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 41, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_4_41))
                 let ___atomic_5_42 = Location.`scan`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 42, target: 12, value: try Self._nativeFormalValue1(___atomic_5_42))
                 let _next7: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_4_41
                 let _next12: Location = ___atomic_5_42
                 return (_key2, _element2, _key1, _element1, _key3, _element3, _key0, _element0, _next7, _next12)
@@ -1820,19 +1780,10 @@ struct BipartiteMatching {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 0, site: 44, target: 0, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 44, target: 0, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_partner_0
-                        SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key1, with: _element1)
-                        return try Self._nativeFormalValue0(_historyValue)
-                            })())
                     let ___atomic_2_45 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 45, target: 9, value: SwiftTLA._nativeFormalInt(___atomic_2_45))
                     let ___atomic_3_46 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 46, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_3_46))
                     let ___atomic_4_47 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 47, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_4_47))
                     let ___atomic_5_48 = Location.`nextLeft`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 48, target: 12, value: try Self._nativeFormalValue1(___atomic_5_48))
                     _next7 = ___atomic_4_47
                     _next10 = ___atomic_3_46
                     _pending0 = (_key0, _element0)
@@ -1921,9 +1872,7 @@ struct BipartiteMatching {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 1, site: 52, target: 9, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 52, target: 9, value: SwiftTLA._nativeFormalInt(___atomic_9_52))
                     let ___atomic_10_53 = Location.`augment`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 53, target: 12, value: try Self._nativeFormalValue1(___atomic_10_53))
                     _next10 = ___atomic_8_51
                     _pending2 = (_key2, _element2)
                     _pending3 = (_key3, _element3)
@@ -2010,7 +1959,7 @@ struct BipartiteMatching {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_pc_12 = state.state.pc
             do {
-                guard try Self._step1(&_value_pc_12, configuration: configuration, checking: &context) else {
+                guard try Self._step1(&_value_pc_12, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -2330,8 +2279,7 @@ struct BipartiteMatching {
             defer {
                 _execution = Snapshot(state: State(partner: _execution.state.partner, owner: _execution.state.owner, seen: _execution.state.seen, from: _execution.state.from, via: _execution.state.via, cursor: _execution.state.cursor, root: _execution.state.root, current: _execution.state.current, candidate: _execution.state.candidate, walker: _execution.state.walker, gift: _execution.state.gift, failed: _execution.state.failed, pc: _value_pc_12))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step1(&_value_pc_12, configuration: configuration, checking: &context) else {
+                guard try Self._step1(&_value_pc_12, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2451,7 +2399,7 @@ struct BipartiteMatching {
                     }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    guard try Self._step1(&_value_pc_12, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step1(&_value_pc_12, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "finish")
                     }
                 case .`nextLeft`:

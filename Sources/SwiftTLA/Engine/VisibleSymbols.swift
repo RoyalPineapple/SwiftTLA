@@ -1218,11 +1218,8 @@ package struct VisibleSymbols {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 0, site: 14, target: 6, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 14, target: 6, value: SwiftTLA._nativeFormalInt(___atomic_3_14))
                     let ___atomic_4_15 = false
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 15, target: 8, value: SwiftTLA.TLAValue.bool(___atomic_4_15))
                     let ___atomic_5_16 = Location.`nextLocal`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 16, target: 14, value: try Self._nativeFormalValue1(___atomic_5_16))
                     _next6 = ___atomic_3_14
                     _next8 = ___atomic_4_15
                     _next5 = ___atomic_2_13
@@ -1231,7 +1228,6 @@ package struct VisibleSymbols {
                     _pending0 = (_key0, _element0)
                 } else {
                     let ___atomic_6_17 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 17, target: 14, value: try Self._nativeFormalValue1(___atomic_6_17))
                     _next14 = ___atomic_6_17
                 }
                 return (_next4, _next5, _next6, _next8, _next14, _pending0)
@@ -1264,17 +1260,13 @@ package struct VisibleSymbols {
         @inline(__always)
         private static func _step1(_ _value_start_0: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_members_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_pc_14: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_start_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_members_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_pc_14: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, Location)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Location = _value_pc_14
-                    let _recordRight: Location = Location.`finish`
-                    let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Location = _value_pc_14
+            let _recordRight: Location = Location.`finish`
+            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return VisibleSymbols.Machine._nativeValueRank15(lhs) < VisibleSymbols.Machine._nativeValueRank15(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
@@ -1293,13 +1285,7 @@ package struct VisibleSymbols {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 1, branch: 0, site: 18, target: 0, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 18, target: 0, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_start_0
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
                 let ___atomic_1_19 = Location.`done`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 19, target: 14, value: try Self._nativeFormalValue1(___atomic_1_19))
                 let _next14: Location = ___atomic_1_19
                 return (_key0, _element0, _next14)
             }
@@ -1444,9 +1430,7 @@ package struct VisibleSymbols {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 0, site: 24, target: 11, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 24, target: 11, value: SwiftTLA._nativeFormalInt(___atomic_4_24))
                     let ___atomic_5_25 = Location.`qualify`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 25, target: 14, value: try Self._nativeFormalValue1(___atomic_5_25))
                     _next5 = ___atomic_0_20
                     _next11 = ___atomic_4_24
                     _next14 = ___atomic_5_25
@@ -1454,9 +1438,7 @@ package struct VisibleSymbols {
                     _next9 = ___atomic_2_22
                 } else {
                     let ___atomic_6_26 = true
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 26, target: 8, value: SwiftTLA.TLAValue.bool(___atomic_6_26))
                     let ___atomic_7_27 = Location.`nextEdge`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 27, target: 14, value: try Self._nativeFormalValue1(___atomic_7_27))
                     _next8 = ___atomic_6_26
                     _next14 = ___atomic_7_27
                 }
@@ -1558,15 +1540,12 @@ package struct VisibleSymbols {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 0, site: 29, target: 7, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 29, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_1_29))
                     let ___atomic_2_30 = Location.`nextMember`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 30, target: 14, value: try Self._nativeFormalValue1(___atomic_2_30))
                     _next6 = ___atomic_0_28
                     _next7 = ___atomic_1_29
                     _next14 = ___atomic_2_30
                 } else {
                     let ___atomic_3_31 = Location.`nextModule`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 31, target: 14, value: try Self._nativeFormalValue1(___atomic_3_31))
                     _next14 = ___atomic_3_31
                 }
                 return (_next6, _next7, _next14)
@@ -1723,9 +1702,7 @@ package struct VisibleSymbols {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 0, site: 35, target: 11, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 35, target: 11, value: SwiftTLA._nativeFormalInt(___atomic_3_35))
                     let ___atomic_4_36 = Location.`qualify`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 36, target: 14, value: try Self._nativeFormalValue1(___atomic_4_36))
                     _next11 = ___atomic_3_35
                     _next7 = ___atomic_0_32
                     _next14 = ___atomic_4_36
@@ -1733,7 +1710,6 @@ package struct VisibleSymbols {
                     _next9 = ___atomic_1_33
                 } else {
                     let ___atomic_5_37 = Location.`nextEdge`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 37, target: 14, value: try Self._nativeFormalValue1(___atomic_5_37))
                     _next14 = ___atomic_5_37
                 }
                 return (_next7, _next9, _next10, _next11, _next14)
@@ -1760,12 +1736,8 @@ package struct VisibleSymbols {
         }
         /// qualify: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step5(_ _value_position_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_low_11: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_probe_12: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_14: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step5(_ _value_position_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_low_11: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_probe_12: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_14: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_position_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_low_11: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_14: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, Location?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next12: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next14: Location? = nil
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1780,13 +1752,10 @@ package struct VisibleSymbols {
                 }
                 if SwiftTLA._nativeLess(_value_position_10, _value_low_11) {
                     let ___atomic_0_38 = Location.`insert`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 38, target: 14, value: try Self._nativeFormalValue1(___atomic_0_38))
                     _next14 = ___atomic_0_38
                 } else {
                     let ___atomic_1_39 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 39, target: 12, value: SwiftTLA._nativeFormalInt(___atomic_1_39))
                     let ___atomic_2_40 = Location.`intern`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 40, target: 14, value: try Self._nativeFormalValue1(___atomic_2_40))
                     _next14 = ___atomic_2_40
                     _next12 = ___atomic_1_39
                 }
@@ -1882,9 +1851,7 @@ package struct VisibleSymbols {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 6, branch: 0, site: 44, target: 10, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 44, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_3_44))
                     let ___atomic_4_45 = Location.`qualify`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 45, target: 14, value: try Self._nativeFormalValue1(___atomic_4_45))
                     _next2 = ___atomic_0_41
                     _pending0 = _element0
                     _next14 = ___atomic_4_45
@@ -1959,9 +1926,7 @@ package struct VisibleSymbols {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 6, branch: 2, site: 47, target: 10, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 47, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_6_47))
                         let ___atomic_7_48 = Location.`qualify`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 48, target: 14, value: try Self._nativeFormalValue1(___atomic_7_48))
                         _next14 = ___atomic_7_48
                         _next10 = ___atomic_6_47
                         _next9 = ___atomic_5_46
@@ -1978,9 +1943,7 @@ package struct VisibleSymbols {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 6, branch: 3, site: 49, target: 12, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 49, target: 12, value: SwiftTLA._nativeFormalInt(___atomic_8_49))
                         let ___atomic_9_50 = Location.`intern`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 50, target: 14, value: try Self._nativeFormalValue1(___atomic_9_50))
                         _next14 = ___atomic_9_50
                         _next12 = ___atomic_8_49
                     }
@@ -2015,10 +1978,6 @@ package struct VisibleSymbols {
         @inline(__always)
         private static func _step7(_ _value_start_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_members_1: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_module_4: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_fromEdge_8: SwiftTLA.TLAValue.BooleanLiteralType, _ _value_value_9: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_clash_13: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_14: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_start_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_members_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_module_4: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_fromEdge_8: SwiftTLA.TLAValue.BooleanLiteralType, _ _value_value_9: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_14: Location) throws -> ([SwiftTLA.TLAValue.IntegerLiteralType]?, SwiftTLA.TLAValue.IntegerLiteralType?, Location?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next1: [SwiftTLA.TLAValue.IntegerLiteralType]? = nil
                 var _next13: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next14: Location? = nil
@@ -2083,9 +2042,7 @@ package struct VisibleSymbols {
                                     }()), _value_value_9))
                     }) {
                     let ___atomic_0_54 = _value_value_9
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 54, target: 13, value: SwiftTLA._nativeFormalInt(___atomic_0_54))
                     let ___atomic_1_55 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 55, target: 14, value: try Self._nativeFormalValue1(___atomic_1_55))
                     _next13 = ___atomic_0_54
                     _next14 = ___atomic_1_55
                 } else {
@@ -2101,9 +2058,7 @@ package struct VisibleSymbols {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 7, branch: 2, site: 56, target: 1, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 56, target: 1, value: try Self._nativeFormalValue0(___atomic_2_56))
                         let ___atomic_3_57 = Location.`nextMember`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 57, target: 14, value: try Self._nativeFormalValue1(___atomic_3_57))
                         _next1 = ___atomic_2_56
                         _next14 = ___atomic_3_57
                     } else {
@@ -2118,9 +2073,7 @@ package struct VisibleSymbols {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 7, branch: 3, site: 58, target: 1, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 58, target: 1, value: try Self._nativeFormalValue0(___atomic_4_58))
                         let ___atomic_5_59 = Location.`nextLocal`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 59, target: 14, value: try Self._nativeFormalValue1(___atomic_5_59))
                         _next1 = ___atomic_4_58
                         _next14 = ___atomic_5_59
                     }
@@ -2265,7 +2218,7 @@ package struct VisibleSymbols {
             var _value_probe_12 = state.state.probe
             var _value_pc_14 = state.state.pc
             do {
-                guard try Self._step5(state.state.position, state.state.low, &_value_probe_12, &_value_pc_14, configuration: configuration, checking: &context) else {
+                guard try Self._step5(state.state.position, state.state.low, &_value_probe_12, &_value_pc_14, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -2642,8 +2595,7 @@ package struct VisibleSymbols {
             defer {
                 _execution = Snapshot(state: State(start: _execution.state.start, members: _execution.state.members, pairAtoms: _execution.state.pairAtoms, pairSymbols: _execution.state.pairSymbols, module: _execution.state.module, local: _execution.state.local, edge: _execution.state.edge, member: _execution.state.member, fromEdge: _execution.state.fromEdge, value: _execution.state.value, position: _execution.state.position, low: _execution.state.low, probe: _value_probe_12, clash: _execution.state.clash, pc: _value_pc_14))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step5(_execution.state.position, _execution.state.low, &_value_probe_12, &_value_pc_14, configuration: configuration, checking: &context) else {
+                guard try Self._step5(_execution.state.position, _execution.state.low, &_value_probe_12, &_value_pc_14, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2768,7 +2720,7 @@ package struct VisibleSymbols {
                     }
                 case .`qualify`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "qualify")
-                    guard try Self._step5(_value_position_10, _value_low_11, &_value_probe_12, &_value_pc_14, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step5(_value_position_10, _value_low_11, &_value_probe_12, &_value_pc_14, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "qualify")
                     }
                 }

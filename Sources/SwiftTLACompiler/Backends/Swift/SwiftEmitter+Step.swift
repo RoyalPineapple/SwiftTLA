@@ -118,7 +118,7 @@ extension SwiftEmitter {
         var read: Set<String> = []
         // The variables `evaluate` writes early, in their own buffers.
         var mutated: Set<VariableID> = []
-        var observesWrites = false
+        var history = NativeWriteHistory()
         func operand(of value: IRExpr, guarding: Bool = false) throws -> (source: String, canThrow: Bool) {
             let operand = try compactOperand(value, state: "")
             read.formUnion(operand.tokens)
@@ -127,12 +127,6 @@ extension SwiftEmitter {
         }
         func source(of value: IRExpr, guarding: Bool = false) throws -> String {
             try operand(of: value, guarding: guarding).source
-        }
-        func reachedDefinition(_ step: CompactStep) -> IRDefinition? {
-            guard case .binding(let definition, _, _) = step, case .write = definition else { return nil }
-            observesWrites = true
-            read.insert("context")
-            return definition
         }
         for id in armWrites.sorted(by: { $0.ordinal < $1.ordinal }) {
             let type = try swiftType(program.variableTypes[id]!)
@@ -169,8 +163,9 @@ extension SwiftEmitter {
                 let keyValue = try source(of: key), element = try source(of: site.element)
                 let elementType = try swiftType(site.element.resultType)
                 let check = "try SwiftTLA._nativeCheckSequenceIndex(_key\(ordinal), in: \(target))"
-                let definition = reachedDefinition(step)
+                let definition = step.writeDefinition
                 if let definition {
+                    history.failures.insert(definition.binder)
                     lines.append("let _key\(ordinal): \(nativeIntType)")
                     lines.append("let _element\(ordinal): \(elementType)")
                     let evaluation = ["_key\(ordinal) = \(keyValue)", "_element\(ordinal) = \(element)", check]
@@ -184,7 +179,7 @@ extension SwiftEmitter {
                 lines.append("_restore\(ordinal) = (_key\(ordinal), SwiftTLA._nativeSequenceElementAtCheckedIndex(\(target), at: _key\(ordinal)))")
                 lines.append("\(site.mutation(of: target, key: "_key\(ordinal)", element: "_element\(ordinal)"))")
                 if let definition, case .binding(_, let value, _) = step {
-                    lines.append(try reachedWriteSource(definition, value: target, type: value.resultType))
+                    history.record(definition, on: lines.count - 1, value: target, type: value.resultType)
                 }
                 if let alias = site.alias {
                     // Later statements read the binding: the buffer just written.
@@ -200,7 +195,7 @@ extension SwiftEmitter {
             }
             if let ordinal = evaluations[index] {
                 let site = sites[ordinal]
-                let definition = reachedDefinition(step)
+                let definition = step.writeDefinition
                 let evaluated = try site.operands.map { part in
                     (name: "_\(part.role)\(ordinal)", type: try swiftType(part.value.resultType), rhs: try operand(of: part.value))
                 }
@@ -213,6 +208,7 @@ extension SwiftEmitter {
                     staged.append((part.name, part.type))
                 }
                 if let definition, !checks.isEmpty || evaluated.contains(where: { $0.rhs.canThrow }) {
+                    history.failures.insert(definition.binder)
                     lines += evaluated.map { "let \($0.name): \($0.type)" }
                     let assignments = evaluated.map { "\($0.name) = \($0.rhs.source)" }
                     lines.append(reachedWriteEvaluationSource((assignments + checks).joined(separator: "\n"),
@@ -222,18 +218,19 @@ extension SwiftEmitter {
                 }
                 if case .write(let binder, let target, _)? = definition, case .binding(_, let value, _) = step {
                     let source = variable(site.target)
-                    read.insert(source)
-                    let mutation = site.mutation(of: "_historyValue", key: "_key\(ordinal)", element: "_element\(ordinal)")
-                    // Only an active observer copies the staged buffer to obtain the value of the reached write.
-                    let projection = try formalValue("_historyValue", type: value.resultType, receiver: "Self")
-                    let historyValue = """
-                    try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = \(source)
-                        \(mutation)
-                        return \(projection)
-                    })()
-                    """
-                    lines.append(reachedWriteSource(binder: binder, target: target, projected: historyValue))
+                    history.projections.append(.init(binding: binder, line: lines.count - 1, reads: source) { emitter in
+                        let mutation = site.mutation(of: "_historyValue", key: "_key\(ordinal)", element: "_element\(ordinal)")
+                        // Only an active observer copies the staged buffer to obtain the reached write.
+                        let projection = try emitter.formalValue("_historyValue", type: value.resultType, receiver: "Self")
+                        let historyValue = """
+                        try ({ () throws -> SwiftTLA.TLAValue in
+                            var _historyValue = \(source)
+                            \(mutation)
+                            return \(projection)
+                        })()
+                        """
+                        return emitter.reachedWriteSource(binder: binder, target: target, projected: historyValue)
+                    })
                 }
             }
             if let ordinal = assignments[index] {
@@ -262,9 +259,12 @@ extension SwiftEmitter {
                 let name = binder(definition.binder)
                 let rhs = try operand(of: value)
                 bindings.append((name, lines.count))
-                if reachedDefinition(step) != nil { read.insert(name) }
-                lines.append(try actionBindingSource(definition, action: action.id, source: rhs.source,
+                lines.append(try actionBindingEvaluationSource(definition, action: action.id, source: rhs.source,
                     type: value.resultType, canThrow: rhs.canThrow))
+                if definition.target != nil {
+                    if rhs.canThrow { history.failures.insert(definition.binder) }
+                    history.record(definition, on: lines.count - 1, value: name, type: value.resultType)
+                }
             case .write(let id, let value, _):
                 written.insert(id)
                 if plainWrites[id] == index {
@@ -294,12 +294,17 @@ extension SwiftEmitter {
                 throw unsupported("choice in a one-outcome step")
             }
         }
+        let projections = history.retainedProjections(in: action.body)
+        read.formUnion(projections.map(\.reads))
         // Superseded assignments still evaluate at their original sites and can fail.
         for binding in bindings where !read.contains(binding.name) {
             lines[binding.line] += "\n_ = \(binding.name)"
         }
-        if observesWrites { staging.insert(writeHistoryScopeSource, at: 0) }
-        let usesContext = read.contains("context")
+        for projection in projections {
+            lines[projection.line] += "\n" + (try projection.source(self))
+        }
+        if !projections.isEmpty { staging.insert(writeHistoryScopeSource, at: 0) }
+        let usesContext = read.contains("context") || !history.failures.isEmpty
         let order = program.layout.variables.map(\.id)
         let variables = order.filter { read.contains(variable($0)) || written.contains($0) }.map { (id: $0, writes: written.contains($0)) }
         // `evaluate` borrows each variable it reads. A closure in an operand then captures a constant.

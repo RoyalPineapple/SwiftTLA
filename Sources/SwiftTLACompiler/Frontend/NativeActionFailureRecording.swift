@@ -1,5 +1,76 @@
 import SwiftTLA
 
+/// The emitted failure catches are the only readers of the reached write values. Enabledness
+/// suspends recording, and successor callbacks receive complete snapshots rather than the prefix.
+struct NativeWriteHistory {
+    struct Projection {
+        let binding: BinderID
+        let line: Int
+        let reads: String
+        let source: (SwiftEmitter) throws -> String
+    }
+
+    var failures: Set<BinderID> = []
+    var projections: [Projection] = []
+
+    func observedBindings(in body: IRAction) -> Set<BinderID> {
+        guard !failures.isEmpty else { return [] }
+        enum Work {
+            case visit(IRAction, then: Bool)
+            case leftConjunct(IRAction)
+            case secondArm(IRAction, then: Bool, after: Bool)
+            case merge(Bool)
+            case define(BinderID)
+        }
+        var pending: [Work] = [.visit(body, then: false)]
+        var observed: Set<BinderID> = []
+        var demand = false
+        while let work = pending.popLast() {
+            switch work {
+            case .visit(let node, let continuation):
+                switch node {
+                case .assign, .unchanged: demand = continuation
+                case .guard_(let predicate): demand = continuation && predicate.booleanConstant != false
+                case .define(let definition, _, let child):
+                    if definition.target != nil { pending.append(.define(definition.binder)) }
+                    pending.append(.visit(child, then: continuation))
+                case .and(let lhs, let rhs):
+                    // The right conjunct runs in the left conjunct's emit callback.
+                    pending += [.leftConjunct(lhs), .visit(rhs, then: continuation)]
+                case .ifElse(_, let yes, let no):
+                    pending += [.secondArm(no, then: continuation, after: false), .visit(yes, then: continuation)]
+                case .or(let lhs, let rhs):
+                    // Alternatives buffer their outcomes and rewind their own writes before forwarding.
+                    pending += [.secondArm(rhs, then: false, after: continuation), .visit(lhs, then: false)]
+                case .existsAction(_, _, let child):
+                    pending += [.merge(continuation), .visit(child, then: false)]
+                }
+            case .leftConjunct(let lhs):
+                pending.append(.visit(lhs, then: demand))
+            case .secondArm(let other, let continuation, let after):
+                pending += [.merge(demand || after), .visit(other, then: continuation)]
+            case .merge(let other):
+                demand = demand || other
+            case .define(let binding):
+                if demand { observed.insert(binding) }
+                demand = demand || failures.contains(binding)
+            }
+        }
+        return observed
+    }
+
+    mutating func record(_ definition: IRDefinition, on line: Int, value: String, type: CompiledValueType) {
+        projections.append(Projection(binding: definition.binder, line: line, reads: value) { emitter in
+            try emitter.reachedWriteSource(definition, value: value, type: type)
+        })
+    }
+
+    func retainedProjections(in body: IRAction) -> [Projection] {
+        let observed = observedBindings(in: body)
+        return projections.filter { observed.contains($0.binding) }
+    }
+}
+
 extension SwiftEmitter {
     func reachedWriteSource(_ definition: IRDefinition, value: String, type: CompiledValueType) throws -> String {
         guard case .write(let binder, let target, _) = definition else { return "" }
@@ -30,23 +101,15 @@ extension SwiftEmitter {
         """
     }
 
-    func actionBindingSource(
+    func actionBindingEvaluationSource(
         _ definition: IRDefinition, action: ActionID, source: String, type: CompiledValueType, canThrow: Bool,
-        scopesWrite: Bool = false, onFailure: String = "throw failure"
+        onFailure: String = "throw failure"
     ) throws -> String {
         let name = binder(definition.binder)
         let binding = "let \(name) = \(source)"
-        guard definition.target != nil else { return binding }
-
-        let evaluation: String
-        if canThrow {
-            let checked = reachedWriteEvaluationSource("\(name) = \(source)", definition: definition, action: action, onFailure: onFailure)
-            evaluation = "let \(name): \(try swiftType(type))\n\(checked)"
-        } else {
-            evaluation = binding
-        }
-        let checkpoint = scopesWrite ? writeHistoryScopeSource + "\n" : ""
-        return try evaluation + "\n" + checkpoint + reachedWriteSource(definition, value: name, type: type)
+        guard definition.target != nil, canThrow else { return binding }
+        let checked = reachedWriteEvaluationSource("\(name) = \(source)", definition: definition, action: action, onFailure: onFailure)
+        return "let \(name): \(try swiftType(type))\n\(checked)"
     }
 
     var writeHistoryScopeSource: String {

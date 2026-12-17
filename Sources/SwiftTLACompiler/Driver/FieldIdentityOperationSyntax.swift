@@ -45,7 +45,7 @@ struct FieldIdentityOperationSyntax {
             let begin = try call(take(&statements), local: "_scope0", named: "_nativeBeginFieldWrites", labels: [nil])
             guard begin.first.map(tokens) == [position(0), ".", "self"] else { throw mismatch("incorrect starting write scope") }
         }
-        if plan.lastCheckedWrite != nil {
+        if (plan.lastCheckedWrite ?? 0) > 0 {
             let begin = try call(take(&statements), local: "_writeCheckpoint", named: "_nativeWriteHistoryCheckpoint", labels: [nil])
             let cleanup = try take(&statements)
             guard begin.first.map(tokens) == ["context"], tokens(cleanup) == [

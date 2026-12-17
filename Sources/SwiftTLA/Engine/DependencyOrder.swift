@@ -966,12 +966,8 @@ package struct DependencyOrder {
         }
         /// scan: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step0(_ _value_order_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowest_3: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step0(_ _value_order_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowest_3: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_order_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowest_3: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, Location?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next4: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next9: Location? = nil
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -986,14 +982,11 @@ package struct DependencyOrder {
                 }
                 if SwiftTLA._nativeLess(SwiftTLA._nativeCount(_value_order_2), configuration.`count`) {
                     let ___atomic_0_7 = _value_lowest_3
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 7, target: 4, value: SwiftTLA._nativeFormalInt(___atomic_0_7))
                     let ___atomic_1_8 = Location.`check`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 8, target: 9, value: try Self._nativeFormalValue1(___atomic_1_8))
                     _next4 = ___atomic_0_7
                     _next9 = ___atomic_1_8
                 } else {
                     let ___atomic_2_9 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 9, target: 9, value: try Self._nativeFormalValue1(___atomic_2_9))
                     _next9 = ___atomic_2_9
                 }
                 return (_next4, _next9)
@@ -1011,24 +1004,19 @@ package struct DependencyOrder {
         }
         /// finish: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step1(_ _value_pc_9: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step1(_ _value_pc_9: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_pc_9: Location) throws -> Location? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Location = _value_pc_9
-                    let _recordRight: Location = Location.`finish`
-                    let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Location = _value_pc_9
+            let _recordRight: Location = Location.`finish`
+            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return DependencyOrder.Machine._nativeValueRank15(lhs) < DependencyOrder.Machine._nativeValueRank15(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
                 let ___atomic_0_10 = Location.`done`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 10, target: 9, value: try Self._nativeFormalValue1(___atomic_0_10))
                 let _next9: Location = ___atomic_0_10
                 return _next9
             }
@@ -1042,10 +1030,6 @@ package struct DependencyOrder {
         @inline(__always)
         private static func _step2(_ _value_rank_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_candidate_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_rank_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_candidate_4: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, Location?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next4: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next9: Location? = nil
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1060,7 +1044,6 @@ package struct DependencyOrder {
                 }
                 if SwiftTLA._nativeGreater(_value_candidate_4, configuration.`count`) {
                     let ___atomic_0_11 = Location.`startCycle`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 11, target: 9, value: try Self._nativeFormalValue1(___atomic_0_11))
                     _next9 = ___atomic_0_11
                 } else {
                     if (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1156,7 +1139,6 @@ package struct DependencyOrder {
                             return try _predicate2()
                         }()) {
                         let ___atomic_1_15 = Location.`place`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 15, target: 9, value: try Self._nativeFormalValue1(___atomic_1_15))
                         _next9 = ___atomic_1_15
                     } else {
                         let ___atomic_2_16: SwiftTLA.TLAValue.IntegerLiteralType
@@ -1171,9 +1153,7 @@ package struct DependencyOrder {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 3, site: 16, target: 4, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 16, target: 4, value: SwiftTLA._nativeFormalInt(___atomic_2_16))
                         let ___atomic_3_17 = Location.`check`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 17, target: 9, value: try Self._nativeFormalValue1(___atomic_3_17))
                         _next4 = ___atomic_2_16
                         _next9 = ___atomic_3_17
                     }
@@ -1195,17 +1175,13 @@ package struct DependencyOrder {
         @inline(__always)
         private static func _step3(_ _value_rank_0: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_order_2: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_candidate_4: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_rank_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_order_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_candidate_4: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, Location)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Location = _value_pc_9
-                    let _recordRight: Location = Location.`place`
-                    let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Location = _value_pc_9
+            let _recordRight: Location = Location.`place`
+            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return DependencyOrder.Machine._nativeValueRank15(lhs) < DependencyOrder.Machine._nativeValueRank15(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
@@ -1231,19 +1207,8 @@ package struct DependencyOrder {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 0, site: 18, target: 0, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 18, target: 0, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_rank_0
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key1, with: _element1)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
                 let _element0: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_4
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 19, target: 2, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_order_2
-                    SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element0)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
                 let ___atomic_2_20 = Location.`advance`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 20, target: 9, value: try Self._nativeFormalValue1(___atomic_2_20))
                 let _next9: Location = ___atomic_2_20
                 return (_key1, _element1, _element0, _next9)
             }
@@ -1259,10 +1224,6 @@ package struct DependencyOrder {
         @inline(__always)
         private static func _step4(_ _value_rank_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowest_3: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_rank_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_lowest_3: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, Location?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next3: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next9: Location? = nil
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1310,14 +1271,11 @@ package struct DependencyOrder {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 0, site: 21, target: 3, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 21, target: 3, value: SwiftTLA._nativeFormalInt(___atomic_0_21))
                     let ___atomic_1_22 = Location.`advance`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 22, target: 9, value: try Self._nativeFormalValue1(___atomic_1_22))
                     _next3 = ___atomic_0_21
                     _next9 = ___atomic_1_22
                 } else {
                     let ___atomic_2_23 = Location.`scan`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 23, target: 9, value: try Self._nativeFormalValue1(___atomic_2_23))
                     _next9 = ___atomic_2_23
                 }
                 return (_next3, _next9)
@@ -1335,26 +1293,20 @@ package struct DependencyOrder {
         }
         /// startCycle: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step5(_ _value_lowest_3: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step5(_ _value_lowest_3: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_lowest_3: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, Location)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Location = _value_pc_9
-                    let _recordRight: Location = Location.`startCycle`
-                    let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Location = _value_pc_9
+            let _recordRight: Location = Location.`startCycle`
+            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return DependencyOrder.Machine._nativeValueRank15(lhs) < DependencyOrder.Machine._nativeValueRank15(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
                 let ___atomic_0_24 = _value_lowest_3
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 24, target: 4, value: SwiftTLA._nativeFormalInt(___atomic_0_24))
                 let ___atomic_1_25 = Location.`enterPath`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 25, target: 9, value: try Self._nativeFormalValue1(___atomic_1_25))
                 let _next4: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_0_24
                 let _next9: Location = ___atomic_1_25
                 return (_next4, _next9)
@@ -1419,9 +1371,7 @@ package struct DependencyOrder {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 6, branch: 0, site: 26, target: 7, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 26, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_0_26))
                     let ___atomic_1_27 = Location.`copy`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 27, target: 9, value: try Self._nativeFormalValue1(___atomic_1_27))
                     _next7 = ___atomic_0_26
                     _next9 = ___atomic_1_27
                 } else {
@@ -1476,9 +1426,7 @@ package struct DependencyOrder {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 6, branch: 1, site: 30, target: 5, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 30, target: 5, value: SwiftTLA._nativeFormalInt(___atomic_4_30))
                     let ___atomic_5_31 = Location.`follow`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 31, target: 9, value: try Self._nativeFormalValue1(___atomic_5_31))
                     _next5 = ___atomic_4_30
                     _pending0 = (_key0, _element0)
                     _pending1 = _element1
@@ -1512,10 +1460,6 @@ package struct DependencyOrder {
         @inline(__always)
         private static func _step7(_ _value_rank_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_candidate_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_edge_5: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_rank_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_edge_5: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_9: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, Location?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next4: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next5: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next9: Location? = nil
@@ -1562,9 +1506,7 @@ package struct DependencyOrder {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 7, branch: 0, site: 32, target: 5, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 32, target: 5, value: SwiftTLA._nativeFormalInt(___atomic_0_32))
                     let ___atomic_1_33 = Location.`follow`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 33, target: 9, value: try Self._nativeFormalValue1(___atomic_1_33))
                     _next5 = ___atomic_0_32
                     _next9 = ___atomic_1_33
                 } else {
@@ -1584,9 +1526,7 @@ package struct DependencyOrder {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 7, branch: 1, site: 34, target: 4, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 34, target: 4, value: SwiftTLA._nativeFormalInt(___atomic_2_34))
                     let ___atomic_3_35 = Location.`enterPath`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 35, target: 9, value: try Self._nativeFormalValue1(___atomic_3_35))
                     _next4 = ___atomic_2_34
                     _next9 = ___atomic_3_35
                 }
@@ -1664,21 +1604,13 @@ package struct DependencyOrder {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 8, branch: 0, site: 37, target: 7, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 37, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_1_37))
                     let ___atomic_2_38 = Location.`copy`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 38, target: 9, value: try Self._nativeFormalValue1(___atomic_2_38))
                     _next7 = ___atomic_1_37
                     _pending0 = _element0
                     _next9 = ___atomic_2_38
                 } else {
                     let _element1: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_4
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 39, target: 8, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_cycle_8
-                        SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element1)
-                        return try Self._nativeFormalValue0(_historyValue)
-                            })())
                     let ___atomic_4_40 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 40, target: 9, value: try Self._nativeFormalValue1(___atomic_4_40))
                     _pending1 = _element1
                     _next9 = ___atomic_4_40
                 }
@@ -1730,7 +1662,7 @@ package struct DependencyOrder {
             var _value_candidate_4 = state.state.candidate
             var _value_pc_9 = state.state.pc
             do {
-                guard try Self._step0(state.state.order, state.state.lowest, &_value_candidate_4, &_value_pc_9, configuration: configuration, checking: &context) else {
+                guard try Self._step0(state.state.order, state.state.lowest, &_value_candidate_4, &_value_pc_9, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -1746,7 +1678,7 @@ package struct DependencyOrder {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_pc_9 = state.state.pc
             do {
-                guard try Self._step1(&_value_pc_9, configuration: configuration, checking: &context) else {
+                guard try Self._step1(&_value_pc_9, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -1815,7 +1747,7 @@ package struct DependencyOrder {
             var _value_candidate_4 = state.state.candidate
             var _value_pc_9 = state.state.pc
             do {
-                guard try Self._step5(state.state.lowest, &_value_candidate_4, &_value_pc_9, configuration: configuration, checking: &context) else {
+                guard try Self._step5(state.state.lowest, &_value_candidate_4, &_value_pc_9, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -2149,8 +2081,7 @@ package struct DependencyOrder {
             defer {
                 _execution = Snapshot(state: State(rank: _execution.state.rank, onPath: _execution.state.onPath, order: _execution.state.order, lowest: _execution.state.lowest, candidate: _value_candidate_4, edge: _execution.state.edge, path: _execution.state.path, cursor: _execution.state.cursor, cycle: _execution.state.cycle, pc: _value_pc_9))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-            guard try Self._step0(_execution.state.order, _execution.state.lowest, &_value_candidate_4, &_value_pc_9, configuration: configuration, checking: &context) else {
+            guard try Self._step0(_execution.state.order, _execution.state.lowest, &_value_candidate_4, &_value_pc_9, configuration: configuration) else {
                 throw GeneratedMachineError.noMatchingSuccessor
             }
             return true
@@ -2159,8 +2090,7 @@ package struct DependencyOrder {
             defer {
                 _execution = Snapshot(state: State(rank: _execution.state.rank, onPath: _execution.state.onPath, order: _execution.state.order, lowest: _execution.state.lowest, candidate: _execution.state.candidate, edge: _execution.state.edge, path: _execution.state.path, cursor: _execution.state.cursor, cycle: _execution.state.cycle, pc: _value_pc_9))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step1(&_value_pc_9, configuration: configuration, checking: &context) else {
+                guard try Self._step1(&_value_pc_9, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2205,8 +2135,7 @@ package struct DependencyOrder {
             defer {
                 _execution = Snapshot(state: State(rank: _execution.state.rank, onPath: _execution.state.onPath, order: _execution.state.order, lowest: _execution.state.lowest, candidate: _value_candidate_4, edge: _execution.state.edge, path: _execution.state.path, cursor: _execution.state.cursor, cycle: _execution.state.cycle, pc: _value_pc_9))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step5(_execution.state.lowest, &_value_candidate_4, &_value_pc_9, configuration: configuration, checking: &context) else {
+                guard try Self._step5(_execution.state.lowest, &_value_candidate_4, &_value_pc_9, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2323,7 +2252,7 @@ package struct DependencyOrder {
                     }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    guard try Self._step1(&_value_pc_9, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step1(&_value_pc_9, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "finish")
                     }
                 case .`follow`:
@@ -2338,12 +2267,12 @@ package struct DependencyOrder {
                     }
                 case .`scan`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "scan")
-                    guard try Self._step0(_value_order_2, _value_lowest_3, &_value_candidate_4, &_value_pc_9, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step0(_value_order_2, _value_lowest_3, &_value_candidate_4, &_value_pc_9, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "scan")
                     }
                 case .`startCycle`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "startCycle")
-                    guard try Self._step5(_value_lowest_3, &_value_candidate_4, &_value_pc_9, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step5(_value_lowest_3, &_value_candidate_4, &_value_pc_9, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "startCycle")
                     }
                 }

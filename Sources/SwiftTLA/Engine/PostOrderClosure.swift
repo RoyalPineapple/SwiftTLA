@@ -1146,9 +1146,7 @@ package struct PostOrderClosure {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 2, site: 15, target: 10, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 15, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_1_15))
                         let ___atomic_2_16 = Location.`enter`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 16, target: 13, value: try Self._nativeFormalValue1(___atomic_2_16))
                         _next10 = ___atomic_1_15
                         _next13 = ___atomic_2_16
                         _next9 = ___atomic_0_14
@@ -1157,7 +1155,6 @@ package struct PostOrderClosure {
                     }
                 } else {
                     let ___atomic_3_17 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 17, target: 13, value: try Self._nativeFormalValue1(___atomic_3_17))
                     _next13 = ___atomic_3_17
                 }
                 return (_next9, _next10, _next13)
@@ -1178,24 +1175,19 @@ package struct PostOrderClosure {
         }
         /// finish: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step1(_ _value_pc_13: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step1(_ _value_pc_13: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_pc_13: Location) throws -> Location? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Location = _value_pc_13
-                    let _recordRight: Location = Location.`finish`
-                    let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Location = _value_pc_13
+            let _recordRight: Location = Location.`finish`
+            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return PostOrderClosure.Machine._nativeValueRank12(lhs) < PostOrderClosure.Machine._nativeValueRank12(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
                 let ___atomic_0_18 = Location.`done`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 18, target: 13, value: try Self._nativeFormalValue1(___atomic_0_18))
                 let _next13: Location = ___atomic_0_18
                 return _next13
             }
@@ -1342,13 +1334,7 @@ package struct PostOrderClosure {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 0, site: 24, target: 2, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 24, target: 2, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_cursor_2
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
                 let ___atomic_6_25 = Location.`scan`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 25, target: 13, value: try Self._nativeFormalValue1(___atomic_6_25))
                 let _next5: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_0_19
                 let _next13: Location = ___atomic_6_25
                 let _next6: [SwiftTLA.TLAValue.IntegerLiteralType] = ___atomic_3_22
@@ -1444,7 +1430,6 @@ package struct PostOrderClosure {
                     return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                             }()))) {
                     let ___atomic_0_26 = Location.`leave`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 26, target: 13, value: try Self._nativeFormalValue1(___atomic_0_26))
                     _next13 = ___atomic_0_26
                 } else {
                     if SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1639,9 +1624,7 @@ package struct PostOrderClosure {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 2, site: 30, target: 11, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 30, target: 11, value: SwiftTLA._nativeFormalInt(___atomic_4_30))
                         let ___atomic_5_31 = Location.`copy`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 31, target: 13, value: try Self._nativeFormalValue1(___atomic_5_31))
                         _next10 = ___atomic_1_27
                         _next11 = ___atomic_4_30
                         _next2 = ___atomic_2_28
@@ -1778,13 +1761,7 @@ package struct PostOrderClosure {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 4, site: 33, target: 8, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 33, target: 8, value: try ({ () throws -> SwiftTLA.TLAValue in
-                                var _historyValue = _value_edges_8
-                                SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element1)
-                                return try Self._nativeFormalValue0(_historyValue)
-                                    })())
                             let ___atomic_8_34 = Location.`scan`
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 34, target: 13, value: try Self._nativeFormalValue1(___atomic_8_34))
                             _next2 = ___atomic_6_32
                             _pending1 = _element1
                             _next13 = ___atomic_8_34
@@ -1960,13 +1937,7 @@ package struct PostOrderClosure {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 5, site: 38, target: 3, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 38, target: 3, value: try ({ () throws -> SwiftTLA.TLAValue in
-                                var _historyValue = _value_foundBy_3
-                                SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key4, with: _element4)
-                                return try Self._nativeFormalValue0(_historyValue)
-                                    })())
                             let ___atomic_13_39 = Location.`enter`
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 39, target: 13, value: try Self._nativeFormalValue1(___atomic_13_39))
                             _next10 = ___atomic_9_35
                             _published2 = true
                             _pending3 = _element3
@@ -2106,17 +2077,14 @@ package struct PostOrderClosure {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: nil, site: 42, target: 5, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 42, target: 5, value: SwiftTLA._nativeFormalInt(___atomic_2_42))
                 if (SwiftTLA._nativeEqual(___atomic_2_42, 0)) {
                     let ___atomic_3_43 = Location.`nextRoot`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 43, target: 13, value: try Self._nativeFormalValue1(___atomic_3_43))
                     _next5 = ___atomic_2_42
                     _published0 = true
                     _next7 = ___atomic_0_40
                     _next13 = ___atomic_3_43
                 } else {
                     let ___atomic_4_44 = Location.`scan`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 44, target: 13, value: try Self._nativeFormalValue1(___atomic_4_44))
                     _next5 = ___atomic_2_42
                     _published0 = true
                     _next7 = ___atomic_0_40
@@ -2197,21 +2165,13 @@ package struct PostOrderClosure {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 5, branch: 0, site: 46, target: 11, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 46, target: 11, value: SwiftTLA._nativeFormalInt(___atomic_1_46))
                     let ___atomic_2_47 = Location.`copy`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 47, target: 13, value: try Self._nativeFormalValue1(___atomic_2_47))
                     _next11 = ___atomic_1_46
                     _pending0 = _element0
                     _next13 = ___atomic_2_47
                 } else {
                     let _element1: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_10
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 48, target: 12, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_cycle_12
-                        SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element1)
-                        return try Self._nativeFormalValue0(_historyValue)
-                            })())
                     let ___atomic_4_49 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 49, target: 13, value: try Self._nativeFormalValue1(___atomic_4_49))
                     _pending1 = _element1
                     _next13 = ___atomic_4_49
                 }
@@ -2280,7 +2240,7 @@ package struct PostOrderClosure {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_pc_13 = state.state.pc
             do {
-                guard try Self._step1(&_value_pc_13, configuration: configuration, checking: &context) else {
+                guard try Self._step1(&_value_pc_13, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -2622,8 +2582,7 @@ package struct PostOrderClosure {
             defer {
                 _execution = Snapshot(state: State(discovered: _execution.state.discovered, onStack: _execution.state.onStack, cursor: _execution.state.cursor, foundBy: _execution.state.foundBy, stack: _execution.state.stack, depth: _execution.state.depth, preorder: _execution.state.preorder, order: _execution.state.order, edges: _execution.state.edges, rootsRead: _execution.state.rootsRead, candidate: _execution.state.candidate, copied: _execution.state.copied, cycle: _execution.state.cycle, pc: _value_pc_13))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step1(&_value_pc_13, configuration: configuration, checking: &context) else {
+                guard try Self._step1(&_value_pc_13, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2754,7 +2713,7 @@ package struct PostOrderClosure {
                     }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    guard try Self._step1(&_value_pc_13, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step1(&_value_pc_13, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "finish")
                     }
                 case .`leave`:

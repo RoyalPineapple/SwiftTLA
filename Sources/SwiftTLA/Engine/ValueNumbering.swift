@@ -994,7 +994,7 @@ package struct ValueNumbering {
         /// admit: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
         private static func _step0(_ _value_visited_0: inout [SwiftTLA.TLAValue.BooleanLiteralType], _ _value_value_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_frames_2: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursors_3: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_admitted_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_counts_6: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_pc_12: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            @inline(__always) func evaluate(_ _value_visited_0: [SwiftTLA.TLAValue.BooleanLiteralType], _ _value_value_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_frames_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_cursors_3: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_admitted_4: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_counts_6: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_pc_12: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, Location?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.BooleanLiteralType)?)? {
+            @inline(__always) func evaluate(_ _value_visited_0: [SwiftTLA.TLAValue.BooleanLiteralType], _ _value_value_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_frames_2: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_admitted_4: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_counts_6: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_pc_12: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, Location?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType)?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.BooleanLiteralType)?)? {
                 let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
                 defer {
                     SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
@@ -1152,11 +1152,6 @@ package struct ValueNumbering {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 4, site: 10, target: 6, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 10, target: 6, value: try ({ () throws -> SwiftTLA.TLAValue in
-                                var _historyValue = _value_counts_6
-                                SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                                return try Self._nativeFormalValue0(_historyValue)
-                                    })())
                             _next4 = ___atomic_0_9
                             _pending0 = (_key0, _element0)
                         } else {
@@ -1248,13 +1243,7 @@ package struct ValueNumbering {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 3, site: 13, target: 3, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 13, target: 3, value: try ({ () throws -> SwiftTLA.TLAValue in
-                            var _historyValue = _value_cursors_3
-                            SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element1)
-                            return try Self._nativeFormalValue0(_historyValue)
-                                })())
                         let ___atomic_5_14 = Location.`descend`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 14, target: 12, value: try Self._nativeFormalValue3(___atomic_5_14))
                         _next4 = ___atomic_0_9
                         _pending1 = _element1
                         _pending2 = _element2
@@ -1263,12 +1252,11 @@ package struct ValueNumbering {
                     }
                 } else {
                     let ___atomic_6_15 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 15, target: 12, value: try Self._nativeFormalValue3(___atomic_6_15))
                     _next12 = ___atomic_6_15
                 }
                 return (_next4, _next12, _pending0, _pending1, _pending2, _pending3)
             }
-            guard case let (_next4, _next12, _pending0, _pending1, _pending2, _pending3)? = try evaluate(_value_visited_0, _value_value_1, _value_frames_2, _value_cursors_3, _value_admitted_4, _value_counts_6, _value_pc_12) else {
+            guard case let (_next4, _next12, _pending0, _pending1, _pending2, _pending3)? = try evaluate(_value_visited_0, _value_value_1, _value_frames_2, _value_admitted_4, _value_counts_6, _value_pc_12) else {
                 return false
             }
             if let _next = _next4 {
@@ -1297,24 +1285,19 @@ package struct ValueNumbering {
         }
         /// finish: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step1(_ _value_pc_12: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step1(_ _value_pc_12: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_pc_12: Location) throws -> Location? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Location = _value_pc_12
-                    let _recordRight: Location = Location.`finish`
-                    let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Location = _value_pc_12
+            let _recordRight: Location = Location.`finish`
+            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return ValueNumbering.Machine._nativeValueRank17(lhs) < ValueNumbering.Machine._nativeValueRank17(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
                 let ___atomic_0_16 = Location.`done`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 16, target: 12, value: try Self._nativeFormalValue3(___atomic_0_16))
                 let _next12: Location = ___atomic_0_16
                 return _next12
             }
@@ -1350,7 +1333,6 @@ package struct ValueNumbering {
                 }
                 if (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(_value_frames_2), 0)) {
                     let ___atomic_0_17 = Location.`admit`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 17, target: 12, value: try Self._nativeFormalValue3(___atomic_0_17))
                     _next12 = ___atomic_0_17
                 } else {
                     if (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1441,9 +1423,7 @@ package struct ValueNumbering {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 2, site: 20, target: 3, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 20, target: 3, value: try Self._nativeFormalValue0(___atomic_3_20))
                         let ___atomic_4_21 = Location.`number`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 21, target: 12, value: try Self._nativeFormalValue3(___atomic_4_21))
                         _next3 = ___atomic_3_20
                         _next2 = ___atomic_2_19
                         _next9 = ___atomic_1_18
@@ -1646,9 +1626,7 @@ package struct ValueNumbering {
                                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 6, site: 23, target: 3, reason: failure)
                                     throw failure
                                 }
-                                SwiftTLA._nativeRecordReachedWrite(&context, binding: 23, target: 3, value: try Self._nativeFormalValue0(___atomic_6_23))
                                 let ___atomic_7_24 = Location.`descend`
-                                SwiftTLA._nativeRecordReachedWrite(&context, binding: 24, target: 12, value: try Self._nativeFormalValue3(___atomic_7_24))
                                 _next6 = ___atomic_5_22
                                 _next3 = ___atomic_6_23
                                 _next12 = ___atomic_7_24
@@ -1688,9 +1666,7 @@ package struct ValueNumbering {
                                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 7, site: 25, target: 3, reason: failure)
                                     throw failure
                                 }
-                                SwiftTLA._nativeRecordReachedWrite(&context, binding: 25, target: 3, value: try Self._nativeFormalValue0(___atomic_8_25))
                                 let ___atomic_9_26 = Location.`descend`
-                                SwiftTLA._nativeRecordReachedWrite(&context, binding: 26, target: 12, value: try Self._nativeFormalValue3(___atomic_9_26))
                                 _next3 = ___atomic_8_25
                                 _next12 = ___atomic_9_26
                             }
@@ -1797,9 +1773,7 @@ package struct ValueNumbering {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 5, site: 30, target: 3, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 30, target: 3, value: try Self._nativeFormalValue0(___atomic_13_30))
                             let ___atomic_14_31 = Location.`descend`
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 31, target: 12, value: try Self._nativeFormalValue3(___atomic_14_31))
                             _next3 = ___atomic_13_30
                             _next2 = ___atomic_12_29
                             _next12 = ___atomic_14_31
@@ -1952,7 +1926,6 @@ package struct ValueNumbering {
                         return try _predicate2()
                     }()) {
                     let ___atomic_0_35 = Location.`descend`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 35, target: 12, value: try Self._nativeFormalValue3(___atomic_0_35))
                     _next12 = ___atomic_0_35
                 } else {
                     let ___atomic_1_36 = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
@@ -2069,9 +2042,7 @@ package struct ValueNumbering {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 2, site: 41, target: 10, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 41, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_2_41))
                         let ___atomic_3_42 = Location.`record`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 42, target: 12, value: try Self._nativeFormalValue3(___atomic_3_42))
                         _next10 = ___atomic_2_41
                         _next12 = ___atomic_3_42
                     } else {
@@ -2152,9 +2123,7 @@ package struct ValueNumbering {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 3, site: 48, target: 11, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 48, target: 11, value: SwiftTLA._nativeFormalInt(___atomic_8_48))
                         let ___atomic_9_49 = Location.`price`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 49, target: 12, value: try Self._nativeFormalValue3(___atomic_9_49))
                         _next5 = ___atomic_5_44
                         _next7 = ___atomic_7_47
                         _next6 = ___atomic_6_46
@@ -2220,7 +2189,6 @@ package struct ValueNumbering {
                     return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                             }()))) {
                     let ___atomic_0_50 = Location.`record`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 50, target: 12, value: try Self._nativeFormalValue3(___atomic_0_50))
                     _next12 = ___atomic_0_50
                 } else {
                     let ___atomic_1_51: SwiftTLA.TLAValue.IntegerLiteralType
@@ -2303,13 +2271,7 @@ package struct ValueNumbering {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 1, site: 53, target: 7, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 53, target: 7, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_costs_7
-                        SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                        return try Self._nativeFormalValue0(_historyValue)
-                            })())
                     let ___atomic_4_54 = Location.`price`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 54, target: 12, value: try Self._nativeFormalValue3(___atomic_4_54))
                     _pending0 = (_key0, _element0)
                     _next11 = ___atomic_1_51
                     _next12 = ___atomic_4_54
@@ -2334,7 +2296,7 @@ package struct ValueNumbering {
         /// record: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
         private static func _step5(_ _value_value_1: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_counts_6: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_order_8: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_node_9: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_number_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            @inline(__always) func evaluate(_ _value_value_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_counts_6: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_order_8: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_node_9: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_number_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, Location)? {
+            @inline(__always) func evaluate(_ _value_value_1: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_counts_6: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_node_9: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_number_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, Location)? {
                 let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
                 defer {
                     SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
@@ -2404,23 +2366,12 @@ package struct ValueNumbering {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 5, branch: 0, site: 56, target: 6, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 56, target: 6, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_counts_6
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
                 let _element1: SwiftTLA.TLAValue.IntegerLiteralType = _value_node_9
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 57, target: 8, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_order_8
-                    SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element1)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
                 let ___atomic_3_58 = Location.`descend`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 58, target: 12, value: try Self._nativeFormalValue3(___atomic_3_58))
                 let _next12: Location = ___atomic_3_58
                 return (_key2, _element2, _key0, _element0, _element1, _next12)
             }
-            guard case let (_key2, _element2, _key0, _element0, _element1, _next12)? = try evaluate(_value_value_1, _value_counts_6, _value_order_8, _value_node_9, _value_number_10, _value_pc_12) else {
+            guard case let (_key2, _element2, _key0, _element0, _element1, _next12)? = try evaluate(_value_value_1, _value_counts_6, _value_node_9, _value_number_10, _value_pc_12) else {
                 return false
             }
             SwiftTLA._nativeSequenceReplaceInPlace(&_value_counts_6, at: _key0, with: _element0)
@@ -2476,7 +2427,7 @@ package struct ValueNumbering {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_pc_12 = state.state.pc
             do {
-                guard try Self._step1(&_value_pc_12, configuration: configuration, checking: &context) else {
+                guard try Self._step1(&_value_pc_12, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -2821,8 +2772,7 @@ package struct ValueNumbering {
             defer {
                 _execution = Snapshot(state: State(visited: _execution.state.visited, value: _execution.state.value, frames: _execution.state.frames, cursors: _execution.state.cursors, admitted: _execution.state.admitted, classes: _execution.state.classes, counts: _execution.state.counts, costs: _execution.state.costs, order: _execution.state.order, node: _execution.state.node, number: _execution.state.number, edge: _execution.state.edge, pc: _value_pc_12))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step1(&_value_pc_12, configuration: configuration, checking: &context) else {
+                guard try Self._step1(&_value_pc_12, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2949,7 +2899,7 @@ package struct ValueNumbering {
                     }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    guard try Self._step1(&_value_pc_12, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step1(&_value_pc_12, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "finish")
                     }
                 case .`number`:

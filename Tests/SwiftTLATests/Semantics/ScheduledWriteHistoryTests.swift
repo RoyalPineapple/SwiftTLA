@@ -67,6 +67,89 @@ import UpstreamParity
         #expect(entry.snapshot == snapshot)
     }
 
+    @Test("Only values that can reach a write failure are projected")
+    func generatedHistoryProjections() throws {
+        let source = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
+        let file = SwiftParser.Parser.parse(source: source)
+        let expander = ExecutableFieldIdentityTests()
+        func expandedCalls(for name: String) throws -> IdentityStepSites {
+            let model = try #require(file.statements.compactMap { $0.item.as(SwiftSyntax.StructDeclSyntax.self) }
+                .first { $0.name.text == name })
+            let emitted = try expander.expandedModel("import SwiftTLA\nimport SwiftTLAMacros\n" + model.trimmedDescription)
+            let calls = IdentityStepSites(viewMode: .sourceAccurate)
+            calls.walk(SwiftParser.Parser.parse(source: emitted))
+            return calls
+        }
+        func targets(in calls: IdentityStepSites, action: Int) throws -> (writes: [String], failures: [String], checkpoints: Int) {
+            func actionCalls(_ name: String) -> [SwiftSyntax.FunctionCallExprSyntax] {
+                calls.calls[name, default: []].filter { call in
+                    sequence(first: SwiftSyntax.Syntax(call), next: { $0.parent }).contains { node in
+                        guard let method = node.as(SwiftSyntax.FunctionDeclSyntax.self)?.name.text else { return false }
+                        return method == "_step\(action)" || method == "_visitUpdates\(action)"
+                    }
+                }
+            }
+            func writtenTargets(_ name: String) throws -> [String] {
+                try actionCalls(name).map { call in
+                    try #require(call.arguments.first { $0.label?.text == "target" }).expression.trimmedDescription
+                }
+            }
+            return try (writtenTargets("_nativeRecordReachedWrite"), writtenTargets("_nativeRecordReachedWriteFailure"),
+                actionCalls("_nativeWriteHistoryCheckpoint").count)
+        }
+        let continuations = try expandedCalls(for: "WriteHistoryContinuations")
+        let infallible = try targets(in: continuations, action: 0)
+        #expect(infallible.writes.isEmpty && infallible.failures.isEmpty && infallible.checkpoints == 0)
+        let final = try targets(in: continuations, action: 1)
+        #expect(final.writes.isEmpty && final.failures == ["1"] && final.checkpoints == 0)
+        let middle = try targets(in: continuations, action: 2)
+        #expect(middle.writes == ["0"] && middle.failures == ["1"] && middle.checkpoints == 1)
+
+        let nested = try targets(in: expandedCalls(for: "ScheduledWriteHistoryMatrix"), action: 4)
+        // The successful sibling also writes y, but only the failing sibling's y belongs to the prefix.
+        // The third route has a false guard before its potentially throwing RHS.
+        #expect(nested.writes.sorted() == ["0", "1", "2"])
+    }
+
+    @Test("A final overflow records an empty prefix and a middle overflow preserves its prior write")
+    func observesOnlyReachedPrefixes() throws {
+        typealias Continuations = WriteHistoryContinuations
+        let entry = try Continuations.Machine.makeMachine()
+        var context = CheckingContext(registers: try entry.initialCheckingRegisters())
+        context.startRecordingActionFailureHistory()
+        var successors: [Continuations.Action: Continuations.Machine.Snapshot] = [:]
+        var failures: [Continuations.Action: NativeMachineEvaluationError] = [:]
+        _ = try entry.visitValidationOutcomes(checking: &context) { label, next in
+            successors[label] = next.snapshot
+            return true
+        } onEvaluationFailure: { label, failure in
+            failures[label] = failure
+            return true
+        }
+        let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
+        #expect(failures == [.lastWrite: overflow, .middle(delta: 1): overflow])
+        #expect(Set(successors.keys) == [.infallible, .middle(delta: 0)])
+        let successful: [Continuations.Action] = [.infallible, .middle(delta: 0)]
+        for label in successful {
+            var live = entry
+            try live.send(label)
+            #expect(live.snapshot == successors[label])
+            #expect(live.state.prefix == 3 && live.state.suffix == "written")
+            #expect(live.state.value == (label == .infallible ? 0 : Int.max))
+        }
+        for label in failures.keys {
+            var live = entry
+            #expect(throws: overflow) { try live.send(label) }
+            #expect(live.snapshot == entry.snapshot)
+        }
+        let history = context.finishRecordingActionFailureHistory().sorted { $0.action < $1.action }
+        #expect(history.map(\.action) == [1, 2])
+        #expect(history.map(\.target) == [1, 1])
+        #expect(history.map(\.reason) == [overflow, overflow])
+        #expect(history.map { $0.before.map(\.target) } == [[], [0]])
+        #expect(history.map { $0.before.map(\.value) } == [[], [.int(3)]])
+    }
+
     @Test("The native oracle rejects a missing record after the same generated writes execute")
     func rejectsOmittedNativeWrite() throws {
         let source = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)

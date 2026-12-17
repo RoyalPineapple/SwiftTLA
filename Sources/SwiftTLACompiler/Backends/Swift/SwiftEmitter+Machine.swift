@@ -1131,7 +1131,13 @@ extension SwiftEmitter {
         var pending: [(node: IRAction, id: Int, bindings: [BinderID])] = [(action.body, 0, [])]
         var branchEntries: Set<String> = ["_actionPart0"]
         var nextID = 1
-        var declarations: [String] = []
+        struct Write {
+            let definition: IRDefinition
+            let type: CompiledValueType
+            let evaluation: String
+        }
+        var declarations: [(signature: String, write: Write?, body: String)] = []
+        var history = NativeWriteHistory()
         while let (node, id, bindings) = pending.popLast() {
             func childCall(_ child: IRAction, binding: BinderID? = nil,
                            updates: String = "updates", emit: String = "emit") -> String {
@@ -1173,6 +1179,7 @@ extension SwiftEmitter {
             }
             let body: String
             var forwardsChildren = false
+            var write: Write?
             switch node {
             case .assign(let variableID, let value):
                 let slot = variable(variableID)
@@ -1215,11 +1222,18 @@ extension SwiftEmitter {
                 """
             case .define(let definition, let value, let child):
                 let rhs = try operand(value)
-                let capture = try actionBindingSource(definition, action: action.id, source: rhs.reference,
-                    type: value.resultType, canThrow: rhs.canThrow, scopesWrite: true,
+                let capture = try actionBindingEvaluationSource(definition, action: action.id, source: rhs.reference,
+                    type: value.resultType, canThrow: rhs.canThrow,
                     onFailure: "SwiftTLA._appendNativeOutcome(&failures, failure)\nreturn")
                 forwardsChildren = definition.target != nil
-                body = capture + "\n" + childCall(child, binding: definition.binder)
+                let visitChild = childCall(child, binding: definition.binder)
+                if forwardsChildren {
+                    if rhs.canThrow { history.failures.insert(definition.binder) }
+                    write = Write(definition: definition, type: value.resultType, evaluation: capture)
+                    body = visitChild
+                } else {
+                    body = capture + "\n" + visitChild
+                }
             case .ifElse(let condition, let yes, let no):
                 let value = try operand(condition)
                 let ifFalse = childCall(no)
@@ -1266,12 +1280,24 @@ extension SwiftEmitter {
                 }
                 """
             }
-            declarations.append("""
-            func _actionPart\(id)(\(parameters)) throws {
-                \(checkedBody)
-            }
-            """)
+            declarations.append(("func _actionPart\(id)(\(parameters)) throws", write, checkedBody))
         }
+        let observed = history.observedBindings(in: action.body)
+        let declarationSource = try declarations.map { declaration in
+            var prefix: [String] = []
+            if let write = declaration.write {
+                prefix.append(write.evaluation)
+                if observed.contains(write.definition.binder) {
+                    prefix.append(writeHistoryScopeSource)
+                    prefix.append(try reachedWriteSource(write.definition, value: binder(write.definition.binder), type: write.type))
+                }
+            }
+            return """
+            \(declaration.signature) {
+                \((prefix + [declaration.body]).joined(separator: "\n"))
+            }
+            """
+        }.joined(separator: "\n")
         let failureBinding: String
         if case .guard_(let predicate) = action.body, predicate.booleanConstant == false {
             failureBinding = "let"
@@ -1286,7 +1312,7 @@ extension SwiftEmitter {
                 do { try _emit(update) }
                 catch { throw _StopSuccessorTraversal(cause: error) }
             }
-            \(declarations.joined(separator: "\n"))
+            \(declarationSource)
             do { try _actionPart0(_Updates(), emit) }
             catch let stop as _StopSuccessorTraversal {
                 if let cause = stop.cause { throw \(interruption) }
@@ -1329,7 +1355,7 @@ extension SwiftEmitter {
         let signature = try updateSignature(action, configurationParameters: configurationParameters)
         let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
         if let steps = line {
-            let declaration = try compactTransition(steps, action: action.id, signature: signature, name: name, guards: guards)
+            let declaration = try compactTransition(steps, action: action, signature: signature, name: name, guards: guards)
             return ([guards?.outlining(declaration) ?? declaration], nil)
         }
         let fragments = NativeExpressionFragments()
@@ -2323,6 +2349,11 @@ enum CompactStep {
     case otherwise, end
     case choice(BinderID, IRExpr)
 
+    var writeDefinition: IRDefinition? {
+        guard case .binding(let definition, _, _) = self, definition.target != nil else { return nil }
+        return definition
+    }
+
     var writeTarget: VariableID? {
         if case .write(let id, _, _) = self { return id }
         return nil
@@ -2481,7 +2512,7 @@ extension SwiftEmitter {
     }
 
     fileprivate mutating func compactTransition(
-        _ steps: [CompactStep], action: ActionID, signature: String, name actionName: String, guards: NativeCheckingGuards?
+        _ steps: [CompactStep], action: CompiledAction, signature: String, name actionName: String, guards: NativeCheckingGuards?
     ) throws -> DeclSyntax {
         guard var method = try nativeDeclarations(signature + " {}").first?.as(FunctionDeclSyntax.self) else {
             throw unsupported("transition signature")
@@ -2503,23 +2534,24 @@ extension SwiftEmitter {
         var canThrow = false
         var bindings: [(name: String, line: Int)] = []
         var read: Set<String> = []
-        var observesWrites = false
+        var history = NativeWriteHistory()
         for step in steps {
             switch step {
             case .binding(_, let value, _), .write(_, let value, _):
                 let operand = try compactOperand(value)
                 let source = operands.insert(operand.syntax)
                 read.formUnion(operand.tokens)
-                canThrow = canThrow || operand.tokens.contains("try")
+                let throwsOperand = operand.tokens.contains("try")
+                canThrow = canThrow || throwsOperand
                 if case .binding(let definition, _, _) = step {
                     let name = binder(definition.binder)
                     bindings.append((name, lines.count))
+                    lines.append(try actionBindingEvaluationSource(definition, action: action.id, source: source,
+                        type: value.resultType, canThrow: throwsOperand))
                     if definition.target != nil {
-                        observesWrites = true
-                        read.insert(name)
+                        if throwsOperand { history.failures.insert(definition.binder) }
+                        history.record(definition, on: lines.count - 1, value: name, type: value.resultType)
                     }
-                    lines.append(try actionBindingSource(definition, action: action, source: source,
-                        type: value.resultType, canThrow: operand.tokens.contains("try")))
                 } else if case .write(let id, _, _) = step {
                     let slot = variable(id)
                     mutable = true
@@ -2562,12 +2594,17 @@ extension SwiftEmitter {
                 canThrow = false
             }
         }
+        let writeProjections = history.retainedProjections(in: action.body)
+        read.formUnion(writeProjections.map(\.reads))
         // Superseded assignments still evaluate at their original sites and can fail.
         // Preserve the identity of a reached binding even when a later assignment supersedes it.
         for binding in bindings where !read.contains(binding.name) {
             lines[binding.line] += "\n_ = \(binding.name)"
         }
-        if observesWrites { lines.insert(writeHistoryScopeSource, at: 0) }
+        for projection in writeProjections {
+            lines[projection.line] += "\n" + (try projection.source(self))
+        }
+        if !writeProjections.isEmpty { lines.insert(writeHistoryScopeSource, at: 0) }
         let evaluation = lines.joined(separator: "\n")
         func catching(_ evaluation: String, _ canThrow: Bool) -> String {
             canThrow ? """

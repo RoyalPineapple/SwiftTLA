@@ -1150,10 +1150,6 @@ package struct StronglyConnectedComponents {
         @inline(__always)
         private static func _step0(_ _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_root_9: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_candidate_11: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_index_0: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_root_9: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_12: Location) throws -> (SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, Location?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next9: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next11: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next12: Location? = nil
@@ -1180,7 +1176,6 @@ package struct StronglyConnectedComponents {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 0, site: 15, target: 9, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 15, target: 9, value: SwiftTLA._nativeFormalInt(___atomic_0_15))
                     if (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                         let _sequenceValue = _value_index_0
                         let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1194,9 +1189,7 @@ package struct StronglyConnectedComponents {
                         return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                 }()), 0)) {
                         let ___atomic_1_16 = ___atomic_0_15
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 16, target: 11, value: SwiftTLA._nativeFormalInt(___atomic_1_16))
                         let ___atomic_2_17 = Location.`discover`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 17, target: 12, value: try Self._nativeFormalValue1(___atomic_2_17))
                         _next11 = ___atomic_1_16
                         _next12 = ___atomic_2_17
                         _next9 = ___atomic_0_15
@@ -1205,7 +1198,6 @@ package struct StronglyConnectedComponents {
                     }
                 } else {
                     let ___atomic_3_18 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 18, target: 12, value: try Self._nativeFormalValue1(___atomic_3_18))
                     _next12 = ___atomic_3_18
                 }
                 return (_next9, _next11, _next12)
@@ -1226,24 +1218,19 @@ package struct StronglyConnectedComponents {
         }
         /// finish: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step1(_ _value_pc_12: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step1(_ _value_pc_12: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_pc_12: Location) throws -> Location? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Location = _value_pc_12
-                    let _recordRight: Location = Location.`finish`
-                    let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Location = _value_pc_12
+            let _recordRight: Location = Location.`finish`
+            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return StronglyConnectedComponents.Machine._nativeValueRank12(lhs) < StronglyConnectedComponents.Machine._nativeValueRank12(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
                 let ___atomic_0_19 = Location.`done`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 19, target: 12, value: try Self._nativeFormalValue1(___atomic_0_19))
                 let _next12: Location = ___atomic_0_19
                 return _next12
             }
@@ -1413,15 +1400,8 @@ package struct StronglyConnectedComponents {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 0, site: 26, target: 4, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 26, target: 4, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_cursor_4
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
                 let ___atomic_7_27 = _value_candidate_11
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 27, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_7_27))
                 let ___atomic_8_28 = Location.`scan`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 28, target: 12, value: try Self._nativeFormalValue1(___atomic_8_28))
                 let _next10: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_7_27
                 let _next7: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_0_20
                 let _next12: Location = ___atomic_8_28
@@ -1511,11 +1491,9 @@ package struct StronglyConnectedComponents {
                         return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                 }()))) {
                         let ___atomic_0_29 = Location.`pop`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 29, target: 12, value: try Self._nativeFormalValue1(___atomic_0_29))
                         _next12 = ___atomic_0_29
                     } else {
                         let ___atomic_1_30 = Location.`leave`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 30, target: 12, value: try Self._nativeFormalValue1(___atomic_1_30))
                         _next12 = ___atomic_1_30
                     }
                 } else {
@@ -1592,13 +1570,7 @@ package struct StronglyConnectedComponents {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 4, site: 32, target: 4, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 32, target: 4, value: try ({ () throws -> SwiftTLA.TLAValue in
-                            var _historyValue = _value_cursor_4
-                            SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                            return try Self._nativeFormalValue0(_historyValue)
-                                })())
                         let ___atomic_4_33 = Location.`discover`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 33, target: 12, value: try Self._nativeFormalValue1(___atomic_4_33))
                         _next11 = ___atomic_2_31
                         _pending0 = (_key0, _element0)
                         _next12 = ___atomic_4_33
@@ -1714,13 +1686,7 @@ package struct StronglyConnectedComponents {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 6, site: 35, target: 1, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 35, target: 1, value: try ({ () throws -> SwiftTLA.TLAValue in
-                                var _historyValue = _value_lowlink_1
-                                SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key2, with: _element2)
-                                return try Self._nativeFormalValue0(_historyValue)
-                                    })())
                             let ___atomic_7_36 = Location.`scan`
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 36, target: 12, value: try Self._nativeFormalValue1(___atomic_7_36))
                             _next11 = ___atomic_2_31
                             _pending1 = (_key1, _element1)
                             _pending2 = (_key2, _element2)
@@ -1759,13 +1725,7 @@ package struct StronglyConnectedComponents {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 7, site: 37, target: 4, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 37, target: 4, value: try ({ () throws -> SwiftTLA.TLAValue in
-                                var _historyValue = _value_cursor_4
-                                SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key3, with: _element3)
-                                return try Self._nativeFormalValue0(_historyValue)
-                                    })())
                             let ___atomic_9_38 = Location.`scan`
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 38, target: 12, value: try Self._nativeFormalValue1(___atomic_9_38))
                             _next11 = ___atomic_2_31
                             _pending3 = (_key3, _element3)
                             _next12 = ___atomic_9_38
@@ -1897,9 +1857,7 @@ package struct StronglyConnectedComponents {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 0, site: 42, target: 8, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 42, target: 8, value: SwiftTLA._nativeFormalInt(___atomic_3_42))
                     let ___atomic_4_43 = Location.`leave`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 43, target: 12, value: try Self._nativeFormalValue1(___atomic_4_43))
                     _next11 = ___atomic_0_39
                     _pending0 = (_key0, _element0)
                     _next8 = ___atomic_3_42
@@ -1945,9 +1903,7 @@ package struct StronglyConnectedComponents {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 1, site: 45, target: 6, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 45, target: 6, value: SwiftTLA._nativeFormalInt(___atomic_6_45))
                     let ___atomic_7_46 = Location.`pop`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 46, target: 12, value: try Self._nativeFormalValue1(___atomic_7_46))
                     _next11 = ___atomic_0_39
                     _pending1 = (_key1, _element1)
                     _next12 = ___atomic_7_46
@@ -2014,9 +1970,7 @@ package struct StronglyConnectedComponents {
                     return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                             }()), 0)) {
                     let ___atomic_0_47 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 47, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_0_47))
                     let ___atomic_1_48 = Location.`nextRoot`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 48, target: 12, value: try Self._nativeFormalValue1(___atomic_1_48))
                     _next10 = ___atomic_0_47
                     _next12 = ___atomic_1_48
                 } else {
@@ -2116,9 +2070,7 @@ package struct StronglyConnectedComponents {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 5, branch: 2, site: 50, target: 10, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 50, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_3_50))
                         let ___atomic_4_51 = Location.`scan`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 51, target: 12, value: try Self._nativeFormalValue1(___atomic_4_51))
                         _next10 = ___atomic_3_50
                         _pending0 = (_key0, _element0)
                         _next12 = ___atomic_4_51
@@ -2141,9 +2093,7 @@ package struct StronglyConnectedComponents {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 5, branch: 3, site: 52, target: 10, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 52, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_5_52))
                         let ___atomic_6_53 = Location.`scan`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 53, target: 12, value: try Self._nativeFormalValue1(___atomic_6_53))
                         _next10 = ___atomic_5_52
                         _next12 = ___atomic_6_53
                     }
@@ -2209,7 +2159,7 @@ package struct StronglyConnectedComponents {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_pc_12 = state.state.pc
             do {
-                guard try Self._step1(&_value_pc_12, configuration: configuration, checking: &context) else {
+                guard try Self._step1(&_value_pc_12, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -2552,8 +2502,7 @@ package struct StronglyConnectedComponents {
             defer {
                 _execution = Snapshot(state: State(index: _execution.state.index, lowlink: _execution.state.lowlink, component: _execution.state.component, parent: _execution.state.parent, cursor: _execution.state.cursor, stack: _execution.state.stack, top: _execution.state.top, discovered: _execution.state.discovered, components: _execution.state.components, root: _execution.state.root, current: _execution.state.current, candidate: _execution.state.candidate, pc: _value_pc_12))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step1(&_value_pc_12, configuration: configuration, checking: &context) else {
+                guard try Self._step1(&_value_pc_12, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2679,7 +2628,7 @@ package struct StronglyConnectedComponents {
                     }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    guard try Self._step1(&_value_pc_12, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step1(&_value_pc_12, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "finish")
                     }
                 case .`leave`:

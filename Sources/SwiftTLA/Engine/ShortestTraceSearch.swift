@@ -1224,7 +1224,6 @@ package struct ShortestTraceSearch {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 0, site: 12, target: 8, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 12, target: 8, value: SwiftTLA._nativeFormalInt(___atomic_1_12))
                     if (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                         let _sequenceValue = _value_level_0
                         let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1238,7 +1237,6 @@ package struct ShortestTraceSearch {
                         return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                 }()), 0)) {
                         let ___atomic_2_13 = Location.`admitState`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 13, target: 13, value: try Self._nativeFormalValue1(___atomic_2_13))
                         _next4 = ___atomic_0_11
                         _next8 = ___atomic_1_12
                         _next13 = ___atomic_2_13
@@ -1248,7 +1246,6 @@ package struct ShortestTraceSearch {
                     }
                 } else {
                     let ___atomic_3_14 = Location.`take`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 14, target: 13, value: try Self._nativeFormalValue1(___atomic_3_14))
                     _next13 = ___atomic_3_14
                 }
                 return (_next4, _next8, _next13)
@@ -1354,16 +1351,13 @@ package struct ShortestTraceSearch {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 1, branch: 0, site: 17, target: 7, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 17, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_2_17))
                     let ___atomic_3_18 = Location.`scan`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 18, target: 13, value: try Self._nativeFormalValue1(___atomic_3_18))
                     _next6 = ___atomic_1_16
                     _next7 = ___atomic_2_17
                     _next5 = ___atomic_0_15
                     _next13 = ___atomic_3_18
                 } else {
                     let ___atomic_4_19 = Location.`endSearch`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 19, target: 13, value: try Self._nativeFormalValue1(___atomic_4_19))
                     _next13 = ___atomic_4_19
                 }
                 return (_next5, _next6, _next7, _next13)
@@ -1387,12 +1381,8 @@ package struct ShortestTraceSearch {
         }
         /// endSearch: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step2(_ _value_found_9: SwiftTLA.TLAValue.BooleanLiteralType, _ _value_pc_13: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step2(_ _value_found_9: SwiftTLA.TLAValue.BooleanLiteralType, _ _value_pc_13: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_found_9: SwiftTLA.TLAValue.BooleanLiteralType, _ _value_pc_13: Location) throws -> Location?? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next13: Location? = nil
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     let _recordLeft: Location = _value_pc_13
@@ -1406,11 +1396,9 @@ package struct ShortestTraceSearch {
                 }
                 if _value_found_9 {
                     let ___atomic_0_20 = Location.`startTrace`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 20, target: 13, value: try Self._nativeFormalValue1(___atomic_0_20))
                     _next13 = ___atomic_0_20
                 } else {
                     let ___atomic_1_21 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 21, target: 13, value: try Self._nativeFormalValue1(___atomic_1_21))
                     _next13 = ___atomic_1_21
                 }
                 return _next13
@@ -1425,24 +1413,19 @@ package struct ShortestTraceSearch {
         }
         /// finish: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step3(_ _value_pc_13: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step3(_ _value_pc_13: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_pc_13: Location) throws -> Location? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Location = _value_pc_13
-                    let _recordRight: Location = Location.`finish`
-                    let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Location = _value_pc_13
+            let _recordRight: Location = Location.`finish`
+            let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return ShortestTraceSearch.Machine._nativeValueRank17(lhs) < ShortestTraceSearch.Machine._nativeValueRank17(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
                 let ___atomic_0_22 = Location.`done`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 22, target: 13, value: try Self._nativeFormalValue1(___atomic_0_22))
                 let _next13: Location = ___atomic_0_22
                 return _next13
             }
@@ -1516,9 +1499,7 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 0, site: 25, target: 9, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 25, target: 9, value: SwiftTLA.TLAValue.bool(___atomic_2_25))
                 let ___atomic_3_26 = Location.`admit`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 26, target: 13, value: try Self._nativeFormalValue1(___atomic_3_26))
                 let _next9: SwiftTLA.TLAValue.BooleanLiteralType = ___atomic_2_25
                 let _next13: Location = ___atomic_3_26
                 return (_key0, _element0, _element1, _next9, _next13)
@@ -1575,7 +1556,6 @@ package struct ShortestTraceSearch {
                         return try _predicate9()
                     }()) {
                     let ___atomic_0_27 = Location.`take`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 27, target: 13, value: try Self._nativeFormalValue1(___atomic_0_27))
                     _next13 = ___atomic_0_27
                 } else {
                     let ___atomic_1_28: SwiftTLA.TLAValue.IntegerLiteralType
@@ -1608,7 +1588,6 @@ package struct ShortestTraceSearch {
                         return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                 }()), 0)) {
                         let ___atomic_2_29 = Location.`discover`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 29, target: 13, value: try Self._nativeFormalValue1(___atomic_2_29))
                         _next8 = ___atomic_1_28
                         _next13 = ___atomic_2_29
                     } else {
@@ -1624,9 +1603,7 @@ package struct ShortestTraceSearch {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 5, branch: 3, site: 30, target: 7, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 30, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_3_30))
                         let ___atomic_4_31 = Location.`scan`
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 31, target: 13, value: try Self._nativeFormalValue1(___atomic_4_31))
                         _next8 = ___atomic_1_28
                         _next7 = ___atomic_3_30
                         _next13 = ___atomic_4_31
@@ -1773,9 +1750,7 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 6, branch: 0, site: 37, target: 7, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 37, target: 7, value: SwiftTLA._nativeFormalInt(___atomic_5_37))
                 let ___atomic_6_38 = Location.`scan`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 38, target: 13, value: try Self._nativeFormalValue1(___atomic_6_38))
                 let _next7: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_5_37
                 let _next9: SwiftTLA.TLAValue.BooleanLiteralType = ___atomic_4_36
                 let _next13: Location = ___atomic_6_38
@@ -1874,11 +1849,8 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 7, branch: 0, site: 42, target: 12, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 42, target: 12, value: try Self._nativeFormalValue0(___atomic_1_42))
                 let ___atomic_2_45 = configuration.`goal`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 45, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_2_45))
                 let ___atomic_3_46 = Location.`walk`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 46, target: 13, value: try Self._nativeFormalValue1(___atomic_3_46))
                 let _next13: Location = ___atomic_3_46
                 let _next11: [SwiftTLA.TLAValue.IntegerLiteralType] = ___atomic_0_39
                 let _next12: [SwiftTLA.TLAValue.IntegerLiteralType] = ___atomic_1_42
@@ -1896,12 +1868,8 @@ package struct ShortestTraceSearch {
         }
         /// walk: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step8(_ _value_walker_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_13: inout Location, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step8(_ _value_walker_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_13: inout Location, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_walker_10: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_pc_13: Location) throws -> Location?? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 var _next13: Location? = nil
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     let _recordLeft: Location = _value_pc_13
@@ -1915,11 +1883,9 @@ package struct ShortestTraceSearch {
                 }
                 if (SwiftTLA._nativeEqual(_value_walker_10, 0)) {
                     let ___atomic_0_47 = Location.`finish`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 47, target: 13, value: try Self._nativeFormalValue1(___atomic_0_47))
                     _next13 = ___atomic_0_47
                 } else {
                     let ___atomic_1_48 = Location.`extendTrace`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 48, target: 13, value: try Self._nativeFormalValue1(___atomic_1_48))
                     _next13 = ___atomic_1_48
                 }
                 return _next13
@@ -2045,9 +2011,7 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 9, branch: 0, site: 51, target: 10, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 51, target: 10, value: SwiftTLA._nativeFormalInt(___atomic_2_51))
                 let ___atomic_3_52 = Location.`walk`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 52, target: 13, value: try Self._nativeFormalValue1(___atomic_3_52))
                 let _next13: Location = ___atomic_3_52
                 let _next10: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_2_51
                 return (_key0, _element0, _key1, _element1, _next13, _next10)
@@ -2124,7 +2088,7 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_pc_13 = state.state.pc
             do {
-                guard try Self._step2(state.state.found, &_value_pc_13, configuration: configuration, checking: &context) else {
+                guard try Self._step2(state.state.found, &_value_pc_13, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -2140,7 +2104,7 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_pc_13 = state.state.pc
             do {
-                guard try Self._step3(&_value_pc_13, configuration: configuration, checking: &context) else {
+                guard try Self._step3(&_value_pc_13, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -2234,7 +2198,7 @@ package struct ShortestTraceSearch {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_pc_13 = state.state.pc
             do {
-                guard try Self._step8(state.state.walker, &_value_pc_13, configuration: configuration, checking: &context) else {
+                guard try Self._step8(state.state.walker, &_value_pc_13, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -2564,8 +2528,7 @@ package struct ShortestTraceSearch {
             defer {
                 _execution = Snapshot(state: State(level: _execution.state.level, parent: _execution.state.parent, parentEdge: _execution.state.parentEdge, queue: _execution.state.queue, admitted: _execution.state.admitted, head: _execution.state.head, current: _execution.state.current, edge: _execution.state.edge, candidate: _execution.state.candidate, found: _execution.state.found, walker: _execution.state.walker, trace: _execution.state.trace, traceEdges: _execution.state.traceEdges, pc: _value_pc_13))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step2(_execution.state.found, &_value_pc_13, configuration: configuration, checking: &context) else {
+                guard try Self._step2(_execution.state.found, &_value_pc_13, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2574,8 +2537,7 @@ package struct ShortestTraceSearch {
             defer {
                 _execution = Snapshot(state: State(level: _execution.state.level, parent: _execution.state.parent, parentEdge: _execution.state.parentEdge, queue: _execution.state.queue, admitted: _execution.state.admitted, head: _execution.state.head, current: _execution.state.current, edge: _execution.state.edge, candidate: _execution.state.candidate, found: _execution.state.found, walker: _execution.state.walker, trace: _execution.state.trace, traceEdges: _execution.state.traceEdges, pc: _value_pc_13))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step3(&_value_pc_13, configuration: configuration, checking: &context) else {
+                guard try Self._step3(&_value_pc_13, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2640,8 +2602,7 @@ package struct ShortestTraceSearch {
             defer {
                 _execution = Snapshot(state: State(level: _execution.state.level, parent: _execution.state.parent, parentEdge: _execution.state.parentEdge, queue: _execution.state.queue, admitted: _execution.state.admitted, head: _execution.state.head, current: _execution.state.current, edge: _execution.state.edge, candidate: _execution.state.candidate, found: _execution.state.found, walker: _execution.state.walker, trace: _execution.state.trace, traceEdges: _execution.state.traceEdges, pc: _value_pc_13))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step8(_execution.state.walker, &_value_pc_13, configuration: configuration, checking: &context) else {
+                guard try Self._step8(_execution.state.walker, &_value_pc_13, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2731,7 +2692,7 @@ package struct ShortestTraceSearch {
                     }
                 case .`endSearch`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "endSearch")
-                    guard try Self._step2(_value_found_9, &_value_pc_13, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step2(_value_found_9, &_value_pc_13, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "endSearch")
                     }
                 case .`extendTrace`:
@@ -2741,7 +2702,7 @@ package struct ShortestTraceSearch {
                     }
                 case .`finish`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "finish")
-                    guard try Self._step3(&_value_pc_13, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step3(&_value_pc_13, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "finish")
                     }
                 case .`scan`:
@@ -2761,7 +2722,7 @@ package struct ShortestTraceSearch {
                     }
                 case .`walk`:
                     try SwiftTLA._RunToCompletion.admit(steps, limit: maximumSteps, at: "walk")
-                    guard try Self._step8(_value_walker_10, &_value_pc_13, configuration: configuration, checking: &_noContext) else {
+                    guard try Self._step8(_value_walker_10, &_value_pc_13, configuration: configuration) else {
                         throw SwiftTLA.RunToCompletionError.deadlock(location: "walk")
                     }
                 }

@@ -281,8 +281,8 @@ struct OneStepBodyTests {
                 let route = try #require(report.actions.first { $0.name == action.declaration.name })
                 #expect(route.path == .straightLine(commitsInPlace: true))
                 #expect(body.attributes.map(\.trimmedDescription).contains("@inline(__always)"))
-                #expect(MachineFunctions.calls(body, "_nativeWriteHistoryCheckpoint", on: "SwiftTLA", firstArgument: ["context"]))
-                #expect(body.trimmedDescription.contains("defer { SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint) }"))
+                #expect(!MachineFunctions.calls(body, "_nativeWriteHistoryCheckpoint", on: "SwiftTLA"))
+                #expect(!MachineFunctions.calls(body, "_nativeRecordReachedWrite", on: "SwiftTLA"))
                 #expect(MachineFunctions.calls(body, "_nativeRecordReachedWriteFailure", on: "SwiftTLA"))
                 let prepare = "_prepareTurn\(ordinal)"
                 if preparesTurns {

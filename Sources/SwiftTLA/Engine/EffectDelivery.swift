@@ -821,12 +821,8 @@ struct EffectDelivery {
         }
         /// begin: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step0(_ _value_phase_0: inout Phase, _ _value_issued_2: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_delivered_3: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_outerIssued_6: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_outerDelivered_7: inout [SwiftTLA.TLAValue.IntegerLiteralType], configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            @inline(__always) func evaluate(_ _value_phase_0: Phase, _ _value_issued_2: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_delivered_3: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_outerIssued_6: [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_outerDelivered_7: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> (Phase?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
+        private static func _step0(_ _value_phase_0: inout Phase, _ _value_issued_2: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_delivered_3: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_outerIssued_6: inout [SwiftTLA.TLAValue.IntegerLiteralType], _ _value_outerDelivered_7: inout [SwiftTLA.TLAValue.IntegerLiteralType], configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            @inline(__always) func evaluate(_ _value_phase_0: Phase, _ _value_issued_2: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_delivered_3: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_outerIssued_6: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> (Phase?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?, SwiftTLA.TLAValue.IntegerLiteralType?)? {
                 var _next0: Phase? = nil
                 var _next2: SwiftTLA.TLAValue.IntegerLiteralType? = nil
                 var _next3: SwiftTLA.TLAValue.IntegerLiteralType? = nil
@@ -894,23 +890,10 @@ struct EffectDelivery {
                     return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) {
                     let _element1: SwiftTLA.TLAValue.IntegerLiteralType = _value_issued_2
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 2, target: 6, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_outerIssued_6
-                        SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element1)
-                        return try Self._nativeFormalValue2(_historyValue)
-                            })())
                     let _element0: SwiftTLA.TLAValue.IntegerLiteralType = _value_delivered_3
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 3, target: 7, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_outerDelivered_7
-                        SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element0)
-                        return try Self._nativeFormalValue2(_historyValue)
-                            })())
                     let ___atomic_2_4 = Phase.`stepping`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 4, target: 0, value: try Self._nativeFormalValue0(___atomic_2_4))
                     let ___atomic_3_5 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 5, target: 2, value: SwiftTLA._nativeFormalInt(___atomic_3_5))
                     let ___atomic_4_6 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 6, target: 3, value: SwiftTLA._nativeFormalInt(___atomic_4_6))
                     _next3 = ___atomic_4_6
                     _next2 = ___atomic_3_5
                     _pending0 = _element0
@@ -918,18 +901,15 @@ struct EffectDelivery {
                     _next0 = ___atomic_2_4
                 } else {
                     let ___atomic_5_7 = Phase.`stepping`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 7, target: 0, value: try Self._nativeFormalValue0(___atomic_5_7))
                     let ___atomic_6_8 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 8, target: 2, value: SwiftTLA._nativeFormalInt(___atomic_6_8))
                     let ___atomic_7_9 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 9, target: 3, value: SwiftTLA._nativeFormalInt(___atomic_7_9))
                     _next3 = ___atomic_7_9
                     _next2 = ___atomic_6_8
                     _next0 = ___atomic_5_7
                 }
                 return (_next0, _next2, _next3, _pending0, _pending1)
             }
-            guard case let (_next0, _next2, _next3, _pending0, _pending1)? = try evaluate(_value_phase_0, _value_issued_2, _value_delivered_3, _value_outerIssued_6, _value_outerDelivered_7) else {
+            guard case let (_next0, _next2, _next3, _pending0, _pending1)? = try evaluate(_value_phase_0, _value_issued_2, _value_delivered_3, _value_outerIssued_6) else {
                 return false
             }
             if let _next = _next0 {
@@ -955,10 +935,6 @@ struct EffectDelivery {
         @inline(__always)
         private static func _step1(_ _value_phase_0: Phase, _ _value_issued_2: inout SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_phase_0: Phase, _ _value_issued_2: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                         func _predicate11() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                             return try _predicate9() && _predicate10()
@@ -992,7 +968,6 @@ struct EffectDelivery {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 1, branch: 0, site: 10, target: 2, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 10, target: 2, value: SwiftTLA._nativeFormalInt(___atomic_0_10))
                 let _next2: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_0_10
                 return _next2
             }
@@ -1036,11 +1011,8 @@ struct EffectDelivery {
                 SwiftTLA._nativeRecordReachedWrite(&context, binding: 13, target: 5, value: SwiftTLA._nativeFormalInt(___atomic_2_13))
                 if (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(_value_outerIssued_6), 0)) {
                     let ___atomic_3_14 = Phase.`idle`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 14, target: 0, value: try Self._nativeFormalValue0(___atomic_3_14))
                     let ___atomic_4_15 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 15, target: 2, value: SwiftTLA._nativeFormalInt(___atomic_4_15))
                     let ___atomic_5_16 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 16, target: 3, value: SwiftTLA._nativeFormalInt(___atomic_5_16))
                     _next3 = ___atomic_5_16
                     _next2 = ___atomic_4_15
                     _next5 = ___atomic_2_13
@@ -1130,7 +1102,6 @@ struct EffectDelivery {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 2, site: 23, target: 7, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 23, target: 7, value: try Self._nativeFormalValue2(___atomic_12_23))
                         _next3 = ___atomic_9_20
                         _next2 = ___atomic_7_18
                         _next5 = ___atomic_2_13
@@ -1173,7 +1144,6 @@ struct EffectDelivery {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 3, site: 25, target: 7, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 25, target: 7, value: try Self._nativeFormalValue2(___atomic_14_25))
                         _next3 = ___atomic_9_20
                         _next2 = ___atomic_7_18
                         _next5 = ___atomic_2_13
@@ -1216,24 +1186,19 @@ struct EffectDelivery {
         }
         /// commit: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step3(_ _value_phase_0: inout Phase, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step3(_ _value_phase_0: inout Phase, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_phase_0: Phase) throws -> Phase? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Phase = _value_phase_0
-                    let _recordRight: Phase = Phase.`stepping`
-                    let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Phase = _value_phase_0
+            let _recordRight: Phase = Phase.`stepping`
+            let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return EffectDelivery.Machine._nativeValueRank15(lhs) < EffectDelivery.Machine._nativeValueRank15(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
                 let ___atomic_0_26 = Phase.`delivering`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 26, target: 0, value: try Self._nativeFormalValue0(___atomic_0_26))
                 let _next0: Phase = ___atomic_0_26
                 return _next0
             }
@@ -1247,10 +1212,6 @@ struct EffectDelivery {
         @inline(__always)
         private static func _step4(_ _value_phase_0: Phase, _ _value_issued_2: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_delivered_3: inout SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_phase_0: Phase, _ _value_issued_2: SwiftTLA.TLAValue.IntegerLiteralType, _ _value_delivered_3: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.IntegerLiteralType? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                         func _predicate14() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                             return try _predicate12() && _predicate13()
@@ -1284,7 +1245,6 @@ struct EffectDelivery {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 0, site: 27, target: 3, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 27, target: 3, value: SwiftTLA._nativeFormalInt(___atomic_0_27))
                 let _next3: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_0_27
                 return _next3
             }
@@ -1339,11 +1299,8 @@ struct EffectDelivery {
                 SwiftTLA._nativeRecordReachedWrite(&context, binding: 30, target: 5, value: SwiftTLA._nativeFormalInt(___atomic_2_30))
                 if (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(_value_outerIssued_6), 0)) {
                     let ___atomic_3_31 = Phase.`idle`
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 31, target: 0, value: try Self._nativeFormalValue0(___atomic_3_31))
                     let ___atomic_4_32 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 32, target: 2, value: SwiftTLA._nativeFormalInt(___atomic_4_32))
                     let ___atomic_5_33 = 0
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 33, target: 3, value: SwiftTLA._nativeFormalInt(___atomic_5_33))
                     _next3 = ___atomic_5_33
                     _next2 = ___atomic_4_32
                     _next5 = ___atomic_2_30
@@ -1433,7 +1390,6 @@ struct EffectDelivery {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 5, branch: 2, site: 40, target: 7, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 40, target: 7, value: try Self._nativeFormalValue2(___atomic_12_40))
                         _next3 = ___atomic_9_37
                         _next2 = ___atomic_7_35
                         _next5 = ___atomic_2_30
@@ -1476,7 +1432,6 @@ struct EffectDelivery {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 5, branch: 3, site: 42, target: 7, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 42, target: 7, value: try Self._nativeFormalValue2(___atomic_14_42))
                         _next3 = ___atomic_9_37
                         _next2 = ___atomic_7_35
                         _next5 = ___atomic_2_30
@@ -1519,18 +1474,11 @@ struct EffectDelivery {
         }
         /// refuse: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step6(_ _value_outcome_1: inout Outcome, _ _value_lastIssued_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_lastDelivered_5: inout SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step6(_ _value_outcome_1: inout Outcome, _ _value_lastIssued_4: inout SwiftTLA.TLAValue.IntegerLiteralType, _ _value_lastDelivered_5: inout SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate() throws -> (SwiftTLA.TLAValue.IntegerLiteralType, SwiftTLA.TLAValue.IntegerLiteralType, Outcome)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 let ___atomic_0_43 = Outcome.`cancelled`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 43, target: 1, value: try Self._nativeFormalValue1(___atomic_0_43))
                 let ___atomic_1_44 = 0
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 44, target: 4, value: SwiftTLA._nativeFormalInt(___atomic_1_44))
                 let ___atomic_2_45 = 0
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 45, target: 5, value: SwiftTLA._nativeFormalInt(___atomic_2_45))
                 let _next5: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_2_45
                 let _next4: SwiftTLA.TLAValue.IntegerLiteralType = ___atomic_1_44
                 let _next1: Outcome = ___atomic_0_43
@@ -1546,24 +1494,19 @@ struct EffectDelivery {
         }
         /// release: the step's one body. The checker, `send` and the run all take the step through it.
         @inline(__always)
-        private static func _step7(_ _value_phase_0: inout Phase, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _step7(_ _value_phase_0: inout Phase, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             @inline(__always) func evaluate(_ _value_phase_0: Phase) throws -> Phase? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer {
-                    SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint)
-                }
                 guard (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    let _recordLeft: Phase = _value_phase_0
-                    let _recordRight: Phase = Phase.`idle`
-                    let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
+            let _recordLeft: Phase = _value_phase_0
+            let _recordRight: Phase = Phase.`idle`
+            let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
                             return EffectDelivery.Machine._nativeValueRank15(lhs) < EffectDelivery.Machine._nativeValueRank15(rhs)
                         }
-                    return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
+            return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
                     }()) else {
                     return nil
                 }
                 let ___atomic_0_46 = Phase.`released`
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 46, target: 0, value: try Self._nativeFormalValue0(___atomic_0_46))
                 let _next0: Phase = ___atomic_0_46
                 return _next0
             }
@@ -1581,7 +1524,7 @@ struct EffectDelivery {
             var _value_outerIssued_6 = state.state.outerIssued
             var _value_outerDelivered_7 = state.state.outerDelivered
             do {
-                guard try Self._step0(&_value_phase_0, &_value_issued_2, &_value_delivered_3, &_value_outerIssued_6, &_value_outerDelivered_7, configuration: configuration, checking: &context) else {
+                guard try Self._step0(&_value_phase_0, &_value_issued_2, &_value_delivered_3, &_value_outerIssued_6, &_value_outerDelivered_7, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -1636,7 +1579,7 @@ struct EffectDelivery {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_phase_0 = state.state.phase
             do {
-                guard try Self._step3(&_value_phase_0, configuration: configuration, checking: &context) else {
+                guard try Self._step3(&_value_phase_0, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -1693,7 +1636,7 @@ struct EffectDelivery {
             var _value_lastIssued_4 = state.state.lastIssued
             var _value_lastDelivered_5 = state.state.lastDelivered
             do {
-                guard try Self._step6(&_value_outcome_1, &_value_lastIssued_4, &_value_lastDelivered_5, configuration: configuration, checking: &context) else {
+                guard try Self._step6(&_value_outcome_1, &_value_lastIssued_4, &_value_lastDelivered_5, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -1709,7 +1652,7 @@ struct EffectDelivery {
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
             var _value_phase_0 = state.state.phase
             do {
-                guard try Self._step7(&_value_phase_0, configuration: configuration, checking: &context) else {
+                guard try Self._step7(&_value_phase_0, configuration: configuration) else {
                 return []
             }
             } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
@@ -1957,8 +1900,7 @@ struct EffectDelivery {
             defer {
                 _execution = Snapshot(state: State(phase: _value_phase_0, outcome: _execution.state.outcome, issued: _value_issued_2, delivered: _value_delivered_3, lastIssued: _execution.state.lastIssued, lastDelivered: _execution.state.lastDelivered, outerIssued: _value_outerIssued_6, outerDelivered: _value_outerDelivered_7))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-            guard try Self._step0(&_value_phase_0, &_value_issued_2, &_value_delivered_3, &_value_outerIssued_6, &_value_outerDelivered_7, configuration: configuration, checking: &context) else {
+            guard try Self._step0(&_value_phase_0, &_value_issued_2, &_value_delivered_3, &_value_outerIssued_6, &_value_outerDelivered_7, configuration: configuration) else {
                 throw GeneratedMachineError.noMatchingSuccessor
             }
             return true
@@ -1994,8 +1936,7 @@ struct EffectDelivery {
             defer {
                 _execution = Snapshot(state: State(phase: _value_phase_0, outcome: _execution.state.outcome, issued: _execution.state.issued, delivered: _execution.state.delivered, lastIssued: _execution.state.lastIssued, lastDelivered: _execution.state.lastDelivered, outerIssued: _execution.state.outerIssued, outerDelivered: _execution.state.outerDelivered))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step3(&_value_phase_0, configuration: configuration, checking: &context) else {
+                guard try Self._step3(&_value_phase_0, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2033,8 +1974,7 @@ struct EffectDelivery {
             defer {
                 _execution = Snapshot(state: State(phase: _execution.state.phase, outcome: _value_outcome_1, issued: _execution.state.issued, delivered: _execution.state.delivered, lastIssued: _value_lastIssued_4, lastDelivered: _value_lastDelivered_5, outerIssued: _execution.state.outerIssued, outerDelivered: _execution.state.outerDelivered))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step6(&_value_outcome_1, &_value_lastIssued_4, &_value_lastDelivered_5, configuration: configuration, checking: &context) else {
+                guard try Self._step6(&_value_outcome_1, &_value_lastIssued_4, &_value_lastDelivered_5, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true
@@ -2043,8 +1983,7 @@ struct EffectDelivery {
             defer {
                 _execution = Snapshot(state: State(phase: _value_phase_0, outcome: _execution.state.outcome, issued: _execution.state.issued, delivered: _execution.state.delivered, lastIssued: _execution.state.lastIssued, lastDelivered: _execution.state.lastDelivered, outerIssued: _execution.state.outerIssued, outerDelivered: _execution.state.outerDelivered))
             }
-            var context: CheckingContext<CheckingRegisters>? = nil
-                guard try Self._step7(&_value_phase_0, configuration: configuration, checking: &context) else {
+                guard try Self._step7(&_value_phase_0, configuration: configuration) else {
                     throw GeneratedMachineError.noMatchingSuccessor
                 }
                 return true

@@ -446,7 +446,7 @@ private struct FieldStepSource {
         }
         let scopes = count == 0 ? [] : ["let _scope0 = SwiftTLA._nativeBeginFieldWrites(\(phase(0)).self)"]
         let discard = plan.hasDisabledExit && count > 0 ? ["_ = consume _scope\(count)"] : []
-        let checkpoint = usesContext ? [emitter.writeHistoryScopeSource] : []
+        let checkpoint = (plan.lastCheckedWrite ?? 0) > 0 ? [emitter.writeHistoryScopeSource] : []
         let body = (captures + scopes + checkpoint + lines + publishes + discard).joined(separator: "\n")
         let terminal = count == 0 ? "" : "private enum \(phase(count)): SwiftTLA._NativeTerminalWritePosition {}"
         let parameter: String

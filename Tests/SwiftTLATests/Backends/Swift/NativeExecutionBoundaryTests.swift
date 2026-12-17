@@ -776,8 +776,6 @@ extension NativeExecutionBoundaryTests {
         private static func _step0(_ _value_count_0: inout Int, _ _value_pc_1: inout _ControlLocation,
                                    checking context: inout CheckingContext<CheckingRegisters>?) throws -> Bool {
             @inline(__always) func evaluate(_ _value_count_0: Int, _ _value_pc_1: _ControlLocation) throws -> (Int, _ControlLocation)? {
-                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
-                defer { SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint) }
                 guard (SwiftTLA._nativeEqual(_value_pc_1, _ControlLocation.location0)) else { return nil }
                 let ___atomic_0_0: Int
                 do {
@@ -791,7 +789,6 @@ extension NativeExecutionBoundaryTests {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 0, site: 0, target: 0, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 0, target: 0, value: SwiftTLA._nativeFormalInt(___atomic_0_0))
                 let _next0: Int = ___atomic_0_0
                 let _next1: _ControlLocation = _ControlLocation.location1
                 return (_next0, _next1)
