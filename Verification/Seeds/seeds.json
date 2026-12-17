@@ -1258,7 +1258,7 @@
     "find": "displayNames == names ? \"formalPropertyNames\"",
     "replace": "displayNames.count == names.count ? \"formalPropertyNames\"",
     "expect_layer": "tests",
-    "expect_test": "GeneratedFieldMetadataTests/keepsPropertyLabels",
+    "expect_test": "GeneratedPropertyNameTests/keepsPropertyLabels",
     "why": "Reports lose an authored property label and show the formal name. An unlabelled model is unaffected, so only a model with a label shows it."
   },
   {
