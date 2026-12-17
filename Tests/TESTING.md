@@ -123,6 +123,9 @@ and duplicate observations fail the job.
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. The suites below
   give the selection by responsibility.
+  - Public dispatch: run `PublicActionExpectationTests` with pinned tools.
+    Its overflow and fold tests also exercise native assertions without the
+    tools. Only a pinned run covers their formal comparisons.
   - Scheduled writes and branch histories: `OrderedWriteOutcomeTests`,
     `ScheduledWriteHistoryTests`, `ScheduledBranchHistoryTests`,
     `NestedAlternativeOutcomeTests` and `ChoiceEvaluationFailureTests`.

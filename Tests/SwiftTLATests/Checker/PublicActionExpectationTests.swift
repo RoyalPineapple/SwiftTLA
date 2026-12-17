@@ -47,7 +47,7 @@ struct PublicActionExpectationTests {
     }
 
     @Test("public send and pinned TLC agree on rollover, rejection and hidden-state ambiguity",
-          .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
+          .enabled(if: pinnedTLCIsInstalled))
     func publicDispatchParity() throws {
         let root = packageRoot()
         let toolsRoot = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
@@ -174,7 +174,7 @@ struct PublicActionExpectationTests {
     }
 
     @Test("Public send and configured TLC agree on a wide integer successor",
-          .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
+          .enabled(if: pinnedTLCIsInstalled))
     func configuredWideIntegerPublicSend() throws {
         let root = packageRoot()
         let toolsRoot = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
