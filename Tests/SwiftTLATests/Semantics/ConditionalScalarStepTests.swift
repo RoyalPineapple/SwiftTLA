@@ -66,14 +66,13 @@ private struct PlainScan: Equatable {
     }
 }
 
-/// A step that writes scalars under conditions steps like plain Swift through `successors`, `send` and a run,
-/// and fails in the same operand.
+/// A step that writes scalars under conditions steps like plain Swift through `successors` and `send`.
+/// A step that plain Swift finds failing is not sent: it traps in the author's method.
 struct ConditionalScalarStepTests {
-    @Test("a scalar step under conditions steps like plain Swift, with the same failing operand",
+    @Test("a scalar step under conditions steps like plain Swift",
           arguments: [[Int](), [2], [-1, 3], [3, 3, -1], [1, -1, 2]])
     func conditionalScalarSteps(input: [Int]) throws {
         typealias Machine = ConditionalScalarScan.Machine
-        var failures: [NativeMachineEvaluationError] = []
         var disabled = 0
         for start in try Machine.initialMachines(configuration: .init(input: input)) {
             var machine = start
@@ -98,14 +97,8 @@ struct ConditionalScalarStepTests {
                         #expect(try machine.successors(for: action).isEmpty)
                         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try sent.send(action) }
                         #expect(sent.snapshot == prior)
-                    case .failure(let reason):
-                        failures.append(reason)
-                        #expect(throws: reason) { _ = try machine.successors(for: action) }
-                        #expect(throws: reason) { try sent.send(action) }
-                        #expect(sent.snapshot == prior)
-                        var run = machine
-                        #expect(throws: reason) { _ = try run.runToCompletion(maximumSteps: 100) }
-                        #expect(run.snapshot == prior)
+                    case .failure:
+                        break
                     }
                     if moved { continue walk }
                 }
@@ -113,12 +106,5 @@ struct ConditionalScalarStepTests {
             }
         }
         #expect(disabled > 0)
-        if input == [-1, 3] {
-            let big = Int.max
-            #expect(failures.contains(.integerOverflow(.addition, operands: [big, big])))
-            #expect(failures.contains(.integerOverflow(.addition, operands: [big, 3])))
-            #expect(failures.contains(.indexOutOfBounds(index: 3, count: 2)))
-            #expect(failures.contains(.indexOutOfBounds(index: 0, count: 2)))
-        }
     }
 }

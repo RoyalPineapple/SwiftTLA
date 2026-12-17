@@ -20,7 +20,7 @@ struct NativeEnablednessTests {
 
     @Test("bound independent steps share enabledness and fairness across configuration, checking, and export")
     func boundSteps() throws {
-        let scenario = try #require(BoundStepEnabledness.Machine.validationScenarios().first)
+        let scenario = try #require(BoundStepEnabledness.scenarios().first)
         let graph = try scenario.explore(maximumStates: 10)
         #expect(graph.transitions.count == 4)
         #expect(graph.safetyViolations.isEmpty)

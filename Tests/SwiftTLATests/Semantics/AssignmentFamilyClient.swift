@@ -27,37 +27,6 @@ extension AssignmentFamilyTests {
                     print("\(name)=\(current.state.x),\(current.state.y),\(current.state.z),\(current.state.tail)")
                 }
 
-                var failed = original
-                let reason: NativeMachineEvaluationError
-                do {
-                    try failed.send(.overflow)
-                    fatalError("The overflowing turn committed")
-                } catch let failure as NativeMachineEvaluationError {
-                    reason = failure
-                }
-                precondition(failed.snapshot == original.snapshot)
-                guard case .integerOverflow(.addition, let operands) = reason else {
-                    fatalError("The overflowing turn returned the wrong reason")
-                }
-                var context = CheckingContext(registers: try original.initialCheckingRegisters())
-                context.startRecordingOrderedIntAssignmentFailures()
-                var failures: [NativeMachineEvaluationError] = []
-                _ = try original.visitValidationOutcomes(checking: &context, { action, _ in
-                    precondition(action != .overflow, "The failed turn yielded a successor")
-                    return true
-                }, onEvaluationFailure: { action, failure in
-                    precondition(action == .overflow)
-                    failures.append(failure)
-                    return true
-                })
-                guard failures == [reason], let rows = context.orderedIntAssignmentFailures, rows.count == 1,
-                      let row = rows.first, row.reason == reason else {
-                    fatalError("The failing assignment did not retain its ordered observations")
-                }
-                print("overflow=\(row.assignmentOrdinal):\(operands.map(String.init).joined(separator: ","))"
-                    + ":\(row.preceding.map(String.init).joined(separator: ","))"
-                    + ":\(failed.state.x),\(failed.state.y),\(failed.state.z),\(failed.state.tail)")
-
                 typealias Initial = AssignmentFamilyInitialization
                 let accepted = try Initial.Machine.initialOutcomes(configuration: .init(overflow: 0))
                 guard accepted.failures.isEmpty, accepted.states.count == 1, let start = accepted.states.first else {

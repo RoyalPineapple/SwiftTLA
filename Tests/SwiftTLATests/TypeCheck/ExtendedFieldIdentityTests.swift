@@ -7,14 +7,14 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 extension ExecutableFieldIdentityTests {
-    @Test("The live macro agrees with nested arithmetic, comparisons, lazy reads and the first reached failure")
+    @Test("The live macro agrees with nested arithmetic, comparisons and lazy reads")
     func nestedOperandClient() throws {
         let run = try runExternalGeneratedConsumer(files: [
             ("Model.swift", NestedFieldIdentityFixtures.model),
             ("Client.swift", NestedFieldIdentityFixtures.client)
         ])
         try #require(run.status == 0, "\(run.output)")
-        #expect(run.output.contains("Nested operands matched two starts, six commits, and four first failures"))
+        #expect(run.output.contains("Nested operands matched two starts and six commits"))
     }
 
     @Test("The signed and wide formal probe sources produce the same outcomes through native send and checking")
@@ -25,8 +25,8 @@ extension ExecutableFieldIdentityTests {
         ])
         try #require(result.status == 0, "\(result.output)")
         #expect(result.output.split(whereSeparator: \.isNewline).map(String.init) == [
-            "signed: two starts, six commits, two reached divisions by zero",
-            "wide: two starts, two commits, four first overflows with both preceding bindings"
+            "signed: two starts, six commits",
+            "wide: two starts, two commits"
         ])
     }
 
@@ -65,7 +65,7 @@ extension ExecutableFieldIdentityTests {
         }
     }
 
-    @Test("The live macro removes and appends the selected values and rolls back both after overflow",
+    @Test("The live macro removes and appends the selected values",
           arguments: [false, true])
     func removalAndAppendClient(hostile: Bool) throws {
         let fixture = CollectionFieldIdentityFixtures.self
@@ -75,7 +75,7 @@ extension ExecutableFieldIdentityTests {
         try #require(run.status == 0, "\(run.output)")
         let expected = hostile ? "host [1, 4] [2, 2, 42]" : "host [4] [2, 2, 2]"
         #expect(run.output.split(whereSeparator: \.isNewline).map(String.init) == [
-            expected, "Collection outcomes matched two starts, four commits, and four rollbacks"
+            expected, "Collection outcomes matched two starts and four commits"
         ])
     }
 

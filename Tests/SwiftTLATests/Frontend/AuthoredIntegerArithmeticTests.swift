@@ -83,16 +83,6 @@ import Testing
         }
     }
 
-    @Test("Swift division reports a reached left operand failure first")
-    func firstOperandFailure() throws {
-        var machine = try SwiftOperandFailureOrderModel.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-            try machine.send(.compute)
-        }
-        #expect(machine.snapshot == before)
-    }
-
     @Test("Int.min remainder by minus one fails before committing an update")
     func remainderOverflow() throws {
         var machine = try SignedModuloOutputModel.Machine.makeMachine()
@@ -166,13 +156,8 @@ import Testing
         print("Semantic probe · signed-arithmetic-tlc · pinned TLC exhausts twelve states with the independent signed result invariant")
     }
 
-    @Test("An integer operation in a helper preserves the reached failure and rollback")
+    @Test("The export guards an integer operation in a called helper")
     func helperFailure() throws {
-        var machine = try SwiftHelperDivisionFailureModel.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.divisionByZero) { try machine.send(.compute) }
-        #expect(machine.snapshot == before)
-
         let rendered = try compiledFixture(SwiftHelperDivisionFailureModel.self, in: "SwiftIntegerArithmeticFixtures.swift").render()
         #expect(rendered.intrinsicInvariantNames.contains("__SwiftTLAEvaluationOK"))
         let source = rendered.tlaBundle.root.tla

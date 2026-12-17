@@ -1,50 +1,37 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-struct SequenceMappingFixture: Sendable {
-    static var spec: TLASpec {
-        #spec("SequenceMappingFixture") {
-            Assume(SequenceMapping(length: 3) { index in index.expr * 2 } == [2, 4, 6])
-            Validation("mapped") {}.checkingDeadlock(false)
-        }
-    }
+/// A stateless model: one assumption maps the positions one through three.
+@TLAModel
+struct SequenceMappingFixture {
+    @Assumption var mapped: Bool { (1...3).map { index in index * 2 } == [2, 4, 6] }
 }
 
-/// Initial arrays built by `SequenceMapping` over a configured length, and one step that reads them.
-@TLAModel(.fixture)
-enum ConfiguredSequenceMapping {
-    @_FixtureConfiguration struct Configuration: Sendable {
-        let length: Int
-        let scale: Int
+/// Initial arrays mapped over one through a configured length, and one step that reads them.
+/// The machine computes the initial arrays from the compiled program, which gives the empty array for a length below
+/// one; a step builds the author's struct, where Swift's `1...length` needs a length of at least one.
+@TLAModel
+struct ConfiguredSequenceMapping {
+    let length: Int
+    let scale: Int
+
+    var scaled: [Int]
+    var even: [Bool]
+    var total: Int = 0
+
+    init(length: Int, scale: Int) {
+        self.length = length
+        self.scale = scale
+        scaled = (1...length).map { index in index * scale }
+        even = (1...length).map { index in index % 2 == 0 }
     }
 
-    @_FixtureState struct State {
-        var scaled: [Int]
-        var even: [Bool]
-        var total: Int = 0
+    @Process("ConfiguredSequenceMapping")
+    static func run() async throws {
+        try await measure()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case measure
-        // The compiler names the action that ends an algorithm.
-        // swiftlint:disable:next identifier_name
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "ConfiguredSequenceMapping") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                scaled: .value(SequenceMapping(length: config.length) { index in index.expr * config.scale }),
-                even: .value(SequenceMapping(length: config.length) { index in index.expr % 2 == 0 }))
-
-            Algorithm("ConfiguredSequenceMapping") {
-                Do(Action.measure) {
-                    state.total.set(state.scaled.count)
-                }
-            }
-        }
+    mutating func measure() {
+        total = scaled.count
     }
 }

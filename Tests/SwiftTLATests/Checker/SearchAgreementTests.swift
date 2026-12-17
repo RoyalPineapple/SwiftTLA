@@ -172,45 +172,6 @@ struct SearchAgreementTests {
         }
     }
 
-    // A failing step ends the check with the error the step throws. The streaming search, which
-    // does not keep a graph, records it and goes on.
-    @Test("A failing step ends the check with the step's error")
-    func stepEvaluationFailure() throws {
-        typealias Machine = SearchAgreementFailingStep.Machine
-        let initial = try Machine.makeMachine()
-        let checks = ModelChecks<Machine.Property>(properties: [], checkDeadlock: false)
-        let thrown = MachineActionEvaluationFailure<Machine.Action>(action: .divide, reason: .divisionByZero)
-
-        var reported: [(source: Int, action: Machine.Action, reason: NativeMachineEvaluationError)] = []
-        let exhaustive = try MachineValidator.run(initialMachines: [initial], maximumStates: 10,
-            checking: checks, stopOnViolation: false) { event in
-            if case .evaluationFailure(let source, let action, let reason) = event {
-                reported.append((source, action, reason))
-            }
-        }
-        #expect(exhaustive.completion == .evaluationFailure(.divisionByZero))
-        #expect(exhaustive.firstEvaluationFailure == .divisionByZero)
-        #expect(exhaustive.states == 3 && exhaustive.edges == 3)
-        #expect(reported.count == 1)
-        #expect(reported.first?.source == 0 && reported.first?.action == .divide)
-        #expect(reported.first?.reason == .divisionByZero)
-        #expect(throws: thrown) {
-            try ReachabilityGraph(initialMachines: [initial], maximumStates: 10, checking: checks)
-        }
-
-        let decisive = try MachineValidator.run(initialMachines: [initial], maximumStates: 10,
-            checking: checks, stopOnViolation: true) { _ in }
-        #expect(decisive.completion == .evaluationFailure(.divisionByZero))
-        #expect(decisive.states == 1 && decisive.edges == 0)
-        #expect(throws: thrown) {
-            try ReachabilityGraph.check(initialMachines: [initial], maximumStates: 10, checking: checks)
-        }
-        // The graph-keeping run stops at the failure even when the budget would end a longer run.
-        #expect(throws: thrown) {
-            try ReachabilityGraph(initialMachines: [initial], maximumStates: 1, checking: checks)
-        }
-    }
-
     // The graph keeps every state that matches a goal; the result names the first one found.
     @Test("The graph keeps every goal state and names the first one found")
     func reachabilityGoalMatchedByTwoStates() throws {

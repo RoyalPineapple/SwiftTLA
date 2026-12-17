@@ -1,45 +1,40 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum RecordActionParameterModel {
+/// Record-valued action arguments. `construct` builds a new packet from its argument, `update` changes one field of
+/// the packet. `conflicting` asks for two different packets in one step, so it never steps; `matching` asks for the
+/// same packet twice and steps to it.
+@TLAModel
+struct RecordActionParameterModel {
     struct Packet: Hashable, Sendable {
         let count: Int
         let ready: Bool
     }
 
-    @_FixtureState struct State {
-        var packet: Packet
+    var packet: Packet = Packet(count: 0, ready: false)
+
+    var inputs: Set<Packet> { Set([Packet(count: 1, ready: false), Packet(count: 2, ready: false)]) }
+
+    @Action("conflicting") mutating func conflicting() throws {
+        let first = Packet(count: 1, ready: false)
+        let second = Packet(count: 2, ready: false)
+        try require(first == second)
+        packet = first
     }
 
-    enum Action: Hashable, Sendable {
-        case conflicting
-        case matching
-        case construct(input: Packet)
-        case update(input: Packet)
+    @Action("matching") mutating func matching() throws {
+        let first = Packet(count: 1, ready: false)
+        let second = Packet(count: 1, ready: false)
+        try require(first == second)
+        packet = first
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "RecordActionParameterModel") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                packet: .oneOf(SetExpr<Packet>.literal(Packet(count: 0, ready: false), Packet(count: 0, ready: false)).filtering { value in value.count == 0 }))
+    @Action("construct") mutating func construct(@In(\Self.inputs) input: Packet) {
+        packet = Packet(count: input.count, ready: false)
+    }
 
-            SwiftTLA.Action("conflicting") {
-                state.packet.becomes(Packet(count: 1, ready: false))
-                state.packet.becomes(Packet(count: 2, ready: false))
-            }
-            SwiftTLA.Action("matching") {
-                state.packet.becomes(Packet(count: 1, ready: false))
-                state.packet.becomes(Packet(count: 1, ready: false))
-            }
-            Do(Action.Label.construct, over: SetExpr<Packet>.literal(Packet(count: 1, ready: false), Packet(count: 2, ready: false), Packet(count: 1, ready: false)).filtering { value in value.count > 0 }.mapping { value in value.expr }) { input in
-                Assign(state.packet, to: Packet.expression(count: input.count, ready: false))
-            }
-            Do(Action.Label.update, over: SetExpr<Packet>.literal(Packet(count: 1, ready: false)).union(SetExpr<Packet>.literal(Packet(count: 2, ready: false)))) { input in
-                Assign(state.packet.count, to: input.count)
-            }
-        }
+    @Action("update") mutating func update(@In(\Self.inputs) input: Packet) {
+        packet = Packet(count: input.count, ready: packet.ready)
     }
 }
 

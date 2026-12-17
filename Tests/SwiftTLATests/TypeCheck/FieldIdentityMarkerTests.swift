@@ -45,7 +45,7 @@ extension ExecutableFieldIdentityTests {
         }
         try checkMarker(expansion, mutant: mutant, diagnostic: "_nativeFieldEqual", withoutMarker: withoutMarker)
         try expectDifferentOutcome(withoutMarker(mutant), client: NestedFieldIdentityFixtures.client,
-            original: source, message: "Nested operands matched two starts, six commits, and four first failures")
+            original: source, message: "Nested operands matched two starts and six commits")
     }
 
     @Test("Only the declared operand of a unary operation rejects another token with its matching metatype")
@@ -77,7 +77,7 @@ extension ExecutableFieldIdentityTests {
         let compiled = try compileExpansion(accepted)
         #expect(compiled.status == 0, "\(compiled.output)")
         try expectDifferentOutcome(accepted, client: NestedFieldIdentityFixtures.client,
-            original: source, message: "Nested operands matched two starts, six commits, and four first failures")
+            original: source, message: "Nested operands matched two starts and six commits")
     }
 
     @Test("Only the terminal position stops a collection write from reaching the live state before a later failure")
@@ -109,7 +109,7 @@ extension ExecutableFieldIdentityTests {
         }
         try checkMarker(expansion, mutant: mutant, diagnostic: "_NativeTerminalWritePosition", withoutMarker: withoutMarker)
         try expectDifferentOutcome(withoutMarker(mutant), client: CollectionFieldIdentityFixtures.client,
-            original: source, message: "Collection outcomes matched two starts, four commits, and four rollbacks")
+            original: source, message: "Collection outcomes matched two starts and four commits")
     }
 
     private struct MarkedExpansion {

@@ -45,7 +45,7 @@ struct SymbolicConfigurationTests {
                 try SymbolicConfigurationModel.Configuration(members: members, input: input, limit: limit)
             }
         }
-        let scenarios = try SymbolicConfigurationModel.Machine.validationScenarios()
+        let scenarios = try SymbolicConfigurationModel.scenarios()
         #expect(scenarios.count == 1)
         #expect(scenarios[0].configuration.input == [1, 2])
         let first = try compiledFixture(SymbolicConfigurationModel.self, in: "SymbolicConfigurationFixtures.swift").render(configuration: configuration).tlaBundle

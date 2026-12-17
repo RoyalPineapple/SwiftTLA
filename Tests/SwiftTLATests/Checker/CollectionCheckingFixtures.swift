@@ -126,30 +126,3 @@ struct FiniteInitialStepMachine {
 
     @Invariant("knownPhase") var knownPhase: Bool { phase == 1 || phase == 2 }
 }
-
-@TLAModel
-struct OrderedCollectionCommitFailure {
-    @TLADomain(IntRange(0, through: 1)) package let start: Int
-
-    var queue: [Int] = [3, 5]
-    var entries: [Int: Int] = [0: 11, 1: 13]
-    var divisor: Int
-    var number: Int = Int.max
-
-    init(start: Int) {
-        self.start = start
-        divisor = start
-    }
-
-    @Action("advance") mutating func advance() {
-        queue.append(1)
-        divisor = 1 / divisor
-        number += 1
-    }
-
-    @Action("replace") mutating func replace() {
-        entries[0] = 99
-        divisor = 1 / divisor
-        number += 1
-    }
-}

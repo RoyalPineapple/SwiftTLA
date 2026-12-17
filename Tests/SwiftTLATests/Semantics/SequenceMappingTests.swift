@@ -10,10 +10,12 @@ struct SequenceMappingTests {
         let values: Expr<[Int]> = SequenceMapping(length: 3) { index in index.expr * 2 }
         #expect(try evaluateClosed(values.stateExpr) == .tuple([.int(2), .int(4), .int(6)]))
 
-        let scenario = try #require(SequenceMappingFixture.validationScenarios().first)
+        let scenario = SequenceMappingFixture.ValidationScenario(name: "mapped")
         #expect(try scenario.evaluateAssumptions().satisfied)
-        let rendered = try compiledFixture(SequenceMappingFixture.self, in: "SequenceMappingFixtures.swift").render(validation: scenario.name).tlaBundle.tla
-        #expect(rendered.contains("1..3"))
+        let rendered = try compiledFixture(SequenceMappingFixture.self, in: "SequenceMappingFixtures.swift")
+            .render(validation: scenario).tlaBundle.tla
+        // Swift's `(1...3).map` exports as a function over `1..n`, where n is the range's count computed from its bounds.
+        #expect(rendered.contains("1.."))
         #expect(rendered.contains("|->"))
     }
 

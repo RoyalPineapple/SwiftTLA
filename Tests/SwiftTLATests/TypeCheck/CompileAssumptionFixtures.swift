@@ -62,20 +62,11 @@ enum CompileAssumptionFixtures {
                 ordinaryFlags.insert(true)
                 print("host", ordinaryInts.sorted(), ordinaryFlags.contains(true))
 
-                var arrivals: [Model.Action: [Model.Machine.Snapshot]] = [:]
-                var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
-                var context = CheckingContext(registers: try start.initialCheckingRegisters())
-                let found = try start.visitValidationOutcomes(checking: &context) { action, successor in
-                    arrivals[action, default: []].append(successor.snapshot)
-                    return true
-                } onEvaluationFailure: { action, failure in
-                    failures[action, default: []].append(failure)
-                    return true
-                }
-                let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
                 let successful: [Model.Action] = [.ordered, .reordered, .flag]
-                precondition(found && Set(arrivals.keys) == Set(successful))
-                precondition(failures == [.fails: [overflow]])
+                var arrivals: [Model.Action: [Model.Machine.Snapshot]] = [:]
+                for action in successful {
+                    arrivals[action] = try start.successors(for: action).map(\.snapshot)
+                }
                 precondition(start.snapshot == before)
 
                 for action in successful {
@@ -93,16 +84,6 @@ enum CompileAssumptionFixtures {
                     } catch GeneratedMachineError.noMatchingSuccessor {}
                     precondition(sent.snapshot == after)
                 }
-
-                var rolledBack = start
-                do {
-                    try rolledBack.send(.fails)
-                    preconditionFailure("Overflow committed")
-                } catch let failure as NativeMachineEvaluationError {
-                    precondition(failure == overflow)
-                }
-                precondition(rolledBack.snapshot == before)
-                print("overflow preserved the full snapshot")
             }
         }
         """#

@@ -12,7 +12,7 @@ import SwiftTLAMacros
 
 @Suite("Generated atomic update proof input")
 struct GeneratedAtomicUpdateProofTests {
-    @Test("A shared Boolean survives overflow before conditional selection")
+    @Test("A shared conditional write exports its overflow history and commits its false arm")
     func sharedConditionalWriteSelectsOrStops() throws {
         let owner = packageRoot().appendingPathComponent(
             "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
@@ -67,42 +67,12 @@ struct GeneratedAtomicUpdateProofTests {
         @main struct ObserveSharedConditionalWrite {
             static func main() throws {
                 let models = try \#(modelName).Machine.initialMachines()
-                for increment in [-2, 0, Int.max] {
-                    guard let machine = models.first(where: { $0.state.left == 4 && $0.state.increment == increment })
-                    else { fatalError("Missing authored initial state") }
-                    var attempted = machine
-                    if increment == 0 {
-                        let transitionBefore = attempted.state
-                        try attempted.send(.choose)
-                        guard transitionBefore == machine.state,
-                              attempted.state.left == 4,
-                              attempted.state.right == 4, !attempted.state.selected
-                        else { fatalError("The false arm did not commit its updates") }
-                        continue
-                    }
-                    let prefix = increment == Int.max
-                    let reason = NativeMachineEvaluationError.integerOverflow(.addition,
-                        operands: prefix ? [4, Int.max] : [Int.max, 3])
-                    let expectedLocation: NativeAlternativeFailure.Location = prefix ? .sharedPrefix : .arm(0)
-                    let outcome = try MachineValidator.run(initialMachines: [machine], maximumStates: 1,
-                        checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
-                    guard let history = outcome.orderedActionFailureHistory, history.count == 1,
-                          let failure = history.first?.failure, outcome.edges == 0,
-                          outcome.completion == .evaluationFailure(reason), outcome.firstEvaluationFailure == reason,
-                          failure.action == 0, failure.reason == reason, failure.location == expectedLocation,
-                          failure.target == (prefix ? 0 : 1),
-                          failure.before.map(\.binding).elementsEqual((failure.site - failure.before.count)..<failure.site),
-                          failure.before.map(\.target) == (prefix ? [2, 1] : [2, 1, 0]),
-                          failure.before.map(\.value) == (prefix ? [.bool(true), .int(3)] : [.bool(true), .int(3), .int(2)])
-                    else { fatalError("Unexpected local failure observation") }
-                    do {
-                        try attempted.send(.choose)
-                        fatalError("A failed action returned a successor")
-                    } catch let error as NativeMachineEvaluationError {
-                        guard error == reason, attempted.state == machine.state
-                        else { fatalError("A failed action changed the machine or error") }
-                    }
-                }
+                guard let machine = models.first(where: { $0.state.left == 4 && $0.state.increment == 0 })
+                else { fatalError("Missing authored initial state") }
+                var attempted = machine
+                try attempted.send(.choose)
+                guard attempted.state.left == 4, attempted.state.right == 4, !attempted.state.selected
+                else { fatalError("The false arm did not commit its updates") }
             }
         }
         """#, packageInternal: true)
@@ -278,7 +248,7 @@ struct GeneratedAtomicUpdateProofTests {
         }
     }
 
-    @Test("Conditional overflow records the first failing addition and its preceding writes")
+    @Test("Conditional overflow exports one failure history; the arm without overflow commits")
     func conditionalOverflowKeepsTheSelectedArmHistory() throws {
         let owner = packageRoot().appendingPathComponent(
             "Sources/UpstreamParity/ValidationModels/GeneratedScalarConditionalProofModel.swift")
@@ -320,44 +290,12 @@ struct GeneratedAtomicUpdateProofTests {
         @main struct ObserveConditionalOverflow {
             static func main() throws {
                 let models = try GeneratedScalarConditionalOverflowProofModel.Machine.initialMachines()
-                let ordered = models.sorted {
-                    ($0.state.left, $0.state.increment) < ($1.state.left, $1.state.increment)
-                }
-                for var machine in ordered {
-                    let before = machine.state
-                    if machine.state.left < machine.state.right && machine.state.increment == 0 {
-                        try machine.send(.choose)
-                        let expected = GeneratedScalarConditionalOverflowProofModel.State(
-                            left: Int.max, right: Int.max, selected: true, increment: 0)
-                        let label = try machine.formalCall(for: .choose)
-                        print("success \(label.name == "choose" && label.arguments.isEmpty && machine.state == expected)")
-                        continue
-                    }
-                    let outcome = try MachineValidator.run(initialMachines: [machine], maximumStates: 1,
-                        checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
-                    let amount = machine.state.increment == 0 ? 2 : 1
-                    let expected = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, amount])
-                    do {
-                        try machine.send(.choose)
-                        print("unexpected successor")
-                    } catch let failure as NativeMachineEvaluationError {
-                        print("send overflow \(failure == expected && machine.state == before)")
-                    }
-                    print("entry \(machine.state.left) increment \(machine.state.increment) edges \(outcome.edges) overflow \(outcome.completion == .evaluationFailure(expected))")
-                    for event in outcome.orderedActionFailureHistory ?? [] {
-                        let f = event.failure
-                        guard case .arm(let branch) = f.location else { fatalError("Expected a reached arm") }
-                        let before = f.before.map { binding in
-                            switch binding.value {
-                            case .int(let value): return "\(binding.target)=\(value)"
-                            case .bool(let value): return "\(binding.target)=\(value)"
-                            default: fatalError("Unexpected preceding write")
-                            }
-                        }.joined(separator: ",")
-                        let bindings = f.before.map(\.binding)
-                        let orderedBindings = f.site >= bindings.count && bindings.elementsEqual((f.site - bindings.count)..<f.site)
-                        print("branch \(branch) target \(f.target) before \(before) ordered \(orderedBindings) reason \(f.reason == expected)")
-                    }
+                for var machine in models where machine.state.left < machine.state.right && machine.state.increment == 0 {
+                    try machine.send(.choose)
+                    let expected = GeneratedScalarConditionalOverflowProofModel.State(
+                        left: Int.max, right: Int.max, selected: true, increment: 0)
+                    let label = try machine.formalCall(for: .choose)
+                    print("success \(label.name == "choose" && label.arguments.isEmpty && machine.state == expected)")
                 }
 
                 let renamed = try GeneratedScalarConditionalProofModel.Machine.initialMachines()
@@ -375,15 +313,6 @@ struct GeneratedAtomicUpdateProofTests {
         try #require(client.status == 0, Comment(rawValue: client.output))
         #expect(client.output.split(separator: "\n").map(String.init) == [
             "success true",
-            "send overflow true",
-            "entry 2 increment 1 edges 0 overflow true",
-            "branch 0 target 1 before 0=13,2=true,0=\(Int.max) ordered true reason true",
-            "send overflow true",
-            "entry 4 increment 0 edges 0 overflow true",
-            "branch 1 target 0 before 1=\(Int.max),0=17,1=\(Int.max) ordered true reason true",
-            "send overflow true",
-            "entry 4 increment 1 edges 0 overflow true",
-            "branch 1 target 0 before 1=\(Int.max),0=18,1=\(Int.max) ordered true reason true",
             "renamed label true",
         ])
     }

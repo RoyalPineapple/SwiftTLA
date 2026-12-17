@@ -110,18 +110,18 @@ struct DependentInitializationOutputProofTests {
         let fixture = testSourceFile("DependentInitializationOutputProofFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
+            $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
         _ = try ModelSourceCompiler.parseAndVerify(declaration)
 
         let authoredSource = try String(contentsOf: fixture, encoding: .utf8)
         let namedSource = authoredSource
-            .replacingOccurrences(of: "var seed: Int", with: "var seed: Seed")
-            .replacingOccurrences(of: "enum Action:", with: "enum Seed: Int, CaseIterable { case zero = 0, one = 1 }\n    enum Action:")
-            .replacingOccurrences(of: "seed: .oneOf(IntRange(0, through: 1))", with: "seed: .oneOf(SetExpr<Seed>.literal(.zero, .one))")
-            .replacingOccurrences(of: #"State.initial(\.seed) == 0"#, with: #"State.initial(\.seed) == Seed.zero"#)
+            .replacingOccurrences(of: "var seed: Int", with: "enum Seed: Int, CaseIterable { case zero = 0, one = 1 }\n    var seed: Seed")
+            .replacingOccurrences(of: "seed = anyOf(0...1)", with: "seed = anyOf(Set<Seed>([.zero, .one]))")
+            .replacingOccurrences(of: "seed == 0 ?", with: "seed == Seed.zero ?")
+        try #require(namedSource.contains("anyOf(Set<Seed>") && namedSource.contains("seed == Seed.zero ?"))
         let namedDeclaration = try #require(Parser.parse(source: namedSource).statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
+            $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
         let named = try ModelSourceCompiler.parseAndVerify(namedDeclaration)
         let namedSeed = try #require(named.program.layout.variables.first {
@@ -132,10 +132,11 @@ struct DependentInitializationOutputProofTests {
         var namedEmitter = SwiftEmitter(model: named)
         _ = try namedEmitter.machineMembers()
 
-        let mathematicalSource = authoredSource.replacingOccurrences(of: "seed: .oneOf(IntRange(0, through: 1))",
-            with: "seed: .oneOf(Int.all)")
+        let mathematicalSource = authoredSource.replacingOccurrences(of: "seed = anyOf(0...1)",
+            with: "seed = anyOf(Int.all)")
+        try #require(mathematicalSource != authoredSource)
         let mathematicalDeclaration = try #require(Parser.parse(source: mathematicalSource)
-            .statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+            .statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "DependentInitializationOutputProofModel" })
         let mathematical = try ModelSourceCompiler.parseAndVerify(mathematicalDeclaration)
         let mathematicalSeed = try #require(mathematical.program.layout.variables.first {

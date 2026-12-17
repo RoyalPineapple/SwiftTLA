@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -40,38 +39,32 @@ struct EnablednessFailureHistory {
     }
 }
 
-@TLAModel(.fixture)
-enum BoundStepEnabledness {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) package let choices: Set<Int>
+/// `advance` adds a configured amount while the count is below 2, with weak fairness over all its amounts; `finish`
+/// is enabled from 2 on, with strong fairness. The invariant states when each is enabled.
+@TLAModel
+struct BoundStepEnabledness {
+    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) package let choices: Set<Int>
+
+    var count: Int = 0
+
+    @Action("advance", fairness: .weak) mutating func advance(@In(\Self.choices) amount: Int) throws {
+        try require(count < 2)
+        count += amount
     }
 
-    @_FixtureState struct State {
-        var count: Int = 0
+    @Action("finish", fairness: .strong) mutating func finish() throws {
+        try require(count >= 2)
     }
 
-    enum Action: Hashable, Sendable {
-        case advance(amount: Int)
-        case finish
+    @Invariant("Enabled") var enabledMatchesGuards: Bool {
+        choices.contains { amount in isEnabled(.action(.advance(amount: amount))) } == (!choices.isEmpty && count < 2)
+            && isEnabled(.action(.finish)) == (count >= 2)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "BoundStepEnabledness") { state, config in
-            let advance = Do(Action.Label.advance, over: config.choices) { amount in
-                Guard(state.count < 2)
-                Assign(state.count, to: state.count + amount)
-            }
-            let finish = Do(Action.Label.finish, when: state.count >= 2) { Skip() }
-            WeakFairness(advance)
-            StrongFairness(finish)
-            Invariant("Enabled") {
-                advance.enabled == (!config.choices.isEmpty && state.count < 2)
-                    && finish.enabled == (state.count >= 2)
-            }
-            Temporal("Finished", .eventually(finish.enabled))
-            Validation("choicesValidation", label: "Choices") {
-                Bind(config.choices, to: Set<Int>([1, 2]))
-            }
-        }
+    @Temporal("Finished") var finished: TemporalProperty { .eventually(isEnabled(.action(.finish))) }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [.run("choicesValidation", label: "Choices", configuration: try .init(choices: [1, 2]),
+              checking: Set(Machine.Property.allCases))]
     }
 }

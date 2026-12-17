@@ -73,10 +73,6 @@ struct AssignmentFamilyTests {
             "wrongEqualWrites=\(committed(Expected.wrongEqualWrites).description),\(Expected.entryTail)",
             "wrongDifferentWrites=\(committed(Expected.wrongDifferentWrites).description),\(Expected.entryTail)"
         ]
-        let (assignment, operands, preserved) = try overflow()
-        let prefix = Expected.overflow.writes.map(\.value).map(String.init).joined(separator: ",")
-        let reason = operands.map(String.init).joined(separator: ",")
-        expected.append("overflow=\(assignment):\(reason):\(prefix):\(preserved.description),\(Expected.entryTail)")
 
         guard case .initialized(let state) = Expected.initialSuccess.outcome,
               case .overflow(let initializer, _, let initialOperands) = Expected.initialOverflow.outcome else {

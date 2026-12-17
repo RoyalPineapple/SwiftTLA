@@ -40,14 +40,4 @@ struct ArrayMutationTests {
         #expect(action.model.statements == [.set(target: .root("items"),
             value: .tupleSwapping(.variable("items"), .int(1), .add(.variable("last"), .int(1))))])
     }
-
-    @Test("An invalid second swap index preserves the original state")
-    func swapOutOfBounds() throws {
-        var machine = try SwappableItems.Machine.makeMachine()
-        let before = machine.snapshot
-        let count = machine.state.items.count
-        let expected = NativeMachineEvaluationError.indexOutOfBounds(index: count + 1, count: count)
-        #expect(throws: expected) { try machine.send(.swap(last: count)) }
-        #expect(machine.snapshot == before)
-    }
 }

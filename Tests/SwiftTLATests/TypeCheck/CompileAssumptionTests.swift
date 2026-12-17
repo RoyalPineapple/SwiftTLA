@@ -11,7 +11,7 @@ import UpstreamParity
 struct CompileAssumptionTests {
     private typealias Source = CompileAssumptionFixtures
 
-    @Test("Hostile overloads change ordinary Swift calls and leave generated send and visitor semantics intact",
+    @Test("Hostile overloads change ordinary Swift calls and leave generated send and successor semantics intact",
           arguments: [false, true])
     func liveInsertionClient(hostile: Bool) throws {
         let result = try runClient(model: Source.model, hostile: hostile)
@@ -115,8 +115,7 @@ struct CompileAssumptionTests {
             hostile ? "host [0, 11] false" : "host [0, 1] true",
             "ordered 1 [0, 1] false",
             "reordered 47 [0] false",
-            "flag 0 [0] true",
-            "overflow preserved the full snapshot"
+            "flag 0 [0] true"
         ]
     }
 

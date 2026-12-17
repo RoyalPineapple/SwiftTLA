@@ -58,22 +58,6 @@ enum SearchAgreementLevelBoundedCycle {
     }
 }
 
-/// The first action divides by zero in the initial state; the second action still leads on.
-@TLAModel
-struct SearchAgreementFailingStep {
-    var value: Int = 0
-    var quotient: Int = 0
-
-    @Action("divide") mutating func divide() {
-        quotient = 2 / value
-    }
-
-    @Action("advance") mutating func advance() throws {
-        try require(value < 1)
-        value += 1
-    }
-}
-
 /// Two of the three states match the reachability goal.
 @TLAModel
 struct SearchAgreementRepeatedGoal {

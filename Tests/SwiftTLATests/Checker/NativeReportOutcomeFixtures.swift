@@ -5,7 +5,6 @@ import SwiftTLAMacros
 struct NativeReportOutcomeModel {
     @TLADomain(Set<Bool>([false, true])) package let allowsRun: Bool
     @TLADomain(IntRange(0, through: 1)) package let safeThrough: Int
-    @TLADomain(IntRange(0, through: 1)) package let stepDivisor: Int
 
     var value: Int = 0
 
@@ -13,7 +12,7 @@ struct NativeReportOutcomeModel {
 
     @Action("advance") mutating func advance() throws {
         try require(value == 0)
-        value = 1 / stepDivisor
+        value = 1
     }
 
     @Invariant("WithinLimit") var withinLimit: Bool { value <= safeThrough }
@@ -29,7 +28,6 @@ struct NativeReportOutcomeScenario: ModelValidationScenario {
 
     var allowsRun = true
     var safeThrough = 1
-    var stepDivisor = 1
     var requiredLevel = 2
     var expectedInvariant: ValidationExpectation = .satisfied
     var expectedPostcondition: ValidationExpectation = .satisfied
@@ -50,7 +48,7 @@ struct NativeReportOutcomeScenario: ModelValidationScenario {
     }
 
     func initialMachines() throws -> [Machine] {
-        [try Machine.makeMachine(configuration: .init(allowsRun: allowsRun, safeThrough: safeThrough, stepDivisor: stepDivisor))]
+        [try Machine.makeMachine(configuration: .init(allowsRun: allowsRun, safeThrough: safeThrough))]
     }
 
     func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> Bool? {

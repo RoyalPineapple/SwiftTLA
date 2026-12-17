@@ -77,21 +77,16 @@ struct NativeReportOutcomeTests {
         #expect(limited.postconditionUnavailabilityReason == .stateLimit)
     }
 
-    @Test("Assumption rejection, failed evaluation and a throwing postcondition retain separate error types")
+    @Test("Assumption rejection and a throwing postcondition retain separate error types")
     func preservesTypedFailures() throws {
         let rejected = Scenario(allowsRun: false)
-        let failed = Scenario(stepDivisor: 0)
         let interrupted = Scenario(interruptsPostcondition: true)
-        for scenario in [rejected, failed, interrupted] {
+        for scenario in [rejected, interrupted] {
             #expect(try scenario.initialMachines().map(\.snapshot.state.value) == [0])
         }
 
         #expect(throws: ExplorationError.assumptionViolated) {
             try rejected.checkReport(maximumStates: 2)
-        }
-        let evaluation = MachineActionEvaluationFailure<NativeReportOutcomeModel.Action>(action: .advance, reason: .divisionByZero)
-        #expect(throws: evaluation) {
-            try failed.checkReport(maximumStates: 2)
         }
         #expect(throws: Scenario.InfrastructureFailure.postconditionServiceUnavailable) {
             try interrupted.checkReport(maximumStates: 2)

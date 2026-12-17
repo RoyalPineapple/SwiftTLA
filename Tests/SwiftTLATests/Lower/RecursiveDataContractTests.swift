@@ -28,7 +28,7 @@ struct RecursiveDataContractTests {
     @Test("an enum with payloads resolves to a named type whose cases the type table holds")
     func variantTypeTable() throws {
         let file = Parser.parse(source: try String(contentsOf: Self.fixtureURL, encoding: .utf8))
-        let model = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "SearchTreeProbe" })
         let metadata = try SourceDeclarationTypes.metadata(in: model.memberBlock.members, actionNamespace: "Action")
         let resolver = SourceTypeResolver(metadata: metadata)

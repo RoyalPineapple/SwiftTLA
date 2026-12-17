@@ -41,37 +41,10 @@ enum ExecutableFieldIdentityFixtures {
                 precondition(starts.map(\.state.second).sorted() == [0, 8])
                 for entry in [0, 8] {
                     let start = try Model.Machine.makeMachine(.init(second: entry))
-                    let before = start.snapshot
                     precondition(start.state == .init(first: 0, second: entry, result: 0, unread: 17, ready: true, decoy: false))
-
-                    var destinations: [Model.Machine.Snapshot] = []
-                    var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
-                    var context = CheckingContext(registers: try start.initialCheckingRegisters())
-                    context.startRecordingOrderedIntAssignmentFailures()
-                    let found = try start.visitValidationOutcomes(checking: &context) { action, next in
-                        precondition(action == .copyTwin)
-                        destinations.append(next.snapshot)
-                        return true
-                    } onEvaluationFailure: { action, failure in
-                        failures[action, default: []].append(failure)
-                        return true
-                    }
-                    let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-                    precondition(found && failures == [.failure: [overflow]])
-                    let events = context.orderedIntAssignmentFailures ?? []
-                    precondition(events.count == 1)
-                    let event = events[0]
-                    precondition(event.assignmentOrdinal == 3 && event.preceding == [19, Int.max] && event.reason == overflow)
-                    precondition(start.snapshot == before)
+                    let destinations = try start.successors(for: .copyTwin).map(\.snapshot)
 
                     var machine = start
-                    do {
-                        try machine.send(.failure)
-                        preconditionFailure("An overflowing action committed")
-                    } catch let reason as NativeMachineEvaluationError {
-                        precondition(reason == overflow)
-                    }
-                    precondition(machine.snapshot == before)
                     try machine.send(.copyTwin)
                     precondition(destinations == [machine.snapshot])
                     let expected = 1 + entry
@@ -84,7 +57,7 @@ enum ExecutableFieldIdentityFixtures {
                         preconditionFailure("A disabled action committed")
                     } catch GeneratedMachineError.noMatchingSuccessor {}
                     precondition(machine.snapshot == committed)
-                    print("entry", entry, "copied", machine.state.result, "failure", event.assignmentOrdinal, event.preceding)
+                    print("entry", entry, "copied", machine.state.result)
                 }
             }
         }

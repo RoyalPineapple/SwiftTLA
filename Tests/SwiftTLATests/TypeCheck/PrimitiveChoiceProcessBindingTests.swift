@@ -136,17 +136,11 @@ struct PrimitiveChoiceProcessBindingTests {
         }
     }
 
-    @Test("An explicit present lookup selects either continuation, and a reached missing key rolls back")
+    @Test("An explicit present lookup selects either continuation")
     func immediateOptionalLookup() throws {
         typealias Machine = OptionalLookupTurn.Machine
-        for key in [1, 2, 3] {
+        for key in [1, 2] {
             var machine = try Machine.makeMachine(.init(key: key, flags: [1: true, 2: false], choices: 0, total: 0))
-            let before = machine.snapshot
-            if key == 3 {
-                #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) { try machine.send(.choose) }
-                #expect(machine.snapshot == before)
-                continue
-            }
             let first: OptionalLookupTurn.Action = key == 1 ? .takeLeft : .takeRight
             let expected: [(OptionalLookupTurn.Action, String, Int, Int)] = [
                 (.choose, key == 1 ? "takeLeft" : "takeRight", 0, 4),

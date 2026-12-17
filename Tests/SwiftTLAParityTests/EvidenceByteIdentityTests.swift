@@ -72,13 +72,6 @@ struct EvidenceByteIdentityTests {
               Expected(count: 598, sha256: "fc102d8bf54700811fe7fc201fee06f7d260d42f024f1ef048dfc0be40304e95"))
     }
 
-    @Test("evidence with an evaluation failure keeps its exact bytes")
-    func evaluationFailureEvidence() throws {
-        let scenario = try #require(RecordedOverflowModel.scenarios().first)
-        check(try payloads(scenario, caseID: "recorded-overflow", maximumStates: 2),
-              Expected(count: 264, sha256: "5b3f7555f056aeb5c6925bd38d9beaa80bda392e98b6e8a093f1df2b5ad9d53d"))
-    }
-
     @Test("evidence with a tuple VIEW over typed fields keeps its exact bytes")
     func tupleViewEvidence() throws {
         check(try payloads(try NanoBlockchainChecks.small, caseID: "nano-small", maximumStates: 1_000_000),

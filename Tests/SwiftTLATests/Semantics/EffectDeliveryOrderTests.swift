@@ -5,7 +5,7 @@ import Testing
 @MainActor
 struct EffectDeliveryOrderTests {
     private let begun: [DeliveryCommand] = [.open(channel: 0), .label(name: "ready", urgent: true), .close]
-    private let initial = DeliveryState(stage: 0, load: .max)
+    private let initial = DeliveryState(stage: 0)
 
     @Test("a rejected step leaves the machine unchanged and delivers no request",
           arguments: EffectReceiverForm.allCases)
@@ -14,10 +14,6 @@ struct EffectDeliveryOrderTests {
 
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try session.send(.reply) }
         #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
-        // The overflowing step wrote the stage and requested close before its second write failed.
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-            try session.send(.overflow)
-        }
         #expect(try session.state() == initial)
         #expect(session.log.records.isEmpty)
 
@@ -62,23 +58,10 @@ struct EffectDeliveryOrderTests {
         let committed = session.machine.snapshot
         #expect(committed == startingSuccessors[0].snapshot)
         #expect(commands == begun)
-
-        let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-        var visited = 0
-        #expect(throws: overflow) {
-            try session.machine.visitSuccessors(for: .overflow, checking: &context) { _ in
-                visited += 1
-                return true
-            }
-        }
-        #expect(visited == 0)
-        #expect(throws: overflow) { try session.send(.overflow) }
-        #expect(session.machine.snapshot == committed)
-        #expect(commands == begun)
     }
 
-    @Test("equal yields commit one request, while overflow on either side of a yield prevents delivery")
-    func alternativesDeliverOnlyAfterAUniqueSuccessfulCommit() throws {
+    @Test("equal yields commit one request")
+    func equalYieldsCommitOneRequest() throws {
         typealias Model = AlternativeEffectCommit
         let start = try Model.Machine.makeMachine()
         var context = CheckingContext(registers: try start.initialCheckingRegisters())
@@ -97,29 +80,8 @@ struct EffectDeliveryOrderTests {
         let destination = duplicate[0].snapshot
         #expect(duplicate[0].state.count == 7)
 
-        var arrivals: [Model.Action: [Model.Machine.Snapshot]] = [:]
-        var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
-        _ = try start.visitValidationOutcomes(checking: &context) { action, machine in
-            arrivals[action, default: []].append(machine.snapshot)
-            return true
-        } onEvaluationFailure: { action, failure in
-            failures[action, default: []].append(failure)
-            return true
-        }
-        let reason = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-        #expect(arrivals == [.duplicate: [destination], .overflowFirst: [destination], .overflowLast: [destination]])
-        #expect(failures == [.overflowFirst: [reason], .overflowLast: [reason]])
-
         var commands: [DeliveryCommand] = []
         let session = start.connect { _ in { command in commands.append(command) } }
-        for action in [Model.Action.overflowFirst, .overflowLast] {
-            let found = try start.successor(for: action, matching: destination)
-            #expect(found?.snapshot == destination)
-            #expect(commands.isEmpty && session.machine.snapshot == start.snapshot)
-            #expect(throws: reason) { try session.send(action) }
-            #expect(session.machine.snapshot == start.snapshot)
-            #expect(commands.isEmpty)
-        }
         try session.send(.duplicate)
         #expect(session.machine.snapshot == destination)
         #expect(commands == [.open(channel: 7)])
@@ -136,7 +98,7 @@ struct EffectDeliveryOrderTests {
         // issued with (0); every receiver call saw the committed stage (1).
         #expect(session.log.records.map(\.command) == begun)
         #expect(session.log.records.map(\.stage) == [1, 1, 1])
-        #expect(try session.state() == DeliveryState(stage: 1, load: .max))
+        #expect(try session.state() == DeliveryState(stage: 1))
     }
 
     @Test("an action a handler sends back runs after all of the step's requests were delivered",

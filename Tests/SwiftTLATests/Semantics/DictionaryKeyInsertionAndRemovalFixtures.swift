@@ -1,186 +1,163 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// One-key dictionary changes. `cursor` walks up and down so a long walk meets every key present and absent.
-@TLAModel(.fixture)
-enum DictionaryKeySteps {
-    @_FixtureState struct State {
-        var table: [Int: Int]
-        var flags: [Bool: Int]
-        var cursor: Int
-        var stride: Int
+///
+/// `stride` stays small: an action runs as the author's Swift method, where an overflowing sum would stop the
+/// process instead of being reported.
+@TLAModel
+struct DictionaryKeySteps {
+    var table: [Int: Int] = [1: 100]
+    var flags: [Bool: Int] = [:]
+    var cursor: Int = anyOf(0...2)
+    var stride: Int = anyOf(Set([1, 2]))
+
+    @Action("put") mutating func put() throws {
+        try require(cursor < 5)
+        table.updateValue(cursor + 10, forKey: cursor)
+        cursor += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case put
-        case overwrite
-        case drop
-        case dropPresent
-        case putSum
-        case dropSum
-        case flag
-        case unflag
-        case move
-        case shift
-        case pair
-        case putBoth
-        case rewind
+    // The key is present after `put` and absent otherwise; the value differs from the one `put` wrote.
+    @Action("overwrite") mutating func overwrite() {
+        table.updateValue(cursor + 20, forKey: cursor)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "DictionaryKeySteps") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                table: .value([1: 100]),
-                flags: .value([:]),
-                cursor: .oneOf(IntRange(0, through: 2)),
-                stride: .oneOf(SetExpr<Int>.literal(1, 9223372036854775807)))
+    @Action("drop") mutating func drop() {
+        table.removeValue(forKey: cursor)
+    }
 
-            Do(Action.put) {
-                Guard(state.cursor < 5)
-                state.table.updateValue(state.cursor + 10, forKey: state.cursor)
-                state.cursor.set(state.cursor + 1)
-            }
-            // The key is present after `put` and absent otherwise; the value differs from the one `put` wrote.
-            Do(Action.overwrite) {
-                state.table.updateValue(state.cursor + 20, forKey: state.cursor)
-            }
-            Do(Action.drop) {
-                state.table.removeValue(forKey: state.cursor)
-            }
-            Do(Action.dropPresent) {
-                Guard(state.table.keys.contains(state.cursor))
-                Assign(state.table, to: state.table.removingValue(forKey: state.cursor))
-            }
-            // The value can overflow whether or not the key is present.
-            Do(Action.putSum) {
-                Assign(state.table, to: state.table.updatingValue(state.cursor + state.stride, forKey: state.cursor))
-            }
-            // The key can overflow.
-            Do(Action.dropSum) {
-                state.table.removeValue(forKey: state.cursor + state.stride)
-            }
-            Do(Action.flag) {
-                state.flags.updateValue(state.cursor, forKey: state.cursor > 1)
-            }
-            Do(Action.unflag) {
-                state.flags.removeValue(forKey: state.cursor > 1)
-            }
-            // Two dictionaries change in one step: a key moves from one to the other.
-            Do(Action.move) {
-                Guard(state.table.keys.contains(state.cursor))
-                state.flags.updateValue(state.table[state.cursor], forKey: state.cursor > 1)
-                state.table.removeValue(forKey: state.cursor)
-            }
-            // A removal and an insertion in one expression: the value moves to the next key.
-            Do(Action.shift) {
-                Guard(state.table.keys.contains(state.cursor))
-                state.table.set(state.table.removingValue(forKey: state.cursor)
-                    .updatingValue(state.table[state.cursor], forKey: state.cursor + 1))
-            }
-            Do(Action.pair) {
-                state.table.set(state.table.updatingValue(0, forKey: state.cursor).updatingValue(1, forKey: state.cursor + 1))
-            }
-            // The key and the value both overflow at the largest stride; the key's sum is evaluated first.
-            Do(Action.putBoth) {
-                state.table.updateValue(state.stride + state.cursor, forKey: state.cursor + state.stride)
-            }
-            Do(Action.rewind) {
-                Guard(state.cursor > 0)
-                state.cursor.set(state.cursor - 1)
-            }
-        }
+    @Action("dropPresent") mutating func dropPresent() throws {
+        try require(table.keys.contains(cursor))
+        table.removeValue(forKey: cursor)
+    }
+
+    // The value is computed, whether or not the key is present.
+    @Action("putSum") mutating func putSum() {
+        table.updateValue(cursor + stride, forKey: cursor)
+    }
+
+    // The key is computed.
+    @Action("dropSum") mutating func dropSum() {
+        table.removeValue(forKey: cursor + stride)
+    }
+
+    @Action("flag") mutating func flag() {
+        flags.updateValue(cursor, forKey: cursor > 1)
+    }
+
+    @Action("unflag") mutating func unflag() {
+        flags.removeValue(forKey: cursor > 1)
+    }
+
+    // Two dictionaries change in one step: a key moves from one to the other.
+    @Action("move") mutating func move() throws {
+        try require(table.keys.contains(cursor))
+        flags.updateValue(table[cursor]!, forKey: cursor > 1)
+        table.removeValue(forKey: cursor)
+    }
+
+    // A removal and then an insertion of the same dictionary: the value moves to the next key.
+    @Action("shift") mutating func shift() throws {
+        try require(table.keys.contains(cursor))
+        let value = table[cursor]!
+        table.removeValue(forKey: cursor)
+        table.updateValue(value, forKey: cursor + 1)
+    }
+
+    @Action("pair") mutating func pair() {
+        table.updateValue(0, forKey: cursor)
+        table.updateValue(1, forKey: cursor + 1)
+    }
+
+    // The key and the value are both computed; the key's sum is evaluated first.
+    @Action("putBoth") mutating func putBoth() {
+        table.updateValue(stride + cursor, forKey: cursor + stride)
+    }
+
+    @Action("rewind") mutating func rewind() throws {
+        try require(cursor > 0)
+        cursor -= 1
     }
 }
 
 /// A dictionary that grows and shrinks one key at a time. `count` is the number of keys.
 ///
 /// Each of the three keys is absent, or maps to 0 or 1: 27 reachable states.
-@TLAModel(.fixture)
-enum GrowingDictionary {
-    @_FixtureState struct State {
-        var entries: [Int: Int]
-        var count: Int
+@TLAModel
+struct GrowingDictionary {
+    var entries: [Int: Int] = [:]
+    var count: Int = 0
+
+    @Action("add") mutating func add(@In(0...2) key: Int) throws {
+        try require(!entries.keys.contains(key))
+        entries.updateValue(0, forKey: key)
+        count += 1
     }
 
-    enum Action: Hashable, Sendable {
-        case add(key: Int)
-        case replace(key: Int, value: Int)
-        case drop(key: Int)
-        case dropAbsent(key: Int)
+    @Action("replace") mutating func replace(@In(0...2) key: Int, @In(0...1) value: Int) throws {
+        try require(entries.keys.contains(key))
+        entries.updateValue(value, forKey: key)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GrowingDictionary") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                entries: .value([:]),
-                count: .value(0))
-
-            Do(Action.Label.add, over: IntRange(0, through: 2)) { key in
-                Guard(!state.entries.keys.contains(key))
-                state.entries.updateValue(0, forKey: key)
-                state.count.set(state.count + 1)
-            }
-            Do(Action.Label.replace, over: IntRange(0, through: 2), IntRange(0, through: 1)) { key, value in
-                Guard(state.entries.keys.contains(key))
-                state.entries.updateValue(value, forKey: key)
-            }
-            Do(Action.Label.drop, over: IntRange(0, through: 2)) { key in
-                Guard(state.entries.keys.contains(key))
-                state.entries.removeValue(forKey: key)
-                state.count.set(state.count - 1)
-            }
-            Do(Action.Label.dropAbsent, over: IntRange(0, through: 2)) { key in
-                Guard(!state.entries.keys.contains(key))
-                state.entries.removeValue(forKey: key)
-            }
-            Invariant("CountsKeys") { state.entries.keys.count == state.count }
-            Invariant("ValuesAreBits") { state.entries.keys.allSatisfy { key in state.entries[key] <= 1 } }
-        }
+    @Action("drop") mutating func drop(@In(0...2) key: Int) throws {
+        try require(entries.keys.contains(key))
+        entries.removeValue(forKey: key)
+        count -= 1
     }
+
+    @Action("dropAbsent") mutating func dropAbsent(@In(0...2) key: Int) throws {
+        try require(!entries.keys.contains(key))
+        entries.removeValue(forKey: key)
+    }
+
+    @Invariant("CountsKeys") var countsKeys: Bool { entries.keys.count == count }
+    @Invariant("ValuesAreBits") var valuesAreBits: Bool { entries.keys.allSatisfy { key in entries[key]! <= 1 } }
 }
 
 /// Counts how often each value occurs in the configured input, then forgets the values that occurred once.
-@TLAModel(.fixture)
-enum SequentialTally {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Sequences(of: IntRange(0, through: 2))) package let input: [Int]
+@TLAModel
+struct SequentialTally {
+    @TLADomain(Sequences(of: IntRange(0, through: 2))) package let input: [Int]
+
+    var pending: [Int]
+    var tally: [Int: Int] = [:]
+    var cursor: Int = 0
+
+    init(input: [Int]) {
+        self.input = input
+        pending = input
     }
 
-    @_FixtureState struct State {
-        var pending: [Int]
-        var tally: [Int: Int]
-        var cursor: Int = 0
+    @Process("tally", label: "SequentialTally")
+    static func run() async throws {
+        while try await count() {}
+        while try await prune() {}
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case count
-        case prune
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SequentialTally") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                pending: .value(config.input),
-                tally: .value([:]))
-
-            Algorithm("tally", label: "SequentialTally") {
-                While(Action.count, state.pending.count > 0) {
-                    If(state.tally.keys.contains(state.pending.head())) {
-                        state.tally.updateValue(state.tally[state.pending.head()] + 1, forKey: state.pending.head())
-                    } else: {
-                        state.tally.updateValue(1, forKey: state.pending.head())
-                    }
-                    state.pending.set(state.pending.tail())
-                }
-                While(Action.prune, state.cursor <= 2) {
-                    If(state.tally.keys.contains(state.cursor) && state.tally[state.cursor] == 1) {
-                        state.tally.removeValue(forKey: state.cursor)
-                    }
-                    state.cursor.set(state.cursor + 1)
-                }
+    mutating func count() -> Bool {
+        if pending.count > 0 {
+            if tally.keys.contains(pending[0]) {
+                tally.updateValue(tally[pending[0]]! + 1, forKey: pending[0])
+            } else {
+                tally.updateValue(1, forKey: pending[0])
             }
+            pending = Array(pending.dropFirst())
+            return true
+        } else {
+            return false
+        }
+    }
+
+    mutating func prune() -> Bool {
+        if cursor <= 2 {
+            if tally.keys.contains(cursor) && tally[cursor]! == 1 {
+                tally.removeValue(forKey: cursor)
+            }
+            cursor += 1
+            return true
+        } else {
+            return false
         }
     }
 }

@@ -1,32 +1,22 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum DependentInitializationOutputProofModel {
-    @_FixtureState struct State {
-        var seed: Int
-        var choice: Int
+/// `choice` starts from a set that depends on the chosen `seed`: only 0 after seed 0, 0 or 1 after seed 1.
+@TLAModel
+struct DependentInitializationOutputProofModel {
+    var seed: Int
+    var choice: Int
+
+    init() {
+        seed = anyOf(0...1)
+        choice = anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([0, 1]))
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case finish
-        case Terminating
+    @Process("proof", label: "DependentInitializationOutputProofModel")
+    static func run() async throws {
+        try await finish()
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "DependentInitializationOutputProofModel") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                seed: .oneOf(IntRange(0, through: 1)),
-                choice: .oneOf(If(State.initial(\.seed) == 0,
-                    then: SetExpr<Int>.literal(0),
-                    else: SetExpr<Int>.literal(0, 1))))
-            Algorithm("proof", label: "DependentInitializationOutputProofModel") {
-                Do(Action.finish) {
-                    Assign(state.choice, to: state.choice)
-                    Stop()
-                }
-            }
-        }
-    }
+    // The process ends after one turn that changes no variable.
+    func finish() {}
 }

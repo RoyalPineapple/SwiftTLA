@@ -5,19 +5,11 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 struct LibraryDeclarationTests {
-    @Test("a linked authored function uses checked native arithmetic, including overflow")
+    @Test("a linked authored function runs in the native step")
     func linkedFunctionPreservesCheckedArithmetic() throws {
-        let machines = try LibraryCounterModel.Machine.initialMachines()
-        var normal = try #require(machines.first { $0.state.count == 0 })
-        try normal.send(.advance)
-        #expect(normal.state.count == 1)
-
-        var overflowing = try #require(machines.first { $0.state.count == Int.max })
-        let before = overflowing.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-            try overflowing.send(.advance)
-        }
-        #expect(overflowing.snapshot == before)
+        var machine = try LibraryCounterModel.Machine.makeMachine()
+        try machine.send(.advance)
+        #expect(machine.state.count == 1)
     }
 
     private static func configuredLibraryModels() throws -> (original: CompiledModel, changedLink: CompiledModel) {

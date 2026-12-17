@@ -4,12 +4,12 @@ import Testing
 @testable import SwiftTLACompiler
 
 extension ExecutableFieldIdentityTests {
-    @Test("An unconditional rejection skips its suffix but preserves the first reached failure before rejection")
+    @Test("An unconditional rejection skips its suffix")
     func constantGuardOrder() throws {
         let fixture = FieldIdentityGuardFixture.self
         let result = try runExternalGeneratedConsumer(files: [("Model.swift", fixture.model), ("Client.swift", fixture.client)])
         try #require(result.status == 0, "\(result.output)")
-        #expect(result.output.contains("one commit, one disabled guard, one reached overflow before rejection"))
+        #expect(result.output.contains("one commit, one disabled guard"))
 
         let model = try CompiledModel(source: fixture.model, declarationNamed: fixture.name)
         let expanded = try expandedModel(fixture.model)
@@ -124,25 +124,7 @@ private enum FieldIdentityGuardFixture {
                 let machine = try Model.Machine.makeMachine()
                 let before = machine.snapshot
                 precondition(machine.state == .init(value: 0, prefix: 0, maximum: Int.max))
-                let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-
-                var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-                context.startRecordingOrderedIntAssignmentFailures()
-                var successors: [Model.Action: [Model.Machine.Snapshot]] = [:]
-                var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
-                let found = try machine.visitValidationOutcomes(checking: &context) { label, next in
-                    successors[label, default: []].append(next.snapshot)
-                    return true
-                } onEvaluationFailure: { label, reason in
-                    failures[label, default: []].append(reason)
-                    return true
-                }
-                precondition(found && Set(successors.keys) == [.commit])
-                precondition(failures == [.overflowFirst: [overflow]])
-                let events = context.orderedIntAssignmentFailures ?? []
-                precondition(events.count == 1)
-                precondition(events[0].assignmentOrdinal == 2 && events[0].preceding == [23] && events[0].reason == overflow)
-                precondition(machine.snapshot == before)
+                let successors = try machine.successors(for: .commit).map(\.snapshot)
 
                 var trial = machine
                 do {
@@ -150,17 +132,10 @@ private enum FieldIdentityGuardFixture {
                     preconditionFailure("The false guard allowed its suffix")
                 } catch GeneratedMachineError.noMatchingSuccessor {}
                 precondition(trial.snapshot == before)
-                do {
-                    try trial.send(.overflowFirst)
-                    preconditionFailure("The false guard hid an earlier overflow")
-                } catch let reason as NativeMachineEvaluationError {
-                    precondition(reason == overflow)
-                }
-                precondition(trial.snapshot == before)
                 try trial.send(.commit)
                 precondition(trial.state == .init(value: 1, prefix: 31, maximum: Int.max))
-                precondition(successors[.commit] == [trial.snapshot])
-                print("one commit, one disabled guard, one reached overflow before rejection")
+                precondition(successors == [trial.snapshot])
+                print("one commit, one disabled guard")
             }
         }
         """#

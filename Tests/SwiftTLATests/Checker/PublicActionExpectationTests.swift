@@ -342,11 +342,12 @@ struct PublicActionExpectationTests {
             .init("empty", sending: .empty, from: machine.state, toProduce: empty),
             .init("folded", sending: .fold, from: machine.state, toProduce: folded)
         ]
-        let native = expectations.map {
+        // A native send of the overflowing action stops the process, so only the successful sends run natively.
+        let native = expectations.dropFirst(2).map {
             $0._check(make: { try Model.Machine.makeMachine($0) },
                 send: { try $0.send($1) }, state: { $0.state }).verdict
         }
-        #expect(native == [.passed, .failed, .passed, .passed])
+        #expect(native == [.passed, .passed])
         let elements = try #require(TLAStateProjection.Token(validating: "elements"))
         let total = try #require(TLAStateProjection.Token(validating: "total"))
         // The successful targets are reached states. Their totals differ from the initial total of zero.
@@ -434,7 +435,7 @@ struct PublicActionExpectationTests {
         }
     }
 
-    @Test("an overflow expectation observes the selected configuration and ordered operands")
+    @Test("an exported overflow expectation observes the selected configuration and ordered operands")
     func configuredOverflow() throws {
         let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
@@ -469,16 +470,14 @@ struct PublicActionExpectationTests {
                 var projected: [[String]] = []
                 for scenario in [oneScenario, twoScenario] {
                     let rendered = try CompiledModel(contentsOf: URL(fileURLWithPath: #filePath), declarationNamed: "Accumulator").render(validation: scenario)
-                    let native = try scenario.checkPublicActions()
-                    precondition(native.map(\.name) == rendered.publicActionChecks.map(\.name))
-                    for (check, outcome) in zip(rendered.publicActionChecks, native) {
+                    for check in rendered.publicActionChecks {
                         let directory = root.appendingPathComponent("\(scenario.name)-\(check.name)")
                         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
                         for file in check.bundle.files {
                             try Data(file.tla.utf8).write(to: directory.appendingPathComponent(file.name + ".tla"))
                         }
                         try Data(check.bundle.cfg.utf8).write(to: directory.appendingPathComponent("model.cfg"))
-                        projected.append([scenario.name, check.name, outcome.verdict.rawValue, check.bundle.root.name,
+                        projected.append([scenario.name, check.name, check.bundle.root.name,
                                           check.invariant, check.postcondition])
                         if scenario.name == "two", check.name == "overflow" {
                             let selected = rendered.actions.filter { $0.sourceName == "add" && $0.arguments.isEmpty }
@@ -500,14 +499,11 @@ struct PublicActionExpectationTests {
                             let control = root.appendingPathComponent("two-overflow-self-loop")
                             try FileManager.default.copyItem(at: directory, to: control)
                             try Data(mutated.utf8).write(to: control.appendingPathComponent(base.name + ".tla"))
-                            projected.append([scenario.name, "overflow-self-loop", outcome.verdict.rawValue,
+                            projected.append([scenario.name, "overflow-self-loop",
                                               check.bundle.root.name, check.invariant, check.postcondition])
                         }
                     }
                 }
-                let one = try oneScenario.checkPublicActions()
-                let two = try twoScenario.checkPublicActions()
-                precondition(one.map(\.verdict) == [.failed] && two.map(\.verdict) == [.passed, .failed])
                 print(String(decoding: try JSONEncoder().encode(projected), as: UTF8.self))
             }
         }
@@ -518,12 +514,11 @@ struct PublicActionExpectationTests {
         let expected = ["one-overflow": "failed", "two-overflow": "passed", "two-reversed": "failed"]
         let pinned = try pinnedTools()
         for row in rows {
-            try #require(row.count == 6)
+            try #require(row.count == 5)
             let key = "\(row[0])-\(row[1])"
             let selfLoopControl = key == "two-overflow-self-loop"
-            #expect(row[2] == expected[selfLoopControl ? "two-overflow" : key])
             let directory = work.appendingPathComponent(key)
-            let file = directory.appendingPathComponent(row[3] + ".tla")
+            let file = directory.appendingPathComponent(row[2] + ".tla")
             let source = try String(contentsOf: file, encoding: .utf8)
             #expect(source.contains("MatchesOverflow"))
             let operand = row[1] == "reversed" ? [2, Int.max] : [Int.max, 2]
@@ -539,10 +534,10 @@ struct PublicActionExpectationTests {
             }
             if let (tools, pin) = pinned {
                 let bundle = try TLCProcessRequest.declaredBundle(root: file, configuration: config, imports: imports,
-                    dependencies: imports.map { .init(importingModule: row[3],
+                    dependencies: imports.map { .init(importingModule: row[2],
                         importedModule: $0.deletingPathExtension().lastPathComponent, structuralPath: []) })
-                let result = try GeneratedTLCOracle.publicActionVerdict(bundle: bundle, invariant: row[4],
-                    postcondition: row[5], id: key, maximumStates: 10, timeout: 60,
+                let result = try GeneratedTLCOracle.publicActionVerdict(bundle: bundle, invariant: row[3],
+                    postcondition: row[4], id: key, maximumStates: 10, timeout: 60,
                     tools: tools, pin: pin, work: work, retained: directory.appendingPathComponent("observed"))
                 #expect(result == (!selfLoopControl && expected[key] == "passed" ? .satisfied : .violated))
             }

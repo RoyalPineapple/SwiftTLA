@@ -118,7 +118,7 @@ struct SymbolicRecordConstructionTests {
 
     @Test("Symbolic record constructors preserve nested Swift values and parameter bindings")
     func executesTypedRecords() throws {
-        let scenario = try #require(try SymbolicRecordConstructionModel.Machine.validationScenarios().first)
+        let scenario = try #require(try SymbolicRecordConstructionModel.scenarios().first)
         var machine = try #require(try scenario.initialMachines().first)
         #expect(machine.state.packet.payload.value == 2 && !machine.state.packet.ready)
         try machine.send(.advance)

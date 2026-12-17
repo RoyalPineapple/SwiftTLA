@@ -32,11 +32,6 @@ private func bufferModel(width: Int) -> String {
                 left[0] = limit + 1
                 right[1] = 1
             }
-
-            @Action("overflow") mutating func overflow() {
-                left[0] += 1
-                right[1] = limit + 1
-            }
         }
         """
 }
@@ -60,13 +55,6 @@ private func bufferClient(ownership: BufferOwnership, width: Int) -> String {
                 try machine.send(.refuse)
                 preconditionFailure("disabled write must refuse without evaluating its overflow")
             } catch GeneratedMachineError.noMatchingSuccessor {}
-            precondition(machine.snapshot == entry)
-            do {
-                try machine.send(.overflow)
-                preconditionFailure("first overflow must refuse both writes")
-            } catch let error as NativeMachineEvaluationError {
-                precondition(error == .integerOverflow(.addition, operands: [Int.max, 1]))
-            }
             precondition(machine.snapshot == entry)
             let visited = try machine.successors(for: .write)
             try machine.send(.write)

@@ -164,25 +164,6 @@ struct SequentialRunToCompletionTests {
         #expect(finished?.state.value == 8)
     }
 
-    @Test("an overflow in a step surfaces as the checked error and keeps the state before that step")
-    func surfacesOverflow() throws {
-        typealias Machine = SequentialDoubling.Machine
-        let half = 2_305_843_009_213_693_952
-        var machine = try Machine.makeMachine(.init(value: half, rounds: 0))
-        var stepped = machine
-        try stepped.send(.grow)
-        // UNCONFIRMED: the operands and their order.
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [2 * half, 2 * half])) {
-            _ = try machine.runToCompletion(maximumSteps: 10)
-        }
-        #expect(machine.state.value == 2 * half)
-        #expect(machine.state.rounds == 1)
-        #expect(machine.snapshot == stepped.snapshot)
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [2 * half, 2 * half])) {
-            try stepped.send(.grow)
-        }
-    }
-
     @Test("one sequential algorithm can run to completion; processes and control-free models cannot")
     func reportsAvailability() throws {
         let sequential = [

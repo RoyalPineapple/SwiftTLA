@@ -11,13 +11,13 @@ import UpstreamParity
 struct ExecutableFieldIdentityTests {
     private typealias Source = ExecutableFieldIdentityFixtures
 
-    @Test("The live macro's send and visitor copy the selected write and retain the ordered overflow prefix")
+    @Test("The live macro's send and successors copy the selected write")
     func externalClient() throws {
         let run = try runExternalGeneratedConsumer(files: [("Model.swift", Source.model), ("Client.swift", Source.client)])
         try #require(run.status == 0, "\(run.output)")
         #expect(run.output.split(whereSeparator: \.isNewline).map(String.init) == [
-            "entry 0 copied 1 failure 3 [19, \(Int.max)]",
-            "entry 8 copied 9 failure 3 [19, \(Int.max)]"
+            "entry 0 copied 1",
+            "entry 8 copied 9"
         ])
     }
 

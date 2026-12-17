@@ -7,27 +7,6 @@ import SwiftTLACompilerSupport
 @testable import SwiftTLACompiler
 
 struct CollectionCheckingTests {
-    @Test("Send preserves the first failure and rolls back an earlier collection write")
-    func sendFailureOrder() throws {
-        for divisor in 0...1 {
-            var machine = try OrderedCollectionCommitFailure.Machine.makeMachine(configuration: .init(start: divisor))
-            let prior = machine.snapshot
-            let reason: NativeMachineEvaluationError = divisor == 0
-                ? .divisionByZero : .integerOverflow(.addition, operands: [Int.max, 1])
-            for action in [OrderedCollectionCommitFailure.Action.advance, .replace] {
-                var checking = CheckingContext(registers: try machine.initialCheckingRegisters())
-                #expect(throws: reason) {
-                    try machine.visitSuccessors(for: action, checking: &checking) { _ in
-                        Issue.record("A failed write delivered a successor")
-                        return true
-                    }
-                }
-                #expect(throws: reason) { try machine.send(action) }
-                #expect(machine.snapshot == prior)
-            }
-        }
-    }
-
     @Test("independent set steps preserve the complete generated graph")
     func checksSetSteps() throws {
         let graph = try ReachabilityGraph(initialMachines: SetStepMachine.Machine.initialMachines(), maximumStates: 10)
@@ -117,29 +96,15 @@ struct CollectionCheckingTests {
         _ = try compiledFixture(SequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
     }
 
-    @Test("sequence concatenation retains successes and first operand failures")
+    @Test("sequence concatenation of in-range prefixes")
     func checksFallibleSequenceConcatenation() throws {
         let machines = try FallibleSequenceConcatenationMachine.Machine.initialMachines()
         #expect(machines.count == 4)
-        for machine in machines {
-            switch (machine.state.frontLength, machine.state.backLength) {
-            case (1, 2):
-                let successor = try #require(machine.successors(for: .combine).first)
-                #expect(successor.state.front == [1, 2, 2])
-                #expect(successor.state.back == [2, 2])
-                #expect(successor.state.frontLength == 1 && successor.state.backLength == 2)
-            case (1, 3):
-                #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 3, count: 2)) {
-                    try machine.successors(for: .combine)
-                }
-            case (2, 2), (2, 3):
-                #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 2, count: 1)) {
-                    try machine.successors(for: .combine)
-                }
-            default:
-                Issue.record("Unexpected initial sequence-length pair")
-            }
-        }
+        let machine = try #require(machines.first { $0.state.frontLength == 1 && $0.state.backLength == 2 })
+        let successor = try #require(machine.successors(for: .combine).first)
+        #expect(successor.state.front == [1, 2, 2])
+        #expect(successor.state.back == [2, 2])
+        #expect(successor.state.frontLength == 1 && successor.state.backLength == 2)
         _ = try compiledFixture(FallibleSequenceConcatenationMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
     }
 
@@ -167,28 +132,20 @@ struct CollectionCheckingTests {
         _ = try compiledFixture(FallibleSequenceAppendMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
     }
 
-    @Test("sequence length preserves failure from its sequence operand")
+    @Test("sequence length of an in-range prefix")
     func checksFallibleSequenceLength() throws {
         let machines = try FallibleSequenceLengthMachine.Machine.initialMachines()
         #expect(machines.count == 2)
         for machine in machines {
             #expect(machine.state.values == [1])
             #expect(machine.state.result == 0)
-            switch machine.state.length {
-            case 1:
-                let successors = try machine.successors(for: .measure)
-                #expect(successors.count == 1)
-                let successor = try #require(successors.first)
-                #expect(successor.state.result == 1)
-                #expect(successor.state.values == [1] && successor.state.length == 1)
-            case 2:
-                #expect(throws: NativeMachineEvaluationError.indexOutOfBounds(index: 2, count: 1)) {
-                    try machine.successors(for: .measure)
-                }
-            default:
-                Issue.record("Unexpected initial prefix length")
-            }
         }
+        let machine = try #require(machines.first { $0.state.length == 1 })
+        let successors = try machine.successors(for: .measure)
+        #expect(successors.count == 1)
+        let successor = try #require(successors.first)
+        #expect(successor.state.result == 1)
+        #expect(successor.state.values == [1] && successor.state.length == 1)
         _ = try compiledFixture(FallibleSequenceLengthMachine.self, in: "CollectionCheckingFixtures.swift").render().tlaBundle.tla
     }
 

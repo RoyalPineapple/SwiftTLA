@@ -16,14 +16,6 @@ struct NativeFailureProfileTests {
         #expect(mixedInteger.intValue == 7)
         #expect(CFGetTypeID(flag) == CFBooleanGetTypeID())
         #expect(flag.boolValue)
-
-        let integer = IntegerPrefixFailureModel.Machine.ValidationScenario.run("integerPrefix", checking: [], deadlock: nil)
-        let integerProfile = try profile(integer, initialMachines: integer.initialMachines())
-        #expect(integerProfile.schema == "swifttla.native-validation-profile.v3")
-        #expect(integerProfile.before.count == 1)
-        let value = try #require(integerProfile.before.first)
-        #expect(CFGetTypeID(value) == CFNumberGetTypeID())
-        #expect(value.intValue == 0)
     }
 
     @Test("Omitting ordered write history preserves the actual successors and evaluation failures")

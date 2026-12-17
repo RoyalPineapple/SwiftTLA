@@ -83,7 +83,6 @@ enum NestedFieldIdentityFixtures {
                 let starts = try Model.Machine.initialMachines()
                 precondition(starts.map(\.state.y).sorted() == [2, 5])
                 for entry in starts {
-                    let before = entry.snapshot
                     let y = entry.state.y
                     let initial = Model.State(y: y)
                     precondition(entry.state == initial)
@@ -110,37 +109,9 @@ enum NestedFieldIdentityFixtures {
                     let expected: [Model.Action: Model.State] = [
                         .combine: arithmetic, .compare: comparisons, .lazy: lazyBooleans
                     ]
-                    let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-
-                    var context = CheckingContext(registers: try entry.initialCheckingRegisters())
-                    context.startRecordingOrderedIntAssignmentFailures()
                     var destinations: [Model.Action: [Model.Machine.Snapshot]] = [:]
-                    var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
-                    let found = try entry.visitValidationOutcomes(checking: &context) { label, next in
-                        destinations[label, default: []].append(next.snapshot)
-                        return true
-                    } onEvaluationFailure: { label, reason in
-                        failures[label, default: []].append(reason)
-                        return true
-                    }
-                    precondition(found && Set(destinations.keys) == Set(expected.keys))
-                    precondition(failures == [.overflow: [overflow], .lazyOverflow: [overflow]])
-                    let events = context.orderedIntAssignmentFailures ?? []
-                    precondition(events.count == 2 && Set(events.map(\.actionOrdinal)).count == 2)
-                    for event in events {
-                        precondition(event.assignmentOrdinal == 3 && event.preceding == [23, Int.max] && event.reason == overflow)
-                    }
-                    precondition(entry.snapshot == before)
-
-                    for label in [Model.Action.overflow, .lazyOverflow] {
-                        var rejected = entry
-                        do {
-                            try rejected.send(label)
-                            preconditionFailure("An overflowing nested operand committed")
-                        } catch let reason as NativeMachineEvaluationError {
-                            precondition(reason == overflow)
-                        }
-                        precondition(rejected.snapshot == before)
+                    for label in expected.keys {
+                        destinations[label] = try entry.successors(for: label).map(\.snapshot)
                     }
                     for (label, state) in expected {
                         var sent = entry
@@ -150,7 +121,7 @@ enum NestedFieldIdentityFixtures {
                         precondition(enabled.isEmpty)
                     }
                 }
-                print("Nested operands matched two starts, six commits, and four first failures")
+                print("Nested operands matched two starts and six commits")
             }
         }
         """#

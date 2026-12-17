@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -13,41 +12,28 @@ struct PointwiseFunctionModel {
         result = FunctionOperators.pointwise(left, right) { left, right in left - right }
     }
 
-    @Action("missing") mutating func missing() {
-        result = FunctionOperators.pointwise(right, left) { left, right in left - right }
-    }
-
     @Action("range") mutating func range() { image = FunctionOperators.range(result) }
     @Action("restrict") mutating func restrict() { result = FunctionOperators.restrict(left, Set([3])) }
 }
 
-@TLAModel(.fixture)
-enum StandardUtilityModel {
-    @_FixtureState struct State {
-        var items: [Int] = [1, 2, 2]
-        var image: Set<Int> = []
-        var last: Int = 0
-        var empty: Bool = false
-        var overlaps: Bool = false
+/// `lastItem` is not named `last`: Swift does not allow a property and the `last` action method to share a name.
+@TLAModel
+struct StandardUtilityModel {
+    var items: [Int] = [1, 2, 2]
+    var image: Set<Int> = []
+    var lastItem: Int = 0
+    var empty: Bool = false
+    var overlaps: Bool = false
+
+    @Action("inspect") mutating func inspect() {
+        image = CollectionOperators.sequenceToSet(items)
+        empty = CollectionOperators.isEmpty(items)
+        overlaps = CollectionOperators.intersects(image, Set([2]))
     }
 
-    enum Action: String, CaseIterable, Sendable { case inspect, clear, last }
+    @Action("clear") mutating func clear() { items = [] }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.inspect) {
-                state.image.set(CollectionOperators.sequenceToSet(state.items))
-                state.empty.set(CollectionOperators.isEmpty(state.items))
-                state.overlaps.set(CollectionOperators.intersects(state.image, Set([2])))
-            }
-            Do(Action.clear) {
-                state.items.set([])
-            }
-            Do(Action.last) {
-                state.last.set(CollectionOperators.last(state.items))
-            }
-        }
-    }
+    @Action("last") mutating func last() { lastItem = CollectionOperators.last(items) }
 }
 
 @TLAModel

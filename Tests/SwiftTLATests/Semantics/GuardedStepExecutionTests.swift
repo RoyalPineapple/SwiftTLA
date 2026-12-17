@@ -153,24 +153,12 @@ struct GuardedStepExecutionTests {
         }
     }
 
-    @Test("An overflowing step guard reports failure without a successor")
-    func guardOverflowMatchesGeneratedFailure() throws {
+    @Test("A step guard that can overflow commits when it holds and keeps the exported evaluation check")
+    func guardOverflowKeepsEvaluationCheck() throws {
         var successful = try CheckedGuardOverflow.Machine.makeMachine(.init(count: 1))
         let transitionBefore = successful.state
         try successful.send(.advance)
         #expect(transitionBefore.count == 1 && successful.state.count == 0)
-
-        let failing = try CheckedGuardOverflow.Machine.makeMachine(.init(count: Int.max))
-        let before = failing.snapshot
-        let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-        #expect(throws: overflow) {
-            try failing.successors(for: .advance)
-        }
-        #expect(failing.snapshot == before)
-        let outcome = try MachineValidator.run(initialMachines: [failing], maximumStates: 2,
-            checking: .init(properties: [], checkDeadlock: false), stopOnViolation: false) { _ in }
-        #expect(outcome.completion == .evaluationFailure(overflow))
-        #expect(outcome.states == 1 && outcome.edges == 0)
 
         let rendered = try compiledFixture(CheckedGuardOverflow.self, in: "GuardedStepExecutionFixtures.swift").render()
         // TypeOK is always selected beside the evaluation check.

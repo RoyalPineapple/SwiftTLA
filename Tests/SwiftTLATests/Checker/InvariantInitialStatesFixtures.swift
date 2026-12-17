@@ -1,34 +1,28 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum InvariantInitialStatesModel: Sendable {
-    @_FixtureState struct State {
-        var value: Int
+/// Two processes, each with its own `choice`, step from `idle` to `active`. The initial invariant selects starts by
+/// the processes' positions as well as by state: process 1 already stands at `active`.
+@TLAModel(named: "InvariantInitialStates")
+struct InvariantInitialStatesModel {
+    var value: Int = anyOf(0...1)
+    // Each process's own choice, a PlusCal process variable: `choice[self] \in {0, 1}`.
+    @Control var choice: [Int: Int] = anyOf(Dictionary.all(from: Set<Int>([1, 2]), to: Set<Int>([0, 1])))
+
+    @Process("invariantInitialStates", label: "InvariantInitialStates")
+    static func run(@In(Set<Int>([1, 2])) process: Int) async throws {
+        try await idle(process)
+        try await active(process)
     }
 
-    enum Action: Hashable, Sendable {
-        case idle(process: Int)
-        case active(process: Int)
-        case Terminating
+    // Neither turn changes a variable; each only moves its process on.
+    mutating func idle(_ process: Int) throws {
+        try require(true)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InvariantInitialStates") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                value: .oneOf(IntRange(0, through: 1)))
-
-            Algorithm("invariantInitialStates", label: "InvariantInitialStates") {
-                Each(Set<Int>([1, 2]), scoped: { _, process in
-                    let choice = process.localVar(in: Set<Int>([0, 1]))
-                    Do(Action.Label.idle) { Assign(choice, to: choice) }
-                    Do(Action.Label.active) { Assign(choice, to: choice) }
-                })
-                let AllowedInitial = Invariant { state.value == 1 && At(Action.Label.active, Expr<Int>(1)) }
-                InitialStates(satisfying: AllowedInitial)
-            }
-
-        }
+    mutating func active(_ process: Int) throws {
+        try require(true)
     }
+
+    @Initial @Invariant("AllowedInitial") var allowedInitial: Bool { value == 1 && position(of: 1) == .active }
 }

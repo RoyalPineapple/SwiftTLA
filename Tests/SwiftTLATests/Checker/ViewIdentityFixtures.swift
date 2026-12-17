@@ -1,26 +1,26 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ViewIdentityCounter {
-    @_FixtureState struct State {
-        var phase: Int = 0
-        var history: Int = 0
+/// `phase` alternates while `history` counts the steps. The views are declared in this order so that `quotient`
+/// is `__SwiftTLAView0` in the export.
+@TLAModel
+struct ViewIdentityCounter {
+    var phase: Int = 0
+    var history: Int = 0
+
+    @Action("advance") mutating func advance() throws {
+        try require(history < 2)
+        phase = phase == 0 ? 1 : 0
+        history += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
+    @StateView("quotient") var quotient: Int { phase }
+    @StateView("levelSensitive") var levelSensitive: Pair<Int, Int> { Pair(first: phase, second: Checking.level) }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ViewIdentityCounter") { state, checkingScope in
-            Do(Action.advance, when: state.history < 2) {
-                Assign(state.phase, to: If(state.phase == 0, then: 1, else: 0))
-                Assign(state.history, to: state.history + 1)
-            }
-            Validation("quotient") { }.viewing(state.phase)
-            Validation("levelSensitive") { }.viewing(Pair.literal(state.phase, checkingScope.checkingLevel))
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("quotient", checking: [], view: .quotient),
+            .run("levelSensitive", checking: [], view: .levelSensitive)
+        ]
     }
 }

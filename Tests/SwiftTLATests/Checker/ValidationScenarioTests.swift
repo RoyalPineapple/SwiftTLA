@@ -34,14 +34,13 @@ struct ValidationScenarioTests {
 
     @Test("expectations change verdict metadata without changing model predicates")
     func retainsPositiveMeaning() throws {
-        let scenario = try #require(ScenarioExpectations.Machine.validationScenarios().first)
+        let scenario = try #require(ScenarioExpectations.scenarios().first)
         #expect(scenario.expectations == [.Bounded: .satisfied, .BeyondLimit: .violated])
         let graph = try scenario.explore(maximumStates: 3)
         #expect(graph.reachabilityResults[.BeyondLimit] == .unreachable)
         #expect(graph.transitions.count == 3)
         #expect(try compiledFixture(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift").render(validation: scenario).tlaBundle.tla.contains("BeyondLimit == ~("))
-        let compiled = try syntaxSpecification(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specificationWithScenario().compile()))
         let binding = try #require(program.behavior.validationScenarios.first?.bindings.values.first)
         #expect(binding.resultType == .int)
         #expect(binding.operation == .value(.integer(2)))
@@ -104,18 +103,6 @@ struct ValidationScenarioTests {
         #expect(limited.selectionSummary == .undetermined)
     }
 
-    @Test("a typed expression can supply a model-owned scenario binding")
-    func bindsTypedExpression() throws {
-        let scenario = try #require(ScenarioExpectations.Machine.validationScenarios().first {
-            $0.name == "derivedLimit"
-        })
-        #expect(scenario.configuration.limit == 2)
-        let bundle = try compiledFixture(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift").render(validation: scenario).tlaBundle
-        #expect(bundle.cfg.split(separator: "\n").contains("CONSTANT limit <- __SwiftTLAParameter0"))
-        #expect(bundle.tla.split(separator: "\n").contains(
-            #"__SwiftTLAParameter0 == <<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#))
-    }
-
     @Test("scenario bindings reject missing, duplicate, foreign, incompatible, and state-dependent values", arguments: [0, 1, 2, 3, 4])
     func rejectsInvalidBindings(variant: Int) throws {
         var spec = try syntaxSource(ConfiguredCounter.self, in: "../../Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift")
@@ -142,7 +129,7 @@ struct ValidationScenarioTests {
     @Test("scenario expectations require registered property identity and reject duplicate overrides")
     func rejectsInvalidExpectations() throws {
         for foreign in [false, true] {
-            var spec = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
+            var spec = try specificationWithScenario()
             var scenario = try #require(spec.validationScenarios.first)
             let expectation = try #require(scenario.expectations.first)
             if foreign {
@@ -155,7 +142,7 @@ struct ValidationScenarioTests {
 
     @Test("scenario identity includes bindings and expected outcomes")
     func preservesScenarioIdentity() throws {
-        let original = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
+        let original = try specificationWithScenario()
         var changed = original
         changed.validationScenarios[0].deadlockExpectations = [.satisfied]
         #expect(try original.compile().identity != changed.compile().identity)
@@ -163,7 +150,7 @@ struct ValidationScenarioTests {
 
     @Test("expectations follow declaration handles after names change")
     func resolvesHandlesWithoutNames() throws {
-        var spec = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
+        var spec = try specificationWithScenario()
         let invariant = try #require(spec.invariants.first)
         let reachable = try #require(spec.reachabilityProperties.first)
         let temporal = Always("OriginalTemporal", true)
@@ -185,7 +172,7 @@ struct ValidationScenarioTests {
 
     @Test("replacing a registered declaration with a namesake rejects its old handle")
     func rejectsDetachedHandle() throws {
-        var spec = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
+        var spec = try specificationWithScenario()
         let property = try #require(spec.reachabilityProperties.first)
         spec.reachabilityProperties[0] = .init(name: property.name, body: property.body,
             reference: .init(name: property.name))
@@ -194,13 +181,28 @@ struct ValidationScenarioTests {
 
     @Test("compilation identity encodes resolved expectation targets, not handle labels or UUIDs")
     func fingerprintsResolvedTargets() throws {
-        let original = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
-        #expect(try original.compile().identity == syntaxSpecification(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift").identity)
+        let parsed = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
+        #expect(try parsed.compile().identity == syntaxSpecification(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift").identity)
+        let original = try specificationWithScenario()
         var changed = original
         let invariant = try #require(original.invariants.first)
         let reachable = try #require(original.reachabilityProperties.first)
         changed.invariants[0] = .init(name: invariant.name, body: invariant.body, reference: reachable.reference)
         changed.reachabilityProperties[0] = .init(name: reachable.name, body: reachable.body, reference: invariant.reference)
         #expect(try original.compile().identity != changed.compile().identity)
+    }
+
+    /// The struct model declares no scenario in the model, so the formal-core tests add the one its builder form
+    /// declared: `limit` bound to 2, `BeyondLimit` expected violated, and a deadlock expected.
+    private func specificationWithScenario() throws -> TLASpec {
+        var spec = try syntaxSource(ScenarioExpectations.self, in: "ValidationScenarioFixtures.swift")
+        let limit = try #require(spec.parameters.first { $0.reference.name == "limit" })
+        let beyondLimit = try #require(spec.reachabilityProperties.first?.reference)
+        var scenario = ValidationDeclaration(name: "expectedUnreachableGoal", displayLabel: "Expected unreachable goal",
+            bindings: [.init(parameter: limit.reference, value: .int(2))])
+        scenario.expectations = [(beyondLimit, .violated)]
+        scenario.deadlockExpectations = [.violated]
+        spec.validationScenarios = [scenario]
+        return spec
     }
 }

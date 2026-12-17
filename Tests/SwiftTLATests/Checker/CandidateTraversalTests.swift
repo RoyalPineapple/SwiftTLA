@@ -10,7 +10,8 @@ import SwiftBasicFormat
 struct CandidateTraversalTests {
     @Test("Checked enum views retain token boundaries in nested candidate continuations")
     func formatsNestedCheckedViews() throws {
-        let compilation = try TLASpec("CheckedCandidate") { Var("value", 0) }.compile()
+        let compilation = try TLASpec(name: "CheckedCandidate", variables: [.init(name: "value", initial: .int(0))], actions: [],
+            invariants: []).compile()
         let types = SourceTypeResolver(metadata: .init(enums: [
             .init(typeName: "Member", cases: [(name: "one", value: .int(1)), (name: "two", value: .int(2))])
         ]))

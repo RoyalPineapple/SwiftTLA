@@ -73,23 +73,10 @@ struct ProcessTurnContractTests {
         }
     }
 
-    @Test("An overflow rolls back this turn's writes and position but keeps the previous turn")
-    func rollbackOnFailure() throws {
-        var machine = try FailingTurn.Machine.makeMachine()
-        try machine.send(.prepare)
-        let before = machine.snapshot
-        #expect(machine.state.prepared)
-        #expect(!machine.state.started)
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-            try machine.send(.increment)
-        }
-        #expect(machine.snapshot == before)
-    }
-
-    @Test("The second transfer write either commits both changes or reports the unread debit without a successor",
-          arguments: [41, Int.max])
-    func transferAfterPending(credit: Int) throws {
+    @Test("The second transfer write commits both changes after the pending turn")
+    func transferAfterPending() throws {
         typealias Model = ProcessTransfer
+        let credit = 41
         let position = try #require(TLAStateProjection.Token(validating: "pc"))
         var machine = try Model.Machine.makeMachine(.init(credit: credit))
         for (prepared, next) in [(1, "prepare"), (2, "transfer")] {
@@ -104,45 +91,15 @@ struct ProcessTurnContractTests {
         let before = machine.snapshot
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try machine.send(.settle) }
         #expect(machine.snapshot == before)
-        if credit == 41 {
-            let successors = try machine.successors(for: .transfer)
-            try #require(successors.count == 1)
-            try machine.send(.transfer)
-            #expect(machine.snapshot == successors[0].snapshot)
-            #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42))
-            #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("settle"))
-            try machine.send(.settle)
-            #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42, settled: 1))
-            #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("Done"))
-            return
-        }
-
-        let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-        #expect(throws: overflow) { try machine.send(.transfer) }
-        #expect(machine.snapshot == before)
-        #expect(machine.state == .init(prepared: 2, credit: .max))
-        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-        context.startRecordingOrderedIntAssignmentFailures()
-        var successors: [Model.Action] = []
-        var failures: [MachineActionEvaluationFailure<Model.Action>] = []
-        let found = try machine.visitValidationOutcomes(checking: &context) { action, _ in
-            successors.append(action)
-            return true
-        } onEvaluationFailure: { action, reason in
-            failures.append(.init(action: action, reason: reason))
-            return true
-        }
-        #expect(!found)
-        #expect(successors.isEmpty)
-        #expect(failures == [.init(action: .transfer, reason: overflow)])
-        #expect(machine.snapshot == before)
-
-        let observations = try #require(context.orderedIntAssignmentFailures)
-        try #require(observations.count == 1)
-        #expect(observations[0].actionOrdinal == 1)
-        #expect(observations[0].assignmentOrdinal == 2)
-        #expect(observations[0].reason == overflow)
-        #expect(observations[0].preceding == [7])
+        let successors = try machine.successors(for: .transfer)
+        try #require(successors.count == 1)
+        try machine.send(.transfer)
+        #expect(machine.snapshot == successors[0].snapshot)
+        #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42))
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("settle"))
+        try machine.send(.settle)
+        #expect(machine.state == .init(prepared: 2, debit: 7, credit: 42, settled: 1))
+        #expect(try machine.formalProjection(of: machine.snapshot).value(for: position) == .string("Done"))
     }
 
     @Test("Pinned TLC sees the same successful transfer and blocked overflow, including the earlier unread debit",

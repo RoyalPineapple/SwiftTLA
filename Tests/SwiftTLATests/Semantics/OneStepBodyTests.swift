@@ -71,15 +71,6 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
                 let completed = try ran.runToCompletion(maximumSteps: actions.count)
                 precondition(completed == actions.count && ran.snapshot == sent.snapshot)
 
-                if delta == 1 {
-                    var attempted = try Counter.Machine.makeMachine(.init(value: Int.max, written: false))
-                    let before = attempted.snapshot
-                    try expectOverflow { try attempted.send(actions[0]) }
-                    precondition(attempted.snapshot == before, "send must leave the preceding write uncommitted")
-                    try expectOverflow { _ = try attempted.runToCompletion(maximumSteps: actions.count) }
-                    precondition(attempted.snapshot == before, "A failed action must leave the preceding write uncommitted")
-                }
-
                 let steps = 65_536
                 let runs = steps / actions.count
                 for sample in 1...3 {
@@ -89,15 +80,6 @@ private func stepGrowthClient(actions: [String], delta: Int) -> String {
                     try measure("run", sample: sample, initial: initial, runs: runs, steps: steps, delta: delta) { machine in
                         _ = try machine.runToCompletion(maximumSteps: actions.count)
                     }
-                }
-            }
-
-            private static func expectOverflow(_ body: () throws -> Void) throws {
-                do {
-                    try body()
-                    preconditionFailure("Expected overflow after the first write")
-                } catch let error as NativeMachineEvaluationError {
-                    precondition(error == .integerOverflow(.addition, operands: [Int.max, 1]))
                 }
             }
 

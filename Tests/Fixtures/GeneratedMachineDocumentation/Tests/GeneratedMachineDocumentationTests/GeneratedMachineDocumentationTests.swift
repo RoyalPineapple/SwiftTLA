@@ -36,11 +36,6 @@ struct GeneratedMachineDocumentationTests {
         #expect(machine.state == .init(x: 0, y: 0, z: 2))
         try machine.send(.accumulate)
         #expect(machine.state == .init(x: 3, y: 3, z: 2))
-        let beforeOverflow = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 3])) {
-            try machine.send(.overflow)
-        }
-        #expect(machine.snapshot == beforeOverflow)
         // The same model with explicit assignments: its export is the expected text.
         let reference = try CompiledModel(source: #"""
             @TLAModel
@@ -80,18 +75,11 @@ struct GeneratedMachineDocumentationTests {
         #expect(actual.cfg == expected.cfg)
     }
 
-    @Test("integer += reads preceding writes and preserves the snapshot on overflow")
+    @Test("integer += reads preceding writes")
     func additionAssignmentEvaluatesTheWholeRightOperand() throws {
         var successful = try AdditionAssignmentModel.Machine.makeMachine(.init(value: 0))
         try successful.send(.advance)
         #expect(successful.state.value == Int.max)
-
-        var failing = try AdditionAssignmentModel.Machine.makeMachine(.init(value: 1))
-        let before = failing.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max - 3, 4])) {
-            try failing.send(.advance)
-        }
-        #expect(failing.snapshot == before)
     }
 
     @Test("the documented generated export exposes its module and configuration")

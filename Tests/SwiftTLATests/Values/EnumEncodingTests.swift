@@ -19,8 +19,13 @@ struct EnumEncodingTests {
 
     @Test("generated enum transitions and exports retain model values and strings")
     func preservesFormalTags() throws {
-        let scenario = EncodedEnumDomain.Machine.ValidationScenario.run("all", label: "All",
-            configuration: try .init(nominal: .first), checking: Set(EncodedEnumDomain.Machine.Property.allCases))
+        let authored = SetExpr<String>.literal(Expr(EncodedEnumDomain.Datum.text).assuming(String.self), Expr("é"))
+        let exactStrings: Set<TLAValue> = [.string("e\u{301}"), .string("é")]
+        #expect(try compiledValue(authored.stateExpr) == .set(exactStrings))
+        for value in EncodedEnumDomain.Datum.allCases {
+            #expect(try compiledValue(Expr(value).rawValue.stateExpr) == .canonicalSwiftString(value.rawValue))
+        }
+        let scenario = try #require(EncodedEnumDomain.Machine.validationScenarios().first)
         let machines = try scenario.initialMachines()
         let token = try #require(TLAStateProjection.Token(validating: "value"))
         let expected: Set<TLAValue> = [.constant("d1"), .constant("d2"), .string("e\u{301}")]

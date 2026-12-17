@@ -1,35 +1,35 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum SetConfiguredMachine {
-    @_FixtureState struct State { var selected: Set<Int> = Set<Int>([]) }
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([1]), Set<Int>([1, 2, 3])])) let nodes: Set<Int>
-        @TLADomain(from: \Configuration.nodes, { nodes in IntRange(1, through: nodes.cardinality) }) let quorum: Int
-    }
-    enum Action: String, CaseIterable, Sendable { case adopt, Terminating }
+/// One process adopts the configured nodes once; afterwards it waits forever, so each scenario deadlocks.
+@TLAModel
+struct SetConfiguredMachine {
+    @TLADomain(Set<Set<Int>>([Set<Int>([1]), Set<Int>([1, 2, 3])])) let nodes: Set<Int>
+    @TLADomain(from: \Self.nodes, { nodes in IntRange(1, through: nodes.cardinality) }) let quorum: Int
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "SetConfiguredMachine") { state, config in
-            Algorithm("selection", label: "Selection") {
-                Do(Action.adopt, when: state.selected.isEmpty) {
-                    state.selected.set(config.nodes)
-                    Goto(Action.adopt)
-                }
-            }
-            Invariant("Members") { state.selected.isSubset(of: config.nodes) }
-            Reachable("Quorum") { state.selected.cardinality >= config.quorum }
-            Validation("oneNode", label: "One node") {
-                Bind(config.nodes, to: Set<Int>([1]))
-                Bind(config.quorum, to: 1)
-            }.expectDeadlock(.violated)
-            Validation("threeNodes", label: "Three nodes") {
-                Bind(config.nodes, to: Set<Int>([1, 2, 3]))
-                Bind(config.quorum, to: 2)
-            }.expectDeadlock(.violated)
-        }
+    var selected: Set<Int> = []
+
+    @Process("selection", label: "Selection")
+    static func run() async throws {
+        while true { try await adopt() }
+    }
+
+    mutating func adopt() throws {
+        try require(selected.isEmpty)
+        selected = nodes
+    }
+
+    @Invariant("Members") var members: Bool { selected.isSubset(of: nodes) }
+    @Reachable("Quorum") var quorumReached: Bool { selected.count >= quorum }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        let properties = Set(Machine.Property.allCases)
+        return [
+            .run("oneNode", label: "One node", configuration: try .init(nodes: [1], quorum: 1),
+                 checking: properties, deadlock: .violated),
+            .run("threeNodes", label: "Three nodes", configuration: try .init(nodes: [1, 2, 3], quorum: 2),
+                 checking: properties, deadlock: .violated)
+        ]
     }
 }
 

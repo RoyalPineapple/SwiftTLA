@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -35,17 +34,15 @@ struct QuantifiedDictionaryReadModel {
     }
 }
 
-@TLAModel(.fixture)
-enum QualifiedFieldRead {
-    @_FixtureState struct State { var value: Int = 2 }
-    enum Action: String, CaseIterable, Sendable { case stay }
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.stay) { Skip() }
-            Invariant("separateBindings") {
-                Set<Int>([1]).contains { value in state.value > value }
-                Set<Int>([1]).mapping { value in value + state.value }.contains(3)
-            }
-        }
+/// Closure parameters named like the stored `value`: `self.value` reads the field, the bare name the parameter.
+@TLAModel
+struct QualifiedFieldRead {
+    var value: Int = 2
+
+    @Action("stay") mutating func stay() throws { try require(true) }
+
+    @Invariant("separateBindings") var separateBindings: Bool {
+        Set<Int>([1]).contains { value in self.value > value }
+            && Set(Set<Int>([1]).map { value in value + self.value }).contains(3)
     }
 }

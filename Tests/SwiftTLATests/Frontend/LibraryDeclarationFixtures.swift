@@ -9,7 +9,7 @@ private macro PortModel() = #externalMacro(module: "LibraryFixturePlugin", type:
 
 @PortModel
 struct LibraryCounterModel {
-    var count: Int = anyOf(Set([0, Int.max]))
+    var count = 0
 
     @Action("advance") mutating func advance() { count = CounterLibrary.advance(count) }
 }

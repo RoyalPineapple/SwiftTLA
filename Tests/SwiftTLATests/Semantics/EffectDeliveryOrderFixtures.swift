@@ -18,11 +18,10 @@ enum DeliveryCommand: Hashable, Sendable {
 }
 
 /// `begin` issues three requests around its assignment. `reply` is the response a receiver sends back.
-/// `split` has two successors. `overflow` writes the stage and issues a request before the load fails.
+/// `split` has two successors.
 @TLAModel(effects: DeliveryEffects.self)
 struct ProtocolEffectDelivery {
     var stage: Int = 0
-    var load: Int = 9_223_372_036_854_775_807
 
     @Action("begin") mutating func begin() throws {
         try require(stage == 0)
@@ -45,19 +44,12 @@ struct ProtocolEffectDelivery {
         } else {
             effects.open(channel: stage)
         }
-    }
-
-    @Action("overflow") mutating func overflow() {
-        stage = 9
-        effects.close()
-        load += 1
     }
 }
 
 @TLAModel(effects: DeliveryCommand.self)
 struct EnumEffectDelivery {
     var stage: Int = 0
-    var load: Int = 9_223_372_036_854_775_807
 
     @Action("begin") mutating func begin() throws {
         try require(stage == 0)
@@ -81,18 +73,11 @@ struct EnumEffectDelivery {
             effects.open(channel: stage)
         }
     }
-
-    @Action("overflow") mutating func overflow() {
-        stage = 9
-        effects.close()
-        load += 1
-    }
 }
 
 @TLAModel(effects: DeliveryCommand.self)
 struct AlternativeEffectCommit {
     var count: Int = 0
-    var limit: Int = 9_223_372_036_854_775_807
 
     @Action("duplicate") mutating func duplicate() throws {
         try require(count == 0)
@@ -103,32 +88,6 @@ struct AlternativeEffectCommit {
         } else {
             count = 7
             effects.open(channel: count)
-        }
-    }
-
-    @Action("overflowFirst") mutating func overflowFirst() throws {
-        try require(count == 0)
-        let alternative = try oneOf(Set<Int>([0, 1]))
-        if alternative == 0 {
-            count = 3
-            effects.open(channel: count)
-            count = limit + 1
-        } else {
-            count = 7
-            effects.open(channel: count)
-        }
-    }
-
-    @Action("overflowLast") mutating func overflowLast() throws {
-        try require(count == 0)
-        let alternative = try oneOf(Set<Int>([0, 1]))
-        if alternative == 0 {
-            count = 7
-            effects.open(channel: count)
-        } else {
-            count = 3
-            effects.open(channel: count)
-            count = limit + 1
         }
     }
 }
@@ -143,10 +102,9 @@ struct DeliveryRecord: Equatable, Sendable {
 
 struct DeliveryState: Equatable, Sendable {
     var stage: Int
-    var load: Int
 }
 
-enum DeliveryStep: String, Sendable { case begin, reply, split, overflow }
+enum DeliveryStep: String, Sendable { case begin, reply, split }
 
 enum DeliveryFixtureError: Error { case unknownStep, released, noSendClosure }
 
@@ -241,7 +199,7 @@ enum EffectReceiverForm: String, CaseIterable, Sendable {
                 return DeliveryDriver(log: log)
             }
             return try EffectDeliverySession(log: log, session: session, respond: respond) {
-                DeliveryState(stage: $0.state.stage, load: $0.state.load)
+                DeliveryState(stage: $0.state.stage)
             }
         case .enumReceiver:
             var respond: (@Sendable (EnumEffectDelivery.Action) async throws -> Void)?
@@ -250,7 +208,7 @@ enum EffectReceiverForm: String, CaseIterable, Sendable {
                 return { command in log.record(command) }
             }
             return try EffectDeliverySession(log: log, session: session, respond: respond) {
-                DeliveryState(stage: $0.state.stage, load: $0.state.load)
+                DeliveryState(stage: $0.state.stage)
             }
         }
     }

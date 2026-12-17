@@ -17,7 +17,7 @@ struct TypedProcessTransitionTests {
         let result = try runClient(source)
         try #require(result.status == 0, "\(result.output)")
         #expect(result.output.split(whereSeparator: \.isNewline).map(String.init) == [
-            "customer oracle: two starts, collect and finish once, terminal self-loop, ordered overflow without successor"
+            "customer oracle: two starts, collect and finish once, terminal self-loop"
         ])
     }
 
@@ -408,7 +408,7 @@ struct TypedProcessTransitionTests {
             static func main() throws {
                 do {
                     try checkCustomer()
-                    print("customer oracle: two starts, collect and finish once, terminal self-loop, ordered overflow without successor")
+                    print("customer oracle: two starts, collect and finish once, terminal self-loop")
                 } catch let mismatch as Mismatch {
                     print("customer oracle rejected \(mismatch.observation)")
                 }
@@ -441,36 +441,6 @@ struct TypedProcessTransitionTests {
                 let done = machine.snapshot
                 try send(.Terminating, on: &machine, state: .init(ticket: 7, trail: 8, receipt: 8), next: "Done")
                 try verify(machine.snapshot == done, "terminal action changed the complete snapshot")
-
-                var overflowing = try Machine.makeMachine(.init(ticket: Int.max))
-                let before = overflowing.snapshot
-                try verify(overflowing.state == .init(ticket: Int.max, trail: 0, receipt: 0), "overflow initial state")
-                try verify(try location(overflowing) == .string("collect"), "overflow initial control")
-                let expected = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-                var context = CheckingContext(registers: try overflowing.initialCheckingRegisters())
-                context.startRecordingOrderedIntAssignmentFailures()
-                var yielded = 0
-                var failures: [Action: [NativeMachineEvaluationError]] = [:]
-                let found = try overflowing.visitValidationOutcomes(checking: &context) { _, _ in
-                    yielded += 1
-                    return true
-                } onEvaluationFailure: { label, reason in
-                    failures[label, default: []].append(reason)
-                    return true
-                }
-                try verify(!found && yielded == 0 && failures == [.collect: [expected]], "overflow visitor outcome")
-                let events = context.orderedIntAssignmentFailures ?? []
-                try verify(events.count == 1, "overflow occurrence count")
-                try verify(events[0].assignmentOrdinal == 2 && events[0].preceding == [19] && events[0].reason == expected,
-                           "overflow operands and preceding write")
-                try verify(overflowing.snapshot == before, "visitor changed the overflow start")
-                do {
-                    try overflowing.send(.collect)
-                    throw Mismatch(observation: "overflowing send committed")
-                } catch let failure as NativeMachineEvaluationError {
-                    try verify(failure == expected, "overflow send error")
-                }
-                try verify(overflowing.snapshot == before, "overflowing send changed the complete snapshot")
             }
 
             static func send(_ action: Action, on machine: inout Machine, state: State, next: String) throws {

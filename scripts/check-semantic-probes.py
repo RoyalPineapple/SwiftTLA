@@ -126,8 +126,6 @@ def cases():
            "Semantic probe · evaluation-constraint-boundary · TLC=evaluation invariant at x=3")
     yield ("ConstraintBoundaryEvaluationTests/boundaryCheckingContextIsIsolated",
            "Semantic probe · evaluation-boundary-context · native=actual register and level with isolated writes")
-    yield ("ConstraintBoundaryEvaluationTests/boundaryOverflowRetainsUnreadWrite",
-           "Semantic probe · evaluation-boundary-overflow · native=unread prefix write 7")
     yield ("TemporalSafetyBoundaryTests/reportsConcreteExcludedArrival",
            "Semantic probe · temporal-safety-boundary · native=violated at x=3")
     for shape in ("BoundedState", "BoundedStep"):

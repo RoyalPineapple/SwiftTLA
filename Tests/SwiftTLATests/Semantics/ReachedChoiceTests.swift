@@ -23,7 +23,6 @@ struct ReachedChoiceTests {
         }
 
         #expect(try successors(preferred: true, divisor: 0) == [11])
-        #expect(throws: NativeMachineEvaluationError.divisionByZero) { try successors(divisor: 0) }
         #expect(try successors(divisor: -1) == [31])
         #expect(try successors() == [])
         #expect(try successors(first: [false, true]) == [31])

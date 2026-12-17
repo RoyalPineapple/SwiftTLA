@@ -45,13 +45,6 @@ struct ActionHelperMachine {
         input += 10
         output = 100 * left + right
     }
-
-    @Action("PotentialOverflow") mutating func potentialOverflow() throws {
-        output = 7
-        try reject(9_223_372_036_854_775_807 + input + 1)
-    }
-
-    private mutating func reject(_ amount: Int) throws { try require(false) }
 }
 
 @TLAModel

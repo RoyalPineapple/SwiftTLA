@@ -1,33 +1,28 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ConditionalStepProofModel {
-    @_FixtureState struct State {
-        var chooseFirst: Bool
-        var value: Int = 0
+/// One turn flips `chooseFirst`, then branches on the flipped value: the branch reads the write made earlier in the
+/// same atomic step.
+@TLAModel
+struct ConditionalStepProofModel {
+    var chooseFirst: Bool = anyOf(Set([false, true]))
+    var value: Int = 0
+
+    @Process("algorithm", label: "ConditionalStepProofModel")
+    static func run() async throws {
+        try await choose()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case choose
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ConditionalStepProofModel") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                chooseFirst: .oneOf(SetExpr<Bool>.literal(false, true)))
-            Algorithm("algorithm", label: "ConditionalStepProofModel", fairness: .weak) {
-                Do(Action.choose) {
-                    Assign(state.chooseFirst, to: !state.chooseFirst)
-                    If(state.chooseFirst) {
-                        Assign(state.value, to: 1)
-                    } else: {
-                        Assign(state.value, to: 2)
-                    }
-                }
-            }
+    mutating func choose() {
+        // Ports write the negation as an assignment; `toggle()` has no compiling example in a model.
+        // swiftlint:disable:next toggle_bool
+        chooseFirst = !chooseFirst
+        if chooseFirst {
+            value = 1
+        } else {
+            value = 2
         }
     }
+
+    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 }

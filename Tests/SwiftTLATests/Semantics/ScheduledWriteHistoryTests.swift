@@ -1,6 +1,4 @@
 import Foundation
-import SwiftParser
-import SwiftSyntax
 import SwiftTLA
 import Testing
 import TLAPlusParser
@@ -11,53 +9,12 @@ import UpstreamParity
     private typealias Model = ScheduledWriteHistoryMatrix
     private let fixture = "ScheduledWriteHistoryFixtures.swift"
 
-    @Test("The visitor records each reached write and public send keeps failure precedence")
+    @Test("A step rejected after its writes and a successful division commits none of them")
     func nativeReachedWriteHistory() throws {
         let entry = try Model.Machine.makeMachine()
         let snapshot = entry.snapshot
         #expect(entry.state == .init(x: 0, y: 0, unread: false, result: 0))
-        var context = CheckingContext(registers: try entry.initialCheckingRegisters())
-        context.startRecordingActionFailureHistory()
-        var successors: [Model.Action: [Model.Machine.Snapshot]] = [:]
-        var failures: [Model.Action: [NativeMachineEvaluationError]] = [:]
-        let found = try entry.visitValidationOutcomes(checking: &context) { label, next in
-            successors[label, default: []].append(next.snapshot)
-            return true
-        } onEvaluationFailure: { label, reason in
-            failures[label, default: []].append(reason)
-            return true
-        }
-        #expect(found)
-        #expect(Set(successors.keys) == [.nested])
-        try #require(successors[.nested]?.count == 1)
-        let nested = try #require(successors[.nested]?.first)
-        #expect(nested.state == .init(x: 4, y: 2, unread: true, result: 23))
-
-        let failing: [Model.Action] = [.literalUnique, .parameterUnique(delta: 7), .literalRepeated,
-            .parameterRepeated(delta: 7), .nested]
-        #expect(Set(failures.keys) == Set(failing))
-        for action in failing {
-            #expect(failures[action] == [.divisionByZero])
-            var live = entry
-            #expect(throws: NativeMachineEvaluationError.divisionByZero) { try live.send(action) }
-            #expect(live.snapshot == snapshot)
-        }
-        let history = context.finishRecordingActionFailureHistory().sorted { $0.action < $1.action }
-        #expect(history.map(\.action) == [0, 1, 2, 3, 4])
-        let expectedTargets = [[0, 2, 1], [0, 2, 1], [0, 0, 2, 1], [0, 0, 2, 1], [0, 2, 1]]
-        let expectedValues: [[TLAValue]] = [
-            [.int(7), .bool(true), .int(7)], [.int(7), .bool(true), .int(7)],
-            [.int(5), .int(7), .bool(true), .int(7)], [.int(5), .int(7), .bool(true), .int(7)],
-            [.int(4), .bool(true), .int(1)]
-        ]
-        for (index, event) in history.enumerated() {
-            try #require(expectedTargets.indices.contains(index))
-            #expect(event.target == 3 && event.reason == .divisionByZero)
-            #expect(event.location == .arm(index == 4 ? 2 : 0))
-            #expect(event.before.map(\.target) == expectedTargets[index])
-            #expect(event.before.map(\.value) == expectedValues[index])
-            #expect(Set(event.before.map(\.binding) + [event.site]).count == expectedValues[index].count + 1)
-        }
+        // Every other step divides by zero in the author's method, which traps, so only these are sent.
         let disabled: [Model.Action] = [.parameterUnique(delta: 8), .parameterRepeated(delta: 8)]
         for action in disabled {
             var live = entry
@@ -65,70 +22,6 @@ import UpstreamParity
             #expect(live.snapshot == snapshot)
         }
         #expect(entry.snapshot == snapshot)
-    }
-
-    @Test("The native oracle rejects a missing record after the same generated writes execute")
-    func rejectsOmittedNativeWrite() throws {
-        let source = try String(contentsOf: testSourceFile(fixture), encoding: .utf8)
-        let helpers = ExecutableFieldIdentityTests()
-        let emitted = try helpers.expandedModel(source)
-        let file = SwiftParser.Parser.parse(source: emitted)
-        let sites = IdentityStepSites(viewMode: .sourceAccurate)
-        sites.walk(file)
-        let rows = sites.calls["_nativeRecordReachedWrite", default: []].filter { call in
-            guard call.arguments.first(where: { $0.label?.text == "target" })?.expression.trimmedDescription == "1" else {
-                return false
-            }
-            return sequence(first: SwiftSyntax.Syntax(call), next: { $0.parent }).contains { node in
-                guard let name = node.as(SwiftSyntax.FunctionDeclSyntax.self)?.name.text else { return false }
-                return name == "_step0" || name == "_visitUpdates0"
-            }
-        }
-        try #require(!rows.isEmpty)
-        let statements = try rows.map { call in
-            try #require(sequence(first: SwiftSyntax.Syntax(call), next: { $0.parent })
-                .compactMap { $0.as(SwiftSyntax.CodeBlockItemSyntax.self) }.first)
-        }.sorted { $0.position.utf8Offset > $1.position.utf8Offset }
-        let omitted = statements.reduce(emitted) { source, statement in
-            helpers.replacing(statement, with: "", in: source)
-        }
-
-        let client = #"""
-
-            @main struct Probe {
-                static func main() throws {
-                    typealias Model = ScheduledWriteHistoryMatrix
-                    let entry = try Model.Machine.makeMachine()
-                    var context = CheckingContext(registers: try entry.initialCheckingRegisters())
-                    context.startRecordingActionFailureHistory()
-                    _ = try entry.visitValidationOutcomes(checking: &context) { _, _ in true }
-                        onEvaluationFailure: { _, _ in true }
-                    let history = context.finishRecordingActionFailureHistory().filter { $0.action == 0 }
-                    precondition(history.count == 1 && history[0].reason == .divisionByZero)
-                    var live = entry
-                    do {
-                        try live.send(.literalUnique)
-                        fatalError("Failing action committed")
-                    } catch NativeMachineEvaluationError.divisionByZero {
-                        precondition(live.snapshot == entry.snapshot)
-                    }
-                    let targets = history[0].before.map(\.target)
-                    let values = history[0].before.map(\.value)
-                    if targets == [0, 2, 1] && values == [.int(7), .bool(true), .int(7)] {
-                        print("complete write prefix")
-                    } else if targets == [0, 2] && values == [.int(7), .bool(true)] {
-                        print("rejected omitted y write")
-                    } else {
-                        fatalError("Unexpected recorded prefix: \(history[0].before)")
-                    }
-                }
-            }
-            """#
-        for (expansion, verdict) in [(emitted, "complete write prefix"), (omitted, "rejected omitted y write")] {
-            let run = try runExternalGeneratedConsumer(expansion + client, packageInternal: true)
-            try #require(run.status == 0, "\(run.output)")
-            #expect(run.output.contains(verdict), "\(run.output)")
-        }
     }
 
     @Test("Configured TLC checks reached history, skipped arms and the unchanged sibling relation",

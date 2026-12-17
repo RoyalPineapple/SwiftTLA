@@ -29,7 +29,7 @@ struct SetConfigurationTests {
 
     @Test("Swift set parameters preserve generated types across scenario populations")
     func variesPopulation() throws {
-        let scenarios = try SetConfiguredMachine.Machine.validationScenarios()
+        let scenarios = try SetConfiguredMachine.scenarios()
         #expect(scenarios.count == 2)
         #expect(scenarios.map { $0.configuration.nodes.count } == [1, 3])
         let first = try compiledFixture(SetConfiguredMachine.self, in: "SetConfigurationFixtures.swift").render(validation: scenarios[0])
@@ -104,9 +104,6 @@ struct SetConfigurationTests {
         #expect(parameter.reference == spec.parameters[0].reference)
         #expect(program.bindingTypes[parameter.binder] == .set(.int))
         #expect(program.behavior.parameterDomains[parameter.binder]?.resultType == .set(.set(.int)))
-        for scenario in program.behavior.validationScenarios {
-            #expect(scenario.bindings[parameter.binder]?.resultType == .set(.int))
-        }
         let predicate = try #require(program.behavior.invariants.first { $0.name == "Members" })
         #expect(predicate.predicate.expression.children[1].operation == .boundValue(parameter.binder))
         #expect(predicate.predicate.expression.children[1].resultType == .set(.int))

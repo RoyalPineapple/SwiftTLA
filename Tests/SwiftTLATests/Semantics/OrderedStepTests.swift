@@ -98,41 +98,8 @@ import SwiftSyntax
         _ = try #require(physicalModule.wire)
     }
 
-    @Test("A later checked addition reports the failing operands")
+    @Test("A later checked addition exports its failing operands")
     func laterAdditionFailure() throws {
-        var machine = try OrderedOverflowModel.Machine.makeMachine()
-        let before = machine.snapshot
-        let reason = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-        #expect(throws: reason) {
-            try machine.successors(for: .advance)
-        }
-        #expect(throws: reason) {
-            try machine.successor(for: .advance, matching: before)
-        }
-        #expect(throws: reason) {
-            try machine.send(.advance)
-        }
-        #expect(machine.snapshot == before)
-
-        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-        context.startRecordingOrderedIntAssignmentFailures()
-        var failures: [NativeMachineEvaluationError] = []
-        let found = try machine.visitValidationOutcomes(checking: &context, { _, _ in true },
-            onEvaluationFailure: { action, reason in
-                #expect(action == .advance)
-                failures.append(reason)
-                return true
-            })
-        #expect(!found)
-        #expect(failures == [reason])
-        let observations = try #require(context.orderedIntAssignmentFailures)
-        #expect(observations.count == 1)
-        let observation = try #require(observations.first)
-        #expect(observation.actionOrdinal == 0)
-        #expect(observation.assignmentOrdinal == 2)
-        #expect(observation.preceding == [Int.max])
-        #expect(observation.reason == reason)
-
         let rendered = try compiledFixture(OrderedOverflowModel.self, in: "../../Sources/UpstreamParity/ValidationModels/OrderedOverflowModel.swift").render()
         let lines = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla).split(separator: "\n")
         let laterFailure = try #require(lines.first { $0.hasPrefix("__SwiftTLAOverflowFailure0_1 ==") })

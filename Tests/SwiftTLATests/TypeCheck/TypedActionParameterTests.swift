@@ -105,7 +105,7 @@ struct TypedActionParameterTests {
 
     @Test("Symbolic parameter failures retain the action guard and domain")
     func symbolicEvaluationFailuresUseGuardedDomain() throws {
-        let scenario = try #require(BoundStepEnabledness.Machine.validationScenarios().first)
+        let scenario = try #require(BoundStepEnabledness.scenarios().first)
         let rendered = try compiledFixture(BoundStepEnabledness.self, in: "EnablednessFixtures.swift").render(validation: scenario)
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0(amount) == (((count < 2)) = TRUE /\\ ") })

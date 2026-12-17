@@ -38,21 +38,6 @@ struct IncompleteCounterScenario: ModelValidationScenario {
 }
 
 @TLAModel
-struct RecordedOverflowModel {
-    var count = 9_223_372_036_854_775_807
-
-    @Process("algorithm", label: "RecordedOverflowModel") static func run() async throws {
-        try await advance()
-    }
-
-    @TLAName("advance") mutating func advance() { count += 1 }
-
-    static func scenarios() -> [Machine.ValidationScenario] {
-        [.run("validation", label: "Overflow", checking: [])]
-    }
-}
-
-@TLAModel
 struct InitialFailureWithSiblingModel {
     var divisor: Int = anyOf(Set([0, 1]))
     var quotient: Int

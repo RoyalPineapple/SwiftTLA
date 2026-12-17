@@ -137,16 +137,6 @@ private struct GrowthSample: Sendable {
                     }
                     \#(terminalCheck)
 
-                    var failed = try start(Int.max, ready: true, branch: branch)
-                    let beforeFailure = failed.snapshot
-                    let increment = \#(axis == .forks ? "branch ? 1 : 2" : "1")
-                    do {
-                        try failed.send(first)
-                        preconditionFailure("overflow must refuse the transition")
-                    } catch let error as NativeMachineEvaluationError {
-                        precondition(error == .integerOverflow(.addition, operands: [Int.max, increment]))
-                    }
-                    precondition(failed.snapshot == beforeFailure)
                     var disabled = try start(Int.max, ready: false, branch: branch)
                     let beforeDisabled = disabled.snapshot
                     let enabled = try disabled.isEnabled(first)

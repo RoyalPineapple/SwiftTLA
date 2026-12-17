@@ -33,26 +33,6 @@ struct PendingScan {
 }
 
 @TLAModel
-struct FailingTurn {
-    var prepared = false
-    var started = false
-    var amount = 9_223_372_036_854_775_807
-
-    @Process
-    static func transfer() async throws {
-        try await prepare()
-        try await increment()
-    }
-
-    mutating func prepare() { prepared = true }
-
-    mutating func increment() {
-        started = true
-        amount += 1
-    }
-}
-
-@TLAModel
 struct InterleavedTurns {
     var count = 0
     var total = 0

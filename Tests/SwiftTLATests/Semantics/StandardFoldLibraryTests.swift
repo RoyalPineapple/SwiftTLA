@@ -11,11 +11,6 @@ struct StandardFoldLibraryTests {
         #expect(machine.state.total == -35)
         try machine.send(.empty)
         #expect(machine.state.total == 5)
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 3])) {
-            try machine.send(.overflow)
-        }
-        #expect(machine.snapshot == before)
     }
 
     @Test("Direct Swift uses the same choose, map and combine order")

@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Foundation
 import SwiftParser
 import SwiftSyntax
@@ -8,72 +7,57 @@ import Testing
 
 /// A model generic over its keys. `insert` adds one configured key to `seen` and to the end of `last`,
 /// once. Its states are the sequences of distinct keys.
-@TLAModel(.fixture)
-enum KeyedVisit<Key: TLAKey> {
-    @_FixtureConfiguration struct Configuration: Sendable {
-        let keys: Set<Key>
+@TLAModel
+struct KeyedVisit<Key: TLAKey> {
+    let keys: Set<Key>
+
+    var seen: Set<Key> = []
+    var last: [Key] = []
+
+    @Action("insert") mutating func insert(@In(\Self.keys) key: Key) throws {
+        try require(!seen.contains(key))
+        seen.insert(key)
+        last.append(key)
     }
 
-    @_FixtureState struct State {
-        var seen: Set<Key> = []
-        var last: [Key] = []
-    }
-
-    enum Action: Hashable, Sendable {
-        case insert(key: Key)
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-            Do(Action.Label.insert, over: config.keys) { key in
-                Guard(!state.seen.contains(key))
-                Assign(state.seen, to: state.seen.inserting(key))
-                Assign(state.last, to: state.last.appending(key))
-            }
-            Invariant("seenIsConfigured") { state.seen.isSubset(of: config.keys) }
-            Invariant("lastIsSeen") { state.last.count == state.seen.count }
-        }
-    }
+    @Invariant("seenIsConfigured") var seenIsConfigured: Bool { seen.isSubset(of: keys) }
+    @Invariant("lastIsSeen") var lastIsSeen: Bool { last.count == seen.count }
 }
 
-/// Qualifies configured symbol chains in order and collects the distinct qualified chains.
-@TLAModel(.fixture)
-enum KeyedChains<Key: TLAKey> {
-    @_FixtureConfiguration struct Configuration: Sendable {
-        let namespace: [Key]
-        let chains: [[Key]]
-        let expected: [[Key]]
-        let expectedDistinct: Set<[Key]>
+/// Qualifies configured symbol chains in order and collects the distinct qualified chains. The state keeps its own
+/// copy of the input chains, `heldChains`, because the configuration input already takes the name `chains`.
+@TLAModel
+struct KeyedChains<Key: TLAKey> {
+    let namespace: [Key]
+    let chains: [[Key]]
+    let expected: [[Key]]
+    let expectedDistinct: Set<[Key]>
+
+    var heldChains: [[Key]]
+    var visited: Int = 0
+    var last: [Key] = []
+    var seen: Set<[Key]> = []
+
+    init(namespace: [Key], chains: [[Key]], expected: [[Key]], expectedDistinct: Set<[Key]>) {
+        self.namespace = namespace
+        self.chains = chains
+        self.expected = expected
+        self.expectedDistinct = expectedDistinct
+        heldChains = chains
     }
 
-    @_FixtureState struct State {
-        var chains: [[Key]]
-        var visited: Int = 0
-        var last: [Key] = []
-        var seen: Set<[Key]> = []
+    @Action("qualify") mutating func qualify() throws {
+        try require(visited < heldChains.count)
+        last = namespace + heldChains[visited]
+        visited += 1
+        seen.insert(last)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case qualify
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) {
-            (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope, chains: .value(config.chains))
-
-            Do(Action.qualify) {
-                Guard(state.visited < state.chains.count)
-                state.visited += 1
-                Assign(state.last, to: config.namespace.concatenating(state.chains[state.visited]))
-                Assign(state.seen, to: state.seen.inserting(state.last))
-            }
-            Invariant("InputChains") { state.chains == config.chains }
-            Invariant("QualificationOrder") { state.visited == 0 || state.last == config.expected[state.visited] }
-            Invariant("DistinctQualifications") {
-                state.visited < state.chains.count || state.seen == config.expectedDistinct
-            }
-        }
+    @Invariant("InputChains") var inputChains: Bool { heldChains == chains }
+    // `visited` counts the chains qualified so far, so the latest one is at `visited - 1`.
+    @Invariant("QualificationOrder") var qualificationOrder: Bool { visited == 0 || last == expected[visited - 1] }
+    @Invariant("DistinctQualifications") var distinctQualifications: Bool {
+        visited < heldChains.count || seen == expectedDistinct
     }
 }
 
@@ -99,14 +83,14 @@ let keyTypeParameterFixtures = URL(fileURLWithPath: #filePath)
 /// The source of `KeyedVisit`, as the macro reads it.
 let keyedVisitSource: String = {
     let file = (try? String(contentsOf: keyTypeParameterFixtures, encoding: .utf8)) ?? ""
-    let declaration = Parser.parse(source: file).statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+    let declaration = Parser.parse(source: file).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
         .first { $0.name.text == "KeyedVisit" }
     return declaration?.trimmedDescription ?? ""
 }()
 
-/// The model declaration in `source`.
-func modelDeclaration(_ source: String) throws -> EnumDeclSyntax {
-    try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first)
+/// The first model declaration in `source`: a struct model, or a builder enum that a test still compiles from text.
+func modelDeclaration(_ source: String) throws -> any DeclGroupSyntax {
+    try #require(Parser.parse(source: source).statements.compactMap { $0.item.asProtocol(DeclGroupSyntax.self) }.first)
 }
 
 /// `keyedVisitSource` with `original` replaced by `replacement`, which must occur in it.

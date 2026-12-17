@@ -79,23 +79,6 @@ struct BehavioralMutationTests {
             """, when: mutated)
     }
 
-    @Test("Dropping a superseded RHS replaces overflow and rollback with a successful send", arguments: [false, true])
-    func nativeOmittedOverflowMutation(mutated: Bool) throws {
-        let observation = try nativeObservation(source: overflowSource(mutated: mutated), body: #"""
-            var machine = try SupersededWriteSeed.Machine.makeMachine()
-            let before = machine.snapshot
-            do {
-                try machine.send(.advance)
-                print("success,\(machine.state.count)")
-            } catch NativeMachineEvaluationError.integerOverflow(.addition, let operands) {
-                precondition(operands == [Int.max, 1])
-                precondition(machine.snapshot == before)
-                print("overflow,\(machine.state.count)")
-            }
-            """#)
-        #expect(observation == (mutated ? "success,7" : "overflow,0"))
-    }
-
     @Test("The emitted mutant incorrectly enables the action whose first write overflows",
           .enabled(if: pinnedTLCIsInstalled), arguments: [false, true])
     func configuredOmittedOverflowMutation(mutated: Bool) throws {

@@ -80,29 +80,6 @@ struct TemporalSafetyAtBoundary {
 }
 
 @TLAModel
-struct BoundaryOverflowPrefix {
-    var x: Int = 0
-    var note: Int = 0
-    var sum: Int = 0
-    var limit: Int = 9_223_372_036_854_775_807
-
-    @Action("advance") mutating func advance() throws {
-        try require(x == 0)
-        x = 1
-    }
-
-    @Action("overflow") mutating func overflow() {
-        if x == 1 {
-            note = 7
-            sum = limit + 1
-            note = 8
-        }
-    }
-
-    @Constraint var admitted: Bool { x == 0 }
-}
-
-@TLAModel
 struct BoundaryProbeBeforeStop {
     var x: Int = 0
 

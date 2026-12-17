@@ -146,11 +146,9 @@ enum NestedFieldIdentityProbeFixtures {
                     booleans.either = true
                     booleans.both = false
                     booleans.ready = false
-                    let events = try compare(entry, expected: [.combine: arithmetic, .compare: comparisons, .lazy: booleans],
-                                             failures: [.division: .divisionByZero], state: { $0.state })
-                    precondition(events.isEmpty)
+                    try compare(entry, expected: [.combine: arithmetic, .compare: comparisons, .lazy: booleans], state: { $0.state })
                 }
-                print("signed: two starts, six commits, two reached divisions by zero")
+                print("signed: two starts, six commits")
             }
 
             static func wide() throws {
@@ -164,54 +162,23 @@ enum NestedFieldIdentityProbeFixtures {
                     booleans.either = true
                     booleans.both = false
                     booleans.ready = false
-                    let overflow = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-                    let events = try compare(entry, expected: [.lazy: booleans],
-                                             failures: [.overflow: overflow, .lazyOverflow: overflow], state: { $0.state })
-                    precondition(events.count == 2 && Set(events.map(\.actionOrdinal)) == [1, 2])
-                    for event in events {
-                        precondition(event.assignmentOrdinal == 3 && event.preceding == [23, Int.max] && event.reason == overflow)
-                    }
+                    try compare(entry, expected: [.lazy: booleans], state: { $0.state })
                 }
-                print("wide: two starts, two commits, four first overflows with both preceding bindings")
+                print("wide: two starts, two commits")
             }
 
             static func compare<Machine: PublicDispatchMachine, State: Equatable>(
-                _ entry: Machine, expected: [Machine.Action: State], failures: [Machine.Action: NativeMachineEvaluationError],
-                state: (Machine) -> State
-            ) throws -> [NativeOrderedIntAssignmentFailure] {
-                let before = entry.snapshot
-                var context = CheckingContext(registers: try entry.initialCheckingRegisters())
-                context.startRecordingOrderedIntAssignmentFailures()
-                var observed: [Machine.Action: [Machine.Snapshot]] = [:]
-                var errors: [Machine.Action: [NativeMachineEvaluationError]] = [:]
-                let found = try entry.visitValidationOutcomes(checking: &context) { label, next in
-                    observed[label, default: []].append(next.snapshot)
-                    return true
-                } onEvaluationFailure: { label, reason in
-                    errors[label, default: []].append(reason)
-                    return true
-                }
-                precondition(found && Set(observed.keys) == Set(expected.keys))
-                precondition(errors == failures.mapValues { [$0] })
-                precondition(entry.snapshot == before)
-                for (label, wanted) in failures {
-                    var rejected = entry
-                    do {
-                        try rejected.send(label)
-                        preconditionFailure("An action failure committed")
-                    } catch let reason as NativeMachineEvaluationError {
-                        precondition(reason == wanted)
-                    }
-                    precondition(rejected.snapshot == before)
-                }
+                _ entry: Machine, expected: [Machine.Action: State], state: (Machine) -> State
+            ) throws {
                 for (label, wanted) in expected {
+                    var context = CheckingContext(registers: try entry.initialCheckingRegisters())
+                    let observed = try entry.successors(for: label, checking: &context).map(\.snapshot)
                     var sent = entry
                     try sent.send(label)
-                    precondition(state(sent) == wanted && observed[label] == [sent.snapshot])
+                    precondition(state(sent) == wanted && observed == [sent.snapshot])
                     let successors = try sent.successors()
                     precondition(successors.isEmpty)
                 }
-                return context.orderedIntAssignmentFailures ?? []
             }
         }
         """#

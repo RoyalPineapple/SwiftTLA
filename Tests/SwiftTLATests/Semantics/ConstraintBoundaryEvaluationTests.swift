@@ -3,40 +3,6 @@ import SwiftTLA
 import Testing
 
 struct ConstraintBoundaryEvaluationTests {
-    @Test("The excluded successor x=3 still exposes the reached division by zero")
-    func reportsFailureOnExcludedSuccessor() throws {
-        let machine = try BoundaryDivision.Machine.makeMachine()
-        let failure = MachineActionEvaluationFailure(action: BoundaryDivision.Action.divide, reason: .divisionByZero)
-        #expect(throws: failure) {
-            try machine.checkReport(properties: [], checkDeadlock: false, maximumStates: 20)
-        }
-    }
-}
-
-extension ConstraintBoundaryEvaluationTests {
-    @Test("The same failure reaches admission, action rejection, an excluded initial probe and invariant precedence")
-    func divisionBoundaryVariants() throws {
-        let admitted = try DivisionAdmission.Machine.makeMachine(configuration: .init(
-            stateLimit: 4, limitActions: false, guardDivision: false))
-        let rejectedAction = try DivisionAdmission.Machine.makeMachine(configuration: .init(
-            stateLimit: 4, limitActions: true, guardDivision: false))
-        var excludedInitial = try DivisionAdmission.Machine.makeMachine(configuration: .init(
-            stateLimit: 3, limitActions: false, guardDivision: false))
-        for _ in 0..<3 { try excludedInitial.send(.inc) }
-        try #require(excludedInitial.state.x == 3)
-        let initialAdmitted = try excludedInitial.satisfiesStateConstraint()
-        try #require(!initialAdmitted)
-        let failure = MachineActionEvaluationFailure(action: DivisionAdmission.Action.divide, reason: .divisionByZero)
-        let cases: [(DivisionAdmission.Machine, Set<DivisionAdmission.Machine.Property>)] = [
-            (admitted, []), (rejectedAction, []), (excludedInitial, []), (admitted, [.BeforeZeroDivisor])
-        ]
-        for (start, properties) in cases {
-            #expect(throws: failure) {
-                try start.checkReport(properties: properties, checkDeadlock: false, maximumStates: 20)
-            }
-        }
-    }
-
     @Test("The check cannot report a failure beyond its boundary or from a skipped branch")
     func unobservedDivisionDoesNotFail() throws {
         let beforeBoundary = try DivisionAdmission.Machine.makeMachine(configuration: .init(
@@ -73,25 +39,6 @@ extension ConstraintBoundaryEvaluationTests {
         try #require(retained.map(\.target.state.receipt) == [1])
         try #require(graph.transitions.keys.allSatisfy { $0.state.x == 0 })
         print("Semantic probe · evaluation-boundary-context · native=actual register and level with isolated writes")
-    }
-
-    @Test("An excluded arrival carries the actual failed site and its unread preceding write")
-    func boundaryOverflowRetainsUnreadWrite() throws {
-        let machine = try BoundaryOverflowPrefix.Machine.makeMachine()
-        let expected = NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])
-        do {
-            _ = try machine.checkReport(properties: [], checkDeadlock: false, maximumStates: 5)
-            Issue.record("Expected checked overflow on the excluded arrival")
-        } catch let failure as MachineActionEvaluationFailure<BoundaryOverflowPrefix.Action> {
-            try #require(failure.action == .overflow && failure.reason == expected)
-            let ordered = try #require(failure.orderedFailure)
-            try #require(ordered.action == 1 && ordered.target == 2 && ordered.reason == expected)
-            try #require(ordered.before.map(\.target) == [1])
-            try #require(ordered.before.map(\.value) == [.int(7)])
-            try #require(ordered.site != ordered.before[0].binding)
-            print("Semantic probe · evaluation-boundary-overflow · native=unread prefix write 7")
-        }
-        #expect(machine.state.x == 0 && machine.state.note == 0 && machine.state.sum == 0)
     }
 
     @Test("Pinned TLC reports the generated evaluation invariant at the excluded x=3 arrival",
