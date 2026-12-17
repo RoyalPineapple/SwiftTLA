@@ -15,7 +15,7 @@ private extension RenderedEvaluationFailure.Payload {
         }
     }
 
-    var actionOperands: (stem: String, value: String)? {
+    var actionOperands: (stem: String, value: TLASpelling)? {
         switch self {
         case .overflow(_, let operands, _): ("OverflowOperands", operands)
         case .divisionByZero(let divisor): ("DivisionByZeroDivisor", divisor)
@@ -938,7 +938,7 @@ extension CompiledModuleMetadata {
                 var failureName = "__SwiftTLAChoiceFailure\(index)"
                 while occupied.contains(failureName) { failureName += "_" }
                 let failureHeader = parameters.isEmpty ? failureName : "\(failureName)(\(parameters))"
-                let declaration = "\(failureHeader) == \(failure)"
+                let declaration = "\(failureHeader) == \(failure.text)"
                 lines.append(.rendered(declaration))
                 evaluationFailureDeclarations.append(declaration)
                 occupied.insert(failureName)
@@ -952,10 +952,10 @@ extension CompiledModuleMetadata {
                 var seen: Set<String> = []
                 let parameters = try bindings.map(renderer.binderName).filter { seen.insert($0).inserted }
                 let call = "\(name)(\(parameters.joined(separator: ", ")))"
-                let declaration = "LOCAL \(call) == \(predicate)"
+                let declaration = "LOCAL \(call) == \(predicate.text)"
                 evaluationFailureDeclarations.append(declaration)
                 lines.append(.rendered(declaration))
-                return call
+                return TLASpelling(text: call)
             }
             let failures = try renderer.evaluationFailures(action.body, ordinal: action.id.ordinal, sharing: scope)
             var orderedSites: [RenderedActionFailureSite] = []
@@ -967,7 +967,7 @@ extension CompiledModuleMetadata {
                 var failureName = "__SwiftTLA\(stem)Failure\(suffix)"
                 while occupied.contains(failureName) { failureName += "_" }
                 let failureHeader = parameters.isEmpty ? failureName : "\(failureName)(\(parameters))"
-                let failureDeclaration = "\(failureHeader) == \(failure.predicate)"
+                let failureDeclaration = "\(failureHeader) == \(failure.predicate.text)"
                 lines.append(.rendered(failureDeclaration))
                 evaluationFailureDeclarations.append(failureDeclaration)
                 occupied.insert(failureName)
@@ -976,7 +976,7 @@ extension CompiledModuleMetadata {
                     var operandsName = "__SwiftTLA\(operands.stem)\(suffix)"
                     while occupied.contains(operandsName) { operandsName += "_" }
                     let operandsHeader = parameters.isEmpty ? operandsName : "\(operandsName)(\(parameters))"
-                    let operandsDeclaration = "\(operandsHeader) == \(operands.value)"
+                    let operandsDeclaration = "\(operandsHeader) == \(operands.value.text)"
                     lines.append(.rendered(operandsDeclaration))
                     evaluationFailureDeclarations.append(operandsDeclaration)
                     occupied.insert(operandsName)
@@ -996,7 +996,7 @@ extension CompiledModuleMetadata {
                         var beforeName = "__SwiftTLAOverflowBefore\(suffix)"
                         while occupied.contains(beforeName) { beforeName += "_" }
                         let beforeHeader = parameters.isEmpty ? beforeName : "\(beforeName)(\(parameters))"
-                        let declaration = "\(beforeHeader) == (IF \(failureHeader) THEN \(before) ELSE <<>>)"
+                        let declaration = "\(beforeHeader) == (IF \(failureHeader) THEN \(before.text) ELSE <<>>)"
                         lines.append(.rendered(declaration))
                         evaluationFailureDeclarations.append(declaration)
                         occupied.insert(beforeName)
@@ -1010,7 +1010,7 @@ extension CompiledModuleMetadata {
                 var historyName = "__SwiftTLAActionFailureHistory\(index)"
                 while occupied.contains(historyName) { historyName += "_" }
                 let historyHeader = parameters.isEmpty ? historyName : "\(historyName)(\(parameters))"
-                lines.append(.rendered("\(historyHeader) == \(history)"))
+                lines.append(.rendered("\(historyHeader) == \(history.text)"))
                 occupied.insert(historyName)
             }
             // Preserve callback precedence without imposing a traversal order on independent alternatives.
@@ -1035,7 +1035,7 @@ extension CompiledModuleMetadata {
                 var name = "__SwiftTLAAnyEvaluationFailure\(index)"
                 while occupied.contains(name) { name += "_" }
                 let header = parameters.isEmpty ? name : "\(name)(\(parameters))"
-                let declaration = "\(header) == \(aggregate)"
+                let declaration = "\(header) == \(aggregate.text)"
                 lines.append(.rendered(declaration))
                 evaluationFailureDeclarations.append(declaration)
                 actionFailures[emittedName] = name
@@ -1103,12 +1103,12 @@ extension CompiledModuleMetadata {
             case .value(let expression):
                 let assignment = try TLAExpressionSource.reference(name).infix(.equal, renderer.stateSource(expression))
                 return try renderer.evaluationDefined(expression)
-                    .map { try TLAExpressionSource.parsed($0).ifThen(assignment, otherwise: .literal(.bool(false))) } ?? assignment
+                    .map { try TLAExpressionSource.assembled($0).ifThen(assignment, otherwise: .literal(.bool(false))) } ?? assignment
             case .memberOf(let set):
                 let literal = set.computation
                 let defined = try renderer.evaluationDefined(set)
                 func guarded(_ predicate: TLAExpressionSource) throws -> TLAExpressionSource {
-                    try defined.map { try TLAExpressionSource.parsed($0).ifThen(predicate, otherwise: .literal(.bool(false))) }
+                    try defined.map { try TLAExpressionSource.assembled($0).ifThen(predicate, otherwise: .literal(.bool(false))) }
                         ?? predicate
                 }
                 if case .randomSubset = literal.operation {
@@ -1158,7 +1158,7 @@ extension CompiledModuleMetadata {
             }
             selectedInitialInvariant = invariant
             if let guard_ = try renderer.evaluationDefined(invariant.predicate.expression) {
-                initialPredicates.append(try .parsed(guard_).ifThen(.reference(invariant.name), otherwise: .literal(.bool(false))))
+                initialPredicates.append(try .assembled(guard_).ifThen(.reference(invariant.name), otherwise: .literal(.bool(false))))
             } else {
                 initialPredicates.append(try .reference(invariant.name))
             }
@@ -1261,10 +1261,10 @@ extension CompiledModuleMetadata {
                 while occupied.contains(name) { name += "_" }
                 occupied.insert(name)
                 let call = name + parameters
-                let definition = "\(call) == \(condition)"
+                let definition = "\(call) == \(condition.text)"
                 reachedPrefixes.append((call, definition))
                 lines.append(.rendered(definition))
-                return call
+                return TLASpelling(text: call)
             }
             if failures.isEmpty {
                 switch site?.initialization {
@@ -1285,10 +1285,11 @@ extension CompiledModuleMetadata {
                     var name = "__SwiftTLA\(namePrefix)FailedOperands\(suffix)"
                     while occupied.contains(name) { name += "_" }
                     occupied.insert(name)
-                    return (name, value)
+                    return (name, value.text)
                 }
-                var relation = failure.predicate
-                var selection = failure.predicate
+                // shortcut: module definitions are still written as text; the module tree replaces this.
+                var relation = failure.predicate.text
+                var selection = failure.predicate.text
                 var record: String?
                 var events: String?
                 if case .overflow(.addition, let operands, _) = payload, let siteOrdinal {
@@ -1297,16 +1298,17 @@ extension CompiledModuleMetadata {
                         .map { variable in
                             "[name |-> \(TLAValue.string(variable.formalName)), value |-> \(prefixNames[variable.id]!)]"
                         }.joined(separator: ", ")
-                    let event = "[site |-> \(siteOrdinal), kind |-> \"integerOverflow.addition\", operands |-> \(operands), before |-> <<\(before)>>]"
-                    record = "(IF \(failure.predicate) THEN \(event) ELSE FALSE)"
+                    let event = "[site |-> \(siteOrdinal), kind |-> \"integerOverflow.addition\", "
+                        + "operands |-> \(operands.text), before |-> <<\(before)>>]"
+                    record = "(IF \(failure.predicate.text) THEN \(event) ELSE FALSE)"
                     if requiredInitialFailures.events {
-                        events = "(IF \(failure.predicate) THEN {\(event)} ELSE {})"
+                        events = "(IF \(failure.predicate.text) THEN {\(event)} ELSE {})"
                     }
                 } else {
                     initialFailureRecordEligible = false
                 }
                 if let evidence {
-                    relation = "(IF \(failure.predicate) THEN \(evidence.name) = \(evidence.value) ELSE FALSE)"
+                    relation = "(IF \(failure.predicate.text) THEN \(evidence.name) = \(evidence.value) ELSE FALSE)"
                 }
                 for prior in prefix.reversed() {
                     let binder = prefixNames[prior.variable]!
@@ -1324,7 +1326,7 @@ extension CompiledModuleMetadata {
                         let selected = "(LET \(binder) == \(value) IN \(selection))"
                         record = record.map { "(LET \(binder) == \(value) IN \($0))" }
                         events = events.map { "(LET \(binder) == \(value) IN \($0))" }
-                        let defined = try renderer.evaluationDefined(expression, stateNames: prefixNames)
+                        let defined = try renderer.evaluationDefined(expression, stateNames: prefixNames)?.text
                         relation = defined
                             .map { "(IF \($0) THEN \(bound) ELSE FALSE)" } ?? bound
                         selection = defined
@@ -1339,7 +1341,7 @@ extension CompiledModuleMetadata {
                         let domain = try renderer.state(expression, stateNames: prefixNames)
                         let bound = "(\\E \(binder) \\in \(domain): \(relation))"
                         let selected = "(\\E \(binder) \\in \(domain): \(selection))"
-                        let defined = try renderer.evaluationDefined(expression, stateNames: prefixNames)
+                        let defined = try renderer.evaluationDefined(expression, stateNames: prefixNames)?.text
                         relation = defined
                             .map { "(IF \($0) THEN \(bound) ELSE FALSE)" } ?? bound
                         selection = defined

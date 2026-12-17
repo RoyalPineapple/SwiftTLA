@@ -57,6 +57,7 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
             switch part {
             case .operand(let operand): template.append(operand)
             case .literal(let fragment): template.append(fragment)
+            case .nested(let nested): template.append(nested: nested)
             }
         }
         return try assembled(template)
@@ -223,15 +224,23 @@ package enum TLAQuantifier: String, Sendable, CaseIterable {
 }
 
 /// TLA+ source with marked operands, written with string interpolation.
-/// An interpolated `TLAExpressionSource` or `ExprSyntax` is an operand; `\(raw:)` and other values are text.
-package struct TLASourceTemplate: ExpressibleByStringInterpolation, Sendable {
-    package enum Piece: Sendable {
+/// An interpolated `TLAExpressionSource` or `ExprSyntax` is an operand, and an interpolated template is
+/// a nested part that becomes an operand when it is one expression; `\(raw:)` and other values are text.
+package struct TLASourceTemplate: ExpressibleByStringInterpolation, Equatable, Sendable {
+    package indirect enum Piece: Sendable {
         case literal(String)
         case operand(TLAExpressionSource)
+        case nested(TLASourceTemplate)
     }
 
     package private(set) var pieces: [Piece] = []
     package init(stringLiteral value: String) { if !value.isEmpty { pieces = [.literal(value)] } }
+
+    /// A spelling that is all text, such as a generated name or an already written fragment.
+    package init(text: String) { self.init(stringLiteral: text) }
+
+    /// A spelling that is one finished expression.
+    package init(_ operand: TLAExpressionSource) { pieces = [.operand(operand)] }
 
     package init(stringInterpolation: Interpolation) { self = stringInterpolation.template }
 
@@ -241,8 +250,20 @@ package struct TLASourceTemplate: ExpressibleByStringInterpolation, Sendable {
             switch $0 {
             case .literal(let text): text
             case .operand(let operand): operand.description
+            case .nested(let template): template.text
             }
         }.joined()
+    }
+
+    package var isEmpty: Bool { pieces.isEmpty }
+
+    package static func == (lhs: Self, rhs: Self) -> Bool { lhs.text.utf8.elementsEqual(rhs.text.utf8) }
+
+    /// The two spellings written one after the other.
+    package static func + (lhs: Self, rhs: Self) -> Self {
+        var result = lhs
+        result.append(rhs)
+        return result
     }
 
     package var operandCount: Int {
@@ -268,9 +289,15 @@ package struct TLASourceTemplate: ExpressibleByStringInterpolation, Sendable {
         for piece in other.pieces {
             switch piece {
             case .literal(let text): append(text)
-            case .operand(let operand): pieces.append(.operand(operand))
+            case .operand, .nested: pieces.append(piece)
             }
         }
+    }
+
+    /// A nested part: an operand when it reads as one expression keeping the grouping around it,
+    /// otherwise its spelling in place.
+    package mutating func append(nested template: TLASourceTemplate) {
+        if !template.pieces.isEmpty { pieces.append(.nested(template)) }
     }
 
     package static func list(
@@ -295,6 +322,8 @@ package struct TLASourceTemplate: ExpressibleByStringInterpolation, Sendable {
         package mutating func appendInterpolation(_ operand: TLAExpressionSource) { template.append(operand) }
 
         package mutating func appendInterpolation(_ operand: ExprSyntax) { template.append(operand) }
+
+        package mutating func appendInterpolation(_ nested: TLASourceTemplate) { template.append(nested: nested) }
 
         package mutating func appendInterpolation(raw value: String) { template.append(value) }
 
@@ -338,14 +367,22 @@ extension ExprSyntax {
     /// time with each operand's outline, in which every bracketed part of the operand is
     /// one name, and each outline must stay one expression.
     package static func assembled(_ template: TLASourceTemplate) -> ExprSyntax? {
+        TemplateResolution(template).expression
+    }
+
+    fileprivate static func assembled(pieces: [TLASourceTemplate.Piece]) -> ExprSyntax? {
         var operands: [ExprSyntax] = []
         var skeleton = ""
         var outline = TLASourceOutline()
-        for piece in template.pieces {
+        for piece in pieces {
             switch piece {
             case .literal(let text):
                 skeleton += text
                 outline.text += text
+            case .nested(let template):
+                // Resolution replaces every nested part before assembly.
+                skeleton += template.text
+                outline.text += template.text
             case .operand(let source):
                 let operand = source.expression
                 let name = TLASourceOutline.placeholder(operands.count)
@@ -370,6 +407,51 @@ extension ExprSyntax {
 
     package var isNegation: Bool {
         self.as(PrefixOperatorExprSyntax.self)?.operator.text == "-"
+    }
+}
+
+/// A template with each nested part decided: an operand when the part assembles as one expression
+/// that keeps its grouping in place, otherwise the part's own resolved spelling. Closed parts can
+/// never regroup, so when the whole does not read back, only open parts are written in place.
+private struct TemplateResolution {
+    var expression: ExprSyntax?
+    var pieces: [TLASourceTemplate.Piece]
+
+    init(_ template: TLASourceTemplate) {
+        let children = template.pieces.compactMap { piece -> TemplateResolution? in
+            guard case .nested(let nested) = piece else { return nil }
+            return TemplateResolution(nested)
+        }
+        func pieces(splicingOpen: Bool) -> [TLASourceTemplate.Piece] {
+            var result: [TLASourceTemplate.Piece] = []
+            var next = children.makeIterator()
+            for piece in template.pieces {
+                guard case .nested = piece, let child = next.next() else {
+                    result.append(piece)
+                    continue
+                }
+                if let expression = child.expression, !(splicingOpen && !expression.isClosed) {
+                    result.append(.operand(.syntax(expression)))
+                } else {
+                    result += child.pieces
+                }
+            }
+            return result
+        }
+        let first = pieces(splicingOpen: false)
+        if let expression = ExprSyntax.assembled(pieces: first) {
+            self.expression = expression
+            self.pieces = first
+            return
+        }
+        guard children.contains(where: { $0.expression.map { !$0.isClosed } ?? false }) else {
+            self.expression = nil
+            self.pieces = first
+            return
+        }
+        let second = pieces(splicingOpen: true)
+        self.expression = ExprSyntax.assembled(pieces: second)
+        self.pieces = second
     }
 }
 
@@ -485,4 +567,12 @@ extension TLAExpressionSource {
 package func orderedLiteralElements<Node: SyntaxProtocol>(_ elements: [Node]) -> [Node] {
     let keyed = elements.map { ($0, $0.trimmedDescription) }
     return keyed.sorted { $0.1.utf8.lexicographicallyPrecedes($1.1.utf8) }.map(\.0)
+}
+
+extension DefaultStringInterpolation {
+    /// A spelling holds expression trees, so it never flattens into a `String` by accident; read `text` instead.
+    @available(*, deprecated, message: "interpolate the spelling into a TLASourceTemplate, or read its text")
+    package mutating func appendInterpolation(_ spelling: TLASourceTemplate) {
+        appendLiteral(spelling.text)
+    }
 }

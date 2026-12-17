@@ -56,7 +56,7 @@ struct TypedSignedArithmeticRenderingTests {
         #expect(failures[0].predicate == "~(-2 # 0)")
         #expect(failures[1].predicate == "(IF -2 # 0 THEN ~(-2 > 0) ELSE FALSE)")
         #expect(moduloDivisor == "-2" && negativeDivisor == "-2")
-        #expect(failures[2].predicate.hasPrefix("(IF -2 # 0 THEN (IF -2 > 0 THEN "))
+        #expect(failures[2].predicate.text.hasPrefix("(IF -2 # 0 THEN (IF -2 > 0 THEN "))
         let maximum = "((9 * 1000000000 + 223372036) * 1000000000 + 854775807)"
         #expect(additionOperands == "<<\(maximum), 1>>")
         #expect(divisionDivisor == "(5 % -2)")

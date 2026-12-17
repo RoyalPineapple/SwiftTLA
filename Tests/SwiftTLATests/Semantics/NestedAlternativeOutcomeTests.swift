@@ -77,7 +77,7 @@ struct NestedAlternativeOutcomeTests {
         #expect(try !usesExpectedSlotOnce(renderer.action(duplicate)))
 
         let history = try #require(try renderer.evaluationFailures(original, ordinal: 0).history)
-        let entries = history.components(separatedBy: "[source |-> ").dropFirst()
+        let entries = history.text.components(separatedBy: "[source |-> ").dropFirst()
         #expect(entries.count == 4)
         for (arm, binder) in [(leftArm, first), (rightArm, second)] {
             let route = "branch |-> \(arm), site |-> \(binder.ordinal), target |-> \(written.ordinal),"

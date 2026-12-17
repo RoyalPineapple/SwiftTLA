@@ -470,8 +470,8 @@ struct TLAEmitterTests {
             choicePredicate = "((\(literal)) = TRUE /\\ \(choicePredicate))"
             anyPredicate = "(IF \(literal) THEN \(anyPredicate) ELSE FALSE)"
         }
-        #expect(try renderer.choiceFailure(nested) == choicePredicate)
-        #expect(try renderer.anyFailurePredicate(nested) == anyPredicate)
+        #expect(try renderer.choiceFailure(nested)?.text == choicePredicate)
+        #expect(try renderer.anyFailurePredicate(nested)?.text == anyPredicate)
 
         let specification = TLASpec(name: "DirectAssignmentOutput", variables: [
             .init(name: "result", initial: .int(0))
@@ -499,7 +499,7 @@ struct TLAEmitterTests {
         #expect(guarded.map(\.payload.operands) == direct.map(\.payload.operands))
         let prefix = String(repeating: "((TRUE) = TRUE /\\ ", count: 64)
         let suffix = String(repeating: ")", count: 64)
-        #expect(guarded.map(\.predicate) == direct.map { prefix + $0.predicate + suffix })
+        #expect(guarded.map(\.predicate.text) == direct.map { prefix + $0.predicate.text + suffix })
     }
 
     @Test("A failed first scheduled write has an empty prefix and a direct failure has no write prefix")
@@ -526,7 +526,7 @@ struct TLAEmitterTests {
         #expect(unavailable == nil)
         #expect(empty == "<<>>")
         #expect(direct.history == nil)
-        #expect(scheduled.history?.contains("before |-> <<>>") == true)
+        #expect(scheduled.history?.text.contains("before |-> <<>>") == true)
     }
 
     @Test("Infallible assignments do not emit an evaluation-failure invariant")
@@ -560,7 +560,7 @@ struct TLAEmitterTests {
         let failures = try renderer.evaluationFailures(action, ordinal: 0).sites
         #expect(failures.contains {
             if case .divisionByZero = $0.payload {
-                return $0.predicate.contains("ENABLED (result' = 1)")
+                return $0.predicate.text.contains("ENABLED (result' = 1)")
             }
             return false
         })
@@ -570,7 +570,7 @@ struct TLAEmitterTests {
         let choice = IRExpr(operation: .choose(BinderID(ordinal: 0)), resultType: .int,
             children: [empty, yes])
         let chosen = IRAction.and(.assign(variable, one), .assign(variable, choice))
-        #expect(try renderer.choiceFailure(chosen)?.contains("ENABLED (result' = 1)") == true)
+        #expect(try renderer.choiceFailure(chosen)?.text.contains("ENABLED (result' = 1)") == true)
     }
 
     @Test("An undefined existential domain disables its TLA action and reports the failure")
@@ -682,7 +682,7 @@ struct TLAEmitterTests {
         let value = try renderer.state(integers)
         let failure = try #require(renderer.expressionEvaluationFailures(integers).first)
         #expect(value.contains("IsCheckedSequence2(items)"))
-        #expect(failure.predicate.contains("IsCheckedSequence2(items)"))
+        #expect(failure.predicate.text.contains("IsCheckedSequence2(items)"))
         #expect(try renderer.state(strings).contains("IsCheckedSequence3(items)"))
         #expect(operators.definitions.count == 2)
         let substituted = try renderer.state(integers, stateNames: [id: "previousWrite"])

@@ -193,7 +193,7 @@ internal struct PlusCalEmitter {
 
     private func definedness(of value: IRExpr) throws -> [String] {
         guard let source = try formalRenderer.evaluationDefined(value) else { return [] }
-        return ["when \(source);"]
+        return ["when \(source.text);"]
     }
 
     private func expression(_ value: IRExpr) throws -> String {
