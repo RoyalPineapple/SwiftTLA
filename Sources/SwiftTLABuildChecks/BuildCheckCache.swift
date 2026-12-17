@@ -31,7 +31,8 @@ public struct BuildCheckCache: Sendable {
         // Check the invocation before lookup. Even a valid receipt for the supplied request cannot authorize another scenario.
         try request.validate(scenario: scenario)
         guard origin.isValid else { throw BuildCheckError.invalidOrigin }
-        let population: String? = if inputs != nil, request.stateComparison == .exact, request.hasStableCacheInputs {
+        let population: String? = if inputs != nil, Scenario.self is any _GeneratedBuildCheckScenario.Type,
+                                     request.stateComparison == .exact, request.hasStableCacheInputs {
             try? BuildCheckPopulation.digest(starts: scenario.initialMachines())
         } else {
             nil
