@@ -82,7 +82,7 @@ struct BuildCheckTests {
     @Test("A full message queue keeps a held property from passing a strict build or being reused")
     func fullQueueIsIncomplete() throws {
         let scenario = CapacityOne.Machine.ValidationScenario.run("one waiting", checking: [.NoThreeWaiting], deadlock: nil)
-        let request = try BuildCheckRequest(name: "queue", scenario: scenario, maximumStates: 100, timeoutSeconds: 30)
+        let request = try BuildCheckRequest(name: "queue", scenario: scenario, maximumStates: 100)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let cache = BuildCheckCache(directory: directory)
@@ -115,7 +115,7 @@ struct BuildCheckTests {
         }
         let queue = CapacityOne.Machine.ValidationScenario.run("one waiting", checking: [],
             expectingViolations: [.NoThreeWaiting], deadlock: nil)
-        let queueRequest = try BuildCheckRequest(name: "queue", scenario: queue, maximumStates: 100, timeoutSeconds: 30)
+        let queueRequest = try BuildCheckRequest(name: "queue", scenario: queue, maximumStates: 100)
         let full = try diagnostic(BuildCheck.run(request: queueRequest, scenario: queue, origin: origin))
         #expect(full.contains("was satisfied, expected violated. Search limits: a full message queue rejected steps."))
 
@@ -138,13 +138,10 @@ struct BuildCheckTests {
 
         let full = Scenario.run("full", configuration: .init(violate: false), checking: [.bounded], deadlock: nil)
         #expect(throws: BuildCheckError.invalidBudget) { try request(for: full, limit: 0) }
-        #expect(throws: BuildCheckError.invalidBudget) {
-            try BuildCheckRequest(name: "check", scenario: full, maximumStates: 8, timeoutSeconds: .infinity)
-        }
     }
 
     private func request(for scenario: Scenario, limit: Int = 8) throws -> BuildCheckRequest {
-        try .init(name: "counter-check", scenario: scenario, maximumStates: limit, timeoutSeconds: 30)
+        try .init(name: "counter-check", scenario: scenario, maximumStates: limit)
     }
 }
 #endif

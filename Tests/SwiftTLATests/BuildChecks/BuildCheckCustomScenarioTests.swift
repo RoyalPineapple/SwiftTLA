@@ -9,8 +9,8 @@ struct BuildCheckCustomScenarioTests {
     func customScenarioCannotReuseProjectedStarts() throws {
         let safe = HandwrittenScenario(violate: false)
         let broken = HandwrittenScenario(violate: true)
-        let request = try BuildCheckRequest(name: "handwritten", scenario: safe, maximumStates: 8, timeoutSeconds: 30)
-        let secondRequest = try BuildCheckRequest(name: "handwritten", scenario: broken, maximumStates: 8, timeoutSeconds: 30)
+        let request = try BuildCheckRequest(name: "handwritten", scenario: safe, maximumStates: 8)
+        let secondRequest = try BuildCheckRequest(name: "handwritten", scenario: broken, maximumStates: 8)
         #expect(request == secondRequest)
 
         let safeStarts = try safe.initialMachines()
@@ -54,7 +54,7 @@ struct BuildCheckCustomScenarioTests {
     }
 
     private func expectIncomplete(_ scenario: HandwrittenScenario, maximumStates: Int, issue: String) throws {
-        let request = try BuildCheckRequest(name: "handwritten", scenario: scenario, maximumStates: maximumStates, timeoutSeconds: 30)
+        let request = try BuildCheckRequest(name: "handwritten", scenario: scenario, maximumStates: maximumStates)
         let tools = ["checker": "custom-scenario-control"]
         let result = try BuildCheck.run(request: request, scenario: scenario, origin: .init(runID: "incomplete", toolVersions: tools))
         #expect(result.receipt.scope.stop == .exhausted)

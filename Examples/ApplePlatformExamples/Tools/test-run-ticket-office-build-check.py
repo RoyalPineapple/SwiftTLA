@@ -32,8 +32,7 @@ output = {{
             "compilationIdentity": "identity", "properties": {{request["property"]: expected}},
             "configuration": [{{"name": "reserveFirst",
                                 "value": {{"version": 1, "tag": "bool", "value": request["reserveFirst"]}}}}],
-            "stateComparison": request["comparison"], "maximumStates": request["maximumStates"],
-            "timeoutSeconds": request["timeoutSeconds"]}},
+            "stateComparison": request["comparison"], "maximumStates": request["maximumStates"]}},
         "scope": {{
             "stop": "exhausted", "identity": "fullSnapshot", "comparison": request["comparison"],
             "behavior": "specification", "startingSelection": "configuredCandidates",
@@ -104,6 +103,13 @@ class SupervisorTests(unittest.TestCase):
         warned = self.supervise(issue, "--policy", "warn")
         self.assertEqual(warned.returncode, 0, warned.stderr)
         self.assertRegex(warned.stderr, "(?m)^warning: .*exact completion evidence is incomplete")
+
+    def test_rejects_a_deadline_it_cannot_enforce(self):
+        for seconds in ("0", "-1", "inf", "nan"):
+            with self.subTest(seconds):
+                result = self.supervise("", f"--timeout={seconds}")
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("must be positive finite limits", result.stderr)
 
     def test_rejects_a_missing_requested_property(self):
         self.assertRejected('receipt["properties"] = {}', "incomplete or inconsistent scope")

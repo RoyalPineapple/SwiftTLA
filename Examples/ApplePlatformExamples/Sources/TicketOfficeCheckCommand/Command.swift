@@ -10,7 +10,6 @@ public enum TicketOfficeCheckCommand {
         let property: String
         let expectation: ValidationExpectation
         let maximumStates: Int
-        let timeoutSeconds: Double
         let comparison: NativeStateComparison
         let strict: Bool
         let toolVersions: [String: String]
@@ -64,7 +63,7 @@ public enum TicketOfficeCheckCommand {
             configuration: .init(reserveFirst: input.reserveFirst),
             checking: expectsViolation ? [] : [.oneSeat], expectingViolations: expectsViolation ? [.oneSeat] : [], deadlock: nil)
         let request = try BuildCheckRequest(name: "oneSeat", scenario: scenario, maximumStates: input.maximumStates,
-            timeoutSeconds: input.timeoutSeconds, stateComparison: input.comparison)
+            stateComparison: input.comparison)
         let origin = BuildCheckOrigin(runID: input.runID, toolVersions: input.toolVersions)
         if let file = input.manifest, let directory = input.cacheDirectory, let stage = input.stagingDirectory {
             let manifest = try JSONDecoder().decode(BuildCheckInputManifest.self, from: Data(contentsOf: URL(fileURLWithPath: file)))

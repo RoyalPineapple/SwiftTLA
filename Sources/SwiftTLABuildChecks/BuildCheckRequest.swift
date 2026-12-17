@@ -43,17 +43,16 @@ public struct BuildCheckRequest: Codable, Equatable, Sendable {
     let deadlock: ValidationExpectation?
     let scenarioScope: BuildCheckScenarioScope
     let maximumStates: Int
-    /// Deadline to enforce around the already compiled host process.
-    let timeoutSeconds: Double
     let stateComparison: NativeStateComparison
 
+    /// A request has no time limit, because a check cannot stop itself. The process that launches the host sets the deadline.
     public init<S: ModelValidationScenario>(
-        name: String, scenario: S, maximumStates: Int, timeoutSeconds: Double, stateComparison: NativeStateComparison = .exact
+        name: String, scenario: S, maximumStates: Int, stateComparison: NativeStateComparison = .exact
     ) throws {
         guard !name.isEmpty, !scenario.name.isEmpty, !S.modelDeclarationName.isEmpty, !scenario.compilationIdentity.isEmpty else {
             throw BuildCheckError.missingIdentity
         }
-        guard maximumStates > 0, timeoutSeconds.isFinite, timeoutSeconds > 0 else { throw BuildCheckError.invalidBudget }
+        guard maximumStates > 0 else { throw BuildCheckError.invalidBudget }
         guard scenario.checkingMode == .exhaustive, scenario.postconditionName == nil, try scenario.formalInteractions().isEmpty else {
             throw BuildCheckError.unsupportedSelection
         }
@@ -85,12 +84,11 @@ public struct BuildCheckRequest: Codable, Equatable, Sendable {
             hasActionConstraint: S.Machine.hasActionConstraint, hasStateConstraint: S.Machine.hasStateConstraintForReport,
             usesGlobalFreeze: scenario.checking.globalFreeze != nil)
         self.maximumStates = maximumStates
-        self.timeoutSeconds = timeoutSeconds
         self.stateComparison = stateComparison
     }
 
     func validate<S: ModelValidationScenario>(scenario: S) throws {
-        guard self == (try Self(name: name, scenario: scenario, maximumStates: maximumStates, timeoutSeconds: timeoutSeconds,
+        guard self == (try Self(name: name, scenario: scenario, maximumStates: maximumStates,
                                stateComparison: stateComparison)) else { throw BuildCheckError.requestMismatch }
     }
 
@@ -112,7 +110,7 @@ public enum BuildCheckError: Error, Equatable, Sendable, CustomStringConvertible
     public var description: String {
         switch self {
         case .missingIdentity: "Name the check, model and scenario and supply a compilation identity."
-        case .invalidBudget: "A build check needs positive state and wall-clock limits."
+        case .invalidBudget: "A build check needs a positive state limit."
         case .noRequirements: "Select at least one property or a deadlock expectation."
         case .missingRequirement: "Each selected check needs a unique formal name and an explicit expectation."
         case .unsupportedSelection: "Use an exhaustive scenario with property or deadlock expectations."

@@ -313,7 +313,7 @@ struct BuildCheckCacheTests {
     }
 
     private func makeRequest(for scenario: Scenario, maximumStates: Int = 3) throws -> BuildCheckRequest {
-        try .init(name: "counter", scenario: scenario, maximumStates: maximumStates, timeoutSeconds: 30)
+        try .init(name: "counter", scenario: scenario, maximumStates: maximumStates)
     }
 
     private struct Fixture {

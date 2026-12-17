@@ -35,7 +35,7 @@ final class TicketOfficeBuildCheckTests: XCTestCase {
         for reserveFirst in [false, true] {
             let scenario = TicketOffice.Machine.ValidationScenario.run("ticket-office",
                 configuration: .init(reserveFirst: reserveFirst), checking: [.oneSeat], deadlock: nil)
-            let request = try BuildCheckRequest(name: "oneSeat", scenario: scenario, maximumStates: 32, timeoutSeconds: 15)
+            let request = try BuildCheckRequest(name: "oneSeat", scenario: scenario, maximumStates: 32)
             let native = try scenario.checkReport(maximumStates: 32, stateComparison: .exact)
             let result = try BuildCheck.run(request: request, scenario: scenario,
                 origin: .init(runID: "ticket-office-xctest", toolVersions: ["suite": "TicketOfficeBuildCheckTests"]))

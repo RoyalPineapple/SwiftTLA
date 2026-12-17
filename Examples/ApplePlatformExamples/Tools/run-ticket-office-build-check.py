@@ -30,9 +30,7 @@ def validate_host_result(output, request):
             or reported_request["properties"] != {property_name: expected} or reported_request.get("deadlock") is not None
             or reported_request["stateComparison"] != request["comparison"]
             or type(reported_request["maximumStates"]) is not int
-            or reported_request["maximumStates"] != request["maximumStates"]
-            or type(reported_request["timeoutSeconds"]) not in (int, float)
-            or reported_request["timeoutSeconds"] != request["timeoutSeconds"]):
+            or reported_request["maximumStates"] != request["maximumStates"]):
         raise ValueError("checker receipt does not match the invocation")
     origin = receipt["origin"]
     scope = receipt["scope"]
@@ -195,7 +193,6 @@ def main():
         "property": args.property,
         "expectation": args.expect,
         "maximumStates": args.maximum_states,
-        "timeoutSeconds": args.timeout,
         "comparison": args.comparison,
         "strict": args.policy == "strict",
         "toolVersions": versions,
