@@ -1892,6 +1892,16 @@
     "why": "The plan is the only reader of the returned control write. Without this comparison a turn that skips the next authored call would be emitted with the authored destination."
   },
   {
+    "id": "process-turn-without-one-body-form-loses-its-steps",
+    "construct": "process turn that has no one-body form",
+    "file": "Sources/SwiftTLACompiler/Driver/NativeProcessTransitionPlan.swift",
+    "find": "first.hasSameOccurrence(as: entry) else { return nil }",
+    "replace": "first.hasSameOccurrence(as: entry) else { return [] }",
+    "expect_layer": "tests",
+    "expect_test": "ProcessTurnPlanTests/payloadWithoutOneBodyForm",
+    "why": "A turn whose steps the plan cannot read is planned with no steps, so the machine advances the control and drops the turn's writes."
+  },
+  {
     "id": "process-turn-accepts-enabledness",
     "construct": "ENABLED operand in the payload of a process turn",
     "file": "Sources/SwiftTLACompiler/Driver/NativeProcessTransitionPlan.swift",

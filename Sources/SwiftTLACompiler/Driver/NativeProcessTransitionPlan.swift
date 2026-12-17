@@ -8,9 +8,8 @@ enum NativeProcessTransitionPlan {
         let from: ControlLocationID
         let to: ControlLocationID
         /// The steps of the turn without its entry guard and its control write, which `from` and `to` replace.
-        /// Nil when the turn has no supported one-body form; the emitter rejects it.
-        let payload: [CompactStep]?
-        var writtenFields: Set<VariableID> { Set(payload?.compactMap(\.writeTarget) ?? []) }
+        let payload: [CompactStep]
+        var writtenFields: Set<VariableID> { Set(payload.compactMap(\.writeTarget)) }
         var callOrdinal: Int { call.ordinal }
     }
 
@@ -48,9 +47,9 @@ enum NativeProcessTransitionPlan {
                   exposed.swiftIdentifier.filter({ $0 != "`" }).utf8.elementsEqual(call.swiftName.utf8) else {
                 throw mismatch(call.formalName, "the authored call occurrence has a different returned action")
             }
-            guard let entry = try entryGuard(of: action, counter: counter, from: from, to: to, call: call) else { return [:] }
-            edges[action.id] = Edge(call: call, counter: counter, from: from, to: to,
-                payload: payload(of: action, after: entry, counter: counter, layout: program.layout))
+            guard let entry = try entryGuard(of: action, counter: counter, from: from, to: to, call: call),
+                  let steps = payload(of: action, after: entry, counter: counter, layout: program.layout) else { return [:] }
+            edges[action.id] = Edge(call: call, counter: counter, from: from, to: to, payload: steps)
         }
         return edges
     }
@@ -65,6 +64,7 @@ enum NativeProcessTransitionPlan {
         return found.id
     }
 
+    /// Nil when the turn has no one-body form: the process takes the ordinary route.
     private static func payload(
         of action: CompiledAction, after entry: IRExpr, counter: VariableID, layout: DeclTable
     ) -> [CompactStep]? {

@@ -66,10 +66,7 @@ extension SwiftEmitter {
     mutating func processActionImplementation(
         _ action: CompiledAction, edge: NativeProcessTransitionPlan.Edge, name: String
     ) throws -> (declarations: [DeclSyntax], body: StepBody) {
-        guard action.bindings.isEmpty, machineArguments.isEmpty, !convertsAuthoredStorage, let payload = edge.payload else {
-            throw unsupported("typed Unit process turn for \(name)")
-        }
-        let body = try stepBody(action, steps: payload, name: name)
+        let body = try stepBody(action, steps: edge.payload, name: name)
         let copies = try body.variables.filter(\.writes).map { "var \(variable($0.id)) = \(try stateValue($0.id))" }
         let prepare = try stepBodyCall(body, action: action, value: { id, writes in
             try writes ? variable(id) : stateValue(id)

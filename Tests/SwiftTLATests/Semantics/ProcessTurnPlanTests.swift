@@ -117,7 +117,7 @@ struct ProcessTurnPlanTests {
         let expected = try ["collect": [turns.variable("trail"), turns.variable("receipt")], "finish": [turns.variable("trail")]]
         for (name, fields) in expected {
             let action = try turns.action(name)
-            let payload = try #require(plan[action.id]?.payload)
+            let payload = try #require(plan[action.id]).payload
             let targets = payload.compactMap(\.writeTarget)
             #expect(targets.count == fields.count)
             #expect(Set(targets) == Set(fields))
@@ -179,6 +179,25 @@ struct ProcessTurnPlanTests {
         #expect(try turns.plan(replacing: written, with: dependent).isEmpty)
     }
 
+    /// Swift could fold a guard on a value bound to a literal, so a turn with such a guard is not one straight body.
+    @Test("A turn without a one-body form takes the ordinary route")
+    func payloadWithoutOneBodyForm() throws {
+        let turns = try Turns()
+        let trail = try turns.variable("trail")
+        let collect = turns.operands(of: try turns.action("collect"))
+        let constant = try #require(collect.guards.first { $0.booleanConstant == true })
+        // `collect` binds 19 and commits the bound value to `trail`.
+        let committed = try #require(collect.writes.first { write in
+            guard write.target == trail, case .boundValue = write.value.operation else { return false }
+            return true
+        }).value
+        let dependent = IRExpr(operation: .equal, resultType: .bool, children: [
+            IRExpr(operation: committed.operation, resultType: .int, children: []),
+            IRExpr(operation: .value(.integer(19)), resultType: .int, children: [])
+        ])
+        #expect(try turns.plan(replacing: constant, with: dependent).isEmpty)
+    }
+
     @Test("A field assigned to itself is a write of the turn")
     func selfAssignmentIsWritten() throws {
         let turns = try Turns(source: SelfAssignmentTurnFixtures.model, name: SelfAssignmentTurnFixtures.modelName)
@@ -204,7 +223,6 @@ struct ProcessTurnPlanTests {
         let plan = try turns.plan(replacing: committed, with: entryValue)
         #expect(plan.count == 2)
         let edge = try #require(plan[finish.id])
-        #expect(edge.payload != nil)
         #expect(edge.writtenFields.isEmpty)
     }
 
