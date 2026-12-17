@@ -47,6 +47,8 @@ public struct BuildCheckCache: Sendable {
             try Task.checkCancellation()
             return .init(receipt: receipt, source: .reused, stagedEntry: nil)
         }
+        // A forced run challenges the earlier success. Withdraw it first, so a crash or a violation cannot leave it reusable.
+        if fresh, let key { try withdraw(key) }
 
         try Task.checkCancellation()
         let run = try BuildCheck.run(request: request, scenario: scenario, origin: origin)
@@ -99,6 +101,15 @@ public struct BuildCheckCache: Sendable {
             return receipt
         } catch {
             return nil
+        }
+    }
+
+    private func withdraw(_ key: String) throws {
+        let file = entry(key)
+        do {
+            try FileManager.default.removeItem(at: file)
+        } catch where !FileManager.default.fileExists(atPath: file.path) {
+            // No entry, or another forced run withdrew it.
         }
     }
 

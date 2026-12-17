@@ -2190,5 +2190,25 @@
     "expect_layer": "tests",
     "expect_test": "PairedQueueCapacityTests/livePairNamesItsComparison",
     "why": "The generated pair accepts the request for equality and then searches with fingerprints. Only the report's actual comparison shows the difference."
+  },
+  {
+    "id": "forced-build-check-keeps-earlier-success",
+    "construct": "withdrawal of a cached build check",
+    "file": "Sources/SwiftTLABuildChecks/BuildCheckCache.swift",
+    "find": "        if fresh, let key { try withdraw(key) }\n",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "BuildCheckCacheTests/forcedRunWithdrawsEarlierSuccess",
+    "why": "A forced run that is never published must not leave the success it challenged available to the next build."
+  },
+  {
+    "id": "build-check-reuse-accepts-handwritten-starts",
+    "construct": "cache eligibility of handwritten scenarios",
+    "file": "Sources/SwiftTLABuildChecks/BuildCheckCache.swift",
+    "find": "Scenario.self is any _GeneratedBuildCheckScenario.Type,",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "BuildCheckCustomScenarioTests/customScenarioCannotReuseProjectedStarts",
+    "why": "Two handwritten scenarios can project equal starts with different live configurations. The safe one's success would hide the broken one's violation."
   }
 ]
