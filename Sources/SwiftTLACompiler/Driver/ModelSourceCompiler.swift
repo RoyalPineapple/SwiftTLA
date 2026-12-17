@@ -7,11 +7,29 @@ import SwiftTLACompilerSupport
 // MARK: - Shared parsing and verification
 
 package enum ModelSourceCompiler {
+    /// Attributes that Swift and SwiftTLA define for a struct and that do not make it a model.
+    private static let otherStructAttributes: Set<String> = [
+        "MainActor", "available", "dynamicCallable", "dynamicMemberLookup", "frozen", "main", "preconcurrency",
+        "propertyWrapper", "resultBuilder", "usableFromInline", "_spi",
+        "TLAModelPlugin", "TLAShared", "_TLAConfiguration", "_TLARecordValue", "_TLAState"
+    ]
+
+    /// The attribute that makes a declaration a model. A client chooses the name of its plugin's model macro, and syntax
+    /// does not say what a name refers to. So on a struct, any attribute that is not known to be something else counts.
+    /// One that has a model argument comes first. On other declarations only `@TLAModel` counts, so that it can be rejected.
     package static func modelAttribute(in declaration: some DeclGroupSyntax) -> AttributeSyntax? {
-        declaration.attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }.first {
-            let name = SourceDeclarationTypes.attributeName($0)
-            return name == "TLAModel" || name == "PortModel"
+        let attributes = declaration.attributes.compactMap { $0.as(AttributeSyntax.self) }
+        if let model = attributes.first(where: { SourceDeclarationTypes.attributeName($0) == "TLAModel" }) { return model }
+        guard declaration.is(StructDeclSyntax.self) else { return nil }
+        let candidates = attributes.filter {
+            let name = $0.attributeName.as(MemberTypeSyntax.self)?.name ?? $0.attributeName.as(IdentifierTypeSyntax.self)?.name
+            return name.map { !otherStructAttributes.contains($0.sourceIdentifierName) } == true
         }
+        return candidates.first { attribute in
+            attribute.arguments?.as(LabeledExprListSyntax.self)?.contains {
+                ["named", "effects", "refinementTarget"].contains($0.label?.text)
+            } == true
+        } ?? candidates.first
     }
 
     static func isParameterlessRefinementTarget(_ declaration: some DeclGroupSyntax) -> Bool {

@@ -2210,5 +2210,15 @@
     "expect_layer": "tests",
     "expect_test": "BuildCheckCustomScenarioTests/customScenarioCannotReuseProjectedStarts",
     "why": "Two handwritten scenarios can project equal starts with different live configurations. The safe one's success would hide the broken one's violation."
+  },
+  {
+    "id": "client-model-arguments-read-from-another-attribute",
+    "construct": "arguments of a client-named model macro",
+    "file": "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift",
+    "find": "[\"named\", \"effects\", \"refinementTarget\"].contains($0.label?.text)",
+    "replace": "$0.label?.text == nil",
+    "expect_layer": "tests",
+    "expect_test": "ClientModelMacroTests/sourceCompilerReadsClientArguments",
+    "why": "The compiler takes an unrelated attribute written before the model macro as the model, so the model loses its formal name without a diagnostic."
   }
 ]

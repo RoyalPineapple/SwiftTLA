@@ -118,12 +118,7 @@ package enum PairedSpecificationSyntax {
                                     at site: Syntax) throws -> StructDeclSyntax {
         for item in members {
             guard let model = item.decl.as(StructDeclSyntax.self), model.name.sourceIdentifierName == name else { continue }
-            let isModel = model.attributes.contains {
-                guard let type = $0.as(AttributeSyntax.self)?.attributeName else { return false }
-                return type.as(IdentifierTypeSyntax.self)?.name.text == "TLAModel"
-                    || type.as(MemberTypeSyntax.self)?.name.text == "TLAModel"
-            }
-            guard isModel else {
+            guard ModelSourceCompiler.modelAttribute(in: model) != nil else {
                 throw SourceParseDiagnostic(message: "Mark '\(name)' with @TLAModel: a pair runs two models.", source: model.name)
             }
             return model

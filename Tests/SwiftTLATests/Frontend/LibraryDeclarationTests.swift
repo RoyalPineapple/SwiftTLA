@@ -20,6 +20,23 @@ struct LibraryDeclarationTests {
         #expect(overflowing.snapshot == before)
     }
 
+    @Test("a plugin's own model macro expands actions, choices, invariants and a formal name")
+    func clientNamedMacroExpandsTheWholeModel() throws {
+        var machine = try NamedLibraryModel.Machine.makeMachine()
+        try machine.send(.add(amount: 1))
+        #expect(machine.state.count == 2)
+        #expect(try machine.violatedInvariants(atLevel: 1).isEmpty)
+
+        var violating = try NamedLibraryModel.Machine.makeMachine()
+        try violating.send(.add(amount: 2))
+        #expect(violating.state.count == 3)
+        #expect(try violating.violatedInvariants(atLevel: 1) == [.small])
+
+        let model = try CompiledModel(contentsOf: testSourceFile("LibraryDeclarationFixtures.swift"),
+            declarationNamed: "NamedLibraryModel", linked: TLAStandardLibrary.linked + [CounterLibrary.self])
+        #expect(try model.render().tlaBundle.root.name == "CountedLibrary")
+    }
+
     private static func configuredLibraryModels() throws -> (original: CompiledModel, changedLink: CompiledModel) {
         let source = testSourceFile("LibraryDeclarationFixtures.swift")
         let original = try CompiledModel(contentsOf: source, declarationNamed: "ConfiguredLibraryModel",
