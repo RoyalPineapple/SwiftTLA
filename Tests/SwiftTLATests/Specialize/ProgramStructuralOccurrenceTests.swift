@@ -3,6 +3,29 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct ProgramStructuralOccurrenceTests {
+    @Test("An action visitor error escapes the walk before it reaches the next sibling")
+    func rethrowsActionVisitorErrors() {
+        enum Stop: Error { case destination, operand }
+        let action = IRAction.and(.assign(.init(ordinal: 0), .value(.integer(1))), .guard_(.value(.boolean(true))))
+        for mode in [IRStructuralMode.read, .rewrite] {
+            var visits = 0
+            #expect(throws: Stop.destination) {
+                try action.traverse(scope: .init(), mode: mode, observe: { _, _ in throw Stop.destination }) { value, _, _ in
+                    visits += 1
+                    return value
+                }
+            }
+            #expect(visits == 0)
+            #expect(throws: Stop.operand) {
+                try action.traverse(scope: .init(), mode: mode, observe: { _, _ in }) { _, _, _ in
+                    visits += 1
+                    throw Stop.operand
+                }
+            }
+            #expect(visits == 1)
+        }
+    }
+
     @Test("An expression shared by two branches is visited in each lexical scope")
     func preservesActionOccurrences() {
         let first = BinderID(ordinal: 1)
