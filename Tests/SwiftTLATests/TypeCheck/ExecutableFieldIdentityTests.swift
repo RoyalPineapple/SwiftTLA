@@ -364,14 +364,17 @@ struct ExecutableFieldIdentityTests {
         let emitter = SwiftEmitter(model: compilation)
         _ = try emitter.fieldIdentityStep(actual, plan: expectation, name: "failure")
         var changes = 0
-        let mutant = actual.map { expression in
-            guard expression.operation == .value(.integer(Int.max)) else { return expression }
-            changes += 1
-            return .init(operation: .value(.integer(0)), resultType: .int, children: [])
+        let mutant = compilation.program.behavior.actions.checkingOperands { action in
+            guard action.id == id else { return (action.bindings, action.body) }
+            return action.traverse(mode: .rewrite, observe: { _, _ in }) { expression, _, _ in
+                guard expression.operation == .value(.integer(Int.max)) else { return expression }
+                changes += 1
+                return .init(operation: .value(.integer(0)), resultType: .int, children: [])
+            }
         }
         try #require(changes == 1)
         do {
-            _ = try emitter.fieldIdentityStep(mutant, plan: expectation, name: "failure")
+            _ = try emitter.fieldIdentityStep(mutant[id.ordinal], plan: expectation, name: "failure")
             Issue.record("The emitter accepted an earlier write with a different value")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .compilationIdentityMismatch)

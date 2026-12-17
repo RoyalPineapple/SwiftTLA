@@ -1015,8 +1015,10 @@ package struct TypeChecker: Sendable {
         case .ifElse(let condition, let lhs, let rhs):
             let checked = try checkOperand(condition, expected: .bool)
             return .children([lhs, rhs]) { _, children in .ifElse(checked, children[0], children[1]) }
-        case .define(let id, let value, let body):
-            return try boundNode(id, source: value, isDomain: false, children: [body]) { .define(id, $0, $1[0]) }
+        case .define(let definition, let value, let body):
+            return try boundNode(definition.binder, source: value, isDomain: false, children: [body]) {
+                .define(definition, $0, $1[0])
+            }
         case .existsAction(let id, let domain, let body):
             return try boundNode(id, source: domain, isDomain: true, children: [body]) { .existsAction(id, $0, $1[0]) }
         }

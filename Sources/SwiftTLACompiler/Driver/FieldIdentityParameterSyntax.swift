@@ -124,10 +124,17 @@ extension FieldIdentityParameterSyntax {
         let implementation = candidates.first { $0.signature.parameterClause.parameters.count == 3 }
         guard candidates.count == 2, let wrapper, let implementation,
               enablednessSignature(wrapper, checking: false), enablednessSignature(implementation, checking: true),
-              enablednessWrapper(wrapper, forwardsTo: name), let body = implementation.body, body.statements.count == 3 else {
+              enablednessWrapper(wrapper, forwardsTo: name), let body = implementation.body,
+              body.statements.count == 1, let statement = body.statements.first,
+              let attempt = FieldIdentityProjection.expression(statement)?.as(TryExprSyntax.self),
+              attempt.questionOrExclamationMark == nil, let call = attempt.expression.as(FunctionCallExprSyntax.self),
+              tokens(call.calledExpression) == ["SwiftTLA", ".", "_nativeWithoutWriteHistory"],
+              tokens(call.arguments) == ["&", "context"], call.additionalTrailingClosures.isEmpty,
+              let query = call.trailingClosure, query.signature.map(tokens) == ["context", "in"],
+              query.statements.count == 3 else {
             throw FieldIdentityProjection.invalid("typed enabledness must forward the selected input to its checking overload", at: machine)
         }
-        let statements = Array(body.statements)
+        let statements = Array(query.statements)
         let stepName = step.name.text
         let checking = step.signature.parameterClause.parameters.last?.firstName.text == "checking" ? "context" : nil
         guard enablednessSelection(statements[0], step: stepName, checking: checking),

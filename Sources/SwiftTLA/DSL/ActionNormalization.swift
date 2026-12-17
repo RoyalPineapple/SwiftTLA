@@ -11,11 +11,10 @@ package enum ActionNormalization {
         case disjoin
         case conditional(StateExpr)
         case existential(String, StateExpr)
-        case definition(String, StateExpr)
+        case definition(ActionDefinition, StateExpr)
     }
 
-    package static func complete(_ action: ActionExpr, variables: [NamedVar],
-                         renamingDefinition: (String, String) -> Void = { _, _ in }) -> ActionExpr {
+    package static func complete(_ action: ActionExpr, variables: [NamedVar]) -> ActionExpr {
         let targets = variables.map(actionTarget(for:))
         var unavailable = action.scopeNames
         var tasks = [CompletionTask.visit([action], [])]
@@ -25,6 +24,15 @@ package enum ActionNormalization {
             case .visit(var pending, var defined):
                 var prefix: [ActionExpr] = []
                 var suspended = false
+                func bind(_ name: String, _ body: ActionExpr, wrapping: (String) -> CompletionTask) {
+                    let fresh = pending.contains { $0.scopeNames.contains(name) }
+                        ? StateExpr.freshBoundName(name, avoiding: unavailable) : name
+                    unavailable.insert(fresh)
+                    let renamed = fresh == name ? body : body.substitutingVariable(name, with: .variable(fresh))
+                    if !prefix.isEmpty { tasks.append(.prepend(prefix)) }
+                    tasks.append(wrapping(fresh))
+                    tasks.append(.visit(pending + [renamed], defined))
+                }
                 traversal: while let node = pending.popLast() {
                     switch node {
                     case .and(let left, let right):
@@ -51,20 +59,12 @@ package enum ActionNormalization {
                         tasks.append(.visit(pending + [left], defined))
                         suspended = true
                         break traversal
-                    case .existsAction(let binder, let domain, let body), .define(let binder, let domain, let body):
-                        let fresh = pending.contains { $0.scopeNames.contains(binder) }
-                            ? StateExpr.freshBoundName(binder, avoiding: unavailable) : binder
-                        unavailable.insert(fresh)
-                        let renamed = fresh == binder ? body
-                            : body.substitutingVariable(binder, with: .variable(fresh))
-                        if !prefix.isEmpty { tasks.append(.prepend(prefix)) }
-                        if case .define = node {
-                            if fresh != binder { renamingDefinition(binder, fresh) }
-                            tasks.append(.definition(fresh, domain))
-                        } else {
-                            tasks.append(.existential(fresh, domain))
-                        }
-                        tasks.append(.visit(pending + [renamed], defined))
+                    case .existsAction(let binder, let domain, let body):
+                        bind(binder, body) { .existential($0, domain) }
+                        suspended = true
+                        break traversal
+                    case .define(let definition, let value, let body):
+                        bind(definition.name, body) { .definition(definition.renamingBinder(to: $0), value) }
                         suspended = true
                         break traversal
                     }
@@ -90,11 +90,6 @@ package enum ActionNormalization {
             }
         }
         return results[0]
-    }
-
-    package static func checkedComplete(_ action: ActionExpr, variables: [NamedVar], at path: String,
-                                renamingDefinition: (String, String) -> Void = { _, _ in }) throws -> ActionExpr {
-        complete(action, variables: variables, renamingDefinition: renamingDefinition)
     }
 
     package static func verifyComplete(_ action: ActionExpr, variables: [NamedVar], at path: String) throws {
@@ -171,7 +166,7 @@ package enum ActionNormalization {
         case concatenate
         case conjoin
         case wrapExistential(String, StateExpr)
-        case wrapDefinition(String, StateExpr)
+        case wrapDefinition(ActionDefinition, StateExpr)
     }
 
     package static func branches(of action: ActionExpr) -> [ActionExpr] {

@@ -43,29 +43,37 @@ struct TypedSignedArithmeticRenderingTests {
             children: [.value(.integer(5)), .value(.integer(-2))])
         let division = IRExpr(operation: .divide, resultType: .int, children: [overflow, divisor])
 
-        let failures = try renderer.evaluationFailures(.assign(target, division))
+        let failures = try renderer.evaluationFailures(.assign(target, division), ordinal: 0).sites
         try #require(failures.count == 5)
-        guard case .divisionByZero = failures[0].kind, case .negativeModuloDivisor = failures[1].kind,
-              case .overflow(.addition) = failures[2].kind, case .divisionByZero = failures[3].kind,
-              case .overflow(.division) = failures[4].kind else {
+        guard case .divisionByZero(let moduloDivisor) = failures[0].payload,
+              case .negativeModuloDivisor(let negativeDivisor) = failures[1].payload,
+              case .overflow(.addition, let additionOperands, _) = failures[2].payload,
+              case .divisionByZero(let divisionDivisor) = failures[3].payload,
+              case .overflow(.division, let divisionOperands, _) = failures[4].payload else {
             Issue.record("The modulo checks must precede the dividend overflow and the outer division checks")
             return
         }
         #expect(failures[0].predicate == "~(-2 # 0)")
         #expect(failures[1].predicate == "(IF -2 # 0 THEN ~(-2 > 0) ELSE FALSE)")
-        #expect(failures[1].operands == "-2")
+        #expect(moduloDivisor == "-2" && negativeDivisor == "-2")
         #expect(failures[2].predicate.hasPrefix("(IF -2 # 0 THEN (IF -2 > 0 THEN "))
         let maximum = "((9 * 1000000000 + 223372036) * 1000000000 + 854775807)"
-        #expect(failures[4].operands == "<<(\(maximum) + 1), (5 % -2)>>")
+        #expect(additionOperands == "<<\(maximum), 1>>")
+        #expect(divisionDivisor == "(5 % -2)")
+        #expect(divisionOperands == "<<(\(maximum) + 1), (5 % -2)>>")
 
         let extreme = IRExpr(operation: .integerDivide, resultType: .int,
             children: [.value(.integer(.min)), .value(.integer(-1))])
-        let extremeFailures = try renderer.evaluationFailures(.assign(target, extreme))
+        let extremeFailures = try renderer.evaluationFailures(.assign(target, extreme), ordinal: 0).sites
         try #require(extremeFailures.count == 2)
         let minimum = "((-9 * 1000000000 - 223372036) * 1000000000 - 854775808)"
         #expect(extremeFailures[1].predicate ==
             "(IF -1 # 0 THEN ~((IF -1 # -1 THEN TRUE ELSE \(minimum) # \(minimum))) ELSE FALSE)")
-        #expect(extremeFailures[1].operands == "<<\(minimum), -1>>")
+        guard case .overflow(.division, let extremeOperands, _) = extremeFailures[1].payload else {
+            Issue.record("The minimum integer divided by −1 must carry a division overflow payload")
+            return
+        }
+        #expect(extremeOperands == "<<\(minimum), -1>>")
     }
 
     @Test("An opaque qualified input retains its source in the legacy division span")

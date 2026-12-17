@@ -430,8 +430,8 @@ package struct ModuleLinker: Sendable {
         return condition.freeVariableNames
           .union(actionFreeNames(then))
           .union(actionFreeNames(otherwise))
-      case .define(let name, let value, let body):
-        return value.freeVariableNames.union(actionFreeNames(body).subtracting([name]))
+      case .define(let definition, let value, let body):
+        return value.freeVariableNames.union(actionFreeNames(body).subtracting([definition.name]))
       case .and(let lhs, let rhs), .or(let lhs, let rhs):
         return actionFreeNames(lhs).union(actionFreeNames(rhs))
       }

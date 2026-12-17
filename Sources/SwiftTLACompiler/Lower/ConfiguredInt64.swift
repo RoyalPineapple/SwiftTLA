@@ -63,3 +63,45 @@ package struct ConfiguredInt64 {
         get throws { try definitionSyntax().map(\.description).joined(separator: "\n") }
     }
 }
+
+extension ConfiguredInt64 {
+    /// An encoded word is a tuple, so TLC's integer range operator cannot take
+    /// two words. Split at the first differing limb, with a full middle product
+    /// and at most two partial boundaries. Never enumerate the domain in Swift.
+    static func actionDomain(_ lower: Int, _ upper: Int) -> TLAExpressionSource {
+        guard lower <= upper else { return .set([]) }
+        if lower == upper { return .set([.syntax(literalSyntax(lower))]) }
+        let start = limbs(lower)
+        let end = limbs(upper)
+        typealias Source = TLAExpressionSource
+        func interval(_ low: Int, _ high: Int) -> Source {
+            let first = Source.syntax(TLAValue.integerSyntax(low))
+            if low == high { return .set([first]) }
+            return first.parenthesized().infix(.range, .syntax(TLAValue.integerSyntax(high))).parenthesized()
+        }
+        let full = interval(0, 65535)
+        var products: [Source] = []
+        func split(_ prefix: [Source], _ low: [Int], _ high: [Int]) {
+            guard let a = low.first, let b = high.first else {
+                products.append(.assembled(.list(prefix, open: "(", separator: " \\X ", close: ")")))
+                return
+            }
+            let left = Array(low.dropFirst())
+            let right = Array(high.dropFirst())
+            if a == b {
+                split(prefix + [interval(a, a)], left, right)
+                return
+            }
+            let partialLeft = left.contains { $0 != 0 }
+            let partialRight = right.contains { $0 != 65535 }
+            if partialLeft { split(prefix + [interval(a, a)], left, Array(repeating: 65535, count: left.count)) }
+            let first = partialLeft ? a + 1 : a
+            let last = partialRight ? b - 1 : b
+            if first <= last { split(prefix + [interval(first, last)] + Array(repeating: full, count: left.count), [], []) }
+            if partialRight { split(prefix + [interval(b, b)], Array(repeating: 0, count: right.count), right) }
+        }
+        let tagSet = Source.set([.assembled("\(raw: StringLiteralExprSyntax(content: tag).description)")])
+        split([tagSet], [start.high, start.first, start.second, start.low], [end.high, end.first, end.second, end.low])
+        return Source.joined(products, by: .union).parenthesized()
+    }
+}

@@ -426,7 +426,7 @@ private enum ReachableInvariantFailure {
             Issue.record("The authored step no longer lowers to the proved control guard")
             return
         }
-        guard case .define(let result, let addition, let writes) = body,
+        guard case .define(.write(let result, let evaluatedTarget, _), let addition, let writes) = body,
               case .add = addition.operation,
               addition.children.count == 2,
               case .stateVariable(let source) = addition.children[0].operation,
@@ -446,7 +446,7 @@ private enum ReachableInvariantFailure {
         }
         #expect(controlRead == pc.id && start == advance.id)
         #expect(source == count.id)
-        #expect(countTarget == count.id && usedResult == result)
+        #expect(evaluatedTarget == count.id && countTarget == count.id && usedResult == result)
         #expect(controlTarget == pc.id && next == done.id)
         #expect([controlGuard.children[0], controlGuard.children[1], addition.children[0],
                  addition.children[1], stepGuard, countValue, controlValue]
@@ -773,15 +773,25 @@ extension NativeExecutionBoundaryTests {
     private func scalarArithmeticWitness(operation: String, operand: Int) throws -> String {
         nativeWitnessSource("""
         @inline(__always)
-        private static func _step0(_ _value_count_0: inout Int, _ _value_pc_1: inout _ControlLocation) throws -> Bool {
+        private static func _step0(_ _value_count_0: inout Int, _ _value_pc_1: inout _ControlLocation,
+                                   checking context: inout CheckingContext<CheckingRegisters>?) throws -> Bool {
             @inline(__always) func evaluate(_ _value_count_0: Int, _ _value_pc_1: _ControlLocation) throws -> (Int, _ControlLocation)? {
+                let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
+                defer { SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint) }
                 guard (SwiftTLA._nativeEqual(_value_pc_1, _ControlLocation.location0)) else { return nil }
-                let ___atomic_0_0 = (try { () throws -> Int in
-                    let _arithmetic0: Int = _value_count_0
-                    let _arithmetic1: Int = \(operand)
-                    let _arithmetic2: Int = try SwiftTLA._nativeInt\(operation)(_arithmetic0, _arithmetic1)
-                    return _arithmetic2
-                }())
+                let ___atomic_0_0: Int
+                do {
+                    ___atomic_0_0 = (try { () throws -> Int in
+                        let _arithmetic0: Int = _value_count_0
+                        let _arithmetic1: Int = \(operand)
+                        let _arithmetic2: Int = try SwiftTLA._nativeInt\(operation)(_arithmetic0, _arithmetic1)
+                        return _arithmetic2
+                    }())
+                } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
+                    SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 0, site: 0, target: 0, reason: failure)
+                    throw failure
+                }
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 0, target: 0, value: SwiftTLA._nativeFormalInt(___atomic_0_0))
                 let _next0: Int = ___atomic_0_0
                 let _next1: _ControlLocation = _ControlLocation.location1
                 return (_next0, _next1)

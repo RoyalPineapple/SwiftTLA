@@ -19,10 +19,12 @@ extension IRAction {
                 try observe(.actionBinder(binder), scope)
                 let updated = try expression(domain, scope, .domain)
                 return .branch([body], scope.binding(binder)) { .existsAction(binder, updated, $0[0]) }
-            case .define(let binder, let value, let body):
+            case .define(let definition, let value, let body):
+                let binder = definition.binder
                 try observe(.actionBinder(binder), scope)
+                if let target = definition.target { try observe(.actionDestination(target), scope) }
                 let updated = try expression(value, scope, .value)
-                return .branch([body], scope.binding(binder)) { .define(binder, updated, $0[0]) }
+                return .branch([body], scope.binding(binder)) { .define(definition, updated, $0[0]) }
             case .ifElse(let condition, let yes, let no):
                 let updated = try expression(condition, scope, .condition)
                 return .branch([yes, no], scope) { .ifElse(updated, $0[0], $0[1]) }

@@ -331,7 +331,7 @@ enum OrderedIntSourceWitness {
                local.bindings.count == 1, let binding = local.bindings.first,
                let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
                let expression = binding.initializer?.value, let value = scope.read(expression),
-               case .letBinding(let binder, let rhs, let body) = statement {
+               case .letBinding(.local(let binder), let rhs, let body) = statement {
                 guard rhs == value, !scope.fields.contains(binder), !scope.ints.contains(binder),
                       !scope.arrays.contains(binder), !scope.localInts.values.contains(binder) else { return false }
                 var nested = scope

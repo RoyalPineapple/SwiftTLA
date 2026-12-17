@@ -2,6 +2,30 @@ import Foundation
 import Crypto
 import SwiftTLA
 
+private extension RenderedEvaluationFailure.Payload {
+    var declarationStem: String {
+        switch self {
+        case .noMatchingCase: "NoMatchingCase"
+        case .overflow: "Overflow"
+        case .divisionByZero: "DivisionByZero"
+        case .negativeModuloDivisor: "NegativeModuloDivisor"
+        case .functionArgumentOutsideDomain: "FunctionArgumentOutsideDomain"
+        case .sequenceIndexOutOfBounds: "SequenceIndexOutOfBounds"
+        case .emptySequence: "EmptySequence"
+        }
+    }
+
+    var actionOperands: (stem: String, value: String)? {
+        switch self {
+        case .overflow(_, let operands, _): ("OverflowOperands", operands)
+        case .divisionByZero(let divisor): ("DivisionByZeroDivisor", divisor)
+        case .negativeModuloDivisor(let divisor): ("NegativeModuloDivisorValue", divisor)
+        case .sequenceIndexOutOfBounds(let operands): ("SequenceIndexOutOfBoundsOperands", operands)
+        case .noMatchingCase, .functionArgumentOutsideDomain, .emptySequence: nil
+        }
+    }
+}
+
 extension IRProgram {
     package func renderAuthoredPlusCal(
         declarations rendered: RenderedModule, fairnessProfile: CompiledFairnessProfile? = nil
@@ -919,13 +943,7 @@ extension CompiledModuleMetadata {
                 evaluationFailureDeclarations.append(declaration)
                 occupied.insert(failureName)
             }
-            var overflowOccurrence = 0
-            var divisionByZeroOccurrence = 0
-            var negativeModuloOccurrence = 0
-            var functionDomainOccurrence = 0
-            var sequenceIndexOccurrence = 0
-            var emptySequenceOccurrence = 0
-            var noMatchingCaseOccurrence = 0
+            var occurrences: [String: Int] = [:]
             var nextGuard = 0
             let scope = CandidateFailureScope(action: action) { bindings, predicate in
                 var name = "__SwiftTLACandidateFails\(index)_\(nextGuard)"
@@ -939,63 +957,14 @@ extension CompiledModuleMetadata {
                 lines.append(.rendered(declaration))
                 return call
             }
-            let failures = try renderer.evaluationFailures(action.body,
-                retainingRHSBindings: orderedIntActionNames.contains(renderedAction.sourceName)
-                    || (action.bindings.isEmpty
-                        && renderer.enums.integerAssignmentBinders(in: action.body, requiresProjection: false) != nil),
-                sharing: scope)
+            let failures = try renderer.evaluationFailures(action.body, ordinal: action.id.ordinal, sharing: scope)
             var orderedSites: [RenderedActionFailureSite] = []
-            for failure in failures {
-                let occurrence: Int
-                let failurePrefix: String
-                let operandsPrefix: String?
-                let operation: String?
-                switch failure.kind {
-                case .noMatchingCase:
-                    occurrence = noMatchingCaseOccurrence
-                    noMatchingCaseOccurrence += 1
-                    failurePrefix = "__SwiftTLANoMatchingCaseFailure"
-                    operandsPrefix = nil
-                    operation = nil
-                case .overflow(let name):
-                    occurrence = overflowOccurrence
-                    overflowOccurrence += 1
-                    failurePrefix = "__SwiftTLAOverflowFailure"
-                    operandsPrefix = "__SwiftTLAOverflowOperands"
-                    operation = name.rawValue
-                case .divisionByZero:
-                    occurrence = divisionByZeroOccurrence
-                    divisionByZeroOccurrence += 1
-                    failurePrefix = "__SwiftTLADivisionByZeroFailure"
-                    operandsPrefix = "__SwiftTLADivisionByZeroDivisor"
-                    operation = nil
-                case .negativeModuloDivisor:
-                    occurrence = negativeModuloOccurrence
-                    negativeModuloOccurrence += 1
-                    failurePrefix = "__SwiftTLANegativeModuloDivisorFailure"
-                    operandsPrefix = "__SwiftTLANegativeModuloDivisorValue"
-                    operation = nil
-                case .functionArgumentOutsideDomain:
-                    occurrence = functionDomainOccurrence
-                    functionDomainOccurrence += 1
-                    failurePrefix = "__SwiftTLAFunctionArgumentOutsideDomainFailure"
-                    operandsPrefix = nil
-                    operation = nil
-                case .sequenceIndexOutOfBounds:
-                    occurrence = sequenceIndexOccurrence
-                    sequenceIndexOccurrence += 1
-                    failurePrefix = "__SwiftTLASequenceIndexOutOfBoundsFailure"
-                    operandsPrefix = "__SwiftTLASequenceIndexOutOfBoundsOperands"
-                    operation = nil
-                case .emptySequence:
-                    occurrence = emptySequenceOccurrence
-                    emptySequenceOccurrence += 1
-                    failurePrefix = "__SwiftTLAEmptySequenceFailure"
-                    operandsPrefix = nil
-                    operation = nil
-                }
+            for failure in failures.sites {
+                let stem = failure.payload.declarationStem
+                let occurrence = occurrences[stem, default: 0]
+                occurrences[stem] = occurrence + 1
                 let suffix = occurrence == 0 ? "\(index)" : "\(index)_\(occurrence)"
-                var failureName = "\(failurePrefix)\(suffix)"
+                var failureName = "__SwiftTLA\(stem)Failure\(suffix)"
                 while occupied.contains(failureName) { failureName += "_" }
                 let failureHeader = parameters.isEmpty ? failureName : "\(failureName)(\(parameters))"
                 let failureDeclaration = "\(failureHeader) == \(failure.predicate)"
@@ -1003,43 +972,41 @@ extension CompiledModuleMetadata {
                 evaluationFailureDeclarations.append(failureDeclaration)
                 occupied.insert(failureName)
                 var retainedOperandsName: String?
-                if let operandsPrefix {
-                    guard let operands = failure.operands else {
-                        throw CompiledValueType.diagnostic("rendering.evaluationFailure", "missing failure operands")
-                    }
-                    var operandsName = "\(operandsPrefix)\(suffix)"
+                if let operands = failure.payload.actionOperands {
+                    var operandsName = "__SwiftTLA\(operands.stem)\(suffix)"
                     while occupied.contains(operandsName) { operandsName += "_" }
                     let operandsHeader = parameters.isEmpty ? operandsName : "\(operandsName)(\(parameters))"
-                    let operandsDeclaration = "\(operandsHeader) == \(operands)"
+                    let operandsDeclaration = "\(operandsHeader) == \(operands.value)"
                     lines.append(.rendered(operandsDeclaration))
                     evaluationFailureDeclarations.append(operandsDeclaration)
                     occupied.insert(operandsName)
                     retainedOperandsName = operandsName
                 }
-                orderedSites.append(.init(predicate: failureName, operation: operation, operands: retainedOperandsName))
-                if let operation {
+                let operation: String?
+                if case .overflow(let integerOperation, _, let before) = failure.payload {
+                    operation = integerOperation.rawValue
                     var operationName = "__SwiftTLAOverflowOperation\(suffix)"
                     while occupied.contains(operationName) { operationName += "_" }
                     let operationHeader = parameters.isEmpty ? operationName : "\(operationName)(\(parameters))"
-                    let declaration = "\(operationHeader) == \"\(operation)\""
+                    let declaration = "\(operationHeader) == \"\(integerOperation.rawValue)\""
                     lines.append(.rendered(declaration))
                     evaluationFailureDeclarations.append(declaration)
                     occupied.insert(operationName)
+                    if let before {
+                        var beforeName = "__SwiftTLAOverflowBefore\(suffix)"
+                        while occupied.contains(beforeName) { beforeName += "_" }
+                        let beforeHeader = parameters.isEmpty ? beforeName : "\(beforeName)(\(parameters))"
+                        let declaration = "\(beforeHeader) == (IF \(failureHeader) THEN \(before) ELSE <<>>)"
+                        lines.append(.rendered(declaration))
+                        evaluationFailureDeclarations.append(declaration)
+                        occupied.insert(beforeName)
+                    }
+                } else {
+                    operation = nil
                 }
-                if let prefix = failure.rhsBindingsBefore {
-                    var beforeName = "__SwiftTLAOverflowBefore\(suffix)"
-                    while occupied.contains(beforeName) { beforeName += "_" }
-                    let beforeHeader = parameters.isEmpty ? beforeName : "\(beforeName)(\(parameters))"
-                    let before = renderRHSBindingPrefix(prefix)
-                    let declaration = "\(beforeHeader) == (IF \(failureHeader) THEN \(before) ELSE <<>>)"
-                    lines.append(.rendered(declaration))
-                    evaluationFailureDeclarations.append(declaration)
-                    occupied.insert(beforeName)
-                }
+                orderedSites.append(.init(predicate: failureName, operation: operation, operands: retainedOperandsName))
             }
-            if action.bindings.isEmpty,
-               let history = renderer.fullAlternativeFailureHistory(
-                   action.body, ordinal: action.id.ordinal) {
+            if let history = failures.history {
                 var historyName = "__SwiftTLAActionFailureHistory\(index)"
                 while occupied.contains(historyName) { historyName += "_" }
                 let historyHeader = parameters.isEmpty ? historyName : "\(historyName)(\(parameters))"
@@ -1305,52 +1272,25 @@ extension CompiledModuleMetadata {
                 }
             }
             for failure in failures {
-                let stem: String
-                let operation: String?
-                switch failure.kind {
-                case .noMatchingCase:
-                    stem = "NoMatchingCase"
-                    operation = nil
-                case .overflow(let kind):
-                    stem = "Overflow"
-                    operation = kind.rawValue
-                case .divisionByZero:
-                    stem = "DivisionByZero"
-                    operation = nil
-                case .negativeModuloDivisor:
-                    stem = "NegativeModuloDivisor"
-                    operation = nil
-                case .functionArgumentOutsideDomain:
-                    stem = "FunctionArgumentOutsideDomain"
-                    operation = nil
-                case .sequenceIndexOutOfBounds:
-                    stem = "SequenceIndexOutOfBounds"
-                    operation = nil
-                case .emptySequence:
-                    stem = "EmptySequence"
-                    operation = nil
-                }
+                let payload = failure.payload
+                let stem = payload.declarationStem
                 let occurrence = occurrences[stem, default: 0]
                 occurrences[stem] = occurrence + 1
                 let suffix = indexSuffix + (occurrence == 0 ? "" : "_\(occurrence)")
                 var name = "__SwiftTLA\(namePrefix)\(stem)Failure\(suffix)"
                 while occupied.contains(name) { name += "_" }
                 occupied.insert(name)
-                let operandsName: String?
-                if failure.operands != nil {
+                let evidence = payload.operands.map { value -> (name: String, value: String) in
                     var name = "__SwiftTLA\(namePrefix)FailedOperands\(suffix)"
                     while occupied.contains(name) { name += "_" }
                     occupied.insert(name)
-                    operandsName = name
-                } else {
-                    operandsName = nil
+                    return (name, value)
                 }
                 var relation = failure.predicate
                 var selection = failure.predicate
                 var record: String?
                 var events: String?
-                if case .overflow(.addition) = failure.kind,
-                   let siteOrdinal, let operands = failure.operands {
+                if case .overflow(.addition, let operands, _) = payload, let siteOrdinal {
                     let before = layout.variables.filter { prefixNames[$0.id] != nil }
                         .sorted { FormalStringIdentity.less($0.formalName, $1.formalName) }
                         .map { variable in
@@ -1364,8 +1304,8 @@ extension CompiledModuleMetadata {
                 } else {
                     initialFailureRecordEligible = false
                 }
-                if let operandsName, let operands = failure.operands {
-                    relation = "(IF \(failure.predicate) THEN \(operandsName) = \(operands) ELSE FALSE)"
+                if let evidence {
+                    relation = "(IF \(failure.predicate) THEN \(evidence.name) = \(evidence.value) ELSE FALSE)"
                 }
                 for prior in prefix.reversed() {
                     let binder = prefixNames[prior.variable]!
@@ -1410,14 +1350,14 @@ extension CompiledModuleMetadata {
                 initialFailurePredicates.append(selection)
                 if let record { initialFailureRecordExpressions.append(record) }
                 if let events { initialFailureEventExpressions.append(events) }
-                let parameters = operandsName.map { "(\($0))" } ?? ""
+                let parameters = evidence.map { "(\($0.name))" } ?? ""
                 let declaration = "\(name)\(parameters) == \(relation)"
                 lines.append(.rendered(declaration))
-                if let operation {
+                if case .overflow(let operation, _, _) = payload {
                     var operationName = "__SwiftTLA\(namePrefix)OverflowOperation\(suffix)"
                     while occupied.contains(operationName) { operationName += "_" }
                     occupied.insert(operationName)
-                    lines.append(try .definition(operationName, body: .literal(.string(operation))))
+                    lines.append(try .definition(operationName, body: .literal(.string(operation.rawValue))))
                 }
             }
         }

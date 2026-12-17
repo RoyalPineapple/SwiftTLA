@@ -188,10 +188,26 @@ public struct _NativeFieldScope<Position>: ~Copyable, Sendable {
     Field._assign(operand.value, to: &state)
 }
 
-/// The checked integer recorder publishes the already evaluated values in source assignment order.
+/// Use the library conformance for the enrolled scalars and collections.
+/// An unrepresentable member must not silently shorten the observed history.
 @_documentation(visibility: internal)
-@inlinable public func _nativeFieldFailureInt<Origin: _NativeFieldOrigin>(
+public func _nativeFieldHistoryValue<Origin: _NativeFieldOrigin>(
     _ operand: _NativeFieldValue<Origin>, from _: Origin.Type
-) -> Int where Origin.Value == Int {
-    operand.value
+) throws -> TLAValue where Origin.Value: TLAValueConvertible {
+    guard operand.value.sourceIssue == nil else {
+        throw TLAStateProjectionDiagnostic.invalidValue(path: "reached write")
+    }
+    return operand.value.tlaValue
+}
+
+/// This copy is created only inside the observer's autoclosure. Publication
+/// still owns the sole mutation of application state.
+@_documentation(visibility: internal)
+public func _nativeFieldHistoryValue<Position: _NativeCollectionWritePosition>(
+    _ mutation: _NativePendingCollectionMutation<Position>, from origin: _NativeWrite<Position.Field, Position>.Type,
+    state: Position.Field.Root
+) throws -> TLAValue where Position.Field.Value: TLAValueConvertible {
+    var value = Position.Field._project(state)
+    Position.Mutation._apply(mutation.member, to: &value)
+    return try _nativeFieldHistoryValue(.init(value), from: origin)
 }

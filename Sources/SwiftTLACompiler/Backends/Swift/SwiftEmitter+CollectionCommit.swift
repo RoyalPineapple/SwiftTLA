@@ -163,8 +163,8 @@ struct CollectionWrite {
                 root = predicate
             case .condition(let predicate, _) where allowingConditions: root = predicate
             case .otherwise where allowingConditions, .end where allowingConditions: continue
-            case .binding(let id, let rhs, _):
-                definitions[id] = (index, rhs)
+            case .binding(let definition, let rhs, _):
+                definitions[definition.binder] = (index, rhs)
                 root = rhs
             case .write(_, let rhs, _): root = rhs
             default: return nil

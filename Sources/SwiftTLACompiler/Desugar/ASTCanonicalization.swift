@@ -64,8 +64,7 @@ func alphaKey(_ action: ActionExpr) -> String {
     alphaKey(action, bindingNames: [])
 }
 
-func alphaKey(_ action: ActionExpr, bindingNames: [String], preservingEvaluation: Bool = false,
-              displacedAssignmentTargets: [String: String] = [:]) -> String {
+func alphaKey(_ action: ActionExpr, bindingNames: [String], preservingEvaluation: Bool = false) -> String {
     var next = 0
     var environment: [String: String] = [:]
     for name in bindingNames {
@@ -73,11 +72,11 @@ func alphaKey(_ action: ActionExpr, bindingNames: [String], preservingEvaluation
         environment = extended
     }
     if preservingEvaluation {
-        return actionKey(action, environment: environment, next: &next, displacedAssignmentTargets: displacedAssignmentTargets)
+        return actionKey(action, environment: environment, next: &next)
     }
     let branches = ActionNormalization.branches(of: action) { semanticStateBranches($0).map(ActionExpr.guard_) }
     let keys = branches.map {
-        actionKey($0, environment: environment, next: &next, displacedAssignmentTargets: displacedAssignmentTargets)
+        actionKey($0, environment: environment, next: &next)
     }
     return "or[\(keys.joined(separator: ","))]"
 }
@@ -161,8 +160,7 @@ private enum ActionAssociativeOperation: String {
     case or
 }
 
-private func actionKey(_ action: ActionExpr, environment: [String: String], next: inout Int,
-                       displacedAssignmentTargets: [String: String]) -> String {
+private func actionKey(_ action: ActionExpr, environment: [String: String], next: inout Int) -> String {
     var tasks = [ActionKeyTask.expression(action, environment: environment)]
     var parts: [String] = []
     while let task = tasks.popLast() {
@@ -188,11 +186,11 @@ private func actionKey(_ action: ActionExpr, environment: [String: String], next
                 let (canonical, extended) = fresh(variable, environment: environment, next: &next)
                 tasks.append(.finish(1) { "existsAction(\(canonical),\(setKey),\($0[0]))" })
                 tasks.append(.expression(body, environment: extended))
-            case .define(let variable, let value, let body):
+            case .define(let definition, let value, let body):
                 let valueKey = state(value)
-                let (canonical, extended) = fresh(variable, environment: environment, next: &next)
-                let displaced = displacedAssignmentTargets[variable].map { "," + typeKeyNode("assignmentTarget", [$0]) } ?? ""
-                tasks.append(.finish(1) { "define(\(canonical),\(valueKey),\($0[0])\(displaced))" })
+                let (canonical, extended) = fresh(definition.name, environment: environment, next: &next)
+                let target = definition.writeTarget.map { "," + typeKeyNode("scheduledWrite.v1", [$0]) } ?? ""
+                tasks.append(.finish(1) { "define(\(canonical),\(valueKey),\($0[0])\(target))" })
                 tasks.append(.expression(body, environment: extended))
             case .ifElse(let condition, let then, let otherwise):
                 let conditionKey = state(condition)

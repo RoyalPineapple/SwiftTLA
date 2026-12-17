@@ -54,7 +54,7 @@ struct PairedMachineCombinationTests {
         let combined = try Fixture.pair(wires: Fixture.bothWires).combined()
 
         #expect(try step("asker_ask", in: combined).model.statements == [
-            .letBinding(variable: "__queueStart", value: Fixture.length(askerQueue), [
+            .letBinding(variable: .local("__queueStart"), value: Fixture.length(askerQueue), [
                 .when(.not(.variable("askerPending"))),
                 .set(target: .root("askerPending"), value: .bool(true)),
                 Fixture.queued("request()", in: askerQueue),
@@ -80,7 +80,7 @@ struct PairedMachineCombinationTests {
         #expect(delivery.model.statements == [
             .when(.ifThenElse(Fixture.isFront(askerQueue, "request()"), accepts, .bool(false))),
             .set(target: .root(askerQueue), value: .tupleTail(.variable(askerQueue))),
-            .letBinding(variable: "__queueStart", value: Fixture.length(helperQueue), [
+            .letBinding(variable: .local("__queueStart"), value: Fixture.length(helperQueue), [
                 .when(accepts),
                 .set(target: .root("helperServed"), value: .add(.variable("helperServed"), .int(1))),
                 Fixture.queued("reply()", in: helperQueue),
@@ -180,7 +180,7 @@ struct PairedMachineCombinationTests {
         #expect(delivery.model.statements == [
             .when(.ifThenElse(Fixture.isFront(queue, "note(count:)"),
                 .in(integer(of: .tupleHead(.variable(queue))), domain), .bool(false))),
-            .letBinding(variable: "__message", value: .tupleHead(.variable(queue)), [
+            .letBinding(variable: .local("__message"), value: .tupleHead(.variable(queue)), [
                 .set(target: .root(queue), value: .tupleTail(.variable(queue))),
                 .set(target: .root("recorderLast"), value: integer(of: .variable("__message")))
             ])

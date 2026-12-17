@@ -39,69 +39,6 @@ package struct CompiledEnums: Sendable {
         return members
     }
 
-    /// A straight-line capture spine with a represented integer and a terminal write frame.
-    package func projectedAssignmentBinders(in action: IRAction) -> [BinderID]? {
-        integerAssignmentBinders(in: action, requiresProjection: true)
-    }
-
-    func integerAssignmentBinders(in action: IRAction, requiresProjection: Bool) -> [BinderID]? {
-        var body = action
-        if case .and(.guard_, let continuation) = body { body = continuation }
-        var binders: [BinderID] = []
-        var usesRepresentation = false
-        while case .define(let binder, let value, let continuation) = body {
-            var pending = [value]
-            while let node = pending.popLast() {
-                switch node.operation {
-                case .add where node.resultType == .int && node.children.count == 2:
-                    pending.append(contentsOf: node.children)
-                case .subtract, .multiply, .swiftQuotient, .swiftRemainder, .negate:
-                    // A later operand can fail without changing the types of earlier captures.
-                    // The separate numeric-enum projection contract still only admits addition.
-                    guard !requiresProjection, node.resultType == .int,
-                          node.children.count == (node.operation == .negate ? 1 : 2) else { return nil }
-                    pending.append(contentsOf: node.children)
-                case .convert where integerProjectionInput(node) != nil:
-                    usesRepresentation = true
-                case .value(.integer), .stateVariable, .boundValue:
-                    guard node.children.isEmpty else { return nil }
-                    if node.resultType != .int {
-                        guard integerMembers(of: node.resultType) != nil else { return nil }
-                        usesRepresentation = true
-                    }
-                default: return nil
-                }
-            }
-            binders.append(binder)
-            body = continuation
-        }
-        guard !requiresProjection || usesRepresentation else { return nil }
-        // A rejecting frame still evaluates its preceding definitions. A failure there
-        // observes the ordered prefix even though no state assignment can commit.
-        if !requiresProjection, !binders.isEmpty, case .guard_(let test) = body, test.booleanConstant == false {
-            return binders
-        }
-        let captured = Set(binders)
-        var frame = [body]
-        var writesCapture = false
-        while let part = frame.popLast() {
-            switch part {
-            case .and(let left, let right): frame.append(contentsOf: [left, right])
-            case .assign(_, let rhs):
-                guard rhs.children.isEmpty else { return nil }
-                switch rhs.operation {
-                case .boundValue(let id) where captured.contains(id): writesCapture = true
-                case .controlLocation: break
-                default: return nil
-                }
-            case .unchanged: break
-            case .guard_(let test) where test.booleanConstant == true: break
-            default: return nil
-            }
-        }
-        return writesCapture ? binders : nil
-    }
-
     /// The enums whose cases carry payloads, by name. A value type names one as `.named(name)`.
     package let variants: [String: CompiledVariantType]
 

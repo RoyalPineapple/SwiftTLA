@@ -218,11 +218,6 @@ package struct IRProgram: Sendable {
         return stored == read.resultType ? read : nil
     }
 
-    /// Whether the action's additions report an overflow at the failing assignment.
-    package func requiresOrderedIntOutput(_ action: ActionID) -> Bool {
-        moduleMetadata.orderedIntActionNames.contains(self[action].declaration.name)
-    }
-
     package func requireImmutableDomain(_ domain: IRExpr, path: String) throws {
         _ = try containsExpression(in: [domain], followingCalls: true) { expression in
             switch expression.operation {

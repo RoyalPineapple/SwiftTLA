@@ -177,6 +177,12 @@ extension ExecutableFieldIdentityTests {
         let original = try payloadDeclaration(expanded, name: name)
         try FieldIdentityProjection.validate(in: original, for: compilation)
         let uses = try stepUses(named: "_isEnabled\(ordinal)", in: expanded, modelName: name, parameterCount: 3)
+        let observation = try #require(uses.calls["_nativeWithoutWriteHistory"]?.first)
+        let changedScope = replacing(observation.calledExpression, with: "SwiftTLA._wrongObservationScope", in: expanded)
+        let changedModel = try payloadDeclaration(changedScope, name: name)
+        #expect(throws: SourceParseDiagnostic.self) {
+            try FieldIdentityProjection.validate(in: changedModel, for: compilation)
+        }
         for helper in ["_nativeIntegerRangeBounds", "_nativeIntegerRange"] {
             let calls = uses.calls[helper, default: []]
             try #require(calls.count == 1, "\(helper)")

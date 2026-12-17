@@ -18,8 +18,8 @@ struct ResolvedFunctionRenderingTests {
         let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
         let renderer = TLAEmitter(moduleName: "Captures", reservedNames: ["__Captures_state0"],
             layout: compilation.layout, bindings: .init(), operators: .init(), actions: compilation.semantics.behavior.actions, functions: [
-                .init(parameters: [], resultType: .int, body: second, domainGuard: nil),
-                .init(parameters: [], resultType: .int,
+                .init(signature: .init(formals: []), resultType: .int, body: second, domainGuard: nil),
+                .init(signature: .init(formals: []), resultType: .int,
                     body: .init(operation: .add, resultType: .int, children: [countRead, first]),
                     domainGuard: .init(operation: .lessThan, resultType: .bool, children: [countRead, limitRead]))
             ])
@@ -137,7 +137,7 @@ struct ResolvedFunctionRenderingTests {
         let renderer = TLAEmitter(moduleName: "RecursiveCalls",
             reservedNames: ["__RecursiveCalls_resolvedFunction0_"], layout: compilation.layout,
             bindings: .init(binders: [binder: "input"]), operators: .init(), actions: compilation.semantics.behavior.actions,
-            functions: [.init(parameters: [(binder, .int)], resultType: .int, body: recursive, domainGuard: domain)])
+            functions: [.init(signature: .init(formals: [(binder, .int)]), resultType: .int, body: recursive, domainGuard: domain)])
         #expect(try renderer.resolvedFunctionDefinitions() == [
             "RECURSIVE __RecursiveCalls_resolvedFunction0__(_)",
             "__RecursiveCalls_resolvedFunction0__(input) == CASE (input >= 0) -> (__RecursiveCalls_resolvedFunction0__(input))"

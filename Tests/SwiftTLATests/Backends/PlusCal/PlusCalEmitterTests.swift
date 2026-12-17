@@ -617,7 +617,7 @@ struct PlusCalEmitterTests {
                     parameters: [],
                     components: [
                         .step(.init(label: .init(name: "enter"), statements: [
-                            .letBinding(variable: "__atomic_0", value: .int(1), [
+                            .letBinding(variable: .local("__atomic_0"), value: .int(1), [
                                 .set(target: .root("output"), value: .variable("__atomic_0")),
                                 .call(target: "inner", arguments: [.variable("output")]),
                                 .return

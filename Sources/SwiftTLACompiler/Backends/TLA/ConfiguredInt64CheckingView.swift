@@ -107,6 +107,9 @@ extension ConfiguredInt64 {
                     guard call.arguments.arguments.count == (name == inRange ? 1 : 2) else { throw Self.invalidCheckingView() }
                     pending.append(.apply(call, name, edits.count))
                     for argument in call.arguments.arguments.reversed() { pending.append(.visit(Syntax(argument.value))) }
+                } else if let product = node.as(InfixOperatorExprSyntax.self),
+                          let interval = try Self.checkedIntegerProduct(product, marker: marker) {
+                    edits.append(SourceEdit(range: product.trimmedRange, replacement: interval))
                 } else if let tuple = node.as(TupleExprSyntax.self),
                           let tag = tuple.elements.first?.expression, tag.is(StringLiteralExprSyntax.self),
                           tag.trimmedDescription == marker {
@@ -153,6 +156,57 @@ extension ConfiguredInt64 {
             }
         }
         return render(root.range, edits[...])
+    }
+
+    /// Each product of a configured range denotes a contiguous interval of words.
+    /// Products that would leave a hole between values cannot be read as an integer range.
+    private static func checkedIntegerProduct(_ product: InfixOperatorExprSyntax, marker: String) throws -> String? {
+        guard product.operator.text == "\\X" else { return nil }
+        var pending = [product.rightOperand, product.leftOperand]
+        var factors: [ExprSyntax] = []
+        while let factor = pending.popLast() {
+            if let nested = factor.as(InfixOperatorExprSyntax.self), nested.operator.text == "\\X" {
+                pending.append(nested.rightOperand)
+                pending.append(nested.leftOperand)
+            } else {
+                factors.append(factor)
+            }
+        }
+        guard let tagSet = factors.first?.as(SetEnumerationExprSyntax.self),
+              tagSet.elements.first?.expression.trimmedDescription == marker else { return nil }
+        guard tagSet.elements.count == 1, factors.count == 5 else { throw invalidCheckingView() }
+
+        func ungrouped(_ expression: ExprSyntax) -> ExprSyntax {
+            var result = expression
+            while let group = result.as(ParenExprSyntax.self) { result = group.expression }
+            return result
+        }
+        func integer(_ syntax: ExprSyntax) -> Int? {
+            let text = ungrouped(syntax).trimmedDescription
+            return Int(text).flatMap { String($0) == text ? $0 : nil }
+        }
+        let fields = try factors.dropFirst().map { expression -> ClosedRange<Int> in
+            let field = ungrouped(expression)
+            if let set = field.as(SetEnumerationExprSyntax.self), set.elements.count == 1,
+               let element = set.elements.first, let value = integer(element.expression) {
+                return value...value
+            }
+            guard let interval = field.as(InfixOperatorExprSyntax.self), interval.operator.text == "..",
+                  let low = integer(interval.leftOperand), let high = integer(interval.rightOperand), low < high else {
+                throw invalidCheckingView()
+            }
+            return low...high
+        }
+        if let varying = fields.firstIndex(where: { $0.lowerBound != $0.upperBound }),
+           !fields.dropFirst(varying + 1).allSatisfy({ $0 == 0...65535 }) {
+            throw invalidCheckingView()
+        }
+        guard let low = checkedLiteralValue(fields.map(\.lowerBound)), let high = checkedLiteralValue(fields.map(\.upperBound)) else {
+            throw invalidCheckingView()
+        }
+        let first = InitialIntFailureObservation.checkedIntegerLiteral(low)
+        let last = InitialIntFailureObservation.checkedIntegerLiteral(high)
+        return low == high ? "{\(first)}" : "\(first)..\(last)"
     }
 
     package static func checkedLiteralValue(_ limbs: [Int]) -> Int? {

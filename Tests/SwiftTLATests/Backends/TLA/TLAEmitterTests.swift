@@ -383,8 +383,8 @@ struct TLAEmitterTests {
                 Issue.record("The branch must retain both modulo failures")
                 continue
             }
-            guard case .divisionByZero = failures[0].kind,
-                  case .negativeModuloDivisor = failures[1].kind else {
+            guard case .divisionByZero = failures[0].payload,
+                  case .negativeModuloDivisor = failures[1].payload else {
                 Issue.record("The branch changed the ordered failure identities")
                 continue
             }
@@ -416,7 +416,7 @@ struct TLAEmitterTests {
         let no = literal(.boolean(false), type: .bool)
         let domain = literal(.set([.integer(1)]), type: .set(.int))
         let action: IRAction = .existsAction(selected, domain,
-            .define(saved, one, .ifElse(yes,
+            .define(.local(saved), one, .ifElse(yes,
                 .and(.assign(variable, one), .unchanged(variable)),
                 .or(.guard_(no), .assign(variable, one)))))
         #expect(try renderer.action(action)
@@ -489,17 +489,44 @@ struct TLAEmitterTests {
         let quotient = IRExpr(operation: .divide, resultType: .int, children: [one, zero])
         let divided = IRAction.assign(variable, quotient)
         #expect(try renderer.action(divided).contains("ELSE FALSE"))
-        #expect(try renderer.evaluationFailures(divided).contains {
-            if case .divisionByZero = $0.kind { true } else { false }
+        #expect(try renderer.evaluationFailures(divided, ordinal: 0).sites.contains {
+            if case .divisionByZero = $0.payload { true } else { false }
         })
         var guardedDivision = divided
         for _ in 0..<64 { guardedDivision = .and(.guard_(yes), guardedDivision) }
-        let direct = try renderer.evaluationFailures(divided)
-        let guarded = try renderer.evaluationFailures(guardedDivision)
-        #expect(guarded.map(\.operands) == direct.map(\.operands))
+        let direct = try renderer.evaluationFailures(divided, ordinal: 0).sites
+        let guarded = try renderer.evaluationFailures(guardedDivision, ordinal: 0).sites
+        #expect(guarded.map(\.payload.operands) == direct.map(\.payload.operands))
         let prefix = String(repeating: "((TRUE) = TRUE /\\ ", count: 64)
         let suffix = String(repeating: ")", count: 64)
         #expect(guarded.map(\.predicate) == direct.map { prefix + $0.predicate + suffix })
+    }
+
+    @Test("A failed first scheduled write has an empty prefix and a direct failure has no write prefix")
+    func distinguishesAbsentAndEmptyFailurePrefixes() throws {
+        let compiled = try TLASpec(name: "FailurePrefixes", variables: [.init(name: "result", initial: .int(0))],
+            actions: [], invariants: []).compile()
+        let target = try #require(compiled.layout.variables.first?.id)
+        let binder = BinderID(ordinal: 0)
+        let renderer = TLAEmitter(moduleName: "FailurePrefixes", reservedNames: [], layout: compiled.layout,
+            bindings: .init(binders: [binder: "written"]), operators: compiled.semantics.operators,
+            actions: compiled.semantics.behavior.actions, functions: [])
+        let overflow = IRExpr(operation: .add, resultType: .int,
+            children: [.init(operation: .value(.integer(1)), resultType: .int, children: []),
+                       .init(operation: .value(.integer(.max)), resultType: .int, children: [])])
+        let direct = try renderer.evaluationFailures(.assign(target, overflow), ordinal: 0)
+        let scheduled = try renderer.evaluationFailures(
+            .define(.write(binder, target: target, failureArm: 0), overflow, .assign(target, .boundValue(binder))), ordinal: 0)
+        guard case .overflow(.addition, let directOperands, let unavailable)? = direct.sites.first?.payload,
+              case .overflow(.addition, let scheduledOperands, let empty)? = scheduled.sites.first?.payload else {
+            Issue.record("Both actual addition sites must carry an overflow operand pair")
+            return
+        }
+        #expect(directOperands == scheduledOperands)
+        #expect(unavailable == nil)
+        #expect(empty == "<<>>")
+        #expect(direct.history == nil)
+        #expect(scheduled.history?.contains("before |-> <<>>") == true)
     }
 
     @Test("Infallible assignments do not emit an evaluation-failure invariant")
@@ -530,9 +557,9 @@ struct TLAEmitterTests {
         let quotient = IRExpr(operation: .divide, resultType: .int, children: [one, zero])
         let action = IRAction.and(.assign(variable, one), .assign(variable, quotient))
 
-        let failures = try renderer.evaluationFailures(action)
+        let failures = try renderer.evaluationFailures(action, ordinal: 0).sites
         #expect(failures.contains {
-            if case .divisionByZero = $0.kind {
+            if case .divisionByZero = $0.payload {
                 return $0.predicate.contains("ENABLED (result' = 1)")
             }
             return false
@@ -566,8 +593,8 @@ struct TLAEmitterTests {
         #expect(rendered.hasPrefix("(IF "))
         #expect(rendered.contains("THEN (\\E candidate \\in"))
         #expect(rendered.hasSuffix("ELSE FALSE)"))
-        #expect(try renderer.evaluationFailures(action).contains {
-            if case .divisionByZero = $0.kind { true } else { false }
+        #expect(try renderer.evaluationFailures(action, ordinal: 0).sites.contains {
+            if case .divisionByZero = $0.payload { true } else { false }
         })
     }
 
@@ -600,7 +627,7 @@ struct TLAEmitterTests {
         }
         let guardAction = IRAction.guard_(yes)
         for action in [IRAction.existsAction(binder, domain, guardAction),
-            .define(binder, yes, guardAction), .ifElse(yes, guardAction, guardAction)] {
+            .define(.local(binder), yes, guardAction), .ifElse(yes, guardAction, guardAction)] {
             let scoped = try renderer.action(action)
             #expect(scoped.first == "(" && scoped.last == ")")
             #expect(try renderer.action(.and(action, action)) == "(\(scoped) /\\ \(scoped))")

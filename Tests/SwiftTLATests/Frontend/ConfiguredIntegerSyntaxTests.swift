@@ -38,6 +38,33 @@ struct ConfiguredIntegerSyntaxTests {
         }
     }
 
+    @Test("Configured ranges round-trip as mathematical intervals and retain limb boundary splits")
+    func configuredRangeView() throws {
+        let singleProduct = ConfiguredInt64.actionDomain(1, 2).description
+        #expect(try wire.checkingView(singleProduct) == "((1..2))")
+        let acrossLimbs = ConfiguredInt64.actionDomain(65534, 65537).description
+        let source = """
+            ---- MODULE Model ----
+            \(ConfiguredInt64.declaration)
+            EXTENDS Integers, Sequences
+            \(try wire.definitions)
+            Candidates == \(acrossLimbs)
+            ====
+            """
+        let decoded = try ConfiguredInt64.checkingModuleView(source)
+        #expect(decoded.contains("Candidates == ((65534..65535) \\cup (65536..65537))"))
+        #expect(!decoded.contains(ConfiguredInt64.tag))
+
+        let tagSet = "{\"\(ConfiguredInt64.tag)\"}"
+        for malformed in [
+            "(\(tagSet) \\X {0} \\X {0} \\X {0} \\X (1..2) \\X {0})",
+            "(\(tagSet) \\X {0} \\X {0} \\X (0..1) \\X (0..1))",
+            "(\(tagSet) \\X {0} \\X {0} \\X {0} \\X (65535..65536))"
+        ] {
+            #expect(throws: CompilationDiagnostic.self) { try wire.checkingView(malformed) }
+        }
+    }
+
     @Test("Malformed or unbound helper uses and noncanonical limbs cannot enter the checking view")
     func rejectsInvalidWire() {
         let tag = "\"\(ConfiguredInt64.tag)\""

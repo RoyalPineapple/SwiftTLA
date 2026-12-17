@@ -32,9 +32,9 @@ struct SwiftHelperArgumentTests {
             bindings: .init(binders: program.binderNames), operators: .init(), actions: program.behavior.actions,
             functions: program.functions)
         let action = try #require(program.behavior.actions.first { $0.declaration.name == "competingFailures" })
-        let failures = try renderer.evaluationFailures(program[action.id].body)
+        let failures = try renderer.evaluationFailures(program[action.id].body, ordinal: 0).sites
         try #require(failures.count >= 2)
-        guard case .overflow(.addition) = failures[0].kind, case .divisionByZero = failures[1].kind else {
+        guard case .overflow(.addition, _, _) = failures[0].payload, case .divisionByZero = failures[1].payload else {
             Issue.record("The resolved Swift helper call must evaluate its left argument before its right argument")
             return
         }

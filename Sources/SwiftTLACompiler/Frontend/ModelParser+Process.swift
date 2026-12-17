@@ -148,7 +148,7 @@ extension ParserSession {
         func result(_ syntax: ExprSyntax, _ local: TypedFacadeScope) -> [AlgorithmStatementModel]? {
             func pass(_ value: StateExpr, to destination: [AlgorithmStatementModel]) -> [AlgorithmStatementModel] {
                 // A failed read belongs to the producing turn, even if the consumer never runs.
-                [.letBinding(variable: structuralBinderName(.expression, of: syntax), value: value, destination)]
+                [.letBinding(variable: .local(structuralBinderName(.expression, of: syntax)), value: value, destination)]
             }
             switch kind {
             case .unit:

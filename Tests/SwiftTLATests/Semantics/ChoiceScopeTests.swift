@@ -7,7 +7,7 @@ struct ChoiceScopeTests {
     func directConditionalChoiceFailureIsBranchScoped() throws {
         let choice = StateExpr.choose(.setLiteral([.int(1)]), "member", .bool(false))
         let action = ActionExpr.ifElse(.variable("attempt"),
-            .define("value", choice, .assign(.named("selected"), .variable("value"))),
+            .define(.local("value"), choice, .assign(.named("selected"), .variable("value"))),
             .assign(.named("selected"), .int(2)))
         let compilation = try canonicalTestSpec(
             variables: [("attempt", .value(.bool(true))), ("selected", .value(.int(0)))],

@@ -1124,18 +1124,10 @@ extension SwiftEmitter {
         fragments: NativeExpressionFragments? = nil) throws -> (
         source: String, branchEntries: Set<String>
     ) {
-        func operand(_ value: IRExpr) throws -> (reference: String, source: String) {
-            if let fragments {
-                let parsed = try compactOperand(value)
-                return (fragments.insert(parsed.syntax), parsed.source)
-            }
-            let source = try expression(value)
-            return (source, source)
+        func operand(_ value: IRExpr) throws -> (reference: String, source: String, canThrow: Bool) {
+            let parsed = try compactOperand(value)
+            return (fragments?.insert(parsed.syntax) ?? parsed.source, parsed.source, parsed.tokens.contains("try"))
         }
-        let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }?.id
-        let alternativeRegions = action.bindings.isEmpty
-            ? action.body.orderedAlternativeFailureRegions(afterControlGuardOf: counter) : []
-        let projectedSpine = action.bindings.isEmpty ? program.enums.projectedAssignmentBinders(in: action.body) : nil
         var pending: [(node: IRAction, id: Int, bindings: [BinderID])] = [(action.body, 0, [])]
         var branchEntries: Set<String> = ["_actionPart0"]
         var nextID = 1
@@ -1203,22 +1195,35 @@ extension SwiftEmitter {
                 }
             case .existsAction(let binding, let domainExpression, let child):
                 let domain = try operand(domainExpression).reference
+                guard let element = program.bindingTypes[binding] else { throw unsupported("missing choice element type") }
+                let choices: String
+                if case .set = domainExpression.resultType, let order = try? ordering(element) {
+                    choices = "SwiftTLA._nativeSorted(\(domain), by: \(order))"
+                } else {
+                    // Preserve ordered sequences and opaque domains without a native comparator.
+                    choices = domain
+                }
                 let visit = childCall(child, binding: binding, emit: "{ SwiftTLA._appendNativeOutcome(&_branchUpdates, $0) }")
                 body = """
                 var _firstFailure: NativeMachineEvaluationError?
                 var _branchUpdates: [_Updates] = []
-                for \(binder(binding)) in \(domain) {
+                for \(binder(binding)) in \(choices) {
                     SwiftTLA._nativeClearBuffer(&_branchUpdates)
                     \(alternative(visit))
                 }
                 if let _firstFailure { throw _firstFailure }
                 """
-            case .define(let binding, let value, let child):
-                body = "let \(binder(binding)) = \(try operand(value).reference)\n\(childCall(child, binding: binding))"
+            case .define(let definition, let value, let child):
+                let rhs = try operand(value)
+                let capture = try actionBindingSource(definition, action: action.id, source: rhs.reference,
+                    type: value.resultType, canThrow: rhs.canThrow, scopesWrite: true,
+                    onFailure: "SwiftTLA._appendNativeOutcome(&failures, failure)\nreturn")
+                forwardsChildren = definition.target != nil
+                body = capture + "\n" + childCall(child, binding: definition.binder)
             case .ifElse(let condition, let yes, let no):
                 let value = try operand(condition)
-                let ifTrue = childCall(yes)
                 let ifFalse = childCall(no)
+                let ifTrue = childCall(yes)
                 body = "if (\(value.reference)) { \(ifTrue) } else { \(ifFalse) }"
             case .and(let lhs, let rhs):
                 if let group = capturedWriteGroup(node, in: program) {
@@ -1253,29 +1258,11 @@ extension SwiftEmitter {
             } else if case .guard_(let predicate) = node, predicate.booleanConstant == false {
                 checkedBody = body
             } else {
-                let recording: String
-                if case .define(let site, let value, _) = node {
-                    var projectedPreceding: [String]?
-                    if value.operation == .add, let projectedSpine {
-                        guard projectedSpine.indices.contains(bindings.count), projectedSpine[bindings.count] == site,
-                              projectedSpine.starts(with: bindings) else { throw unsupported("assignment capture order") }
-                        projectedPreceding = try bindings.map { id in
-                            guard let type = program.bindingTypes[id] else { throw unsupported("missing assignment binding") }
-                            return try projected(binder(id), from: type, to: .int)
-                        }
-                    }
-                    let source = nativeActionFailureRecordingSource(value: value, site: site, action: action.id,
-                        lexical: bindings.map(binder), regions: alternativeRegions, program: program,
-                        projectedPreceding: projectedPreceding)
-                    recording = source.map { $0 + "\n" } ?? ""
-                } else {
-                    recording = ""
-                }
                 checkedBody = """
                 do {
                     \(body)
                 } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                    \(recording)SwiftTLA._appendNativeOutcome(&failures, failure)
+                    SwiftTLA._appendNativeOutcome(&failures, failure)
                 }
                 """
             }
@@ -1342,7 +1329,7 @@ extension SwiftEmitter {
         }
         switch stepPath(for: action) {
         case .straightLine(let steps, _):
-            let declaration = try compactTransition(steps, signature: signature, name: name, guards: guards)
+            let declaration = try compactTransition(steps, action: action.id, signature: signature, name: name, guards: guards)
             return ([guards?.outlining(declaration) ?? declaration], nil)
         case .inPlace, .tree: break
         }
@@ -1474,7 +1461,9 @@ extension SwiftEmitter {
                 return try _isEnabled\(action.id.ordinal)(in: state\(selectionArgument)\(configurationArguments), checking: &context)
             }
             private static func _isEnabled\(action.id.ordinal)(in state: Snapshot\(selectionParameter)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?) throws -> \(nativeBoolType) {
-                \(evaluation)
+                try SwiftTLA._nativeWithoutWriteHistory(&context) { context in
+                    \(evaluation)
+                }
             }
             """)
         }
@@ -2304,8 +2293,6 @@ package enum TreeStepReason: Hashable, Sendable {
     case predicateReadsLiteralBinding
     /// The same binding is defined at two places.
     case bindingDefinedTwice
-    /// An assignment whose arithmetic failure is recorded at the assignment.
-    case recordsAssignmentFailure
 }
 
 enum StepShape {
@@ -2322,7 +2309,7 @@ enum StepPath {
 }
 
 enum CompactStep {
-    case binding(BinderID, IRExpr, [BinderID])
+    case binding(IRDefinition, IRExpr, [BinderID])
     case write(VariableID, IRExpr, [BinderID])
     case predicate(IRExpr, [BinderID])
     case condition(IRExpr, [BinderID])
@@ -2355,15 +2342,12 @@ enum CompactStep {
 
 extension SwiftEmitter {
     /// Reads `body` as one straight line of steps, or gives the first reason it has to be a tree of outcomes.
-    func stepShape(for action: CompiledAction, body: IRAction, retainsOrderedProcessFailures: Bool = false) -> StepShape {
+    func stepShape(for action: CompiledAction, body: IRAction) -> StepShape {
         enum Segment {
             case visit(IRAction, [BinderID])
             case otherwise(Set<VariableID>)
             case end
         }
-        let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }?.id
-        let regions = action.bindings.isEmpty ? body.orderedAlternativeFailureRegions(afterControlGuardOf: counter) : []
-        let projected = action.bindings.isEmpty && program.enums.projectedAssignmentBinders(in: body) != nil
         var pending: [Segment] = [.visit(body, [])]
         var steps: [CompactStep] = []
         var targets: Set<VariableID> = []
@@ -2409,19 +2393,13 @@ extension SwiftEmitter {
                     guard !readsLiteralBinding(predicate) else { return .tree(.predicateReadsLiteralBinding) }
                     steps.append(.predicate(predicate, scope))
                     if predicate.authoredArmOffset != nil { canStartChoice = false }
-                case .define(let id, let rhs, let child):
+                case .define(let definition, let rhs, let child):
+                    let id = definition.binder
                     guard declared.insert(id).inserted else { return .tree(.bindingDefinedTwice) }
-                    let recordsInStep = retainsOrderedProcessFailures && !projected && regions.isEmpty
-                        && program.requiresOrderedIntOutput(action.id)
-                    guard recordsInStep || nativeActionFailureRecordingSource(value: rhs, site: id, action: action.id,
-                            lexical: scope.map(binder), regions: regions, program: program,
-                            projectedPreceding: projected ? [] : nil) == nil else {
-                        return .tree(.recordsAssignmentFailure)
-                    }
                     canStartChoice = false
                     if case .value = rhs.operation { literalBindings.insert(id) }
                     else if readsLiteralBinding(rhs) { literalBindings.insert(id) }
-                    steps.append(.binding(id, rhs, scope))
+                    steps.append(.binding(definition, rhs, scope))
                     pending.append(.visit(child, scope + [id]))
                 case .and(let left, let right):
                     pending.append(.visit(right, scope))
@@ -2471,7 +2449,7 @@ extension SwiftEmitter {
     }
 
     fileprivate mutating func compactTransition(
-        _ steps: [CompactStep], signature: String, name actionName: String, guards: NativeCheckingGuards?
+        _ steps: [CompactStep], action: ActionID, signature: String, name actionName: String, guards: NativeCheckingGuards?
     ) throws -> DeclSyntax {
         guard var method = try nativeDeclarations(signature + " {}").first?.as(FunctionDeclSyntax.self) else {
             throw unsupported("transition signature")
@@ -2493,6 +2471,7 @@ extension SwiftEmitter {
         var canThrow = false
         var bindings: [(name: String, line: Int)] = []
         var read: Set<String> = []
+        var observesWrites = false
         for step in steps {
             switch step {
             case .binding(_, let value, _), .write(_, let value, _):
@@ -2500,10 +2479,15 @@ extension SwiftEmitter {
                 let source = operands.insert(operand.syntax)
                 read.formUnion(operand.tokens)
                 canThrow = canThrow || operand.tokens.contains("try")
-                if case .binding(let id, _, _) = step {
-                    let name = binder(id)
+                if case .binding(let definition, _, _) = step {
+                    let name = binder(definition.binder)
                     bindings.append((name, lines.count))
-                    lines.append("let \(name) = \(source)")
+                    if definition.target != nil {
+                        observesWrites = true
+                        read.insert(name)
+                    }
+                    lines.append(try actionBindingSource(definition, action: action, source: source,
+                        type: value.resultType, canThrow: operand.tokens.contains("try")))
                 } else if case .write(let id, _, _) = step {
                     let slot = variable(id)
                     mutable = true
@@ -2539,7 +2523,7 @@ extension SwiftEmitter {
                 guard let type = program.bindingTypes[id] else { throw unsupported("missing choice element type") }
                 let fragments = NativeExpressionFragments()
                 let members = fragments.insert(try compactOperand(domainExpression).syntax)
-                let domain = try CompactOperand("\(members).sorted(by: \(ordering(type)))", fragments: fragments)
+                let domain = try CompactOperand("SwiftTLA._nativeSorted(\(members), by: \(ordering(type)))", fragments: fragments)
                 choice = Choice(domain: domain, element: try swiftType(type), binder: binder(id),
                     preparation: lines.joined(separator: "\n"), canThrow: canThrow || domain.tokens.contains("try"))
                 lines = []
@@ -2551,6 +2535,7 @@ extension SwiftEmitter {
         for binding in bindings where !read.contains(binding.name) {
             lines[binding.line] += "\n_ = \(binding.name)"
         }
+        if observesWrites { lines.insert(writeHistoryScopeSource, at: 0) }
         let evaluation = lines.joined(separator: "\n")
         func catching(_ evaluation: String, _ canThrow: Bool) -> String {
             canThrow ? """

@@ -11,8 +11,8 @@ struct ProgramStructuralOccurrenceTests {
         let common = IRExpr.value(.integer(42))
         let arm = IRExpr.value(.boolean(false)).recordingGuard(.authoredArm(10))
         let action = IRAction.ifElse(arm,
-            .define(first, .value(.integer(1)), .assign(target, common)),
-            .define(second, .value(.integer(2)), .assign(target, common)))
+            .define(.write(first, target: target, failureArm: 0), .value(.integer(1)), .assign(target, common)),
+            .define(.write(second, target: target, failureArm: 1), .value(.integer(2)), .assign(target, common)))
         var branches: [BinderID] = []
         _ = action.traverse(scope: .init(), mode: .read, observe: { _, _ in }) { expression, scope, role in
             if case .assignmentValue(target) = role, expression.hasSameOccurrence(as: common),
@@ -24,12 +24,13 @@ struct ProgramStructuralOccurrenceTests {
         #expect(branches == [first, second])
 
         let rewritten = action.map { $0.hasSameOccurrence(as: common) ? .value(.integer(43)) : $0 }
-        guard case .ifElse(_, .define(let left, _, .assign(let leftTarget, let leftValue)),
-                           .define(let right, _, .assign(let rightTarget, let rightValue))) = rewritten else {
+        guard case .ifElse(_, .define(.write(let left, let leftDestination, _), _, .assign(let leftTarget, let leftValue)),
+                           .define(.write(let right, let rightDestination, _), _, .assign(let rightTarget, let rightValue))) = rewritten else {
             Issue.record("Rewriting changed ordered branches or destination roles")
             return
         }
         #expect(left == first && right == second)
+        #expect(leftDestination == target && rightDestination == target)
         #expect(leftTarget == target && rightTarget == target)
         #expect(leftValue.operation == .value(.integer(43)) && rightValue.operation == .value(.integer(43)))
     }
@@ -40,7 +41,7 @@ struct ProgramStructuralOccurrenceTests {
         var action = IRAction.guard_(guardExpression)
         let common = IRExpr.value(.integer(0))
         for index in 0..<1_024 {
-            action = .define(BinderID(ordinal: index), common, action)
+            action = .define(.local(BinderID(ordinal: index)), common, action)
         }
         var visits = 0
         var rebuilt = action.map { expression in
@@ -120,7 +121,7 @@ struct ProgramStructuralOccurrenceTests {
         var storage = try specialize(checker.checkProgram(), inputs: inputs)
         let plan = try #require(storage.authoredAlgorithm)
         let step = try #require(plan.sequentialSteps.last)
-        let valid = IRExpr.value(.boolean(true))
+        let valid = IRExpr(operation: .value(.boolean(true)), resultType: .bool, children: [])
         let malformed = IRExpr(operation: .value(.boolean(true)), resultType: .unknown, children: [])
 
         func withAlternative(_ assertion: IRExpr) -> CompiledAuthoredPlusCalAlgorithmPlan {

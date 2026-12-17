@@ -67,7 +67,7 @@ extension SwiftEmitter {
         _ action: CompiledAction, edge: NativeProcessTransitionPlan.Edge, name: String
     ) throws -> (declarations: [DeclSyntax], body: StepBody) {
         guard action.bindings.isEmpty, machineArguments.isEmpty, !convertsAuthoredStorage, !edge.allowsPending,
-              case .straightLine(let steps) = stepShape(for: action, body: action.body, retainsOrderedProcessFailures: true),
+              case .straightLine(let steps) = stepShape(for: action, body: action.body),
               case .predicate(let entry, _)? = steps.first, entry.operation == .equal,
               entry.children.count == 2, entry.children[0].operation == .stateVariable(edge.counter),
               matchesProcessLocation(entry.children[1], edge.from), entry.guardObservation == nil else {
@@ -93,7 +93,7 @@ extension SwiftEmitter {
         }
         guard foundDestination else { throw unsupported("missing typed Unit process destination for \(name)") }
 
-        let body = try stepBody(action, steps: payload, name: name, recordsOrderedProcessFailures: true)
+        let body = try stepBody(action, steps: payload, name: name)
         let copies = try body.variables.filter(\.writes).map { "var \(variable($0.id)) = \(try stateValue($0.id))" }
         let prepare = try stepBodyCall(body, action: action, value: { id, writes in
             try writes ? variable(id) : stateValue(id)

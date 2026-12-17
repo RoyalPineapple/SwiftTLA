@@ -10,7 +10,7 @@ struct LowererTraversalTests {
             var body = ActionExpr.assign(.named("value"), .variable("\(prefix)127"))
             for level in (0..<128).reversed() {
                 body = .define(
-                    "\(prefix)\(level)",
+                    .local("\(prefix)\(level)"),
                     .variable(level == 0 ? "value" : "\(prefix)\(level - 1)"),
                     body
                 )
@@ -32,7 +32,7 @@ struct LowererTraversalTests {
         var compiled = compiledAction.body
         var previousBinder: BinderID?
         for level in 0..<128 {
-            guard case .define(let binder, let boundValue, let body) = compiled else {
+            guard case .define(.local(let binder), let boundValue, let body) = compiled else {
                 Issue.record("Expected definition at action depth \(level)")
                 return
             }
@@ -114,7 +114,7 @@ struct LowererTraversalTests {
 
         var action = ActionExpr.guard_(condition)
         for level in 0..<128 {
-            action = .define("value\(level)", .int(level), action)
+            action = .define(.local("value\(level)"), .int(level), action)
         }
 
         let compilation = try TLASpec(

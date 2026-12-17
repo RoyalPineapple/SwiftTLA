@@ -25,7 +25,7 @@ enum AlgorithmLowerer {
     private static let processBinding = CompilerBindingSymbol.process
 
     static func lowerAtomicStep(_ step: AtomicStep, avoiding stateRoots: Set<String>) throws
-        -> (action: ActionExpr, assertions: [StateExpr], displacedAssignmentTargets: [String: String]) {
+        -> (action: ActionExpr, assertions: [StateExpr]) {
         try step.requireIndependentStep()
         var usedBindings = stateRoots.union(step.bindings.map(\.name)).union(step.model.statements.algorithmScopeNames)
         var ordinal = 0
@@ -38,12 +38,8 @@ enum AlgorithmLowerer {
         }
         // Two writes of 1 look redundant until a later addition overflows. Both writes belong in its failure history.
         // [Compiler invariants](../README.md#ordered-writes)
-        var displacedTargets: [String: String] = [:]
-        let scheduled = scheduleAtomicStatements(step.model.statements, binding: binding) {
-            displacedTargets[$0] = $1
-        }
-        let lowered = lower(scheduled, processLocalRoots: nil, procedures: [], owner: nil, nextLabel: nil, control: nil)
-        return (lowered.action, lowered.assertions, displacedTargets)
+        let scheduled = scheduleAtomicStatements(step.model.statements, binding: binding)
+        return lower(scheduled, processLocalRoots: nil, procedures: [], owner: nil, nextLabel: nil, control: nil)
     }
 
     private static func lowered(_ specification: TLASpec) -> TLASpec {
@@ -58,11 +54,11 @@ enum AlgorithmLowerer {
         enclosingStateNames: Set<String> = [],
         formalOperatorDefinitions: [FormalOperatorDefinition] = [],
         enumerateInitialControl: Bool = false
-    ) throws -> TLASpec {
+    ) -> TLASpec {
         let resolvedFormalOperators = formalOperatorDefinitions + algorithm.formalOperatorDefinitions
         let processes = algorithm.processes
         if processes.isEmpty, !algorithm.sequentialSteps.isEmpty {
-            return try lowerSequential(
+            return lowerSequential(
                 algorithm,
                 enclosingStateNames: enclosingStateNames,
                 formalOperatorDefinitions: resolvedFormalOperators,
@@ -312,8 +308,8 @@ enum AlgorithmLowerer {
         let localRoots = Set(localStates.map(\.root) + procedureSlots(procedures).map(\.root))
         var generatedAssertionInvariants: [NamedStatePredicate] = []
         var fairness: [FairnessCondition] = []
-        var actions = try processes.enumerated().flatMap { processIndex, process in
-            try process.steps.enumerated().map { index, atomic in
+        var actions = processes.enumerated().flatMap { processIndex, process in
+            process.steps.enumerated().map { index, atomic in
                 let controlOwner = ControlOwner.process(
                     algorithm: algorithm.name,
                     ordinal: processIndex,
@@ -364,8 +360,7 @@ enum AlgorithmLowerer {
                 }
                 let generatedAction = NamedAction(
                     name: requiresProgramCounter ? atomic.label.name : processNames[processIndex],
-                    body: try ActionNormalization.checkedComplete(action, variables: variables,
-                        at: "actions.\(atomic.label.name).normalization"),
+                    body: ActionNormalization.complete(action, variables: variables),
                     bindings: bindings
                 )
                 if requiresProgramCounter {
@@ -391,8 +386,8 @@ enum AlgorithmLowerer {
             actionOffset += process.steps.count
         }
 
-        let procedureActions = try procedures.flatMap { procedure in
-            try procedure.steps.enumerated().map { index, atomic in
+        let procedureActions = procedures.flatMap { procedure in
+            procedure.steps.enumerated().map { index, atomic in
                 let control = ControlFlow(
                     algorithm: algorithm.name,
                     owner: .procedure(algorithm: algorithm.name, name: procedure.name)
@@ -428,8 +423,7 @@ enum AlgorithmLowerer {
                     enabled: enabled, domain: controlDomain(processes))
                 return NamedAction(
                     name: label,
-                    body: try ActionNormalization.checkedComplete(.and(.guard_(guardExpression), body),
-                        variables: variables, at: "actions.\(label).normalization"),
+                    body: ActionNormalization.complete(.and(.guard_(guardExpression), body), variables: variables),
                     bindings: [ActionBinding(
                         name: processBinding.rawValue,
                         domain: controlDomain(processes),
@@ -571,7 +565,7 @@ enum AlgorithmLowerer {
         enclosingStateNames: Set<String>,
         formalOperatorDefinitions: [FormalOperatorDefinition],
         enumerateInitialControl: Bool
-    ) throws -> TLASpec {
+    ) -> TLASpec {
         let steps = algorithm.sequentialSteps
         let procedures = algorithm.procedures
         let shared = algorithm.components.compactMap { component -> AlgorithmStateModel? in
@@ -712,8 +706,7 @@ enum AlgorithmLowerer {
             let guarded = needsProgramCounter
                 ? .and(.guard_(.equal(.programCounter, control.location(atomic.label.name))), body)
                 : body
-            actions.append(try NamedAction(name: label, body: guarded, isTermination: false,
-                displacedAssignmentTargets: atomic.displacedAssignmentTargets)
+            actions.append(NamedAction(name: label, body: guarded)
                 .completingFrame(variables: variables, preservingOuterDomain: false))
             let atStep = StateExpr.equal(.programCounter, control.location(atomic.label.name))
             let enabled = atomic.loopCondition.map { StateExpr.and(atStep, $0) } ?? atStep
@@ -952,8 +945,9 @@ enum AlgorithmLowerer {
                     .and($0, .assign(.named($1.key), $1.value))
                 }
         }
-        func defined(_ name: String, _ value: StateExpr, _ body: Result) -> Result {
-            (.define(name, value, body.action), body.assertions.map {
+        func defined(_ definition: ActionDefinition, _ value: StateExpr, _ body: Result) -> Result {
+            let name = definition.name
+            return (.define(definition, value, body.action), body.assertions.map {
                 .letIn([LocalOperator(name, body: value)],
                     StateExpr.substituteVariable(name, with: .recursiveCall(name, []), in: $0))
             })
@@ -1002,8 +996,8 @@ enum AlgorithmLowerer {
             case .assert(let condition):
                 let tail = run(rest, values)
                 return (tail.action, [scoped(condition)] + tail.assertions)
-            case .letBinding(let variable, let value, let body):
-                return defined(variable, scoped(value), continueWith(body, values))
+            case .letBinding(let definition, let value, let body):
+                return defined(definition, scoped(value), continueWith(body, values))
             case .with(let variable, let domain, let body):
                 let source = scoped(domain)
                 let nested = continueWith(body, values)

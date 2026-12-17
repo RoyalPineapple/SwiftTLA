@@ -408,23 +408,13 @@ struct ChoiceEvaluationFailureTests {
             Issue.record("The compiler lost the authored alternative")
             return
         }
-        func binders(_ branch: IRAction) -> [BinderID] {
-            var pending = branch
-            var bindings: [BinderID] = []
-            while case .define(let binding, _, let next) = pending {
-                bindings.append(binding)
-                pending = next
-            }
-            return bindings
-        }
-        let earlier = binders(left)
-        let later = binders(right)
-        try #require(earlier.count == 3 && later.count == 2)
-        let selected = try #require(compiled.program.layout.variables.first { $0.declaration.name == "selected" }).id
-        let result = try #require(compiled.program.layout.variables.first { $0.declaration.name == "result" }).id
-        let branches = action.body.orderedAlternativeFailureRegions
-        #expect(branches.map { $0.bindings.map(\.binder) } == [earlier, later])
-        #expect(branches.map { $0.bindings.map(\.target) } == [[selected, selected, result], [selected, result]])
+        let leftWrites = scheduledWrites(in: left)
+        let rightWrites = scheduledWrites(in: right)
+        let selected = try #require(compiled.program.layout.testVariableID(named: "selected"))
+        let result = try #require(compiled.program.layout.testVariableID(named: "result"))
+        try #require(leftWrites.map(\.target) == [selected, selected, result])
+        try #require(rightWrites.map(\.target) == [selected, result])
+        let earlier = leftWrites.map(\.binder)
 
         // Both variants publish the same final frame. Only the first capture's target differs.
         let otherCompiled = try BranchwiseConjunctionFailureFixture.compile(beforeFirstArm: [
@@ -443,16 +433,26 @@ struct ChoiceEvaluationFailureTests {
         let visitor = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates\(action.id.ordinal)"
         })
-        let nativeEvent = "branch: 0, site: \(site), target: \(result.ordinal), before: "
-            + "[(binding: \(first.ordinal), target: \(selected.ordinal), value: .int(\(firstLocal))), "
-            + "(binding: \(second.ordinal), target: \(selected.ordinal), value: .int(\(secondLocal)))], reason: failure"
-        let nativeTokens = visitor.tokens(viewMode: .sourceAccurate).map(\.text).joined(separator: " ")
-        let eventTokens = Parser.parse(source: "_record(\(nativeEvent))")
-            .tokens(viewMode: .sourceAccurate).filter { $0.tokenKind != .endOfFile }
-            .map(\.text).dropFirst(2).dropLast().joined(separator: " ")
-        #expect(nativeTokens.contains(eventTokens))
-        #expect(nativeTokens.contains("let \(firstLocal) = 4"))
-        #expect(nativeTokens.contains("let \(secondLocal) = 0"))
+        let native = IdentityStepSites(viewMode: .sourceAccurate)
+        native.walk(visitor)
+        #expect(native.initializers[firstLocal]?.trimmedDescription == "4")
+        #expect(native.initializers[secondLocal]?.trimmedDescription == "0")
+        for (binding, local) in [(first, firstLocal), (second, secondLocal)] {
+            let records = native.calls["_nativeRecordReachedWrite", default: []].filter {
+                argument("binding", in: $0) == String(binding.ordinal)
+            }
+            let record = try #require(records.first)
+            #expect(records.count == 1)
+            #expect(argument("target", in: record) == String(selected.ordinal))
+            #expect(argument("value", in: record) == "SwiftTLA._nativeFormalInt(\(local))")
+        }
+        let failures = native.calls["_nativeRecordReachedWriteFailure", default: []].filter {
+            argument("site", in: $0) == String(site)
+        }
+        let failure = try #require(failures.first)
+        #expect(failures.count == 1)
+        #expect(argument("branch", in: failure) == "0")
+        #expect(argument("target", in: failure) == String(result.ordinal))
 
         let module = try compiled.program.renderModule()
         let otherModule = try otherCompiled.program.renderModule()
@@ -462,10 +462,13 @@ struct ChoiceEvaluationFailureTests {
             $0.hasPrefix("__SwiftTLAActionFailureHistory\(action.id.ordinal) == ")
         })
         let divisionReceipt = "branch |-> 0, site |-> \(site), target |-> \(result.ordinal), "
-            + "payload |-> <<\"divisionByZero\">>, before |-> (LET \(firstName) == 4 IN (LET \(secondName) == 0 IN "
+            + "payload |-> <<\"divisionByZero\">>, before |-> "
             + "<<[binding |-> \(first.ordinal), target |-> \(selected.ordinal), value |-> \(firstName)], "
-            + "[binding |-> \(second.ordinal), target |-> \(selected.ordinal), value |-> \(secondName)]>>))"
-        #expect(history.contains(divisionReceipt))
+            + "[binding |-> \(second.ordinal), target |-> \(selected.ordinal), value |-> \(secondName)]>>"
+        let record = try #require(history.range(of: divisionReceipt))
+        let scope = history[..<record.lowerBound]
+        #expect(scope.contains("LET \(firstName) == 4 IN"))
+        #expect(scope.contains("LET \(secondName) == 0 IN"))
     }
 
     @Test("Both reached alternatives retain one shared captured prefix")
@@ -476,20 +479,17 @@ struct ChoiceEvaluationFailureTests {
         let program = compilation.program
         let rendered = try program.renderModule()
         let action = try #require(program.behavior.actions.first { $0.declaration.name == "pick" })
-        guard case .define(let prefix, let value, let continuation) = action.body,
-              case .value(.integer(4)) = value.operation, case .or = continuation else {
+        guard case .define(.write(let prefix, _, _), let value, let continuation) = action.body,
+              case .value(.integer(4)) = value.operation, case .or(let left, let right) = continuation else {
             Issue.record("The compiler lost the single shared assignment before the alternative")
             return
         }
         let selected = try #require(program.layout.variables.first { $0.declaration.name == "selected" }).id
         let result = try #require(program.layout.variables.first { $0.declaration.name == "result" }).id
 
-        let regions = action.body.orderedAlternativeFailureRegions
-        try #require(regions.map(\.armOrdinal) == [0, 1])
-        try #require(regions.map { $0.bindings.count } == [3, 3])
-        #expect(regions.map { $0.bindings.map(\.target) } == [[selected, selected, result], [selected, selected, result]])
-        #expect(regions.allSatisfy { $0.bindings.filter { $0.binder == prefix }.map(\.target) == [selected]
-            && $0.bindings.first?.binder == prefix })
+        let arms = [left, right].map { [(binder: prefix, target: selected)] + scheduledWrites(in: $0) }
+        try #require(arms.map { $0.map(\.target) } == [[selected, selected, result], [selected, selected, result]])
+        #expect(arms.allSatisfy { $0.filter { $0.binder == prefix }.count == 1 })
 
         var emitter = SwiftEmitter(model: compilation)
         let visitor = try #require(try emitter.machineMembers().first {
@@ -497,18 +497,26 @@ struct ChoiceEvaluationFailureTests {
         })
         let name = try #require(program.binderNames[prefix])
         let local = "_\(name)_\(prefix.ordinal)"
-        let nativeRow = "(binding: \(prefix.ordinal), target: \(selected.ordinal), value: .int(\(local)))"
-        #expect(visitor.description.components(separatedBy: "let \(local) = 4").count == 2)
-        #expect(visitor.description.components(separatedBy: nativeRow).count == 4)
+        let native = IdentityStepSites(viewMode: .sourceAccurate)
+        native.walk(visitor)
+        #expect(native.initializers[local]?.trimmedDescription == "4")
+        let sharedWrites = native.calls["_nativeRecordReachedWrite", default: []].filter {
+            argument("binding", in: $0) == String(prefix.ordinal)
+        }
+        let sharedWrite = try #require(sharedWrites.first)
+        #expect(sharedWrites.count == 1)
+        #expect(argument("target", in: sharedWrite) == String(selected.ordinal))
+        #expect(argument("value", in: sharedWrite) == "SwiftTLA._nativeFormalInt(\(local))")
 
         let history = try #require(rendered.renderedModuleSource.split(separator: "\n").first {
             $0.hasPrefix("__SwiftTLAActionFailureHistory\(action.id.ordinal) == ")
         })
-        let events = String(history).components(separatedBy: "[source |-> ").dropFirst()
+        let prefixDefinition = try #require(history.range(of: "LET \(name) == 4 IN"))
+        let events = String(history[prefixDefinition.upperBound...]).components(separatedBy: "[source |-> ").dropFirst()
         let sites = [(arm: 0, offset: 2), (arm: 1, offset: 1), (arm: 1, offset: 2)]
         var matched = 0
         for (arm, offset) in sites {
-            let bindings = regions[arm].bindings
+            let bindings = arms[arm]
             let site = bindings[offset]
             let route = "branch |-> \(arm), site |-> \(site.binder.ordinal), target |-> \(site.target.ordinal),"
             let actual = events.filter { $0.contains(route) }
@@ -517,14 +525,17 @@ struct ChoiceEvaluationFailureTests {
                 let lexical = try #require(program.binderNames[binding.binder])
                 return "[binding |-> \(binding.binder.ordinal), target |-> \(binding.target.ordinal), value |-> \(lexical)]"
             }.joined(separator: ", ")
-            #expect(actual.allSatisfy { $0.contains("LET \(name) == 4 IN") && $0.contains("<<\(before)>>") })
+            #expect(actual.allSatisfy { $0.contains("before |-> <<\(before)>>") })
             matched += actual.count
         }
         #expect(matched == events.count)
 
-        let site = regions[1].bindings[1].binder.ordinal
-        let record = "branch: 1, site: \(site), target: \(selected.ordinal), before: [\(nativeRow)]"
-        try #require(visitor.description.components(separatedBy: record).count == 2)
+        let site = arms[1][1].binder.ordinal
+        let failedWrite = try #require(native.calls["_nativeRecordReachedWriteFailure", default: []].first {
+            argument("site", in: $0) == String(site)
+        })
+        #expect(argument("branch", in: failedWrite) == "1")
+        #expect(argument("target", in: failedWrite) == String(selected.ordinal))
         let generated = try BranchwiseConjunctionFailureFixture.generatedSource(compilation)
         let run = try runExternalGeneratedConsumer(generated + #"""
 
@@ -560,9 +571,26 @@ struct ChoiceEvaluationFailureTests {
         ])
     }
 
+    private func scheduledWrites(in action: IRAction) -> [(binder: BinderID, target: VariableID)] {
+        var tail = action
+        var writes: [(BinderID, VariableID)] = []
+        while case .define(.write(let binder, let target, _), _, let body) = tail {
+            writes.append((binder, target))
+            tail = body
+        }
+        return writes
+    }
+
+    private func argument(_ label: String, in call: FunctionCallExprSyntax) -> String? {
+        call.arguments.first { $0.label?.text == label }?.expression.trimmedDescription
+    }
+
     @Test("A failing candidate retains another candidate's successor in both outputs")
     func candidateChoiceFailure() throws {
         let machine = try CandidateChoiceFailureModel.Machine.makeMachine()
+        var live = machine
+        #expect(throws: NativeMachineEvaluationError.noSatisfyingChoice) { try live.send(.pick) }
+        #expect(live.snapshot == machine.snapshot)
         var states: [Int: Int] = [:]
         var edges: [(Int, Int)] = []
         var failures: [(Int, NativeMachineEvaluationError)] = []
@@ -584,9 +612,18 @@ struct ChoiceEvaluationFailureTests {
         #expect(failures.count == 2 && failures[0].0 == 0 && failures[1].0 == 1)
         #expect(failures.allSatisfy { $0.1 == .noSatisfyingChoice })
         #expect(outcome.completion == .evaluationFailure(.noSatisfyingChoice))
-        #expect(outcome.orderedActionFailureHistory == nil)
+        let history = try #require(outcome.orderedActionFailureHistory)
+        #expect(history.map(\.source) == [0, 1])
+        for event in history {
+            let failure = event.failure
+            #expect(failure.action == 0 && failure.location == .arm(0))
+            #expect(failure.site == 1 && failure.target == 0)
+            #expect(failure.before.isEmpty)
+            #expect(failure.reason == .noSatisfyingChoice)
+        }
 
-        _ = try compiledFixture(CandidateChoiceFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
+        let rendered = try compiledFixture(CandidateChoiceFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
+        #expect(rendered.tlaBundle.root.tla.contains("\n__SwiftTLAChoiceFailure0 == "))
 
         let fixture = testSourceFile("ChoiceEvaluationFailureFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
@@ -602,6 +639,54 @@ struct ChoiceEvaluationFailureTests {
         let binder = #/^___binder(_[0-9]+)+_[esm]0_2$/#
         let candidates = Set(actualTokens.filter { $0.wholeMatch(of: binder) != nil })
         try #require(candidates.count == 1)
+    }
+
+    @Test("Pinned TLC retains a scheduled CHOOSE failure and the successful sibling candidate",
+          .enabled(if: pinnedTLCIsInstalled))
+    func configuredCandidateChoiceFailureHistory() throws {
+        let rendered = try compiledFixture(CandidateChoiceFailureModel.self, in: "ChoiceEvaluationFailureFixtures.swift").render()
+        let bundle = rendered.tlaBundle
+        let root = bundle.root.tla
+        let pick = try #require(rendered.actions.first { $0.sourceName == "pick" }).emittedBaseName
+        let name = "CandidateChoiceFailureHistoryProbe"
+        let probe = #"""
+            ---- MODULE \#(name) ----
+            EXTENDS \#(bundle.root.name), TLC
+            ExpectedChoiceHistory ==
+                /\ __SwiftTLAChoiceFailure0
+                /\ __SwiftTLAActionFailureHistory0 =
+                    <<[source |-> <<result>>, action |-> 0, branch |-> 0,
+                       site |-> 1, target |-> 0, payload |-> <<"noSatisfyingChoice">>, before |-> <<>>]>>
+            ExpectedSibling ==
+                /\ ENABLED (\#(pick) /\ result' = 1)
+                /\ ~ENABLED (\#(pick) /\ result' # 1)
+            ExpectedTotal == TLCGet("stats").distinct = 2
+            ====
+            """#
+        let config = """
+            INIT Init
+            NEXT \(pick)
+            CHECK_DEADLOCK FALSE
+            INVARIANTS ExpectedChoiceHistory ExpectedSibling
+            POSTCONDITION ExpectedTotal
+            """
+        let runner = ExecutableFieldIdentityTests()
+        let baseline = try runner.runProbe(bundle: bundle, root: root, name: name, probe: probe, cfg: config,
+            id: "candidate-choice-failure-history")
+        try #require(baseline.outcome == .completed, "\(baseline.output)")
+
+        let definitions = root.split(separator: "\n").filter { $0.hasPrefix("__SwiftTLAActionFailureHistory0 == ") }
+        try #require(definitions.count == 1)
+        let history = try #require(definitions.first)
+        let tags = history.matches(of: #/payload \|-> <<"(noSatisfyingChoice)">>/#)
+        try #require(tags.count == 1)
+        let tag = try #require(tags.first).1
+        var mutant = root
+        mutant.replaceSubrange(tag.startIndex..<tag.endIndex, with: "divisionByZero")
+        let rejected = try runner.runProbe(bundle: bundle, root: mutant, name: name, probe: probe, cfg: config,
+            id: "candidate-choice-failure-history-wrong-tag")
+        try #require(rejected.outcome == .safetyViolation, "\(rejected.output)")
+        #expect(rejected.output.contains("Invariant ExpectedChoiceHistory is violated"), "\(rejected.output)")
     }
 
     @Test("A Let binding preserves a choice failure in its body")
@@ -633,7 +718,7 @@ struct ChoiceEvaluationFailureTests {
         let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
         let action = try #require(compiled.program.behavior.actions.first)
         guard compiled.program.behavior.actions.count == 1,
-              case .define(let bound, let boundValue, let body) = action.body,
+              case .define(.local(let bound), let boundValue, let body) = action.body,
               case .stateVariable(let sourceID) = boundValue.operation,
               sourceID == compiled.program.layout.variables.first?.id,
               case .define(_, let selected, _) = body,

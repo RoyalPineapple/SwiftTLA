@@ -171,10 +171,6 @@ private struct DirectFoldOutcome {
 
     var value: String { "\(name).value" }
 
-    func bind(_ body: String) -> String {
-        "(LET \(name) == \(cell) IN \(body))"
-    }
-
     private func reachedScope(otherwise: String) -> (prefix: String, suffix: String) {
         let guards = inputs.map { "(IF \($0.guard_) THEN " }.joined()
         let suffix = ")" + String(repeating: " ELSE \(otherwise))", count: inputs.count)
@@ -197,46 +193,68 @@ private struct DirectFoldOutcome {
     }
 }
 
-enum RenderedEvaluationFailureKind {
-    case noMatchingCase
-    case overflow(NativeMachineEvaluationError.IntegerOperation)
-    case divisionByZero
-    case negativeModuloDivisor
-    case functionArgumentOutsideDomain
-    case sequenceIndexOutOfBounds
-    case emptySequence
-}
-
 private struct FailureDefinition {
-    let binder: BinderID
+    let name: String
     let value: IRExpr
     let defined: String?
     let fold: DirectFoldOutcome?
     let failures: [RenderedEvaluationFailure]
+    let choiceFailure: String?
 }
 
 struct RenderedEvaluationFailure {
-    let predicate: String
-    let operands: String?
-    let kind: RenderedEvaluationFailureKind
-    let rhsBindingsBefore: [(name: String, value: String)]?
-    let observedBinding: BinderID?
+    enum Payload {
+        case noMatchingCase
+        case overflow(operation: NativeMachineEvaluationError.IntegerOperation, operands: String, before: String? = nil)
+        case divisionByZero(divisor: String)
+        case negativeModuloDivisor(divisor: String)
+        case functionArgumentOutsideDomain
+        case sequenceIndexOutOfBounds(operands: String)
+        case emptySequence
 
-    init(predicate: String, operands: String?, kind: RenderedEvaluationFailureKind,
-         rhsBindingsBefore: [(name: String, value: String)]? = nil, observedBinding: BinderID? = nil) {
-        self.predicate = predicate
-        self.operands = operands
-        self.kind = kind
-        self.rhsBindingsBefore = rhsBindingsBefore
-        self.observedBinding = observedBinding
+        var operands: String? {
+            switch self {
+            case .overflow(_, let operands, _), .divisionByZero(let operands),
+                 .negativeModuloDivisor(let operands), .sequenceIndexOutOfBounds(let operands): operands
+            case .noMatchingCase, .functionArgumentOutsideDomain, .emptySequence: nil
+            }
+        }
+
+        fileprivate var diagnosticUses: Int {
+            let count = operands == nil ? 1 : 2
+            if case .overflow(_, _, .some) = self { return count + 1 }
+            return count
+        }
+
+        fileprivate func mapEvidence(
+            operands transform: (String) -> String, prefix: (String) -> String = { $0 }
+        ) -> Self {
+            switch self {
+            case .overflow(let operation, let operands, let before):
+                return .overflow(operation: operation, operands: transform(operands), before: before.map(prefix))
+            case .divisionByZero(let divisor): return .divisionByZero(divisor: transform(divisor))
+            case .negativeModuloDivisor(let divisor): return .negativeModuloDivisor(divisor: transform(divisor))
+            case .sequenceIndexOutOfBounds(let operands): return .sequenceIndexOutOfBounds(operands: transform(operands))
+            case .noMatchingCase, .functionArgumentOutsideDomain, .emptySequence: return self
+            }
+        }
+    }
+
+    var predicate: String
+    var payload: Payload
+
+    func withPredicate(_ transform: (String) -> String) -> Self {
+        var result = self
+        result.predicate = transform(predicate)
+        return result
     }
 }
 
-func renderRHSBindingPrefix(_ prefix: [(name: String, value: String)], projecting: [String]? = nil) -> String {
-    let values = "<<\((projecting ?? prefix.map(\.name)).joined(separator: ", "))>>"
-    return prefix.reversed().reduce(values) { body, binding in
-        "(LET \(binding.name) == \(binding.value) IN \(body))"
-    }
+struct RenderedActionFailures {
+    typealias Sites = [RenderedEvaluationFailure]
+
+    var sites: Sites
+    var history: String?
 }
 
 private enum FiniteCandidateMembers {
@@ -797,7 +815,8 @@ struct TLAEmitter {
                         .expression(then), .text(") ELSE ("), .expression(otherwise),
                         .text(defined == nil ? "))" : ")) ELSE FALSE)")
                     ])
-                case .define(let binder, let value, let body):
+                case .define(let definition, let value, let body):
+                    let binder = definition.binder
                     if let outcome = try checkedBinding(binder, value, body) {
                         // Bind the value of the call that supplied the failure site and operands.
                         parts.append(.text("\(outcome.successPrefix)LET \(try binderName(binder)) == \(outcome.local).value IN "))
@@ -897,8 +916,8 @@ struct TLAEmitter {
                 case .existsAction(let binder, let domain, let body):
                     pending.append(.exists(binder, domain, body, try expression(domain)))
                     pending.append(.visit(body))
-                case .define(let binder, let value, let body):
-                    pending.append(.bind(binder, value))
+                case .define(let definition, let value, let body):
+                    pending.append(.bind(definition.binder, value))
                     pending.append(.visit(body))
                 case .and(.guard_(let observation), let body)
                     where observation.booleanConstant == true && observation.authoredArmOffset != nil:
@@ -1024,8 +1043,8 @@ struct TLAEmitter {
         switch action {
         case .assign(_, let value):
             return try checkedCallOutcome(value) != nil
-        case .define(let binder, let value, let body):
-            return try checkedBinding(binder, value, body) != nil
+        case .define(let definition, let value, let body):
+            return try checkedBinding(definition.binder, value, body) != nil
         case .and(let lhs, let rhs):
             if lhs.hasOnlyTotalFrameOperations() { return try choiceIsOrderedByCheckedCall(rhs) }
             if rhs.hasOnlyTotalFrameOperations() { return try choiceIsOrderedByCheckedCall(lhs) }
@@ -1036,334 +1055,299 @@ struct TLAEmitter {
     }
 
     private func expressionChoiceFailure(_ value: IRExpr) throws -> String? {
-        if let sites = try orderedFallibleSites(value) {
-            // On the first failed guard the choice verdict is known; later guards stay unevaluated.
-            var result: String?
-            for site in sites.reversed() {
-                if case .choice(let guard_) = site {
-                    result = result.map { "(IF \(guard_) THEN \($0) ELSE TRUE)" } ?? "~(\(guard_))"
-                } else if let later = result {
-                    result = "(IF \(site.guard_) THEN \(later) ELSE FALSE)"
-                }
-            }
-            return result
-        }
-        guard let defined = try choiceDefined(value) else { return nil }
-        return "~(\(defined))"
+        if let sites = try orderedFallibleSites(value) { return choiceFailure(in: sites) }
+        return try choiceDefined(value).map { "~(\($0))" }
     }
 
-    func fullAlternativeFailureHistory(_ action: IRAction, ordinal: Int) -> String? {
-        let regions = action.orderedAlternativeFailureRegions(afterControlGuardOf: layout.programCounterID())
-        guard let first = regions.first else { return nil }
-        let entry: String?
-        if let guardExpression = first.entryGuard {
-            guard let rendered = try? state(guardExpression) else { return nil }
-            entry = rendered
-        } else {
-            entry = nil
+    private func choiceFailure(in sites: [OrderedEvaluationSite]) -> String? {
+        // On the first failed guard the choice verdict is known; later guards stay unevaluated.
+        var result: String?
+        for site in sites.reversed() {
+            if case .choice(let guard_) = site {
+                result = result.map { "(IF \(guard_) THEN \($0) ELSE TRUE)" } ?? "~(\(guard_))"
+            } else if let later = result {
+                result = "(IF \(site.guard_) THEN \(later) ELSE FALSE)"
+            }
         }
+        return result
+    }
+
+    func evaluationFailures(
+        _ action: IRAction, ordinal: Int, sharing scope: CandidateFailureScope? = nil
+    ) throws -> RenderedActionFailures {
+        typealias Failures = RenderedActionFailures
+        typealias Sites = Failures.Sites
+        typealias Selection = (predicate: String, defined: String?)
+
+        struct ReachedWrite {
+            let binder: BinderID
+            let target: VariableID
+            let name: String
+            let arm: Int?
+
+            var record: String {
+                "[binding |-> \(binder.ordinal), target |-> \(target.ordinal), value |-> \(name)]"
+            }
+        }
+
+        enum Task {
+            case visit(IRAction, CandidateFailureScope?)
+            case exists(BinderID, IRExpr, IRAction, Sites, CandidateFailureScope?)
+            case bind(FailureDefinition, endsWrite: Bool)
+            case branches(Selection, Sites)
+            case guardBody(Selection, Sites)
+            case conjunction(IRAction)
+            case nextAlternative(IRAction, IRAction, CandidateFailureScope?)
+            case alternatives(String?)
+        }
+
         let source = "<<\(layout.variables.map(\.formalName).joined(separator: ", "))>>"
 
-        func event(_ failure: RenderedEvaluationFailure, in region: AlternativeFailureRegion,
-                   site: Int, branch: String, reached: String) -> String? {
-            guard let binding = failure.observedBinding, let before = failure.rhsBindingsBefore,
-                  before.count == site else { return nil }
-            let prefix = zip(region.bindings.prefix(site), before).compactMap { origin, lexical -> String? in
-                guard (try? binderName(origin.binder)) == lexical.name else { return nil }
-                return "[binding |-> \(origin.binder.ordinal), target |-> \(origin.target.ordinal), value |-> \(lexical.name)]"
-            }
-            guard prefix.count == before.count else { return nil }
-            let payload: String
-            switch failure.kind {
-            case .divisionByZero:
-                payload = "<<\"divisionByZero\">>"
-            case .negativeModuloDivisor:
-                guard let divisor = failure.operands else { return nil }
-                payload = "<<\"negativeModuloDivisor\", \(divisor)>>"
-            case .overflow(let operation):
-                guard let operands = failure.operands else { return nil }
-                payload = "<<\"integerOverflow\", \"\(operation.rawValue)\", \(operands)>>"
-            default:
-                return nil
-            }
-            let occurrence = "[source |-> \(source), action |-> \(ordinal), branch |-> \(branch), "
-                + "site |-> \(binding.ordinal), target |-> \(region.bindings[site].target.ordinal), payload |-> \(payload), "
-                + "before |-> \(renderRHSBindingPrefix(before, projecting: prefix))]"
-            return "(IF \(reached) THEN <<\(occurrence)>> ELSE <<>>)"
+        func combinedHistory(_ first: String?, _ second: String?) -> String? {
+            guard let first else { return second }
+            guard let second else { return first }
+            return first + " \\o " + second
         }
 
-        var events: [String] = []
-        if first.observesWholeAction {
-            guard let failures = try? evaluationFailures(action, retainingAllRHSBindings: true) else { return nil }
-            for failure in failures {
-                guard let binding = failure.observedBinding, let region = regions.first(where: {
-                    $0.sharedIndex(of: binding) != nil || $0.index(of: binding) != nil
-                }) else { return nil }
-                let shared = region.sharedIndex(of: binding)
-                guard let site = shared ?? region.index(of: binding),
-                      let observed = event(failure, in: region, site: site,
-                        branch: shared == nil ? String(region.armOrdinal) : "<<>>", reached: failure.predicate)
-                else { return nil }
-                events.append(observed)
+        func writeFailures(_ definition: FailureDefinition, at write: ReachedWrite, after prefix: [ReachedWrite]) -> Failures {
+            guard !definition.failures.isEmpty || definition.choiceFailure != nil else { return .init(sites: []) }
+            let branch = write.arm.map(String.init) ?? "<<>>"
+            let records = "<<\(prefix.map(\.record).joined(separator: ", "))>>"
+            let values = "<<\(prefix.map(\.name).joined(separator: ", "))>>"
+            func row(_ payload: String, when predicate: String) -> String {
+                let occurrence = "[source |-> \(source), action |-> \(ordinal), branch |-> \(branch), "
+                    + "site |-> \(write.binder.ordinal), target |-> \(write.target.ordinal), payload |-> \(payload), "
+                    + "before |-> \(records)]"
+                return "(IF \(predicate) THEN <<\(occurrence)>> ELSE <<>>)"
             }
-        } else if first.selector != nil, first.sharedBindingCount > 0 {
-            // Walk the complete action so prior LETs enclose the selector and a failing
-            // shared definition suppresses all later definitions and both alternatives.
-            guard let failures = try? evaluationFailures(action, retainingAllRHSBindings: true) else { return nil }
-            for failure in failures {
-                guard let binding = failure.observedBinding else { return nil }
-                if let site = first.sharedIndex(of: binding) {
-                    guard let entry = event(failure, in: first, site: site, branch: "<<>>",
-                                            reached: failure.predicate) else { return nil }
-                    events.append(entry)
-                } else {
-                    guard let region = regions.first(where: { $0.index(of: binding) != nil }),
-                          let site = region.index(of: binding),
-                          let entry = event(failure, in: region, site: site, branch: String(region.armOrdinal),
-                                            reached: failure.predicate) else { return nil }
-                    events.append(entry)
+            var rows: [String] = []
+            let sites = definition.failures.map { failure in
+                var observed = failure
+                let payload: String
+                switch failure.payload {
+                case .divisionByZero:
+                    payload = "<<\"divisionByZero\">>"
+                case .negativeModuloDivisor(let divisor):
+                    payload = "<<\"negativeModuloDivisor\", \(divisor)>>"
+                case .overflow(let operation, let operands, _):
+                    observed.payload = .overflow(operation: operation, operands: operands, before: values)
+                    payload = "<<\"integerOverflow\", \"\(operation.rawValue)\", \(operands)>>"
+                case .noMatchingCase:
+                    payload = "<<\"noMatchingCase\">>"
+                case .functionArgumentOutsideDomain:
+                    payload = "<<\"functionArgumentOutsideDomain\">>"
+                case .sequenceIndexOutOfBounds(let operands):
+                    payload = "<<\"sequenceIndexOutOfBounds\", \(operands)>>"
+                case .emptySequence:
+                    payload = "<<\"emptySequence\">>"
                 }
+                rows.append(row(payload, when: failure.predicate))
+                return observed
             }
-        } else {
-            // The selector has no shared lexical bindings on this route.
-            let selection: (predicate: String, defined: String?)?
-            if let selector = regions.first?.selector {
-                guard let value = try? selectedCondition(selector) else { return nil }
-                selection = value
-            } else {
-                selection = nil
+            if let choiceFailure = definition.choiceFailure {
+                rows.append(row("<<\"noSatisfyingChoice\">>", when: choiceFailure))
             }
-
-            for region in regions {
-                guard let failures = try? evaluationFailures(region.body, retainingAllRHSBindings: true),
-                      selection != nil || !failures.isEmpty else { return nil }
-                for failure in failures {
-                    guard let binding = failure.observedBinding, let site = region.index(of: binding) else { return nil }
-                    let reached: String
-                    if let selection {
-                        let selected = region.armOrdinal == 0
-                            ? "(IF \(selection.predicate) THEN \(failure.predicate) ELSE FALSE)"
-                            : "(IF \(selection.predicate) THEN FALSE ELSE \(failure.predicate))"
-                        reached = selection.defined.map { "(IF \($0) THEN \(selected) ELSE FALSE)" } ?? selected
-                    } else {
-                        reached = failure.predicate
-                    }
-                    let guarded = entry.map { "(IF \($0) THEN \(reached) ELSE FALSE)" } ?? reached
-                    guard let observed = event(failure, in: region, site: site, branch: String(region.armOrdinal),
-                                               reached: guarded) else { return nil }
-                    events.append(observed)
-                }
-            }
-        }
-        return events.isEmpty ? nil : events.joined(separator: " \\o ")
-    }
-
-    func evaluationFailures(_ action: IRAction, retainingRHSBindings: Bool = false,
-                            retainingAllRHSBindings: Bool = false, sharing scope: CandidateFailureScope? = nil) throws -> [RenderedEvaluationFailure] {
-        typealias Failures = [RenderedEvaluationFailure]
-        typealias Selection = (predicate: String, defined: String?)
-        struct Context {
-            var retainRHS = false
-            var retainAll = false
-            var scope: CandidateFailureScope?
-        }
-        enum Task {
-            case visit(IRAction, Context)
-            case exists(BinderID, IRExpr, IRAction, Failures, CandidateFailureScope?)
-            case bind(FailureDefinition, Context)
-            case branches(Selection, Failures, Bool)
-            case guardBody(Selection, Failures, Bool)
-            case conjunction(IRAction)
-            case nextAlternative(IRAction, IRAction, Context)
-            case alternatives(String?)
-            case concatenate
+            return .init(sites: sites, history: rows.isEmpty ? nil : rows.joined(separator: " \\o "))
         }
 
         func quantified(_ binder: BinderID, _ domain: IRExpr, _ body: IRAction,
-                        _ domainFailures: Failures, _ bodyFailures: Failures, scope: CandidateFailureScope?) throws -> Failures {
-            guard !bodyFailures.isEmpty else { return domainFailures }
+                        _ domainFailures: Sites, _ bodyFailures: Failures, scope: CandidateFailureScope?) throws -> Failures {
+            guard !bodyFailures.sites.isEmpty || bodyFailures.history != nil else { return .init(sites: domainFailures) }
             let defined = try evaluationDefined(domain)
-            let uses = bodyFailures.reduce(0) { $0 + ($1.operands == nil ? 1 : 2) }
+            let uses = bodyFailures.sites.reduce(0) { $0 + $1.payload.diagnosticUses }
             let allFailures = try anyFailurePredicate(body, sharing: scope).map {
                 try scope?.reference($0, choice: binder, uses: uses) ?? $0
             }
-            return try domainFailures + bodyFailures.enumerated().map { index, failure in
-                let site = try scope?.reference(failure.predicate, choice: binder, site: index, uses: failure.operands == nil ? 1 : 2) ?? failure.predicate
-                let predicate = try firstFailingCandidate(binder, domain: domain, anyFailure: allFailures,
-                    selected: site, otherwise: "FALSE")
-                let operands = try failure.operands.map { value in
-                    try firstFailingCandidate(binder, domain: domain, anyFailure: allFailures,
-                        selected: "(IF \(site) THEN {\(value)} ELSE {})", otherwise: "{}")
-                }
-                return .init(
-                    predicate: defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
-                    operands: operands,
-                    kind: failure.kind)
+            let candidates = try failingCandidates(binder, domain: domain, anyFailure: allFailures)
+            let sites = try bodyFailures.sites.enumerated().map { index, failure in
+                let uses = failure.payload.diagnosticUses
+                let site = try scope?.reference(failure.predicate, choice: binder, site: index, uses: uses) ?? failure.predicate
+                let predicate = candidates.first(site, otherwise: "FALSE")
+                let payload = failure.payload.mapEvidence(operands: {
+                    candidates.first("(IF \(site) THEN {\($0)} ELSE {})", otherwise: "{}")
+                }, prefix: {
+                    candidates.first($0, otherwise: "<<>>")
+                })
+                return RenderedEvaluationFailure(
+                    predicate: defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate, payload: payload)
             }
+            let history = bodyFailures.history.map { child in
+                let ordered = candidates.collecting(child)
+                return defined.map { "(IF \($0) THEN \(ordered) ELSE <<>>)" } ?? ordered
+            }
+            return .init(sites: domainFailures + sites, history: history)
         }
 
-        func definition(_ binder: BinderID, _ value: IRExpr) throws -> FailureDefinition {
+        func definition(_ binding: IRDefinition, _ value: IRExpr) throws -> FailureDefinition {
+            let binder = binding.binder
+            let name = try binderName(binder)
             if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
-                return .init(binder: binder, value: value, defined: nil, fold: fold, failures: foldEvaluationFailures(fold))
+                // A direct checked fold has no choice sites.
+                return .init(name: name, value: value, defined: nil, fold: fold,
+                             failures: foldEvaluationFailures(fold), choiceFailure: nil)
             }
-            return try .init(binder: binder, value: value, defined: evaluationDefined(value), fold: nil,
-                             failures: expressionEvaluationFailures(value))
+            let isWrite = binding.target != nil
+            if let sites = try orderedFallibleSites(value) {
+                return .init(name: name, value: value, defined: evaluationDefined(by: sites), fold: nil,
+                             failures: renderEvaluationFailures(sites),
+                             choiceFailure: isWrite ? choiceFailure(in: sites) : nil)
+            }
+            let choice = try choiceDefined(value)
+            let arithmetic = try arithmeticSites(value)
+            return .init(name: name, value: value, defined: choice ?? arithmeticDefined(by: arithmetic), fold: nil,
+                         failures: renderEvaluationFailures(arithmetic),
+                         choiceFailure: isWrite ? choice.map { "~(\($0))" } : nil)
         }
 
-        func binding(_ definition: FailureDefinition, before failures: Failures, in context: Context) throws -> Failures {
-            let retainingAllRHSBindings = context.retainAll
-            let retainingRHSBindings = context.retainRHS
-            let binder = definition.binder
-            var valueFailures = definition.failures.map { failure in
-                if !retainingAllRHSBindings {
-                    guard retainingRHSBindings, case .overflow(.addition) = failure.kind else { return failure }
-                }
-                // Failure in this RHS cannot observe its own capture, even at a later addition node.
-                return .init(predicate: failure.predicate, operands: failure.operands, kind: failure.kind,
-                    rhsBindingsBefore: [], observedBinding: retainingAllRHSBindings ? binder : nil)
-            }
-            // shortcut: values without a complete definedness rule still stop later-failure enumeration.
+        func binding(_ definition: FailureDefinition, write: ReachedWrite?, before failures: Failures,
+                     prefix: [ReachedWrite]) throws -> Failures {
+            var observed = write.map { writeFailures(definition, at: $0, after: prefix) }
+                ?? .init(sites: definition.failures)
             let fold = definition.fold
             let defined = definition.defined
-            guard fold != nil || repeatable(definition.value) || defined != nil else {
-                return valueFailures
-            }
-            let name = try binderName(binder)
+            guard fold != nil || repeatable(definition.value) || defined != nil else { return observed }
             let renderedValue = try fold?.value ?? state(definition.value)
-            let prefixValue = fold?.bind(renderedValue) ?? renderedValue
-            func bind(_ body: String) -> String { "(LET \(name) == \(renderedValue) IN \(body))" }
-            for failure in failures {
-                let bound = bind(failure.predicate)
-                let predicate = fold?.onSuccess(bound) ?? defined.map { "(IF \($0) THEN \(bound) ELSE FALSE)" } ?? bound
-                let operands = failure.operands.map { fold?.onSuccess(bind($0), otherwise: "<<>>") ?? bind($0) }
-                valueFailures.append(.init(predicate: predicate, operands: operands, kind: failure.kind,
-                    rhsBindingsBefore: failure.rhsBindingsBefore.map { [(name, prefixValue)] + $0 },
-                    observedBinding: failure.observedBinding))
+            func bind(_ body: String) -> String { "(LET \(definition.name) == \(renderedValue) IN \(body))" }
+            func onSuccessfulBinding(_ body: String, otherwise: String) -> String {
+                let bound = bind(body)
+                return fold?.onSuccess(bound, otherwise: otherwise) ?? defined.map {
+                    "(IF \($0) THEN \(bound) ELSE \(otherwise))"
+                } ?? bound
             }
-            return valueFailures
+            observed.sites += failures.sites.map { failure in
+                let payload = failure.payload.mapEvidence(operands: {
+                    fold?.onSuccess(bind($0), otherwise: "<<>>") ?? bind($0)
+                }, prefix: {
+                    onSuccessfulBinding($0, otherwise: "<<>>")
+                })
+                return .init(predicate: onSuccessfulBinding(failure.predicate, otherwise: "FALSE"), payload: payload)
+            }
+            let continuation = failures.history.map { onSuccessfulBinding($0, otherwise: "<<>>") }
+            observed.history = combinedHistory(observed.history, continuation)
+            return observed
         }
 
-        func selected(_ failures: Failures, by selection: Selection, whenTrue: Bool, retainingAll: Bool) -> Failures {
-            failures.map {
-                let predicate = whenTrue
-                    ? "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
-                    : "(IF \(selection.predicate) THEN FALSE ELSE \($0.predicate))"
-                return .init(predicate: selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
-                    operands: $0.operands, kind: $0.kind,
-                    rhsBindingsBefore: retainingAll ? $0.rhsBindingsBefore : nil,
-                    observedBinding: retainingAll ? $0.observedBinding : nil)
+        func selected(_ result: Sites, by selection: Selection, whenTrue: Bool) -> Sites {
+            result.map {
+                $0.withPredicate { site in
+                    let predicate = whenTrue
+                        ? "(IF \(selection.predicate) THEN \(site) ELSE FALSE)"
+                        : "(IF \(selection.predicate) THEN FALSE ELSE \(site))"
+                    return selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
+                }
             }
         }
 
-        // Capture the reporting context when crossing each branch. The continuation
-        // consumes the child results in authored order, including empty failure lists.
-        let entry = Context(retainRHS: retainingRHSBindings, retainAll: retainingAllRHSBindings, scope: scope)
-        var pending: [Task] = [.visit(action, entry)]
+        func selectedHistory(_ yes: String?, _ no: String?, by selection: Selection) -> String? {
+            guard yes != nil || no != nil else { return nil }
+            let selected = "(IF \(selection.predicate) THEN \(yes ?? "<<>>") ELSE \(no ?? "<<>>"))"
+            return selection.defined.map { "(IF \($0) THEN \(selected) ELSE <<>>)" } ?? selected
+        }
+
+        // Both failure views consume child results in authored order. Only the diagnostic view
+        // selects the first failure across alternatives.
+        var pending: [Task] = [.visit(action, scope)]
         var results: [Failures] = []
+        // A definition owns one entry while its continuation is visited. Each sibling starts
+        // with the enclosing prefix, and a failing definition excludes its own entry.
+        var writes: [ReachedWrite] = []
         while let task = pending.popLast() {
             switch task {
-            case .visit(let node, let context):
+            case .visit(let node, let scope):
                 switch node {
                 case .assign(let variable, let value):
                     if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
-                        results.append(foldEvaluationFailures(fold))
+                        results.append(.init(sites: foldEvaluationFailures(fold)))
                     } else {
-                        results.append(try expressionEvaluationFailures(value))
+                        results.append(try .init(sites: expressionEvaluationFailures(value)))
                     }
                 case .unchanged:
-                    results.append([])
+                    results.append(.init(sites: []))
                 case .guard_(let condition):
-                    results.append(try expressionEvaluationFailures(condition))
+                    results.append(try .init(sites: expressionEvaluationFailures(condition)))
                 case .existsAction(let binder, let domain, let body):
-                    pending.append(.exists(binder, domain, body, try expressionEvaluationFailures(domain), context.scope))
-                    pending.append(.visit(body, Context(scope: context.scope)))
-                case .define(let binder, let value, let body):
-                    let row = try definition(binder, value)
-                    var suffix = context
+                    pending.append(try .exists(binder, domain, body, expressionEvaluationFailures(domain), scope))
+                    pending.append(.visit(body, scope))
+                case .define(let binding, let value, let body):
+                    let row = try definition(binding, value)
+                    if let target = binding.target {
+                        writes.append(.init(binder: binding.binder, target: target, name: row.name, arm: binding.failureArm))
+                    }
                     // Validate the entire suffix, but do not outline unreachable callers.
-                    if row.fold == nil && row.defined == nil && !repeatable(value) { suffix.scope = nil }
-                    pending.append(.bind(row, context))
+                    let suffix = row.fold == nil && row.defined == nil && !repeatable(value) ? nil : scope
+                    pending.append(.bind(row, endsWrite: binding.target != nil))
                     pending.append(.visit(body, suffix))
                 case .ifElse(let condition, let yes, let no):
                     let failures = try expressionEvaluationFailures(condition)
                     guard let selection = try selectedCondition(condition) else {
-                        results.append(failures)
+                        results.append(.init(sites: failures))
                         continue
                     }
-                    let child = Context(retainAll: context.retainAll, scope: context.scope)
-                    pending.append(.branches(selection, failures, context.retainAll))
-                    pending.append(.visit(no, child))
-                    pending.append(.visit(yes, child))
+                    pending.append(.branches(selection, failures))
+                    pending.append(.visit(no, scope))
+                    pending.append(.visit(yes, scope))
                 case .and(.guard_(let observation), let body)
                     where observation.booleanConstant == true && observation.authoredArmOffset != nil:
-                    pending.append(.visit(body, context))
+                    pending.append(.visit(body, scope))
                 case .and(.guard_(let condition), let body):
                     let failures = try expressionEvaluationFailures(condition)
                     guard let selection = try selectedCondition(condition) else {
-                        results.append(failures)
+                        results.append(.init(sites: failures))
                         continue
                     }
-                    pending.append(.guardBody(selection, failures, context.retainAll))
-                    pending.append(.visit(body, context))
+                    pending.append(.guardBody(selection, failures))
+                    pending.append(.visit(body, scope))
                 case .and(let lhs, let rhs):
-                    let child = Context(retainRHS: context.retainRHS, scope: context.scope)
                     pending.append(.conjunction(lhs))
-                    pending.append(.visit(rhs, child))
-                    pending.append(.visit(lhs, child))
+                    pending.append(.visit(rhs, scope))
+                    pending.append(.visit(lhs, scope))
                 case .or(let lhs, let rhs):
-                    let child = Context(retainAll: context.retainAll, scope: context.scope)
-                    if context.retainAll {
-                        pending.append(.concatenate)
-                        pending.append(.visit(rhs, child))
-                    } else {
-                        pending.append(.nextAlternative(lhs, rhs, child))
-                    }
-                    pending.append(.visit(lhs, child))
+                    pending.append(.nextAlternative(lhs, rhs, scope))
+                    pending.append(.visit(lhs, scope))
                 }
             case .exists(let binder, let domain, let body, let failures, let scope):
                 let child = results.removeLast()
                 results.append(try quantified(binder, domain, body, failures, child, scope: scope))
-            case .bind(let row, let context):
+            case .bind(let row, let endsWrite):
                 let body = results.removeLast()
-                results.append(try binding(row, before: body, in: context))
-            case .branches(let selection, let failures, let retainAll):
+                let write = endsWrite ? writes.removeLast() : nil
+                results.append(try binding(row, write: write, before: body, prefix: writes))
+            case .branches(let selection, let failures):
                 let no = results.removeLast()
                 let yes = results.removeLast()
-                results.append(failures + selected(yes, by: selection, whenTrue: true, retainingAll: retainAll)
-                    + selected(no, by: selection, whenTrue: false, retainingAll: retainAll))
-            case .guardBody(let selection, let failures, let retainAll):
+                results.append(.init(
+                    sites: failures + selected(yes.sites, by: selection, whenTrue: true)
+                        + selected(no.sites, by: selection, whenTrue: false),
+                    history: selectedHistory(yes.history, no.history, by: selection)))
+            case .guardBody(let selection, let failures):
                 let body = results.removeLast()
-                results.append(failures + body.map {
-                    let predicate = retainAll
-                        ? "(IF \(selection.predicate) THEN \($0.predicate) ELSE FALSE)"
-                        : "((\(selection.predicate)) = TRUE /\\ \($0.predicate))"
-                    return .init(predicate: selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate,
-                        operands: $0.operands, kind: $0.kind, rhsBindingsBefore: $0.rhsBindingsBefore,
-                        observedBinding: $0.observedBinding)
-                })
+                let sites = body.sites.map {
+                    $0.withPredicate { site in
+                        let predicate = "((\(selection.predicate)) = TRUE /\\ \(site))"
+                        return selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
+                    }
+                }
+                results.append(.init(sites: failures + sites, history: selectedHistory(body.history, nil, by: selection)))
             case .conjunction(let lhs):
                 let right = results.removeLast()
-                guard !right.isEmpty else { continue }
+                guard !right.sites.isEmpty || right.history != nil else { continue }
                 let left = results.removeLast()
                 let reachedRight = "(ENABLED (\(try self.action(lhs))))"
-                results.append(left + right.map {
-                    .init(predicate: "(\(reachedRight) /\\ \($0.predicate))", operands: $0.operands, kind: $0.kind,
-                        rhsBindingsBefore: $0.rhsBindingsBefore)
-                })
-            case .nextAlternative(let lhs, let rhs, let child):
-                pending.append(.alternatives(try anyFailurePredicate(lhs, sharing: child.scope)))
-                pending.append(.visit(rhs, child))
+                let sites = right.sites.map {
+                    $0.withPredicate { "(\(reachedRight) /\\ \($0))" }
+                }
+                let history = right.history.map { "(IF \(reachedRight) THEN \($0) ELSE <<>>)" }
+                results.append(.init(sites: left.sites + sites, history: combinedHistory(left.history, history)))
+            case .nextAlternative(let lhs, let rhs, let scope):
+                pending.append(.alternatives(try anyFailurePredicate(lhs, sharing: scope)))
+                pending.append(.visit(rhs, scope))
             case .alternatives(let earlier):
                 let right = results.removeLast()
                 let left = results.removeLast()
-                results.append(left + right.map { failure in
-                    .init(predicate: earlier.map { "(IF \($0) THEN FALSE ELSE \(failure.predicate))" }
-                        ?? failure.predicate, operands: failure.operands, kind: failure.kind)
-                })
-            case .concatenate:
-                let right = results.removeLast()
-                let left = results.removeLast()
-                results.append(left + right)
+                let sites = right.sites.map {
+                    $0.withPredicate { site in earlier.map { "(IF \($0) THEN FALSE ELSE \(site))" } ?? site }
+                }
+                results.append(.init(sites: left.sites + sites, history: combinedHistory(left.history, right.history)))
             }
         }
         return results.removeLast()
@@ -1540,13 +1524,29 @@ struct TLAEmitter {
         return try "\(rank(member)) <= \(rank(other))"
     }
 
-    private func firstFailingCandidate(
-        _ binder: BinderID,
-        domain: IRExpr,
-        anyFailure: String?,
-        selected: String,
-        otherwise: String
-    ) throws -> String {
+    private struct FailingCandidates {
+        let binding: String
+        let set: String
+        let members: String
+        let least: String
+        let history: String
+
+        func first(_ selected: String, otherwise: String) -> String {
+            "(LET \(set) == \(members) IN (IF \(set) = {} THEN \(otherwise) ELSE "
+                + "(LET \(binding) == \(least) IN \(selected))))"
+        }
+
+        func collecting(_ body: String) -> String {
+            "(LET RECURSIVE \(history)(_) "
+                + "\(history)(\(set)) == (IF \(set) = {} THEN <<>> ELSE "
+                + "(LET \(binding) == \(least) IN \(body) \\o \(history)(\(set) \\ {\(binding)}))) "
+                + "IN \(history)(\(members)))"
+        }
+    }
+
+    private func failingCandidates(
+        _ binder: BinderID, domain: IRExpr, anyFailure: String?
+    ) throws -> FailingCandidates {
         guard let failure = anyFailure else {
             throw CompilationDiagnostic(code: .unsupportedCanonicalCandidateOrder, stage: .rendering,
                 path: "actions.with[\(binder.ordinal)].domain",
@@ -1587,9 +1587,15 @@ struct TLAEmitter {
                 nextSafeAction: "Use oneOf with an Int, Bool, finite enum, or finite configuration domain when the following statements can fail.")
         }
         let least = "(CHOOSE \(first) \\in \(failed): \\A \(earlier) \\in \(failed): \(ordered))"
-        return "(LET \(failed) == {\(bound) \\in \(try state(domain)): \(failure)} IN "
-            + "(IF \(failed) = {} THEN \(otherwise) ELSE "
-            + "(LET \(bound) == \(least) IN \(selected))))"
+        return try FailingCandidates(binding: bound, set: failed,
+            members: "{\(bound) \\in \(state(domain)): \(failure)}", least: least,
+            history: fresh("CandidateFailureHistory"))
+    }
+
+    private func firstFailingCandidate(
+        _ binder: BinderID, domain: IRExpr, anyFailure: String?, selected: String, otherwise: String
+    ) throws -> String {
+        try failingCandidates(binder, domain: domain, anyFailure: anyFailure).first(selected, otherwise: otherwise)
     }
 
     private func selectedCondition(_ condition: IRExpr) throws -> (predicate: String, defined: String?)? {
@@ -1635,7 +1641,7 @@ struct TLAEmitter {
         sharePrefix: ((String) -> String)? = nil
     ) throws -> [RenderedEvaluationFailure] {
         let sites = try orderedFallibleSites(value, stateNames: stateNames)
-            ?? arithmeticSites(value, stateNames: stateNames).map { .arithmetic(operation: $0.operation, guard_: $0.guard_, operands: $0.operands) }
+            ?? arithmeticSites(value, stateNames: stateNames)
         return renderEvaluationFailures(sites, sharePrefix: sharePrefix)
     }
 
@@ -1645,7 +1651,7 @@ struct TLAEmitter {
         }
         return renderEvaluationFailures(fold.inputs) + renderEvaluationFailures(combinations).map { failure in
             .init(predicate: fold.reached(failure.predicate),
-                  operands: failure.operands.map { fold.reached($0, otherwise: "<<>>") }, kind: failure.kind)
+                  payload: failure.payload.mapEvidence(operands: { fold.reached($0, otherwise: "<<>>") }))
         }
     }
 
@@ -1658,30 +1664,18 @@ struct TLAEmitter {
         var failures: [RenderedEvaluationFailure] = []
         var preceding: [String] = []
         for (index, site) in sites[...lastFailure].enumerated() {
-            func reached(_ guard_: String) -> String { preceded("~(\(guard_))", by: preceding) }
-            switch site {
-            case .choice: break
-            case .noMatchingCase(let guard_):
-                failures.append(.init(predicate: reached(guard_),
-                    operands: nil, kind: .noMatchingCase))
-            case .arithmetic(let operation, let guard_, let operands):
-                failures.append(.init(predicate: reached(guard_),
-                    operands: operands, kind: .overflow(operation)))
-            case .divisionByZero(let guard_, let divisor):
-                failures.append(.init(predicate: reached(guard_),
-                    operands: divisor, kind: .divisionByZero))
-            case .negativeModuloDivisor(let guard_, let divisor):
-                failures.append(.init(predicate: reached(guard_),
-                    operands: divisor, kind: .negativeModuloDivisor))
-            case .functionArgumentOutsideDomain(let guard_):
-                failures.append(.init(predicate: reached(guard_),
-                    operands: nil, kind: .functionArgumentOutsideDomain))
-            case .sequenceIndexOutOfBounds(let guard_, let operands):
-                failures.append(.init(predicate: reached(guard_),
-                    operands: operands, kind: .sequenceIndexOutOfBounds))
-            case .emptySequence(let guard_):
-                failures.append(.init(predicate: reached(guard_),
-                    operands: nil, kind: .emptySequence))
+            let payload: RenderedEvaluationFailure.Payload? = switch site {
+            case .choice: nil
+            case .noMatchingCase: .noMatchingCase
+            case .arithmetic(let operation, _, let operands): .overflow(operation: operation, operands: operands)
+            case .divisionByZero(_, let divisor): .divisionByZero(divisor: divisor)
+            case .negativeModuloDivisor(_, let divisor): .negativeModuloDivisor(divisor: divisor)
+            case .functionArgumentOutsideDomain: .functionArgumentOutsideDomain
+            case .sequenceIndexOutOfBounds(_, let operands): .sequenceIndexOutOfBounds(operands: operands)
+            case .emptySequence: .emptySequence
+            }
+            if let payload {
+                failures.append(.init(predicate: preceded("~(\(site.guard_))", by: preceding), payload: payload))
             }
             if index < lastFailure {
                 if lastFailure >= 2, let sharePrefix {
@@ -1698,13 +1692,14 @@ struct TLAEmitter {
         _ value: IRExpr, stateNames: [VariableID: String] = [:]
     ) throws -> String? {
         if let sites = try orderedFallibleSites(value, stateNames: stateNames) {
-            let defined: String = sites.reversed().reduce("TRUE") { result, site in
-                "(IF \(site.guard_) THEN \(result) ELSE FALSE)"
-            }
-            return defined
+            return evaluationDefined(by: sites)
         }
         return try choiceDefined(value, stateNames: stateNames)
-            ?? arithmeticDefined(value, stateNames: stateNames)
+            ?? arithmeticDefined(by: arithmeticSites(value, stateNames: stateNames))
+    }
+
+    private func evaluationDefined(by sites: [OrderedEvaluationSite]) -> String {
+        preceded("TRUE", by: sites.map(\.guard_))
     }
 
     private func preceded(_ predicate: String, by guards: [String]) -> String {
@@ -2263,19 +2258,14 @@ struct TLAEmitter {
             + "Cardinality(\(earlier)) < \(position) /\\ \(position) <= Cardinality(\(through)))]"
     }
 
-    private func arithmeticDefined(
-        _ value: IRExpr, stateNames: [VariableID: String] = [:]
-    ) throws -> String? {
-        let sites = try arithmeticSites(value, stateNames: stateNames)
-        guard !sites.isEmpty else { return nil }
-        return sites.count == 1 ? sites[0].guard_ : preceded("TRUE", by: sites.map(\.guard_))
+    private func arithmeticDefined(by sites: [OrderedEvaluationSite]) -> String? {
+        guard let first = sites.first else { return nil }
+        return sites.count == 1 ? first.guard_ : evaluationDefined(by: sites)
     }
 
     private func arithmeticSites(
         _ value: IRExpr, stateNames: [VariableID: String] = [:]
-    ) throws -> [(
-        guard_: String, operands: String, operation: NativeMachineEvaluationError.IntegerOperation
-    )] {
+    ) throws -> [OrderedEvaluationSite] {
         // shortcut: only pure checked arithmetic, including total comparisons, is guarded; extend to other fallible expressions.
         guard arithmeticTreeIsRepeatable(value) else { return [] }
         var operations: [IRExpr] = []
@@ -2287,7 +2277,10 @@ struct TLAEmitter {
             }
         }
         collect(value)
-        return try operations.map { try arithmeticSite($0, stateNames: stateNames) }
+        return try operations.map { expression in
+            let site = try arithmeticSite(expression, stateNames: stateNames)
+            return .arithmetic(operation: site.operation, guard_: site.guard_, operands: site.operands)
+        }
     }
 
     private func arithmeticSite(
@@ -2736,6 +2729,12 @@ struct TLAEmitter {
         if let local = outlineValues[operand] { return .reference(local) }
         if let input = outlineParameters[operand.operation] { return .reference(input) }
         switch operand.operation {
+        case .integerRange where configuredInt64 != nil:
+            guard case .value(.integer(let lower)) = operand.children[0].operation,
+                  case .value(.integer(let upper)) = operand.children[1].operation else {
+                throw CompiledValueType.diagnostic("rendering.int64", "expected literal bounds for an action domain")
+            }
+            return ConfiguredInt64.actionDomain(lower, upper)
         case .value(let value): return try literalSource(value)
         case .stateVariable(let variable): return try .reference(stateNames[variable] ?? variableName(variable))
         case .boundValue(let binder): return try .reference(binderName(binder))

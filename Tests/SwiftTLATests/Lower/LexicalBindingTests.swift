@@ -12,8 +12,8 @@ struct LexicalBindingTests {
         var pending = [action]
         while let node = pending.popLast() {
             switch node {
-            case .define(let id, let value, let child):
-                result.append((id, value))
+            case .define(let definition, let value, let child):
+                result.append((definition.binder, value))
                 pending.append(child)
             case .and(let left, let right), .or(let left, let right),
                  .ifElse(_, let left, let right): pending += [right, left]

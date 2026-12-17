@@ -355,7 +355,7 @@ extension ActionExpr {
     _ name: String, as value: some StateExprConvertible,
     in body: ActionExpr
   ) -> ActionExpr {
-    .define(name, value.stateExpr, body)
+    .define(.local(name), value.stateExpr, body)
   }
 }
 

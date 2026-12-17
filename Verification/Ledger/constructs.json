@@ -2744,7 +2744,7 @@
         "entryRule": "The predicate reads the state at that statement. False discards that branch and all pending writes. A successful empty turn stays enabled.",
         "sources": [
           "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#parseAlgorithmLeaf",
-          "Sources/SwiftTLACompiler/Desugar/AlgorithmModel+OrderedIntActions.swift#when"
+          "Sources/SwiftTLACompiler/Desugar/AlgorithmLowering.swift#guarded"
         ],
         "relatedConstructs": [
           "I5ae",

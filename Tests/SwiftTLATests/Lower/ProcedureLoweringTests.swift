@@ -7,9 +7,9 @@ import SwiftTLAMacros
 
 @Suite("Procedure Lowering")
 struct ProcedureLoweringTests {
-    private func loweredSpecification(_ model: AlgorithmModel) throws -> TLASpec {
+    private func loweredSpecification(_ model: AlgorithmModel) -> TLASpec {
         let resolved = model.resolvingAtomicSteps()
-        return try AlgorithmLowerer.lower(
+        return AlgorithmLowerer.lower(
             resolved,
             processNames: AuthoredPlusCalAlgorithmPlan(resolved).processNames
         )
@@ -23,7 +23,7 @@ struct ProcedureLoweringTests {
                 components: [
                     .shared(.init(root: "output", initialization: .value(.int(0)))),
                     .step(.init(label: .init(name: "start"), statements: [
-                        .letBinding(variable: letName, value: .int(1), [
+                        .letBinding(variable: .local(letName), value: .int(1), [
                             .with(variable: withName, source: .setLiteral([.value(.int(1))]), [
                                 .choose(variable: chooseName, domain: .setLiteral([.value(.int(1))]), [
                                     .set(target: .root("output"), value: .add(.variable(letName), .add(.variable(withName), .variable(chooseName))))
@@ -125,7 +125,7 @@ struct ProcedureLoweringTests {
         )
 
         #expect(AlgorithmValidator.validate(model).isEmpty)
-        _ = try loweredSpecification(model)
+        _ = loweredSpecification(model)
     }
 
     @Test("generated projection distinguishes the same label in different procedures")
@@ -201,7 +201,7 @@ struct ProcedureLoweringTests {
         )
 
         #expect(AlgorithmValidator.validate(model).isEmpty)
-        let spec = try loweredSpecification(model)
+        let spec = loweredSpecification(model)
         let procedureAction = try #require(spec.actions.first { $0.name == "procedure.outer.enter" })
         #expect(procedureAction.bindings.map(\.generatedSwiftType) == ["Worker"])
     }

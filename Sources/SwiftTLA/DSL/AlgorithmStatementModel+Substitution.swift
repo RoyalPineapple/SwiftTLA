@@ -74,10 +74,10 @@ extension AlgorithmStatementModel {
             .set(target: target(originalTarget), value: expression(value))
         case .parallel(let assignments):
             .parallel(assignments.map { .init(target: target($0.target), value: expression($0.value)) })
-        case .letBinding(let variable, let value, let body):
+        case .letBinding(let definition, let value, let body):
             { () -> AlgorithmStatementModel in
-                let scoped = scopedBody(variable: variable, body: body)
-                return .letBinding(variable: scoped.variable, value: expression(value), scoped.body)
+                let scoped = scopedBody(variable: definition.name, body: body)
+                return .letBinding(variable: definition.renamingBinder(to: scoped.variable), value: expression(value), scoped.body)
             }()
         case .with(let variable, let source, let body):
             { () -> AlgorithmStatementModel in
@@ -129,21 +129,21 @@ extension AlgorithmStatementModel {
             StateExpr.substituteVariables(replacements, in: value)
         }
 
-        func target(_ value: AlgorithmLValueModel) -> AlgorithmLValueModel? {
-            func substitutedRoot(_ root: String) -> String? {
-                guard let replacement = replacements[root] else { return root }
-                switch assignmentTargets {
-                case .preserve:
-                    return root
-                case .replaceWhenVariable:
-                    guard case .variable(let replacementRoot) = replacement else { return root }
-                    return replacementRoot
-                case .reject(_):
-                    guard case .variable(let replacementRoot) = replacement else { return nil }
-                    return replacementRoot
-                }
+        func substitutedRoot(_ root: String) -> String? {
+            guard let replacement = replacements[root] else { return root }
+            switch assignmentTargets {
+            case .preserve:
+                return root
+            case .replaceWhenVariable:
+                guard case .variable(let replacementRoot) = replacement else { return root }
+                return replacementRoot
+            case .reject:
+                guard case .variable(let replacementRoot) = replacement else { return nil }
+                return replacementRoot
             }
+        }
 
+        func target(_ value: AlgorithmLValueModel) -> AlgorithmLValueModel? {
             switch value {
             case .root(let targetRoot):
                 return substitutedRoot(targetRoot).map(AlgorithmLValueModel.root)
@@ -198,9 +198,18 @@ extension AlgorithmStatementModel {
                 substituted.append(.init(target: substitutedTarget, value: expression(assignment.value)))
             }
             return .parallel(substituted)
-        case .letBinding(let variable, let value, let body):
-            let scoped = scopedBody(variable: variable, body: body)
-            return .letBinding(variable: scoped.variable, value: expression(value), scoped.body)
+        case .letBinding(let definition, let value, let body):
+            let scoped = scopedBody(variable: definition.name, body: body)
+            switch definition {
+            case .local:
+                return .letBinding(variable: .local(scoped.variable), value: expression(value), scoped.body)
+            case .write(_, let target):
+                guard let target = substitutedRoot(target) else {
+                    if case .reject(let diagnostic) = assignmentTargets { return .rejected(diagnostic) }
+                    return self
+                }
+                return .letBinding(variable: .write(scoped.variable, target: target), value: expression(value), scoped.body)
+            }
         case .with(let variable, let source, let body):
             let scoped = scopedBody(variable: variable, body: body)
             return .with(variable: scoped.variable, source: expression(source), scoped.body)
@@ -240,8 +249,9 @@ extension Array where Element == AlgorithmStatementModel {
                     names.formUnion(assignment.value.freeVariableNames)
                     names.formUnion(assignment.target.expression.freeVariableNames)
                 }
-            case .letBinding(let variable, let value, let body):
-                names.insert(variable)
+            case .letBinding(let definition, let value, let body):
+                names.insert(definition.name)
+                if let target = definition.writeTarget { names.insert(target) }
                 names.formUnion(value.freeVariableNames)
                 names.formUnion(body.algorithmScopeNames)
             case .with(let variable, let source, let body):

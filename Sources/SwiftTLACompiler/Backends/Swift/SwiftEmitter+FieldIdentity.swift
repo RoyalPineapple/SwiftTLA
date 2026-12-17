@@ -38,9 +38,9 @@ extension SwiftEmitter {
         var terminal: [VariableID: Int] = [:]
         while let operation = pending.popLast() {
             switch operation {
-            case .define(let binder, let value, let child):
+            case .define(let definition, let value, let child):
                 guard case .write(let write)? = rows.popFirst() else { throw source.mismatch("unexpected evaluated write") }
-                try source.write(write, binder: binder, actual: value)
+                try source.write(write, definition: definition, actual: value)
                 pending.append(child)
             case .guard_(let value):
                 if case .require(let condition)? = rows.first {
@@ -93,7 +93,7 @@ private struct FieldStepSource {
     private var writeSources: [String] = []
     private var lines: [String] = []
     private var usesContext = false
-    private var evaluatingWrite = false
+    private var evaluatingWrite: IRDefinition?
 
     init(emitter: SwiftEmitter, action: ActionID, name: String, plan: NativeFieldIdentityPlan) {
         self.emitter = emitter
@@ -119,22 +119,13 @@ private struct FieldStepSource {
         try "SwiftTLA._NativeWrite<\(field(id)), \(phase(position))>"
     }
 
-    mutating func write(_ write: NativeFieldIdentityPlan.Write, binder: BinderID, actual: IRExpr) throws {
-        let isLastReached = plan.lastReachedWrites[write.target] == write.ordinal
-        let displaced = binder.displacedAssignmentTarget
-        let targetMatches = if !isLastReached {
-            displaced == write.target
-        } else if plan.hasDisabledExit {
-            // The scheduler may have seen a later write that frame completion pruned from the disabled suffix.
-            displaced == nil || displaced == write.target
-        } else {
-            displaced == nil
-        }
-        guard write.ordinal == writes.count, writes[binder] == nil, targetMatches else {
+    mutating func write(_ write: NativeFieldIdentityPlan.Write, definition: IRDefinition, actual: IRExpr) throws {
+        guard case .write(let binder, let target, _) = definition, target == write.target,
+              write.ordinal == writes.count, writes[binder] == nil else {
             throw mismatch("write \(write.ordinal + 1) has a different order or destination")
         }
-        evaluatingWrite = true
-        defer { evaluatingWrite = false }
+        evaluatingWrite = definition
+        defer { evaluatingWrite = nil }
         let value: Operand
         let writer: String
         if let mutation = plan.deferredCollectionWrites[write.ordinal] {
@@ -166,6 +157,11 @@ private struct FieldStepSource {
         let next = from + 1
         lines.append("let \(writeName) = SwiftTLA.\(writer)(\(value.argument), at: \(origin).self, in: _scope\(from))")
         lines.append("let _scope\(next) = SwiftTLA._nativeAdvanceFieldWrites(consume _scope\(from), after: \(writeName))")
+        if let last = plan.lastCheckedWrite, write.ordinal < last {
+            let state = plan.deferredCollectionWrites[from] == nil ? "" : ", state: state"
+            let read = "SwiftTLA._nativeFieldHistoryValue(\(writeName), from: \(origin).self\(state))"
+            lines.append(emitter.reachedWriteSource(binder: binder, target: target, projected: "try " + read))
+        }
         writes[binder] = write
         writeSources.append(value.origin)
     }
@@ -343,8 +339,8 @@ private struct FieldStepSource {
         """)
         let type = try emitter.swiftType(actual.resultType)
         let local = "_operand\(tags.count - 1)"
-        lines.append("let \(local) = \(checked ? "try " : "")SwiftTLA.\(function)(\(input.argument), at: \(occurrence).self)")
-        return .init(local: local, origin: "SwiftTLA._NativeFieldComputation<\(type), \(occurrence)>")
+        let call = "SwiftTLA.\(function)(\(input.argument), at: \(occurrence).self)"
+        return result(local, origin: "SwiftTLA._NativeFieldComputation<\(type), \(occurrence)>", call: call, checked: checked)
     }
 
     private mutating func binary(
@@ -355,7 +351,7 @@ private struct FieldStepSource {
         }
         let left = try operand(lhs, actual: actual.children[0])
         let right = try operand(rhs, actual: actual.children[1])
-        return try compute(function, left, right, type: actual.resultType, checked: checked, recordsAddition: actual.operation == .add)
+        return try compute(function, left, right, type: actual.resultType, checked: checked)
     }
 
     private mutating func lazyBoolean(
@@ -385,30 +381,21 @@ private struct FieldStepSource {
     }
 
     private mutating func compute(
-        _ function: String, _ left: Operand, _ right: Operand, type: CompiledValueType, checked: Bool, recordsAddition: Bool = false
+        _ function: String, _ left: Operand, _ right: Operand, type: CompiledValueType, checked: Bool
     ) throws -> Operand {
         let valueType = try emitter.swiftType(type)
         let occurrence = tag(operands: (left, right))
         let local = "_operand\(tags.count - 1)"
         let call = "SwiftTLA.\(function)(\(left.argument), \(right.argument), at: \(occurrence).self)"
         let origin = "SwiftTLA._NativeFieldComputation<\(valueType), \(occurrence)>"
-        // The ordered addition receipt stores Int assignments. Mixed histories belong to the action-choice recorder.
-        if recordsAddition, evaluatingWrite, writes.values.allSatisfy({ emitter.program.variableTypes[$0.target] == .int }) {
+        return result(local, origin: origin, call: call, checked: checked)
+    }
+
+    private mutating func result(_ local: String, origin: String, call: String, checked: Bool) -> Operand {
+        if checked, let definition = evaluatingWrite {
             usesContext = true
-            let preceding = try writes.values.sorted { $0.ordinal < $1.ordinal }.map { write in
-                let value = try writeOrigin(field: write.target, position: write.ordinal)
-                return "SwiftTLA._nativeFieldFailureInt(_write\(write.ordinal), from: \(value).self)"
-            }.joined(separator: ", ")
-            lines.append("""
-            let \(local): SwiftTLA._NativeFieldValue<\(origin)>
-            do {
-                \(local) = try \(call)
-            } catch let failure as NativeMachineEvaluationError {
-                SwiftTLA._recordNativeOrderedIntAssignmentFailure(&context, actionOrdinal: \(action.ordinal),
-                    assignmentOrdinal: \(writes.count + 1), preceding: [\(preceding)], reason: failure)
-                throw failure
-            }
-            """)
+            lines.append("let \(local): SwiftTLA._NativeFieldValue<\(origin)>")
+            lines.append(emitter.reachedWriteEvaluationSource("\(local) = try \(call)", definition: definition, action: action))
         } else {
             lines.append("let \(local) = \(checked ? "try " : "")\(call)")
         }
@@ -459,7 +446,8 @@ private struct FieldStepSource {
         }
         let scopes = count == 0 ? [] : ["let _scope0 = SwiftTLA._nativeBeginFieldWrites(\(phase(0)).self)"]
         let discard = plan.hasDisabledExit && count > 0 ? ["_ = consume _scope\(count)"] : []
-        let body = (captures + scopes + lines + publishes + discard).joined(separator: "\n")
+        let checkpoint = usesContext ? [emitter.writeHistoryScopeSource] : []
+        let body = (captures + scopes + checkpoint + lines + publishes + discard).joined(separator: "\n")
         let terminal = count == 0 ? "" : "private enum \(phase(count)): SwiftTLA._NativeTerminalWritePosition {}"
         let parameter: String
         let argumentMarker: String?

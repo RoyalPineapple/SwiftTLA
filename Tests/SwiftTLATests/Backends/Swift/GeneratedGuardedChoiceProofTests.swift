@@ -23,12 +23,12 @@ struct GeneratedGuardedChoiceProofTests {
               domain.children.count == 2,
               case .value(.integer(1)) = domain.children[0].operation,
               case .value(.integer(2)) = domain.children[1].operation,
-              case .define(let captured, let selected, let writes) = body,
+              case .define(.write(let captured, let evaluatedTarget, _), let selected, let writes) = body,
               case .boundValue(let selectedBinder) = selected.operation,
               selectedBinder == candidate,
               case .and(_, .assign(let target, let assigned)) = writes,
               case .boundValue(let assignedBinder) = assigned.operation,
-              assignedBinder == captured,
+              assignedBinder == captured, target == evaluatedTarget,
               target == compiled.program.layout.variables.first?.id else {
             Issue.record("The source choice no longer lowers to the proved guarded candidate assignment")
             return

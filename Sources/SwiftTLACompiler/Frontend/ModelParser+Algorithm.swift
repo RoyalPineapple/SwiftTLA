@@ -1503,7 +1503,7 @@ extension ParserSession {
             while var binding = bindings.popLast() {
                 binding.prefix.append(binding.chooses
                     ? .with(variable: binding.name, source: binding.value, parsed)
-                    : .letBinding(variable: binding.name, value: binding.value, parsed))
+                    : .letBinding(variable: .local(binding.name), value: binding.value, parsed))
                 parsed = binding.prefix
             }
         }
@@ -1882,7 +1882,7 @@ extension ParserSession {
         // Arguments read the caller's working state in source order. The helper sees only the model and its own bindings.
         return AlgorithmParseBlock(body.statements, scope: scope, helperName: name) { statements in
             .inlineStatements(bindings.reversed().reduce(statements) { body, binding in
-                [.letBinding(variable: binding.name, value: binding.value, body)]
+                [.letBinding(variable: .local(binding.name), value: binding.value, body)]
             })
         }
     }
@@ -2102,9 +2102,9 @@ extension ParserSession {
                         (sourceName: bindings[1], value: .variable(secondBinding))
                     ])
                 return .body(closure.statements, pairScope) { body in
-                    let second = AlgorithmStatementModel.letBinding(variable: secondBinding,
+                    let second = AlgorithmStatementModel.letBinding(variable: .local(secondBinding),
                         value: .tupleAccess(.variable(tupleBinding), 2), body)
-                    let first = AlgorithmStatementModel.letBinding(variable: firstBinding,
+                    let first = AlgorithmStatementModel.letBinding(variable: .local(firstBinding),
                         value: .tupleAccess(.variable(tupleBinding), 1), [second])
                     return .complete(.with(variable: tupleBinding, source: sources[0], [first]))
                 }
@@ -2140,7 +2140,7 @@ extension ParserSession {
             let replacement = structuralBinderName(.statement, of: call)
             let shape = typedFacadeValueType(valueSyntax, scope: scope)
             let boundScope = scope.extending(binding: bound, to: .variable(replacement), shape: shape)
-            return .body(closure.statements, boundScope) { .complete(.letBinding(variable: replacement, value: value, $0)) }
+            return .body(closure.statements, boundScope) { .complete(.letBinding(variable: .local(replacement), value: value, $0)) }
         default:
             return parseAlgorithmLeaf(call, construct: construct, scope: scope, observeCopy: observeCopy)
                 .map(AlgorithmStatementParse.complete)
@@ -2522,8 +2522,10 @@ extension ParserSession {
                 if target.root == parameter { return true }
             case .parallel(let assignments):
                 if assignments.contains(where: { $0.target.root == parameter }) { return true }
-            case .letBinding(let binder, _, let body),
-                 .with(let binder, _, let body),
+            case .letBinding(let definition, _, let body):
+                if definition.writeTarget == parameter { return true }
+                if definition.name != parameter, macroAssigns(to: parameter, in: body) { return true }
+            case .with(let binder, _, let body),
                  .choose(let binder, _, let body):
                 if binder == parameter { continue }
                 if macroAssigns(to: parameter, in: body) { return true }

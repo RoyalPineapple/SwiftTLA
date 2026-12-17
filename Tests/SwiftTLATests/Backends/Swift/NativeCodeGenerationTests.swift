@@ -313,9 +313,8 @@ struct NativeCodeGenerationTests {
         let number = try #require(program.layout.variables.first { $0.declaration.name == "number" })
         #expect(program.variableTypes[number.id] == .named("Number"))
         let action = try #require(program.behavior.actions.first)
-        #expect(!program.requiresOrderedIntOutput(action.id))
-
         let tla = try program.renderModule()
+        #expect(tla.renderedModuleSource.contains("__SwiftTLAActionFailureHistory\(action.id.ordinal) =="))
         let membersSyntax = try model.nativeMembers()
         let machine = try #require(membersSyntax.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         try #require(ConfiguredInt64.isDeclared(in: tla.renderedModuleSource))
@@ -323,10 +322,10 @@ struct NativeCodeGenerationTests {
         let plusCal = try #require(renderedPlusCal)
         #expect(!ConfiguredInt64.isDeclared(in: plusCal))
         #expect(!plusCal.contains("__\(name)_Int64"))
-        let visitor = try #require(machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.first {
-            $0.name.text == "_visitUpdates\(action.id.ordinal)"
-        })
-        #expect(visitor.description.contains("case .`seven`: return 7"))
+        let evaluationBodies = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
+            $0.name.text == "_visitUpdates\(action.id.ordinal)" || $0.name.text == "_step\(action.id.ordinal)"
+        }
+        #expect(evaluationBodies.contains { $0.description.contains("case .`seven`: return 7") })
         Attachment.record(Array(source.utf8), named: "\(name).swift")
         Attachment.record(Array(tla.renderedModuleSource.utf8), named: "\(name).tla")
         let cfg = try tla.configuration.render(usesSymmetryReduction: false)
@@ -569,7 +568,7 @@ struct NativeCodeGenerationTests {
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         var calls: [IRExpr] = []
         for action in program.behavior.actions {
-            _ = action.map { expression in
+            _ = action.traverse(mode: .read, observe: { _, _ in }) { expression, _, _ in
                 if case .call = expression.operation { calls.append(expression) }
                 return expression
             }

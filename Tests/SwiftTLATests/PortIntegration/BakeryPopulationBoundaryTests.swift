@@ -88,6 +88,46 @@ struct BakeryPopulationBoundaryTests {
         #expect(try entry.formalProjection(of: entry.snapshot).value(for: counter) == .function([.int(1): .string("e1")]))
     }
 
+    @Test("Bakery's e3 start uses the stored maximum for completion", arguments: [0, 1])
+    func midProcessTicketUsesStoredMaximum(maximum: Int) throws {
+        func fields(of machine: Machine) throws -> [String: TLAValue] {
+            let projection = try machine.formalProjection(of: machine.snapshot)
+            return Dictionary(uniqueKeysWithValues: projection.entries.map { ($0.token.description, $0.value) })
+        }
+
+        let entry: [String: TLAValue] = [
+            "pc": .function([.int(1): .string("e3")]),
+            "num": .function([.int(1): .int(0)]),
+            "flag": .function([.int(1): .bool(true)]),
+            "unchecked": .function([.int(1): .set([])]),
+            "max": .function([.int(1): .int(maximum)]),
+            "nxt": .function([.int(1): .int(1)]),
+        ]
+        let starts = try BakeryChecks.oneProcess.initialMachines().filter { try fields(of: $0) == entry }
+        try #require(starts.count == 1)
+        let start = starts[0]
+        let choose = BakeryModel.Action.chooseTicket(process: 1)
+        let finish = BakeryModel.Action.finishChoosing(process: 1)
+        #expect(try start.isEnabled(choose))
+        #expect(try !start.isEnabled(finish))
+
+        let successors = try start.successors(for: choose)
+        var pendingOne = entry
+        pendingOne["num"] = .function([.int(1): .int(1)])
+        var completed = pendingOne
+        completed["pc"] = .function([.int(1): .string("e4")])
+        let expected = maximum == 0 ? [entry, pendingOne, completed] : [entry, pendingOne]
+        let actual = try successors.map { try fields(of: $0) }
+        #expect(actual.count == expected.count)
+        #expect(expected.allSatisfy { actual.contains($0) })
+
+        let pendingZero = try #require(successors.first { $0.snapshot == start.snapshot })
+        #expect(try pendingZero.isEnabled(choose))
+        #expect(try !pendingZero.isEnabled(finish))
+        let readyToFinish = try successors.filter { try $0.isEnabled(finish) }
+        #expect(readyToFinish.count == (maximum == 0 ? 1 : 0))
+    }
+
     @Test("Pinned TLC matches complete configured Bakery graphs for zero and one process",
           .enabled(if: pinnedTLCIsInstalled), arguments: [0, 1])
     func configuredPopulationMatchesTLC(population: Int) throws {

@@ -35,7 +35,7 @@ struct StructuredCaseSemanticsTests {
         for index in 0..<depth {
             value = .firstMatch((when: .bool(false), then: .int(index)), fallback: value)
         }
-        let spec = TLASpec(name: "DeepSelection", variables: [.init(name: "result", initial: value)],
+        let spec = TLASpec(name: "DeepSelection", variables: [.init(name: "result", initialization: .expression(value), origin: .source)],
             actions: [], invariants: [])
         let program = try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
         guard case .value(let root) = program.behavior.initializations.first?.initialization else {

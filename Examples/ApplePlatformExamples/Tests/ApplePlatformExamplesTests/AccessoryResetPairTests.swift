@@ -52,25 +52,24 @@ final class AccessoryResetPairTests: XCTestCase {
         XCTAssertFalse(repaired.state.accessory.connected)
     }
 
-    func testRejectedDeliveryLeavesBothParticipantsAndTheirQueuesUntouched() throws {
+    func testConnectReplayRequiresImmediateDeliveryAndRefusalPreservesThePair() throws {
         var app = try AccessoryResetPair.Machine.makeMachine()
         let state = app.state
         let snapshot = app.interleaving.snapshot
         XCTAssertTrue(try app.isEnabled(.accessory(.connect)))
         XCTAssertEqual(waitingRoles(app.interleaving), [])
 
-        // The accessory step can enqueue before the unpowered hub refuses delivery.
-        var pending = app.interleaving
-        try pending.send(.accessory_connect)
-        XCTAssertFalse(pending.state.hubPowered)
-        XCTAssertTrue(pending.state.accessoryConnected)
-        XCTAssertEqual(waitingRoles(pending), ["accessory"])
-        XCTAssertFalse(try pending.isEnabled(.deliver_accessory_requestLink))
-        try pending.send(.hub_powerOn)
-        XCTAssertTrue(try pending.isEnabled(.deliver_accessory_requestLink))
-        try pending.send(.deliver_accessory_requestLink)
-        XCTAssertEqual(waitingRoles(pending), [])
-        XCTAssertFalse(try pending.isEnabled(.deliver_accessory_requestLink))
+        // An interleaving can enqueue before power-on, but cannot deliver at that point.
+        var deferred = app.interleaving
+        try deferred.send(.accessory_connect)
+        XCTAssertFalse(deferred.state.hubPowered)
+        XCTAssertTrue(deferred.state.accessoryConnected)
+        XCTAssertEqual(waitingRoles(deferred), ["accessory"])
+        let waiting = deferred.snapshot
+        XCTAssertThrowsError(try deferred.send(.deliver_accessory_requestLink)) { error in
+            XCTAssertEqual(error as? GeneratedMachineError, .noMatchingSuccessor)
+        }
+        XCTAssertEqual(deferred.snapshot, waiting)
 
         XCTAssertThrowsError(try app.send(.accessory(.connect))) { error in
             XCTAssertEqual(error as? PairedMachineError, .undeliveredMessage)
@@ -78,6 +77,21 @@ final class AccessoryResetPairTests: XCTestCase {
         XCTAssertEqual(app.state, state)
         XCTAssertEqual(app.interleaving.snapshot, snapshot)
         XCTAssertEqual(waitingRoles(app.interleaving), [])
+
+        // After power-on, the selected delivery can immediately follow its enqueue.
+        try app.send(.hub(.powerOn))
+        var immediate = app.interleaving
+        try immediate.send(.accessory_connect)
+        try immediate.send(.deliver_accessory_requestLink)
+        try app.send(.accessory(.connect))
+        XCTAssertEqual(app.interleaving.snapshot, immediate.snapshot)
+        XCTAssertEqual(waitingRoles(app.interleaving), [])
+        XCTAssertFalse(try immediate.isEnabled(.deliver_accessory_requestLink))
+
+        // Even the same complete arrival cannot make the deferred path a public connect.
+        try deferred.send(.hub_powerOn)
+        try deferred.send(.deliver_accessory_requestLink)
+        XCTAssertEqual(deferred.snapshot, immediate.snapshot)
     }
 
     func testSettledResetMatchesTheInterleavingAcrossThePendingNotice() throws {

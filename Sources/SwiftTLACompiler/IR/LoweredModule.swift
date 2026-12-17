@@ -64,7 +64,6 @@ struct CompiledModuleMetadata: Sendable {
     let symmetrySets: [SymmetrySet]
     let formalDefinitionCount: Int
     let recursiveFunctionCount: Int
-    let orderedIntActionNames: Set<String>
     /// The model's key type parameters: each is a `CONSTANT` set of keys. Set by the export.
     var typeParameters: [String] = []
 
@@ -102,7 +101,6 @@ struct CompiledModuleMetadata: Sendable {
         symmetrySets = source.symmetrySets
         formalDefinitionCount = source.formalOperatorDefinitions.count
         recursiveFunctionCount = source.recursiveFuncs.count
-        orderedIntActionNames = source.orderedIntActionNames
     }
 }
 

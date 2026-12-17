@@ -93,7 +93,7 @@ struct TypedIRExprRenderingTests {
         let yes = IRExpr.value(.boolean(true))
         let domain = IRExpr.value(.set([.boolean(false), .boolean(true)]))
         let action: IRAction = .existsAction(choice, domain,
-            .define(saved, .boundValue(choice),
+            .define(.local(saved), .boundValue(choice),
                 .ifElse(yes, .and(.assign(flag, .boundValue(saved)), .guard_(yes)), .unchanged(flag))))
         let syntax = try #require(try renderer.actionSource(action).expression)
         let existential = try #require(syntax.operands.first)

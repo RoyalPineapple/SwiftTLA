@@ -413,6 +413,29 @@ package struct CompiledOperatorDefinition: Sendable {
     var evaluatesArgumentsEagerly = false
 }
 
+/// The lexical result of a scheduled evaluation and, for a write, its resolved destination.
+package enum IRDefinition: Sendable {
+    case local(BinderID)
+    case write(BinderID, target: VariableID, failureArm: Int?)
+
+    /// A shared prefix has no selected arm. An unconditional action uses arm zero.
+    package var failureArm: Int? {
+        if case .write(_, _, let arm) = self { return arm }
+        return nil
+    }
+
+    package var binder: BinderID {
+        switch self {
+        case .local(let binder), .write(let binder, _, _): return binder
+        }
+    }
+
+    package var target: VariableID? {
+        if case .write(_, let target, _) = self { return target }
+        return nil
+    }
+}
+
 /// The shared transition structure over compiled expressions.
 package indirect enum IRAction: Sendable {
     case assign(VariableID, IRExpr)
@@ -420,7 +443,7 @@ package indirect enum IRAction: Sendable {
     case guard_(IRExpr)
     case existsAction(BinderID, IRExpr, Self)
     case ifElse(IRExpr, Self, Self)
-    case define(BinderID, IRExpr, Self)
+    case define(IRDefinition, IRExpr, Self)
     case and(Self, Self)
     case or(Self, Self)
 

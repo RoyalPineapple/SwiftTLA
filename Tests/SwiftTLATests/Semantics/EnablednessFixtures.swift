@@ -25,6 +25,21 @@ struct GuardedEnabledness {
     @Temporal("transitive") var transitive: TemporalProperty { .always(isEnabled(.action(.guardedStay))) }
 }
 
+@TLAModel
+struct EnablednessFailureHistory {
+    var count: Int = 0
+    var started: Bool = false
+
+    @Action("divide") mutating func divide() {
+        count = 1 / count
+    }
+
+    @Action("query") mutating func query() {
+        started = true
+        require(isEnabled(.action(.divide)))
+    }
+}
+
 @TLAModel(.fixture)
 enum BoundStepEnabledness {
     @_FixtureConfiguration struct Configuration {

@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTLA
-import SwiftTLACompiler
+@testable import SwiftTLACompiler
 import Testing
 import UpstreamParity
 
@@ -35,11 +35,59 @@ struct NestedAlternativeOutcomeTests {
         ], actions: [], invariants: [])
         spec.sourceAtomicSteps = [.init(model: .init(label: .init(name: "pick"), statements: [statement]))]
         let program = try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
-        let action = try #require(program.behavior.actions.first)
-        try #require(action.body.orderedAlternativeFailureRegions.map(\.armOrdinal) == [2, 4])
         var surface = GeneratedSurface(typeName: Self.model)
         surface.namespace = true
         return try MacroCompilation(program: program, surface: surface)
+    }
+
+    @Test("Terminal routing stays observable independently of the reached write history", arguments: [false, true])
+    func terminalRoutingIsIndependentOfFailureHistory(nested: Bool) throws {
+        let program = try compile().program
+        let first = BinderID(ordinal: 0)
+        let second = BinderID(ordinal: 1)
+        let written = try #require(program.layout.testVariableID(named: "x"))
+        let other = try #require(program.layout.testVariableID(named: "y"))
+        let renderer = TLAEmitter(moduleName: program.moduleName, reservedNames: [], layout: program.layout,
+            bindings: .init(binders: [first: "firstValue", second: "secondValue"]),
+            operators: .init(), actions: program.behavior.actions, functions: [])
+        let one = IRExpr(operation: .value(.integer(1)), resultType: .int, children: [])
+        let zero = IRExpr(operation: .value(.integer(0)), resultType: .int, children: [])
+        let division = IRExpr(operation: .integerDivide, resultType: .int, children: [one, zero])
+        let firstResult = IRExpr(operation: .boundValue(first), resultType: .int, children: [])
+        let secondResult = IRExpr(operation: .boundValue(second), resultType: .int, children: [])
+        let leftArm = nested ? 2 : 0
+        let rightArm = leftArm + 1
+        let sibling = IRAction.define(.write(second, target: written, failureArm: rightArm),
+            division, .assign(written, secondResult))
+        func action(with frame: IRAction) -> IRAction {
+            let alternatives = IRAction.or(.define(.write(first, target: written, failureArm: leftArm), division, frame), sibling)
+            return nested ? .or(alternatives, .guard_(.value(.boolean(true)))) : alternatives
+        }
+
+        let commit = IRAction.assign(written, firstResult)
+        let original = action(with: commit)
+        let wrongDestination = action(with: .assign(other, firstResult))
+        let duplicate = action(with: .and(commit, commit))
+        func usesExpectedSlotOnce(_ source: String) -> Bool {
+            source.contains("x' = firstValue") && !source.contains("y' = firstValue")
+                && source.components(separatedBy: "x' = firstValue").count == 2
+        }
+        try #require(try usesExpectedSlotOnce(renderer.action(original)))
+        #expect(try !usesExpectedSlotOnce(renderer.action(wrongDestination)))
+        #expect(try !usesExpectedSlotOnce(renderer.action(duplicate)))
+
+        let history = try #require(try renderer.evaluationFailures(original, ordinal: 0).history)
+        let entries = history.components(separatedBy: "[source |-> ").dropFirst()
+        #expect(entries.count == 4)
+        for (arm, binder) in [(leftArm, first), (rightArm, second)] {
+            let route = "branch |-> \(arm), site |-> \(binder.ordinal), target |-> \(written.ordinal),"
+            let sites = entries.filter { $0.contains(route) }
+            try #require(sites.count == 2)
+            #expect(sites[0].contains("payload |-> <<\"divisionByZero\">>, before |-> <<>>]"))
+            #expect(sites[1].contains("payload |-> <<\"integerOverflow\", \"division\", <<1, 0>>>>, before |-> <<>>]"))
+        }
+        #expect(try renderer.evaluationFailures(wrongDestination, ordinal: 0).history == history)
+        #expect(try renderer.evaluationFailures(duplicate, ordinal: 0).history == history)
     }
 
     @Test("Generated visitor retains reachable arm failures and the nested sibling, while send stays atomic")

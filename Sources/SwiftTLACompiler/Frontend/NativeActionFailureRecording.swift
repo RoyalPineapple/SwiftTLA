@@ -1,57 +1,58 @@
-import SwiftTLACompilerSupport
-import SwiftParser
-import SwiftSyntax
 import SwiftTLA
 
-package func nativeOrderedIntAssignmentFailureSource(actionOrdinal: Int, preceding: [String]) -> String {
-    "SwiftTLA._recordNativeOrderedIntAssignmentFailure(&context, actionOrdinal: \(actionOrdinal), "
-        + "assignmentOrdinal: \(preceding.count + 1), preceding: [\(preceding.joined(separator: ", "))], reason: failure)"
-}
+extension SwiftEmitter {
+    func reachedWriteSource(_ definition: IRDefinition, value: String, type: CompiledValueType) throws -> String {
+        guard case .write(let binder, let target, _) = definition else { return "" }
+        return try reachedWriteSource(binder: binder, target: target, projected: formalValue(value, type: type, receiver: "Self"))
+    }
 
-private func nativeAlternativeFailureRecordingSource(
-    regions: [AlternativeFailureRegion], site: BinderID, action: Int, lexical: [String], program: IRProgram
-) -> String? {
-    func recording(in region: AlternativeFailureRegion, at position: Int, prefix: String) -> String? {
-        guard lexical.count == position else { return nil }
-        let before = zip(region.bindings.prefix(position), lexical).compactMap { origin, local -> String? in
-            guard let name = program.binderNames[origin.binder], "_\(name)_\(origin.binder.ordinal)" == local else {
-                return nil
-            }
-            let value: String
-            switch program.bindingTypes[origin.binder] {
-            case .int?: value = ".int(\(local))"
-            case .bool?: value = ".bool(\(local))"
-            default: return nil
-            }
-            return "(binding: \(origin.binder.ordinal), target: \(origin.target.ordinal), value: \(value))"
+    func reachedWriteSource(binder: BinderID, target: VariableID, projected: String) -> String {
+        "SwiftTLA._nativeRecordReachedWrite(&context, binding: \(binder.ordinal), target: \(target.ordinal), value: \(projected))"
+    }
+
+    func reachedWriteFailureSource(_ definition: IRDefinition, action: ActionID) -> String {
+        guard case .write(let binder, let target, let arm) = definition else { return "" }
+        let branch = arm.map(String.init) ?? "nil"
+        return "SwiftTLA._nativeRecordReachedWriteFailure(&context, action: \(action.ordinal), branch: \(branch), "
+            + "site: \(binder.ordinal), target: \(target.ordinal), reason: failure)"
+    }
+
+    func reachedWriteEvaluationSource(
+        _ evaluation: String, definition: IRDefinition, action: ActionID, onFailure: String = "throw failure"
+    ) -> String {
+        """
+        do {
+            \(evaluation)
+        } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
+            \(reachedWriteFailureSource(definition, action: action))
+            \(onFailure)
         }
-        guard before.count == position else { return nil }
-        return prefix + "site: \(site.ordinal), target: \(region.bindings[position].target.ordinal), "
-            + "before: [\(before.joined(separator: ", "))], reason: failure)"
+        """
     }
-    if let region = regions.first(where: { $0.sharedIndex(of: site) != nil }),
-       let position = region.sharedIndex(of: site) {
-        return recording(in: region, at: position,
-            prefix: "SwiftTLA._recordNativeSharedPrefixFailure(&context, action: \(action), ")
-    }
-    for region in regions {
-        guard let position = region.index(of: site) else { continue }
-        return recording(in: region, at: position,
-            prefix: "SwiftTLA._recordNativeAlternativeFailure(&context, action: \(action), branch: \(region.armOrdinal), ")
-    }
-    return nil
-}
 
-package func nativeActionFailureRecordingSource(
-    value: IRExpr, site: BinderID, action: ActionID, lexical: [String],
-    regions: [AlternativeFailureRegion], program: IRProgram, projectedPreceding: [String]? = nil
-) -> String? {
-    let addition = value.operation == .add && value.resultType == .int
-    if addition || value.isObservedAlternativeIntegerOperation,
-       let branch = nativeAlternativeFailureRecordingSource(regions: regions, site: site,
-           action: action.ordinal, lexical: lexical, program: program) {
-        return branch
+    func actionBindingSource(
+        _ definition: IRDefinition, action: ActionID, source: String, type: CompiledValueType, canThrow: Bool,
+        scopesWrite: Bool = false, onFailure: String = "throw failure"
+    ) throws -> String {
+        let name = binder(definition.binder)
+        let binding = "let \(name) = \(source)"
+        guard definition.target != nil else { return binding }
+
+        let evaluation: String
+        if canThrow {
+            let checked = reachedWriteEvaluationSource("\(name) = \(source)", definition: definition, action: action, onFailure: onFailure)
+            evaluation = "let \(name): \(try swiftType(type))\n\(checked)"
+        } else {
+            evaluation = binding
+        }
+        let checkpoint = scopesWrite ? writeHistoryScopeSource + "\n" : ""
+        return try evaluation + "\n" + checkpoint + reachedWriteSource(definition, value: name, type: type)
     }
-    guard addition, program.requiresOrderedIntOutput(action) || projectedPreceding != nil else { return nil }
-    return nativeOrderedIntAssignmentFailureSource(actionOrdinal: action.ordinal, preceding: projectedPreceding ?? lexical)
+
+    var writeHistoryScopeSource: String {
+        """
+        let _writeCheckpoint = SwiftTLA._nativeWriteHistoryCheckpoint(context)
+        defer { SwiftTLA._nativeRewindWriteHistory(&context, to: _writeCheckpoint) }
+        """
+    }
 }

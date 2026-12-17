@@ -30,39 +30,34 @@ struct OrderedWriteOutcomeTests {
 
     private func bindings(in program: IRProgram) throws -> [BinderID] {
         let action = try #require(program.behavior.actions.first)
-        let region = try #require(action.body.orderedAlternativeFailureRegions.first)
+        guard case .ifElse(_, let reached, _) = action.body else {
+            throw TestFailure.missingWriteArm
+        }
+        var tail = reached
+        var writes: [(binder: BinderID, target: VariableID)] = []
+        while case .define(.write(let binder, let target, _), _, let body) = tail {
+            writes.append((binder, target))
+            tail = body
+        }
         let x = try #require(program.layout.testVariableID(named: "x"))
         let y = try #require(program.layout.testVariableID(named: "y"))
-        try #require(region.armOrdinal == 0)
-        try #require(region.bindings.map(\.target) == [x, x, y, x])
-        let binders = region.bindings.map(\.binder)
+        try #require(writes.map(\.target) == [x, x, y, x])
+        let binders = writes.map(\.binder)
         try #require(Set(binders).count == 4)
         return binders
     }
+
+    private enum TestFailure: Error { case missingWriteArm }
 
     @Test("Equal and unequal superseded writes preserve read identity and runtime outcomes", arguments: [1, 7])
     func nativeOrderedWrites(first: Int) throws {
         let compilation = try compile(first: first)
         let program = compilation.program
-        let action = try #require(program.behavior.actions.first)
-        let emitter = SwiftEmitter(model: compilation)
-        guard case .tree(.recordsAssignmentFailure) = emitter.stepPath(for: action) else {
-            Issue.record("The straight-line selector must retain the recorded branch failure")
-            return
-        }
         let names = try bindings(in: program).map { binder in
             "_\(try #require(program.binderNames[binder]))_\(binder.ordinal)"
         }
         let members = try generatedMemberSource(for: compilation)
         try #require(members.contains("let \(names[2]) = \(names[1])\n"))
-        let lines = members.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-        let finalWrite = try #require(lines.firstIndex { $0.hasPrefix("let \(names[3]) = (try {") })
-        try #require(Array(lines.dropFirst(finalWrite + 1).prefix(4)) == [
-            "let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = \(names[2])",
-            "let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = state.state.delta",
-            "let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)",
-            "return _arithmetic2",
-        ])
         let generated = "import SwiftTLA\nenum \(Self.model) {\n\(members)\n}\n"
         let client = Self.client.replacingOccurrences(of: "FIRST_WRITE", with: String(first))
         let result = try runExternalGeneratedConsumer(generated + client, packageInternal: true)
