@@ -32,9 +32,16 @@ private enum ActionLoweringTask {
 }
 
 private struct BindingScope {
-    var values: [String: BinderID] = [:]
+    private(set) var values: [String: BinderID] = [:]
+    /// Every binder around this position. An inner binder can reuse a name, and `values` then omits the outer one.
+    private(set) var enclosingBindings: Set<BinderID> = []
     var operators: [String: OperatorID] = [:]
     var allowsNextState = false
+
+    mutating func bind(_ name: String, to binder: BinderID) {
+        values[name] = binder
+        enclosingBindings.insert(binder)
+    }
 }
 
 private enum FormalOperatorLoweringPlan {
@@ -277,7 +284,7 @@ struct Lowerer {
                 parameters: try function.params.map { .value(try bound($0, in: scope, at: "\(path).parameters")) },
                 domain: nil,
                 body: try lower(function.body, at: "\(path).body", scope: scope),
-                isRecursive: true, capturedBindings: [], referencedOperators: []
+                isRecursive: true, capturedBindings: [], enclosingBindings: [], referencedOperators: []
             )
         }
         let formalModuleReplacements = try spec.importConfigurations.flatMap { configuration in
@@ -325,7 +332,7 @@ struct Lowerer {
                     parameters: try compiledParameters(definition.parameters, scope: scope, at: "\(path).parameters"),
                     domain: nil,
                     body: try lower(definition.body, at: "\(path).body", scope: scope),
-                    isRecursive: false, capturedBindings: [], referencedOperators: [],
+                    isRecursive: false, capturedBindings: [], enclosingBindings: [], referencedOperators: [],
                     declaredResultType: definition.declaredResultType,
                     evaluatesArgumentsEagerly: definition.evaluatesArgumentsEagerly
                 )
@@ -342,7 +349,7 @@ struct Lowerer {
                     parameters: try function.params.map { .value(try bound($0, in: scope, at: "\(path).parameters")) },
                     domain: nil,
                     body: try lower(function.body, at: "\(path).body", scope: scope),
-                    isRecursive: true, capturedBindings: [], referencedOperators: []
+                    isRecursive: true, capturedBindings: [], enclosingBindings: [], referencedOperators: []
                 )
             }
         let allFormalOperators = formalOperators + linkedFormalOperators
@@ -731,12 +738,12 @@ struct Lowerer {
                 try requireDistinct(procedure.parameters.map(\.root), at: "\(path).parameters")
                 var scope = rootScope
                 for parameter in procedure.parameters {
-                    scope.values[parameter.root] = try allocateBinder(
+                    scope.bind(parameter.root, to: try allocateBinder(
                         parameter.root,
                         exactRenderedName: parameter.root,
                         in: scope,
                         at: "\(path).parameters"
-                    )
+                    ))
                 }
                 return .init(
                     id: value.1.id,
@@ -762,12 +769,12 @@ struct Lowerer {
             processes: try plan.processes.enumerated().map { index, process in
                 let path = "authoredPlusCal.processes[\(index)]"
                 var scope = rootScope
-                scope.values["self"] = try allocateBinder(
+                scope.bind("self", to: try allocateBinder(
                     "self",
                     exactRenderedName: "self",
                     in: scope,
                     at: "\(path).binders"
-                )
+                ))
                 let domain = try lower(process.domain, at: "\(path).domain", scope: rootScope)
                 let requirements = domain.stateRequirements(operators: operators)
                 guard requirements.variables.isEmpty, !requirements.requiresCompleteState else {
@@ -1310,7 +1317,7 @@ struct Lowerer {
         try bindings.map { binding in
             let domain = try lower(binding.domain, at: "\(path).bindings.\(binding.name).domain", scope: scope)
             let binder = try allocateBinder(binding.name, in: scope, at: "\(path).bindings.\(binding.name)")
-            scope.values[binding.name] = binder
+            scope.bind(binding.name, to: binder)
             return CompiledActionBinding(binder: binder, sourceName: binding.name,
                 domain: domain, generatedSwiftType: binding.generatedSwiftType)
         }
@@ -1363,7 +1370,7 @@ struct Lowerer {
         return lowered.enumerated().map { index, definition in
             CompiledOperatorDefinition(id: definition.id, parameters: definition.parameters, domain: nil,
                 body: definition.body.expression, isRecursive: recursive.contains(index),
-                capturedBindings: [], referencedOperators: [], declaredResultType: definition.declaredResultType,
+                capturedBindings: [], enclosingBindings: [], referencedOperators: [], declaredResultType: definition.declaredResultType,
                 evaluatesArgumentsEagerly: definition.eager)
         }
     }
@@ -1807,7 +1814,7 @@ struct Lowerer {
                         tasks.append(.build(childCount: children.count, path: path) { values in
                             guard let body = values.first else { throw Self.invalidTraversal(at: path) }
                             let declaration = Self.lambda(id: identity, parameters: parameters, body: body,
-                                enclosingBindings: Set(scope.values.values))
+                                enclosingBindings: scope.enclosingBindings)
                             return .init(
                                 expression: .operatorApplication(.lambda(identity, arity: parameters.count),
                                     values.dropFirst().map { .value($0.expression) }),
@@ -1958,7 +1965,7 @@ struct Lowerer {
                     }
                     children.append((body, "\(path).body"))
                     childScopes.append(nested)
-                    let enclosingBindings = Set(scope.values.values)
+                    let enclosingBindings = scope.enclosingBindings
                     tasks.append(.build(childCount: children.count, path: path) { plans in
                         var index = 0
                         var declarations: [(
@@ -2010,7 +2017,8 @@ struct Lowerer {
                             declarations: declarations.map {
                                 .init(id: $0.id, parameters: $0.parameters.map { .value($0) }, domain: $0.domain,
                                     body: $0.body, isRecursive: recursive.contains($0.id),
-                                    capturedBindings: $0.captures, referencedOperators: $0.references, evaluatesArgumentsEagerly: $0.eager)
+                                    capturedBindings: $0.captures, enclosingBindings: enclosingBindings,
+                                    referencedOperators: $0.references, evaluatesArgumentsEagerly: $0.eager)
                             }
                         )
                     })
@@ -2211,7 +2219,8 @@ struct Lowerer {
             }
             let nested = try bind(lambda.parameters, at: "\(path).parameters", scope: scope)
             return (
-                .lambda(allocateLambda(arity: lambda.parameters.count), try lambda.parameters.map { try bound($0, in: nested, at: path) }, enclosingBindings: Set(scope.values.values)),
+                .lambda(allocateLambda(arity: lambda.parameters.count),
+                    try lambda.parameters.map { try bound($0, in: nested, at: path) }, enclosingBindings: scope.enclosingBindings),
                 nested
             )
         }
@@ -2268,7 +2277,7 @@ struct Lowerer {
         enclosingBindings: Set<BinderID>
     ) -> CompiledOperatorDefinition {
         .init(id: id, parameters: parameters.map { .value($0) }, domain: nil, body: body.expression, isRecursive: false,
-            capturedBindings: body.bindingReferences.intersection(enclosingBindings),
+            capturedBindings: body.bindingReferences.intersection(enclosingBindings), enclosingBindings: enclosingBindings,
             referencedOperators: body.operatorReferences)
     }
 
@@ -2409,7 +2418,7 @@ struct Lowerer {
                         try assignmentTarget(.named($0), scope: scope, at: "\(taskPath).assign")
                     }
                     var nested = scope
-                    nested.values[name] = binder
+                    nested.bind(name, to: binder)
                     let rhs = try lower(value, at: "\(taskPath).value", scope: scope)
                     tasks.append(.build(childCount: 1, path: taskPath) { children in
                         let resolved = target.map {
@@ -2641,7 +2650,7 @@ struct Lowerer {
         var nested = scope
         for name in names {
             let binder = try allocateBinder(name, in: nested, at: path)
-            nested.values[name] = binder
+            nested.bind(name, to: binder)
         }
         return nested
     }
@@ -2666,7 +2675,7 @@ struct Lowerer {
             }
             switch parameter {
             case .value(let name, _):
-                nested.values[name] = try allocateBinder(name, in: nested, at: path)
+                nested.bind(name, to: try allocateBinder(name, in: nested, at: path))
             case .operator(let name, let arity):
                 let operation = allocateOperator(name, arity: arity)
                 nested.operators[name] = operation

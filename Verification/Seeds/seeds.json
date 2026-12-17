@@ -1930,5 +1930,15 @@
     "expect_layer": "tests",
     "expect_test": "OperatorCaptureScopeTests/exportsRecursionOutsideQuantifier",
     "why": "A recursive call outside a quantifier takes the value that the quantifier bound, because an operator declared inside the quantifier captured it. The call names a value that does not exist there."
+  },
+  {
+    "id": "quantified-capture-reaches-later-lambda",
+    "construct": "lexical scope: transitive captures of a lambda",
+    "file": "Sources/SwiftTLACompiler/IR/IRExpr+Operators.swift",
+    "find": "required.bindings.intersection(definition.enclosingBindings)",
+    "replace": "required.bindings.union(definition.capturedBindings)",
+    "expect_layer": "tests",
+    "expect_test": "OperatorCaptureScopeTests/exportsRecursionThroughLambda",
+    "why": "A lambda after a quantifier calls the recursive operator that contains the quantifier, so it takes the quantified value as a capture. The call names a value that does not exist there."
   }
 ]

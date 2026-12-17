@@ -86,7 +86,7 @@ struct BinderScopeCheckTests {
         var operators = CompiledOperators()
         operators.register(.init(id: id, parameters: [.value(Self.other)], domain: nil,
             body: .tupleLiteral([read, .boundValue(Self.other)]), isRecursive: false,
-            capturedBindings: [Self.binder], referencedOperators: []))
+            capturedBindings: [Self.binder], enclosingBindings: [Self.binder], referencedOperators: []))
         let local = IRExpr.letIn([id], .operatorApplication(.reference(id, arity: 1), [.value(zero)]))
         let direct = IRExpr.operatorApplication(.lambda(id, arity: 1), [.value(zero)])
         let passed = IRExpr.operatorApplication(.reference(.init(ordinal: 1), arity: 1), [.operator(.lambda(id, arity: 1))])

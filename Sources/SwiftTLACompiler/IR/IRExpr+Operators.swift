@@ -435,6 +435,8 @@ package struct CompiledOperatorDefinition: Sendable {
     package let isRecursive: Bool
     /// Lexically enclosing values read by this declaration, including nested bodies.
     package let capturedBindings: Set<BinderID>
+    /// Every value bound around this declaration. No call can make it capture any other value.
+    package let enclosingBindings: Set<BinderID>
     /// Calls can also depend on the captures of other local declarations.
     package let referencedOperators: Set<OperatorID>
     var declaredResultType: CompiledValueType?
@@ -764,6 +766,12 @@ package struct CompiledOperators: Sendable {
                     pending.insert(caller)
                 }
             }
+        }
+        // An operator that it calls can need a value bound elsewhere, such as inside a recursive caller.
+        for (id, definition) in definitions {
+            guard let required = dependencies[id] else { continue }
+            dependencies[id] = .init(bindings: required.bindings.intersection(definition.enclosingBindings),
+                operators: required.operators)
         }
         self.dependencies = dependencies
     }
