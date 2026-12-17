@@ -11,7 +11,7 @@ extension SwiftEmitter {
     func processTransitionDeclarations() throws -> [DeclSyntax] {
         let edges = model.processTransitionPlans.sorted { $0.key.ordinal < $1.key.ordinal }
         guard let counter = edges.first?.value.counter else { return [] }
-        guard edges.allSatisfy({ $0.value.counter == counter && !$0.value.allowsPending }) else {
+        guard edges.allSatisfy({ $0.value.counter == counter }) else {
             throw unsupported("typed Unit process transition layout")
         }
         let locations = Set(edges.flatMap { [$0.value.from, $0.value.to] }).sorted { $0.ordinal < $1.ordinal }
@@ -66,8 +66,7 @@ extension SwiftEmitter {
     mutating func processActionImplementation(
         _ action: CompiledAction, edge: NativeProcessTransitionPlan.Edge, name: String
     ) throws -> (declarations: [DeclSyntax], body: StepBody) {
-        guard action.bindings.isEmpty, machineArguments.isEmpty, !convertsAuthoredStorage, !edge.allowsPending,
-              let payload = edge.payload else {
+        guard action.bindings.isEmpty, machineArguments.isEmpty, !convertsAuthoredStorage, let payload = edge.payload else {
             throw unsupported("typed Unit process turn for \(name)")
         }
         let body = try stepBody(action, steps: payload, name: name)

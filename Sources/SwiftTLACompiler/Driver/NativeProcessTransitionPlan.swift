@@ -12,7 +12,6 @@ enum NativeProcessTransitionPlan {
         let payload: [CompactStep]?
         var writtenFields: Set<VariableID> { Set(payload?.compactMap(\.writeTarget) ?? []) }
         var callOrdinal: Int { call.ordinal }
-        var allowsPending: Bool { false }
     }
 
     static func resolve(program: IRProgram, surface: GeneratedSurface, api: GeneratedMachineAPI) throws -> [ActionID: Edge] {
