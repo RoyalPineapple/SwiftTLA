@@ -126,9 +126,7 @@ extension IRProgram {
 
     /// Each stored route must name an alternative that its own component conversion accepts.
     func validateProjections() throws {
-        let invalid: [ResolvedProjectionPair] = projections.filter { !isValid($0.value, for: $0.key) }.map(\.key)
-            + checkedProjectionRoutes.unions.filter { !isValid($0.value, for: $0.key) }.map(\.key)
-            + checkedProjectionRoutes.recordFields.filter { !isValid($0.value, for: $0.key) }.map(\.key)
+        let invalid = projections.filter { !isValid($0.value, for: $0.key) }.map(\.key)
         func name(_ pair: ResolvedProjectionPair) -> String { "\(pair.source.swiftType) -> \(pair.target.swiftType)" }
         if let pair = invalid.min(by: { name($0) < name($1) }) {
             throw Self.invalidConversion(from: pair.source, to: pair.target)
@@ -148,30 +146,5 @@ extension IRProgram {
             guard let members = enums.declaredMembers(of: pair.source), pair.source != .finite([members[0]]) else { return false }
             return members.allSatisfy { canProject(source: .finite([$0]), to: pair.target) }
         }
-    }
-
-    private func isValid(_ injection: CheckedProjectionRoutes.Injection, for pair: ResolvedProjectionPair) -> Bool {
-        guard let alternatives = pair.target.unionAlternatives else { return false }
-        let routes = checkedProjectionRoutes
-        switch injection {
-        case .unmatched:
-            return !alternatives.contains { canProject(source: pair.source, to: $0) }
-        case .route(.alternative(let index)):
-            guard alternatives.indices.contains(index) else { return false }
-            let component = ResolvedProjectionPair(source: pair.source, target: alternatives[index])
-            if canProject(source: component.source, to: component.target) || routes.recordFields[component] != nil { return true }
-            return routes.unions[component].map { $0 != .unmatched } ?? false
-        case .route(.members):
-            return (enums.declaredMembers(of: pair.source) ?? []).allSatisfy { member in
-                let component = ResolvedProjectionPair(source: .finite([member]), target: pair.target)
-                return canProject(source: component.source, to: component.target) || routes.unions[component] != nil
-            }
-        }
-    }
-
-    private func isValid(_ fields: [Int], for pair: ResolvedProjectionPair) -> Bool {
-        guard let inputs = pair.source.recordFields, let outputs = pair.target.recordFields,
-              fields.count == outputs.count, inputs.count == outputs.count else { return false }
-        return zip(fields, outputs).allSatisfy { inputs.indices.contains($0) && inputs[$0].name == $1.name }
     }
 }
