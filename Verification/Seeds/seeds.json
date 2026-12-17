@@ -1252,6 +1252,16 @@
     "why": "The callback reads other from the current state and may overflow while multiplying. Dropping support for that capture restores the bare call and omits the second assignment's failure. The test binds the capture, the guarded write and its failure operands to the same helper."
   },
   {
+    "id": "labelled-properties-display-their-formal-names",
+    "construct": "the display names of generated properties",
+    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Validation.swift",
+    "find": "displayNames == names ? \"formalPropertyNames\"",
+    "replace": "displayNames.count == names.count ? \"formalPropertyNames\"",
+    "expect_layer": "tests",
+    "expect_test": "GeneratedFieldMetadataTests/keepsPropertyLabels",
+    "why": "Reports lose an authored property label and show the formal name. An unlabelled model is unaffected, so only a model with a label shows it."
+  },
+  {
     "id": "tuple-set-member-forgets-source-validity",
     "construct": "Source validation of tuple set members",
     "file": "Sources/SwiftTLA/Values/TypedValues.swift",

@@ -13,9 +13,9 @@ extension SwiftEmitter {
             ".\($0.0): \(String(reflecting: $0.1))"
         }.joined(separator: ",\n")
         let displayNames = properties.map { program.layout.propertyDisplayName($0.id) ?? $0.declaration.name }
-        let displayProjections = zip(identifiers, displayNames).map {
+        let displayProjections = displayNames == names ? "formalPropertyNames" : "[" + zip(identifiers, displayNames).map {
             ".\($0.0): \(String(reflecting: $0.1))"
-        }.joined(separator: ",\n")
+        }.joined(separator: ",\n") + "]"
         let locations = properties.compactMap { property -> String? in
             guard property.declaration.kind == .invariant,
                   let location = model.surface.invariantLocations[property.declaration.name] else { return nil }
@@ -29,7 +29,7 @@ extension SwiftEmitter {
             [\(identifiers.isEmpty ? ":" : projections)]
         }
         public static var propertyDisplayNames: [Property: \(nativeStringType)] {
-            [\(identifiers.isEmpty ? ":" : displayProjections)]
+            \(displayProjections)
         }
         """)
         if !locations.isEmpty {
