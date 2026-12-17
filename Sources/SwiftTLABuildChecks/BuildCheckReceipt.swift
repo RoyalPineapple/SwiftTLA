@@ -41,7 +41,7 @@ public enum BuildCheckStop: String, Codable, Sendable {
 public enum BuildCheckExactIssue: Codable, Equatable, Sendable {
     case projectedSearch
     case fingerprintComparison
-    case startsNotExhaustive(BuildCheckStartSelection)
+    case startsNotExhaustive(NativeStartingSelection)
     case searchStopped(BuildCheckStop)
     case traversalUnavailable
     case excludedCandidates
@@ -51,6 +51,8 @@ public enum BuildCheckExactIssue: Codable, Equatable, Sendable {
     case propertiesUndetermined([String])
     case deadlockNotSelected
     case deadlockUndetermined
+    case fairnessUnavailable
+    case stateLimitIgnored
 
     var explanation: String {
         switch self {
@@ -66,6 +68,8 @@ public enum BuildCheckExactIssue: Codable, Equatable, Sendable {
         case .propertiesUndetermined(let names): "undetermined properties \(names.joined(separator: ", "))"
         case .deadlockNotSelected: "deadlock was not selected"
         case .deadlockUndetermined: "deadlock is undetermined"
+        case .fairnessUnavailable: "the scenario's fairness could not be evaluated"
+        case .stateLimitIgnored: "the search visited more states than the limit allows"
         }
     }
 }
@@ -76,10 +80,7 @@ public struct BuildCheckTraversal: Codable, Equatable, Sendable {
     public let initialIdentities: Int
     public let distinctStates: Int
     public let retainedTransitions: Int
-    public let excludedInitial: Int
-    public let excludedSuccessors: Int
-    public let excludedActions: Int
-    public let excludedFrozen: Int
+    public let exclusions: NativeConstraintExclusions
     public let viewOmittedSnapshots: Bool?
     public let fingerprintOmittedSnapshots: Bool?
     public let dependsOnTraversal: Bool
@@ -91,41 +92,11 @@ public struct BuildCheckTraversal: Codable, Equatable, Sendable {
         initialIdentities = traversal.initialIdentities
         distinctStates = traversal.distinctStates
         retainedTransitions = traversal.retainedTransitions
-        excludedInitial = traversal.exclusions.initialStateCandidates
-        excludedSuccessors = traversal.exclusions.successorStateCandidates
-        excludedActions = traversal.exclusions.actionCandidates
-        excludedFrozen = traversal.exclusions.frozenCandidates
+        exclusions = traversal.exclusions
         viewOmittedSnapshots = traversal.viewOmittedSnapshots
         fingerprintOmittedSnapshots = traversal.fingerprintOmittedSnapshots
         dependsOnTraversal = traversal.checkingContextAccess.mayDependOnTraversal
         queueCapacityRejections = traversal.queueCapacityRejections
-    }
-
-    func matchesExactScope(_ scope: BuildCheckScope) -> Bool {
-        identity == .fullSnapshot && comparison == .exact
-            && initialIdentities > 0 && initialIdentities <= scope.startingCandidates
-            && initialIdentities <= distinctStates && distinctStates <= scope.maximumStates && retainedTransitions >= 0
-            && excludedInitial == 0 && excludedSuccessors == 0 && excludedActions == 0 && excludedFrozen == 0
-            && !dependsOnTraversal && viewOmittedSnapshots != true && fingerprintOmittedSnapshots != true
-            && (queueCapacityRejections ?? 0) == 0
-    }
-}
-
-public struct BuildCheckFairness: Codable, Equatable, Sendable {
-    public let name: String
-    public let isStrong: Bool
-    public let usesProjection: Bool
-}
-
-public enum BuildCheckFairnessResolution: String, Codable, Sendable {
-    case notRequested, resolved, unavailable
-
-    init(_ resolution: NativeFairnessResolution) {
-        switch resolution {
-        case .notRequested: self = .notRequested
-        case .resolved: self = .resolved
-        case .unavailable: self = .unavailable
-        }
     }
 }
 
@@ -133,7 +104,7 @@ public struct BuildCheckScope: Codable, Equatable, Sendable {
     public let stop: BuildCheckStop
     public let identity: NativeSearchIdentity
     public let comparison: NativeStateComparison?
-    public let startingSelection: BuildCheckStartSelection
+    public let startingSelection: NativeStartingSelection
     public let enumeratesAllInitialStates: Bool
     public let startingCandidates: Int
     public let maximumStates: Int
@@ -141,9 +112,6 @@ public struct BuildCheckScope: Codable, Equatable, Sendable {
     public let viewName: String?
     public let behavior: ModelBehavior
     public let selectedFairnessProfile: String?
-    public let effectiveFairness: [BuildCheckFairness]?
-    public let fairnessResolution: BuildCheckFairnessResolution
-    public let queueCapacity: Int?
     public let traversal: BuildCheckTraversal?
 
     init<M: StateMachine>(_ coverage: CheckReport<M>.Coverage, machine: M.Type) {
@@ -151,7 +119,7 @@ public struct BuildCheckScope: Codable, Equatable, Sendable {
         stop = .init(coverage.stopReason, machine: M.self)
         identity = coverage.searchIdentity
         comparison = coverage.stateComparison
-        startingSelection = .init(context.startingSelection)
+        startingSelection = context.startingSelection
         enumeratesAllInitialStates = context.enumeratesAllInitialStates
         startingCandidates = coverage.startingCandidates
         maximumStates = coverage.maximumStates
@@ -159,19 +127,22 @@ public struct BuildCheckScope: Codable, Equatable, Sendable {
         viewName = coverage.selectedViewName
         behavior = context.behavior
         selectedFairnessProfile = context.scenario?.selectedFairnessProfile
-        effectiveFairness = coverage.effectiveFairness?.map {
-            .init(name: $0.name, isStrong: $0.isStrong, usesProjection: $0.usesProjection)
-        }
-        fairnessResolution = .init(context.fairnessResolution)
-        queueCapacity = context.pairQueueCapacity
         traversal = context.traversal.map(BuildCheckTraversal.init)
     }
 
-    var supportsExactCompletion: Bool {
-        stop == .exhausted && identity == .fullSnapshot && comparison == .exact
-            && enumeratesAllInitialStates && startingSelection == .configuredCandidates && startingCandidates > 0
-            && viewOperator == nil && viewName == nil && fairnessResolution != .unavailable
-            && traversal?.matchesExactScope(self) == true
+    /// Whether a stored receipt still describes the exact search that earned it.
+    /// A stored receipt has no `CheckReport` to ask. A fresh one is judged by its `exactIssues` alone.
+    var describesExactSearch: Bool {
+        guard stop == .exhausted, identity == .fullSnapshot, comparison == .exact, enumeratesAllInitialStates,
+              startingSelection == .configuredCandidates, viewOperator == nil, viewName == nil, let traversal else { return false }
+        let excluded = traversal.exclusions
+        return traversal.identity == identity && traversal.comparison == comparison
+            && traversal.initialIdentities > 0 && traversal.initialIdentities <= startingCandidates
+            && traversal.initialIdentities <= traversal.distinctStates && traversal.distinctStates <= maximumStates
+            && traversal.retainedTransitions >= 0 && !traversal.dependsOnTraversal
+            && excluded.initialStateCandidates == 0 && excluded.successorStateCandidates == 0
+            && excluded.actionCandidates == 0 && excluded.frozenCandidates == 0 && (traversal.queueCapacityRejections ?? 0) == 0
+            && traversal.viewOmittedSnapshots != true && traversal.fingerprintOmittedSnapshots != true
     }
 }
 
@@ -181,29 +152,11 @@ public struct BuildCheckObservation: Codable, Equatable, Sendable {
     public let reason: String?
 }
 
-public struct BuildCheckSourceLocation: Codable, Equatable, Sendable {
-    public let file: String
-    public let fileID: String
-    public let line: Int
-    public let column: Int
-    public let endLine: Int
-    public let endColumn: Int
-
-    init(_ source: AuthoredBranchLocation) {
-        file = source.file
-        fileID = source.fileID
-        line = source.line
-        column = source.column
-        endLine = source.endLine
-        endColumn = source.endColumn
-    }
-}
-
 public struct BuildCheckCounterexample: Codable, Equatable, Sendable {
     public struct Step: Codable, Equatable, Sendable {
         public let action: String?
         public let state: String
-        public let location: BuildCheckSourceLocation?
+        public let location: AuthoredBranchLocation?
     }
 
     public let steps: [Step]
@@ -221,7 +174,7 @@ public enum BuildCheckSeverity: String, Codable, Sendable {
 public struct BuildCheckDiagnostic: Equatable, Sendable {
     public let severity: BuildCheckSeverity
     public let message: String
-    public let location: BuildCheckSourceLocation?
+    public let location: AuthoredBranchLocation?
 
     public var xcodeDescription: String {
         let text = message.split(whereSeparator: \.isNewline).joined(separator: " ")
@@ -249,7 +202,7 @@ public struct BuildCheckReceipt: Codable, Equatable, Sendable {
     public let properties: [String: BuildCheckObservation]
     public let deadlock: BuildCheckObservation?
     public let exactIssues: [BuildCheckExactIssue]
-    public let propertyLocations: [String: BuildCheckSourceLocation]
+    public let propertyLocations: [String: AuthoredBranchLocation]
     public let counterexample: BuildCheckCounterexample?
     public let summary: String
 
@@ -262,7 +215,7 @@ public struct BuildCheckReceipt: Codable, Equatable, Sendable {
     func matchesCache(request expected: BuildCheckRequest, toolVersions: [String: String]) -> Bool {
         hasRequestedResults && request == expected && origin.toolVersions == toolVersions
             && request.hasStableCacheInputs && request.stateComparison == .exact
-            && scope.supportsExactCompletion && scope.behavior == request.scenarioScope.behavior
+            && scope.describesExactSearch && scope.behavior == request.scenarioScope.behavior
             && scope.startingSelection == request.scenarioScope.startingSelection && request.scenarioScope.enumeratesAllInitialStates
             && !request.scenarioScope.usesView && scope.selectedFairnessProfile == request.scenarioScope.fairnessProfile
             && startingPopulationDigest?.utf8.count == 64 && exactIssues.isEmpty && counterexample == nil

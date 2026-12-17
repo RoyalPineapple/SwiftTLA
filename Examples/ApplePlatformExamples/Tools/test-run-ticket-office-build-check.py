@@ -38,11 +38,11 @@ output = {{
             "stop": "exhausted", "identity": "fullSnapshot", "comparison": request["comparison"],
             "behavior": "specification", "startingSelection": "configuredCandidates",
             "enumeratesAllInitialStates": True, "startingCandidates": 1, "maximumStates": request["maximumStates"],
-            "fairnessResolution": "resolved",
             "traversal": {{
                 "identity": "fullSnapshot", "comparison": request["comparison"], "initialIdentities": 1,
-                "distinctStates": 5, "retainedTransitions": 6, "excludedInitial": 0, "excludedSuccessors": 0,
-                "excludedActions": 0, "excludedFrozen": 0, "dependsOnTraversal": False}}}}}}}}
+                "distinctStates": 5, "retainedTransitions": 6, "dependsOnTraversal": False,
+                "exclusions": {{"initialStateCandidates": 0, "successorStateCandidates": 0, "actionCandidates": 0,
+                                "frozenCandidates": 0}}}}}}}}}}
 receipt = output["receipt"]
 {change}
 print(json.dumps(output))
@@ -81,6 +81,21 @@ class SupervisorTests(unittest.TestCase):
     def test_rejects_a_full_queue_reported_as_success(self):
         self.assertRejected('receipt["scope"]["traversal"]["queueCapacityRejections"] = 1', "lacks exact completion")
         self.assertRejected('receipt["exactIssues"] = [{"queueCapacityRejections": {"_0": 1}}]', "disposition")
+
+    def test_rejects_a_success_whose_traversal_contradicts_it(self):
+        for change in ('["exclusions"]["initialStateCandidates"] = 1', '["exclusions"]["successorStateCandidates"] = 1',
+                       '["exclusions"]["actionCandidates"] = 1', '["exclusions"]["frozenCandidates"] = 1',
+                       '["identity"] = "view"', '["comparison"] = "fingerprint64"', '["initialIdentities"] = 0',
+                       '["initialIdentities"] = 2', '["distinctStates"] = 33', '["distinctStates"] = True',
+                       '["retainedTransitions"] = -1', '["dependsOnTraversal"] = True', '["viewOmittedSnapshots"] = True',
+                       '["fingerprintOmittedSnapshots"] = True'):
+            with self.subTest(change):
+                self.assertRejected('receipt["scope"]["traversal"]' + change, "lacks exact completion")
+
+    def test_rejects_every_stated_reason_reported_as_success(self):
+        for reason in ("fairnessUnavailable", "stateLimitIgnored", "excludedCandidates", "a reason added later"):
+            with self.subTest(reason):
+                self.assertRejected(f'receipt["exactIssues"] = [{{"{reason}": {{}}}}]', "disposition")
 
     def test_a_full_queue_warns_only_under_the_warn_policy(self):
         issue = ('receipt["exactIssues"] = [{"queueCapacityRejections": {"_0": 1}}]; output["severity"] = "warning"\n'

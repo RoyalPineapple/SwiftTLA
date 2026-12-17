@@ -18,21 +18,9 @@ public struct BuildCheckParameter: Codable, Equatable, Sendable {
     }
 }
 
-public enum BuildCheckStartSelection: String, Codable, Sendable {
-    case currentSnapshot, configuredCandidates, sampledCandidates
-
-    init(_ selection: NativeStartingSelection) {
-        switch selection {
-        case .currentSnapshot: self = .currentSnapshot
-        case .configuredCandidates: self = .configuredCandidates
-        case .sampledCandidates: self = .sampledCandidates
-        }
-    }
-}
-
 public struct BuildCheckScenarioScope: Codable, Equatable, Sendable {
     public let behavior: ModelBehavior
-    public let startingSelection: BuildCheckStartSelection
+    public let startingSelection: NativeStartingSelection
     public let enumeratesAllInitialStates: Bool
     public let usesView: Bool
     public let viewOperator: String?

@@ -105,6 +105,66 @@ struct BuildCheckCacheTests {
                                     startingPopulation: malformedStart) == nil)
     }
 
+    @Test("A stored receipt whose scope contradicts its success is not reused, even with a matching checksum")
+    func rejectsContradictoryScope() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let scenario = Scenario.run("bounded", checking: [.Bounded], deadlock: nil)
+        let request = try makeRequest(for: scenario)
+        let cache = fixture.cache
+        let stored = try cache.run(request: request, scenario: scenario, origin: origin("initial"), inputs: fixture.inputs).receipt
+        let population = try #require(stored.startingPopulationDigest)
+        let key = try #require(cache.cacheKey(request: request, toolVersions: stored.origin.toolVersions,
+                                              startingPopulation: population, inputs: fixture.inputs))
+        let file = cache.entry(key)
+        let original = try Data(contentsOf: file)
+
+        func isReused(changing part: String, _ name: String, to value: Any) throws -> Bool {
+            var envelope = try #require(JSONSerialization.jsonObject(with: original) as? [String: Any])
+            let version = try #require(envelope["version"] as? Int)
+            let payload = try #require(Data(base64Encoded: try #require(envelope["payload"] as? String)))
+            var receipt = try #require(JSONSerialization.jsonObject(with: payload) as? [String: Any])
+            var scope = try #require(receipt["scope"] as? [String: Any])
+            var traversal = try #require(scope["traversal"] as? [String: Any])
+            var exclusions = try #require(traversal["exclusions"] as? [String: Any])
+            switch part {
+            case "traversal": traversal[name] = value
+            case "exclusions": exclusions[name] = value
+            default: scope[name] = value
+            }
+            traversal["exclusions"] = exclusions
+            scope["traversal"] = traversal
+            receipt["scope"] = scope
+            let altered = try JSONSerialization.data(withJSONObject: receipt, options: .sortedKeys)
+            envelope["payload"] = altered.base64EncodedString()
+            envelope["checksum"] = BuildCheckCache.checksum(version: version, key: key, payload: altered)
+            try JSONSerialization.data(withJSONObject: envelope).write(to: file)
+            return cache.cachedReceipt(key: key, request: request, toolVersions: stored.origin.toolVersions,
+                                       startingPopulation: population) != nil
+        }
+
+        // The control: the same edit route with an unchanged value is still a hit.
+        #expect(try isReused(changing: "scope", "stop", to: "exhausted"))
+        for name in ["initialStateCandidates", "successorStateCandidates", "actionCandidates", "frozenCandidates"] {
+            #expect(try !isReused(changing: "exclusions", name, to: 1), "\(name)")
+        }
+        let traversalEdits: [(String, Any)] = [
+            ("queueCapacityRejections", 1), ("dependsOnTraversal", true), ("distinctStates", 4), ("initialIdentities", 0),
+            ("initialIdentities", 2), ("retainedTransitions", -1), ("identity", "view"), ("comparison", "fingerprint64"),
+            ("viewOmittedSnapshots", true), ("fingerprintOmittedSnapshots", true)
+        ]
+        for (name, value) in traversalEdits {
+            #expect(try !isReused(changing: "traversal", name, to: value), "\(name)")
+        }
+        let scopeEdits: [(String, Any)] = [
+            ("stop", "stateLimit"), ("comparison", "fingerprint64"), ("startingSelection", "sampledCandidates"),
+            ("enumeratesAllInitialStates", false), ("viewName", "Collapse"), ("viewOperator", "Collapse")
+        ]
+        for (name, value) in scopeEdits {
+            #expect(try !isReused(changing: "scope", name, to: value), "\(name)")
+        }
+    }
+
     @Test("Concurrent writers leave one complete receipt and an interrupted temporary file cannot authorize reuse")
     func concurrentPublication() async throws {
         let fixture = try Fixture()

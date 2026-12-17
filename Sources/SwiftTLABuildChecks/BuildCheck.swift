@@ -30,14 +30,10 @@ public struct BuildCheckResult: Sendable {
                 location: nil))
         }
         if !errors.isEmpty { return .init(severity: .error, diagnostics: errors) }
-        if receipt.exactIssues.isEmpty && receipt.scope.supportsExactCompletion
-            && receipt.properties.values.allSatisfy({ $0.observed != nil }) && (receipt.deadlock == nil || receipt.deadlock?.observed != nil) {
-            return .init(severity: .success, diagnostics: [])
-        }
+        if receipt.exactIssues.isEmpty { return .init(severity: .success, diagnostics: []) }
         let severity: BuildCheckSeverity = policy == .strict ? .error : .warning
-        let reasons = receipt.exactIssues.map(\.explanation)
-        let detail = reasons.isEmpty ? "exact completion evidence is incomplete" : reasons.joined(separator: "; ")
-        let message = "\(receipt.request.name): \(detail). \(receipt.summary)"
+        let reasons = receipt.exactIssues.map(\.explanation).joined(separator: "; ")
+        let message = "\(receipt.request.name): \(reasons). \(receipt.summary)"
         return .init(severity: severity, diagnostics: [.init(severity: severity, message: message, location: nil)])
     }
 }
@@ -60,24 +56,19 @@ public enum BuildCheck {
 
         let names = scenario.formalPropertyNames
         let observations = try observations(coverage, machine: S.Machine.self, names: names)
-        let locations = S.Machine.authoredInvariantLocations.reduce(into: [String: BuildCheckSourceLocation]()) { values, entry in
+        let locations = S.Machine.authoredInvariantLocations.reduce(into: [String: AuthoredBranchLocation]()) { values, entry in
             if let name = names[entry.key], request.properties[name] != nil {
-                values[name] = .init(entry.value)
+                values[name] = entry.value
             }
         }
-        let evidence = coverage.exactExplorationEvidence(requiring: scenario.checking.properties,
-                                                         checkDeadlock: scenario.checking.checkDeadlock)
-        let issues: [BuildCheckExactIssue]
-        let completed: Bool
-        switch evidence {
-        case .complete:
-            issues = []
-            completed = true
-        case .insufficient(let reasons):
-            issues = reasons.map { issue($0, machine: S.Machine.self, names: names) }
-            completed = false
+        var issues = coverage.exactExplorationUnmetReasons(requiring: scenario.checking.properties,
+            checkDeadlock: scenario.checking.checkDeadlock).map { issue($0, machine: S.Machine.self, names: names) }
+        // A handwritten scenario supplies its own fairness and runs its own search. The checker's evidence does not judge either.
+        if coverage.context.fairnessResolution == .unavailable { issues.append(.fairnessUnavailable) }
+        if let traversal = coverage.context.traversal, traversal.distinctStates > request.maximumStates {
+            issues.append(.stateLimitIgnored)
         }
-        let startingPopulationDigest: String? = if completed, case .exhausted(let graph) = report.outcome {
+        let startingPopulationDigest: String? = if issues.isEmpty, case .exhausted(let graph) = report.outcome {
             try? BuildCheckPopulation.digest(report.startingSnapshots.map { try graph.formalProjection(of: $0) })
         } else {
             nil
@@ -112,7 +103,7 @@ public enum BuildCheck {
         switch reason {
         case .projectedSearch: .projectedSearch
         case .fingerprintComparison: .fingerprintComparison
-        case .startsNotExhaustive(let selection): .startsNotExhaustive(.init(selection))
+        case .startsNotExhaustive(let selection): .startsNotExhaustive(selection)
         case .searchStopped(let stop): .searchStopped(.init(stop, machine: M.self))
         case .traversalUnavailable: .traversalUnavailable
         case .excludedCandidates: .excludedCandidates
@@ -142,7 +133,7 @@ public enum BuildCheck {
             }
             return BuildCheckCounterexample.Step(action: action,
                 state: (try? source.describeForReport(step.state)) ?? String(describing: step.state),
-                location: witness.branch(at: index).map(BuildCheckSourceLocation.init))
+                location: witness.branch(at: index))
         }
         return .init(steps: steps, publicSendReplay: replay?.publicSendEvidence != nil)
     }

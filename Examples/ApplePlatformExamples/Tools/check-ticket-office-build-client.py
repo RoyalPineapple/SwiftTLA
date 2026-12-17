@@ -173,7 +173,7 @@ def check_pending_publication(temp, host, run, flags, cache):
          r"error: .*checker receipt does not match the invocation", 1, None),
         ("wrong-disposition", 'output["severity"] = "warning"\noutput.pop("stagedEntry")\nprint(json.dumps(output))',
          r"error: .*checker disposition disagrees", 1, None),
-        ("inexact-traversal", 'output["receipt"]["scope"]["traversal"]["excludedActions"] = 1\n'
+        ("inexact-traversal", 'output["receipt"]["scope"]["traversal"]["exclusions"]["actionCandidates"] = 1\n'
          'output.pop("stagedEntry")\nprint(json.dumps(output))',
          r"error: .*completed checker traversal lacks exact completion evidence", 1, None),
         ("wrong-evidence-source", 'output["source"] = "reused"\nprint(json.dumps(output))',

@@ -1,5 +1,5 @@
 /// Build-time source range of an authored declaration or When guard. Columns count UTF-8 bytes.
-public struct AuthoredBranchLocation: Hashable, Sendable, CustomStringConvertible {
+public struct AuthoredBranchLocation: Hashable, Codable, Sendable, CustomStringConvertible {
     /// The path supplied by the compiler or tooling host for explicit local lookup.
     public let file: String
     /// The portable module and file name when known, or the file name alone.

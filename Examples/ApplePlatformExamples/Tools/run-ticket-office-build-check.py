@@ -57,19 +57,20 @@ def validate_host_result(output, request):
     if (severity != ("success" if completed else "warning") or (request["strict"] and not completed)):
         raise ValueError("checker disposition disagrees with the reported evidence or selected policy")
     if completed:
+        # The checker decides completeness and states what is missing in exactIssues. Nothing here decides it again.
+        # This only refuses a receipt whose own numbers contradict the success it claims.
         traversal = scope["traversal"]
-        excluded_counts = [traversal[name] for name in ("excludedInitial", "excludedSuccessors", "excludedActions", "excludedFrozen")]
         counts = [traversal[name] for name in ("initialIdentities", "distinctStates", "retainedTransitions")]
+        refused = [traversal["exclusions"][name] for name in ("initialStateCandidates", "successorStateCandidates",
+                                                              "actionCandidates", "frozenCandidates")]
+        refused.append(traversal.get("queueCapacityRejections", 0))
         initial, distinct, retained = counts
-        queue_rejections = traversal.get("queueCapacityRejections")
         omitted = [traversal.get(name) for name in ("viewOmittedSnapshots", "fingerprintOmittedSnapshots")]
         if (traversal["identity"] != scope["identity"] or traversal["comparison"] != scope["comparison"]
-                or scope.get("viewName") is not None or scope["fairnessResolution"] not in ("resolved", "notRequested")
-                or any(type(count) is not int for count in counts + excluded_counts)
+                or scope.get("viewName") is not None or any(type(count) is not int for count in counts + refused)
                 or not 0 < initial <= scope["startingCandidates"] or not initial <= distinct <= scope["maximumStates"]
-                or retained < 0 or any(excluded_counts) or traversal["dependsOnTraversal"] is not False
-                or any(value is not None and value is not False for value in omitted)
-                or (queue_rejections is not None and (type(queue_rejections) is not int or queue_rejections != 0))):
+                or retained < 0 or any(refused) or traversal["dependsOnTraversal"] is not False
+                or any(value is not None and value is not False for value in omitted)):
             raise ValueError("completed checker traversal lacks exact completion evidence")
     if output["source"] not in ("fresh", "reused"):
         raise ValueError("unknown checker evidence source")
