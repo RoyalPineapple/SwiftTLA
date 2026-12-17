@@ -1,6 +1,8 @@
 import Foundation
 import SwiftParser
 import SwiftSyntax
+import SwiftSyntaxMacroExpansion
+import SwiftTLAModelExpansion
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -166,5 +168,62 @@ struct ProcessTurnPlanTests {
         let enabled = IRExpr(operation: .enabledAction(try turns.action("finish").id), resultType: .bool, children: [])
         let dependent = IRExpr(operation: .ifThenElse, resultType: .int, children: [enabled, written, other])
         #expect(try turns.plan(replacing: written, with: dependent).isEmpty)
+    }
+
+    @Test("A field assigned to itself is a write of the turn")
+    func selfAssignmentIsWritten() throws {
+        let turns = try Turns(source: SelfAssignmentTurnFixtures.model, name: SelfAssignmentTurnFixtures.modelName)
+        let plan = try turns.plan()
+        #expect(plan.count == 2)
+        let trail = try turns.variable("trail")
+        let keep = try #require(plan[try turns.action("keep").id])
+        let stamp = try #require(plan[try turns.action("stamp").id])
+        #expect(keep.writtenFields == [trail])
+        #expect(try stamp.writtenFields == [trail, turns.variable("receipt")])
+    }
+
+    @Test("A returned assignment of the entry value itself leaves the field out of the turn's writes")
+    func returnedEntryValueIsNotWritten() throws {
+        let turns = try Turns()
+        let trail = try turns.variable("trail")
+        let finish = try turns.action("finish")
+        let committed = try #require(turns.operands(of: finish).writes.first { write in
+            guard write.target == trail, case .boundValue = write.value.operation else { return false }
+            return true
+        }).value
+        let entryValue = IRExpr(operation: .stateVariable(trail), resultType: .int, children: [])
+        let plan = try turns.plan(replacing: committed, with: entryValue)
+        #expect(plan.count == 2)
+        let edge = try #require(plan[finish.id])
+        #expect(edge.payload != nil)
+        #expect(edge.writtenFields.isEmpty)
+    }
+
+    @Test("A turn that assigns a field to itself compiles and commits that field unchanged")
+    func selfAssignmentClient() throws {
+        let file = Parser.parse(source: SelfAssignmentTurnFixtures.model)
+        let context = BasicMacroExpansionContext(expansionDiscriminator: "__macro_local_", sourceFiles: [
+            file: .init(moduleName: "GeneratedConsumer", fullFilePath: "Model.swift")
+        ])
+        var source = try MacroExpansionHost.expandEngineModel(file, in: context)
+        try #require(context.diagnostics.isEmpty, "\(context.diagnostics.map(\.message))")
+        // Replace the authored statements only. The generated machine does not call these methods.
+        for name in ["keep", "stamp"] {
+            let model = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
+                .first { $0.name.text == SelfAssignmentTurnFixtures.modelName })
+            let methods = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { $0.name.text == name }
+            try #require(methods.count == 1)
+            let statement = try #require(methods[0].body?.statements.last)
+            try #require(statement.trimmedDescription == "trail = trail")
+            var bytes = Array(source.utf8)
+            let start = statement.positionAfterSkippingLeadingTrivia.utf8Offset
+            bytes.replaceSubrange(start..<statement.endPositionBeforeTrailingTrivia.utf8Offset, with: "_ = trail".utf8)
+            source = String(decoding: bytes, as: UTF8.self)
+        }
+        let result = try runExternalGeneratedConsumer(files: [
+            ("Model.swift", source), ("Client.swift", SelfAssignmentTurnFixtures.client)
+        ])
+        try #require(result.status == 0, "\(result.output)")
+        #expect(result.output.contains("keep and stamp each committed once and left trail at 5"))
     }
 }
