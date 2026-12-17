@@ -27,7 +27,9 @@ import time
 SCHEMA = "swifttla.state-comparison-benchmark.v1"
 MODES = ("fingerprint64", "exact")
 CASES = ("hour-clock", "binary-search", "token-ring", "bakery", "nano-medium")
-CORRECTNESS_ONLY = {"hour-clock"}
+# A check through a view always compares exactly, so its two settings must agree and have no costs to compare.
+VIEW_CASES = {"nano-medium"}
+CORRECTNESS_ONLY = {"hour-clock"} | VIEW_CASES
 HOSTS = ("Darwin", "Linux")
 MINIMUM_SAMPLES = 5
 # The owner fixed this ratio before any measurement. It is not an option.
@@ -93,7 +95,7 @@ def graph_digest(data, case_id):
 
     keys, actions = [], {}
     total = 0
-    seen = {2: 0, 3: 0, 6: 0, 7: 0, 8: 0}
+    seen = {2: 0, 3: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0}
     seen_initials = 0
     while offset < end:
         kind, = take(">B")
@@ -119,6 +121,12 @@ def graph_digest(data, case_id):
         elif kind == 7:
             state, = take(">Q")
             record = digest(b"deadlock", keys[state])
+        elif kind == 9:
+            # The concrete state that a view key stands for.
+            state, = take(">Q")
+            record = digest(b"representative", keys[state], digest(field()))
+        elif kind == 10:
+            record = digest(b"finding representative", digest(field()))
         else:
             raise ValueError(f"unexpected native graph record {kind}")
         seen[kind] += 1
@@ -141,6 +149,8 @@ def case_reasons(case_id, record):
         return ["samples are missing"]
     if [run.get("mode") for run in runs] != [MODES[index % 2] for index in range(len(runs))]:
         reasons.append("runs do not alternate between modes")
+    identity = "view" if case_id in VIEW_CASES else "full-snapshot"
+    used = {mode: "exact" if case_id in VIEW_CASES else mode for mode in MODES}
     outcomes = []
     for mode in MODES:
         selected = [run for run in runs if run.get("mode") == mode]
@@ -154,7 +164,7 @@ def case_reasons(case_id, record):
             elif not isinstance(run.get("outcome"), dict) or not is_count(run.get("searchMilliseconds")) \
                     or not is_count(run.get("peakResidentBytes"), 1):
                 reasons.append(f"a {mode} run has no complete measurement")
-            elif run.get("comparison") != mode or run["outcome"].get("identity") != "full-snapshot":
+            elif run.get("comparison") != used[mode] or run["outcome"].get("identity") != identity:
                 reasons.append(f"a {mode} run used a different state comparison")
             else:
                 outcomes.append(run["outcome"])
@@ -169,7 +179,7 @@ def case_reasons(case_id, record):
         if not isinstance(graph, dict) or graph.get("failure") is not None \
                 or not isinstance(graph.get("graph"), dict) or not isinstance(graph.get("report"), dict):
             reasons.append(f"{mode} has no complete labeled graph")
-        elif graph.get("comparison") != mode:
+        elif graph.get("comparison") != used[mode]:
             reasons.append(f"the {mode} graph used a different state comparison")
         else:
             complete.append(graph)

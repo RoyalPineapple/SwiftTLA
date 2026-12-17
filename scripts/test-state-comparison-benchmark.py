@@ -20,21 +20,22 @@ tool = runpy.run_path(str(script))
 decide = tool["decide"]
 
 
-def case(time=(1000, 1000), memory=(100_000_000, 100_000_000), samples=5):
-    """One made-up case. Each pair is fingerprint64, then exact."""
-    outcome = {"identity": "full-snapshot", "verdicts": "TypeOK=satisfied", "states": 3, "edges": 2}
-    runs = [{"mode": mode, "warmup": index == 0, "comparison": mode, "searchMilliseconds": time[position],
+def case(time=(1000, 1000), memory=(100_000_000, 100_000_000), samples=5, view=False):
+    """One made-up case. Each pair is fingerprint64, then exact. A view always compares exactly."""
+    used = {"fingerprint64": "exact" if view else "fingerprint64", "exact": "exact"}
+    outcome = {"identity": "view" if view else "full-snapshot", "verdicts": "TypeOK=satisfied", "states": 3, "edges": 2}
+    runs = [{"mode": mode, "warmup": index == 0, "comparison": used[mode], "searchMilliseconds": time[position],
              "peakResidentBytes": memory[position], "outcome": dict(outcome)}
             for index in range(samples + 1) for position, mode in enumerate(("fingerprint64", "exact"))]
     graph = {"report": {"states": 3, "edges": 2, "graphComplete": True},
              "graph": {"states": 3, "initialStates": 1, "edges": 2, "digest": "00"}}
-    return {"samples": runs, "graphs": {mode: {"comparison": mode, **copy.deepcopy(graph)}
+    return {"samples": runs, "graphs": {mode: {"comparison": used[mode], **copy.deepcopy(graph)}
                                         for mode in ("fingerprint64", "exact")}}
 
 
 def measurement(system):
     return {"schema": "swifttla.state-comparison-benchmark.v1", "revision": "abc", "host": {"system": system},
-            "cases": {name: case() for name in ("hour-clock", "binary-search", "token-ring", "bakery", "nano-medium")}}
+            "cases": {name: case(view=name == "nano-medium") for name in ("hour-clock", "binary-search", "token-ring", "bakery", "nano-medium")}}
 
 
 class DecisionTests(unittest.TestCase):
@@ -62,10 +63,10 @@ class DecisionTests(unittest.TestCase):
         for costs, name in (({"time": (1000, 1201)}, "searchMilliseconds"),
                             ({"memory": (100_000_000, 120_000_001)}, "peakResidentBytes")):
             with self.subTest(name):
-                self.linux["cases"]["nano-medium"] = case(**costs)
+                self.linux["cases"]["bakery"] = case(**costs)
                 result = self.result()
                 self.assertEqual(result["decision"], "fingerprint64")
-                self.assertEqual(result["overLimit"], [f"Linux nano-medium: {name}"])
+                self.assertEqual(result["overLimit"], [f"Linux bakery: {name}"])
 
     def test_the_median_and_not_the_warmup_decides(self):
         runs = self.mac["cases"]["token-ring"]["samples"]
@@ -80,6 +81,24 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(self.result()["decision"], "exact")
         self.mac["cases"]["hour-clock"]["graphs"]["exact"]["graph"]["digest"] = "01"
         self.assert_refused("Darwin hour-clock: labeled graphs differ")
+
+    def test_a_view_case_is_a_correctness_control_only(self):
+        self.mac["cases"]["nano-medium"] = case(time=(1000, 9000), memory=(1, 9), view=True)
+        self.assertEqual(self.result()["decision"], "exact")
+
+        def fingerprints(record): record["samples"][2]["comparison"] = "fingerprint64"
+        def snapshot(record): record["samples"][2]["outcome"]["identity"] = "full-snapshot"
+        def verdict(record): record["samples"][2]["outcome"]["verdicts"] = "TypeOK=violated"
+        def graph(record): record["graphs"]["exact"]["graph"]["digest"] = "01"
+        def graph_mode(record): record["graphs"]["fingerprint64"]["comparison"] = "fingerprint64"
+        for damage, text in ((fingerprints, "different state comparison"), (snapshot, "different state comparison"),
+                             (verdict, "outcomes differ"), (graph, "labeled graphs differ"),
+                             (graph_mode, "graph used a different state comparison")):
+            with self.subTest(damage.__name__):
+                self.mac = measurement("Darwin")
+                damage(self.mac["cases"]["nano-medium"])
+                self.assert_refused("Darwin nano-medium: ")
+                self.assert_refused(text)
 
     def test_missing_data_refuses(self):
         def drop_pair(cases): del cases["bakery"]["samples"][-2:]
@@ -153,11 +172,13 @@ class InputTests(unittest.TestCase):
                 tool["parse_check"](text, "bakery")
 
     @staticmethod
-    def graph(order, edges, action=b"tick"):
+    def graph(order, edges, action=b"tick", representatives=()):
         def field(value): return struct.pack(">I", len(value)) + value
         body = b"STLAGRF2\x02" + field(b"hour-clock") + field(b"") + b"\x01" + struct.pack(">I", 0) + field(action) + field(b"")
         for number, name in enumerate(order):
             body += struct.pack(">BQB", 2, number, name == b"a") + field(name)
+        for name, value in representatives:
+            body += struct.pack(">BQ", 9, order.index(name)) + field(value)
         for source, target in edges:
             body += struct.pack(">BQIQ", 3, order.index(source), 0, order.index(target))
         return body + struct.pack(">B8QB", 255, len(order), 1, len(edges), 0, 0, 0, 0, 0, 0) + hashlib.sha256(body).digest()
@@ -170,6 +191,14 @@ class InputTests(unittest.TestCase):
         self.assertNotEqual(first, digest([b"a", b"b", b"c"], [(b"a", b"b"), (b"a", b"c")]))
         self.assertNotEqual(first, digest([b"a", b"b", b"c"], [(b"a", b"b"), (b"b", b"c")], b"tock"))
         self.assertNotEqual(first, digest([b"a", b"b", b"d"], [(b"a", b"b"), (b"b", b"d")]))
+
+    def test_graph_digest_covers_view_representatives(self):
+        def digest(*values):
+            return tool["graph_digest"](self.graph([b"a", b"b"], [], representatives=values), "hour-clock")
+        first = digest((b"a", b"1"), (b"b", b"2"))
+        self.assertEqual(first, digest((b"b", b"2"), (b"a", b"1")))
+        self.assertNotEqual(first, digest((b"a", b"2"), (b"b", b"1")))
+        self.assertNotEqual(first, digest((b"a", b"1")))
 
     def test_damaged_or_interrupted_graph_is_rejected(self):
         data = bytearray(self.graph([b"a"], []))
