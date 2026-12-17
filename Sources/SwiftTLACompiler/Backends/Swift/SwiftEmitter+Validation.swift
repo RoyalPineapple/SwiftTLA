@@ -175,6 +175,7 @@ extension SwiftEmitter {
             """)
         }
         if needsViewAdmission { viewDeclarations.append(viewAdmissionSource()) }
+        let selectsPostcondition = !program.behavior.validationPostconditions.isEmpty
         for postcondition in program.behavior.validationPostconditions {
             let previousCheckingDiameterName = checkingDiameterName
             checkingDiameterName = "summary.maximumLevel"
@@ -226,9 +227,9 @@ extension SwiftEmitter {
                 behavior: .\(scenario.behavior.rawValue),
                 \(fairnessArguments(scenario.fairnessProfileIndex.map(String.init) ?? "nil", profileName))
                 \(selectsView ? "selectedView: \(scenario.view == nil ? "nil" : String(index))," : "")
-                selectedPostcondition: \(postcondition),
+                \(selectsPostcondition ? "selectedPostcondition: \(postcondition)," : "")
                 expectations: [\(expectations.isEmpty ? ":" : expectations)],
-                deadlockExpectation: \(deadlock))
+                deadlockExpectation: \(deadlock), isExternal: false)
             """)
         }
         let arguments = hasConfiguration ? "configuration: configuration" : ""
@@ -343,7 +344,6 @@ extension SwiftEmitter {
             \(viewNames.isEmpty ? "" : "public enum View: \(nativeIntType), Sendable { " + viewCases + " }")
             \(symmetries.isEmpty ? "" : "public enum Symmetry: \(nativeStringType), Sendable { " + symmetryCases + " }")
             \(fairnessDeclaration)\(postconditionType.isEmpty ? "" : "\n" + postconditionType)
-            fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
                 guard isExternal else { return nil }
                 return try \(hasConfiguration ? "configuration.formalParameters()" : "SwiftTLA._nativeFormalProjection([])")
@@ -358,7 +358,7 @@ extension SwiftEmitter {
                     behavior: behavior,
                     \(fairnessArguments("fairness.map { Fairness.allCases.firstIndex(of: $0)! }", "fairness?.rawValue"))
                     \(selectsView ? "selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue")," : "")
-                    selectedPostcondition: \(postconditionSelection),
+                    \(selectsPostcondition ? "selectedPostcondition: \(postconditionSelection)," : "")
                     expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
                     deadlockExpectation: deadlock\(searchArgument), isExternal: true)
             }
@@ -369,6 +369,19 @@ extension SwiftEmitter {
             [\(scenarios.joined(separator: ",\n"))]
         }
         """
+        // Every scenario stores the file-private `isExternal` without a default value. The memberwise initializer is then
+        // file-private too, so a client cannot construct a selection that the model does not declare.
+        let postconditionStorage = selectsPostcondition ? """
+            fileprivate let selectedPostcondition: (index: \(nativeIntType), name: \(nativeStringType), expectation: ValidationExpectation)?
+            public var postconditionName: \(nativeStringType)? { selectedPostcondition?.name }
+            public var postconditionExpectation: ValidationExpectation? { selectedPostcondition?.expectation }
+            """ : ""
+        let postconditionVerdict = selectsPostcondition ? """
+            public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
+                guard case .exhausted = summary.completion else { return nil }
+                \(selecting("selectedPostcondition?.index", postconditionCases, unselected: "return nil"))
+            }
+            """ : ""
         let viewOperator = selectsView ? """
             public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
             """ : ""
@@ -395,23 +408,18 @@ extension SwiftEmitter {
             \(selectsFairness ? "let selectedFairnessProfile: \(nativeIntType)?" : "")
             \(selectsFairness ? "public let selectedFairnessProfileName: \(nativeStringType)?" : "")
             \(selectsView ? "let selectedView: \(nativeIntType)?" : "")
-            fileprivate let selectedPostcondition: (index: \(nativeIntType), name: \(nativeStringType), expectation: ValidationExpectation)?
-            public var postconditionName: \(nativeStringType)? { selectedPostcondition?.name }
-            public var postconditionExpectation: ValidationExpectation? { selectedPostcondition?.expectation }
+            \(postconditionStorage)
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
             \(canFreeze ? "fileprivate var globalFreeze: SwiftTLA.GlobalFreeze? = nil" : "")
+            fileprivate let isExternal: \(nativeBoolType)
             \(peerAPI)
             \(viewDeclarations.joined(separator: "\n"))
             \(viewOperator)
             public var usesView: \(nativeBoolType) { \(selectsView ? "selectedView != nil" : "false") }\(reportDeclarations)
             public var enumeratesAllInitialStates: \(nativeBoolType) { !usesSampledInitialStates }
 
-            public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
-                guard case .exhausted = summary.completion else { return nil }
-                \(selecting("selectedPostcondition?.index", postconditionCases, unselected: "return nil"))
-            }
-
+            \(postconditionVerdict)
             public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
                 \(sampledInitialOutcomes)
                 return try \(model.machineTypeName).initialOutcomes(\(arguments))

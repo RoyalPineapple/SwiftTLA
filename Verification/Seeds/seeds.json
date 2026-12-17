@@ -992,6 +992,16 @@
     "why": "Two different metatypes become one registry entry, so the model quietly binds its call to whichever library the plugin lists last. The named test requires a source diagnostic that lists both candidates in both link orders."
   },
   {
+    "id": "scenario-drops-declared-postconditions",
+    "construct": "a generated scenario keeps the postcondition it selects",
+    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Validation.swift",
+    "find": "let selectsPostcondition = !program.behavior.validationPostconditions.isEmpty",
+    "replace": "let selectsPostcondition = program.behavior.validationPostconditions.count > 2",
+    "expect_layer": "tests",
+    "expect_test": "ScenarioDispatchAgreementTests/selectsPostcondition",
+    "why": "The model declares two postconditions. Without their storage the library default answers nil, so a completed search has no verdict for the selected one."
+  },
+  {
     "id": "declaration-plugin-drops-library-macro",
     "construct": "Declaration plugin inventory",
     "file": "Sources/SwiftTLADeclarationPlugin/Plugin.swift",
