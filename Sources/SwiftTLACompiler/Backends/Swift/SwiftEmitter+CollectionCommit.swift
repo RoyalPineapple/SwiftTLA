@@ -137,6 +137,20 @@ struct CollectionWrite {
             case .swapElements: "SwiftTLA._nativeSequenceSwapInPlace(&\(buffer), at: \(key), and: \(element))"
             }
         }
+
+        /// The collection that `mutation` would leave in `buffer`, as a value. `buffer` keeps its own.
+        func result(from buffer: String, key: String, element: String) -> String {
+            switch mutation {
+            case .append: "SwiftTLA._nativeSequenceAppend(\(buffer), \(element))"
+            case .insert: "SwiftTLA._nativeSetUnion(\(buffer), [\(element)])"
+            case .remove: "SwiftTLA._nativeSetDifference(\(buffer), [\(element)])"
+            case .update: "SwiftTLA._nativeFunctionUpdated(\(buffer), at: \(key), to: \(element))"
+            case .insertKey: "SwiftTLA._nativeFunctionInserting(\(buffer), key: \(key), value: \(element))"
+            case .removeKey: "SwiftTLA._nativeFunctionRemoving(\(buffer), key: \(element))"
+            case .replaceElement: "SwiftTLA._nativeSequenceReplacing(\(buffer), at: \(key), with: \(element))"
+            case .swapElements: "SwiftTLA._nativeSequenceSwapping(\(buffer), at: \(key), and: \(element))"
+            }
+        }
     }
 
     enum Operand: String {

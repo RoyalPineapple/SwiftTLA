@@ -219,25 +219,8 @@ extension SwiftEmitter {
                 if let definition, case .binding(_, let value, _) = step {
                     let source = variable(site.target)
                     history.projections.append(.init(binding: definition.binder, line: lines.count - 1, reads: source) { emitter in
-                        let key = "_key\(ordinal)", element = "_element\(ordinal)"
                         // The recorder's autoclosure builds the snapshot only when history is active.
-                        let snapshot: String
-                        switch site.mutation {
-                        case .append:
-                            snapshot = "SwiftTLA._nativeSequenceAppend(\(source), \(element))"
-                        case .replaceElement:
-                            snapshot = "SwiftTLA._nativeSequenceReplacing(\(source), at: \(key), with: \(element))"
-                        case .swapElements:
-                            snapshot = "SwiftTLA._nativeSequenceSwapping(\(source), at: \(key), and: \(element))"
-                        case .insert, .remove, .update, .insertKey, .removeKey:
-                            snapshot = """
-                            {
-                                var _historyValue = \(source)
-                                \(site.mutation(of: "_historyValue", key: key, element: element))
-                                return _historyValue
-                            }()
-                            """
-                        }
+                        let snapshot = site.result(from: source, key: "_key\(ordinal)", element: "_element\(ordinal)")
                         return try emitter.reachedWriteSource(definition, value: snapshot, type: value.resultType)
                     })
                 }

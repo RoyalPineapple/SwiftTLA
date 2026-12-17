@@ -1980,5 +1980,15 @@
     "expect_layer": "tests",
     "expect_test": "InitialPrefixProjectionTests/failedBranchesKeepTheirPrefixes",
     "why": "A division is then assumed not to fail, so its failure reports no initialized field."
+  },
+  {
+    "id": "set-write-snapshot-drops-insertion",
+    "construct": "recorded set write",
+    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+CollectionCommit.swift",
+    "find": "_nativeSetUnion(\\(buffer), [\\(element)])",
+    "replace": "_nativeSetDifference(\\(buffer), [\\(element)])",
+    "expect_layer": "tests",
+    "expect_test": "InPlaceCollectionStepTests/setWritePrecedingFailedUpdate",
+    "why": "The live step still inserts the member, but the recorded write before the failure shows the set without it."
   }
 ]
