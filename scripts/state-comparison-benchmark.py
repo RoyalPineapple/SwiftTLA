@@ -319,7 +319,7 @@ def measure(validator, root, samples):
     if samples < MINIMUM_SAMPLES:
         raise ValueError(f"at least {MINIMUM_SAMPLES} samples are required")
     validator = validator.resolve(strict=True)
-    if "release" not in validator.parts:
+    if "release" not in {part.lower() for part in validator.parts}:
         raise ValueError("pass tlc-validate from a Release build folder")
     if platform.system() not in HOSTS:
         raise ValueError("this host is neither macOS nor Linux")
