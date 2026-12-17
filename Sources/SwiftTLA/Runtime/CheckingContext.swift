@@ -172,10 +172,6 @@ public struct CheckingContext<Registers: Sendable>: Sendable {
         }
     }
 
-    fileprivate var recordsOrderedIntAssignmentFailures: Bool {
-        !recordsAlternativeFailures && assignmentFailures != nil
-    }
-
     public init(registers: Registers) {
         self.init(registers: registers, observations: nil)
     }
