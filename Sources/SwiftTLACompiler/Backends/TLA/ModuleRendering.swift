@@ -86,7 +86,7 @@ extension IRProgram {
             }
             var predicates = declarations.ordinaryInitialPredicates
             if let index = layout.variables.firstIndex(where: { $0.declaration.origin == .programCounter }) {
-                predicates[index] = try .text(authoredAlgorithm.initialControl(for: layout.variables[index].id, renderer: renderer))
+                predicates[index] = try .parsed(authoredAlgorithm.initialControl(for: layout.variables[index].id, renderer: renderer))
             }
             return PlusCalTranslationSection.InitialSelection(names: names, specification: layout.specificationName,
                 ordinaryPredicates: predicates, selectedPredicates: selected)
@@ -520,12 +520,12 @@ extension IRProgram {
                         actual: "unbound abstract parameter \(parameter.reference.name)",
                         nextSafeAction: "Map the abstract configuration to a concrete model parameter.")
                 }
-                mappings.append((abstractName, .reference(try renderer.binderName(concrete.binder))))
+                mappings.append((abstractName, try .reference(try renderer.binderName(concrete.binder))))
             }
             let constants = refinement.abstract.moduleMetadata.constants
-            mappings += constants.map { ($0.name, .literal($0.value)) }
-            mappings += refinement.abstract.exportedModelValueNames.subtracting(constants.map(\.name)).sorted()
-                .map { ($0, .reference($0)) }
+            mappings += try constants.map { ($0.name, try .literal($0.value)) }
+            mappings += try refinement.abstract.exportedModelValueNames.subtracting(constants.map(\.name)).sorted()
+                .map { ($0, try .reference($0)) }
             let declaration = try TLAModuleSource.Section.instance(instance.formalName, of: abstract.moduleName,
                 bindings: mappings)
             instances.append(declaration)
@@ -609,8 +609,8 @@ extension IRProgram {
         let key = StateExpr.freshBoundName("j", avoiding: occupiedNames)
         let goal = try renderer.stateSource(.value(.integer(freeze.goal)))
         let level = try TLAExpressionSource.reference("TLCGet").applying([.literal(.string("level"))])
-        let nextLevel = level.infix(.add, .literal(.int(1)))
-        let unfrozen = TLAExpressionSource.literal(.int(0))
+        let nextLevel = try level.infix(.add, try .literal(.int(1)))
+        let unfrozen = try TLAExpressionSource.literal(.int(0))
         var clauses = GlobalFreezeClauses()
         for (index, field) in freeze.fields.enumerated() {
             guard let variable = layout.variables.first(where: {
@@ -622,22 +622,22 @@ extension IRProgram {
             guard !layout.checkingRegisters.contains(where: { $0.id.ordinal == slot }) else {
                 throw CompiledValueType.diagnostic(path, "checking register \(slot) is already in use")
             }
-            let id = TLAExpressionSource.literal(.int(slot))
+            let id = try TLAExpressionSource.literal(.int(slot))
             let register = try TLAExpressionSource.reference("TLCGet").applying([id])
-            let set = TLAExpressionSource.reference("TLCSet")
+            let set = try TLAExpressionSource.reference("TLCSet")
             let initial = try set.applying([id, unfrozen])
             clauses.initializations.append(.declaration("ASSUME \(initial)"))
 
-            let current = TLAExpressionSource.reference(field.formalName)
-            let next = TLAExpressionSource.assembled("\(current)'")
-            let thresholdAllowsMove = register.equal(to: unfrozen).infix(.or, level.infix(.lessThan, register))
-            clauses.filters.append(thresholdAllowsMove.infix(.or, next.equal(to: current)).parenthesized())
+            let current = try TLAExpressionSource.reference(field.formalName)
+            let next = try TLAExpressionSource.assembled("\(current)'")
+            let thresholdAllowsMove = try register.equal(to: unfrozen).infix(.or, try level.infix(.lessThan, register))
+            clauses.filters.append(try thresholdAllowsMove.infix(.or, try next.equal(to: current)).parenthesized())
 
             let reachesGoal = try next[.reference(key)].equal(to: goal)
                 .quantified(.existential, name: key, in: next.domain, spacedColon: true)
-            let firstGoal = register.equal(to: unfrozen).infix(.and, reachesGoal).parenthesized()
+            let firstGoal = try register.equal(to: unfrozen).infix(.and, reachesGoal).parenthesized()
             let update = try set.applying([id, nextLevel])
-            clauses.updates.append(firstGoal.infix(.implies, update).parenthesized())
+            clauses.updates.append(try firstGoal.infix(.implies, update).parenthesized())
         }
         return clauses
     }
@@ -648,9 +648,9 @@ struct GlobalFreezeClauses {
     var filters: [TLAExpressionSource] = []
     var updates: [TLAExpressionSource] = []
 
-    func appending(to body: TLAExpressionSource) -> TLAExpressionSource {
+    func appending(to body: TLAExpressionSource) throws -> TLAExpressionSource {
         // TLC must bind the successor and accept every frozen field before it may record a new threshold.
-        .joined([body.parenthesized()] + filters + updates, by: .and)
+        try .joined([try body.parenthesized()] + filters + updates, by: .and)
     }
 }
 
@@ -721,7 +721,7 @@ extension CompiledModuleMetadata {
         let stateLevels = StateLevelDependencies(functions: renderer.functions)
         func statePredicate(_ expression: IRExpr, negated: Bool = false) throws -> TLAExpressionSource {
             let rendered = try renderer.invariantPredicate(expression)
-            let predicate = negated ? rendered.parenthesized().prefixed(.not) : rendered
+            let predicate = negated ? try rendered.parenthesized().prefixed(.not) : rendered
             // TLC folds constant operators before registering invariants. Keep their
             // truth values unchanged while making initial-state witnesses observable.
             // A resolved function's level follows SANY: an argument it ignores does not raise the call's level.
@@ -730,7 +730,7 @@ extension CompiledModuleMetadata {
             guard !readsState, !requirements.requiresCompleteState,
                   let variable = layout.variables.first else { return predicate }
             let state = try renderer.stateSource(.stateVariable(variable.id))
-            return predicate.parenthesized().infix(.and, state.infix(.equal, state).parenthesized())
+            return try predicate.parenthesized().infix(.and, try state.infix(.equal, state).parenthesized())
         }
         typealias Section = TLAModuleSource.Section
         let invariants = try behavior.invariants.map {
@@ -756,7 +756,7 @@ extension CompiledModuleMetadata {
             var renderer = renderer
             let guardDefinitions = try renderer.outlineGuards(for: compiled)
             let body = try renderer.actionSource(compiled.body)
-            let renderedBody = globalFreeze?.appending(to: body) ?? body
+            let renderedBody = try globalFreeze?.appending(to: body) ?? body
             return DirectModuleAction(
                 guardDefinitions: guardDefinitions,
                 compiled: compiled,
@@ -1103,17 +1103,18 @@ extension CompiledModuleMetadata {
             case .value(let expression):
                 let assignment = try TLAExpressionSource.reference(name).infix(.equal, renderer.stateSource(expression))
                 return try renderer.evaluationDefined(expression)
-                    .map { TLAExpressionSource.text($0).ifThen(assignment, otherwise: .literal(.bool(false))) } ?? assignment
+                    .map { try TLAExpressionSource.parsed($0).ifThen(assignment, otherwise: .literal(.bool(false))) } ?? assignment
             case .memberOf(let set):
                 let literal = set.computation
                 let defined = try renderer.evaluationDefined(set)
-                func guarded(_ predicate: TLAExpressionSource) -> TLAExpressionSource {
-                    defined.map { TLAExpressionSource.text($0).ifThen(predicate, otherwise: .literal(.bool(false))) } ?? predicate
+                func guarded(_ predicate: TLAExpressionSource) throws -> TLAExpressionSource {
+                    try defined.map { try TLAExpressionSource.parsed($0).ifThen(predicate, otherwise: .literal(.bool(false))) }
+                        ?? predicate
                 }
                 if case .randomSubset = literal.operation {
                     let count = try renderer.state(literal.children[0])
                     let domain = try renderer.state(literal.children[1])
-                    return guarded(.text("(\(count) > 0 /\\ \(name) \\in \(domain))"))
+                    return try guarded(.parsed("(\(count) > 0 /\\ \(name) \\in \(domain))"))
                 }
                 func isRecord(_ expression: IRExpr) -> Bool {
                     var value = expression
@@ -1140,13 +1141,13 @@ extension CompiledModuleMetadata {
                 }
                 if let alternatives {
                     let alternatives = alternatives.sorted().map { "\(name) = \($0)" }
-                    return guarded(.text(alternatives.isEmpty ? "FALSE" : "(\(alternatives.joined(separator: " \\/ ")))"))
+                    return try guarded(.parsed(alternatives.isEmpty ? "FALSE" : "(\(alternatives.joined(separator: " \\/ ")))"))
                 }
                 return try guarded(.reference(name).infix(.member, renderer.stateSource(set)))
             }
         }
-        initialPredicates += layout.variables.filter { intStateVariables.contains($0.id) }
-            .map { .text(intStatePredicate($0.formalName)) }
+        initialPredicates += try layout.variables.filter { intStateVariables.contains($0.id) }
+            .map { try .parsed(intStatePredicate($0.formalName)) }
         let ordinaryInitialPredicates = behavior.initialInvariant == nil ? [] : initialPredicates
         var selectedInitialInvariant: CompiledStatePredicate?
         if let selected = behavior.initialInvariant {
@@ -1157,9 +1158,9 @@ extension CompiledModuleMetadata {
             }
             selectedInitialInvariant = invariant
             if let guard_ = try renderer.evaluationDefined(invariant.predicate.expression) {
-                initialPredicates.append(.text(guard_).ifThen(.reference(invariant.name), otherwise: .literal(.bool(false))))
+                initialPredicates.append(try .parsed(guard_).ifThen(.reference(invariant.name), otherwise: .literal(.bool(false))))
             } else {
-                initialPredicates.append(.reference(invariant.name))
+                initialPredicates.append(try .reference(invariant.name))
             }
         }
         lines.append(try RenderedSpecificationDefinition.initialization(predicates: initialPredicates))
@@ -1418,9 +1419,9 @@ extension CompiledModuleMetadata {
         }
         if lines.last != .blank { lines.append(.blank) }
 
-        let invocations = renderedActions
+        let invocations = try renderedActions
             .filter { $0.sourceName.isEmpty == false }
-            .flatMap { $0.symbolicInvocation.map { [$0] } ?? $0.calls.map { .reference($0.renderedName) } }
+            .flatMap { try $0.symbolicInvocation.map { [$0] } ?? $0.calls.map { try .reference($0.renderedName) } }
         if let next = try Section.next(invocations: invocations) { lines.append(next) }
         lines.append(.blank)
 

@@ -2,46 +2,47 @@ import TLAPlusParser
 import TLAPlusSyntax
 import TLAPlusSyntaxBuilder
 
-/// A TLA+ expression: a syntax tree when its spelling parses with the operands' own grouping,
-/// otherwise the spelling.
+/// A TLA+ expression the compiler built, always a TLAPlusSyntax tree.
 package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
     case syntax(ExprSyntax)
-    case text(String)
 
-    package var expression: ExprSyntax? {
-        if case .syntax(let expression) = self { return expression }
-        return nil
-    }
-
-    package var description: String {
+    package var expression: ExprSyntax {
         switch self {
-        case .syntax(let expression): return expression.description
-        case .text(let text): return text
+        case .syntax(let expression): expression
         }
     }
+
+    package var description: String { expression.description }
 
     package static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.description.utf8.elementsEqual(rhs.description.utf8)
     }
 
-    package static func reference(_ name: String) -> Self {
-        guard let reference = ExprSyntax.reference(name) else { return .text(name) }
+    package static func reference(_ name: String) throws -> Self {
+        guard let reference = ExprSyntax.reference(name) else { throw TLASyntaxAssemblyError(spelling: name) }
         return .syntax(reference)
     }
 
-    package static func literal(_ value: TLAValue) -> Self {
-        value._tlaForm()
+    /// The one expression `spelling` reads as, for spellings that are already TLA+ expressions.
+    ///
+    /// The failure-observation layer still spells its guards as strings, and those nest as deep
+    /// as the model's evaluation order. They are read with the release parser's nesting limit
+    /// in every build until that layer builds trees itself.
+    package static func parsed(_ spelling: String) throws -> Self {
+        var parser = Parser(spelling, maximumNestingLevel: 256)
+        let expression = ExprSyntax.parse(from: &parser)
+        guard !expression.hasError, expression.description == spelling, expression.trimmedDescription == spelling else {
+            throw TLASyntaxAssemblyError(spelling: spelling)
+        }
+        return .syntax(expression)
     }
 
-    /// Build an expression from a template. The result is a tree when every interpolated operand is a tree,
-    /// the whole spelling parses, and each operand is still one node of the parsed tree.
-    package static func assembled(_ template: TLASourceTemplate) -> Self {
-        if template.typed, let expression = ExprSyntax.assembled(template) { return .syntax(expression) }
-        return .text(template.text)
+    package static func literal(_ value: TLAValue) throws -> Self {
+        try value._tlaForm()
     }
 
     /// The one expression a template spells, keeping each operand's grouping.
-    package static func assembledExpression(_ template: TLASourceTemplate) throws -> Self {
+    package static func assembled(_ template: TLASourceTemplate) throws -> Self {
         guard let expression = ExprSyntax.assembled(template) else {
             throw TLASyntaxAssemblyError(spelling: template.text)
         }
@@ -49,16 +50,16 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
     }
 
     /// Fragments and operands that together spell one expression.
-    package static func collapsing(_ parts: ArraySlice<Self>) throws -> Self {
-        if parts.count == 1, let only = parts.first, only.expression != nil { return only }
+    package static func collapsing(_ parts: ArraySlice<TLASourceTemplate.Piece>) throws -> Self {
+        if parts.count == 1, case .operand(let only) = parts.first { return only }
         var template = TLASourceTemplate(stringLiteral: "")
         for part in parts {
             switch part {
-            case .syntax: template.append(part)
-            case .text(let fragment): template.append(fragment)
+            case .operand(let operand): template.append(operand)
+            case .literal(let fragment): template.append(fragment)
             }
         }
-        return try assembledExpression(template)
+        return try assembled(template)
     }
 
     /// Field selection admits names that a record constructor in the same position
@@ -80,49 +81,42 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         record(kind, names: names, values: Array(repeating: .boolean(true), count: names.count)) != nil
     }
 
-    package static func tuple(_ elements: [Self]) -> Self {
-        assembled(.list(elements, open: "<<", separator: ", ", close: ">>"))
+    package static func tuple(_ elements: [Self]) throws -> Self {
+        try assembled(.list(elements, open: "<<", separator: ", ", close: ">>"))
     }
 
     package func applying(_ arguments: [Self], explicitEmptyList: Bool = false) throws -> Self {
         if arguments.isEmpty, !explicitEmptyList { return self }
         // Typed applications require a name and a nonempty argument list.
-        guard !arguments.isEmpty, let callee = expression, callee.is(GeneralIdentifierExprSyntax.self) else {
-            return .text("\(self)(\(arguments.map(\.description).joined(separator: ", ")))")
-        }
         var template: TLASourceTemplate = "\(self)"
         template.append(.list(arguments, open: "(", separator: ", ", close: ")"))
-        return Self.assembled(template)
+        return try Self.assembled(template)
     }
 
-    package func parenthesized() -> Self {
-        Self.assembled("(\(self))")
+    package func parenthesized() throws -> Self {
+        try Self.assembled("(\(self))")
     }
 
-    package func infix(_ operation: TLAInfixOperator, _ rhs: Self) -> Self {
-        Self.assembled("\(self) \(raw: operation.rawValue) \(rhs)")
+    package func infix(_ operation: TLAInfixOperator, _ rhs: Self) throws -> Self {
+        try Self.assembled("\(self) \(raw: operation.rawValue) \(rhs)")
     }
 
-    package func multiplying(_ rhs: Self) -> Self {
+    package func multiplying(_ rhs: Self) throws -> Self {
         // SANY rejects a bare unary minus to the right of multiplication.
-        let isNegative = switch rhs {
-        case .syntax(let expression): expression.isNegation
-        case .text(let spelling): spelling.first == "-"
-        }
-        return infix(.multiply, isNegative ? rhs.parenthesized() : rhs)
+        try infix(.multiply, rhs.expression.isNegation ? rhs.parenthesized() : rhs)
     }
 
-    package func prefixed(_ operation: TLAPrefixOperator, separator: String = "") -> Self {
-        Self.assembled("\(raw: operation.rawValue + separator)\(self)")
+    package func prefixed(_ operation: TLAPrefixOperator, separator: String = "") throws -> Self {
+        try Self.assembled("\(raw: operation.rawValue + separator)\(self)")
     }
 
-    package func ifThen(_ yes: Self, otherwise no: Self) -> Self {
-        Self.assembled("(IF \(self) THEN \(yes) ELSE \(no))")
+    package func ifThen(_ yes: Self, otherwise no: Self) throws -> Self {
+        try Self.assembled("(IF \(self) THEN \(yes) ELSE \(no))")
     }
 
     package func binding(_ name: String, to value: Self) throws -> Self {
-        guard isTLADeclarationName(name) else { return .text("(LET \(name) == \(value) IN \(self))") }
-        return Self.assembled("(LET \(raw: name) == \(value) IN \(self))")
+        guard isTLADeclarationName(name) else { throw TLASyntaxAssemblyError(spelling: name) }
+        return try Self.assembled("(LET \(raw: name) == \(value) IN \(self))")
     }
 
     package func quantified(
@@ -144,54 +138,52 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         }
         template.append(spacedColon ? " : " : ": ")
         template.append(self)
-        if !bindings.allSatisfy({ isTLADeclarationName($0.0) }) { template.typed = false }
-        let body = Self.assembled(template)
-        return parenthesized ? body.parenthesized() : body
-    }
-
-    package static func joined(_ children: [Self], by operation: TLAInfixOperator) -> Self {
-        assembled(.list(children, open: "", separator: " \(operation.rawValue) ", close: ""))
-    }
-
-    package static func orderedSet(_ elements: [Self]) -> Self {
-        guard elements.allSatisfy({ $0.expression != nil }) else {
-            // Raw symbols can contain non-ASCII text. Preserve Swift String ordering for those sets.
-            return .text("{\(elements.map(\.description).sorted().joined(separator: ", "))}")
+        if let name = bindings.first(where: { !isTLADeclarationName($0.0) })?.0 {
+            throw TLASyntaxAssemblyError(spelling: name)
         }
-        let ordered = orderedLiteralElements(elements.compactMap(\.expression)).map(Self.syntax)
-        return set(ordered)
+        let body = try Self.assembled(template)
+        return parenthesized ? try body.parenthesized() : body
     }
 
-    package static func set(_ elements: [Self]) -> Self {
-        assembled(.list(elements, open: "{", separator: ", ", close: "}"))
+    package static func joined(_ children: [Self], by operation: TLAInfixOperator) throws -> Self {
+        try assembled(.list(children, open: "", separator: " \(operation.rawValue) ", close: ""))
+    }
+
+    package static func orderedSet(_ elements: [Self]) throws -> Self {
+        try set(orderedLiteralElements(elements.map(\.expression)).map(Self.syntax))
+    }
+
+    package static func set(_ elements: [Self]) throws -> Self {
+        try assembled(.list(elements, open: "{", separator: ", ", close: "}"))
     }
 
     package var domain: Self {
-        Self.assembled("DOMAIN \(self)")
+        get throws { try Self.assembled("DOMAIN \(self)") }
     }
 
     package var rangeFromOne: Self {
-        Self.assembled("1..\(self)")
+        get throws { try Self.assembled("1..\(self)") }
     }
 
     package subscript(index: Self) -> Self {
         get throws {
-            Self.assembled("\(self)[\(index)]")
+            try Self.assembled("\(self)[\(index)]")
         }
     }
 
-    package func membership(in set: Self) -> Self {
-        infix(.member, set)
+    package func membership(in set: Self) throws -> Self {
+        try infix(.member, set)
     }
 
-    package func equal(to other: Self) -> Self {
-        infix(.equal, other)
+    package func equal(to other: Self) throws -> Self {
+        try infix(.equal, other)
     }
 }
 
 /// Generated TLA+ that does not read back as the expression the compiler built.
 package struct TLASyntaxAssemblyError: Error, CustomStringConvertible {
     package let spelling: String
+    package init(spelling: String) { self.spelling = spelling }
     package var description: String {
         "generated TLA+ does not parse as one expression with its operands' grouping: \(spelling.prefix(400))"
     }
@@ -239,9 +231,6 @@ package struct TLASourceTemplate: ExpressibleByStringInterpolation, Sendable {
     }
 
     package private(set) var pieces: [Piece] = []
-    /// False once an operand has no tree, or the caller knows the spelling has no tree.
-    package var typed = true
-
     package init(stringLiteral value: String) { if !value.isEmpty { pieces = [.literal(value)] } }
 
     package init(stringInterpolation: Interpolation) { self = stringInterpolation.template }
@@ -270,7 +259,6 @@ package struct TLASourceTemplate: ExpressibleByStringInterpolation, Sendable {
     }
 
     package mutating func append(_ operand: TLAExpressionSource) {
-        if operand.expression == nil { typed = false }
         pieces.append(.operand(operand))
     }
 
@@ -283,7 +271,6 @@ package struct TLASourceTemplate: ExpressibleByStringInterpolation, Sendable {
             case .operand(let operand): pieces.append(.operand(operand))
             }
         }
-        typed = typed && other.typed
     }
 
     package static func list(
@@ -319,8 +306,10 @@ package struct TLASourceTemplate: ExpressibleByStringInterpolation, Sendable {
 
 extension ExprSyntax {
     /// A reference to a declared name, or nil when the name is not an unreserved identifier.
+    /// A name, or an instance-qualified name such as `Library!name`.
     package static func reference(_ name: String) -> ExprSyntax? {
-        guard isTLADeclarationName(name) else { return nil }
+        guard name.split(separator: "!", omittingEmptySubsequences: false).allSatisfy({ isTLADeclarationName(String($0)) })
+        else { return nil }
         return parsed(name)
     }
 
@@ -358,7 +347,7 @@ extension ExprSyntax {
                 skeleton += text
                 outline.text += text
             case .operand(let source):
-                guard let operand = source.expression else { return nil }
+                let operand = source.expression
                 let name = TLASourceOutline.placeholder(operands.count)
                 operands.append(operand)
                 skeleton += name
@@ -487,12 +476,8 @@ private final class ExpressionSpans: SyntaxAnyVisitor {
 
 extension TLAExpressionSource {
     package func containsBinderSpelling(_ name: String) -> Bool {
-        switch self {
-        case .syntax(let syntax):
-            // Tokens are separated by punctuation or whitespace wherever a binder name could occur.
-            return syntax.tokens(viewMode: .sourceAccurate).contains { $0.text.contains(name) }
-        case .text(let spelling): return spelling.contains(name)
-        }
+        // Tokens are separated by punctuation or whitespace wherever a binder name could occur.
+        expression.tokens(viewMode: .sourceAccurate).contains { $0.text.contains(name) }
     }
 }
 

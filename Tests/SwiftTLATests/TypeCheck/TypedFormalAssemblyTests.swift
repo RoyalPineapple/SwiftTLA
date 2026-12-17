@@ -5,11 +5,11 @@ import TLAPlusSyntax
 @testable import SwiftTLACompiler
 
 struct TypedFormalAssemblyTests {
-    @Test("An instance retains ordered targets and parses only the legacy substitution operand")
+    @Test("An instance retains ordered targets and their substitution trees")
     func instanceSubstitutionsRemainAttachedToTheirTargets() throws {
         let legacy = "IF ChooseFirst THEN 1 ELSE 2"
-        let first = TLAExpressionSource.text(legacy)
-        let second = TLAExpressionSource.reference("Limit")
+        let first = try TLAExpressionSource.parsed(legacy)
+        let second = try TLAExpressionSource.reference("Limit")
         let instance = try TLAModuleSource.Section.instance("Copy", of: "Target",
             bindings: [("Source", first), ("Maximum", second)])
         let swapped = try TLAModuleSource.Section.instance("Copy", of: "Target",
@@ -134,15 +134,9 @@ struct TypedFormalAssemblyTests {
         }
     }
 
-    @Test("An external substitution retains trailing trivia that does not belong to an expression node")
-    func retainsOpaqueSubstitutionTrivia() throws {
-        let external = "1 \\* keep  spacing"
-        let instance = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [("Input", .text(external))])
-        guard case .rendered = instance else {
-            Issue.record("Expected the verbatim operand boundary")
-            return
-        }
-        #expect(instance.text == "Copy == INSTANCE Target WITH Input <- " + external)
+    @Test("A substitution spelling with trailing trivia is not one expression")
+    func rejectsOpaqueSubstitutionTrivia() {
+        #expect(throws: TLASyntaxAssemblyError.self) { try TLAExpressionSource.parsed("1 \\* keep  spacing") }
     }
 
     @Test("External CFG directives retain trivia between typed directives")

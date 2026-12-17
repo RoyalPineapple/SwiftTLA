@@ -15,7 +15,7 @@ struct TypedSignedArithmeticRenderingTests {
         let division = IRExpr(operation: operation, resultType: .int, children: [dividend, .value(.integer(-2))])
         let modulo = IRExpr(operation: .modulo, resultType: .int, children: [division, three])
 
-        let source = try #require(try renderer.stateSource(modulo).expression)
+        let source = try renderer.stateSource(modulo).expression
         let remainder = try #require(source.operands.first)
         let dividendBinding = try #require(remainder.operands.first?.operands.first)
         let divisorBinding = try #require(dividendBinding.operands.last?.operands.first)
@@ -86,7 +86,7 @@ struct TypedSignedArithmeticRenderingTests {
         let expression = IRExpr(operation: .integerDivide, resultType: .int,
             children: [.stateVariable(id), .value(.integer(-2))])
         let source = try renderer.stateSource(expression, stateNames: [id: "Numbers!Dividend"])
-        #expect(source.expression?.is(ParenExprSyntax.self) == true)
+        #expect(source.expression.is(ParenExprSyntax.self))
         #expect(source.description ==
             #"(LET __Signed_dividend0 == Numbers!Dividend IN (LET __Signed_divisor1 == -2 IN (IF __Signed_divisor1 < 0 THEN (-__Signed_dividend0) \div (-__Signed_divisor1) ELSE __Signed_dividend0 \div __Signed_divisor1)))"#)
     }

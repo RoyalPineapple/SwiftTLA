@@ -43,7 +43,7 @@ extension CompiledOperation {
 extension TLAExpressionSource {
     /// A prefix `SUBSET` or `UNION` application.
     var isPrefixSetOperation: Bool {
-        guard let prefix = expression?.as(PrefixOperatorExprSyntax.self) else { return false }
+        guard let prefix = expression.as(PrefixOperatorExprSyntax.self) else { return false }
         return prefix.operator.text == "SUBSET" || prefix.operator.text == "UNION"
     }
 }

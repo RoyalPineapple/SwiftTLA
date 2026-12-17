@@ -74,7 +74,7 @@ internal struct PlusCalEmitter {
         if let id = process.fixedID {
             binding = "= " + (try expression(id))
         } else if let members = process.domain.literalSetMembers {
-            binding = "\\in " + (try TLAExpressionSource.set(members.map { .literal(try $0.rendered(using: formalRenderer.layout)) }).description)
+            binding = "\\in " + (try TLAExpressionSource.set(members.map { try .literal(try $0.rendered(using: formalRenderer.layout)) }).description)
         } else {
             binding = "\\in " + (try expression(process.domain))
         }

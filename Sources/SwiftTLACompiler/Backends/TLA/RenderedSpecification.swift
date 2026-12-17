@@ -251,7 +251,7 @@ public struct RenderedSpecification: Sendable {
     package func linkingGeneratedRefinement(_ name: String, instance: String, target renderedTarget: Self,
         behavior: ModelBehavior, parameters: [(String, String)], state stateBindings: [(String, String)]) throws -> Self {
         try linkingRefinement(name, instance: instance, target: renderedTarget, behavior: behavior,
-            parameters: parameters.map { ($0.0, .text($0.1)) }, state: stateBindings.map { ($0.0, .text($0.1)) })
+            parameters: parameters.map { ($0.0, try .parsed($0.1)) }, state: stateBindings.map { ($0.0, try .parsed($0.1)) })
     }
 
     func linkingRefinement(_ name: String, instance: String, target renderedTarget: Self, behavior: ModelBehavior,
@@ -300,7 +300,7 @@ public struct RenderedSpecification: Sendable {
                 rootConstants.append(.init(symbol, constant.value))
                 constantNames.append(symbol)
             }
-            bindings.append((constant.name, .reference(symbol)))
+            bindings.append((constant.name, try .reference(symbol)))
         }
         let targetVariables = renderedTarget.refinementModule.source.variableNames
         let selected = TLCConfiguration(behavior: configuration.behavior,
@@ -564,7 +564,7 @@ public struct RenderedSpecification: Sendable {
             declarations: configuration.declarations, checkDeadlock: false,
             invariants: [], properties: [propertyName], symmetry: []).render(usesSymmetryReduction: false)
         return try obligations.map { obligation in
-            let selected = TLAExpressionSource.reference(behavior).infix(.and, obligation.conditionSource.parenthesized())
+            let selected = try TLAExpressionSource.reference(behavior).infix(.and, try obligation.conditionSource.parenthesized())
             let source = try root.source.appending(sections: [
                 .definition(behaviorName, body: selected),
                 .definition(propertyName, body: obligation.propertySource), .blank])

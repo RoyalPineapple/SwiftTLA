@@ -30,7 +30,7 @@ struct TLAEmitterTests {
             children: [.value(.integer(1)), .value(.integer(2))])
         let domain = IRExpr(operation: .functionSet, children: [interval,
             .init(operation: .powerSet, children: [interval])])
-        let syntax = try #require(try renderer.stateSource(domain).expression)
+        let syntax = try renderer.stateSource(domain).expression
         #expect(syntax.is(FunctionSetExprSyntax.self))
         #expect(syntax.operands.map(\.operatorText) == ["..", "SUBSET"])
         #expect(try renderer.state(domain) == "[1..2 -> SUBSET (1..2)]")
@@ -50,7 +50,7 @@ struct TLAEmitterTests {
         let update = IRExpr(operation: .tupleReplacing, children: [tuple, one, sum])
         let choice = IRExpr(operation: .ifThenElse, children: [predicate, update, tuple])
         let value = try renderer.stateSource(choice)
-        let syntax = try #require(value.expression)
+        let syntax = value.expression
         let conditional = try #require(syntax.operands.first)
         #expect(conditional.is(IfExprSyntax.self))
         #expect(conditional.operands[0].is(ParenExprSyntax.self) && conditional.operands[1].is(ExceptExprSyntax.self)

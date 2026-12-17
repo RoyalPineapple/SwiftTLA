@@ -66,11 +66,6 @@ extension TLAModuleSource.Section {
     }
 
     static func substitutionExpression(_ operand: TLAExpressionSource) throws -> ExprSyntax? {
-        switch operand {
-        case .syntax(let expression): expression
-        // Some expression families still arrive as spelling. Keep the whole
-        // instance at that boundary when the parser cannot represent the operand.
-        case .text(let source): ExprSyntax.parsed(source)
-        }
+        operand.expression
     }
 }

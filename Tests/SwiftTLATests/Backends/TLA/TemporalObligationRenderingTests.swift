@@ -10,7 +10,6 @@ struct TemporalObligationRenderingTests {
         let rendered = try compiledFixture(RecurringPopulation.self, in: "../../Sources/UpstreamParity/ValidationModels/RecurringPopulation.swift").render(configuration: RecurringPopulation.Configuration(members: [0, 1]))
         let obligations = try #require(rendered.temporalObligations["EachProgress"])
         #expect(obligations.count == 4)
-        #expect(obligations.allSatisfy { $0.conditionSource.expression != nil && $0.propertySource.expression != nil })
         let (_, binder) = try memberQuantifier("EachProgress", in: rendered.tlaBundle.tla)
         for member in [0, 1] {
             let prefix = "LET \(binder) == \(member) IN "
