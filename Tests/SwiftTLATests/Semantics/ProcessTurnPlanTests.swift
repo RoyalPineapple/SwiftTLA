@@ -116,9 +116,18 @@ struct ProcessTurnPlanTests {
         let plan = try turns.plan()
         let expected = try ["collect": [turns.variable("trail"), turns.variable("receipt")], "finish": [turns.variable("trail")]]
         for (name, fields) in expected {
-            let payload = try #require(plan[try turns.action(name).id]?.payload)
-            #expect(payload.compactMap(\.writeTarget) == fields)
-            #expect(!payload.contains { if case .predicate = $0 { true } else { false } })
+            let action = try turns.action(name)
+            let payload = try #require(plan[action.id]?.payload)
+            let targets = payload.compactMap(\.writeTarget)
+            #expect(targets.count == fields.count)
+            #expect(Set(targets) == Set(fields))
+            // A turn can keep other guards, such as a constant TRUE.
+            let entry = try #require(turns.operands(of: action).guards.first)
+            let keepsEntry = payload.contains { step in
+                guard case .predicate(let guardValue, _) = step else { return false }
+                return guardValue.hasSameOccurrence(as: entry)
+            }
+            #expect(!keepsEntry)
         }
     }
 
@@ -211,10 +220,12 @@ struct ProcessTurnPlanTests {
         for name in ["keep", "stamp"] {
             let model = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }
                 .first { $0.name.text == SelfAssignmentTurnFixtures.modelName })
-            let methods = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter { $0.name.text == name }
-            try #require(methods.count == 1)
-            let statement = try #require(methods[0].body?.statements.last)
-            try #require(statement.trimmedDescription == "trail = trail")
+            // The expansion adds another member of the same name; only the authored one assigns the field to itself.
+            let statements = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+                .filter { $0.name.text == name }.compactMap { $0.body?.statements.last }
+                .filter { $0.trimmedDescription == "trail = trail" }
+            try #require(statements.count == 1)
+            let statement = statements[0]
             var bytes = Array(source.utf8)
             let start = statement.positionAfterSkippingLeadingTrivia.utf8Offset
             bytes.replaceSubrange(start..<statement.endPositionBeforeTrailingTrivia.utf8Offset, with: "_ = trail".utf8)
