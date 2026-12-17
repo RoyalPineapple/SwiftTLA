@@ -303,20 +303,19 @@ package struct TypeChecker: Sendable {
     ) {
         let id = operation.declarationID
         let dependencies = inputs.semantics.operators.dependencies[id]
-        let valuesInScope: [BinderID: CompiledValueType]
+        let values: [BinderID: CompiledValueType]
         switch operation {
         case .lambda:
             let required = dependencies?.bindings ?? []
-            valuesInScope = bindings.filter { required.contains($0.key) }
+            values = bindings.filter { required.contains($0.key) }
         case .reference:
-            valuesInScope = localCaptures[id] ?? [:]
+            // The LET recorded the values in scope there, for this operator and for every operator that it needs.
+            // An operator declared inside its body can capture more, but only there.
+            values = localCaptures[id] ?? [:]
         }
-        var values = valuesInScope
         var callbacks: [OperatorID: CheckedCallbackIdentity] = [:]
-        let requiredOperators = (dependencies?.operators ?? []).union([id])
-        for dependency in requiredOperators.sorted(by: { $0.ordinal < $1.ordinal }) {
+        for dependency in (dependencies?.operators ?? []).union([id]) {
             if let callback = boundOperators[dependency] { callbacks[dependency] = callback.identity }
-            values.merge(localCaptures[dependency] ?? [:]) { current, _ in current }
         }
         return (values, callbacks)
     }

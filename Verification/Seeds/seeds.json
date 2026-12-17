@@ -1920,5 +1920,15 @@
     "expect_layer": "tests",
     "expect_test": "LexicalScopeBoundaryTests/sealsAlternativeScope",
     "why": "Specialization replaces binders. A read left outside the scope of its declaration reaches both emitters and names a value that does not exist there."
+  },
+  {
+    "id": "quantified-capture-reaches-recursive-call",
+    "construct": "lexical scope: captures of a local operator",
+    "file": "Sources/SwiftTLACompiler/TypeCheck/TypeChecker.swift",
+    "find": "            values = localCaptures[id] ?? [:]\n",
+    "replace": "            values = (dependencies?.operators ?? []).union([id]).reduce(into: [:]) { captured, dependency in\n                captured.merge(localCaptures[dependency] ?? [:]) { current, _ in current }\n            }\n",
+    "expect_layer": "tests",
+    "expect_test": "OperatorCaptureScopeTests/exportsRecursionOutsideQuantifier",
+    "why": "A recursive call outside a quantifier takes the value that the quantifier bound, because an operator declared inside the quantifier captured it. The call names a value that does not exist there."
   }
 ]
