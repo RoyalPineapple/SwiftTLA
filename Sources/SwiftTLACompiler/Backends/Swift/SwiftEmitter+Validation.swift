@@ -391,7 +391,7 @@ extension SwiftEmitter {
         }
         let freezeArgument = canFreeze ? ", globalFreeze: globalFreeze" : ""
         let declarations = try fragments.declarations("""
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = \(model.machineTypeName)
             public static var modelDeclarationName: \(nativeStringType) { \(String(reflecting: model.typeName)) }
             public typealias Property = \(model.machineTypeName).Property

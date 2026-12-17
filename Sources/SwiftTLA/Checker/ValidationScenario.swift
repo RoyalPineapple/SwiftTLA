@@ -116,6 +116,10 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     }
 }
 
+/// Compiler contract for generated scenarios whose complete starts are represented
+/// by their formal projections. Handwritten scenarios run fresh by default.
+public protocol _GeneratedBuildCheckScenario: ModelValidationScenario {}
+
 public protocol ModelValidationScenario: Sendable {
     associatedtype Machine: StateMachine
     associatedtype Property: Hashable, Sendable where Property == Machine.Property
