@@ -116,10 +116,24 @@ and duplicate observations fail the job.
   `ExecutableFieldIdentityTests`. The registry requires their TLC results for
   nested arithmetic, lazy evaluation, rollback after collection writes and
   payload membership with and without the selected invariant.
+  `OptionalLookupTurnTLCTests` extends `PrimitiveChoiceProcessBindingTests`.
+  Its continuation checks and `LanguageExecutionBoundaryTLCTests` require
+  both the expected graph and rejection of the reached missing key.
 - **Train.** Run the remaining pinned-tool unit cases on the integrated
   candidate when their subsystem changes. `pinnedTLCIsInstalled` and
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. The suites below
   give the selection by responsibility.
+  - Scheduled writes and branch histories: `OrderedWriteOutcomeTests`,
+    `ScheduledWriteHistoryTests`, `ScheduledBranchHistoryTests`,
+    `NestedAlternativeOutcomeTests` and `ChoiceEvaluationFailureTests`.
+    `ParameterizedWriteFormalTests`, `TypedFailurePayloadTests` and
+    `ConfiguredWireActionDomainTests` extend `ExecutableFieldIdentityTests`.
+    Select the enclosing suite to include all three.
+  - Declaration identity and CASE evaluation: `ActionDeclarationBindingTests`
+    and `StructuredCaseSemanticsTests`.
+  - Process populations: `BakeryPopulationBoundaryTests` compares zero and
+    one process against generated TLC. It requires the upstream ports build
+    (`SWIFTTLA_UPSTREAM_EXAMPLES=1`), which includes `PortIntegration`.
   - Algorithm and engine: `ArraySortingAlgorithmTests`,
     `CompileTimeAlgorithmTLCTests`, `ConformanceAlgorithmTLCTests`,
     `LivenessAlgorithmTLCTests`, `ShortestTraceSearchPerInputTLCTests`,

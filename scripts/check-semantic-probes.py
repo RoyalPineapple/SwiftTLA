@@ -75,6 +75,16 @@ def cases():
     for probe, result in (("original-writer", "completed"), ("wrong-writer", "safetyViolation")):
         yield ("AuthoredReadIdentityTests/emittedActionAndReadSubstitutionAreDistinguishedByTLC",
                f"Semantic probe · {probe} · TLC={result}")
+    for probe, result in (
+        ("language-execution-boundary-graph", "eight states with exact range and key-read outcomes"),
+        ("language-execution-boundary-missing-key", "generated evaluation invariant rejects the reached missing key"),
+    ):
+        yield ("LanguageExecutionBoundaryTLCTests/configuredRangesAndKeys", f"Semantic probe · {probe} · TLC={result}")
+    for probe, result in (
+        ("optional-lookup-continuations", "15 states with all labeled edges and no failing successor"),
+        ("optional-lookup-failure", "generated evaluation invariant rejects the reached lookup"),
+    ):
+        yield ("PrimitiveChoiceProcessBindingTests/configuredOptionalLookup", f"Semantic probe · {probe} · TLC={result}")
     yield ("ProcessTurnContractTests/formalTransferAfterPending",
            "Semantic probe · process-transfer-after-pending · TLC=completed")
     yield ("ContinuationFamilyTests/configuredContinuations",
