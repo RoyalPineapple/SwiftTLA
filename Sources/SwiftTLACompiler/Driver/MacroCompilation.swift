@@ -90,7 +90,7 @@ package final class MacroCompilation: Sendable {
     package let surface: GeneratedSurface
     let swiftAssumptions: ResolvedSwiftAssumptions
     /// Whether the machine steps by calling the author's own methods: a struct model whose whole state is its
-    /// stored properties, with no process, effects or pair.
+    /// stored properties, or a pair of such models.
     let stepsThroughAuthoredMethods: Bool
     let fieldIdentityPlans: [ActionID: NativeFieldIdentityPlan]
     let processTransitionPlans: [ActionID: NativeProcessTransitionPlan.Edge]
@@ -139,11 +139,14 @@ package final class MacroCompilation: Sendable {
         }
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
-        stepsThroughAuthoredMethods = surface.authoredStruct?.readsOnlyItsState == true && surface.pair == nil
-            && program.layout.variables.allSatisfy {
+        stepsThroughAuthoredMethods = if let pair = surface.pair {
+            Self.pairStepsThroughAuthoredMethods(pair, program: program)
+        } else {
+            surface.authoredStruct?.readsOnlyItsState == true && program.layout.variables.allSatisfy {
                 $0.declaration.origin == .source || $0.declaration.name == TransitionEffectOperand.root
                     || ($0.declaration.origin == .programCounter && surface.authoredStruct?.process != nil)
             }
+        }
         // A machine that runs the author's methods has no generated step to check against the authored fields.
         (fieldIdentityPlans, fieldIdentityProjections) = stepsThroughAuthoredMethods ? ([:], [])
             : try NativeFieldIdentityPlan.resolve(program: program, surface: surface, api: api)
@@ -152,6 +155,22 @@ package final class MacroCompilation: Sendable {
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
         try Self.rejectFormalCollisions(program: program, surface: surface)
+    }
+
+    /// A pair steps each model through its own methods when the machine can build both structs with nothing to pass,
+    /// and the combined state holds only what such a step writes: the two models' stored fields, the two queues and
+    /// the requests. A queue must have the type of the requests, because a wired request moves from one to the other.
+    private static func pairStepsThroughAuthoredMethods(_ pair: PairedModelSurface, program: IRProgram) -> Bool {
+        guard pair.members.allSatisfy({ $0.authored?.readsOnlyItsState == true && $0.authored?.inputs.isEmpty == true }),
+              let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectOperand.root })
+        else { return false }
+        let fields = Set(pair.members.flatMap { $0.fields.map(\.variable) })
+        let queues = Set(pair.members.map(\.queue))
+        return program.layout.variables.allSatisfy { variable in
+            if queues.contains(variable.id) { return program.variableTypes[variable.id] == program.variableTypes[effects.id] }
+            // A model's field moves between its struct and State, so it must be a field of State.
+            return variable.id == effects.id || (fields.contains(variable.declaration.name) && variable.exposesPublicState)
+        }
     }
 
     /// The machine computes with Swift `Set` and `Dictionary`, so every member of a set and every key and value

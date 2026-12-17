@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "SwiftTLA", targets: ["SwiftTLA"]),
         .library(name: "SwiftTLADirect", targets: ["SwiftTLADirect"]),
         .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"]),
+        .library(name: "SwiftTLATesting", targets: ["SwiftTLATesting"]),
         .library(name: "SwiftTLADeclarations", targets: ["SwiftTLADeclarations"]),
         .library(name: "SwiftTLAStandardLibraries", targets: ["SwiftTLAStandardLibraries"]),
         .library(name: "SwiftTLAPortChecker", targets: ["SwiftTLAPortChecker", "UpstreamParity"]),
@@ -47,6 +48,16 @@ let package = Package(
             path: "Benchmarks/DirectCheck", swiftSettings: settings),
         .target(name: "SwiftTLAMacros", dependencies: [
             "SwiftTLA", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLAModelPlugin"
+        ], swiftSettings: settings),
+        // `#check` for test targets: runs a model's check in a child process, so a trap in the model is a finding.
+        // Its expansion only writes syntax, so it shares the syntax-only plugin of `@TLAModelPlugin`.
+        .target(name: "SwiftTLATesting", dependencies: ["SwiftTLA", "SwiftTLAModelPluginMacro"], swiftSettings: settings),
+        .testTarget(name: "SwiftTLATestingTests", dependencies: [
+            "SwiftTLATesting", "SwiftTLA", "SwiftTLAMacros", "SwiftTLAModelPluginMacro",
+            .product(name: "SwiftParser", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ], swiftSettings: settings),
         .target(name: "SwiftTLAStandardLibraries", dependencies: ["SwiftTLA", "SwiftTLADeclarations"],
             swiftSettings: settings),

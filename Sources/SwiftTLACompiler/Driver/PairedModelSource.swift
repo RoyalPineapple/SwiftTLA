@@ -297,7 +297,8 @@ package enum PairedModelSource {
         let enums: [SourceEnum]
         /// The member's parsed model with each state field's type named through the member.
         let specification: TLASpec
-
+        /// What the generated machine needs to build the member's struct and call its methods.
+        let authored: GeneratedSurface.AuthoredStruct?
     }
 
     private static func member(_ name: String, handle: String, in members: MemberBlockItemListSyntax, pair: String,
@@ -333,6 +334,7 @@ package enum PairedModelSource {
                     source: declaration.name)
             }
         }
-        return Member(typeName: name, handle: handle, model: model, enums: enums, specification: specification)
+        return Member(typeName: name, handle: handle, model: model, enums: enums, specification: specification,
+            authored: (try? StructModelSyntax.read(declaration))?.generatedMachineFacts)
     }
 }

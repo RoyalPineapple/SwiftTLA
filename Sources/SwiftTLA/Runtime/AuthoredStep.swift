@@ -8,7 +8,13 @@ import SwiftTLADirect
 public func _forEachAuthoredSuccessor<Model>(
     of model: Model, _ body: (inout Model) throws -> Void, _ visit: (Model) throws -> Void
 ) throws {
-    try SwiftTLADirect.forEachSuccessor(of: model, body, visit)
+    let scope = _AuthoredRunScope()
+    try _AuthoredRunScope.$current.withValue(scope) {
+        try SwiftTLADirect.forEachSuccessor(of: model, { model in
+            scope.startRun()
+            try body(&model)
+        }, visit)
+    }
 }
 
 /// Builds the author's struct with every `anyOf` at its first value. The machine then sets the state.
@@ -65,13 +71,86 @@ public func _forEachAuthoredSuccessor<Model>(
     of model: Model, _ body: (inout Model) throws -> Void, effects visit: (Model, [TransitionEffectObservation]) throws -> Void
 ) throws {
     let log = _AuthoredEffectLog()
-    try _AuthoredEffectLog.$current.withValue(log) {
-        try SwiftTLADirect.forEachSuccessor(of: model, { model in
-            // A refused run can leave requests behind. Each run starts with none.
-            _ = log.takeRows()
-            try body(&model)
-        }, { try visit($0, log.takeRows()) })
+    let scope = _AuthoredRunScope()
+    try _AuthoredRunScope.$current.withValue(scope) {
+        try _AuthoredEffectLog.$current.withValue(log) {
+            try SwiftTLADirect.forEachSuccessor(of: model, { model in
+                // A refused run can leave requests behind. Each run starts with none.
+                _ = log.takeRows()
+                scope.startRun()
+                try body(&model)
+            }, { try visit($0, log.takeRows()) })
+        }
     }
+}
+
+/// What `randomElement(from:)` and `printValue` remember across the runs of one step.
+///
+/// A step runs the author's method again from the start for each combination of its `oneOf` choices. The runs of one
+/// step are one evaluation of the action, so the same call must give the same random member in every run, and a value
+/// that an earlier run already printed is not printed again. Calls are told apart by their order in the run, as
+/// `oneOf` choices are.
+@usableFromInline
+final class _AuthoredRunScope: Sendable {
+    @TaskLocal @usableFromInline static var current: _AuthoredRunScope?
+
+    private struct Calls: Sendable {
+        var position = 0
+        var draws: [Int: any Sendable] = [:]
+        var printed: Set<Printed> = []
+    }
+
+    private struct Printed: Hashable, Sendable {
+        let position: Int
+        let text: String
+    }
+
+    private let calls = Locked(Calls())
+
+    @usableFromInline
+    init() {}
+
+    /// Starts one run of the method: its calls count from the first again.
+    @usableFromInline
+    func startRun() { calls.withLock { $0.position = 0 } }
+
+    /// The member this call drew in an earlier run of the step, or a new draw when there is none.
+    /// A new draw is also taken when the earlier member is not in `domain`: an earlier `oneOf` choice changed the set.
+    func draw<Member: Sendable>(from domain: Set<Member>) -> Member {
+        calls.withLock { calls in
+            let position = calls.position
+            calls.position += 1
+            if let earlier = calls.draws[position] as? Member, domain.contains(earlier) { return earlier }
+            let member = anyMember(of: domain)
+            calls.draws[position] = member
+            return member
+        }
+    }
+
+    /// Whether this call prints `text`: false when an earlier run of the step printed the same text at the same call.
+    func admits(printing text: String) -> Bool {
+        calls.withLock { calls in
+            let position = calls.position
+            calls.position += 1
+            return calls.printed.insert(Printed(position: position, text: text)).inserted
+        }
+    }
+}
+
+/// A member of `domain` from the system's random generator, as TLC's `RandomElement` draws one.
+func anyMember<Member>(of domain: Set<Member>) -> Member {
+    // The owner's rule: a partial operation stops the program, and the process that runs the check reports it.
+    guard let member = domain.randomElement() else {
+        preconditionFailure("randomElement(from:) needs a nonempty set; this set is empty, so it has no member to give.")
+    }
+    return member
+}
+
+/// Writes one value that `printValue` prints, where TLC's `Print` and `PrintT` write it: to standard output.
+func printAuthoredValue(_ value: TLAValue) {
+    let text = value.description
+    if let scope = _AuthoredRunScope.current, !scope.admits(printing: text) { return }
+    Swift.print(text)
 }
 
 extension TransitionEffectObservation.Argument {

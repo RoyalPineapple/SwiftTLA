@@ -30,8 +30,37 @@ extension StructModelSyntax {
         }
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
-        func declarations(_ turns: [ActionMethod], procedureTurns: [ActionMethod]) -> String {
+        func declarations(
+            _ turns: [ActionMethod], procedureTurns: [ActionMethod], asyncMethods: [FunctionDeclSyntax], throwing: Set<String>
+        ) -> String {
             var source = "\n"
+            // A model with procedures still steps through the generated step. Its procedure bodies are instance methods
+            // that await turns, and its static process function calls async instance methods. Both need a declaration
+            // that type-checks: an async instance overload per turn, and a static one per async method.
+            if !asyncMethods.isEmpty {
+                for turn in turns + procedureTurns where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {
+                    let function = turn.function
+                    let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
+                    let effects = throwing.contains(function.name.text) ? " async throws" : " async"
+                    let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
+                    source += """
+                    private mutating func \(head)\(effects)\(result) {
+                        Swift.preconditionFailure("Execute the process through its generated Machine.")
+                    }
+
+                    """
+                }
+                for function in asyncMethods {
+                    let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
+                    let result = function.signature.returnClause?.trimmedDescription ?? ""
+                    source += """
+                    private static func \(head) async throws \(result) {
+                        Swift.preconditionFailure("Execute the process through its generated Machine.")
+                    }
+
+                    """
+                }
+            }
             // The process function is static, so each `await` of a turn calls this static twin. It asks the machine for the
             // turn's result. The machine runs the author's instance method on the state.
             for (index, turn) in turns.enumerated() where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {

@@ -1521,7 +1521,14 @@ extension SwiftEmitter {
 
     /// The author's method that `action` runs, when the machine steps through it.
     func authoredMethod(of action: ActionID) -> (name: String, labels: [String?])? {
-        guard stepsThroughAuthoredMethods, let authored = model.surface.authoredStruct,
+        guard stepsThroughAuthoredMethods else { return nil }
+        if model.isPair {
+            // A delivery or a discard is the pair's own step: no method of either model is the whole step.
+            guard let paired = pairedStep(of: action), let method = paired.member.authored?.actions[paired.step.caseName],
+                  method.labels.count == program[action].bindings.count else { return nil }
+            return (paired.step.caseName, method.labels)
+        }
+        guard let authored = model.surface.authoredStruct,
               let api = model.api.actions.first(where: { $0.compiledAction == action }) else { return nil }
         let name = api.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
         guard let method = authored.actions[name], method.labels.count == program[action].bindings.count else { return nil }
@@ -1556,6 +1563,9 @@ extension SwiftEmitter {
         let arguments = zip(labels, action.bindings).map { label, binding in
             label.map { "\($0): \(binder(binding.binder))" } ?? binder(binding.binder)
         }.joined(separator: ", ")
+        if let member = pairedStep(of: action.id)?.member {
+            return try pairedAuthoredStepBody(action, member: member, call: "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))")
+        }
         // State holds the author's own types, so each property moves as it is.
         // A control field is the author's stored property too. The snapshot keeps it outside State, in the type generated code computes with.
         let control = program.layout.variables.filter { stateMemberNames[$0.id] == nil && $0.declaration.origin == .source }
@@ -1576,8 +1586,8 @@ extension SwiftEmitter {
             let argument = lanes.indices.map { fieldArgument(lanes[$0], type: operand, index: $0) }.joined(separator: ", ")
             let signature = fieldArgument("SwiftTLA._authoredEffectText(item.signature)", type: row, index: 0)
             rows = """
-            let _rows = try _effects.map { item in
-                let _arguments = try item.arguments.map { argument in
+            let _rows = _effects.map { item in
+                let _arguments = item.arguments.map { argument in
                     let lanes = argument._lanes
                     return \(try swiftType(operand))(\(argument))
                 }

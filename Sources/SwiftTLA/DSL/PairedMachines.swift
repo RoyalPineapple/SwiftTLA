@@ -498,7 +498,8 @@ extension PairedMachines {
 
     // MARK: Statements
 
-    private static func visit(_ statements: [AlgorithmStatementModel],
+    /// Calls `body` with each statement of `statements` and of the statements nested in them.
+    package static func visit(_ statements: [AlgorithmStatementModel],
                               _ body: (AlgorithmStatementModel) throws -> Void) rethrows {
         for statement in statements {
             try body(statement)

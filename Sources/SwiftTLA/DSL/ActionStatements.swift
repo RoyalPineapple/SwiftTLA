@@ -1,6 +1,7 @@
 import SwiftTLADirect
 
-// The words of a model action. `require` and `oneOf` run: a check or a machine calls the author's compiled method.
+// The words of a model action. `require`, `oneOf`, `randomElement` and `printValue` run: a check or a machine calls the
+// author's compiled method.
 // The compiler also reads them from the action's source for the model's formal meaning.
 
 /// Enables the action only when `condition` holds.
@@ -163,20 +164,29 @@ extension Array.UnboundedDomain: TypedExpression, StateExprConvertible where Ele
     public var stateExpr: StateExpr { expr.stateExpr }
 }
 
-/// Evaluate the TLC diagnostic operation in a model's checking context.
-public func printValue<Value: TLAValueType>(_ value: Value) -> Bool { // swiftlint:disable:this unavailable_function
-    preconditionFailure("Evaluate PrintT through the checker.")
+/// Prints `value` and holds: TLC's `PrintT`. Use it as a condition, `try require(printValue(x))`.
+///
+/// While a machine runs the action, a value that an earlier run of the same step printed at the same call is not
+/// printed again: the runs for each `oneOf` choice are one evaluation of the action.
+public func printValue<Value: TLAValueType>(_ value: Value) -> Bool {
+    printAuthoredValue(value.tlaValue)
+    return true
 }
 
-public func printValue<Value: TLAValueType, Result: TLAValueType>( // swiftlint:disable:this unavailable_function
-    _ value: Value, returning result: Result
-) -> Result {
-    preconditionFailure("Evaluate Print through the checker.")
+/// Prints `value` and gives `result`: TLC's `Print(value, result)`.
+public func printValue<Value: TLAValueType, Result: TLAValueType>(_ value: Value, returning result: Result) -> Result {
+    printAuthoredValue(value.tlaValue)
+    return result
 }
 
-/// Sample one element using the checking context's random stream.
-public func randomElement<Member>(from domain: Set<Member>) -> Member { // swiftlint:disable:this unavailable_function
-    preconditionFailure("Evaluate RandomElement through the checker.")
+/// One member of `domain`, drawn at random: TLC's `RandomElement`. A check follows the member it draws, not every
+/// member; use `oneOf` for a choice that the check must try in full.
+///
+/// While a machine runs the action, every run of one step gets the same member from the same call, so the runs for
+/// the step's `oneOf` choices all see one draw. An empty `domain` stops the program.
+public func randomElement<Member: Sendable>(from domain: Set<Member>) -> Member {
+    if let scope = _AuthoredRunScope.current { return scope.draw(from: domain) }
+    return anyMember(of: domain)
 }
 
 /// The outcome of one atomic turn inside a process. Pending commits the turn and keeps

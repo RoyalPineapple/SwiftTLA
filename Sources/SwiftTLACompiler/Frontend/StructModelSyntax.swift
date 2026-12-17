@@ -98,7 +98,8 @@ package struct StructModelSyntax {
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }))
         }
         // shortcut: these words still trap when the author's method runs. Give each a real answer, then drop this scan.
-        let machineWords: Set<String> = ["isEnabled", "printValue", "randomElement", "position", "isFinished"]
+        // `Checking` is `Checking.level`, which only the generated step can answer: it reads the level from the checking context.
+        let machineWords: Set<String> = ["isEnabled", "position", "isFinished", "Checking"]
         let plain = actions.compactMap(\.function.body).allSatisfy { body in
             !body.tokens(viewMode: .sourceAccurate).contains { machineWords.contains($0.text) }
         }
@@ -431,8 +432,11 @@ package struct StructModelSyntax {
             """
         }
         if let process {
-            source += process.declarations(actions.filter(\.isProcessTurn),
-                procedureTurns: procedures.filter(\.isAsync).flatMap(\.turns))
+            let turns = actions.filter(\.isProcessTurn)
+            let asyncMethods = turns.map(\.function).filter { $0.signature.effectSpecifiers?.asyncSpecifier != nil }
+                + procedures.filter(\.isAsync).map(\.function)
+            source += process.declarations(turns, procedureTurns: procedures.filter(\.isAsync).flatMap(\.turns),
+                asyncMethods: asyncMethods, throwing: throwingMethods)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }

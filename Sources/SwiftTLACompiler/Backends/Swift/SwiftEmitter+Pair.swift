@@ -22,6 +22,114 @@ extension SwiftEmitter {
         }.joined()
     }
 
+    /// The model of the pair whose own `@Action` method `action` is, and its step. Nil for a delivery or a discard.
+    func pairedStep(of action: ActionID) -> (member: PairedModelSurface.Member, step: PairedModelSurface.Step)? {
+        let name = program[action].declaration.name
+        for member in model.pair?.members ?? [] {
+            if let step = member.steps.first(where: { $0.step == name }) { return (member, step) }
+        }
+        return nil
+    }
+
+    /// One step of one model of the pair, as one call of `call` on that model's own struct, built from its fields.
+    ///
+    /// The other model and the other queue stay as they are. The combined model routes the requests of the step:
+    /// a wired request joins this model's queue, every other one stays in the step's requests, marked with the role.
+    /// A step that can add to its queue waits while the queue, not empty before the step, would hold more than its
+    /// capacity: the combining pass puts that condition on exactly the steps whose body adds to the queue.
+    func pairedAuthoredStepBody(_ action: CompiledAction, member: PairedModelSurface.Member, call: String) throws -> String {
+        guard let pair = model.pair,
+              let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectOperand.root }),
+              let requests = program.variableTypes[effects.id], case .array(let row) = requests,
+              case .tuple(let rowFields) = row, rowFields.count == 2, case .array(let operand) = rowFields[1] else {
+            throw unsupported("invalid transition effect observation layout of a pair")
+        }
+        let own = Dictionary(uniqueKeysWithValues: member.fields.map { ($0.variable, $0.name) })
+        func property(_ field: GeneratedMachineAPI.Variable) -> String? {
+            own[program.layout.variables[field.id.ordinal].declaration.name].map { "`\($0)`" }
+        }
+        let load = model.api.variables.compactMap { field in
+            property(field).map { "_model.\($0) = state.state.\(field.swiftIdentifier)" }
+        }
+        let fields = model.api.variables.map { field in
+            "\(field.argumentLabel): " + (property(field).map { "_next.\($0)" } ?? "state.state.\(field.swiftIdentifier)")
+        }.joined(separator: ", ")
+        let queue = "state." + variable(member.queue)
+        let waits = action.body.waitsOnQueueCapacity
+        guard !waits || (member.hasEffects && !member.wiredEffects.isEmpty) else {
+            throw unsupported("a pair step that waits on a queue it cannot add to")
+        }
+        var routing = "", rows = "[]", queued = queue
+        if member.hasEffects {
+            // The same rows as the machine stores requests. The text of a field argument says whether building it can throw.
+            let lanes = ["lanes.tag", "lanes.integer", "SwiftTLA._authoredEffectText(lanes.string)", "lanes.boolean"]
+            let argument = lanes.indices.map { fieldArgument(lanes[$0], type: operand, index: $0) }.joined(separator: ", ")
+            func request(_ signature: String) throws -> String {
+                let fields = fieldArgument("SwiftTLA._authoredEffectText(\(signature))", type: row, index: 0) + ", "
+                    + fieldArgument("_arguments", type: row, index: 1)
+                return (fields.contains("try ") ? "try " : "") + "\(try swiftType(row))(\(fields))"
+            }
+            let marked = "_rows.append(\(try request(String(reflecting: member.role + ".") + " + item.signature")))"
+            let route = member.wiredEffects.isEmpty ? marked : """
+            switch item.signature {
+            case \(member.wiredEffects.map { String(reflecting: $0) }.joined(separator: ", ")):
+                _queue.append(\(try request("item.signature")))
+            default:
+                \(marked)
+            }
+            """
+            routing = """
+            \(member.wiredEffects.isEmpty ? "" : "var _queue = \(queue)")
+            var _rows: \(try swiftType(requests)) = []
+            for item in _effects {
+                let _arguments = \(argument.contains("try ") ? "try " : "")item.arguments.map { argument in
+                    let lanes = argument._lanes
+                    return \(try swiftType(operand))(\(argument))
+                }
+                \(route)
+            }
+            """
+            rows = "_rows"
+            if !member.wiredEffects.isEmpty { queued = "_queue" }
+        }
+        let capacity = !waits ? "" : """
+            guard SwiftTLA._nativeIsEmpty(\(queue)) || _queue.count <= \(pair.capacity) else {
+                context?._recordQueueCapacityRejection()
+                return
+            }
+            """
+        let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
+            let value: String
+            if field.id == member.queue {
+                value = queued
+            } else if field.id == effects.id {
+                value = rows
+            } else if pair.members.contains(where: { $0.queue == field.id }) {
+                value = "state." + variable(field.id)
+            } else {
+                throw unsupported("state outside State in a pair that runs its models' methods")
+            }
+            return ", \(variable(field.id)): \(value)"
+        }.joined()
+        let visitor = member.hasEffects ? ", effects: { _next, _effects in" : ") { _next in"
+        return """
+        \(load.isEmpty ? "let" : "var") _model = SwiftTLA._buildAuthoredModel { \(member.typeName)() }
+        \(load.joined(separator: "\n"))
+        var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+        var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+        defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, { \(call) }\(visitor)
+            \(routing)
+            \(capacity)
+            let candidate = Snapshot(state: State(\(fields))\(hidden))
+            let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+            SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+            if retained { try visit(candidate) }
+        }\(member.hasEffects ? ")" : "")
+        return []
+        """
+    }
+
     func pairedMembers(_ pair: PairedModelSurface) throws -> [DeclSyntax] {
         let owner = model.typeName
         let checked = PairedModelSurface.interleavingName
@@ -262,6 +370,24 @@ extension SwiftEmitter {
         }
         """)
         return declarations
+    }
+}
+
+private extension IRAction {
+    /// The step waits while its queue would hold more than the pair's capacity.
+    var waitsOnQueueCapacity: Bool {
+        var pending = [self]
+        while let node = pending.popLast() {
+            switch node {
+            case .guard_(let value) where value.guardObservation == .queueCapacity: return true
+            case .assign, .unchanged, .guard_: break
+            case .existsAction(_, _, let body), .define(_, _, let body): pending.append(body)
+            case .ifElse(_, let first, let second), .and(let first, let second), .or(let first, let second):
+                pending.append(first)
+                pending.append(second)
+            }
+        }
+        return false
     }
 }
 
