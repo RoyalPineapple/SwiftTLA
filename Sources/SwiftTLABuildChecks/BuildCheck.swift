@@ -16,7 +16,7 @@ public struct BuildCheckResult: Sendable {
     public func decision(policy: BuildCheckPolicy) -> BuildCheckDecision {
         let actions = receipt.counterexample?.steps.compactMap(\.action) ?? []
         let trace = actions.isEmpty ? "" : " Trace: " + actions.joined(separator: " → ") + "."
-        let reasons = receipt.exactIssues.map(\.explanation).joined(separator: "; ")
+        let reasons = receipt.exactIssues.joined(separator: "; ")
         // A property can hold only because a full queue or a VIEW hid a state. The diagnostic states that beside the result.
         let detail = trace + (reasons.isEmpty ? "" : " Search limits: \(reasons).")
         var errors: [BuildCheckDiagnostic] = []
@@ -64,7 +64,7 @@ public enum BuildCheck {
             }
         }
         let issues = coverage.exactExplorationUnmetReasons(requiring: scenario.checking.properties,
-            checkDeadlock: scenario.checking.checkDeadlock).map { issue($0, machine: S.Machine.self, names: names) }
+            checkDeadlock: scenario.checking.checkDeadlock).map { $0.explanation(names: names) }
         let startingPopulationDigest: String? = if issues.isEmpty, case .exhausted(let graph) = report.outcome {
             try? BuildCheckPopulation.digest(report.startingSnapshots.map { try graph.formalProjection(of: $0) })
         } else {
@@ -92,27 +92,6 @@ public enum BuildCheck {
                     forKey: name) == nil else { throw BuildCheckError.inconsistentReport }
         }
         return results
-    }
-
-    private static func issue<M: StateMachine>(
-        _ reason: CheckReport<M>.ExactExplorationUnmetReason, machine: M.Type, names: [M.Property: String]
-    ) -> BuildCheckExactIssue {
-        switch reason {
-        case .projectedSearch: .projectedSearch
-        case .fingerprintComparison: .fingerprintComparison
-        case .startsNotExhaustive(let selection): .startsNotExhaustive(selection)
-        case .searchStopped(let stop): .searchStopped(.init(stop, machine: M.self))
-        case .traversalUnavailable: .traversalUnavailable
-        case .excludedCandidates: .excludedCandidates
-        case .queueCapacityRejections(let count): .queueCapacityRejections(count)
-        case .traversalDependentBehavior: .traversalDependentBehavior
-        case .propertiesNotSelected(let properties): .propertiesNotSelected(properties.compactMap { names[$0] }.sorted())
-        case .propertiesUndetermined(let properties): .propertiesUndetermined(properties.compactMap { names[$0] }.sorted())
-        case .deadlockNotSelected: .deadlockNotSelected
-        case .deadlockUndetermined: .deadlockUndetermined
-        case .fairnessUnavailable: .fairnessUnavailable
-        case .stateLimitIgnored: .stateLimitIgnored
-        }
     }
 
     private static func counterexample<M: PublicDispatchMachine>(

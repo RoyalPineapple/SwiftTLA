@@ -80,7 +80,7 @@ class SupervisorTests(unittest.TestCase):
 
     def test_rejects_a_full_queue_reported_as_success(self):
         self.assertRejected('receipt["scope"]["traversal"]["queueCapacityRejections"] = 1', "lacks exact completion")
-        self.assertRejected('receipt["exactIssues"] = [{"queueCapacityRejections": {"_0": 1}}]', "disposition")
+        self.assertRejected('receipt["exactIssues"] = ["a full message queue rejected steps"]', "disposition")
 
     def test_rejects_a_success_whose_traversal_contradicts_it(self):
         for change in ('["exclusions"]["initialStateCandidates"] = 1', '["exclusions"]["successorStateCandidates"] = 1',
@@ -93,12 +93,12 @@ class SupervisorTests(unittest.TestCase):
                 self.assertRejected('receipt["scope"]["traversal"]' + change, "lacks exact completion")
 
     def test_rejects_every_stated_reason_reported_as_success(self):
-        for reason in ("fairnessUnavailable", "stateLimitIgnored", "excludedCandidates", "a reason added later"):
+        for reason in ("the scenario fairness could not be evaluated", "the search excluded candidates", "a reason added later"):
             with self.subTest(reason):
-                self.assertRejected(f'receipt["exactIssues"] = [{{"{reason}": {{}}}}]', "disposition")
+                self.assertRejected(f'receipt["exactIssues"] = ["{reason}"]', "disposition")
 
     def test_a_full_queue_warns_only_under_the_warn_policy(self):
-        issue = ('receipt["exactIssues"] = [{"queueCapacityRejections": {"_0": 1}}]; output["severity"] = "warning"\n'
+        issue = ('receipt["exactIssues"] = ["a full message queue rejected steps"]; output["severity"] = "warning"\n'
                  'receipt["scope"]["traversal"]["queueCapacityRejections"] = 1')
         self.assertRejected(issue, "disposition")
         warned = self.supervise(issue, "--policy", "warn")

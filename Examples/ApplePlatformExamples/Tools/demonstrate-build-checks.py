@@ -95,7 +95,7 @@ class Build:
     def insufficient(self, strict):
         self.require((self.status != 0) == strict, "only strict mode rejects insufficient evidence")
         severity = "error" if strict else "warning"
-        self.require(re.search(rf"{severity}: .*state limit reached", self.log), f"expected a state limit {severity}")
+        self.require(re.search(rf"{severity}: .*reached its state limit", self.log), f"expected a state limit {severity}")
 
 
 def prepare_client(work):

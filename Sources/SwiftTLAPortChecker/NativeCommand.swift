@@ -205,30 +205,7 @@ package func runNativeReport(arguments: [String], output: (String) -> Void, diag
                 output("Exact exploration requirement met.")
                 return true
             case .insufficient(let reasons):
-                let explanations = reasons.map { reason in
-                    switch reason {
-                    case .projectedSearch: "the search used a VIEW"
-                    case .fingerprintComparison: "the search compared fingerprints"
-                    case .startsNotExhaustive: "the search did not enumerate all legal starts"
-                    case .searchStopped(.stateLimit): "the search reached its state limit"
-                    case .searchStopped(.counterexample): "the search stopped on a counterexample"
-                    case .searchStopped: "the search did not establish exhaustion"
-                    case .traversalUnavailable: "traversal evidence is unavailable"
-                    case .excludedCandidates: "the search excluded candidates"
-                    case .queueCapacityRejections: "a full message queue rejected steps"
-                    case .traversalDependentBehavior: "behavior may depend on the traversal"
-                    case .propertiesNotSelected(let missing):
-                        "required checks were omitted: " + missing.compactMap { scenario.formalPropertyNames[$0] }
-                            .sorted().joined(separator: ", ")
-                    case .propertiesUndetermined(let undecided):
-                        "required checks are undetermined: " + undecided.compactMap { scenario.formalPropertyNames[$0] }
-                            .sorted().joined(separator: ", ")
-                    case .deadlockNotSelected: "deadlock checking was omitted"
-                    case .deadlockUndetermined: "deadlock checking is undetermined"
-                    case .fairnessUnavailable: "the scenario's fairness could not be evaluated"
-                    case .stateLimitIgnored: "the search visited more states than its limit allows"
-                    }
-                }
+                let explanations = reasons.map { $0.explanation(names: scenario.formalPropertyNames) }
                 diagnostic("native report \(id): exact exploration requirement unmet. \(explanations.joined(separator: ", ")).\n")
                 return false
             }

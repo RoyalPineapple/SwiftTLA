@@ -2224,9 +2224,9 @@
   {
     "id": "build-check-hides-full-queue",
     "construct": "reasons a build check is incomplete",
-    "file": "Sources/SwiftTLABuildChecks/BuildCheck.swift",
-    "find": "case .queueCapacityRejections(let count): .queueCapacityRejections(count)",
-    "replace": "case .queueCapacityRejections: .excludedCandidates",
+    "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
+    "find": "case .queueCapacityRejections: \"a full message queue rejected steps\"",
+    "replace": "case .queueCapacityRejections: \"the search excluded candidates\"",
     "expect_layer": "tests",
     "expect_test": "BuildCheckTests/fullQueueIsIncomplete",
     "why": "A build that stops on a full message queue names a state constraint instead, so the author looks for a constraint the model does not have."

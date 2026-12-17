@@ -140,6 +140,30 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         case fairnessUnavailable
         /// A scenario's own search visited more states than the requested limit allows.
         case stateLimitIgnored
+
+        package func explanation(names: [Machine.Property: String]) -> String {
+            func list(_ properties: Set<Machine.Property>) -> String {
+                properties.compactMap { names[$0] }.sorted().joined(separator: ", ")
+            }
+            return switch self {
+            case .projectedSearch: "the search used a VIEW"
+            case .fingerprintComparison: "the search compared fingerprints"
+            case .startsNotExhaustive: "the search did not enumerate all legal starts"
+            case .searchStopped(.stateLimit): "the search reached its state limit"
+            case .searchStopped(.counterexample): "the search stopped on a counterexample"
+            case .searchStopped(.exhausted): "the search did not establish exhaustion"
+            case .traversalUnavailable: "traversal evidence is unavailable"
+            case .excludedCandidates: "the search excluded candidates"
+            case .queueCapacityRejections: "a full message queue rejected steps"
+            case .traversalDependentBehavior: "behavior may depend on the traversal"
+            case .propertiesNotSelected(let missing): "required checks were omitted: " + list(missing)
+            case .propertiesUndetermined(let undecided): "required checks are undetermined: " + list(undecided)
+            case .deadlockNotSelected: "deadlock checking was omitted"
+            case .deadlockUndetermined: "deadlock checking is undetermined"
+            case .fairnessUnavailable: "the scenario's fairness could not be evaluated"
+            case .stateLimitIgnored: "the search visited more states than its limit allows"
+            }
+        }
     }
 
     /// Evidence that the requested checks have definite observations from complete exact exploration.

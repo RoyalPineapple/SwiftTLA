@@ -44,15 +44,16 @@ struct BuildCheckCustomScenarioTests {
     @Test("A handwritten scenario whose fairness cannot be evaluated is not a complete check")
     func unavailableFairnessIsIncomplete() throws {
         try expectIncomplete(HandwrittenScenario(violate: false, behavior: .specification, failsFairness: true),
-                             maximumStates: 8, issue: .fairnessUnavailable)
+                             maximumStates: 8, issue: "the scenario's fairness could not be evaluated")
     }
 
     @Test("A handwritten scenario that searches past the requested limit is not a complete check")
     func ignoredStateLimitIsIncomplete() throws {
-        try expectIncomplete(HandwrittenScenario(violate: false, ownLimit: 8), maximumStates: 1, issue: .stateLimitIgnored)
+        try expectIncomplete(HandwrittenScenario(violate: false, ownLimit: 8), maximumStates: 1,
+                             issue: "the search visited more states than its limit allows")
     }
 
-    private func expectIncomplete(_ scenario: HandwrittenScenario, maximumStates: Int, issue: BuildCheckExactIssue) throws {
+    private func expectIncomplete(_ scenario: HandwrittenScenario, maximumStates: Int, issue: String) throws {
         let request = try BuildCheckRequest(name: "handwritten", scenario: scenario, maximumStates: maximumStates, timeoutSeconds: 30)
         let tools = ["checker": "custom-scenario-control"]
         let result = try BuildCheck.run(request: request, scenario: scenario, origin: .init(runID: "incomplete", toolVersions: tools))

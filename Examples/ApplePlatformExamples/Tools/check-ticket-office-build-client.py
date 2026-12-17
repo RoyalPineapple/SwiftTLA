@@ -78,7 +78,7 @@ def main():
     run("invalid-budget", "--maximum-states", "0", status=2, diagnostic=r"error: .*positive finite limits")
     for policy, status, severity in (("warn", 0, "warning"), ("strict", 1, "error")):
         run(f"cap-{policy}", "--maximum-states", "1", "--policy", policy, status=status, stop="stateLimit",
-            diagnostic=rf"{severity}: .*state limit reached")
+            diagnostic=rf"{severity}: .*reached its state limit")
         run(f"timeout-{policy}", "--timeout", "0.000001", "--policy", policy, status=status, stop="timeout",
             diagnostic=rf"{severity}: .*timed out")
     anticipated = run("anticipated-counterexample", "--reserve-first", "false", "--expect", "violated",

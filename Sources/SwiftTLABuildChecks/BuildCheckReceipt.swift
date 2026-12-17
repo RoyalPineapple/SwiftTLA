@@ -28,50 +28,6 @@ enum BuildCheckStop: String, Codable, Sendable {
         case .stateLimit: self = .stateLimit
         }
     }
-
-    var explanation: String {
-        switch self {
-        case .exhausted: "search exhausted"
-        case .counterexample: "stopped on a counterexample"
-        case .stateLimit: "state limit reached"
-        }
-    }
-}
-
-enum BuildCheckExactIssue: Codable, Equatable, Sendable {
-    case projectedSearch
-    case fingerprintComparison
-    case startsNotExhaustive(NativeStartingSelection)
-    case searchStopped(BuildCheckStop)
-    case traversalUnavailable
-    case excludedCandidates
-    case queueCapacityRejections(Int)
-    case traversalDependentBehavior
-    case propertiesNotSelected([String])
-    case propertiesUndetermined([String])
-    case deadlockNotSelected
-    case deadlockUndetermined
-    case fairnessUnavailable
-    case stateLimitIgnored
-
-    var explanation: String {
-        switch self {
-        case .projectedSearch: "search used VIEW"
-        case .fingerprintComparison: "search compared 64-bit fingerprints"
-        case .startsNotExhaustive(let selection): "all legal starts were not established (\(selection.rawValue))"
-        case .searchStopped(let stop): stop.explanation
-        case .traversalUnavailable: "traversal evidence is unavailable"
-        case .excludedCandidates: "the traversal excluded candidates"
-        case .queueCapacityRejections(let count): "a full message queue refused \(count == 1 ? "1 step" : "\(count) steps")"
-        case .traversalDependentBehavior: "behavior may depend on traversal"
-        case .propertiesNotSelected(let names): "missing selected properties \(names.joined(separator: ", "))"
-        case .propertiesUndetermined(let names): "undetermined properties \(names.joined(separator: ", "))"
-        case .deadlockNotSelected: "deadlock was not selected"
-        case .deadlockUndetermined: "deadlock is undetermined"
-        case .fairnessUnavailable: "the scenario's fairness could not be evaluated"
-        case .stateLimitIgnored: "the search visited more states than the limit allows"
-        }
-    }
 }
 
 struct BuildCheckTraversal: Codable, Equatable, Sendable {
@@ -201,7 +157,8 @@ public struct BuildCheckReceipt: Codable, Equatable, Sendable {
     let startingPopulationDigest: String?
     let properties: [String: BuildCheckObservation]
     let deadlock: BuildCheckObservation?
-    let exactIssues: [BuildCheckExactIssue]
+    /// The check report's explanation of each reason that the search is not exact and complete.
+    let exactIssues: [String]
     let propertyLocations: [String: AuthoredBranchLocation]
     let counterexample: BuildCheckCounterexample?
     let summary: String

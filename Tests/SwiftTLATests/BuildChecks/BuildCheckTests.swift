@@ -64,7 +64,7 @@ struct BuildCheckTests {
         let full = Scenario.run("capped", configuration: .init(violate: false), checking: [.bounded], deadlock: nil)
         let capped = try BuildCheck.run(request: request(for: full, limit: 1), scenario: full, origin: origin)
         #expect(capped.receipt.scope.stop == .stateLimit)
-        #expect(capped.receipt.exactIssues.contains(.searchStopped(.stateLimit)))
+        #expect(capped.receipt.exactIssues.contains("the search reached its state limit"))
         #expect(capped.decision(policy: .warn).severity == .warning)
         #expect(capped.decision(policy: .strict).severity == .error)
         #expect(!capped.receipt.matchesCache(request: capped.receipt.request, toolVersions: origin.toolVersions))
@@ -73,7 +73,7 @@ struct BuildCheckTests {
             deadlock: nil, view: .collapse)
         let viewed = try BuildCheck.run(request: request(for: projected), scenario: projected, origin: origin)
         #expect(viewed.receipt.scope.identity == .view)
-        #expect(viewed.receipt.exactIssues.contains(.projectedSearch))
+        #expect(viewed.receipt.exactIssues.contains("the search used a VIEW"))
         #expect(viewed.decision(policy: .warn).severity == .warning)
         #expect(viewed.decision(policy: .strict).severity == .error)
         #expect(!viewed.receipt.matchesCache(request: viewed.receipt.request, toolVersions: origin.toolVersions))
@@ -95,11 +95,11 @@ struct BuildCheckTests {
             #expect(checked.receipt.properties.values.map(\.observed) == [.satisfied])
             let rejected = try #require(checked.receipt.scope.traversal?.queueCapacityRejections)
             #expect(rejected > 0)
-            #expect(checked.receipt.exactIssues == [.queueCapacityRejections(rejected)])
+            #expect(checked.receipt.exactIssues == ["a full message queue rejected steps"])
             #expect(checked.decision(policy: .warn).severity == .warning)
             let strict = checked.decision(policy: .strict)
             #expect(strict.severity == .error)
-            #expect(strict.diagnostics.first?.message.contains("a full message queue refused") == true)
+            #expect(strict.diagnostics.first?.message.contains("a full message queue rejected steps") == true)
             #expect(!checked.receipt.matchesCache(request: request, toolVersions: origin.toolVersions))
         }
         #expect(!FileManager.default.fileExists(atPath: directory.path))
@@ -117,12 +117,12 @@ struct BuildCheckTests {
             expectingViolations: [.NoThreeWaiting], deadlock: nil)
         let queueRequest = try BuildCheckRequest(name: "queue", scenario: queue, maximumStates: 100, timeoutSeconds: 30)
         let full = try diagnostic(BuildCheck.run(request: queueRequest, scenario: queue, origin: origin))
-        #expect(full.contains("was satisfied, expected violated. Search limits: a full message queue refused "))
+        #expect(full.contains("was satisfied, expected violated. Search limits: a full message queue rejected steps."))
 
         let projected = Scenario.run("viewed", configuration: .init(violate: true), checking: [],
             expectingViolations: [.bounded], deadlock: nil, view: .collapse)
         let viewed = try diagnostic(BuildCheck.run(request: request(for: projected), scenario: projected, origin: origin))
-        #expect(viewed.contains("bounded was satisfied, expected violated. Search limits: search used VIEW"))
+        #expect(viewed.contains("bounded was satisfied, expected violated. Search limits: the search used a VIEW"))
 
         // The control: an exact, complete search has no limits to state.
         let safe = Scenario.run("safe", configuration: .init(violate: false), checking: [],
