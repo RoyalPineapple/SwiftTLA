@@ -8,17 +8,17 @@ The goal is a supported Swift model that can be checked during a build, diagnose
 
 ## Scoreboard
 
-The next decision is whether [#504](https://github.com/RoyalPineapple/SwiftTLA/pull/504) is ready to leave draft. Keep its tested revision separate from later optimization work.
+11A landed on 17 December 2026 as [`e30e9d5b`](https://github.com/RoyalPineapple/SwiftTLA/commit/e30e9d5b2311c65d6b87fb16ef09bd7e3780648b), with a tree identical to the tested head. The next step is the 11B pull request.
 
 | PR | Implementation | Validation | Merged | Remaining decision |
 |---|---|---|---|---|
-| 11A · Integrity | #504 at `974a1b11` | [Product CI passed](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/50010149725) | No, draft | Review targeted results and land the baseline. |
-| 11B · Simplification | Partial in 11A | Traversal alternatives unmeasured | No | Select the smallest qualifying implementation and close compiler retirements. |
-| 11C · Runtime | Local write-history changes | Focused results only | No | Qualify deletions, visibility and performance on the assembled base. |
-| 11D · Evidence | Typed completion and replay in 11A | Consumer and policy comparison pending | No | Settle the ordinary comparison default and verify every reporting surface. |
-| 11E · Verification | Design and experiments | No integrated client result | No | Demonstrate a build failure, repair and correct reuse. |
+| 11A · Integrity | [#504](https://github.com/RoyalPineapple/SwiftTLA/pull/504) at `974a1b11` | [Product CI passed](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/50010149725). Five local native and TLC comparisons matched. | [`e30e9d5b`](https://github.com/RoyalPineapple/SwiftTLA/commit/e30e9d5b2311c65d6b87fb16ef09bd7e3780648b) | None. |
+| 11B · Simplification | Written on unpublished branches | In progress, no result yet | No | Pass the combined build and tests, choose the traversal and close compiler retirements. |
+| 11C · Runtime | Write history, initialization and sharing changes written | In progress, no result yet | No | Measure each change, then keep or remove it. |
+| 11D · Evidence | Controls, three fixes and the benchmark script written | Swift not yet built | No | Run the controls, then measure against the locked 1.20 ratio. |
+| 11E · Verification | Build checks moved onto the 11A code. External client and demonstration written | Swift not yet built | No | Demonstrate a build failure, repair and correct reuse. |
 
-The [11A Ubuntu job](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/50010149725/job/154157572530) recorded 2,563 tests in 456 suites and 93 required semantic observations. Both Apple jobs passed. The separate remote-client dispatch was skipped. This is product CI evidence only.
+The [11A Ubuntu job](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/50010149725/job/154157572530) recorded 2,563 tests in 456 suites and 93 required semantic observations. Both Apple jobs passed. The separate remote-client dispatch was skipped. This is product CI evidence only. At the same head, native search and pinned TLC on the generated TLA+ matched on complete graphs for hour-clock, binary-search, token-ring and bakery. die-hardest-global-freeze matched its expected violation and stopped there. Seeded bugs are a known gap: 23 rows no longer match the source, 16 of them from before #504. 11B repairs them.
 
 The local 11C experiment at `91697497` relative to `974a1b11` removed 828 lines net from 11 generated engines and added 117 net in five compiler files. Local runs reported 13 focused tests and 51 probe tests. Reconcile this work before editing. Repeat affected checks on the assembled candidate before counting it as qualified.
 
