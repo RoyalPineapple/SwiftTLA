@@ -16,6 +16,8 @@ package enum ModelSourceCompiler {
 
     /// The attribute that makes a declaration a model. A client chooses the name of its plugin's model macro, and syntax
     /// does not say what a name refers to. So on a struct, any attribute that is not known to be something else counts.
+    /// So `@Other struct S` with an `@Action` gets no placement error when `@Other` is a macro that is not a model. A marker
+    /// sees only the spelling of the attributes around it, where `@Other` and a client's `@TicketModel` look the same.
     /// One that has a model argument comes first. On other declarations only `@TLAModel` counts, so that it can be rejected.
     package static func modelAttribute(in declaration: some DeclGroupSyntax) -> AttributeSyntax? {
         let attributes = declaration.attributes.compactMap { $0.as(AttributeSyntax.self) }
