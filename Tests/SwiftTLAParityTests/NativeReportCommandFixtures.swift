@@ -16,6 +16,13 @@ private let diagnosticModels: [PortModel] = [
     .init(id: "report-clock", file: #filePath, scenarios: {
         ReportCommandClock.scenarios()
     }),
+    .init(id: "report-starts", file: #filePath, scenarios: {
+        [ExactReportCommandScenario(base: .run("partial", checking: [.phaseIsBit], deadlock: nil)),
+         ExactReportCommandScenario(base: .run("sampled", checking: [.phaseIsBit], deadlock: nil), claimsEveryStartWhileSampling: true)]
+    }),
+    .init(id: "report-constraint", file: #filePath, scenarios: {
+        [ReportCommandConstraint.Machine.ValidationScenario.run("excluded", checking: [.belowFour], deadlock: nil)]
+    }),
 ]
 
 // The command decodes the complete published manifest before selecting a diagnostic scenario.
@@ -69,12 +76,34 @@ struct ReportCommandClock {
     }
 }
 
+@TLAModel
+struct ReportCommandConstraint {
+    var value: Int = oneOf(0...1)
+
+    @Action("stateExcluded") mutating func stateExcluded() {
+        require(value == 0)
+        value = 2
+    }
+
+    @Action("actionExcluded") mutating func actionExcluded() {
+        require(value == 0)
+        value = 3
+    }
+
+    @Constraint var admitted: Bool { value == 0 }
+    @ActionConstraint(on: \Self.value) func allowed(_ before: Int, _ after: Int) -> Bool { after != 3 }
+    @Invariant("belowFour") var belowFour: Bool { value < 4 }
+}
+
 struct ExactReportCommandScenario: ModelValidationScenario {
     typealias Machine = ReportCommandHistory.Machine
     typealias Property = Machine.Property
 
     let base: Machine.ValidationScenario
+    var claimsEveryStartWhileSampling = false
 
+    var usesSampledInitialStates: Bool { claimsEveryStartWhileSampling }
+    var enumeratesAllInitialStates: Bool { claimsEveryStartWhileSampling }
     static var modelDeclarationName: String { Machine.ValidationScenario.modelDeclarationName }
     var name: String { base.name }
     var displayName: String { base.displayName }

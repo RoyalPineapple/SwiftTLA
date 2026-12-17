@@ -40,3 +40,30 @@ struct RepeatableViewedCycle {
     @Temporal("reachesEnd") var reachesEnd: TemporalProperty { .eventually(history == 2) }
     @StateView("phaseOnly") var phaseOnly: Int { phase }
 }
+
+/// The concrete loop is (2, 1) → (1, 1) → (2, 1). Identity by phase merges (1, 1) with the terminal (1, 0),
+/// which breadth-first search reaches one step earlier.
+@TLAModel
+struct CycleHiddenByView {
+    var phase: Int = 0
+    var lane: Int = 0
+
+    @Action("finish", fairness: .weak) mutating func finish() {
+        require(phase == 0)
+        phase = 1
+    }
+
+    @Action("enter", fairness: .weak) mutating func enter() {
+        require(phase == 0)
+        phase = 2
+        lane = 1
+    }
+
+    @Action("turn", fairness: .weak) mutating func turn() {
+        require(lane == 1)
+        phase = 3 - phase
+    }
+
+    @Temporal("finishes") var finishes: TemporalProperty { .eventually(phase == 1 && lane == 0) }
+    @StateView("phaseOnly") var phaseOnly: Int { phase }
+}

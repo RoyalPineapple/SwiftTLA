@@ -308,6 +308,55 @@ struct ViewWitnessReplayTests {
         }
     }
 
+    @Test("a fair cycle that closes concretely is not claimed, or ruled out, when VIEW breaks it")
+    func concreteCycleCanDisappearFromAView() throws {
+        typealias Machine = CycleHiddenByView.Machine
+        let start = try Machine.makeMachine()
+        var walker = start
+        try walker.send(.enter)
+        let loop = walker.snapshot
+        try walker.send(.turn)
+        let turned = walker.snapshot
+        #expect(turned != loop)
+        try walker.send(.turn)
+        #expect(walker.snapshot == loop)
+
+        let full = try Machine.ValidationScenario.run("full", checking: [], expectingViolations: [.finishes], deadlock: nil)
+            .checkReport(maximumStates: 4, stateComparison: .exact)
+        guard case .exhausted(let graph) = full.outcome else {
+            Issue.record("Expected four complete states")
+            return
+        }
+        let replay = try #require(try graph.replayFairCycle(for: .finishes, from: start))
+        #expect(Set(replay.witness.cycle) == [loop, turned])
+        #expect(full.propertyResults[.finishes]?.observed == .violated)
+        #expect(full.selectionSummary == .metWithinScope)
+        guard case .complete(let completion) = full.coverage.exactExplorationEvidence(requiring: [.finishes]) else {
+            Issue.record("An exhausted exact search with an expected violation is still complete")
+            return
+        }
+        #expect(completion.coverage.propertyResults[.finishes]?.observed == .violated)
+        #expect(completion.coverage.propertyResults[.finishes]?.expected == .violated)
+
+        let reduced = try Machine.ValidationScenario.run("reduced", checking: [.finishes], deadlock: nil, view: .phaseOnly)
+            .checkReport(maximumStates: 4, stateComparison: .exact)
+        guard case .exhausted(let projected) = reduced.outcome else {
+            Issue.record("Expected three representatives")
+            return
+        }
+        let redirected = try #require(projected.transitions[loop]?.first)
+        #expect(redirected.target != turned)
+        #expect(projected.transitions[redirected.target]?.isEmpty == true)
+        #expect(projected.transitions.count == 3)
+        #expect(projected.temporalResults[.finishes]?.status == .unavailable)
+        #expect(projected.temporalResults[.finishes]?.reason == .viewOmittedSnapshots)
+        #expect(try projected.replayFairCycle(for: .finishes, from: start) == nil)
+        #expect(reduced.propertyResults[.finishes]?.observed == nil)
+        #expect(reduced.selectionSummary == .undetermined)
+        #expect(reduced.coverage.exactExplorationUnmetReasons(requiring: [.finishes])
+            == [.projectedSearch, .propertiesUndetermined([.finishes])])
+    }
+
     @Test("reversing two merged starts keeps concrete findings and discloses a missed goal")
     func initialSnapshotOmissionIsDetectedWithoutAnyRedirectedEdge() throws {
         typealias Machine = ViewLassoCounter.Machine

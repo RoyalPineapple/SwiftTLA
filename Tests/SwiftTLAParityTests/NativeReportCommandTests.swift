@@ -169,6 +169,27 @@ struct NativeReportCommandTests {
         #expect(ordinary.output.contains("State comparison · 64-bit fingerprints\n"))
     }
 
+    @Test("An exhausted strict search is refused for partial starts, sampled starts and excluded candidates", arguments: [
+        ("diagnostic-report-starts-partial", "the search did not enumerate all legal starts",
+         "1 starting candidate (configured candidates)", "phaseIsBit"),
+        ("diagnostic-report-starts-sampled", "the search did not enumerate all legal starts",
+         "1 starting candidate (sampled candidates)", "phaseIsBit"),
+        ("diagnostic-report-constraint-excluded", "the search excluded candidates",
+         "excluded candidates 1 initial, 1 state, 1 action", "belowFour")
+    ])
+    func strictReportNamesMissingScope(id: String, refusal: String, scope: String, property: String) throws {
+        let result = invokeReport(id, limit: 3, options: ["--require-exact"])
+        #expect(result.status == 2)
+        #expect(result.diagnostics.hasSuffix("exact exploration requirement unmet. \(refusal).\n"), "\(result.diagnostics)")
+        let summary = try #require(result.output.split(separator: "\n").dropFirst().first)
+        #expect(summary.contains(scope), "\(summary)")
+        #expect(summary.contains("exact equality"))
+        #expect(summary.contains("search exhausted within 3-state limit"))
+        #expect(summary.hasSuffix("selected requirements MET WITHIN SCOPE"))
+        #expect(result.output.contains("\(property)  HELD in every checked state · expected to hold"))
+        #expect(!result.output.contains("Exact exploration requirement met."))
+    }
+
     @Test("Strict admission preserves a decisive expected violation without treating it as exhaustive")
     func strictReportRetainsDecisiveFinding() {
         let result = invokeReport("diagnostic-report-history-expected", limit: 3,

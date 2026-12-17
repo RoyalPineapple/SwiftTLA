@@ -164,6 +164,22 @@ final class NativeCoverageClientTests: XCTestCase {
         XCTAssertFalse(limited.description.contains("COUNTEREXAMPLE"))
     }
 
+    func testExcludedCandidatesCannotSupplyExactCompletion() throws {
+        let report = try ConstraintReport.Machine.ValidationScenario.run("excluded", checking: [], deadlock: nil)
+            .checkReport(maximumStates: 1, stateComparison: .exact)
+        XCTAssertEqual(report.coverage.stopReason, .exhausted)
+        XCTAssertTrue(report.coverage.context.enumeratesAllInitialStates)
+        guard case .insufficient(let reasons) = report.coverage.exactExplorationEvidence(requiring: []),
+              case .excludedCandidates(let excluded)? = reasons.first else {
+            return XCTFail("A constrained search supplied completion for the unconstrained state space")
+        }
+        XCTAssertEqual(reasons.count, 1)
+        XCTAssertEqual(excluded.initialStateCandidates, 1)
+        XCTAssertEqual(excluded.successorStateCandidates, 1)
+        XCTAssertEqual(excluded.actionCandidates, 1)
+        XCTAssertEqual(excluded.frozenCandidates, 0)
+    }
+
     func testClockDefaultDescriptionBoundsTheStartPreview() throws {
         let clock = try ClockModel.Machine.makeMachine(.init(hour: 16, minute: 19, second: 59))
         let current = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 1, stateComparison: .exact)

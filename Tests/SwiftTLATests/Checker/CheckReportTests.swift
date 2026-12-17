@@ -116,6 +116,13 @@ struct CheckReportTests {
         #expect(Set(sampledReport.startingSnapshots.map(\.state.chosen)).count == 2)
         #expect(fullReport.context.startingSelection == .configuredCandidates)
         #expect(Set(fullReport.startingSnapshots.map(\.state.chosen)) == [1, 2, 3])
+        // Both graphs exhaust. Only the one from every legal start can support exact completion.
+        let exactSample = try sample.checkReport(maximumStates: 8, stateComparison: .exact).coverage
+        #expect(exactSample.stopReason == .exhausted)
+        #expect(!exactSample.context.enumeratesAllInitialStates)
+        #expect(exactSample.exactExplorationUnmetReasons(requiring: []) == [.startsNotExhaustive(.sampledCandidates)])
+        #expect(try full.checkReport(maximumStates: 8, stateComparison: .exact).coverage
+            .exactExplorationUnmetReasons(requiring: []).isEmpty)
         var generator = SystemRandomNumberGenerator()
         let simulation = try sample.simulationReport(using: &generator)
         #expect(simulation.startingSelection == .sampledCandidates)

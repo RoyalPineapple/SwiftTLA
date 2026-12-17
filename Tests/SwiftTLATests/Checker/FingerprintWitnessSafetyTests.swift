@@ -55,6 +55,25 @@ struct FingerprintWitnessSafetyTests {
         #expect(try start.replay(violation).snapshot.complete.state.value == 1)
     }
 
+    @Test("A collided search cannot supply exact completion, and an exact request finds the hidden state")
+    func collisionCannotSatisfyAnExactRequest() throws {
+        let hashed = try CollidingFingerprintScenario().checkReport(maximumStates: 3, stateComparison: .fingerprint64)
+        #expect(hashed.coverage.stopReason == .exhausted)
+        #expect(hashed.coverage.context.traversal?.distinctStates == 1)
+        #expect(hashed.selectionSummary == .undetermined)
+        guard case .insufficient(let reasons) = hashed.coverage.exactExplorationEvidence(requiring: [.BeforeTerminal]) else {
+            Issue.record("Issued exact completion for a search that lost two of three states")
+            return
+        }
+        #expect(reasons == [.fingerprintComparison, .propertiesUndetermined([.BeforeTerminal])])
+
+        let exact = try CollidingFingerprintScenario().checkReport(maximumStates: 3, stateComparison: .exact)
+        #expect(exact.stateComparison == .exact)
+        #expect(exact.propertyResults[.BeforeTerminal]?.observed == .violated)
+        #expect(exact.selectionSummary == .failed)
+        #expect(exact.coverage.exactExplorationUnmetReasons(requiring: [.BeforeTerminal]) == [.searchStopped(.counterexample)])
+    }
+
     @Test("A graph that lost snapshots to a collision is not exported as a complete full-state run")
     func collidedGraphIsNotExportedAsComplete() throws {
         typealias Scenario = FingerprintCollisionModel.Machine.ValidationScenario
@@ -88,6 +107,23 @@ struct FingerprintCollisionModel {
     @Reachable("Terminal") var terminal: Bool { value == 2 }
     @Temporal("EventuallyTerminal") var eventuallyTerminal: TemporalProperty { .eventually(value == 2) }
     @Fairness var progress: FairnessRule<Action> { .weak(.next) }
+}
+
+private struct CollidingFingerprintScenario: ModelValidationScenario {
+    typealias Machine = CollidingFingerprintMachine
+    typealias Property = Machine.Property
+
+    let name = "collision"
+    let displayName = "Collision"
+    let compilationIdentity = ""
+    let behavior = ModelBehavior.specification
+    let checking = ModelChecks<Property>(properties: [.BeforeTerminal], checkDeadlock: false)
+    let expectations: [Property: ValidationExpectation] = [.BeforeTerminal: .satisfied]
+    let deadlockExpectation: ValidationExpectation? = nil
+    let enumeratesAllInitialStates = true
+    var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
+
+    func initialMachines() throws -> [Machine] { [.init(generated: try Machine.Generated.makeMachine())] }
 }
 
 /// The test changes the fingerprint only. Snapshot equality, actions, and checks all use the generated machine.
