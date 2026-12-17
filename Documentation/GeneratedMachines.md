@@ -36,7 +36,7 @@ import SwiftTLAMacros
 struct BoundedCounter {
     var value = 0
 
-    @Process("boundedCounter") mutating func count() async throws {
+    @Process("boundedCounter") static func count() async throws {
         try await advance()
     }
 
