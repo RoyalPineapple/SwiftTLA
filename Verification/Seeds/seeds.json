@@ -1862,16 +1862,6 @@
     "why": "A switch resolved against another enum with the same name is accepted, so its arms no longer correspond to the subject's declared cases."
   },
   {
-    "id": "refinement-mapping-binds-foreign-abstract-module",
-    "construct": "refinement mapping",
-    "file": "Sources/SwiftTLACompiler/IR/IRProgram.swift",
-    "find": "guard source.abstract.identity == abstract.identity else {",
-    "replace": "guard source.abstract.layout.variables.count == abstract.layout.variables.count else {",
-    "expect_layer": "tests",
-    "expect_test": "RefinementDeclarationTests/rejectsForeignAbstractOwner",
-    "why": "A mapping for one module binds to the same-named variable of another, and the refinement is checked against the wrong behavior."
-  },
-  {
     "id": "direct-machine-declares-update-type",
     "construct": "update type of a machine whose steps each have one outcome",
     "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Machine.swift",

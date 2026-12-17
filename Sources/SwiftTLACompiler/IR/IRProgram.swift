@@ -311,17 +311,15 @@ package struct CompiledRefinementProgram: Sendable {
     package let abstract: IRProgram
     package private(set) var variableMappings: [BoundRefinementVariable]
 
-    init(source: CompiledRefinement, abstract: IRProgram) throws {
-        guard source.abstract.identity == abstract.identity else {
-            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .binding,
-                path: "refinements.\(source.name).mappings", expected: "the mapped abstract module",
-                actual: "a different abstract program", nextSafeAction: "Compile the abstract module with its original configuration.")
-        }
+    init(source: CompiledRefinement, types: CompiledTypeContext,
+         resolveSourceType: (String) throws -> CompiledValueType) throws {
         id = source.id
         name = source.name
         instance = source.instance
         self.operator = source.operator
-        self.abstract = abstract
+        // The mappings name the variables of this same module.
+        abstract = try Pipeline.typedIR(CompiledTypeInputs(compilation: source.abstract,
+            types: types, resolveSourceType: resolveSourceType))
         variableMappings = source.variableMappings
     }
 

@@ -90,10 +90,8 @@ package final class CompiledTypeInputs: Sendable {
         types: CompiledTypeContext,
         resolveSourceType: (String) throws -> CompiledValueType
     ) throws {
-        refinements = try compilation.refinements.map { refinement in
-            let abstractInputs = try CompiledTypeInputs(compilation: refinement.abstract,
-                types: types, resolveSourceType: resolveSourceType)
-            return try .init(source: refinement, abstract: Pipeline.typedIR(abstractInputs))
+        refinements = try compilation.refinements.map {
+            try .init(source: $0, types: types, resolveSourceType: resolveSourceType)
         }
         generatedRefinements = compilation.generatedRefinements
         identity = compilation.identity
