@@ -79,7 +79,7 @@ struct CapturedBuildCheckInputs: Encodable, Equatable {
             let path = String(cString: image)
             guard path.hasPrefix("/") else { throw BuildCheckInputError.unavailable }
             // Apple system images can reside only in the dyld shared cache. The key also binds the OS build.
-            if path.hasPrefix("/usr/lib/") || path.hasPrefix("/System/Library/") {
+            if BuildCheckMachO.isOperatingSystemImage(path) {
                 return File(role: "system", path: path, digest: "operating-system")
             }
             return try File(role: "loaded", path: path, digest: BuildCheckMachO.diskBackedIdentity(at: index, path: path))
@@ -118,6 +118,11 @@ struct CapturedBuildCheckInputs: Encodable, Equatable {
 
 #if os(macOS)
 enum BuildCheckMachO {
+    /// A path that climbs out of a system directory names an ordinary file, whose bytes belong in the key.
+    static func isOperatingSystemImage(_ path: String) -> Bool {
+        (path.hasPrefix("/usr/lib/") || path.hasPrefix("/System/Library/")) && !path.split(separator: "/").contains("..")
+    }
+
     static func diskBackedIdentity(at index: UInt32, path: String) throws -> String {
         guard path.hasPrefix("/"), let header = _dyld_get_image_header(index), let loadedUUID = uuid(in: header) else {
             throw BuildCheckInputError.unavailable

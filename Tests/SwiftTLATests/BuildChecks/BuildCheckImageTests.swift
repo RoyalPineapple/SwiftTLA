@@ -28,6 +28,14 @@ struct BuildCheckImageTests {
         #expect(after != BuildCheckMachO.identity(loadedUUID: anotherImage, fileDigest: replacementDigest))
     }
 
+    @Test("Only an image inside a system directory is identified by the operating system build")
+    func rejectsSystemPathEscape() {
+        #expect(BuildCheckMachO.isOperatingSystemImage("/usr/lib/swift/libswiftCore.dylib"))
+        #expect(BuildCheckMachO.isOperatingSystemImage("/System/Library/Frameworks/Foundation.framework/Foundation"))
+        #expect(!BuildCheckMachO.isOperatingSystemImage("/usr/lib/../local/lib/libHelper.dylib"))
+        #expect(!BuildCheckMachO.isOperatingSystemImage("/usr/local/lib/libHelper.dylib"))
+    }
+
     @Test("A malformed, absent or ambiguous LC_UUID cannot identify a loaded image")
     func rejectsUnavailableUUID() throws {
         let expected = try #require(UUID(uuidString: "10203040-5060-7080-90A0-B0C0D0E0F000"))
