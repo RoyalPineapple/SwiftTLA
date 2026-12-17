@@ -180,18 +180,9 @@ struct SimulationCheckingTests {
         #expect(Set(retained.transitions.keys.map { $0.state.value }) == [0])
         #expect(retained.temporalResults[.EventuallyOne]?.status == .vacuous)
 
-        let exhaustive = SampledFairTemporalModel.Machine.ValidationScenario(
-            name: scenario.name, displayName: scenario.displayName, interactions: scenario.interactions,
-            checking: scenario.checking,
-            checkingMode: .exhaustive, behavior: scenario.behavior,
-            selectedSymmetry: scenario.selectedSymmetry,
-            selectedFairnessProfile: scenario.selectedFairnessProfile,
-            selectedFairnessProfileName: scenario.selectedFairnessProfileName,
-            selectedView: scenario.selectedView, selectedPostcondition: scenario.selectedPostcondition,
-            postconditionName: scenario.postconditionName,
-            postconditionExpectation: scenario.postconditionExpectation,
-            expectations: scenario.expectations,
-            deadlockExpectation: scenario.deadlockExpectation)
+        let exhaustive = SampledFairTemporalModel.Machine.ValidationScenario.run(scenario.name,
+            label: scenario.displayName, checking: [.EventuallyOne], deadlock: scenario.deadlockExpectation,
+            checkingMode: .exhaustive, behavior: scenario.behavior)
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: output) }
         let report = try NativeValidationRunner.run(scenario: exhaustive,

@@ -100,7 +100,7 @@ import Testing
         }
 
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        let formalID = try #require(compilation.layout.testActionID(named: "integerDivide"))
+        let formalID = try #require(compilation.semantics.behavior.actions.testActionID(named: "integerDivide"))
         let formalAction = try #require(program.behavior.actions.first { $0.id == formalID })
         var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "SignedDivisionOutputModel")))
         // The first declaration is the action's successor visitor.

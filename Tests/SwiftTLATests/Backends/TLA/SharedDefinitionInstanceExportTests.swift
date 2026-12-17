@@ -115,10 +115,10 @@ struct SharedDefinitionInstanceExportTests {
         let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
         let third = IRExpr(operation: .call(.init(ordinal: 2)), resultType: .int, children: [])
         var renderer = TLAEmitter(moduleName: "Merged", reservedNames: [],
-            layout: compilation.layout, bindings: .init(), operators: .init(), actions: [], functions: [
-                .init(parameters: [], resultType: .int, body: one, domainGuard: nil),
-                .init(parameters: [], resultType: .int, body: one, domainGuard: nil),
-                .init(parameters: [], resultType: .int,
+            layout: compilation.layout, bindings: .init(), operators: .init(), actions: compilation.semantics.behavior.actions, functions: [
+                .init(signature: .init(formals: []), resultType: .int, body: one, domainGuard: nil),
+                .init(signature: .init(formals: []), resultType: .int, body: one, domainGuard: nil),
+                .init(signature: .init(formals: []), resultType: .int,
                     body: .init(operation: .add, resultType: .int, children: [first, second]), domainGuard: nil)
             ])
         renderer.functionNames = [.init(ordinal: 0): "One", .init(ordinal: 1): "One"]

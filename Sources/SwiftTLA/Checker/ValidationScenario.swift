@@ -24,6 +24,16 @@ public enum ValidationExpectation: String, Sendable, Codable {
     case violated
 }
 
+/// A violation expectation selects its property and overrides default satisfaction.
+@_documentation(visibility: internal)
+public func _nativeValidationExpectations<Property: Hashable>(
+    checking: Set<Property>, expectingViolations: Set<Property>
+) -> [Property: ValidationExpectation] {
+    var result = Dictionary(uniqueKeysWithValues: checking.map { ($0, ValidationExpectation.satisfied) })
+    for property in expectingViolations { result[property] = .violated }
+    return result
+}
+
 public enum ValidationCheckingMode: Equatable, Sendable, Codable {
     case exhaustive
     case decisiveCounterexample
@@ -66,6 +76,7 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     /// Also used by graph consumers that stream through all evaluation failures.
     package var capturesIdentityEvidence = false
     package var capturesCheckingContextAccess = false
+    package private(set) var retainsOrderedActionFailureHistory = true
     package var boundaryTemporalProperties: Set<Property> = []
 
     public let globalFreeze: GlobalFreeze?
@@ -95,6 +106,13 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package var retainingInvocationScope: Self {
         var checks = self
         checks.capturesInvocationScope = true
+        return checks
+    }
+
+    /// The caller consumes traversal outcomes without retaining the reached write diagnostics.
+    package var omittingOrderedActionFailureHistory: Self {
+        var checks = self
+        checks.retainsOrderedActionFailureHistory = false
         return checks
     }
 }

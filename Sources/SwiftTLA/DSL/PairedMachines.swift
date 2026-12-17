@@ -195,7 +195,7 @@ extension PairedMachines {
                 let deliver = Self.deliveryStepName(from: wire.senderRole, effect: wire.effectName)
                 let arrival: [AlgorithmStatementModel] = receiver.bindings.isEmpty
                     ? [leave] + body
-                    : [.letBinding(variable: message, value: front, [leave] + body)]
+                    : [.letBinding(variable: .local(message), value: front, [leave] + body)]
                 steps.append(AtomicStep(model: .init(label: .init(name: deliver),
                     statements: [.when(.ifThenElse(isFront, accepts, .bool(false)))] + arrival)))
                 switch wire.unaccepted {
@@ -522,8 +522,8 @@ extension PairedMachines {
         }
         return try statements.map { statement in
             switch statement {
-            case .letBinding(let variable, let value, let body):
-                return try .letBinding(variable: variable, value: value, nested(body))
+            case .letBinding(let definition, let value, let body):
+                return try .letBinding(variable: definition, value: value, nested(body))
             case .with(let variable, let source, let body):
                 return try .with(variable: variable, source: source, nested(body))
             case .choose(let variable, let domain, let body):
@@ -567,7 +567,7 @@ extension PairedMachines {
         guard adds else { return statements }
         let length = StateExpr.tupleLength(.variable(queue))
         let start = StateExpr.freshBoundName("__queueStart", avoiding: statements.algorithmScopeNames)
-        return [.letBinding(variable: start, value: length, statements + [
+        return [.letBinding(variable: .local(start), value: length, statements + [
             .when(.or(.equal(.variable(start), .int(0)), .lessOrEqual(length, .int(capacity))), observesQueueCapacity: true)
         ])]
     }

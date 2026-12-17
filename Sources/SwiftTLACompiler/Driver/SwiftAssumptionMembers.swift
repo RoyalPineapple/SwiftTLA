@@ -56,7 +56,7 @@ struct ResolvedSwiftAssumptions: Sendable {
         }
         let uses = Dictionary(grouping: surface.swiftOperationAssumptions, by: \.action)
         var retained: [Step] = []
-        for action in program.layout.actions {
+        for action in program.behavior.actions {
             guard let actionUses = uses[action.declaration.name] else { continue }
             retained.append(.init(id: action.id, uses: actionUses))
         }
@@ -80,6 +80,8 @@ extension SwiftBackend {
     /// A macro emits these beside the machine, in the authored type's scope. Their bodies are never called.
     static func assumptionWitnessMembers(for compilation: MacroCompilation) throws -> [DeclSyntax] {
         var members: [DeclSyntax] = []
+        // Swift checks these bodies in the author’s scope. Deleting an uncalled witness can let a wrong field type compile.
+        // [Compiler invariants](../README.md#generated-swift-assumptions)
         let assumptions = compilation.swiftAssumptions
         let prefix = compilation.surface.swiftAssumptionPrefix
         var storage = [String]()

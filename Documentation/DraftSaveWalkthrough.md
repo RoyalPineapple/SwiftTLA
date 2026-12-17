@@ -82,9 +82,12 @@ public enum DraftSaveWalkthrough {
         let scope = report.coverage.oneLineSummary
         if !repaired, case .counterexample(let witness) = report.outcome {
             let replay = try witness.replay(from: start)
+            guard let evidence = replay.publicSendEvidence else {
+                return "\(scope)\nPublic replay evidence was unavailable."
+            }
             let steps = describe(witness.transitions.compactMap(\.action))
-            return "\(scope)\n\(steps)\nPublic replay reached revision \(replay.machine.state.revision)"
-                + " with saved revision \(replay.machine.state.savedRevision)."
+            return "\(scope)\n\(steps)\nPublic replay reached revision \(evidence.machine.state.revision)"
+                + " with saved revision \(evidence.machine.state.savedRevision)."
         }
         if repaired, case .exhausted = report.outcome,
            report.coverage.searchIdentity == .fullSnapshot,
@@ -133,7 +136,9 @@ including both edits in order. The initial snapshot is available separately.
 
 Keep the original machine configuration and complete starting snapshot.
 `witness.replay(from: start)` calls generated public `send` at each step.
-It throws at the first mismatch or refusal. The graph-only
+It throws at the first mismatch or refusal. The walkthrough reads the final
+state from `publicSendEvidence` so it can distinguish a successful public
+send sequence from a path reconstructed by a callback. The graph-only
 `start.replay(witness)` can follow a recorded successor when a public
 dispatch is ambiguous. A callback replay describes how the caller followed
 the path. Read [the replay guide](GeneratedMachines.md) for all three cases.

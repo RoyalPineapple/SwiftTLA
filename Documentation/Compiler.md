@@ -7,6 +7,8 @@ SwiftTLA's compiler reads a `@TLAModel` struct and produces two outputs from one
 
 This page is the map. It names each phase, its input and output types and the folder that holds it.
 
+See [Compiler invariants](../Sources/SwiftTLACompiler/README.md) for validation responsibilities, failure cases and criteria for removing checks.
+
 ## Pipeline
 
 ```mermaid
@@ -20,8 +22,9 @@ flowchart TD
     SRC --> STR["Swift type facts<br/>SourceTypeResolver"]
     UIR --> TC["TypeCheck<br/>TypeChecker, on the IR"]
     STR --> TC
-    TC --> SP["Specialize<br/>Specializer"]
-    SP --> IR["Typed IR: IRProgram"]
+    TC --> CK["CheckedIR"] --> SP["Specialize<br/>Specializer"]
+    SP --> ST["IRProgram.Storage"] --> V["Validate and seal"]
+    V --> IR["IRProgram"]
     IR --> SL["SwiftLowering"] --> SE["SwiftEmitter"] --> SWIFT["generated Swift"]
     SRC --> SURF["GeneratedSurface<br/>names, locations and authored operations"]
     SURF --> MC["MacroCompilation<br/>resolve assumptions and field identities"]
@@ -37,8 +40,8 @@ flowchart TD
 | 2 | Desugar | `TLASpec` | `TLASpec` with algorithms expanded to actions | `SwiftTLACompiler/Desugar` |
 | 3 | Link | root `TLASpec` and its imports | `ModuleLinker` (module closure) | `SwiftTLACompiler/Link` |
 | 4 | Lower | linked AST | `LoweredModule` (untyped IR, names bound to IDs, `DeclTable`) | `SwiftTLACompiler/Lower` |
-| 5 | TypeCheck | `LoweredModule` + Swift type facts | IR with result types filled in | `SwiftTLACompiler/TypeCheck` |
-| 6 | Specialize | checked IR | `IRProgram`: one concrete function per type instance, captures made explicit | `SwiftTLACompiler/Specialize` |
+| 5 | TypeCheck | `LoweredModule` + Swift type facts | `CheckedIR` with result types filled in | `SwiftTLACompiler/TypeCheck` |
+| 6 | Specialize and seal | `CheckedIR` | `IRProgram.Storage` with specialized functions and explicit captures, validated before publication as `IRProgram` | `SwiftTLACompiler/Specialize` |
 | 7 | Emit | `IRProgram` | Swift, TLA+, PlusCal, TLC configuration | `SwiftTLACompiler/Backends` |
 
 `Driver/Pipeline.swift` runs these steps in this order. Start reading there.

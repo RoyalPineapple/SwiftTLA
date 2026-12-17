@@ -113,17 +113,18 @@ struct DraftSaveTests {
         #expect(transitions.map(\.action) == [.edit, .save, .edit, .acknowledged(request: 1)])
         #expect(witness.invariantLocation(for: .truthfulBadge) != nil)
         let replay = try witness.replay(from: start)
-        #expect(replay.dispatch == .publicSend)
-        #expect(replay.machine.snapshot == transitions.last?.after)
-        #expect(replay.machine.state.revision == 2)
-        #expect(replay.machine.state.savedRevision == 1)
-        #expect(replay.machine.state.looksSaved)
+        let publicReplay = try #require(replay.publicSendEvidence)
+        #expect(publicReplay.stepCount == 4)
+        #expect(publicReplay.machine.snapshot == transitions.last?.after)
+        #expect(publicReplay.machine.state.revision == 2)
+        #expect(publicReplay.machine.state.savedRevision == 1)
+        #expect(publicReplay.machine.state.looksSaved)
     }
 
     @Test("The repaired check exhausts the same scope and the stale acknowledgment leaves the badge dirty")
     func repairedBadgeIsTruthfulWithinTheFiniteModel() throws {
         let start = try DraftSave.Machine.makeMachine(configuration: .init(acknowledgeEveryEdit: false))
-        let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048)
+        let report = try start.checkReport(properties: [.truthfulBadge], checkDeadlock: false, maximumStates: 2_048, stateComparison: .exact)
         requireDraftSaveInvariants(report, scope: .init(start: start, invariants: [.truthfulBadge], maximumStates: 2_048))
 
         var editor = start

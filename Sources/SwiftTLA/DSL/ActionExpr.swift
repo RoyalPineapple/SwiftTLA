@@ -4,6 +4,29 @@ package enum ActionTarget: Hashable, Sendable {
     case procedureStack
 }
 
+package enum ActionDefinition: Hashable, Sendable {
+    case local(String)
+    case write(String, target: String)
+
+    package var name: String {
+        switch self {
+        case .local(let name), .write(let name, _): name
+        }
+    }
+
+    package var writeTarget: String? {
+        guard case .write(_, let target) = self else { return nil }
+        return target
+    }
+
+    package func renamingBinder(to name: String) -> Self {
+        switch self {
+        case .local: .local(name)
+        case .write(_, let target): .write(name, target: target)
+        }
+    }
+}
+
 package indirect enum ActionExpr: Hashable, Sendable {
     case assign(ActionTarget, StateExpr)
     case unchanged(ActionTarget)
@@ -14,7 +37,7 @@ package indirect enum ActionExpr: Hashable, Sendable {
     case queueCapacityGuard(StateExpr)
     case existsAction(String, StateExpr, ActionExpr)
     case ifElse(StateExpr, ActionExpr, ActionExpr)
-    case define(String, StateExpr, ActionExpr)
+    case define(ActionDefinition, StateExpr, ActionExpr)
     case and(ActionExpr, ActionExpr)
     case or(ActionExpr, ActionExpr)
 
@@ -22,42 +45,18 @@ package indirect enum ActionExpr: Hashable, Sendable {
 
 extension NamedAction {
     package func completingFrame(
-        variables: [NamedVar], preservingOuterDomain: Bool = true, preservingStraightLineDisplacements: Bool = false
-    ) throws -> NamedAction {
-        var displaced = displacedAssignmentTargets
-        func complete(_ action: ActionExpr) throws -> ActionExpr {
-            try ActionNormalization.checkedComplete(action, variables: variables,
-                at: "actions.\(name).normalization") { previous, fresh in
-                if let target = displaced[previous] { displaced[fresh] = target }
-            }
+        variables: [NamedVar], preservingOuterDomain: Bool = true
+    ) -> NamedAction {
+        func complete(_ action: ActionExpr) -> ActionExpr {
+            ActionNormalization.complete(action, variables: variables)
         }
         let completed: ActionExpr
         if preservingOuterDomain, case .existsAction(let binder, let domain, let member) = body {
-            completed = try .existsAction(binder, domain, complete(member))
+            completed = .existsAction(binder, domain, complete(member))
         } else {
-            completed = try complete(body)
+            completed = complete(body)
         }
-        if !displaced.isEmpty, preservingStraightLineDisplacements, bindings.isEmpty,
-           let reached = completed.straightLineDefinitions {
-            displaced = displaced.filter { reached.contains($0.key) }
-        } else if !displaced.isEmpty {
-            var choice = completed
-            if case .and(.guard_(.equal(.programCounter, .controlLocation)), let selected) = choice,
-               case .ifElse = selected {
-                choice = selected
-            }
-            while case .define(_, _, let body) = choice { choice = body }
-            switch choice {
-            case .or, .ifElse:
-                // Normalization can drop a statically blocked remainder containing these bindings.
-                let retainedNames = completed.scopeNames
-                displaced = displaced.filter { retainedNames.contains($0.key) }
-            default:
-                displaced = [:]
-            }
-        }
-        return NamedAction(name: name, body: completed, bindings: bindings, isTermination: isTermination,
-            displacedAssignmentTargets: displaced)
+        return NamedAction(name: name, body: completed, bindings: bindings, isTermination: isTermination)
     }
 
     package func substitutingVariables(_ replacements: [String: StateExpr]) -> NamedAction {
@@ -65,15 +64,7 @@ extension NamedAction {
         let scoped = bindings.reversed().reduce(body) { body, binding in
             .existsAction(binding.name, binding.domain, body)
         }
-        var displaced = displacedAssignmentTargets
-        var substituted: ActionExpr
-        if displaced.isEmpty {
-            substituted = scoped.substitutingVariables(replacements)
-        } else {
-            substituted = scoped.substitutingVariables(replacements, avoidingBinders: scoped.scopeNames) { previous, fresh in
-                if let target = displaced[previous] { displaced[fresh] = target }
-            }
-        }
+        var substituted = scoped.substitutingVariables(replacements)
         let bindings = bindings.map { binding -> ActionBinding in
             guard case .existsAction(let name, let domain, let body) = substituted else {
                 preconditionFailure("Substitution must preserve action binding scopes")
@@ -81,33 +72,11 @@ extension NamedAction {
             substituted = body
             return ActionBinding(name: name, domain: domain, generatedSwiftType: binding.generatedSwiftType)
         }
-        return NamedAction(name: name, body: substituted, bindings: bindings, isTermination: isTermination,
-            displacedAssignmentTargets: displaced)
+        return NamedAction(name: name, body: substituted, bindings: bindings, isTermination: isTermination)
     }
 }
 
 extension ActionExpr {
-    /// The actual completed body has already dropped any suffix after a literal false guard.
-    fileprivate var straightLineDefinitions: Set<String>? {
-        var pending = [self]
-        var definitions: Set<String> = []
-        while let action = pending.popLast() {
-            switch action {
-            case .define(let name, _, let body):
-                definitions.insert(name)
-                pending.append(body)
-            case .and(let left, let right):
-                pending.append(right)
-                pending.append(left)
-            case .assign, .guard_, .unchanged:
-                continue
-            case .authoredGuard, .queueCapacityGuard, .existsAction, .ifElse, .or:
-                return nil
-            }
-        }
-        return definitions
-    }
-
     package var isDisabledGuard: Bool {
         switch self {
         case .guard_(.value(.bool(false))), .authoredGuard(.value(.bool(false)), _), .queueCapacityGuard(.value(.bool(false))): true
@@ -120,32 +89,24 @@ extension ActionExpr {
     }
 
     package func substitutingVariables(_ replacements: [String: StateExpr]) -> ActionExpr {
-        substitutingVariables(replacements, avoidingBinders: []) { _, _ in }
-    }
-
-    fileprivate func substitutingVariables(_ replacements: [String: StateExpr], avoidingBinders: Set<String>,
-                                           renamingDefinition: (String, String) -> Void) -> ActionExpr {
         guard !replacements.isEmpty else { return self }
         func state(_ expression: StateExpr) -> StateExpr {
             StateExpr.substituteVariables(replacements, in: expression)
         }
         func action(_ expression: ActionExpr) -> ActionExpr {
-            expression.substitutingVariables(replacements, avoidingBinders: avoidingBinders,
-                renamingDefinition: renamingDefinition)
+            expression.substitutingVariables(replacements)
         }
         func scope(_ binder: String, _ body: ActionExpr) -> (String, ActionExpr) {
             let scoped = replacements.filter { $0.key != binder }
             guard !scoped.isEmpty else { return (binder, body) }
             let freeVariables = Set(scoped.values.flatMap(\.freeVariableNames))
             guard freeVariables.contains(binder) else {
-                return (binder, body.substitutingVariables(scoped, avoidingBinders: avoidingBinders,
-                    renamingDefinition: renamingDefinition))
+                return (binder, body.substitutingVariables(scoped))
             }
             let fresh = StateExpr.freshBoundName(binder, avoiding: body.scopeNames
-                .union(freeVariables).union(scoped.keys).union([binder]).union(avoidingBinders))
+                .union(freeVariables).union(scoped.keys).union([binder]))
             let renamed = body.substitutingVariable(binder, with: .variable(fresh))
-            return (fresh, renamed.substitutingVariables(scoped, avoidingBinders: avoidingBinders,
-                renamingDefinition: renamingDefinition))
+            return (fresh, renamed.substitutingVariables(scoped))
         }
         switch self {
         case .assign(let target, let value): return .assign(target, state(value))
@@ -156,10 +117,9 @@ extension ActionExpr {
         case .existsAction(let binder, let values, let body):
             let (name, body) = scope(binder, body)
             return .existsAction(name, state(values), body)
-        case .define(let binder, let value, let body):
-            let (name, body) = scope(binder, body)
-            if name != binder { renamingDefinition(binder, name) }
-            return .define(name, state(value), body)
+        case .define(let definition, let value, let body):
+            let (name, body) = scope(definition.name, body)
+            return .define(definition.renamingBinder(to: name), state(value), body)
         case .ifElse(let condition, let then, let otherwise): return .ifElse(state(condition), action(then), action(otherwise))
         case .and(let lhs, let rhs): return .and(action(lhs), action(rhs))
         case .or(let lhs, let rhs): return .or(action(lhs), action(rhs))
@@ -178,9 +138,14 @@ extension ActionExpr {
                 if case .named(let name) = target { names.insert(name) }
             case .guard_(let condition), .authoredGuard(let condition, _), .queueCapacityGuard(let condition):
                 names.formUnion(condition.freeVariableNames)
-            case .existsAction(let binder, let value, let body), .define(let binder, let value, let body):
+            case .existsAction(let binder, let value, let body):
                 names.formUnion(value.freeVariableNames)
                 names.insert(binder)
+                pending.append(body)
+            case .define(let definition, let value, let body):
+                names.formUnion(value.freeVariableNames)
+                names.insert(definition.name)
+                if let target = definition.writeTarget { names.insert(target) }
                 pending.append(body)
             case .ifElse(let condition, let then, let otherwise):
                 names.formUnion(condition.freeVariableNames)
@@ -238,8 +203,9 @@ package func renameVar(_ from: String, to: String, in action: ActionExpr) -> Act
     case .existsAction(let v, let s, let b):
         return .existsAction(v, r(s), v == from ? b : ra(b))
     case .ifElse(let c, let t, let e): return .ifElse(r(c), ra(t), ra(e))
-    case .define(let v, let expr, let b):
-        return .define(v, r(expr), v == from ? b : ra(b))
+    case .define(let definition, let expr, let body):
+        let renamed = definition.writeTarget == from ? ActionDefinition.write(definition.name, target: to) : definition
+        return .define(renamed, r(expr), definition.name == from ? body : ra(body))
     case .and(let a, let b): return .and(ra(a), ra(b))
     case .or(let a, let b): return .or(ra(a), ra(b))
     }

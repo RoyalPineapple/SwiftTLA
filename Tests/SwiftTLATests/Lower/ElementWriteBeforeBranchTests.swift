@@ -102,7 +102,7 @@ struct ElementWriteBeforeBranchTests {
         var emitter = SwiftEmitter(model: try MacroCompilation(program: program,
             surface: GeneratedSurface(typeName: "ElementWriteBeforeBranch")))
         let action = try #require(program.behavior.actions.first {
-            program.layout.actions[$0.id.ordinal].declaration.name == "tally"
+            $0.declaration.name == "tally"
         })
         let functions = try emitter.machineMembers().compactMap { $0.as(FunctionDeclSyntax.self) }
         let body = try #require(functions.first { $0.name.text == emitter.stepBodyName(action.id) }).description

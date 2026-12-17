@@ -151,7 +151,6 @@ package struct NamedAction: Sendable, CustomStringConvertible, Equatable {
   package let bindings: [ActionBinding]
   package let sourceIssue: SourceModelIssue?
   package let isTermination: Bool
-  package let displacedAssignmentTargets: [String: String]
 
   package init(name: String, body: ActionExpr, bindings: [ActionBinding] = []) {
     self.init(name: name, body: body, bindings: bindings, isTermination: false)
@@ -163,17 +162,11 @@ package struct NamedAction: Sendable, CustomStringConvertible, Equatable {
     bindings: [ActionBinding] = [],
     isTermination: Bool
   ) {
-    self.init(name: name, body: body, bindings: bindings, isTermination: isTermination, displacedAssignmentTargets: [:])
-  }
-
-  package init(name: String, body: ActionExpr, bindings: [ActionBinding] = [], isTermination: Bool,
-       displacedAssignmentTargets: [String: String]) {
     self.name = name
     self.body = body
     self.bindings = bindings
     self.sourceIssue = Self.bindingIssue(action: name, bindings: bindings)
     self.isTermination = isTermination
-    self.displacedAssignmentTargets = bindings.isEmpty ? displacedAssignmentTargets : [:]
   }
 
   private static func bindingIssue(action: String, bindings: [ActionBinding]) -> SourceModelIssue? {
@@ -338,7 +331,6 @@ public struct TLASpec: Sendable {
   package var authoredPlusCalAlgorithmPlan: AuthoredPlusCalAlgorithmPlan?
   package var algorithmPhase: AlgorithmPhase
   /// Actions of a straight-line Int algorithm. Their additions report an overflow at the failing assignment.
-  package var orderedIntActionNames: Set<String> = []
   package var diagnostics: [SourceParseDiagnostic] = []
   /// The authored State's default start, one closed expression per field. The lowerer folds each to a value for
   /// the generated `makeMachine()`; it is not part of the formal specification or its identity.

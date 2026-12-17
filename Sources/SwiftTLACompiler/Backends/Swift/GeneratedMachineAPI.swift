@@ -37,22 +37,18 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
     package let variables: [Variable]
     package let actions: [Action]
 
-    package init(layout: DeclTable, actions: [CompiledAction], authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:]) throws {
+    package init(layout: DeclTable, actions: CompiledActionCatalog, authoredActionNames: [String: String] = [:], payloadLabels: [String: [String]] = [:]) throws {
         let variables = try layout.variables.filter(\.exposesPublicState).map { variable in
             try Variable(
                 formalName: variable.declaration.name,
                 id: variable.id
             )
         }
-        let actionIdentifiers = Self.generatedIdentifiers(layout.actions.map {
+        let actionIdentifiers = Self.generatedIdentifiers(actions.map {
             authoredActionNames[$0.declaration.name] ?? $0.declaration.name
         }, fallback: "action")
-        let compiledActions = Dictionary(uniqueKeysWithValues: actions.map { ($0.id, $0) })
-        let actions = try zip(layout.actions, actionIdentifiers).map { layoutAction, identifier in
-            guard let action = compiledActions[layoutAction.id] else {
-                throw Self.missingDeclaration("action", named: layoutAction.declaration.name)
-            }
-            let name = authoredActionNames[layoutAction.declaration.name] ?? layoutAction.declaration.name
+        let generatedActions = try zip(actions, actionIdentifiers).map { action, identifier in
+            let name = authoredActionNames[action.declaration.name] ?? action.declaration.name
             let labels = payloadLabels[name]
             let exposesAll = labels?.count == action.bindings.count
             let visible = action.bindings.filter { exposesAll || $0.literalMembers?.count != 1 }
@@ -65,22 +61,11 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
                 let publicName = publicNames[binding.binder]
                 return try Binding(formalName: publicName ?? binding.sourceName, isPublic: publicName != nil)
             }
-            return Action(compiledAction: layoutAction.id, swiftIdentifier: identifier, bindings: bindings)
+            return Action(compiledAction: action.id, swiftIdentifier: identifier, bindings: bindings)
         }
 
         self.variables = variables
-        self.actions = actions
-    }
-
-    private static func missingDeclaration(_ kind: String, named name: String) -> CompilationDiagnostic {
-        CompilationDiagnostic(
-            code: .compilationIdentityMismatch,
-            stage: .lowering,
-            path: "machineSurfacePlan.\(kind).\(name)",
-            expected: "a declaration in the compiled layout",
-            actual: "no matching declaration identity",
-            nextSafeAction: "Compile the model again from its current source."
-        )
+        self.actions = generatedActions
     }
 
     static func generatedIdentifiers(_ names: [String], fallback: String) -> [String] {

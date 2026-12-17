@@ -25,7 +25,7 @@ extension CompiledOperation {
         case .and, .or, .ifThenElse, .nextState, .stutteringStep, .tupleLiteral, .letValue, .tupleDynamicAccess,
              .functionApply, .functionSet, .functionLiteral, .recordLiteral, .recordAccess, .except, .tupleReplacing,
              .tupleSwapping, .tupleAccess, .tupleRemoving, .tuplePrefix, .sequenceSelect,
-             .setFilter, .setMap, .forAll, .exists, .choose, .caseExpr,
+             .setFilter, .setMap, .forAll, .exists, .choose,
              .negate, .not, .powerSet, .domain, .unionAll:
             true
         default:

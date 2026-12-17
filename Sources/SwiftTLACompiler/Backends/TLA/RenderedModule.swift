@@ -93,10 +93,11 @@ struct DirectModuleOutput {
     var specificationDefinitions: [RenderedSpecificationDefinition] = []
 }
 
-struct DirectModuleAction: Sendable, Equatable {
+struct DirectModuleAction: Sendable {
     let guardDefinitions: [String]
-    let sourceName: String
-    let renderedName: String
+    let compiled: CompiledAction
+    var sourceName: String { compiled.declaration.name }
+    var renderedName: String { compiled.renderedName }
     let renderedParameters: [String]
     let renderedBody: TLAExpressionSource
     let calls: [RenderedAction]

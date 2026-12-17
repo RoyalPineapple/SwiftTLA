@@ -125,9 +125,9 @@ import Testing
         let renderer = TLAEmitter(moduleName: "SwiftOperandFailureOrderModel", reservedNames: [],
             layout: program.layout, bindings: .init(binders: program.binderNames), operators: .init(),
             actions: program.behavior.actions, functions: program.functions)
-        let failures = try renderer.evaluationFailures(action.body)
+        let failures = try renderer.evaluationFailures(action.body, ordinal: 0).sites
         try #require(failures.count >= 2)
-        guard case .overflow(.addition) = failures[0].kind, case .divisionByZero = failures[1].kind else {
+        guard case .overflow(.addition, _, _) = failures[0].payload, case .divisionByZero = failures[1].payload else {
             Issue.record("The emitted action must report overflow before the right operand is reached")
             return
         }

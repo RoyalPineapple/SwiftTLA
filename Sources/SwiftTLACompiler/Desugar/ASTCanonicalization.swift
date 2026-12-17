@@ -64,22 +64,49 @@ func alphaKey(_ action: ActionExpr) -> String {
     alphaKey(action, bindingNames: [])
 }
 
-func alphaKey(_ action: ActionExpr, bindingNames: [String], preservingEvaluation: Bool = false,
-              displacedAssignmentTargets: [String: String] = [:]) -> String {
+func alphaKey(_ action: ActionExpr, bindingNames: [String], preservingEvaluation: Bool = false) -> String {
     var next = 0
     var environment: [String: String] = [:]
     for name in bindingNames {
         let (_, extended) = fresh(name, environment: environment, next: &next)
         environment = extended
     }
-    if preservingEvaluation {
-        return actionKey(action, environment: environment, next: &next, displacedAssignmentTargets: displacedAssignmentTargets)
+    let preservesWriteArms = hasScheduledWriteAndFork(action)
+    if preservingEvaluation || preservesWriteArms {
+        return actionKey(action, environment: environment, next: &next, preservingForks: preservesWriteArms)
     }
     let branches = ActionNormalization.branches(of: action) { semanticStateBranches($0).map(ActionExpr.guard_) }
     let keys = branches.map {
-        actionKey($0, environment: environment, next: &next, displacedAssignmentTargets: displacedAssignmentTargets)
+        actionKey($0, environment: environment, next: &next, preservingForks: false)
     }
     return "or[\(keys.joined(separator: ","))]"
+}
+
+/// A fork in a scheduled action determines the arm reported by each reached write.
+private func hasScheduledWriteAndFork(_ action: ActionExpr) -> Bool {
+    var pending = [action]
+    var sawWrite = false
+    var sawFork = false
+    while let expression = pending.popLast() {
+        switch expression {
+        case .define(let definition, _, let body):
+            sawWrite = sawWrite || definition.writeTarget != nil
+            pending.append(body)
+        case .existsAction(_, _, let body):
+            pending.append(body)
+        case .or(let left, let right), .ifElse(_, let left, let right):
+            sawFork = true
+            pending.append(right)
+            pending.append(left)
+        case .and(let left, let right):
+            pending.append(right)
+            pending.append(left)
+        case .assign, .unchanged, .guard_, .authoredGuard, .queueCapacityGuard:
+            break
+        }
+        if sawWrite && sawFork { return true }
+    }
+    return false
 }
 
 /// Splits only disjunctions that occur inside a Boolean guard. Swift can group
@@ -161,8 +188,9 @@ private enum ActionAssociativeOperation: String {
     case or
 }
 
-private func actionKey(_ action: ActionExpr, environment: [String: String], next: inout Int,
-                       displacedAssignmentTargets: [String: String]) -> String {
+private func actionKey(
+    _ action: ActionExpr, environment: [String: String], next: inout Int, preservingForks: Bool
+) -> String {
     var tasks = [ActionKeyTask.expression(action, environment: environment)]
     var parts: [String] = []
     while let task = tasks.popLast() {
@@ -188,11 +216,11 @@ private func actionKey(_ action: ActionExpr, environment: [String: String], next
                 let (canonical, extended) = fresh(variable, environment: environment, next: &next)
                 tasks.append(.finish(1) { "existsAction(\(canonical),\(setKey),\($0[0]))" })
                 tasks.append(.expression(body, environment: extended))
-            case .define(let variable, let value, let body):
+            case .define(let definition, let value, let body):
                 let valueKey = state(value)
-                let (canonical, extended) = fresh(variable, environment: environment, next: &next)
-                let displaced = displacedAssignmentTargets[variable].map { "," + typeKeyNode("assignmentTarget", [$0]) } ?? ""
-                tasks.append(.finish(1) { "define(\(canonical),\(valueKey),\($0[0])\(displaced))" })
+                let (canonical, extended) = fresh(definition.name, environment: environment, next: &next)
+                let target = definition.writeTarget.map { "," + typeKeyNode("scheduledWrite.v1", [$0]) } ?? ""
+                tasks.append(.finish(1) { "define(\(canonical),\(valueKey),\($0[0])\(target))" })
                 tasks.append(.expression(body, environment: extended))
             case .ifElse(let condition, let then, let otherwise):
                 let conditionKey = state(condition)
@@ -201,6 +229,10 @@ private func actionKey(_ action: ActionExpr, environment: [String: String], next
                 tasks.append(.expression(then, environment: environment))
             case .and:
                 scheduleKeyOperands(.and, expression, environment: environment, tasks: &tasks)
+            case .or(let left, let right) where preservingForks:
+                tasks.append(.finish(2) { typeKeyNode("actionFork", $0) })
+                tasks.append(.expression(right, environment: environment))
+                tasks.append(.expression(left, environment: environment))
             case .or:
                 scheduleKeyOperands(.or, expression, environment: environment, tasks: &tasks)
             }

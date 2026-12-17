@@ -109,15 +109,8 @@ package struct AlgorithmModel: Sendable {
                     binding: binding) {
                     return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition))
                 }
-                var displacedTargets: [String: String] = [:]
-                // A scalar sequential turn may put its selector inside the body. A disabled
-                // exit can remove its terminal writes while an earlier capture can still fail.
-                let statements = scheduleAtomicStatements(step.statements, binding: binding,
-                    retainingDisabledTargets: processes.isEmpty && procedures.isEmpty) {
-                    displacedTargets[$0] = $1
-                }
-                return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition,
-                    displacedAssignmentTargets: displacedTargets))
+                let statements = scheduleAtomicStatements(step.statements, binding: binding)
+                return .step(.init(label: step.label, statements: statements, loopCondition: step.loopCondition))
             case .process(let process):
                 return .process(.init(typeName: process.typeName, name: process.name, population: process.population,
                     fairness: process.fairness, components: process.components.map(component),
@@ -449,18 +442,11 @@ package struct AlgorithmStepModel: Sendable {
     /// A labeled PlusCal `while` loop. A true condition returns to `label`; a
     /// false condition advances to the following step.
     package let loopCondition: StateExpr?
-    package let displacedAssignmentTargets: [String: String]
 
     package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr? = nil) {
-        self.init(label: label, statements: statements, loopCondition: loopCondition, displacedAssignmentTargets: [:])
-    }
-
-    package init(label: AlgorithmLabelModel, statements: [AlgorithmStatementModel], loopCondition: StateExpr?,
-         displacedAssignmentTargets: [String: String]) {
         self.label = label
         self.statements = statements
         self.loopCondition = loopCondition
-        self.displacedAssignmentTargets = displacedAssignmentTargets
     }
 }
 
@@ -546,7 +532,7 @@ package indirect enum AlgorithmStatementModel: Sendable, Equatable {
     case assert(StateExpr)
     case set(target: AlgorithmLValueModel, value: StateExpr)
     case parallel([AlgorithmAssignmentModel])
-    case letBinding(variable: String, value: StateExpr, [AlgorithmStatementModel])
+    case letBinding(variable: ActionDefinition, value: StateExpr, [AlgorithmStatementModel])
     case with(variable: String, source: StateExpr, [AlgorithmStatementModel])
     case ifElse(StateExpr, [AlgorithmStatementModel], [AlgorithmStatementModel])
     case either([AlgorithmStatementModel], [AlgorithmStatementModel])
@@ -586,37 +572,35 @@ private func scheduleDirectScalarCopies(
     guard let copies = directScalarCopyOperands(statements, roots: roots) else { return nil }
 
     var writes = Dictionary(uniqueKeysWithValues: roots.map { ($0, Reference.state($0)) })
-    var reads: [Reference] = []
-    var binders: [String] = []
+    var captures: [(target: String, binder: String, read: Reference)] = []
     for copy in copies {
         // The RHS uses the previous route even when it reads its own target.
-        reads.append(writes[copy.read, default: .state(copy.read)])
-        binders.append(binding())
-        writes[copy.target] = .capture(binders.count)
+        let read = writes[copy.read, default: .state(copy.read)]
+        writes[copy.target] = .capture(captures.count)
+        captures.append((copy.target, binding(), read))
     }
 
     func expression(_ reference: Reference) -> StateExpr {
         switch reference {
         case .state(let root): .variable(root)
-        case .capture(let position): .variable(binders[position - 1])
+        case .capture(let position): .variable(captures[position].binder)
         }
     }
 
-    let assignments = copies.enumerated().compactMap { offset, copy -> AlgorithmAssignmentModel? in
-        let position = offset + 1
-        guard writes[copy.target] == .capture(position) else { return nil }
-        return .init(target: .root(copy.target), value: .variable(binders[offset]))
+    let assignments = captures.enumerated().compactMap { position, capture -> AlgorithmAssignmentModel? in
+        guard writes[capture.target] == .capture(position) else { return nil }
+        return .init(target: .root(capture.target), value: .variable(capture.binder))
     }
     var body: [AlgorithmStatementModel] = [.parallel(assignments)]
-    for (name, read) in zip(binders, reads).reversed() {
-        body = [.letBinding(variable: name, value: expression(read), body)]
+    for capture in captures.reversed() {
+        body = [.letBinding(variable: .write(capture.binder, target: capture.target),
+            value: expression(capture.read), body)]
     }
     return body
 }
 
 package func scheduleAtomicStatements(
-    _ statements: [AlgorithmStatementModel], binding: () -> String, retainingDisabledTargets: Bool = false,
-    displace: (String, String) -> Void
+    _ statements: [AlgorithmStatementModel], binding: () -> String
 ) -> [AlgorithmStatementModel] {
     // Snapshot each write where it occurs, then publish one assignment per
     // root at the end of the atomic branch. PlusCal labels require that form.
@@ -649,27 +633,18 @@ package func scheduleAtomicStatements(
             let update = (target: target.root, binding: binding())
             let updated = expression(target.assigning(value))
             let next = replacements.recording(target: update.target, binding: update.binding)
-            if case .variable(let capture)? = replacements.bindings[update.target] {
-                displace(capture, update.target)
-            }
             let pending = assignments.filter { $0.target.root != update.target }
                 + [.init(target: .root(update.target), value: .variable(update.binding))]
-            return [.letBinding(variable: update.binding, value: updated,
+            return [.letBinding(variable: .write(update.binding, target: update.target), value: updated,
                 schedule(suffix, assignments: pending, replacements: next))]
-        case .when(.value(.bool(false)), _, _) where retainingDisabledTargets:
-            // The guard drops the pending writes, but checked captures before it can still fail.
-            for assignment in assignments {
-                if case .variable(let capture) = assignment.value { displace(capture, assignment.target.root) }
-            }
-            return [statement] + continued([])
         case .when, .assert, .skip, .rejected:
             return [statement.mappingExpressions(expression)] + continued([])
-        case .letBinding(let variable, let value, let body):
+        case .letBinding(let definition, let value, let body):
             let name = binding()
             let renamed = body.map {
-                $0.substitutingVariable(variable, with: .variable(name), assignmentTargets: .replaceWhenVariable)
+                $0.substitutingVariable(definition.name, with: .variable(name), assignmentTargets: .replaceWhenVariable)
             }
-            return [.letBinding(variable: name, value: expression(value), continued(renamed))]
+            return [.letBinding(variable: definition.renamingBinder(to: name), value: expression(value), continued(renamed))]
         case .with(let variable, let source, let body):
             let name = binding()
             let renamed = body.map {

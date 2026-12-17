@@ -9,6 +9,107 @@ package struct CompiledCaseBranch: Hashable, Sendable {
     package let value: IRExpr
 }
 
+/// An ordered, nonempty CASE. Each test owns its selected value; OTHER belongs to no arm.
+package struct CompiledCase: Hashable, Sendable {
+    enum OperandRole: Hashable { case condition(Int), value(Int), otherwise }
+
+    // Keep one complete arm through every rewrite. OTHER alone cannot supply the final condition and value.
+    // [Compiler invariants](../README.md#ordered-selection)
+    private let first: CompiledCaseBranch
+    private let remaining: [CompiledCaseBranch]
+    package let otherwise: IRExpr?
+
+    init(first: CompiledCaseBranch, remaining: [CompiledCaseBranch], otherwise: IRExpr?) {
+        self.first = first
+        self.remaining = remaining
+        self.otherwise = otherwise
+    }
+
+    var branchCount: Int { remaining.count + 1 }
+    var lastBranch: CompiledCaseBranch { remaining.last ?? first }
+    var operandCount: Int { branchCount * 2 + (otherwise == nil ? 0 : 1) }
+
+    func branch(at index: Int) -> CompiledCaseBranch {
+        index == 0 ? first : remaining[index - 1]
+    }
+
+    func forEachBranch(_ visit: (CompiledCaseBranch) throws -> Void) rethrows {
+        try visit(first)
+        try remaining.forEach(visit)
+    }
+
+    func operand(at role: OperandRole) -> IRExpr? {
+        switch role {
+        case .condition(let index): branch(at: index).condition
+        case .value(let index): branch(at: index).value
+        case .otherwise: otherwise
+        }
+    }
+
+    func successor(of role: OperandRole) -> OperandRole? {
+        switch role {
+        case .condition(let index): .value(index)
+        case .value(let index) where index + 1 < branchCount: .condition(index + 1)
+        case .value: otherwise == nil ? nil : .otherwise
+        case .otherwise: nil
+        }
+    }
+
+    func forEachOperand(reversed: Bool = false, _ visit: (OperandRole, IRExpr) throws -> Void) rethrows {
+        if reversed, let otherwise { try visit(.otherwise, otherwise) }
+        for offset in 0..<branchCount {
+            let index = reversed ? branchCount - 1 - offset : offset
+            let arm = branch(at: index)
+            if reversed {
+                try visit(.value(index), arm.value)
+                try visit(.condition(index), arm.condition)
+            } else {
+                try visit(.condition(index), arm.condition)
+                try visit(.value(index), arm.value)
+            }
+        }
+        if !reversed, let otherwise { try visit(.otherwise, otherwise) }
+    }
+
+    func mapOperands(_ transform: (OperandRole, IRExpr) throws -> IRExpr) rethrows -> Self {
+        func rewrite(_ index: Int, _ arm: CompiledCaseBranch) throws -> CompiledCaseBranch {
+            try .init(condition: transform(.condition(index), arm.condition), value: transform(.value(index), arm.value))
+        }
+        return try .init(first: rewrite(0, first),
+            remaining: remaining.enumerated().map { try rewrite($0.offset + 1, $0.element) },
+            otherwise: otherwise.map { try transform(.otherwise, $0) })
+    }
+}
+
+/// A sequence fold binds its member and accumulator only in the combination body.
+package struct CompiledFold: Hashable, Sendable {
+    enum OperandRole: Hashable { case body, initial, sequence }
+
+    let member: BinderID
+    let accumulator: BinderID
+    let direction: SequenceFoldDirection
+    let body: IRExpr
+    let initial: IRExpr
+    let sequence: IRExpr
+
+    func forEachOperand(reversed: Bool, _ visit: (OperandRole, IRExpr) throws -> Void) rethrows {
+        if reversed {
+            try visit(.sequence, sequence)
+            try visit(.initial, initial)
+            try visit(.body, body)
+        } else {
+            try visit(.body, body)
+            try visit(.initial, initial)
+            try visit(.sequence, sequence)
+        }
+    }
+
+    func mapOperands(_ transform: (OperandRole, IRExpr) throws -> IRExpr) rethrows -> Self {
+        try .init(member: member, accumulator: accumulator, direction: direction,
+            body: transform(.body, body), initial: transform(.initial, initial), sequence: transform(.sequence, sequence))
+    }
+}
+
 private struct CompiledDependencyScope {
     var operatorBindings: [OperatorID: CompiledDependencyBinding<CompiledFormalOperator>] = [:]
     var valueBindings: [BinderID: CompiledDependencyBinding<IRExpr>] = [:]
@@ -293,7 +394,7 @@ extension IRExpr {
                 if eager { visit(value, scope: scope) }
 
             default:
-                expression.children.forEach { visit($0, scope: scope) }
+                expression.forEachStructuralOperand { _, child in visit(child, scope: scope) }
             }
         }
 
@@ -341,6 +442,29 @@ package struct CompiledOperatorDefinition: Sendable {
     var evaluatesArgumentsEagerly = false
 }
 
+/// The lexical result of a scheduled evaluation and, for a write, its resolved destination.
+package enum IRDefinition: Sendable {
+    case local(BinderID)
+    case write(BinderID, target: VariableID, failureArm: Int?)
+
+    /// A shared prefix has no selected arm. An unconditional action uses arm zero.
+    package var failureArm: Int? {
+        if case .write(_, _, let arm) = self { return arm }
+        return nil
+    }
+
+    package var binder: BinderID {
+        switch self {
+        case .local(let binder), .write(let binder, _, _): return binder
+        }
+    }
+
+    package var target: VariableID? {
+        if case .write(_, let target, _) = self { return target }
+        return nil
+    }
+}
+
 /// The shared transition structure over compiled expressions.
 package indirect enum IRAction: Sendable {
     case assign(VariableID, IRExpr)
@@ -348,23 +472,13 @@ package indirect enum IRAction: Sendable {
     case guard_(IRExpr)
     case existsAction(BinderID, IRExpr, Self)
     case ifElse(IRExpr, Self, Self)
-    case define(BinderID, IRExpr, Self)
+    case define(IRDefinition, IRExpr, Self)
     case and(Self, Self)
     case or(Self, Self)
 
     package func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> IRAction {
-        switch self {
-        case .assign(let id, let value): return .assign(id, try transform(value))
-        case .unchanged(let id): return .unchanged(id)
-        case .guard_(let predicate): return .guard_(try transform(predicate).recordingGuard(predicate.guardObservation))
-        case .existsAction(let id, let domain, let body):
-            return .existsAction(id, try transform(domain), try body.map(transform))
-        case .define(let id, let value, let body):
-            return .define(id, try transform(value), try body.map(transform))
-        case .ifElse(let condition, let yes, let no):
-            return .ifElse(try transform(condition), try yes.map(transform), try no.map(transform))
-        case .and(let lhs, let rhs): return .and(try lhs.map(transform), try rhs.map(transform))
-        case .or(let lhs, let rhs): return .or(try lhs.map(transform), try rhs.map(transform))
+        try traverse(scope: .init(), mode: .rewrite, observe: { _, _ in }) { expression, _, _ in
+            try transform(expression)
         }
     }
 }
@@ -439,21 +553,6 @@ extension IRAction {
             actual: "a conjunction may pass multiple left-hand candidates to a fallible continuation",
             nextSafeAction: "Report this action-lowering defect; no generated output is safe to use."
         )
-    }
-}
-
-package struct CompiledAction: Sendable {
-    package let id: ActionID
-    package let bindings: [CompiledActionBinding]
-    package let body: IRAction
-
-    package var guardOutlining: GuardOutlining?
-
-    package func map(
-        _ transform: (IRExpr) throws -> IRExpr
-    ) rethrows -> CompiledAction {
-        .init(id: id, bindings: try bindings.map { try $0.map(transform) },
-            body: try body.map(transform))
     }
 }
 
@@ -549,8 +648,7 @@ package struct CompiledFairnessCondition: Sendable {
         case actionGroup([ActionID])
         case actionCall(CompiledActionCall)
         case eachAction(ActionID)
-        case actionCallGroup([CompiledActionCall])
-        case eachActionGroup([ActionID])
+        case eachActionGroup(CompiledProcessFairnessGroup)
     }
 
     package let scope: Scope

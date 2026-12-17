@@ -78,8 +78,11 @@ enum ScenarioFairnessSelectionModel: Sendable {
             }
             let Entered = Temporal(.eventually(state.entered))
             let mayWait = FairnessProfile(excluding: [Action.ncs])
+            let noTurns = FairnessProfile(excluding: [Action.ncs, Action.cs])
             Validation("strict") {}.checking(only: [Entered]).checkingDeadlock(false)
             Validation("relaxed") {}.usingFairness(mayWait).checking(only: [Entered])
+                .checkingDeadlock(false).expect(Entered, .violated)
+            Validation("noFairness") {}.usingFairness(noTurns).checking(only: [Entered])
                 .checkingDeadlock(false).expect(Entered, .violated)
         }
     }

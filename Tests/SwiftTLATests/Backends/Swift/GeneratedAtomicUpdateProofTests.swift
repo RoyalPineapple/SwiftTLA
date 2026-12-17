@@ -569,9 +569,9 @@ struct GeneratedAtomicUpdateProofTests {
             let second = try #require(variables.first { $0.declaration.name == secondName })
             let action = try #require(program.behavior.actions.first)
             guard variables.count == 2, program.behavior.actions.count == 1, action.bindings.isEmpty,
-                  case .define(let firstCapture, let firstRead, let firstTail) = action.body,
+                  case .define(.write(let firstCapture, let firstDestination, _), let firstRead, let firstTail) = action.body,
                   case .stateVariable(let source) = firstRead.operation,
-                  case .define(let secondCapture, let secondRead, let writes) = firstTail,
+                  case .define(.write(let secondCapture, let secondDestination, _), let secondRead, let writes) = firstTail,
                   case .boundValue(let copiedFirst) = secondRead.operation,
                   case .and(let firstPart, let secondWrite) = writes,
                   case .and(let guardPart, let firstWrite) = firstPart,
@@ -586,8 +586,8 @@ struct GeneratedAtomicUpdateProofTests {
             }
             #expect(source == second.id)
             #expect(copiedFirst == firstCapture)
-            #expect(firstTarget == first.id && firstValueBinding == firstCapture)
-            #expect(secondTarget == second.id && secondValueBinding == secondCapture)
+            #expect(firstDestination == first.id && firstTarget == first.id && firstValueBinding == firstCapture)
+            #expect(secondDestination == second.id && secondTarget == second.id && secondValueBinding == secondCapture)
             let onlyLeafExpressions = [firstRead, secondRead, guardValue, firstValue, secondValue]
                 .allSatisfy { $0.children.isEmpty }
             #expect(onlyLeafExpressions)

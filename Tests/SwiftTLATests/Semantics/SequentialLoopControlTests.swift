@@ -85,22 +85,22 @@ struct SequentialLoopControlTests {
             let operands = module.evaluationFailureDeclarations.filter { $0.hasPrefix("__SwiftTLAOverflowOperands") }
             #expect(operands.count == (captureFirst ? 1 : 0))
             let counter = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
-            let advance = try #require(program.layout.actions.first { $0.declaration.name == "advance" })
-            let regions = program[advance.id].body.orderedAlternativeFailureRegions(afterControlGuardOf: counter.id)
+            let advance = try #require(program.behavior.actions.first { $0.declaration.name == "advance" })
             let histories = module.renderedModuleSource.split(separator: "\n").filter {
                 $0.hasPrefix("__SwiftTLAActionFailureHistory\(advance.id.ordinal) == ")
             }
             guard captureFirst else {
-                #expect(regions.isEmpty)
                 #expect(histories.isEmpty)
                 continue
             }
 
-            let bindings = try #require(regions.first?.bindings)
-            try #require(bindings.map(\.target) == [unread, value.id])
-            let prefix = bindings[0].binder
+            guard case .and(.guard_, .ifElse(_, let reached, _)) = advance.body,
+                  case .define(.write(let prefix, let prefixTarget, _), _, .define(.write(let site, let siteTarget, _), _, _)) = reached else {
+                Issue.record("The selected process arm lost its two scheduled writes")
+                return
+            }
+            try #require(prefixTarget == unread && siteTarget == value.id)
             let prefixName = try #require(program.binderNames[prefix])
-            let site = bindings[1].binder
             let history = try #require(histories.first)
             let wireIntegers = ConfiguredInt64.isDeclared(in: module.renderedModuleSource)
             let bound = wireIntegers ? ConfiguredInt64.literal(2) : "2"
@@ -112,13 +112,14 @@ struct SequentialLoopControlTests {
             let selector = wireIntegers ? "Less(\(left), \(bound))" : "\(left) < \(bound)"
             let selected = try #require(history.range(of: selector))
             let overflow = try #require(history.range(of: "~("))
-            let retainedOperands = "(LET \(prefixName) == \(seven) IN <<\(left), \(maximum)>>)"
+            let captured = try #require(history.range(of: "LET \(prefixName) == \(seven) IN"))
             let occurrence = try #require(history.range(of:
                 "branch |-> 0, site |-> \(site.ordinal), target |-> \(value.id.ordinal), "
-                    + "payload |-> <<\"integerOverflow\", \"addition\", \(retainedOperands)>>, "
-                    + "before |-> (LET \(prefixName) == \(seven) IN <<[binding |-> \(prefix.ordinal), "
-                    + "target |-> \(unread.ordinal), value |-> \(prefixName)]>>)"))
-            try #require(entry.upperBound <= selected.lowerBound && selected.upperBound <= overflow.lowerBound)
+                    + "payload |-> <<\"integerOverflow\", \"addition\", <<\(left), \(maximum)>>>>, "
+                    + "before |-> <<[binding |-> \(prefix.ordinal), "
+                    + "target |-> \(unread.ordinal), value |-> \(prefixName)]>>"))
+            try #require(entry.upperBound <= selected.lowerBound && selected.upperBound <= captured.lowerBound)
+            #expect(captured.upperBound <= overflow.lowerBound)
             #expect(overflow.lowerBound < occurrence.lowerBound)
             let guards = String(history[entry.upperBound..<overflow.lowerBound])
             #expect(guards.components(separatedBy: " THEN ").count == 3)

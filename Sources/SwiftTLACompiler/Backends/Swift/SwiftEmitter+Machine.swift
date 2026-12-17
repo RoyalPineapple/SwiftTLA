@@ -75,6 +75,7 @@ extension SwiftEmitter {
         } else {
             snapshotState = "public let state: State"
         }
+        let processFreshness = model.processTransitionPlans.isEmpty ? "" : "\nprivate var _processFreshness = SwiftTLA._NativeProcessFreshness()"
         var machineDeclarations = try nativeDeclarations("""
         public struct CheckingRegisters: Sendable {
             \(registerFields)
@@ -100,7 +101,7 @@ extension SwiftEmitter {
             \(snapshotState)
             \(fields)
         }
-        private var _execution: Snapshot
+        private var _execution: Snapshot\(processFreshness)
         """)
         guard let snapshotIndex = machineDeclarations.firstIndex(where: {
             $0.as(StructDeclSyntax.self)?.name.text == "Snapshot"
@@ -218,6 +219,7 @@ extension SwiftEmitter {
             """)
         }
         // The step body of each action with one outcome at most: the checker, `send` and the run all take it.
+        declarations += try processTransitionDeclarations()
         var bodies: [ActionID: StepBody] = [:]
         for action in program.behavior.actions where emittedActionIDs.contains(action.id) {
             let implementation = try actionImplementation(action, configurationParameters: appendedParameters)
@@ -246,12 +248,22 @@ extension SwiftEmitter {
         }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments, bodies: bodies)
         if !api.actions.isEmpty {
-            let entry = DeclSyntax(stringLiteral: """
-            public mutating func send(_ action: Action) throws {
-                \(routesCommits ? "if try _commitSelected(action) { return }" : "")
-                try _applySelected(action)
+            let entry: DeclSyntax
+            if model.processTransitionPlans.isEmpty {
+                entry = DeclSyntax(stringLiteral: """
+                public mutating func send(_ action: Action) throws {
+                    \(routesCommits ? "if try _commitSelected(action) { return }" : "")
+                    try _applySelected(action)
+                }
+                """)
+            } else {
+                entry = DeclSyntax(stringLiteral: """
+                public mutating func send(_ action: Action) throws {
+                    if try !_commitSelected(action) { try _applySelected(action) }
+                    _processFreshness = SwiftTLA._NativeProcessFreshness()
+                }
+                """)
             }
-            """)
             declarations.append(entry)
             declarations += try runToCompletionDeclarations(bodies: bodies)
         }
@@ -289,9 +301,9 @@ extension SwiftEmitter {
                     _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(effects).Receiver,
                     isolation: isolated any _Concurrency.Actor = #isolation
                 ) -> SwiftTLA.TransitionEffectSession<Self, Action, \(effects)> {
-                    .connect(machine: self, performing: { machine, action in
+                    ._connectGenerated(machine: self, observing: { machine, action in
                         try machine.send(action)
-                        return try Self._effectObservations(in: machine._execution).map { try \(effects).prepare($0, isolation: isolation) }
+                        return try Self._effectObservations(in: machine._execution)
                     }, receiving: makeReceiver, isolation: isolation)
                 }
                 """)
@@ -707,14 +719,19 @@ extension SwiftEmitter {
         return declarations
     }
 
-    func executionState(values: (VariableID) throws -> String) rethrows -> String {
-        let publicFields = try model.api.variables.map {
+    func executionPublicState(values: (VariableID) throws -> String) rethrows -> String {
+        let fields = try model.api.variables.map {
             "\($0.argumentLabel): \(authoredStateValue($0.id, from: try values($0.id)))"
         }.joined(separator: ", ")
+        return "State(\(fields))"
+    }
+
+    func executionState(values: (VariableID) throws -> String) rethrows -> String {
+        let publicState = try executionPublicState(values: values)
         let privateFields = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map {
             ", \(variable($0.id)): \(try values($0.id))"
         }.joined()
-        return "Snapshot(state: State(\(publicFields))\(privateFields))"
+        return "Snapshot(state: \(publicState)\(privateFields))"
     }
 
     func updateDeclarations() throws -> [DeclSyntax] {
@@ -1019,17 +1036,18 @@ extension SwiftEmitter {
             statements
         }
         let makeDefault: String
-        let preferredFields = try model.preferredStart?.map { name, value, type in
-            guard let field = model.api.variables.first(where: { $0.swiftIdentifier == name || $0.argumentLabel == name }) else {
-                throw unsupported("preferred initial state field " + name)
+        let preferredFields = try model.api.variables.compactMap { field -> String? in
+            guard let value = program.layout.variables[field.id.ordinal].preferredValue else { return nil }
+            guard let type = program.variableTypes[field.id] else {
+                throw unsupported("preferred initial state field " + field.argumentLabel)
             }
-            let value = try literal(value, as: type)
+            let valueSource = try literal(value, as: type)
             let needsType = needsStateProjection(field.id) || zeroBasedStateFields.contains(field.id)
-            let native = needsType ? "(\(value) as \(try swiftType(type)))" : value
+            let native = needsType ? "(\(valueSource) as \(try swiftType(type)))" : valueSource
             return field.argumentLabel + ": " + authoredStateValue(field.id, from: native)
         }
-        if let values = preferredFields {
-            makeDefault = "return try Self.makeMachine(State(" + values.joined(separator: ", ") + ")" + appendedArguments + ")"
+        if !preferredFields.isEmpty || program.layout.hasEmptyPreferredStart {
+            makeDefault = "return try Self.makeMachine(State(" + preferredFields.joined(separator: ", ") + ")" + appendedArguments + ")"
         } else {
             makeDefault = """
             let execution = try SwiftTLA._singleNativeOutcome(
@@ -1107,18 +1125,10 @@ extension SwiftEmitter {
         fragments: NativeExpressionFragments? = nil) throws -> (
         source: String, branchEntries: Set<String>
     ) {
-        func operand(_ value: IRExpr) throws -> (reference: String, source: String) {
-            if let fragments {
-                let parsed = try compactOperand(value)
-                return (fragments.insert(parsed.syntax), parsed.source)
-            }
-            let source = try expression(value)
-            return (source, source)
+        func operand(_ value: IRExpr) throws -> (reference: String, source: String, canThrow: Bool) {
+            let parsed = try compactOperand(value)
+            return (fragments?.insert(parsed.syntax) ?? parsed.source, parsed.source, parsed.tokens.contains("try"))
         }
-        let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }?.id
-        let alternativeRegions = action.bindings.isEmpty
-            ? action.body.orderedAlternativeFailureRegions(afterControlGuardOf: counter) : []
-        let projectedSpine = action.bindings.isEmpty ? program.enums.projectedAssignmentBinders(in: action.body) : nil
         var pending: [(node: IRAction, id: Int, bindings: [BinderID])] = [(action.body, 0, [])]
         var branchEntries: Set<String> = ["_actionPart0"]
         var nextID = 1
@@ -1186,22 +1196,35 @@ extension SwiftEmitter {
                 }
             case .existsAction(let binding, let domainExpression, let child):
                 let domain = try operand(domainExpression).reference
+                guard let element = program.bindingTypes[binding] else { throw unsupported("missing choice element type") }
+                let choices: String
+                if case .set = domainExpression.resultType, let order = try? ordering(element) {
+                    choices = "SwiftTLA._nativeSorted(\(domain), by: \(order))"
+                } else {
+                    // Preserve ordered sequences and opaque domains without a native comparator.
+                    choices = domain
+                }
                 let visit = childCall(child, binding: binding, emit: "{ SwiftTLA._appendNativeOutcome(&_branchUpdates, $0) }")
                 body = """
                 var _firstFailure: NativeMachineEvaluationError?
                 var _branchUpdates: [_Updates] = []
-                for \(binder(binding)) in \(domain) {
+                for \(binder(binding)) in \(choices) {
                     SwiftTLA._nativeClearBuffer(&_branchUpdates)
                     \(alternative(visit))
                 }
                 if let _firstFailure { throw _firstFailure }
                 """
-            case .define(let binding, let value, let child):
-                body = "let \(binder(binding)) = \(try operand(value).reference)\n\(childCall(child, binding: binding))"
+            case .define(let definition, let value, let child):
+                let rhs = try operand(value)
+                let capture = try actionBindingSource(definition, action: action.id, source: rhs.reference,
+                    type: value.resultType, canThrow: rhs.canThrow, scopesWrite: true,
+                    onFailure: "SwiftTLA._appendNativeOutcome(&failures, failure)\nreturn")
+                forwardsChildren = definition.target != nil
+                body = capture + "\n" + childCall(child, binding: definition.binder)
             case .ifElse(let condition, let yes, let no):
                 let value = try operand(condition)
-                let ifTrue = childCall(yes)
                 let ifFalse = childCall(no)
+                let ifTrue = childCall(yes)
                 body = "if (\(value.reference)) { \(ifTrue) } else { \(ifFalse) }"
             case .and(let lhs, let rhs):
                 if let group = capturedWriteGroup(node, in: program) {
@@ -1236,29 +1259,11 @@ extension SwiftEmitter {
             } else if case .guard_(let predicate) = node, predicate.booleanConstant == false {
                 checkedBody = body
             } else {
-                let recording: String
-                if case .define(let site, let value, _) = node {
-                    var projectedPreceding: [String]?
-                    if value.operation == .add, let projectedSpine {
-                        guard projectedSpine.indices.contains(bindings.count), projectedSpine[bindings.count] == site,
-                              projectedSpine.starts(with: bindings) else { throw unsupported("assignment capture order") }
-                        projectedPreceding = try bindings.map { id in
-                            guard let type = program.bindingTypes[id] else { throw unsupported("missing assignment binding") }
-                            return try projected(binder(id), from: type, to: .int)
-                        }
-                    }
-                    let source = nativeActionFailureRecordingSource(value: value, site: site, action: action.id,
-                        lexical: bindings.map(binder), regions: alternativeRegions, program: program,
-                        projectedPreceding: projectedPreceding)
-                    recording = source.map { $0 + "\n" } ?? ""
-                } else {
-                    recording = ""
-                }
                 checkedBody = """
                 do {
                     \(body)
                 } catch let failure as NativeMachineEvaluationError where SwiftTLA._nativeIsModelEvaluationFailure(failure) {
-                    \(recording)SwiftTLA._appendNativeOutcome(&failures, failure)
+                    SwiftTLA._appendNativeOutcome(&failures, failure)
                 }
                 """
             }
@@ -1310,9 +1315,12 @@ extension SwiftEmitter {
         checkingContextName = "context"
         defer { checkingContextName = previous }
         let name = model.api.actions.first { $0.compiledAction == action.id }?.swiftIdentifier
-            ?? program.layout.actions[action.id.ordinal].declaration.name
+            ?? action.declaration.name
         if let plan = model.fieldIdentityPlans[action.id] {
             return try fieldIdentityStep(action, plan: plan, name: name.filter { $0 != "`" })
+        }
+        if let edge = model.processTransitionPlans[action.id] {
+            return try processActionImplementation(action, edge: edge, name: name.filter { $0 != "`" })
         }
         let signature = try updateSignature(action, configurationParameters: configurationParameters)
         let guards = action.guardOutlining.flatMap { $0.calls.isEmpty ? nil : NativeCheckingGuards($0) }
@@ -1322,7 +1330,7 @@ extension SwiftEmitter {
         }
         switch stepPath(for: action) {
         case .straightLine(let steps, _):
-            let declaration = try compactTransition(steps, signature: signature, name: name, guards: guards)
+            let declaration = try compactTransition(steps, action: action.id, signature: signature, name: name, guards: guards)
             return ([guards?.outlining(declaration) ?? declaration], nil)
         case .inPlace, .tree: break
         }
@@ -1398,6 +1406,14 @@ extension SwiftEmitter {
                 arguments.append("\(name): \(name)")
             }
             let step = try bodies[action.id].map { body in
+                if model.processTransitionPlans[action.id] != nil {
+                    return """
+                    var enabled = false
+                    let failures = try _visitSuccessors\(action.id.ordinal)(from: state, checking: &context) { _ in enabled = true }
+                    if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
+                    if enabled { return true }
+                    """
+                }
                 if body.usesTypedState {
                     let argument = fieldIdentityArgument(action.id)
                     let captured = argument.map { ", \($0.capturedArgument)" } ?? ""
@@ -1446,7 +1462,9 @@ extension SwiftEmitter {
                 return try _isEnabled\(action.id.ordinal)(in: state\(selectionArgument)\(configurationArguments), checking: &context)
             }
             private static func _isEnabled\(action.id.ordinal)(in state: Snapshot\(selectionParameter)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?) throws -> \(nativeBoolType) {
-                \(evaluation)
+                try SwiftTLA._nativeWithoutWriteHistory(&context) { context in
+                    \(evaluation)
+                }
             }
             """)
         }
@@ -1475,6 +1493,7 @@ extension SwiftEmitter {
         """
         // The step body runs on copies of the variables it writes; the successor is built from them.
         let body = try stepBody.map { stepBody in
+            if let edge = model.processTransitionPlans[action.id] { return processVisitorBody(action.id, edge: edge) }
             if stepBody.usesTypedState {
                 let forwarded = fieldArgument.map { ", \($0.forwardedArgument)" } ?? ""
                 let checking = stepBody.usesContext ? ", checking: &context" : ""
@@ -1626,7 +1645,7 @@ extension SwiftEmitter {
                 domainParameters.append("\(name): \(try swiftType(type))")
             }
             let label = ".\(api.swiftIdentifier)" + (pattern.isEmpty ? "" : "(\(pattern.joined(separator: ", ")))")
-            let formalName = program.layout.actions[action.id.ordinal].renderedName
+            let formalName = action.renderedName
             formalCases.append("case \(label): return FormalActionCall(name: \(String(reflecting: formalName)), arguments: [\(formalArguments.joined(separator: ", "))])")
             let fieldArgument = fieldIdentityArgument(action.id)
             let visitorSetup = visitorValidations + (fieldArgument.map { [$0.capture] } ?? [])
@@ -1638,7 +1657,9 @@ extension SwiftEmitter {
                 \(visitorSetup.joined(separator: "\n"))
                 return try Self._visitSuccessors\(action.id.ordinal)(from: \(visitorStart), checking: &context, visit)
             """)
-            if let body = bodies[action.id], body.usesTypedState {
+            if model.processTransitionPlans[action.id] != nil {
+                commitCases.append("case \(label):\n\(processCommitBody(action.id))")
+            } else if let body = bodies[action.id], body.usesTypedState {
                 let captured = fieldArgument.map { ", \($0.capturedArgument)" } ?? ""
                 let checking = body.usesContext ? ", checking: &_typedContext" : ""
                 let usesOriginalBuffer = model.fieldIdentityPlans[action.id]?.deferredCollectionWrites.isEmpty == false
@@ -2074,10 +2095,10 @@ extension SwiftEmitter {
                 matcher = "{ _ in true }"
             case .action(let id):
                 let action = model.api.actions.first { $0.compiledAction == id }!
-                name = program.layout.actions[id.ordinal].renderedName
+                name = program[id].renderedName
                 matcher = "{ action in if case .\(action.swiftIdentifier) = action { return true }; return false }"
             case .actionGroup(let ids):
-                name = ids.map { program.layout.actions[$0.ordinal].renderedName }.joined(separator: " or ")
+                name = ids.map { program[$0].renderedName }.joined(separator: " or ")
                 let cases = ids.map { id -> String in
                     let action = model.api.actions.first { $0.compiledAction == id }!
                     return "if case .\(action.swiftIdentifier) = action { return true }"
@@ -2092,19 +2113,16 @@ extension SwiftEmitter {
                 }
                 let value = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
                 name = FormalActionCall(
-                    name: program.layout.actions[call.action.ordinal].renderedName,
+                    name: program[call.action].renderedName,
                     arguments: try call.arguments.map { try $0.rendered(using: program.layout) }
                 ).description
                 matcher = "{ \(captureList)action in action == \(value) }"
-            case .actionCallGroup:
-                throw unsupported("unexpanded process fairness group")
             case .eachAction(let id):
                 let action = model.api.actions.first { $0.compiledAction == id }!
                 let bindings = program[id].bindings
                 var loops: [String] = []
                 var arguments: [String] = []
                 for (index, binding) in bindings.enumerated() {
-                    try program.requireImmutableDomain(binding.domain, path: "fairness.\(id.ordinal).domain")
                     loops.append("for \(binder(binding.binder)) in \(try actionDomain(binding, state: "")) {")
                     if action.bindings[index].isPublic {
                         arguments.append("\(action.bindings[index].swiftIdentifier): \(binder(binding.binder))")
@@ -2117,30 +2135,29 @@ extension SwiftEmitter {
                     isStrong: \(condition.isStrong), matches: { [ _action ] in $0 == _action }, changes: \(changes)))
                 """ + String(repeating: "\n}", count: loops.count))
                 continue
-            case .eachActionGroup(let ids):
-                guard let first = ids.first else { throw unsupported("empty process fairness group") }
-                let actor = program[first].bindings[0]
+            case .eachActionGroup(let group):
+                let catalog = program.behavior.actions
+                let actor = catalog[group.population]
                 let outer = binder(actor.binder)
                 var members: [String] = []
-                for id in ids {
-                    let action = model.api.actions.first { $0.compiledAction == id }!
-                    let bindings = program[id].bindings
-                    for binding in bindings {
-                        try program.requireImmutableDomain(binding.domain, path: "fairness.\(id.ordinal).domain")
-                    }
-                    let values = [outer] + bindings.dropFirst().map { binder($0.binder) }
-                    let arguments = zip(action.bindings, values).compactMap { binding, value in
-                        binding.isPublic ? "\(binding.argumentPrefix)\(value)" : nil
+                for member in group.members {
+                    let action = model.api.actions.first { $0.compiledAction == member.action }!
+                    let values = [(member.actor, outer)] + member.suffix.map { ($0, binder(catalog[$0].binder)) }
+                    let arguments = values.compactMap { slot, value -> String? in
+                        let binding = action.bindings[slot.index]
+                        return binding.isPublic ? "\(binding.argumentPrefix)\(value)" : nil
                     }
                     let call = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
                     var add = "_actions.append(\(call))"
-                    for binding in bindings.dropFirst().reversed() {
+                    for slot in member.suffix.reversed() {
+                        let binding = catalog[slot]
                         let domain = try actionDomain(binding, state: "")
                         let order = try ordering(program.bindingTypes[binding.binder]!)
                         add = "for \(binder(binding.binder)) in (\(domain)).sorted(by: \(order)) {\n\(add)\n}"
                     }
-                    if bindings.count > 1, bindings[0].binder != actor.binder {
-                        let local = binder(bindings[0].binder)
+                    let localActor = catalog[member.actor].binder
+                    if !member.suffix.isEmpty, localActor != actor.binder {
+                        let local = binder(localActor)
                         add = "do {\nlet \(local) = \(outer)\n_ = \(local)\n\(add)\n}"
                     }
                     members.append(add)
@@ -2273,8 +2290,6 @@ package enum TreeStepReason: Hashable, Sendable {
     case predicateReadsLiteralBinding
     /// The same binding is defined at two places.
     case bindingDefinedTwice
-    /// An assignment whose arithmetic failure is recorded at the assignment.
-    case recordsAssignmentFailure
 }
 
 enum StepShape {
@@ -2291,7 +2306,7 @@ enum StepPath {
 }
 
 enum CompactStep {
-    case binding(BinderID, IRExpr, [BinderID])
+    case binding(IRDefinition, IRExpr, [BinderID])
     case write(VariableID, IRExpr, [BinderID])
     case predicate(IRExpr, [BinderID])
     case condition(IRExpr, [BinderID])
@@ -2330,9 +2345,6 @@ extension SwiftEmitter {
             case otherwise(Set<VariableID>)
             case end
         }
-        let counter = program.layout.variables.first { $0.declaration.origin == .programCounter }?.id
-        let regions = action.bindings.isEmpty ? body.orderedAlternativeFailureRegions(afterControlGuardOf: counter) : []
-        let projected = action.bindings.isEmpty && program.enums.projectedAssignmentBinders(in: body) != nil
         var pending: [Segment] = [.visit(body, [])]
         var steps: [CompactStep] = []
         var targets: Set<VariableID> = []
@@ -2378,17 +2390,13 @@ extension SwiftEmitter {
                     guard !readsLiteralBinding(predicate) else { return .tree(.predicateReadsLiteralBinding) }
                     steps.append(.predicate(predicate, scope))
                     if predicate.authoredArmOffset != nil { canStartChoice = false }
-                case .define(let id, let rhs, let child):
+                case .define(let definition, let rhs, let child):
+                    let id = definition.binder
                     guard declared.insert(id).inserted else { return .tree(.bindingDefinedTwice) }
-                    guard nativeActionFailureRecordingSource(value: rhs, site: id, action: action.id,
-                            lexical: scope.map(binder), regions: regions, program: program,
-                            projectedPreceding: projected ? [] : nil) == nil else {
-                        return .tree(.recordsAssignmentFailure)
-                    }
                     canStartChoice = false
                     if case .value = rhs.operation { literalBindings.insert(id) }
                     else if readsLiteralBinding(rhs) { literalBindings.insert(id) }
-                    steps.append(.binding(id, rhs, scope))
+                    steps.append(.binding(definition, rhs, scope))
                     pending.append(.visit(child, scope + [id]))
                 case .and(let left, let right):
                     pending.append(.visit(right, scope))
@@ -2438,7 +2446,7 @@ extension SwiftEmitter {
     }
 
     fileprivate mutating func compactTransition(
-        _ steps: [CompactStep], signature: String, name actionName: String, guards: NativeCheckingGuards?
+        _ steps: [CompactStep], action: ActionID, signature: String, name actionName: String, guards: NativeCheckingGuards?
     ) throws -> DeclSyntax {
         guard var method = try nativeDeclarations(signature + " {}").first?.as(FunctionDeclSyntax.self) else {
             throw unsupported("transition signature")
@@ -2460,6 +2468,7 @@ extension SwiftEmitter {
         var canThrow = false
         var bindings: [(name: String, line: Int)] = []
         var read: Set<String> = []
+        var observesWrites = false
         for step in steps {
             switch step {
             case .binding(_, let value, _), .write(_, let value, _):
@@ -2467,10 +2476,15 @@ extension SwiftEmitter {
                 let source = operands.insert(operand.syntax)
                 read.formUnion(operand.tokens)
                 canThrow = canThrow || operand.tokens.contains("try")
-                if case .binding(let id, _, _) = step {
-                    let name = binder(id)
+                if case .binding(let definition, _, _) = step {
+                    let name = binder(definition.binder)
                     bindings.append((name, lines.count))
-                    lines.append("let \(name) = \(source)")
+                    if definition.target != nil {
+                        observesWrites = true
+                        read.insert(name)
+                    }
+                    lines.append(try actionBindingSource(definition, action: action, source: source,
+                        type: value.resultType, canThrow: operand.tokens.contains("try")))
                 } else if case .write(let id, _, _) = step {
                     let slot = variable(id)
                     mutable = true
@@ -2506,7 +2520,7 @@ extension SwiftEmitter {
                 guard let type = program.bindingTypes[id] else { throw unsupported("missing choice element type") }
                 let fragments = NativeExpressionFragments()
                 let members = fragments.insert(try compactOperand(domainExpression).syntax)
-                let domain = try CompactOperand("\(members).sorted(by: \(ordering(type)))", fragments: fragments)
+                let domain = try CompactOperand("SwiftTLA._nativeSorted(\(members), by: \(ordering(type)))", fragments: fragments)
                 choice = Choice(domain: domain, element: try swiftType(type), binder: binder(id),
                     preparation: lines.joined(separator: "\n"), canThrow: canThrow || domain.tokens.contains("try"))
                 lines = []
@@ -2518,6 +2532,7 @@ extension SwiftEmitter {
         for binding in bindings where !read.contains(binding.name) {
             lines[binding.line] += "\n_ = \(binding.name)"
         }
+        if observesWrites { lines.insert(writeHistoryScopeSource, at: 0) }
         let evaluation = lines.joined(separator: "\n")
         func catching(_ evaluation: String, _ canThrow: Bool) -> String {
             canThrow ? """

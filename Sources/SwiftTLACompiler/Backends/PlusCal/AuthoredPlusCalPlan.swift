@@ -1,6 +1,8 @@
 import SwiftTLA
 
 internal struct CompiledAuthoredPlusCalAlgorithmPlan: Sendable {
+    /// Control identity precedes PlusCal rendering and identifier normalization.
+    let algorithmName: String
     let name: String
     let sequentialFairness: SequentialAlgorithmFairness
     let shared: [CompiledAuthoredPlusCalState]
@@ -86,21 +88,69 @@ internal indirect enum CompiledAuthoredPlusCalLValue: Sendable {
     case element(base: CompiledAuthoredPlusCalLValue, index: IRExpr)
     case field(CompiledAuthoredPlusCalLValue, String)
 
+    enum Member {
+        case function(IRExpr)
+        case element(IRExpr)
+        case field(String)
+
+        var index: IRExpr? {
+            switch self {
+            case .function(let key), .element(let key): key
+            case .field: nil
+            }
+        }
+
+        func appending(to base: CompiledAuthoredPlusCalLValue,
+                       mapIndex: (IRExpr) throws -> IRExpr) rethrows -> CompiledAuthoredPlusCalLValue {
+            switch self {
+            case .function(let key): .function(base: base, key: try mapIndex(key))
+            case .element(let index): .element(base: base, index: try mapIndex(index))
+            case .field(let name): .field(base, name)
+            }
+        }
+    }
+
+    var path: (root: VariableID, members: [Member]) {
+        var current = self
+        var members: [Member] = []
+        while true {
+            switch current {
+            case .root(let variable): return (variable, Array(members.reversed()))
+            case .function(let base, let key):
+                members.append(.function(key))
+                current = base
+            case .element(let base, let index):
+                members.append(.element(index))
+                current = base
+            case .field(let base, let name):
+                members.append(.field(name))
+                current = base
+            }
+        }
+    }
+
     var expression: IRExpr {
-        switch self {
-        case .root(let root): .stateVariable(root)
-        case .function(let base, let key): .init(operation: .functionApply, children: [base.expression, key])
-        case .element(let base, let index): .init(operation: .tupleDynamicAccess, children: [base.expression, index])
-        case .field(let base, let name): .recordAccess(base.expression, name)
+        let path = path
+        return path.members.reduce(IRExpr.stateVariable(path.root)) { base, member in
+            switch member {
+            case .function(let key): .init(operation: .functionApply, children: [base, key])
+            case .element(let index): .init(operation: .tupleDynamicAccess, children: [base, index])
+            case .field(let name): .recordAccess(base, name)
+            }
         }
     }
 
     func resolvingRead(_ expression: IRExpr) -> Self {
-        switch self {
-        case .root: self
-        case .function(let base, _): .function(base: base.resolvingRead(expression.children[0]), key: expression.children[1])
-        case .element(let base, _): .element(base: base.resolvingRead(expression.children[0]), index: expression.children[1])
-        case .field(let base, let name): .field(base.resolvingRead(expression.children[0]), name)
+        let path = path
+        var read = expression
+        var resolved: [(Member, IRExpr?)] = []
+        for member in path.members.reversed() {
+            resolved.append((member, member.index == nil ? nil : read.children[1]))
+            read = read.children[0]
+        }
+        return resolved.reversed().reduce(.root(path.root)) { base, item in
+            let (member, resolvedIndex) = item
+            return member.appending(to: base) { resolvedIndex ?? $0 }
         }
     }
 }

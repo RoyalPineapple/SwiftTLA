@@ -3,7 +3,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
-/// storage choices, the registered header, the preferred start and the diagnostic locations.
+/// storage choices, the registered header and the diagnostic locations.
 ///
 /// It is computed from the parse in one place (`ModelSourceCompiler.surface`); nothing is read from syntax after that.
 package struct GeneratedSurface: Sendable {
@@ -25,6 +25,7 @@ package struct GeneratedSurface: Sendable {
     var swiftStorageAssumptions: [SwiftStorageAssumption.Source] = []
     var swiftOperationAssumptions: [SwiftOperationAssumption] = []
     var fieldIdentitySourceActions: [FieldIdentitySourceAction] = []
+    var processTransitionSource: ProcessTransitionSource?
     var swiftAssumptionPrefix = "_swiftTLACheck"
     /// The shared declarations (`@TLAShared`) of linked modules the model names. Each is a top-level Swift type.
     package var sharedTypeNames: Set<String> = []
@@ -41,7 +42,6 @@ package struct GeneratedSurface: Sendable {
     package var invariantLocations: [String: String] = [:]
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
-    package var preferredStart: [(String, CompiledValue, CompiledValueType)]?
     /// The authored arguments of each `Expect`, by name.
     package var publicActionArguments: [String: String] = [:]
     /// Set when the model is a pair of machines. Its generated surface is the pair's, not a single model's.
@@ -58,6 +58,7 @@ package final class MacroCompilation: Sendable {
     package let surface: GeneratedSurface
     let swiftAssumptions: ResolvedSwiftAssumptions
     let fieldIdentityPlans: [ActionID: NativeFieldIdentityPlan]
+    let processTransitionPlans: [ActionID: NativeProcessTransitionPlan.Edge]
     package let fieldIdentityProjections: [FieldIdentityProjection]
     let api: GeneratedMachineAPI
     /// The set and dictionary types that generated code computes with as the author's Swift `Set` and
@@ -104,6 +105,7 @@ package final class MacroCompilation: Sendable {
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
         (fieldIdentityPlans, fieldIdentityProjections) = try NativeFieldIdentityPlan.resolve(program: program, surface: surface, api: api)
+        processTransitionPlans = try NativeProcessTransitionPlan.resolve(program: program, surface: surface, api: api)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
         try Self.rejectFormalCollisions(program: program, surface: surface)
@@ -303,7 +305,6 @@ package final class MacroCompilation: Sendable {
     var sharedTypeNames: Set<String> { surface.sharedTypeNames }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
     var authoredConfigurationTypes: [String: AuthoredSwiftType] { surface.authoredConfigurationTypes }
-    var preferredStart: [(String, CompiledValue, CompiledValueType)]? { surface.preferredStart }
     var authoredHeader: SpecTypeHeader? { surface.authoredHeader }
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }
@@ -341,7 +342,7 @@ package final class MacroCompilation: Sendable {
     }
 
     package var terminalActionName: String? {
-        api.actions.first { program.layout.actions[$0.compiledAction.ordinal].isTermination }?.swiftIdentifier
+        api.actions.first { program[$0.compiledAction].isTermination }?.swiftIdentifier
     }
 
     package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
@@ -386,7 +387,11 @@ package enum SwiftBackend {
             return try assumptionWitnessMembers(for: compilation) + emitter.assumptionMembers()
         }
         var members = try emitter.machineMembers()
+        try NativeStateConstruction.validate(members, using: emitter)
         if compilation.isParameterlessRefinementTarget { members += try emitter.parameterlessRefinementTarget() }
+        // A preferred start can hide a wrong initializer read. Check the generated source slot even when both fields are Int.
+        // [Compiler invariants](../README.md#initial-state-coverage)
+        try NativeInitializerReads.validate(members, for: compilation)
         var declarations: [DeclSyntax] = []
         guard compilation.namespace else { return members + declarations }
         let machineConformance = compilation.api.actions.isEmpty
@@ -423,7 +428,10 @@ package enum SwiftBackend {
             for alias in aliases { alias }
             for member in members { member }
         }
+        // Swapping two Int fields still type-checks. Check the emitted projection against the authored declaration.
+        // [Compiler invariants](../README.md#generated-swift-assumptions)
         try FieldIdentityProjection.validateMachine(machine, for: compilation)
+        try ProcessTransitionValidation.validateMachine(machine, for: compilation)
         if compilation.hasPublicActionDeclarations {
             declarations.append("typealias Expect = Machine.Expect")
         }

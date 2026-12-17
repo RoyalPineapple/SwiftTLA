@@ -43,8 +43,7 @@ extension SwiftEmitter {
         }
         """)
         let scenarios = try program.behavior.validationScenarios.map { scenario -> String in
-            guard scenario.checks.isEmpty, !scenario.checkDeadlock,
-                  scenario.expectations.isEmpty, scenario.deadlockExpectation == nil else {
+            guard scenario.expectations.isEmpty, scenario.deadlockExpectation == nil else {
                 throw unsupported("assumption-only validation cannot select state or deadlock checks")
             }
             let bindings = try program.layout.parameters.map { parameter -> String in

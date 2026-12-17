@@ -62,6 +62,39 @@ struct SymbolicActionExportTests {
         }
     }
 
+    @Test("The program seal rejects a state read through a domain helper")
+    func rejectsIndirectMutableActionDomain() throws {
+        func spec(bound: StateExpr) -> TLASpec {
+            let outer = StateExpr.operatorApplication(.reference("OuterBound", arity: 0), [])
+            let inner = StateExpr.operatorApplication(.reference("InnerBound", arity: 0), [])
+            return canonicalTestSpec(variables: [("value", .value(.int(2)))], actions: [
+                ("select", .assign(.named("value"), .variable("member")), [
+                    ActionBinding(name: "member", domain: .integerRange(.int(1), outer), generatedSwiftType: "Int")
+                ])
+            ], formalOperatorDefinitions: [
+                .init(name: "OuterBound", parameters: [], body: inner),
+                .init(name: "InnerBound", parameters: [], body: bound)
+            ])
+        }
+
+        let immutable = try Pipeline.typedIR(spec(bound: .int(2)).compile(), types: SourceTypeResolver())
+        let action = try #require(immutable.behavior.actions.first)
+        #expect(try immutable.renderModule().symbolicActions == [action.id])
+        #expect(try immutable.render(validation: nil).actions.map(\.arguments) == [[.int(1)], [.int(2)]])
+
+        let lowered = try spec(bound: .variable("value")).compile()
+        do {
+            _ = try Pipeline.typedIR(lowered, types: SourceTypeResolver())
+            Issue.record("The seal accepted a mutable action domain through two helper calls")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .unsupportedGeneratedValueShape)
+            #expect(diagnostic.stage == .lowering)
+            #expect(diagnostic.path == "actions.select.bindings.member.domain")
+            #expect(diagnostic.expected == "an immutable domain independent of machine state")
+            #expect(diagnostic.actual == "stateVariable")
+        }
+    }
+
     @Test("per-instance fairness rejects mutable populations before rendering")
     func rejectsMutableFairnessDomain() throws {
         var spec = canonicalTestSpec(variables: [("value", .value(.int(1)))], actions: [
@@ -79,6 +112,58 @@ struct SymbolicActionExportTests {
                 #expect(diagnostic.expected == "immutable per-instance fairness domains")
             }
         }
+    }
+
+    @Test("An excluded first turn keeps the actor population and a dependent suffix cannot capture it")
+    func dependentFairnessSuffixAfterExclusion() throws {
+        let population = StateExpr.integerRange(.int(1), .int(2))
+        var spec = canonicalTestSpec(variables: [("value", .value(.int(0)))], actions: [
+            ("first", .assign(.named("value"), .variable("actor")), [
+                ActionBinding(name: "actor", domain: population, generatedSwiftType: "Int")
+            ]),
+            ("actor_1", .assign(.named("value"), .variable("actor")), [
+                ActionBinding(name: "member", domain: population, generatedSwiftType: "Int"),
+                ActionBinding(name: "actor", domain: .integerRange(.int(1), .variable("member")), generatedSwiftType: "Int")
+            ])
+        ], fairness: [.strongFairnessEachActionGroup(["first", "actor_1"])])
+        spec.fairnessProfiles = [.init(name: "secondOnly", excludedLabels: [.init(name: "first")])]
+        let program = try Pipeline.typedIR(spec.compile(), types: SourceTypeResolver())
+        let profile = try #require(program.behavior.fairnessProfiles.first)
+        let condition = try #require(profile.fairness.first)
+        #expect(condition.isStrong)
+        let module = try program.renderModule().renderedModuleSource
+        let definition = try #require(module.range(of: "\n\(profile.operatorName) ==\n"))
+        let obligation = try #require(module[definition.upperBound...].split(separator: "\n").first { $0.contains("SF_") })
+        #expect(obligation.contains("\\A actor_2 \\in 1..2"))
+        #expect(obligation.contains("LET member == actor_2 IN"))
+        #expect(obligation.contains("\\E actor \\in 1..member"))
+        #expect(obligation.contains("actor_1(actor_2, actor)"))
+        #expect(!obligation.contains("first("))
+
+        var surface = GeneratedSurface(typeName: "FairnessActorScope")
+        surface.namespace = true
+        let members = try generatedMemberSource(for: MacroCompilation(program: program, surface: surface))
+        let generated = "import SwiftTLA\nenum FairnessActorScope {\n\(members)\n}\n"
+        let observation = try runExternalGeneratedConsumer(generated + #"""
+
+            @main struct Probe {
+                static func main() throws {
+                    typealias Machine = FairnessActorScope.Machine
+                    let start = try Machine.makeMachine()
+                    let scenario = Machine.ValidationScenario.run("Profile", checking: [], deadlock: nil, fairness: .secondOnly)
+                    let conditions = try scenario.fairnessConditions(on: start)
+                    let one = Machine.Action.actor_1(member: 1, actor: 1)
+                    let twoFirst = Machine.Action.actor_1(member: 2, actor: 1)
+                    let twoSecond = Machine.Action.actor_1(member: 2, actor: 2)
+                    let candidates: [Machine.Action] = [one, twoFirst, twoSecond,
+                        .actor_1(member: 1, actor: 2), .first(actor: 1), .first(actor: 2)]
+                    precondition(conditions.count == 2 && conditions.allSatisfy(\.isStrong))
+                    let admitted = Set(conditions.map { condition in Set(candidates.filter(condition.matches)) })
+                    precondition(admitted == [Set([one]), Set([twoFirst, twoSecond])])
+                }
+            }
+            """#, packageInternal: true)
+        try #require(observation.status == 0, "\(observation.output)")
     }
 
     @Test("grouped fairness rejects actions with different process populations")

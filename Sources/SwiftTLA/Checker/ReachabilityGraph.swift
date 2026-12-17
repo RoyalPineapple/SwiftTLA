@@ -937,6 +937,66 @@ public struct ReachabilityGraph<Machine: StateMachine>: Sendable {
     }
 }
 
+/// A checked fair lasso whose prefix and one closed traversal matched public execution.
+/// Fairness is relative to the original check's selected scopes. Nil actions in the witness are formal stutters.
+public struct PublicFairCycleReplayEvidence<Machine: PublicDispatchMachine>: Sendable {
+    public let machine: Machine
+    public let witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>
+    public let fairness: [CheckReport<Machine>.FairnessScope]
+
+    fileprivate init(machine: Machine, witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>,
+                     fairness: [CheckReport<Machine>.FairnessScope]) {
+        self.machine = machine
+        self.witness = witness
+        self.fairness = fairness
+    }
+}
+
+extension ReachabilityGraph where Machine: PublicDispatchMachine {
+    /// Replays the checked fair prefix and one cycle on the supplied machine, including the closing edge.
+    /// Returns nil when a fair cycle or its enabledness evidence is unavailable. Explicit actions perform public sends.
+    public func replayFairCycle(for property: Machine.Property, from start: Machine) throws -> PublicFairCycleReplayEvidence<Machine>? {
+        guard let analysis = temporalResults[property], analysis.status == .violated,
+              analysis.reason == .violatingFairLasso, let witness = analysis.witness, fairnessFailure == nil,
+              selectedFairness.isEmpty || fairnessEnabledness != nil else { return nil }
+        let current = try replayConcreteLasso(witness, from: start)
+        return .init(machine: current, witness: witness, fairness: selectedFairness.map(CheckReport<Machine>.FairnessScope.init))
+    }
+
+    /// Validates complete snapshots and action labels for a prefix and one closed traversal.
+    package func replayConcreteLasso(
+        _ witness: FairLassoWitness<Machine.Snapshot, Machine.Action?>, from start: Machine
+    ) throws -> Machine {
+        // A0 → B1 → terminal A2 looks cyclic under VIEW. Require the complete closing snapshot and replay the closing edge.
+        // [Compiler invariants](../../SwiftTLACompiler/README.md#concrete-replay)
+        guard let initial = witness.prefix.first, let cycleStart = witness.cycle.first,
+              witness.prefixActions.count == witness.prefix.count - 1,
+              !witness.cycleActions.isEmpty, witness.cycleActions.count == witness.cycle.count - 1,
+              witness.prefix.last == cycleStart, witness.cycle.last == cycleStart else {
+            throw CounterexampleReplayError.malformedTrace(step: 0)
+        }
+        guard start.hasSameConfiguration(as: machine) else { throw CounterexampleReplayError.configurationMismatch(step: 0) }
+        guard start.snapshot == initial else { throw CounterexampleReplayError.snapshotMismatch(step: 0) }
+
+        var current = start
+        var step = 0
+        func replay(_ actions: [Machine.Action?], arrivingAt snapshots: ArraySlice<Machine.Snapshot>) throws {
+            for (action, expected) in zip(actions, snapshots) {
+                try Task.checkCancellation()
+                step += 1
+                if let action { try applyReplayAction(action, to: &current, step: step) { try $0.send($1) } }
+                guard current.hasSameConfiguration(as: machine) else {
+                    throw CounterexampleReplayError.configurationMismatch(step: step)
+                }
+                guard current.snapshot == expected else { throw CounterexampleReplayError.snapshotMismatch(step: step) }
+            }
+        }
+        try replay(witness.prefixActions, arrivingAt: witness.prefix.dropFirst())
+        try replay(witness.cycleActions, arrivingAt: witness.cycle.dropFirst())
+        return current
+    }
+}
+
 extension ReachabilityGraph {
     package func formalProjection(of snapshot: Machine.Snapshot) throws -> TLAStateProjection {
         guard isReported(snapshot) else { throw ExplorationError.traceTargetNotReachable }

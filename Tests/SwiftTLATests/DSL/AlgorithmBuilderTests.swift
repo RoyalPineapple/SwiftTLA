@@ -353,12 +353,12 @@ struct AlgorithmBuilderTests {
         ))
 
         let statement = AlgorithmStatementModel.letBinding(
-            variable: "self",
+            variable: .local("self"),
             value: .int(1),
             [.assert(.equal(.currentProcess, .variable("self")))]
         )
         #expect(statement.replacingCurrentProcess(with: .variable("self")) == .letBinding(
-            variable: "self_1",
+            variable: .local("self_1"),
             value: .int(1),
             [.assert(.equal(.variable("self"), .variable("self_1")))]
         ))
@@ -367,10 +367,10 @@ struct AlgorithmBuilderTests {
     @Test("Renaming a process binder keeps the free declaration used only in a choice domain")
     func preservesFreeChoiceDomainDuringProcessSubstitution() throws {
         let domain = StateExpr.setLiteral([.variable("self_1")])
-        let statement = AlgorithmStatementModel.letBinding(variable: "self", value: .int(1), [
+        let statement = AlgorithmStatementModel.letBinding(variable: .local("self"), value: .int(1), [
             .choose(variable: "member", domain: domain, [.assert(.equal(.currentProcess, .variable("self")))])
         ])
-        guard case .letBinding(let binder, _, let body) = statement.replacingCurrentProcess(with: .variable("self")),
+        guard case .letBinding(.local(let binder), _, let body) = statement.replacingCurrentProcess(with: .variable("self")),
               case .choose(_, let returnedDomain, let branch) = try #require(body.first) else {
             Issue.record("The returned statement lost its choice")
             return
@@ -397,12 +397,12 @@ struct AlgorithmBuilderTests {
         ))
 
         let statement = AlgorithmStatementModel.letBinding(
-            variable: "count",
+            variable: .local("count"),
             value: .int(1),
             [.assert(.equal(.processLocalFamily("count"), .variable("count")))]
         )
         #expect(statement.replacingProcessLocalFamily(named: "count", with: .variable("count")) == .letBinding(
-            variable: "count_1",
+            variable: .local("count_1"),
             value: .int(1),
             [.assert(.equal(.variable("count"), .variable("count_1")))]
         ))
@@ -500,7 +500,7 @@ struct AlgorithmBuilderTests {
     @Test("algorithm substitution preserves lexical scope and writable targets")
     func substitutesAlgorithmStatementsStructurally() {
         let capture = AlgorithmStatementModel.letBinding(
-            variable: "source",
+            variable: .local("source"),
             value: .value(.int(0)),
             [
                 .set(target: .root("parameter"), value: .variable("parameter"))
@@ -512,7 +512,7 @@ struct AlgorithmBuilderTests {
             assignmentTargets: .replaceWhenVariable
         )
 
-        guard case .letBinding(variable: let binder, value: _, let body) = substituted,
+        guard case .letBinding(variable: .local(let binder), value: _, let body) = substituted,
               case .set(let target, let value) = body.first,
               case .root(let root) = target
         else {
@@ -524,7 +524,7 @@ struct AlgorithmBuilderTests {
         #expect(value == .variable("source"))
 
         let shadowed = AlgorithmStatementModel.letBinding(
-            variable: "parameter",
+            variable: .local("parameter"),
             value: .variable("parameter"),
             [
                 .set(target: .root("parameter"), value: .variable("parameter"))
@@ -535,7 +535,7 @@ struct AlgorithmBuilderTests {
             assignmentTargets: .replaceWhenVariable
         )
 
-        guard case .letBinding(variable: let shadowBinder, value: let definition, let shadowBody) = shadowed,
+        guard case .letBinding(variable: .local(let shadowBinder), value: let definition, let shadowBody) = shadowed,
               case .set(let shadowTarget, let shadowValue) = shadowBody.first,
               case .root(let shadowRoot) = shadowTarget
         else {
@@ -1165,9 +1165,9 @@ struct AlgorithmBuilderTests {
         let step = try #require(projected.sequentialSteps.first)
         guard case .with(let binder, _, let body) = step.statements.first,
               body.count == 1,
-              case .letBinding(let selectedSnapshot, .variable(let selectedValue), let next) = body[0],
+              case .letBinding(.write(let selectedSnapshot, target: "selected"), .variable(let selectedValue), let next) = body[0],
               next.count == 1,
-              case .letBinding(let copiedSnapshot, .variable(let copiedValue), let final) = next[0],
+              case .letBinding(.write(let copiedSnapshot, target: "copied"), .variable(let copiedValue), let final) = next[0],
               final.count == 1,
               case .parallel(let assignments) = final[0],
               assignments.count == 2,
@@ -1200,7 +1200,7 @@ struct AlgorithmBuilderTests {
         guard case .with(let binder, let source, let body) = step.statements.first,
               source == .setLiteral([.value(.int(1)), .value(.int(2))]),
               body.count == 1,
-              case .letBinding(_, .variable(let captured), let final) = body[0],
+              case .letBinding(.write(_, target: "value"), .variable(let captured), let final) = body[0],
               captured == binder,
               final.count == 2,
               case .parallel(let assignments) = final[0],

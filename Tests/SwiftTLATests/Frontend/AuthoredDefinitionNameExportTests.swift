@@ -54,9 +54,9 @@ struct AuthoredDefinitionNameExportTests {
         let first = IRExpr(operation: .call(.init(ordinal: 0)), resultType: .int, children: [])
         let second = IRExpr(operation: .call(.init(ordinal: 1)), resultType: .int, children: [])
         var renderer = TLAEmitter(moduleName: "Mixed", reservedNames: [],
-            layout: compilation.layout, bindings: .init(), operators: .init(), actions: [], functions: [
-                .init(parameters: [], resultType: .int, body: second, domainGuard: nil),
-                .init(parameters: [], resultType: .int,
+            layout: compilation.layout, bindings: .init(), operators: .init(), actions: compilation.semantics.behavior.actions, functions: [
+                .init(signature: .init(formals: []), resultType: .int, body: second, domainGuard: nil),
+                .init(signature: .init(formals: []), resultType: .int,
                     body: .init(operation: .add, resultType: .int, children: [countRead, first]),
                     domainGuard: .init(operation: .lessThan, resultType: .bool, children: [countRead, limitRead]))
             ])

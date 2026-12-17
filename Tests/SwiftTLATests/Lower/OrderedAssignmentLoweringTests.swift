@@ -33,7 +33,7 @@ private enum OrderedAssignmentStep: String, CaseIterable, Sendable {
 
 @Suite("Ordered assignment lowering")
 struct OrderedAssignmentLoweringTests {
-    @Test("An unrelated initializer preserves an ordered action output check")
+    @Test("A dependent initializer preserves the scheduled write in a separate action")
     func otherIntInitializerRetainsActionCheck() throws {
         typealias State = DependentInitializerFixtureState
         let spec = #spec(State.self, actions: OrderedAssignmentStep.self, named: "OtherIntInitializer") { (scope: SpecificationScope) in
@@ -47,7 +47,13 @@ struct OrderedAssignmentLoweringTests {
         let compiled = try spec.compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
         let action = try #require(program.behavior.actions.first)
-        #expect(program.requiresOrderedIntOutput(action.id))
+        let first = try #require(program.layout.variables.first { $0.declaration.name == "first" })
+        let second = try #require(program.layout.variables.first { $0.declaration.name == "second" })
+        guard case .and(.guard_, .define(.write(_, let target, _), let value, _)) = action.body else {
+            Issue.record("The sequential action lost its evaluated write")
+            return
+        }
+        #expect(target == first.id && value.operation == .stateVariable(second.id))
         let rendered = try compiled.productExport()
         #expect(!rendered.tlaBundle.cfg.contains("CHECK_DEADLOCK FALSE"))
     }
@@ -663,7 +669,8 @@ struct OrderedAssignmentLoweringTests {
         var writes: [String: Symbol] = [:]
         func visit(_ action: ActionExpr, bindings: [String: Symbol]) throws {
             switch action {
-            case .define(let name, let expression, let body):
+            case .define(let definition, let expression, let body):
+                let name = definition.name
                 guard bindings[name] == nil, original[name] == nil else { throw InvalidShape.lowered }
                 var nested = bindings
                 nested[name] = try value(expression, state: original, bindings: bindings)
@@ -714,7 +721,8 @@ struct OrderedAssignmentLoweringTests {
         }
         func visit(_ action: IRAction, bindings: [BinderID: Symbol]) throws {
             switch action {
-            case .define(let id, let expression, let body):
+            case .define(let definition, let expression, let body):
+                let id = definition.binder
                 guard bindings[id] == nil else { throw InvalidShape.lowered }
                 var nested = bindings
                 nested[id] = try value(expression, bindings: bindings)
@@ -889,9 +897,9 @@ struct OrderedAssignmentLoweringTests {
         guard case .define(let first, _, .define(let second, .variable(let read), _)) = lowered.body else {
             throw InvalidShape.lowered
         }
-        let captures: Set = [first, second]
+        let captures: Set = [first.name, second.name]
         #expect(captures.count == 2 && captures.isDisjoint(with: ["__atomic_0", "__atomic_1"]))
-        #expect(read == first)
+        #expect(read == first.name)
         _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
     }
 
@@ -924,12 +932,13 @@ struct OrderedAssignmentLoweringTests {
     @Test("A sequential Do step preserves its complete control location in both outputs")
     func sequentialStepPreservesControlLocation() throws {
         let specification = try syntaxSource(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift")
-        let lowered = try specification.loweredSourceModel()
-        #expect(lowered.orderedIntActionNames == Set(["copy", "finish",
-            CompilerControlSymbol.terminatingAction.rawValue]))
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let action = try #require(program.behavior.actions.first)
-        #expect(program.requiresOrderedIntOutput(action.id))
+        let module = try program.renderModule()
+        let copy = try #require(module.renderedActions.first { $0.sourceName == "copy" })
+        let rendered = try #require(module.renderedModuleSource.split(separator: "\n").first {
+            $0.hasPrefix("\(copy.renderedName) == ")
+        })
+        #expect(rendered.contains(#"pc' = "finish""#))
 
         let machine = try SequentialCopyProofModel.Machine.makeMachine()
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))

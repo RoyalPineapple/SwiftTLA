@@ -32,7 +32,7 @@ struct IndependentAtomicStepTests {
         try #require(failures.contains { $0.hasPrefix("__SwiftTLAOverflowOperands0 == ") })
         let before = try #require(failures.first { $0.hasPrefix("__SwiftTLAOverflowBefore0 == ") })
         let action = try #require(program.behavior.actions.first)
-        guard case .define(let binder, _, _) = action.body else {
+        guard case .define(.write(let binder, _, _), _, _) = action.body else {
             Issue.record("Expected the scheduled write of 7")
             return
         }
@@ -288,7 +288,7 @@ struct IndependentAtomicStepTests {
         #expect(source.sourceAtomicSteps.count == 5)
         let compilation = try source.compile()
         #expect(compilation.layout.variables.map(\.declaration.name) == ["value", "copied"])
-        #expect(compilation.layout.actions.map(\.declaration.name) == ["advance", "reset", "choose", "blocked", "rollback"])
+        #expect(compilation.semantics.behavior.actions.map(\.declaration.name) == ["advance", "reset", "choose", "blocked", "rollback"])
         var machine = try IndependentAtomicSteps.Machine.makeMachine()
         #expect(try !machine.isEnabled(.reset))
         #expect(try !machine.isEnabled(.blocked))

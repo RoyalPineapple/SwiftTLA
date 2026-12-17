@@ -84,9 +84,10 @@ struct NativeFieldIdentityPlan: Sendable {
     let markers: [VariableID: String]
     let fieldTypes: [VariableID: CompiledValueType]
     let terminal: [VariableID: Int]
-    let lastReachedWrites: [VariableID: Int]
     let hasDisabledExit: Bool
     let writeCount: Int
+    /// Only values before a potentially failing write can appear in its history.
+    let lastCheckedWrite: Int?
 
     let entryReads: Set<VariableID>
     let deferredCollectionWrites: [Int: CollectionMutation]
@@ -201,8 +202,6 @@ struct NativeFieldIdentityPlan: Sendable {
                 }
             case .assignment(let target, let expression, let mutation):
                 guard let field = fields[target], let type = fieldTypes[field] else { return nil }
-                // NamedAction drops displaced-assignment metadata for parameterized actions.
-                if parameter != nil, latest[field] != nil { return nil }
                 let value: Value?
                 if let mutation {
                     value = decodeMutation(mutation, value: expression, target: target, field: field, type: type)
@@ -221,10 +220,20 @@ struct NativeFieldIdentityPlan: Sendable {
         self.markers = markers
         self.fieldTypes = fieldTypes
         let terminalWrites = disabled ? [:] : latest
-        lastReachedWrites = latest
         terminal = terminalWrites
         hasDisabledExit = disabled
         writeCount = ordinal
+        lastCheckedWrite = rows.reversed().lazy.compactMap { row -> Int? in
+            guard case .write(let write) = row else { return nil }
+            var pending = [write.value]
+            while let value = pending.popLast() {
+                switch value {
+                case .add, .subtract, .multiply, .quotient, .remainder, .negate: return write.ordinal
+                default: pending.append(contentsOf: value.children)
+                }
+            }
+            return nil
+        }.first
         let reads = Self.reads(in: rows)
         var deferred: [Int: CollectionMutation] = [:]
         var deferredEntries: Set<VariableID> = []
@@ -272,11 +281,11 @@ extension NativeFieldIdentityPlan {
         for action in surface.fieldIdentitySourceActions {
             // The one-parameter slice needs an unambiguous source read root.
             if let parameter = action.parameter, fields[parameter.name] != nil { continue }
-            guard program.layout.actions.indices.contains(action.ordinal) else {
+            guard program.behavior.actions.indices.contains(action.ordinal) else {
                 throw ResolvedSwiftAssumptions.missing(action.action, offset: action.offset)
             }
-            let resolved = program.layout.actions[action.ordinal]
-            guard resolved.id.ordinal == action.ordinal, !resolved.isTermination,
+            let resolved = program.behavior.actions[action.ordinal]
+            guard !resolved.isTermination,
                   resolved.declaration.name.utf8.elementsEqual(action.action.utf8) else {
                 throw ResolvedSwiftAssumptions.missing(action.action, offset: action.offset)
             }
@@ -296,7 +305,7 @@ extension NativeFieldIdentityPlan {
     ) throws -> Parameter {
         let resolved = program[id]
         guard resolved.bindings.count == 1, let binding = resolved.bindings.first,
-              binding.sourceName.utf8.elementsEqual(parameter.name.utf8), binding.binder.displacedAssignmentTarget == nil,
+              binding.sourceName.utf8.elementsEqual(parameter.name.utf8),
               program.bindingTypes[binding.binder] == .int, let declaredName = program.binderNames[binding.binder],
               binding.domain.operation == .integerRange, binding.domain.resultType == .set(.int),
               binding.domain.children.count == 2,

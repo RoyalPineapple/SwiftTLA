@@ -16,3 +16,15 @@ struct InitialSelectionCounter {
         count += 1
     }
 }
+
+@TLAModel
+struct PreferredSelectionFields {
+    @TLAName("RightFormal") var right: Int = oneOf(0...1)
+    var left: Int = oneOf(0...1)
+
+    static var initial: State { .init(right: 1, left: 0) }
+
+    @Action("copyRight") mutating func copyRight() {
+        left = right
+    }
+}

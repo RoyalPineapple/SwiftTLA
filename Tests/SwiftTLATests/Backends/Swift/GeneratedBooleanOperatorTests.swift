@@ -72,18 +72,7 @@ struct GeneratedBooleanOperatorTests {
 
     private static func emitter() throws -> SwiftEmitter {
         let compilation = try TLASpec(name: "BooleanOperators", variables: [], actions: [], invariants: []).compile()
-        let behavior = CompiledBehavior(
-            checkDeadlock: compilation.semantics.behavior.checkDeadlock, parameterDomains: [:],
-            checkingRegisterInitializations: [:], validationScenarios: [], initializations: [], initialInvariant: nil,
-            actions: [], enabledActionIndices: [], enabledActionDependencies: [:], invariants: [],
-            reachabilityProperties: [], temporalProperties: [], fairness: compilation.semantics.behavior.fairness,
-            fairnessProfiles: [], constraint: nil, actionConstraint: nil, assume: nil)
-        let program = IRProgram(identity: compilation.identity, moduleMetadata: compilation.moduleMetadata,
-            moduleImports: compilation.moduleImports, formalModuleReplacements: [],
-            requiredStandardModules: compilation.requiredStandardModules, layout: compilation.layout,
-            behavior: behavior, refinements: [], generatedRefinements: [], enums: .init(), projections: [],
-            variableTypes: [:], checkingRegisterTypes: [:], bindingTypes: [:], binderNames: [:],
-            functions: [], authoredAlgorithm: nil)
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         return SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "BooleanOperators")))
     }
 

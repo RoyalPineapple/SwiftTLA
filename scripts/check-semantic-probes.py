@@ -8,6 +8,10 @@ import sys
 
 
 def cases():
+    yield ("ExecutableFieldIdentityTests/configuredCollectionIdentity",
+           "Semantic probe · field-identity-read-only-write · TLC=changing the preserved input violates the authored frame")
+    yield ("TypedProcessTransitionTests/configuredCustomerTurns",
+           "Semantic probe · typed-customer-turn · TLC=two starts, two advancing turns, terminal self-loop and ordered overflow")
     yield ("ExecutableFieldIdentityTests/configuredRejectingGuards",
            "Semantic probe · field-identity-constant-guard · TLC=one commit, one disabled guard, one reached overflow before rejection")
     for selection in ("available", "unselected"):
@@ -41,6 +45,8 @@ def cases():
             yield ("RetryFairnessTests/configuredTLC", f"Semantic probe · retry-family-{member}-{prop} · TLC={result}")
     for strong, result in ((0, "livenessViolation"), (1, "completed")):
         yield ("RetryFairnessTests/configuredTLC", f"Semantic probe · retry-toggle-{strong} · TLC={result}")
+    for model, result in (("terminal", "completed"), ("cycle", "livenessViolation")):
+        yield ("ViewWitnessReplayTests/configuredConcreteCycles", f"Semantic probe · view-lasso-{model} · TLC={result}")
     for method, original, mutant in (
         ("configuredHourClockWrapMutation", "hour-wrap-to-one", "hour-wrap-to-two"),
         ("configuredOmittedOverflowMutation", "retained-overflow", "dropped-overflow"),
@@ -69,8 +75,24 @@ def cases():
     for probe, result in (("original-writer", "completed"), ("wrong-writer", "safetyViolation")):
         yield ("AuthoredReadIdentityTests/emittedActionAndReadSubstitutionAreDistinguishedByTLC",
                f"Semantic probe · {probe} · TLC={result}")
+    for probe, result in (
+        ("language-execution-boundary-graph", "eight states with exact range and key-read outcomes"),
+        ("language-execution-boundary-missing-key", "generated evaluation invariant rejects the reached missing key"),
+    ):
+        yield ("LanguageExecutionBoundaryTLCTests/configuredRangesAndKeys", f"Semantic probe · {probe} · TLC={result}")
+    for probe, result in (
+        ("optional-lookup-continuations", "15 states with all labeled edges and no failing successor"),
+        ("optional-lookup-failure", "generated evaluation invariant rejects the reached lookup"),
+    ):
+        yield ("PrimitiveChoiceProcessBindingTests/configuredOptionalLookup", f"Semantic probe · {probe} · TLC={result}")
     yield ("ProcessTurnContractTests/formalTransferAfterPending",
            "Semantic probe · process-transfer-after-pending · TLC=completed")
+    yield ("ContinuationFamilyTests/configuredContinuations",
+           "Semantic probe · continuation-family · seed=0x1107c011 · TLC=all six exact labelled step relations")
+    yield ("ContinuationFamilyMutationTests/wrongNativeContinuation",
+           "Semantic probe · continuation-wrong-native · seed=0x1107c011 · accept stored Done instead of finish")
+    yield ("ContinuationFamilyMutationTests/wrongConfiguredContinuation",
+           "Semantic probe · continuation-wrong-configured · seed=0x1107c011 · AuthoredContinuation rejects accept")
     for probe, result in (("exact-withdrawal", "completed"), ("short-withdrawal", "safetyViolation")):
         yield ("WithdrawalActionExpectationTests/configuredWithdrawal",
                f"Semantic probe · {probe} · TLC={result}")

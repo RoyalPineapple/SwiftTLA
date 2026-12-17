@@ -45,7 +45,7 @@ struct ExecutableFieldIdentityTests {
         let wrongDestination = try destination(in: markers[1])
         try #require(wrongDestination.trimmedDescription == "state.second")
 
-        let copy = try #require(compilation.program.layout.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
+        let copy = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
         let uses = try stepUses(named: "_step\(copy)", in: source, modelName: Source.modelName)
         let marker = try #require(uses.argument(in: "_nativeCaptureField", spelling: "State.\(markers[0].name.text).self"))
         let publisher = try #require(uses.publication("_write2"))
@@ -72,13 +72,91 @@ struct ExecutableFieldIdentityTests {
         }
     }
 
+    @Test("The typed turn cannot publish or directly assign to its read-only input")
+    func restrictedWriteDestinations() throws {
+        let name = "FieldIdentityCounter"
+        let authored = try modelDeclaration(in: Source.counter, name: name)
+        let compilation = try ModelSourceCompiler.parseAndVerify(authored)
+        let id = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "tick" }).id
+        let count = try #require(compilation.program.layout.variables.first { $0.declaration.name == "count" }).id
+        let spare = try #require(compilation.program.layout.variables.first { $0.declaration.name == "spare" }).id
+        let plan = try #require(compilation.fieldIdentityPlans[id])
+        let intended = try #require(plan.markers[count])
+        let readOnly = try #require(plan.markers[spare])
+        try #require(plan.entryReads.contains(spare) && plan.terminal[spare] == nil)
+        let countWrite = try #require(plan.terminal[count])
+        let source = try expandedModel(Source.counter)
+        let baseline = try compileExpansion(source)
+        try #require(baseline.status == 0, "\(baseline.output)")
+        try FieldIdentityProjection.validate(in: modelDeclaration(in: source, name: name), for: compilation)
+
+        let uses = try stepUses(named: "_step\(id.ordinal)", in: source, modelName: name)
+        let publish = try #require(uses.publication("_write\(countWrite)"))
+        let at = try #require(publish.arguments.first { $0.label?.text == "at" }?.expression.as(MemberAccessExprSyntax.self))
+        let writeType = try #require(at.base?.as(GenericSpecializationExprSyntax.self))
+        let field = try #require(writeType.genericArgumentClause.arguments.first?.argument.as(MemberTypeSyntax.self))
+        try #require(field.name.text == intended)
+        let retargeted = replacing(field.name, with: readOnly, in: source)
+        let rejected = try compileExpansion(retargeted)
+        #expect(rejected.status != 0, "\(rejected.output)")
+        #expect(rejected.output.contains("error:") && rejected.output.contains("_nativePublishField")
+                && rejected.output.contains(intended) && rejected.output.contains(readOnly), "\(rejected.output)")
+
+        let rawWrite = replacing(publish, with: "state.spare = 88\n\(publish.trimmedDescription)", in: source)
+        let typed = try compileExpansion(rawWrite)
+        try #require(typed.status == 0, "\(typed.output)")
+        let corrupted = try modelDeclaration(in: rawWrite, name: name)
+        do {
+            try FieldIdentityProjection.validate(in: corrupted, for: compilation)
+            Issue.record("Accepted a direct assignment to a read-only input of the emitted turn")
+        } catch let error as SourceParseDiagnostic {
+            #expect(error.message.contains("unexpected operation or write site"), "\(error)")
+        }
+    }
+
+    @Test("The independent frame check detects a shared publisher that writes to the read-only input")
+    func restrictedWriteSharedPublisher() throws {
+        let name = "FieldIdentityCounter"
+        let authored = try modelDeclaration(in: Source.counter, name: name)
+        let compilation = try ModelSourceCompiler.parseAndVerify(authored)
+        let source = try expandedModel(Source.counter)
+        let model = try modelDeclaration(in: source, name: name)
+        try FieldIdentityProjection.validate(in: model, for: compilation)
+        let state = try #require(model.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .first { $0.name.text == "State" })
+        let count = try #require(compilation.program.layout.variables.first { $0.declaration.name == "count" }).id
+        let tick = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "tick" }).id
+        let plan = try #require(compilation.fieldIdentityPlans[tick])
+        let markerName = try #require(plan.markers[count])
+        let marker = try #require(state.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
+            .first { $0.name.text == markerName })
+        let target = try destination(in: marker)
+        try #require(target.trimmedDescription == "state.count")
+        let changed = replacing(target, with: "state.spare", in: source)
+
+        let baseline = try runExternalGeneratedConsumer(files: [("Model.swift", Source.counter), ("Client.swift", Source.counterFrameClient)])
+        try #require(baseline.status == 0, "\(baseline.output)")
+        #expect(baseline.output.contains("counter frame preserved"))
+        let observed = try runExternalGeneratedConsumer(files: [("Model.swift", changed), ("Client.swift", Source.counterFrameClient)])
+        try #require(observed.status == 0, "\(observed.output)")
+        #expect(observed.output.contains("counter frame changed: count=0 spare=1 previous=47 members=[0, 1] ready=false"),
+                "\(observed.output)")
+        let corrupted = try modelDeclaration(in: changed, name: name)
+        do {
+            try FieldIdentityProjection.validate(in: corrupted, for: compilation)
+            Issue.record("Accepted a shared publisher that changed a read-only input")
+        } catch let error as SourceParseDiagnostic {
+            #expect(error.message.contains("destination must assign 'value' directly to 'state.count'"), "\(error)")
+        }
+    }
+
     @Test("The final send and visitor cannot publish the unchanged entry after the correct typed step")
     func staleSnapshotPublications() throws {
         let authored = try modelDeclaration(in: Source.model, name: Source.modelName)
         let compilation = try ModelSourceCompiler.parseAndVerify(authored)
         let source = try expandedModel(Source.model)
         try FieldIdentityProjection.validate(in: modelDeclaration(in: source, name: Source.modelName), for: compilation)
-        let ordinal = try #require(compilation.program.layout.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
+        let ordinal = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
         let paths = [
             ("_commitSelected", "_execution.state", "typed dispatch must publish"),
             ("_visitSuccessors\(ordinal)", "state.state", "typed visitor must publish")
@@ -134,8 +212,8 @@ struct ExecutableFieldIdentityTests {
         let compilation = try ModelSourceCompiler.parseAndVerify(authored)
         let source = try expandedModel(Source.model)
         try FieldIdentityProjection.validate(in: modelDeclaration(in: source, name: Source.modelName), for: compilation)
-        let selected = try #require(compilation.program.layout.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
-        let alternate = try #require(compilation.program.layout.actions.first { $0.declaration.name == "failure" }).id.ordinal
+        let selected = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
+        let alternate = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "failure" }).id.ordinal
         for (router, prefix, diagnostic) in [
             ("_commitSelected", "_step", "typed dispatch must publish the State returned by '_step\(selected)'"),
             ("_visitSuccessors", "_visitSuccessors", "typed visitor must forward the selected action to '_visitSuccessors\(selected)'")
@@ -205,7 +283,7 @@ struct ExecutableFieldIdentityTests {
     func executableTokenMutations() throws {
         let model = try CompiledModel(source: Source.model, declarationNamed: Source.modelName)
         let source = try expandedModel(Source.model)
-        let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
+        let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == "copyTwin" }).id.ordinal
         let uses = try stepUses(named: "_step\(ordinal)", in: source, modelName: Source.modelName)
         let read = try #require(uses.operand(reading: "_write1", toProduce: "_write2"))
         let second = try #require(model.program.layout.variables.first { $0.declaration.name == "second" }).id.ordinal
@@ -262,7 +340,7 @@ struct ExecutableFieldIdentityTests {
         ]
         for (authored, name, action, operation, originalField, substitutedField) in cases {
             let model = try CompiledModel(source: authored, declarationNamed: name)
-            let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == action }).id.ordinal
+            let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == action }).id.ordinal
             let source = try expandedModel(authored)
             let uses = try stepUses(named: "_step\(ordinal)", in: source, modelName: name)
             let original = try token(originalField, in: model)
@@ -280,20 +358,23 @@ struct ExecutableFieldIdentityTests {
     func wrongEarlierAssignment() throws {
         let authored = try modelDeclaration(in: Source.model, name: Source.modelName)
         let compilation = try ModelSourceCompiler.parseAndVerify(authored)
-        let id = try #require(compilation.program.layout.actions.first { $0.declaration.name == "failure" }).id
+        let id = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "failure" }).id
         let actual = compilation.program[id]
         let expectation = try #require(compilation.fieldIdentityPlans[id])
         let emitter = SwiftEmitter(model: compilation)
         _ = try emitter.fieldIdentityStep(actual, plan: expectation, name: "failure")
         var changes = 0
-        let mutant = actual.map { expression in
-            guard expression.operation == .value(.integer(Int.max)) else { return expression }
-            changes += 1
-            return .init(operation: .value(.integer(0)), resultType: .int, children: [])
+        let mutant = compilation.program.behavior.actions.checkingOperands { action in
+            guard action.id == id else { return (action.bindings, action.body) }
+            return action.traverse(mode: .rewrite, observe: { _, _ in }) { expression, _, _ in
+                guard expression.operation == .value(.integer(Int.max)) else { return expression }
+                changes += 1
+                return .init(operation: .value(.integer(0)), resultType: .int, children: [])
+            }
         }
         try #require(changes == 1)
         do {
-            _ = try emitter.fieldIdentityStep(mutant, plan: expectation, name: "failure")
+            _ = try emitter.fieldIdentityStep(mutant[id.ordinal], plan: expectation, name: "failure")
             Issue.record("The emitter accepted an earlier write with a different value")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .compilationIdentityMismatch)
@@ -306,7 +387,7 @@ struct ExecutableFieldIdentityTests {
     func pairedGuardOperandMutation() throws {
         let modelName = "FieldIdentityFlagSet"
         let model = try CompiledModel(source: Source.flagSet, declarationNamed: modelName)
-        let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == "tick" }).id.ordinal
+        let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == "tick" }).id.ordinal
         let source = try expandedModel(Source.flagSet)
         let uses = try stepUses(named: "_step\(ordinal)", in: source, modelName: modelName)
         let predicate = try #require(uses.calls["_nativeFieldPredicate"]?.first)
@@ -328,7 +409,7 @@ struct ExecutableFieldIdentityTests {
     @Test("Retagging the wrong overflow operand still conflicts with the original operation")
     func pairedOverflowOperandMutation() throws {
         let model = try CompiledModel(source: Source.model, declarationNamed: Source.modelName)
-        let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == "failure" }).id.ordinal
+        let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == "failure" }).id.ordinal
         let source = try expandedModel(Source.model)
         let uses = try stepUses(named: "_step\(ordinal)", in: source, modelName: Source.modelName)
         let addition = try #require(uses.calls["_nativeFieldAdd"]?.first)
@@ -479,6 +560,18 @@ struct ExecutableFieldIdentityTests {
             let result = try runProbe(bundle: bundle, root: bundle.root.tla, name: name, probe: probe, cfg: cfg, id: fixture.id)
             try #require(result.outcome == .completed, "\(result.output)")
             print("Semantic probe · \(fixture.id) · TLC=one start and one labeled insertion")
+            if case .counter = fixture {
+                let body = try formalActionBody(tick, in: bundle.root.tla)
+                let unchanged = body.matches(of: #/\bUNCHANGED spare\b/#)
+                try #require(unchanged.count == 1)
+                var corrupted = bundle.root.tla
+                corrupted.replaceSubrange(unchanged[0].range, with: "spare' = \(number(1))")
+                let rejected = try runProbe(bundle: bundle, root: corrupted, name: name, probe: probe, cfg: cfg,
+                                            id: "field-identity-read-only-write")
+                try #require(rejected.outcome == .safetyViolation, "\(rejected.output)")
+                #expect(rejected.output.contains("Invariant ExpectedInsertion is violated"), "\(rejected.output)")
+                print("Semantic probe · field-identity-read-only-write · TLC=changing the preserved input violates the authored frame")
+            }
         }
     }
 
@@ -520,13 +613,17 @@ struct ExecutableFieldIdentityTests {
         try #require(rendered.actions.first { $0.sourceName == name && $0.arguments.isEmpty })
     }
 
-    private func replaceFormalWriter(in source: String, rendered: RenderedSpecification) throws -> String {
-        let action = try action("copyTwin", in: rendered)
-        let header = try #require(source.range(of: "\n\(action.emittedBaseName) =="))
+    private func formalActionBody(_ name: String, in source: String) throws -> Substring {
+        let header = try #require(source.range(of: "\n\(name) =="))
         let afterHeader = source[header.upperBound...]
         let declarationBoundary = #/\n(?:LOCAL )?[A-Za-z_][A-Za-z_0-9]*(?:\([^\r\n]*\))? ==/#
         let end = afterHeader.firstMatch(of: declarationBoundary)?.range.lowerBound ?? source.endIndex
-        let body = source[header.upperBound..<end]
+        return source[header.upperBound..<end]
+    }
+
+    private func replaceFormalWriter(in source: String, rendered: RenderedSpecification) throws -> String {
+        let action = try action("copyTwin", in: rendered)
+        let body = try formalActionBody(action.emittedBaseName, in: source)
 
         func writtenBinding(_ field: String) throws -> Substring {
             let assignment = try Regex(#"\b"# + field + #"'\s*=\s*(__atomic_[A-Za-z_0-9]+)\b"#)
@@ -552,7 +649,7 @@ struct ExecutableFieldIdentityTests {
         let bundle = rendered.tlaBundle
         let copy = try action("copyTwin", in: rendered).emittedInvocationName
         let failure = try action("failure", in: rendered).emittedInvocationName
-        let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == "failure" }).id.ordinal
+        let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == "failure" }).id.ordinal
         let name = "ExecutableTwinsProbe"
 
         func number(_ integer: Int) -> String {

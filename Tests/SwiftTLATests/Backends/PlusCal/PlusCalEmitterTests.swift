@@ -346,7 +346,7 @@ struct PlusCalEmitterTests {
         let closure = try ModuleLinker.resolve(root: lowered)
         let layout = DeclTable(source: lowered)
         var lowerer = Lowerer(spec: lowered, closure: closure, layout: layout)
-        let semantics = try lowerer.lower(spec: lowered)
+        let semantics = try lowerer.lower()
         let sourcePlan = try #require(lowered.authoredPlusCalAlgorithmPlan)
         let plan = try lowerer.authoredPlusCalPlan(sourcePlan)
 
@@ -617,7 +617,7 @@ struct PlusCalEmitterTests {
                     parameters: [],
                     components: [
                         .step(.init(label: .init(name: "enter"), statements: [
-                            .letBinding(variable: "__atomic_0", value: .int(1), [
+                            .letBinding(variable: .local("__atomic_0"), value: .int(1), [
                                 .set(target: .root("output"), value: .variable("__atomic_0")),
                                 .call(target: "inner", arguments: [.variable("output")]),
                                 .return

@@ -45,6 +45,31 @@ struct NativeEnablednessTests {
         #expect(throws: (any Error).self) { try machine.successors(for: .divide) }
     }
 
+    @Test("A nested enabledness query preserves failures without recording another action's writes")
+    func separatesEnablednessFromWriteHistory() throws {
+        typealias Model = EnablednessFailureHistory
+        let machine = try Model.Machine.makeMachine()
+        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+        context.startRecordingActionFailureHistory()
+        var failures: [Model.Action] = []
+        _ = try machine.visitValidationOutcomes(checking: &context) { action, _ in
+            Issue.record("Unexpected successor from \(action)")
+            return true
+        } onEvaluationFailure: { action, reason in
+            #expect(reason == .divisionByZero)
+            failures.append(action)
+            return true
+        }
+
+        #expect(Set(failures) == [.divide, .query])
+        #expect(failures.count == 2)
+        let history = context.finishRecordingActionFailureHistory()
+        try #require(history.count == 1)
+        let compilation = try compiledFixture(Model.self, in: "EnablednessFixtures.swift")
+        let divided = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "divide" })
+        #expect(history[0].action == divided.id.ordinal && history[0].before.isEmpty)
+    }
+
     @Test("State predicates preserve short-circuit enabledness and demanded failures")
     func statePredicates() throws {
         let machine = try GuardedEnabledness.Machine.makeMachine()

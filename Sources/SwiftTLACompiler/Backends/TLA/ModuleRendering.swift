@@ -2,6 +2,30 @@ import Foundation
 import Crypto
 import SwiftTLA
 
+private extension RenderedEvaluationFailure.Payload {
+    var declarationStem: String {
+        switch self {
+        case .noMatchingCase: "NoMatchingCase"
+        case .overflow: "Overflow"
+        case .divisionByZero: "DivisionByZero"
+        case .negativeModuloDivisor: "NegativeModuloDivisor"
+        case .functionArgumentOutsideDomain: "FunctionArgumentOutsideDomain"
+        case .sequenceIndexOutOfBounds: "SequenceIndexOutOfBounds"
+        case .emptySequence: "EmptySequence"
+        }
+    }
+
+    var actionOperands: (stem: String, value: String)? {
+        switch self {
+        case .overflow(_, let operands, _): ("OverflowOperands", operands)
+        case .divisionByZero(let divisor): ("DivisionByZeroDivisor", divisor)
+        case .negativeModuloDivisor(let divisor): ("NegativeModuloDivisorValue", divisor)
+        case .sequenceIndexOutOfBounds(let operands): ("SequenceIndexOutOfBoundsOperands", operands)
+        case .noMatchingCase, .functionArgumentOutsideDomain, .emptySequence: nil
+        }
+    }
+}
+
 extension IRProgram {
     package func renderAuthoredPlusCal(
         declarations rendered: RenderedModule, fairnessProfile: CompiledFairnessProfile? = nil
@@ -49,7 +73,7 @@ extension IRProgram {
         let define = try defineSection.filter {
             !exported.withoutDefinition.contains($0) && renderer.localDefinitions.captures[$0] == nil
         }.map(renderer.resolvedFunctionDefinition)
-        let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, layout: layout) }
+        let selectedAlgorithm = fairnessProfile.map { authoredAlgorithm.selecting($0, program: self) }
             ?? authoredAlgorithm
         let views = try behavior.validationViews.map { "__SwiftTLAView\($0.index) == \(try renderer.state($0.expression))" }
         let typeInvariant = try typeOK(configuredIntegers: false)
@@ -133,7 +157,7 @@ extension IRProgram {
 
     /// The names that the module declares at its top level before any resolved function is named.
     var declaredNames: Set<String> {
-        var reserved = Set(layout.declarations.filter { $0.kind != .variable }.map(\.name))
+        var reserved = Set(layout.properties.map(\.declaration.name) + behavior.actions.map(\.declaration.name))
             .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
         reserved.formUnion(moduleMetadata.constants.map(\.name))
         reserved.formUnion(layout.parameters.map { $0.reference.name })
@@ -152,7 +176,7 @@ extension IRProgram {
     private var occupiedNames: Set<String> {
         let modules = moduleImports.names(for: moduleMetadata.imports, rootName: moduleName, namespace: false,
             configured: !formalModuleReplacements.isEmpty, reserving: [])
-        return declaredNames.union(binderNames.values).union(layout.actions.map(\.renderedName))
+        return declaredNames.union(binderNames.values).union(behavior.actions.map(\.renderedName))
             .union(exportedModelValueNames).union(moduleMetadata.modelValueSymbols.values)
             .union(behavior.fairnessProfiles.map(\.operatorName))
             .union(moduleMetadata.symmetrySets.map { "Symm\($0.variableName)" })
@@ -436,18 +460,18 @@ extension IRProgram {
         }
         if structuralPath.isEmpty, allowConfiguredIntegers, let arithmetic = configuredInt64Arithmetic {
             let occupied = reserved.union(binderNames.values).union(modelValues)
-                .union(layout.actions.map(\.renderedName)).union(moduleNames.values)
+                .union(behavior.actions.map(\.renderedName)).union(moduleNames.values)
             var prefix = "__\(renderedName)_Int64"
             while occupied.contains(where: { $0.hasPrefix(prefix) }) { prefix += "_" }
             renderer.configuredInt64 = ConfiguredInt64(prefix: prefix, extendedArithmetic: arithmetic)
         }
         try renderer.install(expressionOutlining, reserving: reserved.union(modelValues)
             .union(metadata.modelValueSymbols.values).union(binderNames.values)
-            .union(layout.actions.map(\.renderedName)).union(moduleNames.values))
+            .union(behavior.actions.map(\.renderedName)).union(moduleNames.values))
         if directImports.isEmpty && formalModuleReplacements.isEmpty && renderer.configuredInt64 == nil {
             renderer.shapeOperators = ShapeOperators(reserving: reserved.union(modelValues)
                 .union(metadata.modelValueSymbols.values).union(binderNames.values)
-                .union(layout.actions.map(\.renderedName)).union(moduleNames.values))
+                .union(behavior.actions.map(\.renderedName)).union(moduleNames.values))
         }
         var imports: [TLAModuleFile] = []
         var ownership: [TLAModuleBundle.OwnershipEntry] = []
@@ -696,7 +720,7 @@ extension CompiledModuleMetadata {
         globalFreeze: GlobalFreezeClauses? = nil
     ) throws -> RenderedModule {
         let layout = renderer.layout
-        let functionLevels = renderer.functionLevels()
+        let stateLevels = StateLevelDependencies(functions: renderer.functions)
         func statePredicate(_ expression: IRExpr, negated: Bool = false) throws -> TLAExpressionSource {
             let rendered = try renderer.invariantPredicate(expression)
             let predicate = negated ? rendered.parenthesized().prefixed(.not) : rendered
@@ -704,8 +728,7 @@ extension CompiledModuleMetadata {
             // truth values unchanged while making initial-state witnesses observable.
             // A resolved function's level follows SANY: an argument it ignores does not raise the call's level.
             let requirements = expression.stateRequirements(operators: renderer.operators)
-            let readsState = renderer.functions.isEmpty ? !requirements.variables.isEmpty
-                : renderer.readsState(expression, functionLevels: functionLevels)
+            let readsState = stateLevels.readsState(in: expression, loweredRequirements: requirements)
             guard !readsState, !requirements.requiresCompleteState,
                   let variable = layout.variables.first else { return predicate }
             let state = try renderer.stateSource(.stateVariable(variable.id))
@@ -726,43 +749,25 @@ extension CompiledModuleMetadata {
         let actionConstraint = try behavior.actionConstraint.map {
             try Section.definition("ActionConstraint", body: renderer.stateSource($0.expression))
         }
-        let emittedActionNamesByID = Dictionary(
-            uniqueKeysWithValues: layout.actions.map { ($0.id, $0.renderedName) }
-        )
-        let emittedActionCalls = try directActionCalls(
-            behavior.actions,
-            emittedActionNames: emittedActionNamesByID
-        )
+        let emittedActionCalls = directActionCalls(behavior.actions)
         let emittedActionCallNames = Dictionary(
             uniqueKeysWithValues: emittedActionCalls.map { ($0.call, $0.renderedName) }
         )
         let callsByAction = Dictionary(grouping: emittedActionCalls, by: { $0.call.action })
-        let directModuleActions: [DirectModuleAction] = try layout.actions.enumerated().map { index, declaration in
-            let compiled = behavior.actions[index]
-            guard let renderedName = emittedActionNamesByID[compiled.id] else {
-                throw CompilationDiagnostic(
-                    code: .compilationIdentityMismatch,
-                    stage: .rendering,
-                    path: "actions[\(compiled.id.ordinal)]",
-                    expected: "a rendered action name",
-                    actual: "the compiled action identity is outside the compiled layout",
-                    nextSafeAction: "Compile the source model again."
-                )
-            }
+        let directModuleActions = try behavior.actions.map { compiled in
             var renderer = renderer
             let guardDefinitions = try renderer.outlineGuards(for: compiled)
             let body = try renderer.actionSource(compiled.body)
             let renderedBody = globalFreeze?.appending(to: body) ?? body
             return DirectModuleAction(
                 guardDefinitions: guardDefinitions,
-                sourceName: declaration.declaration.name,
-                renderedName: renderedName,
+                compiled: compiled,
                 renderedParameters: try compiled.bindings.map { try renderer.binderName($0.binder) },
                 renderedBody: renderedBody,
                 calls: try callsByAction[compiled.id, default: []].map { emitted in
                     RenderedAction(
-                        sourceName: declaration.declaration.name,
-                        emittedBaseName: declaration.renderedName,
+                        sourceName: compiled.declaration.name,
+                        emittedBaseName: compiled.renderedName,
                         arguments: try emitted.call.arguments.map { try $0.rendered(using: layout) },
                         renderedName: emitted.renderedName
                     )
@@ -906,9 +911,9 @@ extension CompiledModuleMetadata {
 
         var occupied = renderer.reservedNames.union(renderer.bindings.binders.values)
             .union(renderer.bindings.operatorNames.values)
-            .union(layout.declarations.map(\.name)).union(layout.properties.map(\.formalName))
+            .union(layout.declarations(including: behavior.actions.map(\.declaration)).map(\.name)).union(layout.properties.map(\.formalName))
             .union(layout.variables.map(\.formalName))
-            .union(layout.actions.map(\.renderedName))
+            .union(behavior.actions.map(\.renderedName))
             .union(renderedActions.flatMap(\.calls).map(\.renderedName))
         if !isLibraryModule, varNames.count > 1, !occupied.contains("vars") {
             lines.append(try .definition("vars", body: .tuple(varNames.map(TLAExpressionSource.reference))))
@@ -921,13 +926,14 @@ extension CompiledModuleMetadata {
         var actionFailureReferences: [String] = []
         for index in behavior.enabledActionIndices {
             let renderedAction = renderedActions[index]
+            let action = renderedAction.compiled
             guard !renderedAction.sourceName.isEmpty else { continue }
             let detailedFailureStart = evaluationFailureDeclarations.count
             let parameters = renderedAction.renderedParameters.joined(separator: ", ")
             let emittedName = renderedAction.renderedName
             lines += renderedAction.guardDefinitions.map(Section.rendered)
             lines.append(try .definition(emittedName, parameters: renderedAction.renderedParameters, body: renderedAction.renderedBody))
-            let choiceFailure = try renderer.choiceFailure(behavior.actions[index].body)
+            let choiceFailure = try renderer.choiceFailure(action.body)
             if let failure = choiceFailure {
                 var failureName = "__SwiftTLAChoiceFailure\(index)"
                 while occupied.contains(failureName) { failureName += "_" }
@@ -937,15 +943,9 @@ extension CompiledModuleMetadata {
                 evaluationFailureDeclarations.append(declaration)
                 occupied.insert(failureName)
             }
-            var overflowOccurrence = 0
-            var divisionByZeroOccurrence = 0
-            var negativeModuloOccurrence = 0
-            var functionDomainOccurrence = 0
-            var sequenceIndexOccurrence = 0
-            var emptySequenceOccurrence = 0
-            var noMatchingCaseOccurrence = 0
+            var occurrences: [String: Int] = [:]
             var nextGuard = 0
-            let scope = CandidateFailureScope(action: behavior.actions[index]) { bindings, predicate in
+            let scope = CandidateFailureScope(action: action) { bindings, predicate in
                 var name = "__SwiftTLACandidateFails\(index)_\(nextGuard)"
                 nextGuard += 1
                 while !occupied.insert(name).inserted { name += "_" }
@@ -957,63 +957,14 @@ extension CompiledModuleMetadata {
                 lines.append(.rendered(declaration))
                 return call
             }
-            let failures = try renderer.evaluationFailures(behavior.actions[index].body,
-                retainingRHSBindings: orderedIntActionNames.contains(renderedAction.sourceName)
-                    || (behavior.actions[index].bindings.isEmpty
-                        && renderer.enums.integerAssignmentBinders(in: behavior.actions[index].body, requiresProjection: false) != nil),
-                sharing: scope)
+            let failures = try renderer.evaluationFailures(action.body, ordinal: action.id.ordinal, sharing: scope)
             var orderedSites: [RenderedActionFailureSite] = []
-            for failure in failures {
-                let occurrence: Int
-                let failurePrefix: String
-                let operandsPrefix: String?
-                let operation: String?
-                switch failure.kind {
-                case .noMatchingCase:
-                    occurrence = noMatchingCaseOccurrence
-                    noMatchingCaseOccurrence += 1
-                    failurePrefix = "__SwiftTLANoMatchingCaseFailure"
-                    operandsPrefix = nil
-                    operation = nil
-                case .overflow(let name):
-                    occurrence = overflowOccurrence
-                    overflowOccurrence += 1
-                    failurePrefix = "__SwiftTLAOverflowFailure"
-                    operandsPrefix = "__SwiftTLAOverflowOperands"
-                    operation = name.rawValue
-                case .divisionByZero:
-                    occurrence = divisionByZeroOccurrence
-                    divisionByZeroOccurrence += 1
-                    failurePrefix = "__SwiftTLADivisionByZeroFailure"
-                    operandsPrefix = "__SwiftTLADivisionByZeroDivisor"
-                    operation = nil
-                case .negativeModuloDivisor:
-                    occurrence = negativeModuloOccurrence
-                    negativeModuloOccurrence += 1
-                    failurePrefix = "__SwiftTLANegativeModuloDivisorFailure"
-                    operandsPrefix = "__SwiftTLANegativeModuloDivisorValue"
-                    operation = nil
-                case .functionArgumentOutsideDomain:
-                    occurrence = functionDomainOccurrence
-                    functionDomainOccurrence += 1
-                    failurePrefix = "__SwiftTLAFunctionArgumentOutsideDomainFailure"
-                    operandsPrefix = nil
-                    operation = nil
-                case .sequenceIndexOutOfBounds:
-                    occurrence = sequenceIndexOccurrence
-                    sequenceIndexOccurrence += 1
-                    failurePrefix = "__SwiftTLASequenceIndexOutOfBoundsFailure"
-                    operandsPrefix = "__SwiftTLASequenceIndexOutOfBoundsOperands"
-                    operation = nil
-                case .emptySequence:
-                    occurrence = emptySequenceOccurrence
-                    emptySequenceOccurrence += 1
-                    failurePrefix = "__SwiftTLAEmptySequenceFailure"
-                    operandsPrefix = nil
-                    operation = nil
-                }
+            for failure in failures.sites {
+                let stem = failure.payload.declarationStem
+                let occurrence = occurrences[stem, default: 0]
+                occurrences[stem] = occurrence + 1
                 let suffix = occurrence == 0 ? "\(index)" : "\(index)_\(occurrence)"
-                var failureName = "\(failurePrefix)\(suffix)"
+                var failureName = "__SwiftTLA\(stem)Failure\(suffix)"
                 while occupied.contains(failureName) { failureName += "_" }
                 let failureHeader = parameters.isEmpty ? failureName : "\(failureName)(\(parameters))"
                 let failureDeclaration = "\(failureHeader) == \(failure.predicate)"
@@ -1021,43 +972,41 @@ extension CompiledModuleMetadata {
                 evaluationFailureDeclarations.append(failureDeclaration)
                 occupied.insert(failureName)
                 var retainedOperandsName: String?
-                if let operandsPrefix {
-                    guard let operands = failure.operands else {
-                        throw CompiledValueType.diagnostic("rendering.evaluationFailure", "missing failure operands")
-                    }
-                    var operandsName = "\(operandsPrefix)\(suffix)"
+                if let operands = failure.payload.actionOperands {
+                    var operandsName = "__SwiftTLA\(operands.stem)\(suffix)"
                     while occupied.contains(operandsName) { operandsName += "_" }
                     let operandsHeader = parameters.isEmpty ? operandsName : "\(operandsName)(\(parameters))"
-                    let operandsDeclaration = "\(operandsHeader) == \(operands)"
+                    let operandsDeclaration = "\(operandsHeader) == \(operands.value)"
                     lines.append(.rendered(operandsDeclaration))
                     evaluationFailureDeclarations.append(operandsDeclaration)
                     occupied.insert(operandsName)
                     retainedOperandsName = operandsName
                 }
-                orderedSites.append(.init(predicate: failureName, operation: operation, operands: retainedOperandsName))
-                if let operation {
+                let operation: String?
+                if case .overflow(let integerOperation, _, let before) = failure.payload {
+                    operation = integerOperation.rawValue
                     var operationName = "__SwiftTLAOverflowOperation\(suffix)"
                     while occupied.contains(operationName) { operationName += "_" }
                     let operationHeader = parameters.isEmpty ? operationName : "\(operationName)(\(parameters))"
-                    let declaration = "\(operationHeader) == \"\(operation)\""
+                    let declaration = "\(operationHeader) == \"\(integerOperation.rawValue)\""
                     lines.append(.rendered(declaration))
                     evaluationFailureDeclarations.append(declaration)
                     occupied.insert(operationName)
+                    if let before {
+                        var beforeName = "__SwiftTLAOverflowBefore\(suffix)"
+                        while occupied.contains(beforeName) { beforeName += "_" }
+                        let beforeHeader = parameters.isEmpty ? beforeName : "\(beforeName)(\(parameters))"
+                        let declaration = "\(beforeHeader) == (IF \(failureHeader) THEN \(before) ELSE <<>>)"
+                        lines.append(.rendered(declaration))
+                        evaluationFailureDeclarations.append(declaration)
+                        occupied.insert(beforeName)
+                    }
+                } else {
+                    operation = nil
                 }
-                if let prefix = failure.rhsBindingsBefore {
-                    var beforeName = "__SwiftTLAOverflowBefore\(suffix)"
-                    while occupied.contains(beforeName) { beforeName += "_" }
-                    let beforeHeader = parameters.isEmpty ? beforeName : "\(beforeName)(\(parameters))"
-                    let before = renderRHSBindingPrefix(prefix)
-                    let declaration = "\(beforeHeader) == (IF \(failureHeader) THEN \(before) ELSE <<>>)"
-                    lines.append(.rendered(declaration))
-                    evaluationFailureDeclarations.append(declaration)
-                    occupied.insert(beforeName)
-                }
+                orderedSites.append(.init(predicate: failureName, operation: operation, operands: retainedOperandsName))
             }
-            if behavior.actions[index].bindings.isEmpty,
-               let history = renderer.fullAlternativeFailureHistory(
-                   behavior.actions[index].body, ordinal: behavior.actions[index].id.ordinal) {
+            if let history = failures.history {
                 var historyName = "__SwiftTLAActionFailureHistory\(index)"
                 while occupied.contains(historyName) { historyName += "_" }
                 let historyHeader = parameters.isEmpty ? historyName : "\(historyName)(\(parameters))"
@@ -1065,21 +1014,21 @@ extension CompiledModuleMetadata {
                 occupied.insert(historyName)
             }
             // Preserve callback precedence without imposing a traversal order on independent alternatives.
-            if behavior.actions[index].body.emitsAtMostOneCandidate,
+            if action.body.emitsAtMostOneCandidate,
                orderedSites.contains(where: { $0.operation != nil }),
-               try choiceFailure == nil || renderer.choiceIsOrderedByCheckedCall(behavior.actions[index].body) {
+               try choiceFailure == nil || renderer.choiceIsOrderedByCheckedCall(action.body) {
                 orderedActionFailures[emittedName] = orderedSites
             }
             for call in renderedAction.calls where call.arguments.isEmpty == false {
                 lines.append(.rendered("\(call.renderedName) == \(formalActionCall(named: emittedName, arguments: call.arguments))"))
             }
-            let aggregate = try renderer.anyFailurePredicate(behavior.actions[index].body, sharing: scope)
+            let aggregate = try renderer.anyFailurePredicate(action.body, sharing: scope)
             guard aggregate != nil || evaluationFailureDeclarations.count == detailedFailureStart else {
                 throw CompiledValueType.diagnostic("rendering.anyEvaluationFailure",
                     "an action failure has no aggregate predicate")
             }
             // An empty row records a checked frame. An absent row means the exporter has no such evidence.
-            if aggregate == nil, behavior.actions[index].body.hasOnlyTotalFrameOperations() {
+            if aggregate == nil, action.body.hasOnlyTotalFrameOperations() {
                 orderedActionFailures[emittedName] = []
             }
             if let aggregate {
@@ -1090,7 +1039,7 @@ extension CompiledModuleMetadata {
                 lines.append(.rendered(declaration))
                 evaluationFailureDeclarations.append(declaration)
                 actionFailures[emittedName] = name
-                actionFailureReferences.append(try renderer.actionReference(behavior.actions[index].id, named: name))
+                actionFailureReferences.append(try renderer.actionReference(action.id, named: name))
                 occupied.insert(name)
             }
         }
@@ -1323,52 +1272,25 @@ extension CompiledModuleMetadata {
                 }
             }
             for failure in failures {
-                let stem: String
-                let operation: String?
-                switch failure.kind {
-                case .noMatchingCase:
-                    stem = "NoMatchingCase"
-                    operation = nil
-                case .overflow(let kind):
-                    stem = "Overflow"
-                    operation = kind.rawValue
-                case .divisionByZero:
-                    stem = "DivisionByZero"
-                    operation = nil
-                case .negativeModuloDivisor:
-                    stem = "NegativeModuloDivisor"
-                    operation = nil
-                case .functionArgumentOutsideDomain:
-                    stem = "FunctionArgumentOutsideDomain"
-                    operation = nil
-                case .sequenceIndexOutOfBounds:
-                    stem = "SequenceIndexOutOfBounds"
-                    operation = nil
-                case .emptySequence:
-                    stem = "EmptySequence"
-                    operation = nil
-                }
+                let payload = failure.payload
+                let stem = payload.declarationStem
                 let occurrence = occurrences[stem, default: 0]
                 occurrences[stem] = occurrence + 1
                 let suffix = indexSuffix + (occurrence == 0 ? "" : "_\(occurrence)")
                 var name = "__SwiftTLA\(namePrefix)\(stem)Failure\(suffix)"
                 while occupied.contains(name) { name += "_" }
                 occupied.insert(name)
-                let operandsName: String?
-                if failure.operands != nil {
+                let evidence = payload.operands.map { value -> (name: String, value: String) in
                     var name = "__SwiftTLA\(namePrefix)FailedOperands\(suffix)"
                     while occupied.contains(name) { name += "_" }
                     occupied.insert(name)
-                    operandsName = name
-                } else {
-                    operandsName = nil
+                    return (name, value)
                 }
                 var relation = failure.predicate
                 var selection = failure.predicate
                 var record: String?
                 var events: String?
-                if case .overflow(.addition) = failure.kind,
-                   let siteOrdinal, let operands = failure.operands {
+                if case .overflow(.addition, let operands, _) = payload, let siteOrdinal {
                     let before = layout.variables.filter { prefixNames[$0.id] != nil }
                         .sorted { FormalStringIdentity.less($0.formalName, $1.formalName) }
                         .map { variable in
@@ -1382,8 +1304,8 @@ extension CompiledModuleMetadata {
                 } else {
                     initialFailureRecordEligible = false
                 }
-                if let operandsName, let operands = failure.operands {
-                    relation = "(IF \(failure.predicate) THEN \(operandsName) = \(operands) ELSE FALSE)"
+                if let evidence {
+                    relation = "(IF \(failure.predicate) THEN \(evidence.name) = \(evidence.value) ELSE FALSE)"
                 }
                 for prior in prefix.reversed() {
                     let binder = prefixNames[prior.variable]!
@@ -1428,14 +1350,14 @@ extension CompiledModuleMetadata {
                 initialFailurePredicates.append(selection)
                 if let record { initialFailureRecordExpressions.append(record) }
                 if let events { initialFailureEventExpressions.append(events) }
-                let parameters = operandsName.map { "(\($0))" } ?? ""
+                let parameters = evidence.map { "(\($0.name))" } ?? ""
                 let declaration = "\(name)\(parameters) == \(relation)"
                 lines.append(.rendered(declaration))
-                if let operation {
+                if case .overflow(let operation, _, _) = payload {
                     var operationName = "__SwiftTLA\(namePrefix)OverflowOperation\(suffix)"
                     while occupied.contains(operationName) { operationName += "_" }
                     occupied.insert(operationName)
-                    lines.append(try .definition(operationName, body: .literal(.string(operation))))
+                    lines.append(try .definition(operationName, body: .literal(.string(operation.rawValue))))
                 }
             }
         }

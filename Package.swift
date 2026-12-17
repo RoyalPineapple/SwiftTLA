@@ -59,7 +59,7 @@ let package = Package(
             .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax")
-        ], swiftSettings: settings),
+        ], exclude: ["README.md"], swiftSettings: settings),
         // Writes an author's model plugin (`@TLAModelPlugin`). Syntax only, so the expansion library can declare it.
         .macro(name: "SwiftTLAModelPluginMacro", dependencies: [
             .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),

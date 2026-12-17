@@ -83,10 +83,20 @@ struct ScopedSubstitutionTests {
         let replacements: [String: StateExpr] = ["first": .variable("second"), "second": .value(.int(7))]
         let expectedBody = ActionExpr.guard_(.equal(.variable("second"), .variable("second_1")))
         let existential = ActionExpr.existsAction("second", .variable("second"), body)
-        let local = ActionExpr.define("second", .variable("second"), body)
+        let local = ActionExpr.define(.local("second"), .variable("second"), body)
         #expect(existential.substitutingVariables(replacements) == .existsAction("second_1", .value(.int(7)), expectedBody))
-        #expect(local.substitutingVariables(replacements) == .define("second_1", .value(.int(7)), expectedBody))
+        #expect(local.substitutingVariables(replacements) == .define(.local("second_1"), .value(.int(7)), expectedBody))
         #expect(body.substitutingVariables(replacements) == .guard_(.equal(.variable("second"), .value(.int(7)))))
+    }
+
+    @Test("Renaming a write binder preserves its destination")
+    func writeSubstitutionPreservesDestination() {
+        let action = ActionExpr.define(.write("saved", target: "x"), .variable("input"),
+            .assign(.named("x"), .add(.variable("saved"), .variable("input"))))
+        let substituted = action.substitutingVariables(["input": .variable("saved"), "x": .variable("z")])
+
+        #expect(substituted == .define(.write("saved_1", target: "x"), .variable("saved"),
+            .assign(.named("x"), .add(.variable("saved_1"), .variable("saved")))))
     }
 
     @Test("Simultaneous substitution respects shadowing and avoids capturing inserted arguments")

@@ -183,13 +183,19 @@ struct PairedMachineCheckingTests {
         let steps: [Pair.Interleaving.Action] = [
             .sender_begin, .deliver_sender_reading, .deliver_sender_reading, .deliver_receiver_acknowledge
         ]
-        let expectedQueues: [Set<String>] = [["sender"], ["sender", "receiver"], ["receiver"], []]
+        let expectedQueues = [
+            " · sender sent reading(value:), reading(value:)",
+            " · sender sent reading(value:) · receiver sent acknowledge()",
+            " · receiver sent acknowledge()",
+            "",
+        ]
         for (index, action) in steps.enumerated() {
             let before = path.snapshot
             try path.send(action)
             #expect(graph.transitions[before]?.contains { $0.action == action && $0.target == path.snapshot } == true)
             let description = path.describeForReport(path.snapshot)
-            #expect(Set(["sender", "receiver"].filter { description.contains(" · \($0) sent ") }) == expectedQueues[index])
+            let queues = expectedQueues[index]
+            #expect(queues.isEmpty ? !description.contains(" sent ") : description.hasSuffix(queues))
             if index == 1 {
                 #expect(try path.isEnabled(.deliver_sender_reading))
                 #expect(try path.isEnabled(.deliver_receiver_acknowledge))
@@ -208,6 +214,53 @@ struct PairedMachineCheckingTests {
         #expect(observed == [.receiver(.observedReading(value: 1)), .receiver(.observedReading(value: 2)),
                              .sender(.observedAcknowledgment)])
         #expect(session.machine.interleaving.snapshot == path.snapshot)
+    }
+
+    @MainActor
+    @Test("A paired receiver sees both committed updates and reentry preserves the remaining delivery order")
+    func pairedReceiverReentersAfterPublication() throws {
+        typealias Pair = QueuePriorityPair
+        enum Request: Equatable {
+            case sender(PrioritySenderEffect)
+            case receiver(PriorityReceiverEffect)
+        }
+
+        let pair = try Pair.Machine.makeMachine()
+        var afterOuterSend = pair
+        try afterOuterSend.send(.sender(.begin))
+        var afterNestedSend = afterOuterSend
+        try afterNestedSend.send(.receiver(.refuseSecond))
+
+        var receive: (Request) -> Void = { _ in }
+        let session = pair.connect { _ in
+            (sender: { receive(.sender($0)) }, receiver: { receive(.receiver($0)) })
+        }
+        defer { receive = { _ in } }
+        var requests: [Request] = []
+        var observed: [Pair.Interleaving.Snapshot] = []
+        var nested: [Result<Void, any Error>] = []
+        receive = { request in
+            requests.append(request)
+            observed.append(session.machine.interleaving.snapshot)
+            if request == .receiver(.observedReading(value: 1)) {
+                nested.append(Result { try session.send(.sender(.begin)) })
+                nested.append(Result { try session.send(.receiver(.refuseSecond)) })
+            }
+        }
+
+        _ = try session.machine.checkReport(properties: [], checkDeadlock: false, maximumStates: 512)
+        #expect(requests.isEmpty)
+        #expect(session.machine.interleaving.snapshot == pair.interleaving.snapshot)
+
+        try session.send(.sender(.begin))
+        try #require(nested.count == 2)
+        #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try nested[0].get() }
+        try nested[1].get()
+        #expect(requests == [.receiver(.observedReading(value: 1)), .receiver(.observedReading(value: 2)),
+                             .sender(.observedAcknowledgment)])
+        #expect(observed == [afterOuterSend.interleaving.snapshot, afterNestedSend.interleaving.snapshot,
+                             afterNestedSend.interleaving.snapshot])
+        #expect(session.machine.interleaving.snapshot == afterNestedSend.interleaving.snapshot)
     }
 
     @MainActor

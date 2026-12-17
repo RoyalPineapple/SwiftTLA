@@ -23,13 +23,15 @@ struct FieldIdentityOperationSyntax {
     private let qualifiesSet: Bool
     private var occurrence = 0
     private var verifiedDeclarations: Set<String> = []
-    private var precedingWrites: [NativeFieldIdentityPlan.Write] = []
+    private var pending: [IRAction]
+    private var site: BinderID?
 
     static func validate(
-        _ plan: NativeFieldIdentityPlan, action: ActionID, body: CodeBlockSyntax, machine: StructDeclSyntax, qualifiesSet: Bool
+        _ plan: NativeFieldIdentityPlan, action: CompiledAction, body: CodeBlockSyntax, machine: StructDeclSyntax, qualifiesSet: Bool
     ) throws {
         let declarations = machine.memberBlock.members.compactMap { $0.decl.as(EnumDeclSyntax.self) }
-        var validator = Self(plan: plan, action: action, body: body, declarations: declarations, qualifiesSet: qualifiesSet)
+        var validator = Self(plan: plan, action: action.id, body: body, declarations: declarations,
+            qualifiesSet: qualifiesSet, pending: [action.body])
         try validator.validateRows()
     }
 
@@ -43,12 +45,18 @@ struct FieldIdentityOperationSyntax {
             let begin = try call(take(&statements), local: "_scope0", named: "_nativeBeginFieldWrites", labels: [nil])
             guard begin.first.map(tokens) == [position(0), ".", "self"] else { throw mismatch("incorrect starting write scope") }
         }
+        if plan.lastCheckedWrite != nil {
+            let begin = try call(take(&statements), local: "_writeCheckpoint", named: "_nativeWriteHistoryCheckpoint", labels: [nil])
+            let cleanup = try take(&statements)
+            guard begin.first.map(tokens) == ["context"], tokens(cleanup) == [
+                "defer", "{", "SwiftTLA", ".", "_nativeRewindWriteHistory", "(", "&", "context", ",", "to", ":", "_writeCheckpoint", ")", "}"
+            ] else { throw mismatch("incorrect scoped failure history") }
+        }
         for row in plan.rows {
             switch row {
             case .require(let condition): try validateGuard(condition, statements: &statements)
             case .write(let write):
                 try validateWrite(write, statements: &statements)
-                precedingWrites.append(write)
             }
         }
         if writeCount != 0 {
@@ -77,6 +85,7 @@ struct FieldIdentityOperationSyntax {
     }
 
     private mutating func validateWrite(_ write: NativeFieldIdentityPlan.Write, statements: inout Statements) throws {
+        site = try nextWrite(to: write.target)
         let index = write.ordinal
         let mutation = plan.deferredCollectionWrites[index]
         let value: NativeFieldIdentityPlan.Value
@@ -115,6 +124,37 @@ struct FieldIdentityOperationSyntax {
         guard tokens(advance[0]) == ["consume", "_scope\(index)"], tokens(advance[1]) == [local] else {
             throw mismatch("the write must advance its own scope")
         }
+        if let last = plan.lastCheckedWrite, index < last {
+            try validateHistory(take(&statements), write: write, origin: origin)
+        }
+    }
+
+    private mutating func nextWrite(to target: VariableID) throws -> BinderID {
+        while let node = pending.popLast() {
+            switch node {
+            case .define(.write(let binder, let destination, _), _, let child) where destination == target:
+                pending.append(child)
+                return binder
+            case .and(let lhs, let rhs):
+                pending.append(rhs)
+                pending.append(lhs)
+            case .guard_, .assign, .unchanged: continue
+            default: throw mismatch("unexpected scheduled definition in the typed step")
+            }
+        }
+        throw mismatch("missing scheduled write")
+    }
+
+    private func validateHistory(_ statement: CodeBlockItemSyntax, write: NativeFieldIdentityPlan.Write, origin: [String]) throws {
+        guard let record = Self.expression(statement), let site else { throw mismatch("missing reached write") }
+        let args = try arguments(record, named: "_nativeRecordReachedWrite", labels: [nil, "binding", "target", "value"])
+        guard tokens(args[0]) == ["&", "context"], tokens(args[1]) == [String(site.ordinal)],
+              tokens(args[2]) == [String(write.target.ordinal)] else { throw mismatch("incorrect reached write site") }
+        let deferred = plan.deferredCollectionWrites[write.ordinal] != nil
+        let read = try arguments(args[3], named: "_nativeFieldHistoryValue",
+            labels: deferred ? [nil, "from", "state"] : [nil, "from"], throwing: true)
+        guard tokens(read[0]) == ["_write\(write.ordinal)"], tokens(read[1]) == origin + [".", "self"],
+              !deferred || tokens(read[2]) == ["state"] else { throw mismatch("history must read the reached write") }
     }
 
     private mutating func operand(
@@ -173,9 +213,8 @@ struct FieldIdentityOperationSyntax {
         let origin = generic("_NativeFieldComputation", type, [site])
         let labels: [String?] = rhs == nil ? [nil, "from", "at"] : [nil, "from", nil, "from", "at"]
         let args: [ExprSyntax]
-        if operation.name == "_nativeFieldAdd", let write,
-           precedingWrites.allSatisfy({ plan.fieldTypes[$0.target] == .int }) {
-            args = try recordedAddition(local: local, origin: origin, write: write, labels: labels, statements: &statements)
+        if operation.throwing, let write {
+            args = try recordedOperation(operation.name, local: local, origin: origin, write: write, labels: labels, statements: &statements)
         } else {
             args = try call(take(&statements), local: local, named: operation.name, labels: labels, throwing: operation.throwing)
         }
@@ -229,8 +268,8 @@ struct FieldIdentityOperationSyntax {
         }
     }
 
-    private func recordedAddition(
-        local: String, origin: [String], write: NativeFieldIdentityPlan.Write, labels: [String?], statements: inout Statements
+    private func recordedOperation(
+        _ name: String, local: String, origin: [String], write: NativeFieldIdentityPlan.Write, labels: [String?], statements: inout Statements
     ) throws -> [ExprSyntax] {
         let localBinding = try binding(take(&statements), local: local)
         let syntax = try take(&statements)
@@ -238,27 +277,23 @@ struct FieldIdentityOperationSyntax {
               let body = syntax.item.as(DoStmtSyntax.self), body.body.statements.count == 1, body.catchClauses.count == 1,
               let expression = body.body.statements.first.flatMap(Self.expression),
               let assignment = Self.assignment(expression), FieldIdentityProjection.directName(assignment.0, local),
-              let failure = body.catchClauses.first, failure.catchItems.map(tokens) == [["let", "failure", "as", "NativeMachineEvaluationError"]],
+              let failure = body.catchClauses.first, failure.catchItems.map(tokens) == [
+                  ["let", "failure", "as", "NativeMachineEvaluationError", "where", "SwiftTLA", ".",
+                   "_nativeIsModelEvaluationFailure", "(", "failure", ")"]
+              ],
               failure.body.statements.count == 2, let record = failure.body.statements.first.flatMap(Self.expression),
               let thrown = failure.body.statements.last?.item.as(ThrowStmtSyntax.self),
               FieldIdentityProjection.directName(thrown.expression, "failure") else {
-            throw mismatch("missing ordered overflow recording at the authored addition", at: syntax)
+            throw mismatch("missing failure recording at the authored operation", at: syntax)
         }
-        let recording = try arguments(record, named: "_recordNativeOrderedIntAssignmentFailure",
-            labels: [nil, "actionOrdinal", "assignmentOrdinal", "preceding", "reason"])
-        guard tokens(recording[0]) == ["&", "context"], tokens(recording[1]) == [String(action.ordinal)],
-              tokens(recording[2]) == [String(write.ordinal + 1)], tokens(recording[4]) == ["failure"],
-              let values = recording[3].as(ArrayExprSyntax.self), values.elements.count == precedingWrites.count else {
-            throw mismatch("incorrect ordered overflow context", at: syntax)
+        let recording = try arguments(record, named: "_nativeRecordReachedWriteFailure",
+            labels: [nil, "action", "branch", "site", "target", "reason"])
+        guard let site, tokens(recording[0]) == ["&", "context"], tokens(recording[1]) == [String(action.ordinal)],
+              tokens(recording[2]) == ["0"], tokens(recording[3]) == [String(site.ordinal)],
+              tokens(recording[4]) == [String(write.target.ordinal)], tokens(recording[5]) == ["failure"] else {
+            throw mismatch("incorrect ordered failure context", at: syntax)
         }
-        for (prior, element) in zip(precedingWrites, values.elements) {
-            let args = try arguments(element.expression, named: "_nativeFieldFailureInt", labels: [nil, "from"])
-            guard tokens(args[0]) == ["_write\(prior.ordinal)"],
-                  tokens(args[1]) == (try writeType(prior.target, prior.ordinal)) + [".", "self"] else {
-                throw mismatch("ordered overflow must retain each preceding write", at: syntax)
-            }
-        }
-        return try arguments(assignment.1, named: "_nativeFieldAdd", labels: labels, throwing: true)
+        return try arguments(assignment.1, named: name, labels: labels, throwing: true)
     }
 }
 

@@ -30,7 +30,7 @@ struct ViewRefinementTests {
         try #require(fullReport.propertyResults[.History]?.observed == .violated)
         #expect(fullReport.selectionSummary == .failed)
 
-        let projected = try scenario(view: .phaseOnly).checkReport(maximumStates: 4)
+        let projected = try scenario(view: .phaseOnly).checkReport(maximumStates: 4, stateComparison: .exact)
         guard case .exhausted(let projectedGraph) = projected.outcome else {
             Issue.record("Expected the two-representative search to exhaust")
             return
@@ -45,6 +45,12 @@ struct ViewRefinementTests {
         #expect(projected.propertyResults[.History]?.observed == nil)
         try #require(projected.coverage.propertyResults[.History]?.refinementUnavailableReason == .viewOmittedSnapshots)
         try #require(projected.selectionSummary == .undetermined)
+        guard case .insufficient(let reasons) = projected.coverage.exactExplorationEvidence(requiring: [.History]) else {
+            Issue.record("The omitted refinement step cannot substantiate exact completion")
+            return
+        }
+        #expect(reasons.contains(.projectedSearch))
+        #expect(reasons.contains(.propertiesUndetermined([.History])))
         print("Semantic probe · refinement-redirect · full=violated · reduced=unavailable")
     }
 
@@ -75,10 +81,15 @@ struct ViewRefinementTests {
 
     @Test("an injective VIEW can establish refinement and a retained concrete violation still decides it")
     func supportedRefinementVerdictsSurviveView() throws {
-        let good = try scenario(view: .byHistory, limit: 1).checkReport(maximumStates: 4)
+        let good = try scenario(view: .byHistory, limit: 1).checkReport(maximumStates: 4, stateComparison: .exact)
         #expect(good.searchIdentity == .view)
         #expect(good.propertyResults[.History]?.observed == .satisfied)
         #expect(good.selectionSummary == .metWithinScope)
+        guard case .insufficient(let reasons) = good.coverage.exactExplorationEvidence(requiring: [.History]) else {
+            Issue.record("The injective VIEW established only the reported refinement verdict")
+            return
+        }
+        #expect(reasons.contains(.projectedSearch))
 
         let bad = try scenario(view: .phaseOnly, property: .ScaledHistory).checkReport(maximumStates: 4)
         guard case .exhausted(let graph) = bad.outcome,

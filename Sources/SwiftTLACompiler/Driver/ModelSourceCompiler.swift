@@ -298,7 +298,7 @@ package enum ModelSourceCompiler {
         let combined = try pair.machines.combined()
         let (compilation, evidence) = try compile(combined)
         let resolver = SourceTypeResolver(metadata: SourceTypeMetadata(enums: pair.enums))
-        let surface = try pair.surface(of: combined)
+        let surface = try pair.surface(of: combined, layout: compilation.layout)
         var generated = GeneratedSurface(typeName: pair.machines.name)
         generated.namespace = true
         generated.payloadLabels = surface.payloadLabels
@@ -334,8 +334,8 @@ package enum ModelSourceCompiler {
                !program.layout.variables.isEmpty || !program.behavior.actions.isEmpty {
                 throw SourceParseDiagnostic(message: "Register State for a specification with machine behavior.", source: source.closure)
             }
-            return (try MacroCompilation(program: program, surface: surface(of: read, declaration: declaration, resolver: resolver,
-                preferredStart: compilation.preferredStart)), evidence)
+            return (try MacroCompilation(program: program,
+                surface: surface(of: read, declaration: declaration, resolver: resolver)), evidence)
         } catch let diagnostic as CompilationDiagnostic {
             var located = diagnostic
             located.sourceOffset = located.sourceOffset ?? read.parsed.declarationLocations.offset(for: located.path)
@@ -345,8 +345,7 @@ package enum ModelSourceCompiler {
 
     /// The facts the generated Swift takes from the model's source, all read from the parse.
     private static func surface(
-        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver,
-        preferredStart: [(field: String, value: CompiledValue)]?
+        of read: ParsedModel, declaration: some DeclGroupSyntax, resolver: SourceTypeResolver
     ) -> GeneratedSurface {
         let facts = read.parsed, source = read.source, metadata = read.sourceMetadata, parsed = read.specification
         var surface = GeneratedSurface(typeName: read.typeName)
@@ -415,6 +414,7 @@ package enum ModelSourceCompiler {
             } + facts.configurationFields.map { .init(field: $0, role: .configuration) }
             surface.swiftOperationAssumptions = facts.swiftOperationAssumptions
             surface.fieldIdentitySourceActions = facts.fieldIdentitySourceActions
+            surface.processTransitionSource = facts.processTransitionSource
             let names = declaration.memberBlock.members.flatMap { member -> [String] in
                 if let name = member.decl.asProtocol(NamedDeclSyntax.self)?.name { return [name.sourceIdentifierName] }
                 return member.decl.as(VariableDeclSyntax.self)?.bindings.compactMap {
@@ -424,9 +424,6 @@ package enum ModelSourceCompiler {
             while names.contains(where: { $0.hasPrefix(surface.swiftAssumptionPrefix) }) {
                 surface.swiftAssumptionPrefix += "_"
             }
-        }
-        surface.preferredStart = facts.preferredStart.flatMap { types in
-            preferredStart.map { values in zip(values, types).map { ($0.field, $0.value, $1.type) } }
         }
         surface.publicActionArguments = Dictionary(parsed.publicActionDeclarations.compactMap { declaration in
             (declaration.declaration as? ParsedPublicAction).map { ($0.reference.name, $0.arguments) }

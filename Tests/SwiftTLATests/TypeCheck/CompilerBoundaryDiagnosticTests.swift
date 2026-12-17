@@ -92,7 +92,10 @@ struct CompilerBoundaryDiagnosticTests {
         let model = try compiledFixture(EvaluatedNumericEnumProjectionFixture.self, in: "EvaluatedNumericEnumProjectionFixture.swift")
         var pending: [IRExpr] = []
         for action in model.program.behavior.actions {
-            _ = action.map { pending.append($0); return $0 }
+            _ = action.traverse(mode: .read, observe: { _, _ in }) { expression, _, _ in
+                pending.append(expression)
+                return expression
+            }
         }
         var projection: IRExpr?
         while let operand = pending.popLast() {

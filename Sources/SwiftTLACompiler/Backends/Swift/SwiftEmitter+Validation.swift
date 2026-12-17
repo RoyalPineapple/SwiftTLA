@@ -172,12 +172,13 @@ extension SwiftEmitter {
                 let authored = try authoredConfigurationValue(native, field: field, type: program.bindingTypes[parameter.binder]!)
                 return "\(field): \(authored)"
             }.joined(separator: ", ")
-            let selected = zip(properties, identifiers).filter { scenario.checks.contains($0.0.id) }
-            let expectations = selected.map { property, identifier in
-                ".\(identifier): .\((scenario.expectations[property.id] ?? .satisfied).rawValue)"
+            let expectations = zip(properties, identifiers).compactMap { property, identifier in
+                scenario.expectations[property.id].map { ".\(identifier): .\($0.rawValue)" }
             }.joined(separator: ", ")
-            let deadlock = scenario.checkDeadlock
-                ? ".\((scenario.deadlockExpectation ?? .satisfied).rawValue)" : "nil"
+            let deadlock = scenario.deadlockExpectation.map { ".\($0.rawValue)" } ?? "nil"
+            let postcondition = scenario.postcondition.map {
+                "(index: \(index), name: \(String(reflecting: $0.name)), expectation: .\($0.expectation.rawValue))"
+            } ?? "nil"
             let symmetry = scenario.symmetry.map { String(reflecting: "Symm\($0.variableName)") } ?? "nil"
             let profileName = scenario.fairnessProfileIndex.map {
                 String(reflecting: program.behavior.fairnessProfiles[$0].name)
@@ -201,17 +202,14 @@ extension SwiftEmitter {
                 displayName: \(String(reflecting: scenario.displayLabel ?? scenario.name)),
                 \(hasConfiguration ? "configuration: \(model.authoredHeader?.configuration == nil || !model.constrainedConfigurationFields.isEmpty ? "try " : "")Configuration(\(bindings))," : "")
                 \(interactionArgument)
-                checking: ModelChecks(properties: [\(selected.map { ".\($0.1)" }.joined(separator: ", "))], checkDeadlock: \(scenario.checkDeadlock)),
                 checkingMode: \(checkingMode),
                 behavior: .\(scenario.behavior.rawValue),
                 selectedSymmetry: \(symmetry),
                 selectedFairnessProfile: \(scenario.fairnessProfileIndex.map(String.init) ?? "nil"),
                 selectedFairnessProfileName: \(profileName),
                 selectedView: \(scenario.view == nil ? "nil" : String(index)),
-                selectedPostcondition: \(scenario.postcondition == nil ? "nil" : String(index)),
-                postconditionName: \(scenario.postconditionName.map(String.init(reflecting:)) ?? "nil"),
-                postconditionExpectation: \(scenario.postconditionExpectation.map { ".\($0.rawValue)" } ?? "nil"),
-                expectations: [\(selected.isEmpty ? ":" : expectations)],
+                selectedPostcondition: \(postcondition),
+                expectations: [\(expectations.isEmpty ? ":" : expectations)],
                 deadlockExpectation: \(deadlock))
             """)
         }
@@ -269,12 +267,13 @@ extension SwiftEmitter {
                 \(checkInteractions)
             }
         """ : ""
+        let set = swiftCollectionName("Set")
+        let canFreeze = model.namespace && program.variableTypes.values.contains {
+            if case .dictionary(.string, .int) = $0 { return true }
+            return false
+        }
         let peerAPI: String
         if model.namespace {
-            let set = swiftCollectionName("Set")
-            let dictionary = swiftCollectionName("Dictionary")
-            let expected = properties.isEmpty ? "[:]" : "\(dictionary)(uniqueKeysWithValues: selected.map { "
-                + "($0, expectingViolations.contains($0) ? .violated : .satisfied) })"
             let viewNames = program.behavior.namedViews.map(\.name)
             let viewCases = GeneratedMachineAPI.generatedIdentifiers(viewNames, fallback: "view").enumerated().map {
                 "case `" + $0.element + "` = " + String(program.behavior.validationScenarios.count + $0.offset)
@@ -311,14 +310,8 @@ extension SwiftEmitter {
             }
             let postconditionOption = postconditions.isEmpty ? ""
                 : ", postcondition: Postcondition? = nil, expectingPostcondition: SwiftTLA.ValidationExpectation = .satisfied"
-            let postconditionSelection = postconditions.isEmpty
-                ? "selectedPostcondition: nil, postconditionName: nil"
-                : "selectedPostcondition: postcondition?.rawValue, postconditionName: postcondition?.formalName"
-            let postconditionExpectation = postconditions.isEmpty ? "nil" : "postcondition.map { _ in expectingPostcondition }"
-            let canFreeze = program.variableTypes.values.contains {
-                if case .dictionary(.string, .int) = $0 { return true }
-                return false
-            }
+            let postconditionSelection = postconditions.isEmpty ? "nil"
+                : "postcondition.map { (index: $0.rawValue, name: $0.formalName, expectation: expectingPostcondition) }"
             let searchParameter = canFreeze ? ", freezing: SwiftTLA.FreezeOnFirstHit<Machine.State>? = nil" : ""
             let searchArgument = canFreeze ? ", globalFreeze: freezing?.policy" : ""
             let options = (viewNames.isEmpty ? "" : ", view: View? = nil")
@@ -342,14 +335,14 @@ extension SwiftEmitter {
             public static func run(\(runInputs)checking: \(set)<Property>,
                 expectingViolations: \(set)<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
                 checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification\(runOptions)) -> Self {
-                let selected = checking.union(expectingViolations)
-                return Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
+                Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
-                    checking: .init(properties: selected, checkDeadlock: deadlock != nil\(searchArgument)), checkingMode: checkingMode,
+                    checkingMode: checkingMode,
                     behavior: behavior, selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"), selectedFairnessProfile: \(ordinal),
-                    selectedFairnessProfileName: \(profile), selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"), \(postconditionSelection),
-                    postconditionExpectation: \(postconditionExpectation), expectations: \(expected),
-                    deadlockExpectation: deadlock, isExternal: true)
+                    selectedFairnessProfileName: \(profile), selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"),
+                    selectedPostcondition: \(postconditionSelection),
+                    expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
+                    deadlockExpectation: deadlock\(searchArgument), isExternal: true)
             }
             """
         } else { peerAPI = "" }
@@ -358,6 +351,7 @@ extension SwiftEmitter {
             [\(scenarios.joined(separator: ",\n"))]
         }
         """
+        let freezeArgument = canFreeze ? ", globalFreeze: globalFreeze" : ""
         let declarations = try fragments.declarations("""
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = \(model.machineTypeName)
@@ -368,18 +362,21 @@ extension SwiftEmitter {
             public let displayName: \(nativeStringType)
             \(hasConfiguration ? "public let configuration: Configuration" : "")
             \(interactions)
-            public let checking: ModelChecks<Property>
+            public var checking: ModelChecks<Property> {
+                .init(properties: \(set)(expectations.keys), checkDeadlock: deadlockExpectation != nil\(freezeArgument))
+            }
             public let checkingMode: ValidationCheckingMode
             public let behavior: ModelBehavior
             public let selectedSymmetry: \(nativeStringType)?
             let selectedFairnessProfile: \(nativeIntType)?
             public let selectedFairnessProfileName: \(nativeStringType)?
             let selectedView: \(nativeIntType)?
-            let selectedPostcondition: \(nativeIntType)?
-            public let postconditionName: \(nativeStringType)?
-            public let postconditionExpectation: ValidationExpectation?
+            fileprivate let selectedPostcondition: (index: \(nativeIntType), name: \(nativeStringType), expectation: ValidationExpectation)?
+            public var postconditionName: \(nativeStringType)? { selectedPostcondition?.name }
+            public var postconditionExpectation: ValidationExpectation? { selectedPostcondition?.expectation }
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
+            \(canFreeze ? "fileprivate var globalFreeze: SwiftTLA.GlobalFreeze? = nil" : "")
             \(peerAPI)
             \(viewDeclarations.joined(separator: "\n"))
             public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
@@ -388,7 +385,7 @@ extension SwiftEmitter {
 
             public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
                 guard case .exhausted = summary.completion else { return nil }
-                switch selectedPostcondition {
+                switch selectedPostcondition?.index {
                 \(postconditionCases.joined(separator: "\n"))
                 case nil: return nil
                 default: throw ExplorationError.configurationMismatch

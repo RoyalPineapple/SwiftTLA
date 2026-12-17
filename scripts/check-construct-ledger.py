@@ -289,6 +289,72 @@ class TestIndex:
 # --------------------------------------------------------------------------
 
 
+def string_list(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) and item for item in value)
+
+
+def validate_language(language: object, constructs: set[str], errors: list[str]) -> None:
+    if not isinstance(language, dict):
+        errors.append("language: expected an inventory object")
+        return
+    for revision in ("entryRevision", "reviewedRevision"):
+        if not isinstance(language.get(revision), str) or not re.fullmatch(r"[a-f0-9]{40}", language[revision]):
+            errors.append(f"language: {revision} requires a full Git SHA")
+    cases = language.get("cases")
+    if not isinstance(cases, list) or not cases:
+        errors.append("language: cases must be a nonempty list")
+        return
+    covered = language.get("wholeInventoryConstructs")
+    if not string_list(covered):
+        errors.append("language: wholeInventoryConstructs must be a list of IDs")
+        covered = []
+    historical = set(covered)
+    known: set[str] = set()
+    for case in cases:
+        if not isinstance(case, dict) or not isinstance(case.get("id"), str) or not case["id"]:
+            errors.append("language: each case requires an ID")
+            continue
+        identifier = case["id"]
+        if identifier in known:
+            errors.append(f"language case {identifier}: duplicate ID")
+        known.add(identifier)
+        for key in ("family", "placement", "entryRule", "remaining"):
+            if not isinstance(case.get(key), str) or not case[key].strip():
+                errors.append(f"language case {identifier}: missing {key}")
+        if case.get("entryDisposition") not in ("supported", "conditional", "rejected", "excluded", "needs decision"):
+            errors.append(f"language case {identifier}: invalid entry disposition")
+        for key in ("relatedConstructs", "sources", "testLeads"):
+            if not string_list(case.get(key)):
+                errors.append(f"language case {identifier}: {key} must list strings")
+            elif key == "relatedConstructs":
+                historical.update(case[key])
+
+    for identifier in sorted(historical - constructs):
+        errors.append(f"language: unknown related construct {identifier}")
+    for key in ("entryMacros", "observations"):
+        records = language.get(key)
+        if not isinstance(records, list):
+            errors.append(f"language: {key} must be a list")
+            continue
+        for index, record in enumerate(records):
+            label = f"language {key}[{index}]"
+            if not isinstance(record, dict) or not string_list(record.get("cases")) or not record["cases"]:
+                errors.append(f"{label}: requires at least one case ID")
+                continue
+            for identifier in sorted(set(record["cases"]) - known):
+                errors.append(f"{label}: unknown case {identifier}")
+            if key == "entryMacros":
+                if not record.get("file") or not record.get("signature") or not isinstance(record.get("line"), int):
+                    errors.append(f"{label}: requires an entry file, line and signature")
+                continue
+            for field, length in (("revision", 40), ("sha256", 64)):
+                if not isinstance(record.get(field), str) or not re.fullmatch(rf"[a-f0-9]{{{length}}}", record[field]):
+                    errors.append(f"{label}: requires {field}")
+            for field in ("artifact", "scope"):
+                if not isinstance(record.get(field), str) or not record[field].strip():
+                    errors.append(f"{label}: requires {field}")
+
+
 def validate_schema(ledger: object, errors: list[str]) -> list[dict]:
     if not isinstance(ledger, dict):
         errors.append("ledger: top level must be an object")
@@ -296,7 +362,7 @@ def validate_schema(ledger: object, errors: list[str]) -> list[dict]:
     for key in ("schemaVersion", "constructs"):
         if key not in ledger:
             errors.append(f"ledger: missing top-level key {key!r}")
-    for key in sorted(set(ledger) - {"schemaVersion", "description", "constructs"}):
+    for key in sorted(set(ledger) - {"schemaVersion", "description", "constructs", "language"}):
         errors.append(f"ledger: unknown top-level key {key!r}")
     if ledger.get("schemaVersion") != 1:
         errors.append("ledger: schemaVersion must be 1")
@@ -348,6 +414,8 @@ def validate_schema(ledger: object, errors: list[str]) -> list[dict]:
                 errors.append(f"{where}: retired rows require a retirement reason in 'note'")
             if tests or layers:
                 errors.append(f"{where}: retired rows cannot claim current evidence")
+    if "language" in ledger:
+        validate_language(ledger["language"], seen, errors)
     return [r for r in constructs if isinstance(r, dict)]
 
 

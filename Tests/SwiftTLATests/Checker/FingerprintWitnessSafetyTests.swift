@@ -27,7 +27,7 @@ struct FingerprintWitnessSafetyTests {
         #expect(coverage.propertyResults[.Terminal]?.observed == nil)
         #expect(graph.temporalResults[.EventuallyTerminal]?.reason == .fingerprintOmittedSnapshots)
         #expect(graph.temporalResults[.EventuallyTerminal]?.witness == nil)
-        #expect(!fingerprint.description.contains("Repeat forever"))
+        #expect(!fingerprint.description.contains("Checked fair cycle"))
 
         let exact = try start.checkReport(properties: [.BeforeTerminal], checkDeadlock: false, maximumStates: 3,
                                           stateComparison: .exact)

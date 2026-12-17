@@ -60,8 +60,8 @@ struct ClosedInitialValueFoldingTests {
     func unevaluableDefaultStartIsACompilerDiagnostic() throws {
         let model = try CompiledModel(fixtureSource: defaultStartModel.replacingOccurrences(of: "DIVIDED", with: "6 / 2"),
             declarationNamed: "DividedStart")
-        #expect(model.specification.preferredStart?.map(\.field) == ["count"])
-        #expect(model.specification.preferredStart?.map(\.value) == [.integer(3)])
+        let field = try #require(model.specification.layout.variables.first { $0.declaration.name == "count" })
+        #expect(field.preferredValue == .integer(3))
         do {
             _ = try CompiledModel(fixtureSource: defaultStartModel.replacingOccurrences(of: "DIVIDED", with: "6 / 0"),
                 declarationNamed: "DividedStart")

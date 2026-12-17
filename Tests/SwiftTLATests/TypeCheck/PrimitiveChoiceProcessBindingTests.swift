@@ -1,4 +1,5 @@
 import Foundation
+import SortAlgorithmsExampleModel
 import SwiftParser
 import SwiftSyntax
 import SwiftSyntaxMacroExpansion
@@ -109,6 +110,96 @@ struct PrimitiveChoiceProcessBindingTests {
         }
         """
         try requiresRejection(source, model: "ForeignFairnessOwner", token: "Other", reason: "Qualify an action's fairness")
+    }
+
+    @Test("The original merge comparison advances on true, false and absent without changing the array frame")
+    func mergeSortOptionalContinuations() throws {
+        let cases: [([Int], MergeSort.Action, MergeSort.Action)] = [
+            ([1, 2], .takeLeft, .takeRight), ([2, 1], .takeRight, .takeLeft)
+        ]
+        for (input, first, second) in cases {
+            var machine = try MergeSort.Machine.makeMachine(configuration: .init(input: input))
+            try machine.send(.startMerge)
+            for next in [first, second, .copyBack] {
+                try #require(try machine.enabledActions() == [.compare])
+                let before = machine.state
+                let successors = try machine.successors(for: .compare)
+                try #require(successors.count == 1)
+                try machine.send(.compare)
+                #expect(machine.snapshot == successors[0].snapshot)
+                #expect(machine.state == before)
+                #expect(try machine.enabledActions() == [next])
+                if next != .copyBack { try machine.send(next) }
+            }
+            #expect(machine.state.output == [1, 2])
+        }
+    }
+
+    @Test("An explicit present lookup selects either continuation, and a reached missing key rolls back")
+    func immediateOptionalLookup() throws {
+        typealias Machine = OptionalLookupTurn.Machine
+        for key in [1, 2, 3] {
+            var machine = try Machine.makeMachine(.init(key: key, flags: [1: true, 2: false], choices: 0, total: 0))
+            let before = machine.snapshot
+            if key == 3 {
+                #expect(throws: NativeMachineEvaluationError.functionArgumentOutsideDomain) { try machine.send(.choose) }
+                #expect(machine.snapshot == before)
+                continue
+            }
+            let first: OptionalLookupTurn.Action = key == 1 ? .takeLeft : .takeRight
+            let expected: [(OptionalLookupTurn.Action, String, Int, Int)] = [
+                (.choose, key == 1 ? "takeLeft" : "takeRight", 0, 4),
+                (first, "choose", 1, key == 1 ? 5 : 6),
+                (.choose, "takeRight", 1, key == 1 ? 5 : 6),
+                (.takeRight, "choose", 2, key == 1 ? 7 : 8),
+                (.choose, "finish", 2, key == 1 ? 7 : 8),
+                (.finish, "Done", 2, key == 1 ? 7 : 8)
+            ]
+            for (action, position, choices, total) in expected {
+                #expect(try machine.enabledActions() == [action])
+                let arrivals = try machine.successors(for: action)
+                try #require(arrivals.count == 1)
+                try machine.send(action)
+                #expect(machine.snapshot == arrivals[0].snapshot)
+                let projected = try machine.formalProjection(of: machine.snapshot)
+                #expect(projected.entries.map(\.token.description) == ["choices", "flags", "key", "pc", "total"])
+                let pc = try #require(TLAStateProjection.Token(validating: "pc"))
+                #expect(projected.value(for: pc) == .string(position))
+                #expect(machine.state.choices == choices && machine.state.total == total)
+            }
+        }
+    }
+
+    @Test("The source compiler and real client reject optional lookup ambiguity and escaped control payloads")
+    func rejectsUnsupportedOptionalClientForms() throws {
+        let source = try String(contentsOf: testSourceFile("OptionalLookupTurnFixtures.swift"), encoding: .utf8)
+        let client = """
+            @main struct Client {
+                static func main() throws {
+                    var machine = try OptionalLookupTurn.Machine.makeMachine(.init(
+                        key: 1, flags: [1: true, 2: false], choices: 0, total: 0))
+                    try machine.send(.choose)
+                    print(machine.state.total)
+                }
+            }
+            """
+        let passing = try runExternalGeneratedConsumer(files: [("OptionalLookupTurn.swift", source), ("Client.swift", client)])
+        try #require(passing.status == 0, "\(passing.output)")
+        #expect(passing.output.split(whereSeparator: \.isNewline).last == "4")
+
+        let opaque = source.replacingOccurrences(of: ".some(flags[key]!)", with: "flags[key]")
+        let escaped = source.replacingOccurrences(of: "await takeLeft()", with: "await takeLeft()\n                await observe(left)")
+            .replacingOccurrences(of: "    func finish() {}", with: "    func observe(_ result: Bool) {}\n    func finish() {}")
+        let controls = [
+            (opaque, "flags[key]", "Return `nil`, a Boolean expression, or `.some(value)`"),
+            (escaped, "left", "Use the result 'left' only in its immediate process condition")
+        ]
+        for (mutant, token, reason) in controls {
+            try requiresRejection(mutant, model: "OptionalLookupTurn", token: token, reason: reason)
+            let rejected = try runExternalGeneratedConsumer(files: [("OptionalLookupTurn.swift", mutant), ("Client.swift", client)])
+            #expect(rejected.status != 0, "\(rejected.output)")
+            #expect(rejected.output.contains(reason), "\(rejected.output)")
+        }
     }
 
     private func fixture() throws -> String {

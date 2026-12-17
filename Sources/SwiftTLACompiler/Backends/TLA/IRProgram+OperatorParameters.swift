@@ -33,11 +33,6 @@ struct OperatorParameterExport: Sendable, Equatable {
     var forwarded: [ResolvedFunctionID: [ResolvedFunctionID: [OperatorID: OperatorID]]] = [:]
     /// For each function with a signature, the instance of the operator that each operator parameter stands for.
     var arguments: [ResolvedFunctionID: [OperatorID: ResolvedFunctionID]] = [:]
-    /// The number of value parameters that the author declared; the parameters after them carry captured values.
-    var ownParameterCounts: [ResolvedFunctionID: Int] = [:]
-    /// The number of a function's last parameters that carry values captured by its callbacks. The export drops them:
-    /// a `LAMBDA` reads those values where it is written.
-    var callbackCaptureCounts: [ResolvedFunctionID: Int] = [:]
     /// Instances of a `LAMBDA`.
     var lambdas: Set<ResolvedFunctionID> = []
     /// For each enclosed function, the function with a signature whose definition holds it in a LET.

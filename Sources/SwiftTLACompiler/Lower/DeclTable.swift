@@ -35,7 +35,8 @@ package struct CompiledVariableLayout: Hashable, Sendable {
     package let generatedSwiftType: String?
     package let resolvedValueType: CompiledValueType?
     package let authoredSwiftType: AuthoredSwiftType?
-    package let formalName: String
+    package fileprivate(set) var preferredValue: CompiledValue?
+    package fileprivate(set) var formalName: String
     package let isControl: Bool
     package var exposesPublicState: Bool { declaration.origin == .source && !isControl }
 
@@ -51,13 +52,6 @@ package struct CompiledVariableLayout: Hashable, Sendable {
         self.formalName = formalName ?? declaration.name
         self.isControl = isControl
     }
-}
-
-package struct CompiledActionLayout: Hashable, Sendable {
-    package let id: ActionID
-    package let declaration: CompiledDeclaration
-    package let renderedName: String
-    package let isTermination: Bool
 }
 
 package struct CompiledPropertyLayout: Hashable, Sendable {
@@ -110,7 +104,8 @@ package struct DeclTable: Hashable, Sendable {
     package let parameters: [CompiledParameterLayout]
     package let checkingRegisters: [CompiledCheckingRegisterLayout]
     package private(set) var variables: [CompiledVariableLayout]
-    package private(set) var actions: [CompiledActionLayout]
+    // A selected empty State has no field on which to store its preference.
+    private(set) var hasEmptyPreferredStart = false
     private(set) var stateProperties: [CompiledPropertyLayout]
     private(set) var temporalProperties: [CompiledPropertyLayout]
     private(set) var refinementProperties: [CompiledPropertyLayout]
@@ -118,7 +113,6 @@ package struct DeclTable: Hashable, Sendable {
     let procedures: [CompiledProcedureLayout]
     package let controlLocations: [CompiledControlLocation]
     private(set) var moduleInstances: [CompiledModuleInstanceLayout]
-    let declarations: [CompiledDeclaration]
 
     init(source spec: TLASpec) {
         checkingRegisters = spec.checkingRegisters.enumerated().map {
@@ -148,10 +142,6 @@ package struct DeclTable: Hashable, Sendable {
             in: spec.sourceAlgorithms,
             actions: spec.actions,
             hasProgramCounter: spec.variables.contains { $0.origin == .programCounter }
-        )
-        actions = Self.actions(
-            spec.actions,
-            controlLocations: controlLocations
         )
         stateProperties = (spec.invariants + spec.reachabilityProperties).enumerated().map { ordinal, invariant in
             .init(
@@ -199,12 +189,10 @@ package struct DeclTable: Hashable, Sendable {
                 moduleName: $0.element.module.name
             )
         }
-        declarations = variables.map(\.declaration)
-            + actions.map(\.declaration)
-            + stateProperties.map(\.declaration)
-            + temporalProperties.map(\.declaration)
-            + refinementProperties.map(\.declaration)
-            + generatedRefinementProperties.map(\.declaration)
+    }
+
+    func declarations(including actions: [CompiledDeclaration]) -> [CompiledDeclaration] {
+        variables.map(\.declaration) + actions + properties.map(\.declaration)
     }
 
     func programCounterID() -> VariableID? {
@@ -213,10 +201,12 @@ package struct DeclTable: Hashable, Sendable {
         }?.id
     }
 
-    mutating func resolvePropertyNames(reserving names: Set<String>, directBehavior: Bool = false) {
+    mutating func resolvePropertyNames(
+        reserving names: Set<String>, actionDeclarations: [CompiledDeclaration], directBehavior: Bool = false
+    ) {
         if directBehavior, !names.contains("Spec"),
            generatedRefinementProperties.contains(where: { $0.declaration.name == "Spec" }) {
-            let taken = names.union(declarations.map(\.name))
+            let taken = names.union(declarations(including: actionDeclarations).map(\.name))
             specificationName = "SwiftTLABehavior"
             while taken.contains(specificationName) { specificationName += "_" }
         }
@@ -241,42 +231,45 @@ package struct DeclTable: Hashable, Sendable {
         generatedRefinementProperties = generatedRefinementProperties.map(resolve)
     }
 
+    mutating func bindPreferredStart(
+        _ start: [(field: String, value: StateExpr)], folding: (StateExpr, String) throws -> CompiledValue
+    ) throws {
+        func failure(_ field: String, actual: String) -> CompilationDiagnostic {
+            .init(code: .invalidFormalDeclaration, stage: .lowering, path: "variables.\(field).preferredStart",
+                expected: "exactly one preferred value for each public State field",
+                actual: actual, nextSafeAction: "Supply a complete preferred State with only its declared fields.")
+        }
+
+        var unbound = Dictionary(uniqueKeysWithValues: variables.filter(\.exposesPublicState).map {
+            ($0.declaration.name, $0.id)
+        })
+        for (field, expression) in start {
+            guard let id = unbound.removeValue(forKey: field) else {
+                throw failure(field, actual: "a repeated or undeclared public State field")
+            }
+            variables[id.ordinal].preferredValue = try folding(expression, "variables.\(field).preferredStart")
+        }
+        if let missing = unbound.values.min(by: { $0.ordinal < $1.ordinal }) {
+            throw failure(variables[missing.ordinal].declaration.name, actual: "no preferred value")
+        }
+        hasEmptyPreferredStart = start.isEmpty
+    }
+
     mutating func resolveVariableNames(reserving names: Set<String>) {
         let reserved = names.union(["Init", "Next", "Spec"]).union(tlaPredefinedIdentifierNames)
         var used = reserved.union(variables.map(\.formalName))
-        variables = variables.map { variable in
-            let stem = tlaDeclarationStem(variable.formalName)
+        for index in variables.indices {
+            let previousName = variables[index].formalName
+            let stem = tlaDeclarationStem(previousName)
             var name = stem
-            if reserved.contains(name) || stem != variable.formalName {
+            if reserved.contains(name) || stem != previousName {
                 var suffix = 2
                 while !used.insert(name).inserted {
                     name = "\(stem)__\(suffix)"
                     suffix += 1
                 }
             }
-            return .init(id: variable.id, declaration: variable.declaration, displayLabel: variable.displayLabel,
-                generatedSwiftType: variable.generatedSwiftType, resolvedValueType: variable.resolvedValueType,
-                authoredSwiftType: variable.authoredSwiftType, formalName: name, isControl: variable.isControl)
-        }
-    }
-
-    mutating func resolveActionNames(reserving names: Set<String>, preservingDirectNext: Bool) {
-        var used = names.union(["Init", "Next", "Spec", "vars", "StateConstraint", "ActionConstraint"])
-        if actions.contains(where: \.isTermination) { used.insert("Terminating") }
-        if preservingDirectNext { used.remove("Next") }
-        actions = actions.map { action in
-            let stem = action.renderedName
-            if action.isTermination, stem == "Terminating", !names.contains(stem) {
-                used.remove(stem)
-            }
-            var name = stem
-            var suffix = 2
-            while !used.insert(name).inserted {
-                name = "\(stem)__\(suffix)"
-                suffix += 1
-            }
-            return .init(id: action.id, declaration: action.declaration,
-                renderedName: name, isTermination: action.isTermination)
+            variables[index].formalName = name
         }
     }
 
@@ -310,8 +303,8 @@ package struct DeclTable: Hashable, Sendable {
         controlLocations.first { $0.id == id }
     }
 
-    var canonicalEncoding: String {
-        let declarationEncoding = declarations.enumerated().map { ordinal, declaration in
+    func canonicalEncoding(actions: SourceActionDeclarations) -> String {
+        let declarationEncoding = declarations(including: actions.entries.map(\.declaration)).enumerated().map { ordinal, declaration in
             let kind = declaration.kind.rawValue
             let name = declaration.name
             let origin: String
@@ -327,8 +320,8 @@ package struct DeclTable: Hashable, Sendable {
             let owner = label.owner.canonicalEncoding
             return "\(label.id.ordinal):\(owner.utf8.count):\(owner)\(label.sourceName.utf8.count):\(label.sourceName)\(label.renderedName.utf8.count):\(label.renderedName)\(label.formalName.utf8.count):\(label.formalName)"
         }.joined(separator: "|")
-        let actionEncoding = actions.map { action in
-            "\(action.id.ordinal):\(action.renderedName.utf8.count):\(action.renderedName):\(action.isTermination)"
+        let actionEncoding = actions.entries.map { action in
+            "\(action.id.ordinal):\(action.renderedName.utf8.count):\(action.renderedName):\(action.source.isTermination)"
         }.joined(separator: "|")
         let procedureEncoding = procedures.map { procedure in
             "\(procedure.algorithm.utf8.count):\(procedure.algorithm)\(procedure.name.utf8.count):\(procedure.name)"
@@ -437,50 +430,6 @@ package struct DeclTable: Hashable, Sendable {
         return labels
     }
 
-    private static func actions(
-        _ declarations: [NamedAction],
-        controlLocations: [CompiledControlLocation]
-    ) -> [CompiledActionLayout] {
-        let actionNames = Set(declarations.map(\.name))
-        let procedureControls = controlLocations.compactMap { label -> (qualified: String, label: String)? in
-            guard case .procedure = label.owner else { return nil }
-            return (qualified: label.renderedName, label: label.sourceName)
-        }
-        let labelCounts = Dictionary(grouping: procedureControls, by: \.label).mapValues(\.count)
-        let unqualifiedActions = actionNames.subtracting(Set(procedureControls.map(\.qualified)))
-        let preferredNames: [String: String] = Dictionary(uniqueKeysWithValues: procedureControls.compactMap { candidate -> (String, String)? in
-            guard actionNames.contains(candidate.qualified),
-                  labelCounts[candidate.label] == 1,
-                  !unqualifiedActions.contains(candidate.label) else {
-                return nil
-            }
-            return (candidate.qualified, candidate.label)
-        })
-
-        var used: Set<String> = []
-        return declarations.enumerated().map { ordinal, action in
-            let raw = (preferredNames[action.name] ?? action.name).unicodeScalars.map { scalar -> String in
-                switch scalar.value {
-                case 48...57, 65...90, 97...122, 95: String(scalar)
-                default: "_"
-                }
-            }.joined()
-            let candidate = raw.isEmpty ? "Action" : (raw.first?.isNumber == true ? "_\(raw)" : raw)
-            let stem = tlaDeclarationStem(isTLADeclarationName(candidate) ? candidate : "_\(candidate)")
-            var renderedName = stem.isEmpty ? "Action" : stem
-            var suffix = 2
-            while !used.insert(renderedName).inserted {
-                renderedName = "\(stem)__\(suffix)"
-                suffix += 1
-            }
-            return .init(
-                id: .init(ordinal: ordinal),
-                declaration: .init(kind: .action, name: action.name, sourceOffset: nil),
-                renderedName: renderedName,
-                isTermination: action.isTermination
-            )
-        }
-    }
 }
 
 struct CompiledBindingTable: Sendable {

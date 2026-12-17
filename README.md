@@ -67,6 +67,10 @@ mutating func accumulate() -> Progress<Void> {
 
 `@TLAName("a")` keeps the published TLA+ action label. The fairness rule supplies the scheduling assumption for the termination check.
 
+How does an app drive a process? In the [customer example](Documentation/ModelAuthoring.md#sending-process-actions),
+`await collect()` followed by `await finish()` makes the order part of the machine.
+Sending `.finish` first throws and leaves the customer where it started.
+
 ### Check what an app asks the system to do
 
 A camera can enter the discarding phase and still ask to save the clip. The `cancellingDiscardsTheClip` invariant checks that the only request in that phase is to discard the current clip. In the linked comparison, both SwiftTLA and TLC caught a deliberate change from `discardClip` to `keepClip`. [Camera walkthrough](Documentation/SwiftTLAInPractice.md#camera)

@@ -31,7 +31,8 @@ extension FieldIdentityProjection {
             try parameter?.validateSite(in: machine)
             try validateCaptures(plan, body: body)
             try validateDestinations(plan, action: id, body: body)
-            try FieldIdentityOperationSyntax.validate(plan, action: id, body: body, machine: machine,
+            try FieldIdentityOperationSyntax.validate(plan, action: compilation.program.behavior.actions[id.ordinal],
+                body: body, machine: machine,
                 qualifiesSet: compilation.surface.shadowedSwiftCollections.contains("Set"))
             guard let action = compilation.api.actions.first(where: { $0.compiledAction == id }) else {
                 throw invalid("missing public action for '\(name)'", at: step)

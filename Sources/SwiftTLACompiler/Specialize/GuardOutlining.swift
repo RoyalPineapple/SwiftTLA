@@ -32,12 +32,14 @@ package struct GuardOutlining: Sendable {
                 continue
             }
             switch node {
-            case .define(let id, _, let body), .existsAction(let id, _, let body):
+            case .define(let definition, _, let body):
+                scope.append(definition.binder)
+                work.append(.leaveScope)
+                work.append(.visit(body))
+            case .existsAction(let id, _, let body):
                 scope.append(id)
-                if case .existsAction = node {
-                    // A binder duplicated by lowering cannot identify a unique failure projection.
-                    choiceParameters[id] = seenChoices.insert(id).inserted ? scope : nil
-                }
+                // A binder duplicated by lowering cannot identify a unique failure projection.
+                choiceParameters[id] = seenChoices.insert(id).inserted ? scope : nil
                 work.append(.leaveScope)
                 work.append(.visit(body))
             case .and(let lhs, let rhs), .or(let lhs, let rhs), .ifElse(_, let lhs, let rhs):
@@ -120,7 +122,7 @@ package struct GuardOutlining: Sendable {
             default: operation = .exact(node.operation)
             }
             key.append(Node(operation: operation, type: node.resultType, arity: node.children.count))
-            pending.append(contentsOf: node.children.reversed())
+            node.forEachStructuralOperand(reversed: true) { _, child in pending.append(child) }
         }
         guard writesRegister else { return nil }
         return (key, captures)

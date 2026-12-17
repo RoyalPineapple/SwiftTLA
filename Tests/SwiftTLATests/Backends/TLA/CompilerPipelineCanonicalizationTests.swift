@@ -428,9 +428,10 @@ struct CompilerPipelineCanonicalizationTests {
 
         #expect(compilation.layout.testVariableID(named: "first") == .init(ordinal: 0))
         #expect(compilation.layout.testVariableID(named: "second") == .init(ordinal: 1))
-        #expect(compilation.layout.testActionID(named: "advance") == .init(ordinal: 0))
-        #expect(compilation.layout.testActionID(named: "hold") == .init(ordinal: 1))
-        #expect(compilation.layout.declarations.map(\.name) == ["first", "second", "advance", "hold", "Safe"])
+        #expect(compilation.semantics.behavior.actions.testActionID(named: "advance") == .init(ordinal: 0))
+        #expect(compilation.semantics.behavior.actions.testActionID(named: "hold") == .init(ordinal: 1))
+        let actions = compilation.semantics.behavior.actions.map(\.declaration)
+        #expect(compilation.layout.declarations(including: actions).map(\.name) == ["first", "second", "advance", "hold", "Safe"])
     }
 
     @Test("lowering rejects a layout from different declaration counts")
@@ -444,13 +445,13 @@ struct CompilerPipelineCanonicalizationTests {
         let loweredSource = TLASpec(name: "LoweredSource", variables: [], actions: [], invariants: [])
         let closure = try ModuleLinker.resolve(root: layoutSource)
         var lowerer = Lowerer(
-            spec: layoutSource,
+            spec: loweredSource,
             closure: closure,
             layout: DeclTable(source: layoutSource)
         )
 
         do {
-            _ = try lowerer.lower(spec: loweredSource)
+            _ = try lowerer.lower()
             Issue.record("Expected a compilation identity mismatch")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .compilationIdentityMismatch)
@@ -1327,7 +1328,7 @@ struct CompilerPipelineCanonicalizationTests {
 
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         try program.validateInitializationDependencies()
-        func reorderedProgram(_ program: IRProgram, positions: [Int]) throws -> IRProgram {
+        func reorderedStorage(_ program: IRProgram, positions: [Int]) throws -> IRProgram.Storage {
             try #require(program.behavior.initializations.count == positions.count)
             let source = program.behavior
             let reorderedInitials = positions.map { source.initializations[$0] }
@@ -1344,7 +1345,7 @@ struct CompilerPipelineCanonicalizationTests {
                 temporalProperties: source.temporalProperties, fairness: source.fairness,
                 fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
                 actionConstraint: source.actionConstraint, assume: source.assume)
-            return IRProgram(identity: program.identity, moduleMetadata: program.moduleMetadata,
+            return IRProgram.Storage(identity: program.identity, moduleMetadata: program.moduleMetadata,
                 moduleImports: program.moduleImports,
                 formalModuleReplacements: program.formalModuleReplacements,
                 requiredStandardModules: program.requiredStandardModules, layout: program.layout,
@@ -1360,9 +1361,9 @@ struct CompilerPipelineCanonicalizationTests {
             ("laterReadyLimit", [0, 2, 1, 3, 4, 5], "limit", "secondIndependent"),
             ("newlyReadyRead", [0, 1, 2, 3, 5, 4], "lastIndependent", "derived"),
         ] {
-            let altered = try reorderedProgram(program, positions: positions)
+            let altered = try reorderedStorage(program, positions: positions)
             do {
-                try altered.validateInitializationDependencies()
+                _ = try IRProgram(sealing: altered)
                 Issue.record("Resolved initialization order corruption accepted: \(label)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.code == .unsupportedGeneratedValueShape)
@@ -1388,10 +1389,10 @@ struct CompilerPipelineCanonicalizationTests {
                 initialization: .memberOf(domain), generatedSwiftType: "Int", origin: choice.origin)
             let domainCompilation = try domainSpecification.compile()
             let domainProgram = try IRProgram(inputs: SourceTypeResolver().resolve(in: domainCompilation))
-            let altered = try reorderedProgram(domainProgram,
+            let altered = try reorderedStorage(domainProgram,
                 positions: domain == .integerSet ? [0, 1, 4, 2, 3, 5] : [0, 1, 2, 5, 3, 4])
             do {
-                try altered.validateInitializationDependencies()
+                _ = try IRProgram(sealing: altered)
                 Issue.record("Resolved initialization order corruption accepted: \(label)")
             } catch let diagnostic as CompilationDiagnostic {
                 #expect(diagnostic.code == .unsupportedGeneratedValueShape)
@@ -1416,9 +1417,9 @@ struct CompilerPipelineCanonicalizationTests {
             failureProgram.layout.variables[entry.variable.ordinal].declaration.name
         }
         #expect(failureOrder == ["limit", "firstIndependent", "secondIndependent", "choice", "derived", "lastIndependent"])
-        let changed = try reorderedProgram(failureProgram, positions: [0, 2, 1, 3, 4, 5])
+        let changed = try reorderedStorage(failureProgram, positions: [0, 2, 1, 3, 4, 5])
         do {
-            try changed.validateInitializationDependencies()
+            _ = try IRProgram(sealing: changed)
             Issue.record("Resolved initialization order corruption accepted: firstFailurePayload")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.code == .unsupportedGeneratedValueShape)
@@ -1455,7 +1456,7 @@ struct CompilerPipelineCanonicalizationTests {
             temporalProperties: source.temporalProperties, fairness: source.fairness,
             fairnessProfiles: source.fairnessProfiles, constraint: source.constraint,
             actionConstraint: source.actionConstraint, assume: source.assume)
-        let altered = IRProgram(identity: program.identity, moduleMetadata: program.moduleMetadata,
+        let altered = IRProgram.Storage(identity: program.identity, moduleMetadata: program.moduleMetadata,
             moduleImports: program.moduleImports,
             formalModuleReplacements: program.formalModuleReplacements,
             requiredStandardModules: program.requiredStandardModules, layout: program.layout,
@@ -1467,7 +1468,7 @@ struct CompilerPipelineCanonicalizationTests {
             authoredAlgorithm: program.authoredAlgorithm)
 
         do {
-            try altered.validateInitializationDependencies()
+            _ = try IRProgram(sealing: altered)
             Issue.record("The resolved initialization plan accepted a forward state read")
         } catch let diagnostic as CompilationDiagnostic {
             #expect(diagnostic.path == "variables.dependent.initialization")

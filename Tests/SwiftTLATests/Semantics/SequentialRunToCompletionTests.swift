@@ -290,8 +290,8 @@ struct SequentialRunToCompletionTests {
             (.and(.existsAction(binding, literal, pass), pass), .choiceNotFirst),
             (.and(.assign(value, literal), .existsAction(binding, literal, pass)), .choiceNotFirst),
             (.guard_(.value(.boolean(false))), .constantFalseGuard),
-            (.define(binding, literal, .guard_(.boundValue(binding))), .predicateReadsLiteralBinding),
-            (.define(binding, literal, .define(binding, literal, pass)), .bindingDefinedTwice)
+            (.define(.local(binding), literal, .guard_(.boundValue(binding))), .predicateReadsLiteralBinding),
+            (.define(.local(binding), literal, .define(.local(binding), literal, pass)), .bindingDefinedTwice)
         ]
         for (body, expected) in cases {
             guard case .tree(let reason) = model.stepShape(for: action, body: body) else {

@@ -37,7 +37,7 @@ extension ExecutableFieldIdentityTests {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == fixture.signedName })
         let compilation = try ModelSourceCompiler.parseAndVerify(authored)
-        let ordinal = try #require(compilation.program.layout.actions.first { $0.declaration.name == "lazy" }).id.ordinal
+        let ordinal = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "lazy" }).id.ordinal
         let expanded = try expandedModel(fixture.signedModel)
         let uses = try stepUses(named: "_step\(ordinal)", in: expanded, modelName: fixture.signedName)
 
@@ -101,7 +101,7 @@ extension ExecutableFieldIdentityTests {
             let baseline = try compileExpansion(source)
             try #require(baseline.status == 0, "\(baseline.output)")
             for mutation in mutations {
-                let action = try #require(model.program.layout.actions.first { $0.declaration.name == mutation.action })
+                let action = try #require(model.program.behavior.actions.first { $0.declaration.name == mutation.action })
                 let uses = try stepUses(named: "_step\(action.id.ordinal)", in: source, modelName: name)
                 let original = try token(mutation.original, in: model)
                 let substitute = try token(mutation.substitute, in: model)
@@ -143,7 +143,7 @@ extension ExecutableFieldIdentityTests {
             ("removeThenFail", "members", "_NativeFieldSetRemoval"),
             ("appendThenFail", "values", "_NativeFieldSequenceAppend")
         ] {
-            let action = try #require(model.program.layout.actions.first { $0.declaration.name == label })
+            let action = try #require(model.program.behavior.actions.first { $0.declaration.name == label })
             let field = try #require(model.program.layout.variables.first { $0.declaration.name == fieldName })
             let stepName = "_step\(action.id.ordinal)"
             let step = try #require(methods.first { $0.name.text == stepName })

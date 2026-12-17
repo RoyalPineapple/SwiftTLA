@@ -15,6 +15,14 @@ struct ExactExplorationEvidenceTests {
         #expect(Set(exact.startingSnapshots.map(\.state.value)) == [0, 1])
         #expect(exact.coverage.context.traversal?.distinctStates == 3)
         #expect(exact.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]).isEmpty)
+        guard case .complete(let completion) = exact.coverage.exactExplorationEvidence(requiring: [.Bounded]) else {
+            Issue.record("Expected exact completion from all legal starts")
+            return
+        }
+        #expect(completion.requiredProperties == [.Bounded])
+        #expect(!completion.checksDeadlock)
+        #expect(completion.coverage.propertyResults[.Bounded]?.observed == .satisfied)
+        #expect(completion.coverage.propertyResults[.Bounded]?.expected == .satisfied)
         #expect(exact.coverage.exactExplorationUnmetReasons(requiring: [.BelowTwo], checkDeadlock: true)
             == [.propertiesNotSelected([.BelowTwo]), .deadlockNotSelected])
         #expect(try scenario.explore(maximumStates: 3, stateComparison: .exact).stateComparison == .exact)
@@ -38,6 +46,14 @@ struct ExactExplorationEvidenceTests {
         #expect(limited.stateComparison == .exact)
         #expect(limited.coverage.exactExplorationUnmetReasons(requiring: [.Bounded])
             == [.searchStopped(.stateLimit), .propertiesUndetermined([.Bounded])])
+
+        for scoped in [fingerprint, view, single, limited] {
+            guard case .insufficient(let reasons) = scoped.coverage.exactExplorationEvidence(requiring: [.Bounded]) else {
+                Issue.record("Issued exact completion with insufficient traversal evidence")
+                continue
+            }
+            #expect(reasons == scoped.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]))
+        }
     }
 
     @Test("A decisive expected violation is preserved even when strict exploration is incomplete")
@@ -49,6 +65,51 @@ struct ExactExplorationEvidenceTests {
         #expect(evidence.propertyResults[.BelowTwo]?.observed == .violated)
         #expect(evidence.selectionSummary == .metWithinScope)
         #expect(evidence.exactExplorationUnmetReasons(requiring: [.BelowTwo]) == [.searchStopped(.counterexample)])
+        guard case .insufficient(let reasons) = evidence.exactExplorationEvidence(requiring: [.BelowTwo]) else {
+            Issue.record("Issued exact completion for an early expected violation")
+            return
+        }
+        #expect(reasons == [.searchStopped(.counterexample)])
+    }
+
+    @Test("Exhaustion cannot substitute a subset of configured roots")
+    func actualRootsMustMatch() throws {
+        let report = try DroppedRootScenario().checkReport(maximumStates: 3, stateComparison: .exact)
+        #expect(report.context.enumeratesAllInitialStates)
+        #expect(report.startingSnapshots.count == 2)
+        #expect(report.coverage.stopReason == .exhausted)
+        #expect(report.coverage.context.traversal?.initialIdentities == 1)
+        guard case .insufficient(let reasons) = report.coverage.exactExplorationEvidence(requiring: [.Bounded]) else {
+            Issue.record("Issued exact completion after the search dropped a configured start")
+            return
+        }
+        #expect(reasons == [.startsNotExhaustive(.configuredCandidates)])
+    }
+
+    private struct DroppedRootScenario: ModelValidationScenario {
+        typealias Machine = ExactExplorationCounter.Machine
+        typealias Property = Machine.Property
+
+        let name = "droppedRoot"
+        let displayName = "Dropped root"
+        let compilationIdentity = ""
+        let behavior = ModelBehavior.initialAndNext
+        let checking = ModelChecks<Property>(properties: [.Bounded], checkDeadlock: false)
+        let expectations: [Property: ValidationExpectation] = [.Bounded: .satisfied]
+        let deadlockExpectation: ValidationExpectation? = nil
+        let enumeratesAllInitialStates = true
+        var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
+
+        func initialMachines() throws -> [Machine] { try Machine.initialMachines() }
+
+        func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
+                           stopOnViolation: Bool, stopOnReachability: Bool,
+                           fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+                           emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
+            try MachineValidator.run(initialMachines: Array(initialMachines.prefix(1)), maximumStates: maximumStates,
+                checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+                fairness: fairness, emit: emit)
+        }
     }
 }
 

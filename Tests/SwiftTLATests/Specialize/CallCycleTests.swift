@@ -44,10 +44,10 @@ struct CallCycleTests {
         let first = ResolvedFunctionID(ordinal: 0)
         let second = ResolvedFunctionID(ordinal: 1)
         let functions: [ResolvedFunction] = [
-            .init(parameters: [], resultType: .bool,
+            .init(signature: .init(formals: []), resultType: .bool,
                   body: .init(operation: .value(.boolean(true)), resultType: .bool, children: []),
                   domainGuard: .init(operation: .call(second), resultType: .bool, children: [])),
-            .init(parameters: [], resultType: .bool,
+            .init(signature: .init(formals: []), resultType: .bool,
                   body: .init(operation: .call(first), resultType: .bool, children: []), domainGuard: nil),
         ]
         #expect(functions[0].callees == [second])

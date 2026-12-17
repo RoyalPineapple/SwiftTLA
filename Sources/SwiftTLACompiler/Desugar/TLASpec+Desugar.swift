@@ -36,7 +36,6 @@ extension TLASpec {
     var actionConstraints = actionConstraints
     var formalOperatorDefinitions = formalOperatorDefinitions
     var authoredPlusCalAlgorithmPlan = authoredPlusCalAlgorithmPlan
-    var orderedIntActionNames = orderedIntActionNames
 
     if observesTransitionEffects {
       guard sourceAlgorithms.isEmpty, actions.isEmpty else {
@@ -47,7 +46,6 @@ extension TLASpec {
       variables.append(.init(name: TransitionEffectOperand.root, initialization: .expression(TransitionEffectOperand.empty),
         tlaName: "requestedEffects", origin: .compiler))
     }
-    let independentStart = actions.endIndex
     for sourceStep in sourceAtomicSteps {
       let step: AtomicStep
       if observesTransitionEffects {
@@ -58,8 +56,7 @@ extension TLASpec {
         step = sourceStep
       }
       let lowered = try AlgorithmLowerer.lowerAtomicStep(step, avoiding: Set(variables.map(\.name)))
-      actions.append(.init(name: step.model.label.name, body: lowered.action, bindings: step.bindings,
-        isTermination: false, displacedAssignmentTargets: lowered.displacedAssignmentTargets))
+      actions.append(.init(name: step.model.label.name, body: lowered.action, bindings: step.bindings))
       invariants += lowered.assertions.enumerated().map {
         NamedStatePredicate(name: CompilerAssertionName.step(label: step.model.label.name, ordinal: $0.offset),
           body: step.bindings.reversed().reduce($0.element) { body, binding in
@@ -68,8 +65,6 @@ extension TLASpec {
       }
     }
 
-    let independentSteps = independentStart..<actions.endIndex
-
     if algorithmPhase == .source {
       for algorithm in sourceAlgorithms {
         try algorithm.requireValid()
@@ -77,7 +72,7 @@ extension TLASpec {
         let resolved = algorithm.model.resolvingAtomicSteps(
           enclosingStateNames: enclosingStateNames, enclosingIntRoots: enclosingIntRoots)
         let authoredPlusCalPlan = AuthoredPlusCalAlgorithmPlan(resolved, enclosingVariables: variables)
-        var lowered = try AlgorithmLowerer.lower(
+        var lowered = AlgorithmLowerer.lower(
           resolved,
           processNames: authoredPlusCalPlan.processNames,
           enclosingStateNames: enclosingStateNames,
@@ -86,10 +81,8 @@ extension TLASpec {
         )
         if !variables.isEmpty, algorithm.model.processes.isEmpty, algorithm.model.procedures.isEmpty {
           let completeVariables = variables + lowered.variables
-          lowered.actions = try lowered.actions.map { try $0.completingFrame(variables: completeVariables) }
+          lowered.actions = lowered.actions.map { $0.completingFrame(variables: completeVariables) }
         }
-        orderedIntActionNames.formUnion(algorithm.model.orderedIntActionNames(
-          enclosingIntRoots: enclosingIntRoots, enumerateInitialControl: !initialInvariantSelections.isEmpty))
         authoredPlusCalAlgorithmPlan = authoredPlusCalPlan
         variables += lowered.variables
         actions += lowered.actions
@@ -103,10 +96,7 @@ extension TLASpec {
       }
     }
 
-    actions = try actions.enumerated().map { index, action in
-      try action.completingFrame(variables: variables, preservingStraightLineDisplacements:
-        sourceAlgorithms.isEmpty && !observesTransitionEffects && independentSteps.contains(index))
-    }
+    actions = actions.map { $0.completingFrame(variables: variables) }
 
     for action in actions {
       try ActionNormalization.verifyComplete(action.body, variables: variables,
@@ -149,7 +139,6 @@ extension TLASpec {
     lowered.fairnessProfiles = fairnessProfiles
     lowered.initialInvariantSelections = initialInvariantSelections
     lowered.algorithmPhase = .lowered
-    lowered.orderedIntActionNames = orderedIntActionNames
     lowered.preferredStart = preferredStart
     return lowered
   }

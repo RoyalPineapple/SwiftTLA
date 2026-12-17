@@ -39,7 +39,7 @@ struct ProcessFairnessExemptionTests {
         #expect(lasso.cycle.first == lasso.cycle.last)
         #expect(lasso.cycle.allSatisfy { !$0.state.bobOwns })
         #expect(!lasso.cycleActions.isEmpty && lasso.cycleActions.allSatisfy { $0 == nil })
-        #expect(empty.description.contains("Repeat forever"))
+        #expect(empty.description.contains("Checked fair cycle"))
         #expect(empty.description.contains("unchanged (implicit stutter)"))
 
         let compiler = try compiledFixture(WaitingLockModel.self, in: "ProcessFairnessExemptionFixtures.swift")
@@ -56,7 +56,7 @@ struct ProcessFairnessExemptionTests {
     @Test("a validation scenario can select a narrower fairness obligation without changing actions")
     func scenarioFairnessSelection() throws {
         let scenarios = try ScenarioFairnessSelectionModel.Machine.validationScenarios()
-        #expect(scenarios.map(\.name) == ["strict", "relaxed"])
+        #expect(scenarios.map(\.name) == ["strict", "relaxed", "noFairness"])
         let strictReport = try scenarios[0].checkReport(maximumStates: 10)
         let relaxedReport = try scenarios[1].checkReport(maximumStates: 10)
         guard case .exhausted(let strict) = strictReport.outcome,
@@ -72,7 +72,7 @@ struct ProcessFairnessExemptionTests {
             #expect(report.effectiveFairness?.map(\.usesProjection) == scopes.map { $0.changes != nil })
         }
         #expect(strictReport.description.contains("SATISFIED"))
-        #expect(relaxedReport.description.contains("Repeat forever"))
+        #expect(relaxedReport.description.contains("Checked fair cycle"))
         #expect(relaxedReport.description.contains("unchanged (implicit stutter)"))
         let limited = try scenarios[0].checkReport(maximumStates: 1)
         #expect(limited.description.contains("UNDETERMINED"))
@@ -125,6 +125,30 @@ struct ProcessFairnessExemptionTests {
             let prefix = "\(name) ==\n  /\\ Init\n  /\\ [][Next]_\(frame)\n"
             try #require(module.components(separatedBy: prefix).count == 2)
         }
+    }
+
+    @Test("A profile omitting all process turns removes the obligation without removing edges")
+    func omitsAllProcessTurnFairness() throws {
+        typealias Machine = ScenarioFairnessSelectionModel.Machine
+        let active = try Machine.makeMachine()
+        let run = try #require(try Machine.validationScenarios().first { $0.name == "noFairness" })
+        let start = try #require(try run.initialMachines().first)
+        #expect(start.snapshot == active.snapshot)
+        #expect(try run.fairnessConditions(on: start).isEmpty)
+        let actual = try start.successors()
+        let expected = try active.successors()
+        #expect(actual.map(\.action) == expected.map(\.action))
+        #expect(actual.map { $0.machine.snapshot } == expected.map { $0.machine.snapshot })
+        let compiler = try compiledFixture(ScenarioFairnessSelectionModel.self, in: "ProcessFairnessExemptionFixtures.swift")
+        let unfiltered = try compiler.render()
+        let filtered = try compiler.render(validation: run)
+        #expect(filtered.actions == unfiltered.actions)
+        #expect(filtered.tlaBundle.root.tla == unfiltered.tlaBundle.root.tla)
+        #expect(filtered.tlaBundle.cfg.contains("SPECIFICATION SwiftTLAProfile1"))
+        let definition = try #require(filtered.tlaBundle.root.tla.range(of: "\nSwiftTLAProfile1 ==\n"))
+        let rules = filtered.tlaBundle.root.tla[definition.upperBound...].split(separator: "\n", omittingEmptySubsequences: false)
+            .prefix(while: { !$0.isEmpty })
+        #expect(!rules.contains { $0.contains("WF_") || $0.contains("SF_") })
     }
 
     @Test("process fairness is one obligation over all eligible atomic steps")

@@ -923,7 +923,8 @@ struct SwiftEmitter {
         while let function = pending.popLast() {
             guard functions.insert(function).inserted else { continue }
             let resolved = program[function]
-            var bound = Set(resolved.parameters.map(\.binder))
+            let parameterBinders = Set(resolved.parameters.map(\.binder))
+            var bound = parameterBinders
             var reads: Set<BinderID> = []
             var nodes = [resolved.body] + [resolved.domainGuard].compactMap { $0 }
             while let node = nodes.popLast() {
@@ -935,7 +936,9 @@ struct SwiftEmitter {
                 case .setFilter(let binding), .setMap(let binding), .forAll(let binding),
                      .exists(let binding), .choose(let binding), .sequenceSelect(let binding),
                      .functionLiteral(let binding), .letValue(let binding, _): bound.insert(binding)
-                case .foldFunction(let bindings, _): bound.formUnion(bindings)
+                case .foldFunction(let fold):
+                    bound.insert(fold.member)
+                    bound.insert(fold.accumulator)
                 case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
                 case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                      .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
@@ -944,7 +947,7 @@ struct SwiftEmitter {
                 }
                 nodes.append(contentsOf: node.children)
             }
-            if function == id { inputs.readParameters = reads.intersection(resolved.parameters.map(\.binder)) }
+            if function == id { inputs.readParameters = reads.intersection(parameterBinders) }
             reads.subtract(bound)
             if !reads.isSubset(of: parameters) { inputs.contextDependent = true }
             if !reads.isDisjoint(with: parameters) { inputs.configuration = true }
@@ -1009,10 +1012,11 @@ struct SwiftEmitter {
     private mutating func operatorDeclaration(_ id: ResolvedFunctionID, name functionName: String,
         state: String, activeFunctions: Set<ResolvedFunctionID>, sharedInputs: OperatorInputs? = nil) throws -> String {
         let resolved = program[id]
+        let parameters = resolved.parameters
         let readParameters = sharedInputs?.readParameters ?? operatorInputs(id).readParameters
         var declarations: [String] = []
         var nested: [BinderID: String] = [:]
-        for (parameter, type) in resolved.parameters {
+        for (parameter, type) in parameters {
             declarations.append("_ _input\(parameter.ordinal): @escaping () throws -> \(try swiftType(type))")
             nested[parameter] = "(try \(binder(parameter))())"
         }
@@ -1043,14 +1047,14 @@ struct SwiftEmitter {
                 return "\(binding) = try _tailArgument\(parameter.ordinal)()"
             }.joined(separator: "\n")
             var tailBindings: [BinderID: String] = [:]
-            let deferredParameters = resolved.parameters.map(\.binder).filter { !parameterOrder.contains($0) }
+            let deferredParameters = parameters.map(\.binder).filter { !parameterOrder.contains($0) }
             for parameter in parameterOrder {
                 tailBindings[parameter] = "_tailValue\(parameter.ordinal)"
             }
             for parameter in deferredParameters {
                 tailBindings[parameter] = "(try _readDeferred\(parameter.ordinal)())"
             }
-            let deferredInputs = try resolved.parameters.compactMap { parameter, type -> String? in
+            let deferredInputs = try parameters.compactMap { parameter, type -> String? in
                 guard deferredParameters.contains(parameter) else { return nil }
                 let name = String(parameter.ordinal)
                 let valueType = try swiftType(type)
@@ -1110,7 +1114,7 @@ struct SwiftEmitter {
                 argumentBindings.append("\(binding) = try _input\(parameter.ordinal)()")
                 nested[parameter] = name
             }
-            for (parameter, type) in resolved.parameters where !eagerParameters.contains(parameter) {
+            for (parameter, type) in parameters where !eagerParameters.contains(parameter) {
                 argumentBindings.append(try cachedBinding(named: binder(parameter), type: type, value: "try _input\(parameter.ordinal)()"))
             }
             let bindingCode = argumentBindings
@@ -1284,7 +1288,9 @@ struct SwiftEmitter {
                  .exists(let binder), .choose(let binder), .sequenceSelect(let binder),
                  .functionLiteral(let binder), .letValue(let binder, _):
                 bound.insert(binder)
-            case .foldFunction(let binders, _): bound.formUnion(binders)
+            case .foldFunction(let fold):
+                bound.insert(fold.member)
+                bound.insert(fold.accumulator)
             case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
             case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
@@ -2272,20 +2278,20 @@ struct SwiftEmitter {
         let node = id
         let expression = node.operation
         func childType(_ index: Int) -> CompiledValueType { node.children[index].resultType }
-        func emit(_ index: Int) throws -> String {
-            try self.expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        func emit(_ operand: IRExpr) throws -> String {
+            try self.expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
+        func emit(_ index: Int) throws -> String { try emit(node.children[index]) }
         switch expression {
-        case .foldFunction(let parameters, let direction):
-            guard parameters.count == 2 else { throw unsupported("fold arity") }
+        case .foldFunction(let fold):
             var nested = substitutions
-            nested[parameters[0]] = binder(parameters[0])
-            nested[parameters[1]] = binder(parameters[1])
-            let body = try self.expression(node.children[0], state: state, substitutions: nested, activeFunctions: activeFunctions)
-            let source = childType(2)
-            let elements = try nativeSequenceElements(emit(2), source: source)
-            let arguments = "\(elements), fromRight: \(direction != .left), initial: \(try emit(1))"
-            return "(try SwiftTLA._nativeFold(\(arguments)) { \(binder(parameters[1])), \(binder(parameters[0])) in \(body) })"
+            let member = binder(fold.member), accumulator = binder(fold.accumulator)
+            nested[fold.member] = member
+            nested[fold.accumulator] = accumulator
+            let body = try self.expression(fold.body, state: state, substitutions: nested, activeFunctions: activeFunctions)
+            let elements = try nativeSequenceElements(emit(fold.sequence), source: fold.sequence.resultType)
+            let arguments = "\(elements), fromRight: \(fold.direction != .left), initial: \(try emit(fold.initial))"
+            return "(try SwiftTLA._nativeFold(\(arguments)) { \(accumulator), \(member) in \(body) })"
         case .sequenceSelect(let binding):
             let source = childType(0)
             let elements = try nativeSequenceElements(emit(0), source: source)
@@ -2731,14 +2737,23 @@ struct SwiftEmitter {
             try self.expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
         switch expression {
-        case .caseExpr(let hasOtherwise):
-            let result = node.resultType
+        case .caseExpr(let selection):
             var body = ""
-            for index in 0..<(node.children.count / 2) {
-                body += "if \(try emit(index * 2)) { return \(try emit(index * 2 + 1)) }\n"
+            try selection.forEachBranch { branch in
+                let condition = try self.expression(branch.condition, state: state, substitutions: substitutions,
+                    activeFunctions: activeFunctions)
+                let value = try self.expression(branch.value, state: state, substitutions: substitutions,
+                    activeFunctions: activeFunctions)
+                body += "if \(condition) { return \(value) }\n"
             }
-            body += hasOtherwise ? "return \(try emit(node.children.count - 1))" : "throw NativeMachineEvaluationError.noMatchingCase"
-            return "(try { () throws -> \(try swiftType(result)) in\n\(body)\n}())"
+            if let otherwise = selection.otherwise {
+                let value = try self.expression(otherwise, state: state, substitutions: substitutions,
+                    activeFunctions: activeFunctions)
+                body += "return \(value)"
+            } else {
+                body += "throw NativeMachineEvaluationError.noMatchingCase"
+            }
+            return "(try { () throws -> \(try swiftType(node.resultType)) in\n\(body)\n}())"
         case .letValue(let binding, let eager):
             if !eager, let direct = try arrayTraversal(receiver: node.children[0], binding: binding, traversal: node.children[1],
                 state: state, substitutions: substitutions, activeFunctions: activeFunctions) {

@@ -53,6 +53,16 @@ final class NativeCoverageClientTests: XCTestCase {
             }
             XCTAssertEqual(witness.trace.map(\.action), [nil, .advance, .advance])
             XCTAssertEqual(witness.trace.map(\.state.state.history), [0, 1, 2])
+            let start = try Machine.makeMachine()
+            let publicReplay = try witness.replay(from: start)
+            let evidence = try XCTUnwrap(publicReplay.publicSendEvidence)
+            XCTAssertEqual(evidence.stepCount, 2)
+            XCTAssertEqual(evidence.machine.snapshot, witness.trace.last?.state)
+
+            let callback = try witness.replay(from: start) { machine, action in try machine.send(action) }
+            XCTAssertEqual(callback.machine.snapshot, evidence.machine.snapshot)
+            XCTAssertEqual(callback.dispatch, .callerSupplied)
+            XCTAssertNil(callback.publicSendEvidence)
         }
     }
 
@@ -75,10 +85,19 @@ final class NativeCoverageClientTests: XCTestCase {
             expectingViolations: [.historyAtTwo], deadlock: nil)
         let full = try concrete.checkReport(maximumStates: 3, stateComparison: .exact)
         let complete = full.coverage
-        XCTAssertEqual(complete.exactExplorationUnmetReasons(requiring: [.historyAtOne, .historyAtTwo]), [])
+        let required: Set<Machine.Property> = [.historyAtOne, .historyAtTwo]
+        guard case .complete(let evidence) = complete.exactExplorationEvidence(requiring: required) else {
+            return XCTFail("Expected exact completion from all legal starts")
+        }
+        XCTAssertEqual(evidence.requiredProperties, required)
+        XCTAssertEqual(evidence.coverage.propertyResults[.historyAtTwo]?.observed, .satisfied)
+        XCTAssertEqual(evidence.coverage.propertyResults[.historyAtTwo]?.expected, .violated)
+        XCTAssertEqual(evidence.coverage.selectionSummary, .failed)
         let hashed = try concrete.checkReport(maximumStates: 3, stateComparison: .fingerprint64)
-        XCTAssertEqual(hashed.coverage.exactExplorationUnmetReasons(requiring: [.historyAtOne, .historyAtTwo]),
-                       [.fingerprintComparison])
+        guard case .insufficient(let hashedReasons) = hashed.coverage.exactExplorationEvidence(requiring: required) else {
+            return XCTFail("A fingerprint search supplied exact completion")
+        }
+        XCTAssertEqual(hashedReasons, [.fingerprintComparison])
         XCTAssertEqual(hashed.coverage.propertyResults[.historyAtTwo]?.observed, .satisfied)
         XCTAssertEqual(hashed.coverage.selectionSummary, .failed)
         XCTAssertEqual(complete.stopReason, .exhausted)
@@ -103,6 +122,7 @@ final class NativeCoverageClientTests: XCTestCase {
         XCTAssertEqual(interrupted.coverage.goals[.historyAtOne], .reached(atConstraintBoundary: nil))
         XCTAssertEqual(interrupted.coverage.goals[.historyAtTwo], .undetermined)
         XCTAssertTrue(interrupted.description.contains("constraint boundary unclassified"))
+
     }
 
     func testMidnightSeparatesAnInteractionFailureFromTheSearchStop() throws {
@@ -146,11 +166,15 @@ final class NativeCoverageClientTests: XCTestCase {
 
     func testClockDefaultDescriptionBoundsTheStartPreview() throws {
         let clock = try ClockModel.Machine.makeMachine(.init(hour: 16, minute: 19, second: 59))
-        let current = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 1)
+        let current = try clock.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 1, stateComparison: .exact)
         XCTAssertEqual(current.coverage.context.startingSelection, .currentSnapshot)
         XCTAssertEqual(current.coverage.startingCandidates, 1)
         XCTAssertEqual(current.startingSnapshots, [clock.snapshot])
         XCTAssertEqual(try current.startingSnapshotDescriptions(), [clock.describeForReport(clock.snapshot)])
+        guard case .insufficient(let currentReasons) = current.coverage.exactExplorationEvidence(requiring: [.validTime]) else {
+            return XCTFail("A current-snapshot search supplied all-starts completion for the clock")
+        }
+        XCTAssertTrue(currentReasons.contains(.startsNotExhaustive(.currentSnapshot)))
 
         let report = try ClockChecks.clockSafety.checkReport(maximumStates: 1)
         XCTAssertEqual(report.coverage.stopReason, .stateLimit)

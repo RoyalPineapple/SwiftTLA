@@ -53,8 +53,7 @@ struct ControlFieldTests {
         let tla = try model.render().tlaBundle.tla
         #expect(tla.contains("VARIABLES held, pc"))
         for name in ["Enter", "Acquire"] {
-            let layout = try #require(model.program.layout.actions.first { $0.declaration.name == name })
-            let action = try #require(model.program.behavior.actions.first { $0.id == layout.id })
+            let action = try #require(model.program.behavior.actions.first { $0.declaration.name == name })
             #expect(action.bindings.map(\.sourceName) == ["process"])
             let binding = try #require(action.bindings.first)
             let parameter = try #require(model.program.binderNames[binding.binder])

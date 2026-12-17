@@ -89,11 +89,16 @@ struct TypedActionParameterTests {
     func parameterizedEvaluationFailuresCoverEveryInvocation() throws {
         let rendered = try compiledFixture(TypedParameterSelection.self, in: "TypedActionParameterFixtures.swift").render()
         let definitions = rendered.tlaBundle.root.tla.split(separator: "\n")
-        #expect(definitions.contains("__SwiftTLAOverflowOperands0(selection) == <<selection, 1>>"))
-        #expect(definitions.contains { $0.hasPrefix("__SwiftTLAAnyEvaluationFailure0(selection) == ") })
-        #expect(definitions.contains(#"__SwiftTLAEvaluationOK == ~((\E selection \in {1, 2}: __SwiftTLAAnyEvaluationFailure0(selection)))"#))
+        // This scalar model uses tagged Int64 words for the argument domain and the operands.
+        let one = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 1>>"#
+        let two = #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#
+        let failure = "~(__TypedParameterSelection_Int64CanAdd(selection, \(one)))"
+        #expect(definitions.contains("__SwiftTLAOverflowOperands0(selection) == <<selection, \(one)>>"))
+        #expect(definitions.contains("__SwiftTLAAnyEvaluationFailure0(selection) == \(failure)"))
+        #expect(definitions.contains("__SwiftTLAEvaluationOK == ~((\\E selection \\in {\(one), \(two)}: __SwiftTLAAnyEvaluationFailure0(selection)))"))
         let selected = try rendered.checkSelection(checking: [], checkDeadlock: false)
-        #expect(selected.intrinsicInvariantNames == ["TypeOK", "__SwiftTLAEvaluationOK"])
+        // The only field is a wire integer, so there is no mathematical Int membership conjunct.
+        #expect(selected.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
         let cfg = try #require(rendered.tlaBundle(checking: [], checkDeadlock: false).root.cfg)
         #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
     }

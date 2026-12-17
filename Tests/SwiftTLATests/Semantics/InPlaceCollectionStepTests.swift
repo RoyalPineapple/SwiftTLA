@@ -249,7 +249,7 @@ struct InPlaceCollectionStepTests {
         let dispatch = try #require(methods.first { $0.name.text == "_commitSelected" }).trimmedDescription
         for name in ["insert", "insertSum", "remove"] {
             let commit = try #require(commits[name])
-            let ordinal = try #require(model.program.layout.actions.first { $0.declaration.name == name }).id.ordinal
+            let ordinal = try #require(model.program.behavior.actions.first { $0.declaration.name == name }).id.ordinal
             let visit = try #require(methods.first { $0.name.text == "_visitSuccessors\(ordinal)" }).trimmedDescription
             #expect(commit.contains("SwiftTLA._nativeStageFieldMutation("), "\(name)")
             #expect(commit.contains("SwiftTLA._nativePublishFieldMutation("), "\(name)")

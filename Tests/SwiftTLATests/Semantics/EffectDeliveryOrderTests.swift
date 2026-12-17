@@ -113,6 +113,9 @@ struct EffectDeliveryOrderTests {
         var commands: [DeliveryCommand] = []
         let session = start.connect { _ in { command in commands.append(command) } }
         for action in [Model.Action.overflowFirst, .overflowLast] {
+            let found = try start.successor(for: action, matching: destination)
+            #expect(found?.snapshot == destination)
+            #expect(commands.isEmpty && session.machine.snapshot == start.snapshot)
             #expect(throws: reason) { try session.send(action) }
             #expect(session.machine.snapshot == start.snapshot)
             #expect(commands.isEmpty)

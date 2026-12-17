@@ -13,8 +13,8 @@ extension ExecutableFieldIdentityTests {
 
         let model = try CompiledModel(source: fixture.model, declarationNamed: fixture.name)
         let expanded = try expandedModel(fixture.model)
-        let blocked = try #require(model.program.layout.actions.first { $0.declaration.name == "blocked" })
-        let overflow = try #require(model.program.layout.actions.first { $0.declaration.name == "overflowFirst" })
+        let blocked = try #require(model.program.behavior.actions.first { $0.declaration.name == "blocked" })
+        let overflow = try #require(model.program.behavior.actions.first { $0.declaration.name == "overflowFirst" })
         let blockedStep = try stepUses(named: "_step\(blocked.id.ordinal)", in: expanded, modelName: fixture.name)
         let overflowStep = try stepUses(named: "_step\(overflow.id.ordinal)", in: expanded, modelName: fixture.name)
         #expect(blockedStep.calls["_nativeFieldQuotient"] == nil)

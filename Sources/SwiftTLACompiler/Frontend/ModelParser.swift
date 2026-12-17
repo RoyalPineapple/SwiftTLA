@@ -458,8 +458,8 @@ package final class ParserSession {
         var scopeReceiver: String?
         var configurationReceiver: String?
         var fields: [Field] = []
-        /// The default start: each field's closed expression, which the lowerer folds, and its type.
-        var preferredStart: [(field: String, value: StateExpr, type: CompiledValueType)]?
+        /// The default start: each field's closed expression, which the lowerer folds.
+        var preferredStart: [(field: String, value: StateExpr)]?
     }
 
     let authoredState: AuthoredStateBinding
@@ -1197,6 +1197,8 @@ package final class ParserSession {
     ) -> StateExpr? {
         if let checking = decodeCheckingExpression(expression, scope: scope) { return checking }
         if let domain = builtinDomain(expression, scope: scope) { return domain.value }
+        // Resolve the complete owner before a local enum named Int can claim Swift.Int.min or .max.
+        if let integer = decodeSwiftIntegerBound(expression, scope: scope) { return .value(.int(integer)) }
         if let member = expression.as(MemberAccessExprSyntax.self),
            let type = terminalTypeName(in: member.base), enumDefinition(named: type) != nil {
             if let domain = finiteAlgorithmDomain(expression) {
@@ -3954,8 +3956,7 @@ package enum ModelParser {
         package let authoredStateFields: [ParserSession.AuthoredStateBinding.Field]
         let swiftOperationAssumptions: [SwiftOperationAssumption]
         let fieldIdentitySourceActions: [FieldIdentitySourceAction]
-        /// The type of each field of the default start, whose values the specification carries.
-        package let preferredStart: [(field: String, type: CompiledValueType)]?
+        let processTransitionSource: ProcessTransitionSource?
         /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
         package let branchLocations: [Int: String]
         package let invariantLocations: [String: String]
@@ -4002,11 +4003,11 @@ package enum ModelParser {
         try specification.addHelperDefinitions(helpers, declarations: input.helperFunctions)
         specification.moduleInstances += try parser.linkedLibraryInstances()
         specification.observesTransitionEffects = input.observesTransitionEffects
-        specification.preferredStart = authoredState.preferredStart?.map { ($0.field, $0.value) }
+        specification.preferredStart = authoredState.preferredStart
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,
             authoredStateFields: authoredState.fields, swiftOperationAssumptions: [], fieldIdentitySourceActions: [],
-            preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
+            processTransitionSource: nil,
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)
     }

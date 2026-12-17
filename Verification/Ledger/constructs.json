@@ -1683,5 +1683,2345 @@
       "layers": [],
       "open": "Whole row is open: Retain the proof inputs and existing owner regressions for the exact implementation revision."
     }
-  ]
+  ],
+  "language": {
+    "entryRevision": "62fc3ff0bb6fc53cec8dd1f629cc86898ce77f5f",
+    "reviewedRevision": "4bb5bb5f00984337797409ff13313fee58ca1290",
+    "wholeInventoryConstructs": [
+      "I6",
+      "M7.8",
+      "M8.1",
+      "M8.3",
+      "M8.4"
+    ],
+    "cases": [
+      {
+        "id": "A01",
+        "family": "Declaration",
+        "placement": "@TLAModel struct with independent @Action methods",
+        "entryDisposition": "supported",
+        "entryRule": "Stored state and configuration are declared on a struct. Action labels and action parameters form the typed dispatch surface.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#recognizes",
+          "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift#parsedStructModel"
+        ],
+        "relatedConstructs": [
+          "I5",
+          "M0.3",
+          "M0.5",
+          "M6.1",
+          "M6.3",
+          "M6.4",
+          "M6.5",
+          "M8.2"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/PublicActionExpectationTests.swift",
+          "Tests/SwiftTLATests/Semantics/IndependentAtomicStepTests.swift",
+          "Tests/SwiftTLATests/Frontend/TransitionPlacementTests.swift"
+        ],
+        "remaining": "Pair the source entry and compiler plugin on identical declaration bytes with an independently enumerated graph and an old enum-source rejection.",
+        "currentNote": "Transition markers on non-method members are rejected at the marker. Move the marker to the appropriate method."
+      },
+      {
+        "id": "A02",
+        "family": "Declaration",
+        "placement": "Assumption-only @TLAModel struct",
+        "entryDisposition": "supported",
+        "entryRule": "A stateless model accepts assumption or constraint markers. Without actions the checking-role validation limits the declarations it will accept.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#actions.isEmpty",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#registerCheckingProperty"
+        ],
+        "relatedConstructs": [
+          "M0d"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/LibraryDeclarationTests.swift",
+          "Tests/SwiftTLATests/Backends/TLA/TLCConfigurationSelectionTests.swift"
+        ],
+        "remaining": "Exercise a legal configured assumption-only model and an illegal stateful model through public source and macro. Confirm the constraint-only boundary explicitly."
+      },
+      {
+        "id": "A03",
+        "family": "Declaration",
+        "placement": "@TLAModel(named:), @TLAName and display labels",
+        "entryDisposition": "supported",
+        "entryRule": "Literal names affect formal names or report labels at defined placements. Check selections and bindings retain source declarations.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift#structModuleName",
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#propertyDisplayLabel",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructHelpers.swift#structHelperName"
+        ],
+        "relatedConstructs": [
+          "I5a",
+          "I5b",
+          "I5d",
+          "I5k",
+          "I5l",
+          "I5m",
+          "I5p",
+          "I5r",
+          "I5v",
+          "I5w",
+          "I5x",
+          "I5y",
+          "I5z",
+          "I5aa",
+          "I5ad"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/TypedSelectionTests.swift"
+        ],
+        "remaining": "One feature matrix for action, turn, enum case, library operator, property display and model name. Compare competing equal display labels and valid qualified attributes."
+      },
+      {
+        "id": "A04",
+        "family": "Declaration",
+        "placement": "Generic model with TLAKey, TLAOrderableKey and linked types",
+        "entryDisposition": "supported",
+        "entryRule": "Type parameters and constraints are admitted through the generic model reader. Equality-only keys and ordered keys permit different operations.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelTypeParameters.swift#read",
+          "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift#resolveType"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/KeyTypeParameterTests.swift",
+          "Tests/SwiftTLATests/Checker/DerivedKeySymmetryTests.swift"
+        ],
+        "remaining": "Exercise the compiled and external client type constraints and the generated TLA model-value and ordering behavior. Include unsupported generic constraints."
+      },
+      {
+        "id": "A05",
+        "family": "Declaration",
+        "placement": "Class, actor, old enum #spec or private legacy macros",
+        "entryDisposition": "excluded",
+        "entryRule": "Public source and model plugin check the struct model surface. Some package fixtures and formal-core readers deliberately retain old routes.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift#requireStructAuthoring",
+          "Sources/SwiftTLAModelExpansion/ModelExpansion.swift#requireStructAuthoring",
+          "Sources/SwiftTLACompiler/Frontend/ModelSpecificationSyntax.swift#find"
+        ],
+        "relatedConstructs": [
+          "I5af",
+          "I5ag"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/CompilerBoundaryDiagnosticTests.swift",
+          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift"
+        ],
+        "remaining": "Retain three public entry controls and a separate package-fixture success. None of the uppercase builder syntax belongs in the public denominator."
+      },
+      {
+        "id": "A06",
+        "family": "Declaration",
+        "placement": "Malformed Swift or excessive source nesting",
+        "entryDisposition": "rejected",
+        "entryRule": "The shared AuthoredSwiftSource policy checks the written tree before lowering and gives a source-located error.",
+        "sources": [
+          "Sources/SwiftTLACompilerSupport/AuthoredSwiftSource.swift#complete",
+          "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift#complete"
+        ],
+        "relatedConstructs": [
+          "I5ao"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Engine/GeneratorHostNestingLimitTests.swift",
+          "Tests/SwiftTLATests/Backends/Swift/GeneratedInitialStateNestingTests.swift"
+        ],
+        "remaining": "Use one boundary family at the documented cap across macro, declaration and source-file entry points. Preserve the same nested valid model on all three."
+      },
+      {
+        "id": "A07",
+        "family": "Declaration",
+        "placement": "Nested @TLAModel and composition placement",
+        "entryDisposition": "supported",
+        "entryRule": "Declaration ownership matters for nested machine names, for the distinct generated extensions, and for source-based model lookup.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift#sourceDeclaration",
+          "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift#typePath",
+          "Sources/SwiftTLAModelExpansion/ModelExpansion.swift#providingExtensionsOf"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/NestedComposableMacroConformanceTests.swift",
+          "Tests/SwiftTLATests/Backends/Swift/CrossFileMachineConformanceTests.swift"
+        ],
+        "remaining": "Separate supported nested declaration input from top-level name lookup. Add a public conflicting-leaf name control."
+      },
+      {
+        "id": "A08",
+        "family": "Declaration",
+        "placement": "@Control and @Control(refinementLabels:)",
+        "entryDisposition": "supported",
+        "entryRule": "Control is stored in the complete snapshot without appearing in public State. The label flag is only recognized for a supported refinement control projection.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#controlAttribute",
+          "Sources/SwiftTLACompiler/Frontend/AuthoredStateSyntax.swift#refinementLabels"
+        ],
+        "relatedConstructs": [
+          "M2.5",
+          "M3.2"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/ProcessPositionDomainTests.swift",
+          "Tests/SwiftTLATests/Frontend/StructRefinementTests.swift"
+        ],
+        "remaining": "Use identical public State with unequal control snapshots and a wrong formal label mapping. Keep replay and lookup identity observations separate."
+      },
+      {
+        "id": "S01",
+        "family": "Initialization",
+        "placement": "Stored var and closed initializer",
+        "entryDisposition": "supported",
+        "entryRule": "Evaluate declared start values. Generated State reflects authored slots and defaults. Missing or double initialization is diagnosed.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#generatedStateField",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
+        ],
+        "relatedConstructs": [
+          "I5",
+          "I5d",
+          "M0d",
+          "M0.3",
+          "M0.4",
+          "M0.5",
+          "M1.2a",
+          "M2.1",
+          "M2.2",
+          "M2.6",
+          "M6.2",
+          "M7.4",
+          "L1",
+          "L1a",
+          "L3",
+          "L3a",
+          "L3b",
+          "L3d",
+          "L3e"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Lower/ClosedInitialValueFoldingTests.swift",
+          "Tests/SwiftTLATests/Lower/InitializerDependencyOrderTests.swift"
+        ],
+        "remaining": "Compare a legal single start and malformed missing/double initialization through the macro and source exporter."
+      },
+      {
+        "id": "S02",
+        "family": "Initialization",
+        "placement": "Stored let without default and authored init",
+        "entryDisposition": "supported",
+        "entryRule": "Configuration input names are the initializer labels. Store each input as given, and assign each state field at most once in the authored init.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#initialValues",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#registerConfigurationParameters"
+        ],
+        "relatedConstructs": [
+          "I5f",
+          "I5h",
+          "I5i",
+          "I5t",
+          "I5x",
+          "M7.4"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/DictionaryConfigurationTests.swift",
+          "Tests/SwiftTLATests/Semantics/SetConfigurationTests.swift"
+        ],
+        "remaining": "Test renamed labels, repeated state stores, and evaluated expressions that read a configured input with distinct values."
+      },
+      {
+        "id": "S03",
+        "family": "Initialization",
+        "placement": "Static let model constant",
+        "entryDisposition": "supported",
+        "entryRule": "The reader registers named constant declarations and expressions separately from run-time configuration input.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#constant",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#registerTypedInstances",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+SpecBuilder.swift#parseLocalDeclaration"
+        ],
+        "relatedConstructs": [
+          "I5e",
+          "I5g",
+          "I5h",
+          "I5t",
+          "I5ad",
+          "M7.4"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
+          "Tests/SwiftTLATests/Backends/TLA/ConfigurationValueExportTests.swift"
+        ],
+        "remaining": "A typed closed field and parameterized counterpart with collision-free formal names; wrong value with same declared spelling must fail."
+      },
+      {
+        "id": "S04",
+        "family": "Initialization",
+        "placement": "Computed nonchecking model property",
+        "entryDisposition": "supported",
+        "entryRule": "A derived property is read as one typed expression or single return. It is not a mutable snapshot slot.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#derived",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#model.derived"
+        ],
+        "relatedConstructs": [
+          "M7.4"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/StructConditionalDomainTests.swift",
+          "Tests/SwiftTLATests/Frontend/StructUnionShapeTests.swift"
+        ],
+        "remaining": "Exercise multiple getter statements and state dependency after writes. Determine whether rule needs a direct-cycle negative."
+      },
+      {
+        "id": "S05",
+        "family": "Initialization",
+        "placement": "Swift oneOf in a declaration initializer or init assignment",
+        "entryDisposition": "supported",
+        "entryRule": "The domain denotes all legal initial members. A start value may be validated even when no bulk enumeration is possible.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#initialDomain",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
+        ],
+        "relatedConstructs": [
+          "M2.5",
+          "M7.4"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/StructInitialSelectionTests.swift",
+          "Tests/SwiftTLATests/Semantics/ProcessLocalDomainTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/PrimitiveChoiceProcessBindingTests.swift"
+        ],
+        "remaining": "Entry call-name ambiguity distinguished separately. Test empty and singleton starts, valid supplied member and rejected nonmember, all starts, equal choice values and an unbounded domain."
+      },
+      {
+        "id": "S06",
+        "family": "Initialization",
+        "placement": "@Initial with @Invariant",
+        "entryDisposition": "supported",
+        "entryRule": "The marked invariant constrains start admission and has independently selected invariant semantics.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#checkingDeclaration",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#property.selectsInitial"
+        ],
+        "relatedConstructs": [
+          "M2.5",
+          "M7.4"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/InvariantInitialStatesTests.swift",
+          "Tests/SwiftTLATests/Frontend/StructInitialSelectionTests.swift"
+        ],
+        "remaining": "Add a boundary where a later state violates the named invariant after both filtered and unfiltered starts. Do not recover filtered starts from visited states."
+      },
+      {
+        "id": "S07",
+        "family": "Initialization",
+        "placement": "static initial: State preferred start",
+        "entryDisposition": "supported",
+        "entryRule": "Preferred State selects the default execution start without reducing legal starts. Hidden control fields are excluded from this feature.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#preferredStart",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#structStateBinding"
+        ],
+        "relatedConstructs": [
+          "M2.5",
+          "M7.4"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/SelectedInitialStateTests.swift",
+          "Tests/SwiftTLATests/Frontend/StructInitialSelectionTests.swift"
+        ],
+        "remaining": "Match actual preferred start, legal enumeration and a malformed preferred value; keep the counterfactual run with no preference."
+      },
+      {
+        "id": "S08",
+        "family": "Initialization",
+        "placement": "@TLADomain finite input, key path, mapping domain overload",
+        "entryDisposition": "supported",
+        "entryRule": "Each declared overload describes input membership, not selection of one reachable state. The map form derives keys from configuration and checks their value domains.",
+        "sources": [
+          "Sources/SwiftTLAMacros/Macros.swift#public macro TLADomain",
+          "Sources/SwiftTLACompiler/Frontend/AuthoredStateSyntax.swift#TLADomain",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#parameterDomain"
+        ],
+        "relatedConstructs": [
+          "I5f",
+          "M7.4"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Lower/ConfigurationDomainLoweringTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/ArgumentDomainMembershipTests.swift"
+        ],
+        "remaining": "The three overloads need separate external fixtures with valid/invalid members and exact configuration exports. Identify current limit for unbounded inputs instead of generalizing finite coverage."
+      },
+      {
+        "id": "S09",
+        "family": "Initialization",
+        "placement": "Array unbounded sequence domain",
+        "entryDisposition": "supported",
+        "entryRule": "Membership for a supplied finite array and bulk enumeration are distinct. Bulk native enumeration of an infinite set fails explicitly.",
+        "sources": [
+          "Sources/SwiftTLA/DSL/ActionStatements.swift#UnboundedDomain",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#collectionDomain"
+        ],
+        "relatedConstructs": [
+          "M0a",
+          "M0b",
+          "M7.4"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/MathematicalIntegerDomainTests.swift",
+          "Tests/SwiftTLATests/Semantics/ProcessLocalDomainTests.swift"
+        ],
+        "remaining": "Use the unbounded sequence from the published client and prove neither a size cap nor sampling is presented as all starts."
+      },
+      {
+        "id": "S10",
+        "family": "Initialization",
+        "placement": "Ordered dependency and reached initialization failures",
+        "entryDisposition": "supported",
+        "entryRule": "Initial declarations are resolved in a dependency order. A successful prefix supplies later reads and failures are reported only on reached branches.",
+        "sources": [
+          "Sources/SwiftTLACompiler/IR/IRProgram+InitializationDependencies.swift#validateInitializationDependencies",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#registerAuthoredFields"
+        ],
+        "relatedConstructs": [
+          "I5s",
+          "M0c",
+          "M0d",
+          "M0.2",
+          "M1.2a",
+          "M1.2b",
+          "M1.6",
+          "M2.1",
+          "M2.2",
+          "M2.3",
+          "M2.4",
+          "M2.5",
+          "M2.6",
+          "M4.4",
+          "M5.1",
+          "M6.1",
+          "M6.5",
+          "M7.4",
+          "L3f",
+          "L4a",
+          "L4d",
+          "L5",
+          "L5a",
+          "L6"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Lower/InitializerDependencyOrderTests.swift",
+          "Tests/SwiftTLATests/Semantics/InitialBranchFailureTests.swift",
+          "Tests/SwiftTLATests/Semantics/DependentInitializationOutputProofTests.swift"
+        ],
+        "remaining": "Actual TLA failure-set results and native ordered prefix are distinct evidence. Include branch yielding an equal value through two occurrences."
+      },
+      {
+        "id": "V01",
+        "family": "Type and value",
+        "placement": "Bool, Int, string literals, Swift boundaries, parentheses, direct slot and lexical read",
+        "entryDisposition": "supported",
+        "entryRule": "Decode signed decimal or Swift integer bounds, Boolean and string values, single parenthesized expression, and a resolved local, constant, input or stored slot.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTypedFacadeValueSection1",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTypedFacadeValueSection4",
+          "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift#case \"Int\", \"Bool\""
+        ],
+        "relatedConstructs": [
+          "I1",
+          "I5y",
+          "I5ac",
+          "I5al",
+          "I5am",
+          "M0.3",
+          "M0.4",
+          "M1.1",
+          "M1.2",
+          "M1.2a",
+          "M1.2b",
+          "M1.4",
+          "M1.6",
+          "M2.1",
+          "M3.1",
+          "M6.2",
+          "M6.4",
+          "M6.5",
+          "M7.1",
+          "L1",
+          "L1a",
+          "L2",
+          "L3",
+          "L3a",
+          "L3b",
+          "L3c",
+          "L3d",
+          "L3e",
+          "L3f",
+          "L4",
+          "L4a",
+          "L4b",
+          "L4c",
+          "L4d",
+          "L5",
+          "L5a",
+          "L6"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/SignedIntegerSemanticsTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift",
+          "Tests/SwiftTLATests/Lower/LexicalBindingTests.swift"
+        ],
+        "remaining": "Separate typed closed expression cases from handwritten IR primitives. Test min/max, shadowed names, typealias lookup and formal content identity."
+      },
+      {
+        "id": "V02",
+        "family": "Type and value",
+        "placement": "Swiftness of Int, Bool and String when the name is shadowed",
+        "entryDisposition": "needs decision",
+        "entryRule": "Generated primitive annotations are qualified. The entry source resolver still starts by looking up model nominal names and then recognizes standard qualifiers syntactically.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift#resolveType",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeSwiftIntegerBound"
+        ],
+        "relatedConstructs": [
+          "M7.1",
+          "L4c"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/CompilerBoundaryDiagnosticTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/NativeTypeDiagnosticTests.swift"
+        ],
+        "remaining": "Check no mismatched supplied type can be lowered as Swift.Int when the qualifier is a visible type alias."
+      },
+      {
+        "id": "V03",
+        "family": "Type and value",
+        "placement": "Raw, finite and model-value enums",
+        "entryDisposition": "supported",
+        "entryRule": "Gather cases and their formal encodings. Explicit finite populations can omit nominal aliases, while conversion still covers every case.",
+        "sources": [
+          "Sources/SwiftTLACompilerSupport/SourceDeclarationTypes.swift#collectEnumVariables",
+          "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift#CompiledEnums"
+        ],
+        "relatedConstructs": [
+          "I5c",
+          "I5ai",
+          "I5ap",
+          "M7.1"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLAParityTests/EnumDomainTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/TypedFiniteConstantTests.swift"
+        ],
+        "remaining": "Retain case declaration identity and domain cardinality controls with canonically equivalent raw strings, plus committed State equality."
+      },
+      {
+        "id": "V04",
+        "family": "Type and value",
+        "placement": "Struct values and named construction",
+        "entryDisposition": "supported",
+        "entryRule": "A model record decodes through the resolved declared fields. Wrong, unavailable or duplicate fields cannot invent a new layout.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeNominalRecord",
+          "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift#named"
+        ],
+        "relatedConstructs": [
+          "I5ab",
+          "I5ac",
+          "I5ah",
+          "M7.1"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Backends/Swift/GeneratedSwiftRecordTests.swift",
+          "Tests/SwiftTLATests/Backends/Swift/SwiftRecordTypeTests.swift"
+        ],
+        "remaining": "Use distinct input field order and changed field identity in both emitters. Recheck exact alias types in generated State."
+      },
+      {
+        "id": "V05",
+        "family": "Type and value",
+        "placement": "Tagged and recursive enum payload values, @TLATag, pattern switches",
+        "entryDisposition": "supported",
+        "entryRule": "Supported payload enums retain constructor identity, tag and ordered fields. The switch validates cases and typed pattern bindings.",
+        "sources": [
+          "Sources/SwiftTLACompilerSupport/SourceVariantEnums.swift#collect",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+VariantPatterns.swift#switch",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+RecursiveData.swift#recursive"
+        ],
+        "relatedConstructs": [
+          "M7.1"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Lower/VariantPatternContractTests.swift",
+          "Tests/SwiftTLATests/Specialize/RecursiveFunctionDomainTests.swift"
+        ],
+        "remaining": "Produce absent and mismatched tags, overlapping pattern bindings and a nominal recursive value; test authorized recursive enum use and recursive struct rejection separately."
+      },
+      {
+        "id": "V06",
+        "family": "Type and value",
+        "placement": "OneOf<A,B> value, .first/.second and payload presence",
+        "entryDisposition": "supported",
+        "entryRule": "This union preserves the underlying value representation. A payload presence test is accepted only for alternatives with distinguishable record field domains.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+OneOf.swift#decodeOneOfPayload",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTypedFacadeValueSection2"
+        ],
+        "relatedConstructs": [
+          "M7.1"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/StructUnionShapeTests.swift",
+          "Tests/SwiftTLATests/Values/FormalUnionTests.swift"
+        ],
+        "remaining": "Overlap versus disjoint field domains, equal raw payload representations and forced wrong payload. Separate from the lowercase oneOf nondeterministic primitive."
+      },
+      {
+        "id": "V07",
+        "family": "Type and value",
+        "placement": "Swift String canonical identity, model key and enum alias",
+        "entryDisposition": "supported",
+        "entryRule": "Swift strings cross the formal boundary with canonical identity. Distinct formal key spellings that would merge on a Swift Dictionary conversion are refused.",
+        "sources": [
+          "Sources/SwiftTLACompilerSupport/SourceDeclarationTypes.swift#canonicalSwiftString",
+          "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift#resolveType"
+        ],
+        "relatedConstructs": [
+          "I5ab",
+          "I5ac",
+          "I5ai",
+          "M7.1"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLAParityTests/EnumDomainTests.swift",
+          "Tests/SwiftTLATests/Values/DictionaryKeyIdentityTests.swift"
+        ],
+        "remaining": "Keep decomposed unequal formal forms and internal formal-string representations outside the ordinary Swift-key claim."
+      },
+      {
+        "id": "V08",
+        "family": "Type and value",
+        "placement": "Array, Set, Dictionary, ZeroBasedSequence and their authored aliases",
+        "entryDisposition": "supported",
+        "entryRule": "Keep the declared type in State. Array offsets are zero-based, Dictionary permits sparse keys, and ZeroBasedSequence requires contiguous offsets.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift#resolveType",
+          "Sources/SwiftTLACompiler/Frontend/AuthoredStateSyntax.swift#resolvedType"
+        ],
+        "relatedConstructs": [
+          "I5j",
+          "I5ah",
+          "I5an",
+          "I5ap",
+          "M0b",
+          "M7.1"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Values/DictionaryKeyIdentityTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/NativeTypeDiagnosticTests.swift",
+          "Tests/SwiftTLATests/Frontend/StructConditionalDomainTests.swift"
+        ],
+        "remaining": "Cover alias storage, repeated elements, sparse keys, gap rejection, preferred starts, and untouched sequence during an unrelated update. Separately test unsupported raw formal collection spellings."
+      },
+      {
+        "id": "V09",
+        "family": "Type and value",
+        "placement": "Mixed collection spelling and hand-written state equality",
+        "entryDisposition": "rejected",
+        "entryRule": "The compiler disallows inconsistent public collection representation and authored equality/hash for stored model values selected by the documented rule.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Driver/MacroCompilation.swift#customEqualityInModelState",
+          "Sources/SwiftTLACompiler/Driver/MacroCompilation.swift#mixedCollectionSpelling"
+        ],
+        "relatedConstructs": [
+          "I5ah",
+          "M7.1"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Values/DictionaryKeyIdentityTests.swift",
+          "Tests/SwiftTLATests/Values/DictionaryKeyExtensionTests.swift",
+          "Tests/SwiftTLAParityTests/EnumDomainTests.swift"
+        ],
+        "remaining": "For each legal storage placement test top-level and nested containers, extension-based custom equality visibility and effects on declaration-only compilation."
+      },
+      {
+        "id": "V10",
+        "family": "Type and value",
+        "placement": "Optional state values and optional expression views",
+        "entryDisposition": "conditional",
+        "entryRule": "Supported optional encodings depend on the resolved value type. An optional declaration does not make every optional-chain expression or generic payload legal.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift#optional",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTypedFacadeValueSection1"
+        ],
+        "relatedConstructs": [
+          "M7.1"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/TypedCollectionOperatorTests.swift",
+          "Tests/SwiftTLAParityTests/RecordUnionOrderingTests.swift"
+        ],
+        "remaining": "List each admitted optional value representation and property/read/force-unwrap behavior. Follow loss or ambiguity at the Swift/Formal boundary."
+      },
+      {
+        "id": "V11",
+        "family": "Type and value",
+        "placement": "Recursive structs, mutable captures and arbitrary Swift object storage",
+        "entryDisposition": "rejected",
+        "entryRule": "The model accepts supported value shapes. A recursive struct cannot be substituted for an accepted recursive enum payload.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/SourceTypeResolver.swift#named",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+RecursiveData.swift#recursive"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/SwiftTLATests/Specialize/RecursiveFunctionDomainTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/CompilerBoundaryDiagnosticTests.swift"
+        ],
+        "remaining": "Public negative test must fail at the recursive shape diagnostic, independent of Swift rejecting an impossible direct recursive memory layout."
+      },
+      {
+        "id": "E01",
+        "family": "Expression",
+        "placement": "Boolean !, &&, || and ternary",
+        "entryDisposition": "supported",
+        "entryRule": "Check reached operands in documented order, with short-circuit Boolean operations and exactly one ternary arm evaluated.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#applyInfixOp",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTypedFacadeValue"
+        ],
+        "relatedConstructs": [
+          "I5ak",
+          "M7.2"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Backends/Swift/GeneratedBooleanOperatorTests.swift",
+          "Tests/SwiftTLATests/Semantics/ShortCircuitFailureProofTests.swift",
+          "Tests/SwiftTLATests/Semantics/ExpressionConditionalFailureProofTests.swift"
+        ],
+        "remaining": "Use a reached failure on one arm and an unreachable error on the other. Compare diagnostics and unchanged snapshots with generated TLA probes."
+      },
+      {
+        "id": "E02",
+        "family": "Expression",
+        "placement": "Checked Int +, -, *, prefix -, and ordinary comparison",
+        "entryDisposition": "supported",
+        "entryRule": "Evaluate left and right in order when both are reached. Swift bounds and configured TLC transport are separate limits with a narrower signed-wide route.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#applyInfixOp",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeSwiftIntegerBound"
+        ],
+        "relatedConstructs": [
+          "I1",
+          "I5g",
+          "I5s",
+          "I5al",
+          "M0.3",
+          "M0.4",
+          "M1.3",
+          "M1.3a",
+          "M1.4",
+          "M1.5",
+          "M1.6",
+          "M2.2",
+          "M2.3",
+          "M2.4",
+          "M2.6",
+          "M3.1",
+          "M6.2",
+          "M6.5",
+          "M7.2",
+          "L4",
+          "L5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/SignedIntegerSemanticsTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/WideIntegerArithmeticTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/ConfiguredWideIntegerOutcomeTests.swift"
+        ],
+        "remaining": "Separate zero, sign, ordered operands, and first failure per operator. Include explicit unsupported configured-wide negation instead of inheriting addition evidence."
+      },
+      {
+        "id": "E03",
+        "family": "Expression",
+        "placement": "Swift /, %, integerDivided(by:) and modulo(_:)",
+        "entryDisposition": "supported",
+        "entryRule": "The ordinary Swift operators use truncation and signed remainder. Explicit formal division and modulo use their own rule; zero divisors and bound overflow are failures where represented.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#applyInfixOp",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#integerDivided"
+        ],
+        "relatedConstructs": [
+          "M7.2"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/AuthoredIntegerArithmeticTests.swift",
+          "Tests/SwiftTLATests/Backends/TLA/TypedSignedArithmeticRenderingTests.swift"
+        ],
+        "remaining": "Exercise negative operands, zero divisor, Int.min divided by -1, and independent TLC behavior within admitted integer ranges."
+      },
+      {
+        "id": "E04",
+        "family": "Expression",
+        "placement": "Collection literals, empty contextual values, repetition and finite domain construction",
+        "entryDisposition": "supported",
+        "entryRule": "Typed element/key inference is required where literal shape does not identify it. Array repetition and mapping preserve reached evaluation order and represented offsets.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTypedFacadeValueSection2",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTypedFacadeValueSection3",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeDictionaryLiteral"
+        ],
+        "relatedConstructs": [
+          "I5j",
+          "M0b",
+          "M7.3"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/TypedEmptySetTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/TypedCollectionOperatorTests.swift",
+          "Tests/SwiftTLATests/Semantics/CollectionDomainTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/PrimitiveChoiceProcessBindingTests.swift"
+        ],
+        "remaining": "Cover empty versus absent schema, repeated elements, duplicate formal dictionary keys and erroneous repetition length separately.",
+        "currentNote": "Local helper and standard collection constructor lookup have separate paths; generated collection constructor names are qualified where needed."
+      },
+      {
+        "id": "E05",
+        "family": "Expression",
+        "placement": "Array/dictionary subscripting, record/tuple projection and update",
+        "entryDisposition": "supported",
+        "entryRule": "Select the typed path in the current value. Lookup and updates retain bounds, missing-key and storage identity behavior.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTypedFacadeValue",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#parsePlainAssignment"
+        ],
+        "relatedConstructs": [
+          "I5ab",
+          "I5an",
+          "I5ap",
+          "M7.3"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/FunctionUpdateDomainTests.swift",
+          "Tests/SwiftTLATests/Semantics/RecordFieldAssignmentTests.swift",
+          "Tests/SwiftTLATests/Backends/Swift/NativeOperatorEvaluationTests.swift",
+          "Tests/SwiftTLATests/Frontend/LanguageExecutionBoundaryTests.swift"
+        ],
+        "remaining": "Exercise first/last/out-of-domain offsets and sparse missing keys, with separate read, reached write and failed-write rollback controls.",
+        "currentNote": "Required dictionary reads outside the domain fail on the reached path. A preceding false require suppresses the read."
+      },
+      {
+        "id": "E06",
+        "family": "Expression",
+        "placement": "Range bounds, allCases, domains, count, contains and emptiness",
+        "entryDisposition": "supported",
+        "entryRule": "Resolve a collection operation against its operand shape. A reversed range needs its own semantics; it is not an ordinary nonempty enumeration.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#collectionDomain",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+RangeMapping.swift#decode",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#allCases"
+        ],
+        "relatedConstructs": [
+          "M0a",
+          "M7.3"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/IntegerRangeDomainEqualityTests.swift",
+          "Tests/SwiftTLATests/Frontend/StructConditionalDomainTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/ArgumentDomainMembershipTests.swift",
+          "Tests/SwiftTLATests/Frontend/LanguageExecutionBoundaryTests.swift"
+        ],
+        "remaining": "Boundary for reversed Swift ranges, symbolic membership without bulk enumeration, and field or helper colliding with each short spelling.",
+        "currentNote": "A modeled range with reversed bounds is empty. Overflow when sizing an ascending range is an evaluation failure."
+      },
+      {
+        "id": "E07",
+        "family": "Expression",
+        "placement": "Set union/intersection/subtraction/subset and mutations",
+        "entryDisposition": "supported",
+        "entryRule": "Ordered action mutation lowers to a write. Algebraic set operations keep formal membership and preserve expression grouping.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#applyInfixOp",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#collectionUpdateExpressions"
+        ],
+        "relatedConstructs": [
+          "M7.3"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/TypedCollectionOperatorTests.swift",
+          "Tests/SwiftTLATests/Semantics/InPlaceCollectionStepTests.swift"
+        ],
+        "remaining": "Use non-associative alternatives to detect grouping mistakes, with both value-returning and mutating syntax."
+      },
+      {
+        "id": "E08",
+        "family": "Expression",
+        "placement": "Array concatenation, append, swapping, element removal and rotation",
+        "entryDisposition": "supported",
+        "entryRule": "Preserve ordered elements, duplicates, zero-based bounds and mutation order. A matching method name on another type does not establish a sequence operation.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#collectionUpdateExpressions",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTypedFacadeValue",
+          "Sources/SwiftTLAMacros/ZSequences+Rotations.swift#rotation"
+        ],
+        "relatedConstructs": [
+          "M7.3"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/InPlaceCollectionStepTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/TypedCollectionOperatorTests.swift"
+        ],
+        "remaining": "Check rotation alias and duplicate-valued elements, out-of-bounds swap/removal, and method spelling on a nonstandard receiver."
+      },
+      {
+        "id": "E09",
+        "family": "Expression",
+        "placement": "Map/filter/allSatisfy/contains closures and model quantifiers",
+        "entryDisposition": "conditional",
+        "entryRule": "One reached closure can compute its typed value. Collection kind and binder scope determine existential, universal, or map/filter semantics.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeCollectionPredicate",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeQuantifier",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+RangeMapping.swift#decode"
+        ],
+        "relatedConstructs": [
+          "I5af",
+          "I5ag",
+          "M7.3"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/QuantifiedDictionaryReadTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/TypedCollectionOperatorTests.swift",
+          "Tests/SwiftTLATests/Semantics/CollectionDomainTests.swift"
+        ],
+        "remaining": "Distinguish empty domain vacuity, binder shadowing, short-circuit/strict evaluation and order for set versus sequence."
+      },
+      {
+        "id": "E10",
+        "family": "Expression",
+        "placement": "reduce versus foldRight",
+        "entryDisposition": "supported",
+        "entryRule": "The seed survives a zero-length sequence. Left reduction and right fold have opposite orders and different accumulator positions.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#Fold",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+HelperFunctions.swift#decodeHelperApplication"
+        ],
+        "relatedConstructs": [
+          "M7.3"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/StandardFoldLibraryTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/CheckedSummationSemanticsTests.swift"
+        ],
+        "remaining": "Use noncommuting subtraction and a discriminator where exactly one order overflows. Do not infer unordered finite-map fold order."
+      },
+      {
+        "id": "E11",
+        "family": "Expression",
+        "placement": "randomElement(from:) and Print/printValue",
+        "entryDisposition": "supported",
+        "entryRule": "These use checking context or a standard module. Merely accepting syntax does not promise deterministic dispatch or a TLC-visible ordering of observations.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#randomElement",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#printValue"
+        ],
+        "relatedConstructs": [
+          "M7.3"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/RandomSubsetExpressionTests.swift",
+          "Tests/SwiftTLATests/Backends/Swift/NativeOperatorEvaluationTests.swift"
+        ],
+        "remaining": "Verify target-specific PrintT dependency discovery in assumptions and calls. Document which random observations are available to sampled checking and to public execution."
+      },
+      {
+        "id": "E12",
+        "family": "Expression",
+        "placement": "Known model helper, pure static and nonmutating instance values",
+        "entryDisposition": "supported",
+        "entryRule": "Register called typed helpers with checked argument labels and finite recursion depth. Captured state reads must precede writes which would change their meaning.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructHelpers.swift#namedHelpers",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+HelperFunctions.swift#decodeHelperFunctionCall"
+        ],
+        "relatedConstructs": [
+          "I5o",
+          "I5w",
+          "I5y",
+          "I5am",
+          "M7.2"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/FormalOperatorRecursionTests.swift",
+          "Tests/SwiftTLATests/Frontend/LibraryDeclarationTests.swift"
+        ],
+        "remaining": "Pair explicit current-value arguments with a captured read after mutation. Vary labels with equal payload types and ensure declaration identity controls resolution."
+      },
+      {
+        "id": "E13",
+        "family": "Expression",
+        "placement": "Local typed recursive helper, direct and mutual call",
+        "entryDisposition": "supported",
+        "entryRule": "A supported local or named recursive value operation has declared types and a bounded evaluator. Recursive closure callbacks are refused.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeLocalRecursion",
+          "Sources/SwiftTLACompiler/Frontend/ModelHelperFunctions.swift#checkRecursionThroughClosures"
+        ],
+        "relatedConstructs": [
+          "M0c",
+          "M7.2"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/FormalOperatorRecursionTests.swift",
+          "Tests/SwiftTLATests/Specialize/RecursiveFunctionDomainTests.swift"
+        ],
+        "remaining": "Use reachable base case and exhaustion, distinguishing unsupported syntax or resource exhaustion from a model false verdict."
+      },
+      {
+        "id": "E14",
+        "family": "Expression",
+        "placement": "Nominal helper, linked library, raw expression wrapper and generic constructor overlap",
+        "entryDisposition": "conditional",
+        "entryRule": "Narrow typed owner and operand checks matter; the raw builder decoder has additional private constructors and is not the public acceptance list.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#compilerGrammarName",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTypedFacadeValue",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+LinkedLibraries.swift#linkedLibraryFunction"
+        ],
+        "relatedConstructs": [
+          "I5",
+          "I5o",
+          "I5al",
+          "I5am",
+          "I5an",
+          "I5ao",
+          "M0.4",
+          "M1.5",
+          "M3.3",
+          "M7.2",
+          "L3b"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/TypedFacadeSyntaxTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/TypedCollectionOperatorTests.swift"
+        ],
+        "remaining": "Audit actual modern source reachability for each wrapper in the frontend spelling inventory; reject rather than infer a primitive from a user-defined callable with the same spelling."
+      },
+      {
+        "id": "T01",
+        "family": "Atomic turn",
+        "placement": "@Action signature and @In parameter domains",
+        "entryDisposition": "supported",
+        "entryRule": "Independent mutating action returns no value. Finite Bool and enum choices can omit a domain; an unbounded Int/String parameter needs its declared domain.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#actionMethod",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#parseActionMethod"
+        ],
+        "relatedConstructs": [
+          "I3",
+          "I5a",
+          "I5l",
+          "M3.4",
+          "M7.5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/TypedActionParameterTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/ArgumentDomainMembershipTests.swift"
+        ],
+        "remaining": "Labels, sparse keys and enum aliases can look equal. Verify unavailable label and out-of-domain public invocation do not execute the body."
+      },
+      {
+        "id": "T02",
+        "family": "Atomic turn",
+        "placement": "require(predicate), leading and nested",
+        "entryDisposition": "supported",
+        "entryRule": "The predicate reads the state at that statement. False discards that branch and all pending writes. A successful empty turn stays enabled.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#parseAlgorithmLeaf",
+          "Sources/SwiftTLACompiler/Desugar/AlgorithmLowering.swift#guarded"
+        ],
+        "relatedConstructs": [
+          "I5ae",
+          "M5.2",
+          "M7.5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/GuardedStepExecutionTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/ActionPrimitiveBindingTests.swift",
+          "Tests/SwiftTLATests/Frontend/ProcessTurnContractTests.swift",
+          "Tests/SwiftTLATests/Frontend/ProcessClientBoundaryTests.swift"
+        ],
+        "remaining": "Use false guard and successful no-op with the same State but different enabledness. Include local, member and external lookalike names.",
+        "currentNote": "The external client independently distinguishes a disabled guard and an enabled no-op at the same complete snapshot."
+      },
+      {
+        "id": "T03",
+        "family": "Atomic turn",
+        "placement": "Swift assert and qualified Swift.assert",
+        "entryDisposition": "supported",
+        "entryRule": "Model assertion is a reached failure rather than a guard. A false assertion retains failure evidence, with no successor.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#nativeAssertion",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#parseAlgorithmLeaf"
+        ],
+        "relatedConstructs": [
+          "I5n",
+          "I5ae",
+          "M0.2",
+          "M5.2",
+          "M5.3",
+          "M7.5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/GuardedStepExecutionTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/ActionPrimitiveBindingTests.swift"
+        ],
+        "remaining": "Compare first reached assertion failure versus disabled require and a false lookalike member. Baseline qualification and current qualification have different spelling surfaces."
+      },
+      {
+        "id": "T04",
+        "family": "Atomic turn",
+        "placement": "let value = oneOf(domain)",
+        "entryDisposition": "supported",
+        "entryRule": "A supported choice introduces a binder for the reached suffix. Empty domain yields no branch, not a successful no-op.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#parseChoiceLet",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#choiceDomain"
+        ],
+        "relatedConstructs": [
+          "I5s",
+          "M7.5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/SetChoiceTests.swift",
+          "Tests/SwiftTLATests/Semantics/ChoiceScopeTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/PrimitiveChoiceProcessBindingTests.swift"
+        ],
+        "remaining": "Check binder freshness, two equal complete successors, a single only choice, and a reached failing domain. Keep test count distinct from semantic occurrence count."
+      },
+      {
+        "id": "T05",
+        "family": "Atomic turn",
+        "placement": "if oneOf(domain) as a condition",
+        "entryDisposition": "supported",
+        "entryRule": "Choose an element before evaluating the Boolean branch; each chosen candidate follows exactly one arm.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#if oneOf",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#planIfStatement"
+        ],
+        "relatedConstructs": [
+          "M7.5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/ConditionalScalarStepTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/PrimitiveChoiceProcessBindingTests.swift"
+        ],
+        "remaining": "Use both Boolean values, empty domain, and custom oneOf(_: [Bool]) returning only true as a wrong-binding discriminator."
+      },
+      {
+        "id": "T06",
+        "family": "Atomic turn",
+        "placement": "Ordered plain and compound writes, repeated target and immutable let",
+        "entryDisposition": "supported",
+        "entryRule": "Read each RHS in lexical and pre-write scope, then update the target for the remaining block. Short-circuited or failed suffix does not publish writes.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#parseArithmeticAssignment",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#parseFormalLet",
+          "Sources/SwiftTLA/DSL/AlgorithmModel.swift#scheduleAtomicStatements"
+        ],
+        "relatedConstructs": [
+          "I5",
+          "I5j",
+          "I5n",
+          "I5ae",
+          "M0.1",
+          "M0.2",
+          "M0.3",
+          "M0.4",
+          "M0.5",
+          "M1.2",
+          "M1.4",
+          "M1.5",
+          "M1.6",
+          "M3.1",
+          "M3.2",
+          "M3.3",
+          "M3.4",
+          "M3.5",
+          "M4.1",
+          "M4.4",
+          "M5.1",
+          "M5.3",
+          "M6.1",
+          "M6.2",
+          "M6.3",
+          "M6.5",
+          "M7.5",
+          "M8.2",
+          "L1",
+          "L3c",
+          "L4b"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Lower/OrderedAssignmentLoweringTests.swift",
+          "Tests/SwiftTLATests/Lower/SupersededAssignmentTests.swift",
+          "Tests/SwiftTLATests/Frontend/ProcessTurnContractTests.swift#transferAfterPending"
+        ],
+        "remaining": "All earlier successful writes and exact failing operands vs successful final unchanged frame, including a superseded overflowing write and a peer slot update."
+      },
+      {
+        "id": "T07",
+        "family": "Atomic turn",
+        "placement": "Swift if/else, nested conditional, switch and enum pattern",
+        "entryDisposition": "supported",
+        "entryRule": "The selected branch has scoped values and source provenance. A partial control transfer must not silently fall through later writes.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#planIfStatement",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#planSwitchStatement",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+VariantPatterns.swift#switch"
+        ],
+        "relatedConstructs": [
+          "I5ak",
+          "M3.5",
+          "M7.5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/ConditionalStepProofTests.swift",
+          "Tests/SwiftTLATests/Lower/VariantPatternContractTests.swift",
+          "Tests/SwiftTLATests/Frontend/ProcessTurnContractTests.swift"
+        ],
+        "remaining": "Equal-valued authored branches with distinct origins, a failing reached arm and an invalid switch shape."
+      },
+      {
+        "id": "T08",
+        "family": "Atomic turn",
+        "placement": "Synchronous mutating helper with no result",
+        "entryDisposition": "supported",
+        "entryRule": "Inline a nonrecursive helper with supported parameters and exact labels. No implicit suspension, action, jump or procedure route is supplied by a normal helper call.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#planStructHelperCall",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#StructActionHelpers"
+        ],
+        "relatedConstructs": [
+          "M3.5",
+          "M7.5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/ActionPrimitiveBindingTests.swift#aLabelledModelHelperKeepsItsOwnBehavior",
+          "Tests/SwiftTLATests/Frontend/ProcessTurnContractTests.swift"
+        ],
+        "remaining": "Check same-named nonmutating method, overloaded labels, self versus bare references and premature helper return."
+      },
+      {
+        "id": "T09",
+        "family": "Atomic turn",
+        "placement": "for/while/repeat inside a turn and mutable locals",
+        "entryDisposition": "rejected",
+        "entryRule": "The turn reader rejects loops in statement position and mutable local declarations. Ordered loops belong in process grammar; local immutable lets and collection transforms use a different supported route.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#A step has no mutable local",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#A step is one atomic transition"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/CompilerBoundaryDiagnosticTests.swift",
+          "Tests/SwiftTLATests/Frontend/ProcessTurnContractTests.swift"
+        ],
+        "remaining": "Run each exact negative spelling alongside the smallest valid restructuring. Public helper coverage does not count as a public mutating loop feature."
+      },
+      {
+        "id": "T10",
+        "family": "Atomic turn",
+        "placement": "Parallel swap and direct-copy fast path",
+        "entryDisposition": "conditional",
+        "entryRule": "A swap or optimized copy sequence is admitted only if the resulting reads and writes preserve the authored behavior, including write order and bounds.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/DirectCopyParserSyntax.swift#CopyObserver",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#parseCopyAssignment"
+        ],
+        "relatedConstructs": [
+          "M3.2",
+          "M3.3",
+          "M7.5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Lower/OrderedAssignmentLoweringTests.swift",
+          "Tests/SwiftTLATests/Semantics/InPlaceCollectionStepTests.swift"
+        ],
+        "remaining": "Test stale substitutions, omitted overwritten writes and branch before/after fast-path eligibility. Reports should not name compatibility builder helpers as user spelling."
+      },
+      {
+        "id": "P01",
+        "family": "Process",
+        "placement": "@Process single sequential instance",
+        "entryDisposition": "supported",
+        "entryRule": "One nonthrowing mutating async entry defines the order of awaited turns. The machine owns position and never spawns a task to run the authored body.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax+Process.swift#processMethod",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Process.swift#registerProcess"
+        ],
+        "relatedConstructs": [
+          "I5",
+          "M0.5",
+          "M4.4",
+          "M5.1",
+          "M6.1",
+          "M7.6",
+          "M8.2"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/SequentialLoopControlTests.swift",
+          "Tests/SwiftTLATests/Engine/AuthoredRunToCompletionTests.swift",
+          "Tests/SwiftTLATests/Frontend/ProcessClientBoundaryTests.swift",
+          "Tests/SwiftTLATests/Frontend/TransitionPlacementTests.swift"
+        ],
+        "remaining": "Actual hand-counted complete graph and a direct-call external client showing the current runtime-only boundary.",
+        "currentNote": "The public macro makes an authored process entry unavailable. Independent async methods retain ordinary Swift availability."
+      },
+      {
+        "id": "P02",
+        "family": "Process",
+        "placement": "@Process family with one @In parameter",
+        "entryDisposition": "supported",
+        "entryRule": "Population has a finite typed domain; each turn receives that same authored ID as its first argument. Storage is indexed by the process's ID where necessary.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax+Process.swift#processMethod",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#Pass the process identifier"
+        ],
+        "relatedConstructs": [
+          "M0.5",
+          "M5.1",
+          "M7.6",
+          "M8.2"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Backends/Swift/GeneratedRestrictedProcessDomainTests.swift",
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#rejectsAnotherIdentity",
+          "Tests/SwiftTLATests/Frontend/ProcessTurnContractTests.swift#interleavedHandoff"
+        ],
+        "remaining": "Check zero population, set and configuration domains, duplicate values/aliases, and terminal members in positionDomain."
+      },
+      {
+        "id": "P03",
+        "family": "Process",
+        "placement": "await turn() for a synchronous unit turn",
+        "entryDisposition": "supported",
+        "entryRule": "A supported call binds the declared method and labels; one reached call site defines the label. Fallthrough moves to the next existing position.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax+Process.swift#func turn",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#awaited at only one source site"
+        ],
+        "relatedConstructs": [
+          "M0.3",
+          "M0.4",
+          "M4.1",
+          "M4.2",
+          "M4.3",
+          "M4.4",
+          "M6.2",
+          "M6.3",
+          "M6.5",
+          "M7.6"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#rejectsAmbiguousContinuation",
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#rejectsWrongInput",
+          "Tests/SwiftTLATests/Semantics/TypedProcessTransitionTests.swift"
+        ],
+        "remaining": "Test normal turn, conflicting same-name overloads, wrong labels, empty main body and an awaited independent action.",
+        "currentNote": "The distinct, straight-line, parameterless scalar unit-turn pilot checks the authorized destination in generated code."
+      },
+      {
+        "id": "P04",
+        "family": "Process",
+        "placement": "if await, guard await, while await and else-if",
+        "entryDisposition": "supported",
+        "entryRule": "A Bool result commits the reached branch regardless of true or false. A process guard must leave the false branch's scope and a loop has one condition.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#A process branch tests",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#must exit its scope"
+        ],
+        "relatedConstructs": [
+          "M4.2",
+          "M7.6"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#nestedControl",
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#breaksInnerLoop"
+        ],
+        "remaining": "Pair a false predicate that writes with a false require before a write; verify hidden position as well as action labels."
+      },
+      {
+        "id": "P05",
+        "family": "Process",
+        "placement": "while true, nested loops, break, return/fallthrough",
+        "entryDisposition": "supported",
+        "entryRule": "An unconditional loop begins with an awaited turn. Only the nearest loop receives break. Falling off the body or a stop finishes sequential control.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#Unconditional",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#func breakTarget",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Process.swift#registerProcess"
+        ],
+        "relatedConstructs": [
+          "I5l",
+          "I5q",
+          "M4.2",
+          "M4.3",
+          "M4.4",
+          "M5.2",
+          "M7.6"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/SequentialLoopControlTests.swift",
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#breaksInnerLoop"
+        ],
+        "remaining": "Compare normal termination vs unfinished deadlock; test labels and graph in each backend including a nested unreachable suffix."
+      },
+      {
+        "id": "P06",
+        "family": "Process",
+        "placement": "Progress<Void> and Progress<Bool>",
+        "entryDisposition": "supported",
+        "entryRule": "Pending commits reached writes and retains the label. Completed commits and advances, or uses its Bool to select the continuation.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax+Process.swift#progressType",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Process.swift#case .progressUnit"
+        ],
+        "relatedConstructs": [
+          "I5n",
+          "M0.1",
+          "M7.6"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/ProcessTurnContractTests.swift#commitsAndAdvances",
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#breaksInnerLoop",
+          "Tests/SwiftTLATests/TypeCheck/PrimitiveChoiceProcessBindingTests.swift"
+        ],
+        "remaining": "Same-method custom type and aliases, qualified primitive, reached failure and prefix after pending. Recheck no fallthrough or synthesized extra transition."
+      },
+      {
+        "id": "P07",
+        "family": "Process",
+        "placement": "let result = await and while let result = await",
+        "entryDisposition": "supported",
+        "entryRule": "A forwarded payload comes from the same existing hidden control slot and an immediately consuming turn. Family slots must be indexed by their owner and survive peers' moves.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessResult.swift#processResult",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#stored result"
+        ],
+        "relatedConstructs": [
+          "M7.6"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#forwarding",
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#rejectsExpiredResult",
+          "Tests/SwiftTLATests/Frontend/ProcessTurnContractTests.swift#rejectSharedResultSlot"
+        ],
+        "remaining": "Observe native, configured formal and explicit mid-process starts on the same block. Test equal values at distinct slots."
+      },
+      {
+        "id": "P08",
+        "family": "Process",
+        "placement": "Immediate optional Bool decision",
+        "entryDisposition": "conditional",
+        "entryRule": "The control-only Bool? branch selects absent, false or true without persisting payload. Its bound result cannot escape to a later step or input.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#lowerImmediateBoolean",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Process.swift#immediateBooleanReturn"
+        ],
+        "relatedConstructs": [
+          "M7.6"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#executesImmediateOptionalBoolean",
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#rejectsUsingAnImmediateBooleanAsData",
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#rejectsOpaqueOptionalReturn"
+        ],
+        "remaining": "Independent configured TLA comparison for all three continuations and for failure before the returned Bool."
+      },
+      {
+        "id": "P09",
+        "family": "Process",
+        "placement": "positionDomain, position(of:) and isFinished(of:)",
+        "entryDisposition": "supported",
+        "entryRule": "These queries read generated process control. The position domain covers every member, including those past their final label.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessState.swift#decodeProcessFinished",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessState.swift#decodeProcessPositionComparison",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#positionDomain"
+        ],
+        "relatedConstructs": [
+          "M4.2",
+          "M7.6"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/ProcessPositionDomainTests.swift"
+        ],
+        "remaining": "Check wrong key, different key aliases, known versus foreign position names and empty population with no manual pc writes."
+      },
+      {
+        "id": "P10",
+        "family": "Process",
+        "placement": "@Procedure synchronous and asynchronous calls",
+        "entryDisposition": "supported",
+        "entryRule": "Procedure parameters and continuation are framed. A call has exact labels and ends the calling turn. Async procedures have awaited owned turns; a returned action resumes its original continuation.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessProcedure.swift#procedureMethods",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessProcedure.swift#processProcedureCall"
+        ],
+        "relatedConstructs": [
+          "I5k",
+          "M7.6"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Specialize/ProcedureParameterBindingTests.swift",
+          "Tests/SwiftTLATests/Checker/ConformanceAlgorithmTLCTests.swift",
+          "Tests/SwiftTLATests/Frontend/TransitionPlacementTests.swift"
+        ],
+        "remaining": "Use real frame phase plus atomic preceding write, two caller sites, and a failed transfer retaining the earlier committed turn. Isolate byte comparisons from TLC behavior.",
+        "currentNote": "A procedure marker on a non-method member is rejected at the marker."
+      },
+      {
+        "id": "P11",
+        "family": "Process",
+        "placement": "Second call site, escaping result, arbitrary async and effectful process",
+        "entryDisposition": "rejected",
+        "entryRule": "The supported process subset does not supply multi-site continuation identity, storage past an intervening label or native effects within a process.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#awaited at only one source site",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#earlier awaited result",
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#Effects require independent @Action"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#rejectsExpiredResult",
+          "Tests/SwiftTLATests/Frontend/ProcessTurnContractTests.swift#rejectsAwaitedIndependentAction",
+          "Tests/SwiftTLATests/Frontend/LanguageExecutionBoundaryTests.swift"
+        ],
+        "remaining": "Preserve support for the nearest valid forms and leave continuation expansion to 11.8. Test compiled Swift public-call boundary separately.",
+        "currentNote": "An arbitrary async call cannot suspend an atomic turn. A supported async procedure transfer is at the end of the calling turn."
+      },
+      {
+        "id": "C01",
+        "family": "Checking",
+        "placement": "@Invariant and @Reachable",
+        "entryDisposition": "supported",
+        "entryRule": "Invariant checks universal reached state conditions. Reachability establishes existence with a concrete witness; absence requires the reported completion and scope.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#registerCheckingProperty",
+          "Sources/SwiftTLA/Checker/MachineValidation.swift#stopOnReachability"
+        ],
+        "relatedConstructs": [
+          "I5p",
+          "M5.4",
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/NativeReachabilityTests.swift",
+          "Tests/SwiftTLATests/Checker/NativeReportOutcomeTests.swift",
+          "Tests/SwiftTLATests/Frontend/StructInitialSelectionTests.swift"
+        ],
+        "remaining": "Include same expected failure with incomplete search and correct refusal. Separate selected outcome from check completion.",
+        "currentNote": "The checking declaration reader diagnoses foreign qualifiers for checking-role names. A foreign macro is not a checking declaration."
+      },
+      {
+        "id": "C02",
+        "family": "Checking",
+        "placement": "@Assumption and @Constraint",
+        "entryDisposition": "supported",
+        "entryRule": "Assumptions restrict configuration; state constraints limit graph admission, not public send. A check can probe an excluded invariant failure.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#registerCheckingProperty",
+          "Sources/SwiftTLA/Checker/MachineSimulation.swift#constraints"
+        ],
+        "relatedConstructs": [
+          "I2",
+          "I5aj",
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/ActionConstraintCheckingTests.swift",
+          "Tests/SwiftTLATests/Backends/TLA/TLCConfigurationSelectionTests.swift",
+          "Tests/SwiftTLATests/Checker/SimulationCheckingTests.swift"
+        ],
+        "remaining": "Confirm check ordering at boundary for native exhaustive, sampled, generated TLA and runtime public paths separately."
+      },
+      {
+        "id": "C03",
+        "family": "Checking",
+        "placement": "@ActionConstraint(on:) exact before/after projection",
+        "entryDisposition": "supported",
+        "entryRule": "Two typed parameters describe an edge with their independently projected before and after values. The action constraint limits checking, not execution.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#actionConstraint",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#case .actionConstraint"
+        ],
+        "relatedConstructs": [
+          "I5aj",
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/ActionConstraintCheckingTests.swift"
+        ],
+        "remaining": "Add independently computed predicate for before-versus-after values and an allowed same-state public send excluded from graph traversal."
+      },
+      {
+        "id": "C04",
+        "family": "Checking",
+        "placement": "@Temporal state modalities, leadsTo and conjunction",
+        "entryDisposition": "supported",
+        "entryRule": "Temporal obligations consume state expressions and selected behavior; quantified forms use an explicitly admitted population.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTemporalCondition",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#case .temporal"
+        ],
+        "relatedConstructs": [
+          "I2",
+          "I5p",
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/StructQuantifiedTemporalTests.swift",
+          "Tests/SwiftTLAParityTests/TemporalConjunctionTests.swift",
+          "Tests/SwiftTLATests/Checker/TemporalPopulationTests.swift"
+        ],
+        "remaining": "Independent weak/strong-fair small-graph reference, empty domains and exhaustion vs unavailable result. A test name is not a full grammar oracle."
+      },
+      {
+        "id": "C05",
+        "family": "Checking",
+        "placement": ".alwaysStep(on:), action enabledness and scoped temporal checks",
+        "entryDisposition": "supported",
+        "entryRule": "A transition claim relates typed before and after values. Enabledness refers to an actual declaration/domain. Scoped checking and projection can omit information.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser.swift#decodeTemporalCondition",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructEnabledness.swift#decodeStructEnabledness"
+        ],
+        "relatedConstructs": [
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/TransitionTemporalTests.swift",
+          "Tests/SwiftTLATests/Checker/TemporalEnablednessTests.swift",
+          "Tests/SwiftTLATests/Checker/ScopedTemporalTests.swift"
+        ],
+        "remaining": "Wrong action label, unavailable parameters, projected cycle that does not repeat concretely, and same declared condition on complete graph."
+      },
+      {
+        "id": "C06",
+        "family": "Checking",
+        "placement": "@Fairness action-level and typed @Fairness rule",
+        "entryDisposition": "supported",
+        "entryRule": "Weak fairness concerns continuous enablement, strong fairness repeated enablement. Optional projection defines what change counts as progress.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#fairnessKind",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructFairness.swift#fairnessConditions"
+        ],
+        "relatedConstructs": [
+          "I5u",
+          "I5aj",
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/StructFairnessTests.swift#qualifiedFairness",
+          "Tests/SwiftTLATests/Checker/ProjectedFairnessTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/PrimitiveChoiceProcessBindingTests.swift#qualifiedAndAliasedFairnessReachTheConfiguredModule"
+        ],
+        "remaining": "Retain explicit/implicit owner and unrelated qualifier controls. Native/TLC semantic discrimination needs an actual differing liveness outcome."
+      },
+      {
+        "id": "C07",
+        "family": "Checking",
+        "placement": "Group fairness, process exclusions and selected profiles",
+        "entryDisposition": "supported",
+        "entryRule": "The family domain must match. Group members may share the process parameter while other payloads remain existential. Excluding a label changes fairness assumptions, not transitions.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructFairness.swift#fairnessGroup",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessState.swift#processFairness",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructFairness.swift#fairnessProfile"
+        ],
+        "relatedConstructs": [
+          "I5q",
+          "I5u",
+          "I5aj",
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/StructFairnessTests.swift#processGroup",
+          "Tests/SwiftTLATests/Frontend/StructFairnessTests.swift#rejectsWrongProcess",
+          "Tests/SwiftTLATests/Checker/ProcessFairnessExemptionTests.swift"
+        ],
+        "remaining": "Use equal snapshots from distinct action occurrences, intermittent enablement and wrong group identity, with configured TLC settings and replayable cycle checks."
+      },
+      {
+        "id": "C08",
+        "family": "Checking",
+        "placement": "@Symmetry and derived equality-only key symmetry",
+        "entryDisposition": "supported",
+        "entryRule": "The admitted symmetry scope is a declared model-value set, independent sets, or a supported derived key domain. Liveness and the selected TLC checking mode restrict reduction.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#case .symmetry",
+          "Sources/SwiftTLACompiler/Frontend/ModelTypeParameters.swift#read"
+        ],
+        "relatedConstructs": [
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/SymmetryDomainAdmissionTests.swift",
+          "Tests/SwiftTLATests/Checker/DerivedKeySymmetryTLCTests.swift",
+          "Tests/SwiftTLAParityTests/TemporalSymmetryCheckTests.swift"
+        ],
+        "remaining": "Test overlap and nonpermutation controls, and compare complete graphs only without reduction."
+      },
+      {
+        "id": "C09",
+        "family": "Checking",
+        "placement": "@StateView and runtime view choice",
+        "entryDisposition": "supported",
+        "entryRule": "VIEW can merge concrete snapshots and limits what conclusions can be drawn. Preserve observed reachable violations and mark unavailable verdicts when omitted behavior matters.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#case .stateView",
+          "Sources/SwiftTLA/Checker/ReachabilityGraph.swift#refinementVerdict"
+        ],
+        "relatedConstructs": [
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/ViewWitnessReplayTests.swift",
+          "Tests/SwiftTLATests/Checker/ViewRefinementTests.swift"
+        ],
+        "remaining": "Concrete terminal counterexample to projected repetition, two legal starts merged, and injective view control."
+      },
+      {
+        "id": "C10",
+        "family": "Checking",
+        "placement": "@Postcondition and its typed checking summary",
+        "entryDisposition": "supported",
+        "entryRule": "The native selection evaluates the checked summary. The compiler does not export the postcondition as a TLA state predicate.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#isPostconditionSummary",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#case .postcondition",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Checking.swift#decodeCheckingExpression"
+        ],
+        "relatedConstructs": [
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/StructPostconditionSourceTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/TypedSelectionTests.swift"
+        ],
+        "remaining": "Check lost scope on interrupted results and explicitly mark no independent TLA equivalent for native summary selection."
+      },
+      {
+        "id": "C11",
+        "family": "Checking",
+        "placement": "Peer Validation, Bind, checking/expected outcome, deadlock, selected checking modes",
+        "entryDisposition": "supported",
+        "entryRule": "Typed options select behavior, configuration, labels and expected outcomes without changing transitions. Native observations and expectations remain separate.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Validation.swift#parse",
+          "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift#render"
+        ],
+        "relatedConstructs": [
+          "I2",
+          "I4",
+          "I5c",
+          "I5e",
+          "I5g",
+          "I5h",
+          "I5p",
+          "I5q",
+          "I5t",
+          "I5x",
+          "I5ab",
+          "M0.1",
+          "M2.4",
+          "M3.4",
+          "M4.3",
+          "M5.2",
+          "M5.3",
+          "M5.4",
+          "M6.4",
+          "M7.7",
+          "M8.2",
+          "M8.5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/TypeCheck/TypedSelectionTests.swift",
+          "Tests/SwiftTLATests/Backends/TLA/TLCConfigurationSelectionTests.swift",
+          "Tests/SwiftTLATests/Checker/NativeReportOutcomeTests.swift"
+        ],
+        "remaining": "Require actual property outcomes to remain stable across expectation change while validating selector identity, file order, and incomplete evidence."
+      },
+      {
+        "id": "C12",
+        "family": "Checking",
+        "placement": "Expect(sending:from:toProduce:) public interaction selection",
+        "entryDisposition": "supported",
+        "entryRule": "Evaluates one public send with typed State and Action. This native interaction check does not select a formal invariant or modify the exported behavior.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Validation.swift#Expect",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+SpecBuilder.swift#== \"Expect\""
+        ],
+        "relatedConstructs": [
+          "M7.7"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/PublicActionExpectationTests.swift",
+          "Tests/SwiftTLATests/Semantics/WithdrawalActionExpectationTests.swift"
+        ],
+        "remaining": "Include nondeterminism, invalid start, hidden-only write, rejected and failures with changed selection; compare matching formal config under selection erasure."
+      },
+      {
+        "id": "C13",
+        "family": "Checking",
+        "placement": "Exact exhaustive, fingerprint, VIEW, simulation and replay",
+        "entryDisposition": "conditional",
+        "entryRule": "The report carries identity method, starts, scope and completion. Sampling can produce a concrete witness without supplying exhaustion. This is a checking API vocabulary, separate from authored expression syntax.",
+        "sources": [
+          "Sources/SwiftTLA/Checker/ReachabilityGraph.swift#Search",
+          "Sources/SwiftTLA/Checker/MachineValidation.swift#NativeSearchIdentity",
+          "Sources/SwiftTLA/Checker/MachineSimulation.swift#func run"
+        ],
+        "relatedConstructs": [
+          "I5n",
+          "I5ae",
+          "M0.1",
+          "M0.5",
+          "M2.3",
+          "M3.4",
+          "M5.1",
+          "M5.2",
+          "M5.3",
+          "M5.4",
+          "M6.1",
+          "M6.3",
+          "M6.4",
+          "M6.5",
+          "M7.7",
+          "M8.2",
+          "M8.5"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/SearchAgreementTests.swift",
+          "Tests/SwiftTLATests/Checker/SimulationRunOutcomeTests.swift",
+          "Tests/SwiftTLATests/Checker/CounterexampleReplayTests.swift",
+          "Tests/SwiftTLATests/Checker/ExactExplorationEvidenceTests.swift",
+          "Tests/SwiftTLATests/Checker/FingerprintWitnessSafetyTests.swift"
+        ],
+        "remaining": "Use complete identity and a deterministic collision. Preserve concrete output on interrupted work and do not accept existential paths solely from representative cycle structure."
+      },
+      {
+        "id": "L01",
+        "family": "Linkage",
+        "placement": "@TLAShared value and @TLALibrary linked enum",
+        "entryDisposition": "supported",
+        "entryRule": "Shared types or typed static helper bodies are registered through linked declarations. Owner namespace and linked source participate in resolution.",
+        "sources": [
+          "Sources/SwiftTLADeclarations/Declarations.swift#public macro TLAShared",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+LinkedLibraries.swift#linkedLibraryFunction",
+          "Sources/SwiftTLACompilerSupport/LinkedDeclarations.swift#sharedDeclarations"
+        ],
+        "relatedConstructs": [
+          "I5m",
+          "I5o",
+          "I5r",
+          "I5w",
+          "I5y"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/LibraryDeclarationTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/TypedFormalAssemblyTests.swift"
+        ],
+        "remaining": "Exercise isolated external package resolution, missing link, same short name, and a deliberately substituted library value caught by behavior."
+      },
+      {
+        "id": "L02",
+        "family": "Linkage",
+        "placement": "@TLAModelPlugin and source linked: argument",
+        "entryDisposition": "supported",
+        "entryRule": "The installed plugin and standalone exporter must receive the matching linked metatypes. This composition entry is not a second model language.",
+        "sources": [
+          "Sources/SwiftTLAModelExpansion/TLAModelPlugin.swift#public macro TLAModelPlugin",
+          "Sources/SwiftTLACompiler/Driver/ModelSourceCompiler.swift#parseAndVerify"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift",
+          "Tests/SwiftTLATests/Backends/Swift/CrossFileMachineConformanceTests.swift"
+        ],
+        "remaining": "One real external plugin comparing source/host/macro output and independent graph. Macro table equality only supports declarations and roles."
+      },
+      {
+        "id": "L03",
+        "family": "Linkage",
+        "placement": "@TLAInstance, named namespaces and WITH substitutions",
+        "entryDisposition": "supported",
+        "entryRule": "A typed instance maps arguments and preserves owning module, declaration and imported operator identity.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+TypedInstances.swift#registerTypedInstances",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+LinkedLibraries.swift#linkedLibraryInstances"
+        ],
+        "relatedConstructs": [
+          "I5a",
+          "I5b",
+          "I5c",
+          "I5e",
+          "I5i",
+          "I5m",
+          "I5r",
+          "I5v",
+          "I5z",
+          "I5aa"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Lower/ImportedModuleConfigurationTests.swift",
+          "Tests/SwiftTLATests/Lower/NestedModuleBindingTests.swift",
+          "Tests/SwiftTLATests/TypeCheck/TypedFormalAssemblyTests.swift"
+        ],
+        "remaining": "Keep the syntactically valid wrong-substitution control and an independent TLC outcome with matching root/order/import bytes."
+      },
+      {
+        "id": "L04",
+        "family": "Linkage",
+        "placement": "@Refinement and generated target State/Configuration mapping",
+        "entryDisposition": "supported",
+        "entryRule": "Target fields resolve by declaration, optional configuration accompanies State, and formalProjection is the structural conversion boundary.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+StructRefinement.swift#parseStructRefinements",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+GeneratedComposition.swift#refinement"
+        ],
+        "relatedConstructs": [
+          "I5b",
+          "I5c",
+          "I5d",
+          "I5e",
+          "I5f",
+          "I5i"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/StructRefinementTests.swift",
+          "Tests/SwiftTLATests/Backends/TLA/RefinementExportTests.swift",
+          "Tests/SwiftTLAParityTests/NativeRefinementCheckingTests.swift",
+          "Tests/SwiftTLATests/Checker/ViewRefinementTests.swift"
+        ],
+        "remaining": "Compare a complete valid map and a mapped invalid edge. Include projection omissions, legal stuttering and mismatched configuration on the same actual target."
+      },
+      {
+        "id": "L05",
+        "family": "Linkage",
+        "placement": "@TLAEffects and effectful independent @Action",
+        "entryDisposition": "supported",
+        "entryRule": "Requests are staged with an actual transition and delivered from a successful committed path. Process and procedure statements do not gain an effect route; refused sends deliver zero requests.",
+        "sources": [
+          "Sources/SwiftTLAModelExpansion/EffectsMacro.swift#expansion",
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+Algorithm.swift#parseEffectCall",
+          "Sources/SwiftTLACompiler/Frontend/StructModelSyntax.swift#effectDeclaration"
+        ],
+        "relatedConstructs": [
+          "I5ae"
+        ],
+        "testLeads": [
+          "Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift",
+          "Tests/SwiftTLATests/Semantics/EffectDeliveryOrderTests.swift",
+          "Tests/SwiftTLATests/Backends/Swift/EffectSessionOnActorTests.swift"
+        ],
+        "remaining": "Public actor/client tests need commit, callback count/order, refusal, no callback during checking, and formal handling or explicit omission of effects."
+      },
+      {
+        "id": "L06",
+        "family": "Linkage",
+        "placement": "Paired synchronized machine actions and public replay",
+        "entryDisposition": "supported",
+        "entryRule": "Selection coordinates constituent machine actions and commits compatible complete snapshots together. A failed side must publish neither participant.",
+        "sources": [
+          "Sources/SwiftTLACompiler/Frontend/PairedSpecificationSyntax.swift#read",
+          "Sources/SwiftTLACompiler/Driver/PairedModelSource.swift#PairedModelSource"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/SwiftTLATests/Checker/PairedMachineCheckingTests.swift",
+          "Tests/SwiftTLATests/Checker/CounterexampleReplayTests.swift",
+          "Tests/SwiftTLATests/Semantics/PairedQueueCapacityTests.swift"
+        ],
+        "remaining": "Per-side failure, backpressure and equal-occurrence controls. Use the actual external app and independent formal transition matches after an authored repair."
+      },
+      {
+        "id": "L07",
+        "family": "Linkage",
+        "placement": "Compiler-introduced _TLA macro roles, PortModel and legacy formal engine operations",
+        "entryDisposition": "excluded",
+        "entryRule": "Internals and repository fixtures keep specialized delegates and representations. Their visibility in source must not be used as evidence of supported client authoring.",
+        "sources": [
+          "Sources/SwiftTLAMacros/Macros.swift#public macro _TLAState",
+          "Sources/SwiftTLADeclarations/Declarations.swift#public macro _TLAFiniteEnum",
+          "Sources/SwiftTLAModelExpansion/ModelExpansion.swift#expandMemberAttributes"
+        ],
+        "relatedConstructs": [],
+        "testLeads": [
+          "Tests/SwiftTLATests/Frontend/MacroTableAgreementTests.swift",
+          "Tests/SwiftTLATests/Frontend/FormalDefinitionFidelityMacroTests.swift"
+        ],
+        "remaining": "Retain fixtures as regression evidence while publishing a narrower language inventory. Explicitly decide each former public legacy call before counting it."
+      }
+    ],
+    "entryMacros": [
+      {
+        "file": "Sources/SwiftTLADeclarations/Declarations.swift",
+        "line": 7,
+        "signature": "public macro _TLAFiniteEnum() = #externalMacro(module: \"SwiftTLADeclarationPlugin\", type: \"FiniteEnumMacro\")",
+        "cases": [
+          "L07"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLADeclarations/Declarations.swift",
+        "line": 10,
+        "signature": "public macro _TLAValueEnum() = #externalMacro(module: \"SwiftTLADeclarationPlugin\", type: \"ValueEnumMacro\")",
+        "cases": [
+          "L07"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLADeclarations/Declarations.swift",
+        "line": 16,
+        "signature": "public macro _TLARecordValue() = #externalMacro(module: \"SwiftTLADeclarationPlugin\", type: \"RecordValueMacro\")",
+        "cases": [
+          "L07"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLADeclarations/Declarations.swift",
+        "line": 22,
+        "signature": "public macro _TLAVariantValue() = #externalMacro(module: \"SwiftTLADeclarationPlugin\", type: \"VariantValueMacro\")",
+        "cases": [
+          "L07"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLADeclarations/Declarations.swift",
+        "line": 35,
+        "signature": "public macro TLAShared() = #externalMacro(module: \"SwiftTLADeclarationPlugin\", type: \"SharedTypeMacro\")",
+        "cases": [
+          "L01"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLADeclarations/Declarations.swift",
+        "line": 40,
+        "signature": "public macro TLALibrary() = #externalMacro(module: \"SwiftTLADeclarationPlugin\", type: \"LibraryMacro\")",
+        "cases": [
+          "L01"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 14,
+        "signature": "public macro TLAModel(refinementTarget: Bool = false, named: StaticString? = nil, effects: Any.Type? = nil) =",
+        "cases": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05",
+          "A07"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 19,
+        "signature": "public macro TLAName(_ name: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "A03",
+          "V03",
+          "V05"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 24,
+        "signature": "public macro Control(refinementLabels: Bool = false) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "A08",
+          "P07"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 29,
+        "signature": "public macro TLATag(_ field: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "V05"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 35,
+        "signature": "public macro Action(_ name: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "T01",
+          "C06"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 38,
+        "signature": "public macro Action(_ name: StaticString, fairness: ActionFairness) =",
+        "cases": [
+          "T01",
+          "C06"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 42,
+        "signature": "public macro Action(_ name: StaticString, fairness: ActionFairness, on value: AnyKeyPath) =",
+        "cases": [
+          "T01",
+          "C06"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 48,
+        "signature": "public macro Fairness() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "C06",
+          "C07"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 52,
+        "signature": "public macro Invariant(_ name: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "C01"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 56,
+        "signature": "public macro Initial() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "S06"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 60,
+        "signature": "public macro Postcondition(_ name: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "C10"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 64,
+        "signature": "public macro Reachable(_ name: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "C01"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 69,
+        "signature": "public macro Assumption() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "A02",
+          "C02"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 73,
+        "signature": "public macro Constraint() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "C02"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 78,
+        "signature": "public macro ActionConstraint(on value: AnyKeyPath) =",
+        "cases": [
+          "C03"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 83,
+        "signature": "public macro StateView(_ name: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "C09"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 87,
+        "signature": "public macro Symmetry(_ name: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "C08"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 94,
+        "signature": "public macro Temporal(_ name: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "C04",
+          "C05"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 98,
+        "signature": "public macro TLAName(label: StaticString) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "A03",
+          "V03",
+          "V05"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 102,
+        "signature": "public macro TLAInstance() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "L03"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 106,
+        "signature": "public macro TLADomain<Domain: FormalSetValue, Expression: TypedExpression<Domain>>(_ domain: Expression) =",
+        "cases": [
+          "S08",
+          "S09"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 111,
+        "signature": "public macro TLADomain<Root, Input: TLAValueType, Domain: FormalSetValue, Expression: TypedExpression<Domain>>(",
+        "cases": [
+          "S08",
+          "S09"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 117,
+        "signature": "public macro TLADomain<Root, Keys: FormalSetValue, Values: FormalSetValue, Expression: TypedExpression<Values>>(",
+        "cases": [
+          "S08",
+          "S09"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 123,
+        "signature": "public macro _TLAActionPayloads(",
+        "cases": [
+          "L07"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 131,
+        "signature": "public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String] = []) =",
+        "cases": [
+          "L07"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 136,
+        "signature": "public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String] = []) =",
+        "cases": [
+          "L07"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 142,
+        "signature": "public macro TLAEffects() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"EffectsMacro\")",
+        "cases": [
+          "L05"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 147,
+        "signature": "public macro Refinement(_ name: StaticString? = nil, behavior: ModelBehavior = .specification) =",
+        "cases": [
+          "L04"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 153,
+        "signature": "public macro Process(_ name: StaticString? = nil, label: StaticString? = nil) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "P01",
+          "P02"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAMacros/Macros.swift",
+        "line": 158,
+        "signature": "public macro Procedure(_ name: StaticString? = nil) = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
+        "cases": [
+          "P10"
+        ]
+      },
+      {
+        "file": "Sources/SwiftTLAModelExpansion/TLAModelPlugin.swift",
+        "line": 15,
+        "signature": "public macro TLAModelPlugin(_ linked: Any.Type...) = #externalMacro(module: \"SwiftTLAModelPluginMacro\", type: \"ModelPluginMacro\")",
+        "cases": [
+          "L02"
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "cases": [
+          "T02",
+          "P01",
+          "P03",
+          "P10"
+        ],
+        "revision": "def2d2d9ce7f019bcd8ecc48c7679cb5317c5f66",
+        "artifact": "pilot118b.log",
+        "sha256": "144ea6fc9fc94a7238e8d83923741f25790cf2a1391aca88bb7a58e68a6a2f84",
+        "scope": "Historical client and native tests passed for direct process invocation refusal, ordinary async calls, generated unit and procedure turns, and a disabled guard versus an enabled no-op."
+      },
+      {
+        "cases": [
+          "P02",
+          "C07"
+        ],
+        "revision": "126a5bc295af0b8897815ae440f15e309cac8250",
+        "artifact": "idstack11.log",
+        "sha256": "4e7b12c198d5940e43a744f1fc26e0cbbcd372da11cb914b904e617721cf832f",
+        "scope": "Historical native and rendered-module controls passed for three configured populations, including an empty population, and per-instance fairness. The fixture is ConfiguredProcessMachine, not the zero-process Bakery port."
+      },
+      {
+        "cases": [
+          "T06",
+          "P06"
+        ],
+        "revision": "126a5bc295af0b8897815ae440f15e309cac8250",
+        "artifact": "idprobes11.log",
+        "sha256": "7b58f20ff7336d0191d6c69d1aeb3c71b34130c7a50bee891b2c59b6565b2062",
+        "scope": "The configured process-transfer-after-pending TLC probe completed; the corresponding process-turn suite passed on the same revision."
+      }
+    ]
+  }
 }

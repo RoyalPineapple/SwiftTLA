@@ -155,6 +155,11 @@ struct OperatorParameterExportTests {
             }
         }
         let program = try Self.program(spec)
+        let locals = try #require(program.operatorParameters).localNames
+        #expect(locals.keys.contains { id in
+            let signature = program[id].signature
+            return locals[id] == "iter" && !signature.lexicalCaptures.isEmpty && !signature.callbackCaptures.isEmpty
+        })
         let module = try program.renderModule()
         let plusCal = try #require(try program.renderAuthoredPlusCal(declarations: module)).text
         // The module extends Functions, which declares these names, so the root's typed copies take a suffix. The

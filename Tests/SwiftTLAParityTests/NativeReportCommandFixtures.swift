@@ -10,6 +10,7 @@ private let diagnosticModels: [PortModel] = [
             Scenario.run("byPhase", checking: [.historyBelowTwo], deadlock: nil, view: .phaseKey),
             Scenario.run("full", checking: [.historyBelowTwo], deadlock: nil),
             Scenario.run("expected", checking: [], expectingViolations: [.historyBelowTwo], deadlock: nil),
+            Scenario.run("required", checking: [.phaseIsBit], deadlock: nil),
         ]
     }),
     .init(id: "report-clock", file: #filePath, scenarios: {
@@ -39,6 +40,7 @@ struct ReportCommandHistory {
 
     @Invariant("historyBelowTwo") var historyBelowTwo: Bool { history < 2 }
     @Invariant("historyAtZero") var historyAtZero: Bool { history == 0 }
+    @Invariant("phaseIsBit") var phaseIsBit: Bool { phase == 0 || phase == 1 }
     @StateView("phaseKey") var phaseKey: Int { phase }
 }
 

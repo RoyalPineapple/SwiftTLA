@@ -10,15 +10,15 @@ import SwiftTLACompilerSupport
 extension SwiftEmitter {
     /// An expression that appends, for each queue that is not empty, the effects that wait in it.
     func waitingMessageReport(_ pair: PairedModelSurface) throws -> String {
-        try zip(pair.members, pair.queues).map { member, queue in
-            guard let slot = program.layout.variables.first(where: { $0.declaration.name == queue }),
-                  case .array(let row)? = program.variableTypes[slot.id] else {
-                throw unsupported("missing queue \(queue) of a pair")
+        try pair.members.map { member in
+            guard case .array(let row)? = program.variableTypes[member.queue] else {
+                throw unsupported("outgoing queue of pair role \(member.role)")
             }
+            let queue = variable(member.queue)
             let name = fieldRead("item", type: row, index: 0)
             let sent = String(reflecting: " · \(member.role) sent ")
-            return " + (snapshot.\(variable(slot.id)).isEmpty ? \"\" : \(sent) + "
-                + "snapshot.\(variable(slot.id)).map { item in \(name) }.joined(separator: \", \"))"
+            return " + (snapshot.\(queue).isEmpty ? \"\" : \(sent) + "
+                + "snapshot.\(queue).map { item in \(name) }.joined(separator: \", \"))"
         }.joined()
     }
 
@@ -26,7 +26,9 @@ extension SwiftEmitter {
         let owner = model.typeName
         let checked = PairedModelSurface.interleavingName
         let requests = PairedModelSurface.requestsName
-        let actions = Dictionary(uniqueKeysWithValues: zip(program.layout.actions.map(\.declaration.name), model.api.actions))
+        let actions = Dictionary(uniqueKeysWithValues: model.api.actions.map { action in
+            (program[action.compiledAction].declaration.name, action)
+        })
         func action(_ step: String) throws -> GeneratedMachineAPI.Action {
             guard let action = actions[step] else { throw unsupported("missing step \(step) of a pair") }
             return action
@@ -37,13 +39,6 @@ extension SwiftEmitter {
             }) else { throw unsupported("missing state field \(name) of a pair") }
             return field.swiftIdentifier
         }
-        let queues = try pair.queues.map { name -> String in
-            guard let slot = program.layout.variables.first(where: { $0.declaration.name == name }) else {
-                throw unsupported("missing queue \(name) of a pair")
-            }
-            return variable(slot.id)
-        }
-
         // One case for each step of a model, in both directions.
         var toStep: [String] = [], fromStep: [String] = []
         for member in pair.members {
@@ -156,23 +151,25 @@ extension SwiftEmitter {
 
             /// Connects the pair to the application's receivers of the unwired effects.
             ///
-            /// One `send` commits the step, runs the waiting deliveries until both queues are empty,
-            /// then hands the unwired requests of all those steps to the receivers, in order.
+            /// One `send` runs the step and waiting deliveries until both queues are empty. It commits
+            /// the pair, then hands the unwired requests of all those steps to the receivers, in order.
             public func connect(
                 _ makeReceiver: (@escaping @Sendable (Action) async throws -> Void) -> \(requests).Receiver,
                 isolation: isolated any _Concurrency.Actor = #isolation
             ) -> SwiftTLA.TransitionEffectSession<Machine, Action, \(requests)> {
-                .connect(machine: self, performing: { machine, action in
-                    var next = machine
+                ._connectGenerated(machine: self, observing: { candidate, action in
                     var requested: [SwiftTLA.TransitionEffectObservation] = []
-                    try next._send(action) { try SwiftTLA._nativeAppendContents(&requested, \(checked)._effectObservations(in: $0.snapshot)) }
-                    let requests = try SwiftTLA._nativeMap(requested) { try \(requests).prepare($0, isolation: isolation) }
-                    machine = next
-                    return requests
+                    try candidate._send(action) {
+                        try SwiftTLA._nativeAppendContents(&requested, \(checked)._effectObservations(in: $0.snapshot))
+                    }
+                    return requested
                 }, receiving: makeReceiver, isolation: isolation)
             }
             """
         let member = checked.lowercasedFirst
+        let quiet = pair.members.map {
+            "SwiftTLA._nativeIsEmpty(\(member).snapshot.\(variable($0.queue)))"
+        }.joined(separator: " && ")
         declarations += try nativeDeclarations("""
         /// The pair as the application runs it. It takes the actions of the two models only.
         public struct Machine: Sendable {
@@ -206,7 +203,7 @@ extension SwiftEmitter {
             private static var _deliveries: [\(checked).Action] { [\(deliveries.joined(separator: ", "))] }
 
             private var _isQuiet: \(nativeBoolType) {
-                \(queues.map { "SwiftTLA._nativeIsEmpty(\(member).snapshot.\($0))" }.joined(separator: " && "))
+                \(quiet)
             }
 
             /// Runs the waiting deliveries, the first queue first, until both queues are empty.
@@ -233,9 +230,10 @@ extension SwiftEmitter {
 
             /// Takes one step of a model, then delivers every message it caused. Nothing changes when any part fails.
             public mutating func send(_ action: Action) throws {
-                var next = self
-                try next._send(action) { _ in }
-                self = next
+                let prepared = try SwiftTLA._nativePreparePair(self) { next in
+                    try next._send(action) { _ in }
+                }
+                prepared.commit(to: &self)
             }
 
             /// Whether the model can take this step now.

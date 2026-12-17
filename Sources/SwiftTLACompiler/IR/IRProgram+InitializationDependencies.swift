@@ -140,13 +140,14 @@ extension IRProgram {
                 }
                 effect.formUnion(children[0])
             case .call(let id):
-                guard functions.indices.contains(id.ordinal), children.count == functions[id.ordinal].parameters.count
-                else { throw CompiledEvaluationError.unresolvedOperator }
+                guard functions.indices.contains(id.ordinal) else { throw CompiledEvaluationError.unresolvedOperator }
+                let function = functions[id.ordinal]
+                let parameters = function.parameters
+                guard children.count == parameters.count else { throw CompiledEvaluationError.unresolvedOperator }
                 effect = functionEffects[id.ordinal]
                 let demanded = effect.binders
-                effect.binders.subtract(functions[id.ordinal].parameters.map(\.binder))
-                let function = functions[id.ordinal]
-                for (index, pair) in zip(function.parameters, children).enumerated()
+                effect.binders.subtract(parameters.map(\.binder))
+                for (index, pair) in zip(parameters, children).enumerated()
                     where index < function.eagerArgumentCount || demanded.contains(pair.0.binder) {
                     effect.formUnion(pair.1)
                 }

@@ -204,6 +204,11 @@ package final class SourceTypeResolver {
             }
         } else if let member = type.as(MemberTypeSyntax.self),
                   ["Swift", "SwiftTLA"].contains(member.baseType.trimmedDescription) {
+            let owner = member.baseType.trimmedDescription
+            guard metadata.aliases[owner] == nil, nominalNames[owner] == nil, !metadata.typeParameters.contains(owner) else {
+                throw CompiledValueType.diagnostic("types.\(source)",
+                    "The module qualifier '\(owner)' is shadowed by a local type. Rename that type or use an unambiguous spelling for \(source).")
+            }
             name = member.name.sourceIdentifierName
             arguments = member.genericArgumentClause
         } else if let member = type.as(MemberTypeSyntax.self) {

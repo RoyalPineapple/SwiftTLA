@@ -68,11 +68,18 @@ extension IRProgram {
               behavior.validationScenarios.allSatisfy({ scenario in
             scenario.bindings.keys.allSatisfy { parameterIDs.contains($0) }
                 && scenario.symmetry == nil && scenario.fairnessProfileIndex == nil
-                && scenario.checks.isSubset(of: predicateIDs)
+                && scenario.expectations.keys.allSatisfy(predicateIDs.contains)
         }) else { return nil }
 
         guard behavior.actions.allSatisfy({ action in
-            action.bindings.isEmpty && supportsConfiguredAction(action.body, needsWide: &needsWide, extendedArithmetic: &extendedArithmetic)
+            for binding in action.bindings {
+                guard bindingTypes[binding.binder] == .int,
+                      isConfiguredIntegerParameterDomain(binding.domain) else { return false }
+                if Self.isWideLiteral(binding.domain) || binding.domain.children.contains(where: Self.isWideLiteral) {
+                    needsWide = true
+                }
+            }
+            return supportsConfiguredAction(action.body, needsWide: &needsWide, extendedArithmetic: &extendedArithmetic)
         }) else { return nil }
         return needsWide ? extendedArithmetic : nil
     }
@@ -178,8 +185,8 @@ extension IRProgram {
                 guard isConfiguredStorage(variableTypes[target])
                       || (target == layout.programCounterID() && variableTypes[target] == .controlLocation)
                 else { return false }
-            case .define(let binder, let value, let body):
-                guard isConfiguredStorage(value.resultType), bindingTypes[binder] == value.resultType,
+            case .define(let definition, let value, let body):
+                guard isConfiguredStorage(value.resultType), bindingTypes[definition.binder] == value.resultType,
                       supportsConfiguredExpression(value, allowsArithmetic: true, needsWide: &needsWide,
                           extendedArithmetic: &extendedArithmetic) else { return false }
                 pending.append(body)

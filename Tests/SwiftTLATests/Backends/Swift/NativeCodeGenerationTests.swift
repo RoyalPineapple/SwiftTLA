@@ -313,9 +313,8 @@ struct NativeCodeGenerationTests {
         let number = try #require(program.layout.variables.first { $0.declaration.name == "number" })
         #expect(program.variableTypes[number.id] == .named("Number"))
         let action = try #require(program.behavior.actions.first)
-        #expect(!program.requiresOrderedIntOutput(action.id))
-
         let tla = try program.renderModule()
+        #expect(tla.renderedModuleSource.contains("__SwiftTLAActionFailureHistory\(action.id.ordinal) =="))
         let membersSyntax = try model.nativeMembers()
         let machine = try #require(membersSyntax.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
         try #require(ConfiguredInt64.isDeclared(in: tla.renderedModuleSource))
@@ -323,10 +322,10 @@ struct NativeCodeGenerationTests {
         let plusCal = try #require(renderedPlusCal)
         #expect(!ConfiguredInt64.isDeclared(in: plusCal))
         #expect(!plusCal.contains("__\(name)_Int64"))
-        let visitor = try #require(machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.first {
-            $0.name.text == "_visitUpdates\(action.id.ordinal)"
-        })
-        #expect(visitor.description.contains("case .`seven`: return 7"))
+        let evaluationBodies = machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.filter {
+            $0.name.text == "_visitUpdates\(action.id.ordinal)" || $0.name.text == "_step\(action.id.ordinal)"
+        }
+        #expect(evaluationBodies.contains { $0.description.contains("case .`seven`: return 7") })
         Attachment.record(Array(source.utf8), named: "\(name).swift")
         Attachment.record(Array(tla.renderedModuleSource.utf8), named: "\(name).tla")
         let cfg = try tla.configuration.render(usesSymmetryReduction: false)
@@ -343,7 +342,6 @@ struct NativeCodeGenerationTests {
             Issue.record("The resolved assignment action lost its control guard")
             return
         }
-        _ = try #require(program.layout.actions.first { $0.id == action.id })
         _ = try #require(program.layout.variables.first { $0.declaration.origin == .programCounter })
         _ = try #require(program.layout.controlLocations.first { $0.sourceName == "Done" })
 
@@ -442,8 +440,8 @@ struct NativeCodeGenerationTests {
             temporalProperties: [.init(name: "AlwaysCanAdvance", expr: .always(.enabledAction("advance")))],
             constraints: [.init(.or(.equal(.variable("count"), .value(.int(0))), .not(.enabledAction("ready"))))])
         let compilation = try specification.compile()
-        let ready = try #require(compilation.layout.testActionID(named: "ready"))
-        let advance = try #require(compilation.layout.testActionID(named: "advance"))
+        let ready = try #require(compilation.semantics.behavior.actions.testActionID(named: "ready"))
+        let advance = try #require(compilation.semantics.behavior.actions.testActionID(named: "advance"))
         let invariant = try #require(compilation.semantics.behavior.invariants.first)
         #expect(invariant.predicate.enabledActions == [ready, advance])
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
@@ -544,21 +542,7 @@ struct NativeCodeGenerationTests {
             resultType: .bool, children: [])
         let root = IRExpr(operation: .and,
             resultType: .bool, children: [leaf, leaf])
-        let behavior = CompiledBehavior(
-            checkDeadlock: compilation.semantics.behavior.checkDeadlock,
-            parameterDomains: [:],
-            checkingRegisterInitializations: [:],
-            validationScenarios: [],
-            initializations: [], initialInvariant: nil,
-            actions: [], enabledActionIndices: [], enabledActionDependencies: [:],
-            invariants: [], reachabilityProperties: [], temporalProperties: [], fairness: compilation.semantics.behavior.fairness,
-            fairnessProfiles: [],
-            constraint: nil, actionConstraint: nil, assume: nil)
-        let program = IRProgram(identity: compilation.identity, moduleMetadata: compilation.moduleMetadata,
-            moduleImports: compilation.moduleImports, formalModuleReplacements: [],
-            requiredStandardModules: compilation.requiredStandardModules, layout: compilation.layout,
-            behavior: behavior, refinements: [], generatedRefinements: [], enums: .init(), projections: [], variableTypes: [:], checkingRegisterTypes: [:], bindingTypes: [:], binderNames: [:],
-            functions: [], authoredAlgorithm: nil)
+        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "SharedPredicates"))
         var emitter = SwiftEmitter(model: model)
         let source = try emitter.booleanExpression(root, state: "state.", substitutions: [:], activeFunctions: [])
@@ -584,7 +568,7 @@ struct NativeCodeGenerationTests {
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         var calls: [IRExpr] = []
         for action in program.behavior.actions {
-            _ = action.map { expression in
+            _ = action.traverse(mode: .read, observe: { _, _ in }) { expression, _, _ in
                 if case .call = expression.operation { calls.append(expression) }
                 return expression
             }
@@ -678,10 +662,10 @@ struct NativeCodeGenerationTests {
         #expect(generated.contains("guard"))
         #expect(!generated.contains("func _enabledActions"))
         #expect(!generated.contains("func _isEnabled"))
-        #expect(!model.program.layout.actions.contains {
+        #expect(!model.program.behavior.actions.contains {
             $0.declaration.name == CompilerControlSymbol.terminatingAction.rawValue
         })
-        let advance = try #require(model.program.layout.actions.first {
+        let advance = try #require(model.program.behavior.actions.first {
             $0.declaration.name == "advance"
         })
         #expect(!generated.contains("func isTerminated()"))

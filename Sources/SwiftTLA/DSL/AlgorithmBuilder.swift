@@ -1313,7 +1313,7 @@ package func Let<Value: TLAValueType>(
 ) -> StepStatement {
     let variable = generatedBinderName(file: file, line: line, column: column)
     let bound = WithValue<Value>(expression: .variable(variable))
-    return StepStatement(model: .letBinding(variable: variable, value: value.stateExpr, body(bound).map(\.model)))
+    return StepStatement(model: .letBinding(variable: .local(variable), value: value.stateExpr, body(bound).map(\.model)))
 }
 
 package func Let<Value: TLAValueType>(

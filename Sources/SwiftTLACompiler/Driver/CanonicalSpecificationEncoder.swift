@@ -27,7 +27,8 @@ struct CanonicalSpecificationEncoder {
         preservesActionEvaluation = !spec.checkingRegisters.isEmpty
         field("spec.name", spec.name)
         let layout = DeclTable(source: spec)
-        field("declarationLayout", layout.canonicalEncoding)
+        field("declarationLayout", layout.canonicalEncoding(
+            actions: SourceActionDeclarations(spec.actions, controlLocations: layout.controlLocations)))
         list("variables", spec.variables, canonicalVariable)
         let controlFields = spec.variables.filter(\.isControl).map(\.name)
         if !controlFields.isEmpty { list("controlFields", controlFields) { $0 } }
@@ -233,7 +234,7 @@ struct CanonicalSpecificationEncoder {
     private func canonicalAction(_ action: NamedAction) -> String {
         return node("action", [
             action.name,
-            canonicalActionExpression(action.body, displacedAssignmentTargets: action.displacedAssignmentTargets),
+            canonicalActionExpression(action.body),
             canonicalList(action.bindings.map {
                 node("action-binding", [
                     $0.name,
@@ -268,13 +269,8 @@ struct CanonicalSpecificationEncoder {
         node("expression", [alphaKey(expression)])
     }
 
-    private func canonicalActionExpression(
-        _ expression: ActionExpr,
-        bindingNames: [String] = [],
-        displacedAssignmentTargets: [String: String] = [:]
-    ) -> String {
-        node("action", [alphaKey(expression, bindingNames: bindingNames,
-            preservingEvaluation: preservesActionEvaluation, displacedAssignmentTargets: displacedAssignmentTargets)])
+    private func canonicalActionExpression(_ expression: ActionExpr) -> String {
+        node("action", [alphaKey(expression, bindingNames: [], preservingEvaluation: preservesActionEvaluation)])
     }
 
     private func canonicalTemporal(_ expression: TemporalCondition<StateExpr>) -> String {
