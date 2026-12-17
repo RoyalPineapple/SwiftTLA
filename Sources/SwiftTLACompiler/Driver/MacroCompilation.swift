@@ -83,7 +83,7 @@ package final class MacroCompilation: Sendable {
             ids.formUnion(predicate.enabledActions)
         }
         for mapping in program.refinements.flatMap({ $0.variableMappings }) {
-            ids.formUnion(mapping.enabledActions)
+            ids.formUnion(mapping.query.enabledActions)
         }
         for mapping in program.generatedRefinements.flatMap({ $0.parameters + $0.state }) {
             ids.formUnion(mapping.value.enabledActions)

@@ -4,6 +4,8 @@ The compiler resolves a Swift model into one program for native execution and fo
 
 ## Validation policy
 
+**When two pieces of information must always agree, store their relationship in one place.** Give the relationship one owner. Derive lookup tables and output views from it. Keep independent evidence independent.
+
 **Never discard a semantic decision a later pass will need to make again.** Preserve the selected declaration, operation, conversion or failure payload in the resolved program. A consumer chooses how to emit it. When an independent check recomputes an expected result, keep its inputs independent of the decision under test.
 
 For every proposed check, ask whether a different representation could make the invalid combination impossible. Prefer required fields, scoped references and restricted constructors when all producers can use them. Validate external input where it enters the compiler. Check properties that depend on the complete program after specialization and properties that depend on live state at execution.

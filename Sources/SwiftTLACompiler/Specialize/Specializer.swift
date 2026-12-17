@@ -110,9 +110,7 @@ private final class Specializer {
                 definitionName: $0.definitionName, expression: try root($0.expression))
         }
         let refinements = try checked.refinements.map { refinement in
-            CompiledRefinementProgram(id: refinement.id, name: refinement.name, instance: refinement.instance,
-                operator: refinement.operator, abstract: refinement.abstract,
-                variableMappings: try refinement.variableMappings.map { try $0.map(root) })
+            try refinement.mapQueries { _, expression in try root(expression) }
         }
         let generatedRefinements = try checked.generatedRefinements.map { refinement in
             try refinement.map(root)

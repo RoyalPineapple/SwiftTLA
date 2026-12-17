@@ -313,13 +313,16 @@ extension SwiftEmitter {
                 """)
                 // Every mapped variable reads the one snapshot `state`.
                 let (projections, values) = try projectingStateOnce { emitter in
-                    try refinement.variableMappings.enumerated().map { offset, query in
-                        let type = try emitter.swiftType(query.expression.resultType)
-                        return "let value\(offset): \(type) = \(try emitter.expression(query.expression))"
+                    try refinement.variableMappings.map { binding in
+                        let expression = binding.query.expression
+                        let type = try emitter.swiftType(expression.resultType)
+                        return "let value\(binding.target.id.ordinal): \(type) = \(try emitter.expression(expression))"
                     }
                 }
-                let arguments = abstractModel.api.variables.enumerated().map {
-                    "\($0.element.argumentLabel): value\($0.offset)"
+                let arguments = try refinement.variableMappings.map { binding in
+                    let target = binding.target
+                    let field = try GeneratedMachineAPI.Variable(formalName: target.declaration.name, id: target.id)
+                    return "\(field.argumentLabel): value\(target.id.ordinal)"
                 }.joined(separator: ", ")
                 declarations += try fragments.declarations("""
                 private func _mapRefinement\(index)(_ state: Snapshot) throws -> \(name) {

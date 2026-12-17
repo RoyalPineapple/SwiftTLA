@@ -531,26 +531,17 @@ package struct TypeChecker: Sendable {
             }
         }
         let refinements = try inputs.refinements.map { refinement in
-            let declarations = refinement.abstract.layout.variables
-            guard declarations.count == refinement.variableMappings.count else {
-                throw CompilationDiagnostic(code: .incompleteRefinementMapping, stage: .binding,
-                    path: "refinements.\(refinement.name).mappings",
-                    expected: "one mapping for each abstract variable", actual: "mapping count differs",
-                    nextSafeAction: "Map every abstract variable before generating native code.")
-            }
-            let mappings = try zip(declarations, refinement.variableMappings).map { variable, mapping in
+            try refinement.mapQueries { variable, expression in
                 do {
-                    return try mapping.map {
-                        try checkOperand($0, expected: refinement.abstract.variableTypes[variable.id]!)
+                    guard let expected = refinement.abstract.variableTypes[variable.id] else {
+                        throw CompiledValueType.diagnostic("refinement", "missing abstract target type")
                     }
+                    return try checkOperand(expression, expected: expected)
                 } catch let diagnostic as CompilationDiagnostic {
                     throw Self.contextualDiagnostic("refinements.\(refinement.name).mappings.\(variable.declaration.name)",
                         causedBy: diagnostic)
                 }
             }
-            return CompiledRefinementProgram(id: refinement.id, name: refinement.name, instance: refinement.instance,
-                operator: refinement.operator, abstract: refinement.abstract,
-                variableMappings: mappings)
         }
         let generatedRefinements = try inputs.generatedRefinements.map { refinement in
             try refinement.mapBindings { binding in

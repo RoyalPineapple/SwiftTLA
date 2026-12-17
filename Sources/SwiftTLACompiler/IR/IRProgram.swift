@@ -288,7 +288,29 @@ package struct CompiledRefinementProgram: Sendable {
     let instance: ModuleInstanceID
     let `operator`: RefinementDecl.Operator
     package let abstract: IRProgram
-    package let variableMappings: [CompiledStateQuery]
+    package private(set) var variableMappings: [BoundRefinementVariable]
+
+    init(source: CompiledRefinement, abstract: IRProgram) throws {
+        guard source.abstract.identity == abstract.identity else {
+            throw CompilationDiagnostic(code: .compilationIdentityMismatch, stage: .binding,
+                path: "refinements.\(source.name).mappings", expected: "the mapped abstract module",
+                actual: "a different abstract program", nextSafeAction: "Compile the abstract module with its original configuration.")
+        }
+        id = source.id
+        name = source.name
+        instance = source.instance
+        self.operator = source.operator
+        self.abstract = abstract
+        variableMappings = source.variableMappings
+    }
+
+    func mapQueries(_ transform: (CompiledVariableLayout, IRExpr) throws -> IRExpr) rethrows -> Self {
+        var result = self
+        result.variableMappings = try variableMappings.map { binding in
+            try binding.map { try transform(binding.target, $0) }
+        }
+        return result
+    }
 }
 
 extension IRProgram {
@@ -338,6 +360,16 @@ extension IRProgram {
             }
         }
         for id in localFunctionScopes.keys.sorted(by: { $0.ordinal < $1.ordinal }) {
+        for refinement in refinements {
+            for mapping in refinement.variableMappings {
+                // A mapped record can keep its own declared type, so the two types agree when merging adds nothing.
+                let type = mapping.query.expression.resultType
+                if let expected = refinement.abstract.variableTypes[mapping.target.id],
+                   (try? CompiledValueType.merge(type, expected)) == type { continue }
+                throw Self.incompleteResolution("refinements.\(refinement.name).mappings.\(mapping.target.declaration.name)",
+                    "the mapped value does not have the type of the abstract variable")
+            }
+        }
             let path = "function[\(id.ordinal)].localScope"
             guard functions.indices.contains(id.ordinal) else {
                 throw Self.incompleteResolution(path, "no resolved declaration for the local scope")

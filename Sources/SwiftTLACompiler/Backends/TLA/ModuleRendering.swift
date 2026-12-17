@@ -505,13 +505,8 @@ extension IRProgram {
                 structuralPath: path, reserving: nestedModuleNames)
             nestedModuleNames.insert(abstract.moduleName)
             nestedModuleNames.formUnion(abstract.imports.map(\.name))
-            guard refinement.abstract.layout.variables.count == refinement.variableMappings.count else {
-                throw CompilationDiagnostic(code: .incompleteRefinementMapping, stage: .rendering,
-                    path: "export.\(name).refinements.\(refinement.name)", expected: "one resolved mapping per abstract variable",
-                    actual: "mapping count differs", nextSafeAction: "Resolve all variable mappings before typed export.")
-            }
-            var mappings = try zip(refinement.abstract.layout.variables, refinement.variableMappings).map {
-                try ($0.formalName, renderer.stateSource($1.expression))
+            var mappings = try refinement.variableMappings.map {
+                try ($0.target.formalName, renderer.stateSource($0.query.expression))
             }
             for parameter in refinement.abstract.layout.parameters {
                 guard let concrete = layout.parameters.first(where: { $0.reference == parameter.reference }),

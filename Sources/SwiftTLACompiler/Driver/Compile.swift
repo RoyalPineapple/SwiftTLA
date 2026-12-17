@@ -351,8 +351,7 @@ extension TLASpec {
         let propertyNames = Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) })
         semantics.behavior.resolvePropertyNames(propertyNames)
         let resolvedRefinements = refinements.map {
-            CompiledRefinement(id: $0.id, name: propertyNames[$0.id]!, instance: $0.instance,
-                operator: $0.operator, abstract: $0.abstract, variableMappings: $0.variableMappings)
+            $0.named(propertyNames[$0.id]!)
         }
         let resolvedGenerated = compiledGenerated.map {
             CompiledGeneratedModelRefinement(id: $0.id, name: propertyNames[$0.id]!, instanceName: $0.instanceName,
@@ -775,13 +774,14 @@ extension TLASpec {
             // A TLC exploration constraint is configuration, not part of C!Spec.
             specialized.constraints = []
             specialized.actionConstraints = []
-            return .init(
+            return try CompiledRefinement(
                 id: property.id,
                 name: refinement.name,
                 instance: instanceID,
                 operator: refinement.operator,
-                abstract: try specialized.compile(),
-                variableMappings: try abstractModule.variables.map { variable in
+                abstract: specialized.compile(),
+                bind: { target in
+                    let variable = target.declaration
                     guard let source = mappings[variable.name] else {
                         throw CompilationDiagnostic(
                             code: .incompleteRefinementMapping,

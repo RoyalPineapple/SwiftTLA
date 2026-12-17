@@ -116,8 +116,41 @@ struct RefinementDeclarationTests {
     #expect(refinement.name == "Refines")
     #expect(refinement.abstract.variableTypes.values.allSatisfy { $0 == .int })
     #expect(refinement.variableMappings.count == 1)
-    #expect(refinement.variableMappings.first?.expression.resultType == .int)
+    #expect(refinement.variableMappings.first?.query.expression.resultType == .int)
     #expect(refinement.abstract.behavior.actions.count == 1)
+  }
+
+  @Test("a mapping cannot bind to a variable with the same name and type in another abstract module")
+  func rejectsForeignAbstractOwner() throws {
+    let value = Var<Int>("value")
+    func abstract(_ name: String) -> TLASpec {
+      TLASpec(name) {
+        Variable(value, 0)
+        Action("stay") { value.stays }
+      }
+    }
+    let instance = Instance("Target", of: abstract("Owner"))
+    let count = Var<Int>("count")
+    let concrete = TLASpec("Concrete") {
+      Variable(count, 0)
+      Action("stay") { count.stays }
+      instance
+      Refinement(_name: "Refines", instance: instance, mappings: [.init(value, from: count)])
+    }
+    let refinement = try #require(try concrete.compile().refinements.first)
+    let owner = try IRProgram(inputs: SourceTypeResolver().resolve(in: refinement.abstract))
+    let bound = try CompiledRefinementProgram(source: refinement, abstract: owner)
+    #expect(bound.variableMappings.map(\.target.declaration.name) == ["value"])
+
+    let foreign = try IRProgram(inputs: SourceTypeResolver().resolve(in: abstract("Foreign").compile()))
+    #expect(foreign.layout.variables.map(\.declaration.name) == ["value"])
+    do {
+      _ = try CompiledRefinementProgram(source: refinement, abstract: foreign)
+      Issue.record("A mapping was bound to a variable of another module")
+    } catch let diagnostic as CompilationDiagnostic {
+      #expect(diagnostic.code == .compilationIdentityMismatch)
+      #expect(diagnostic.path == "refinements.Refines.mappings")
+    }
   }
 
   @Test("direct module rendering follows a linked behavior and refuses a target without one", arguments: [
@@ -310,7 +343,7 @@ struct RefinementDeclarationTests {
     let compilation = try concrete.compile()
     let refinement = try #require(compilation.refinements.first)
     let mapping = try #require(refinement.variableMappings.first)
-    #expect(mapping.enabledActions == Set(compilation.semantics.behavior.actions.map(\.id)))
+    #expect(mapping.query.enabledActions == Set(compilation.semantics.behavior.actions.map(\.id)))
   }
 
   @Test("refinement owns instance substitutions")

@@ -1830,5 +1830,15 @@
     "expect_layer": "tests",
     "expect_test": "ConstraintBoundaryEvaluationTests/boundaryOverflowRetainsUnreadWrite",
     "why": "The original action and overflow operands survive, but the matched failed site and earlier unread write of 7 disappear."
+  },
+  {
+    "id": "refinement-mapping-binds-foreign-abstract-module",
+    "construct": "refinement mapping",
+    "file": "Sources/SwiftTLACompiler/IR/IRProgram.swift",
+    "find": "guard source.abstract.identity == abstract.identity else {",
+    "replace": "guard source.abstract.layout.variables.count == abstract.layout.variables.count else {",
+    "expect_layer": "tests",
+    "expect_test": "RefinementDeclarationTests/rejectsForeignAbstractOwner",
+    "why": "A mapping for one module binds to the same-named variable of another, and the refinement is checked against the wrong behavior."
   }
 ]

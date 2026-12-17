@@ -22,7 +22,7 @@ extension IRProgram {
         for refinement in refinements {
             let scope = IRStructuralScope(.refinement(refinement.name))
             for mapping in refinement.variableMappings {
-                try visit(mapping.expression, scope, .refinementMapping)
+                try visit(mapping.query.expression, scope, .refinementMapping)
             }
         }
         for refinement in generatedRefinements {
