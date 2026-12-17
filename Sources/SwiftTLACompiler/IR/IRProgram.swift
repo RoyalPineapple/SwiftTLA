@@ -121,7 +121,8 @@ package struct IRProgram: Sendable {
         let generatedRefinements: [CompiledGeneratedModelRefinement]
         let enums: CompiledEnums
         var projections: [ResolvedProjectionPair: ResolvedReadProjection]
-        var checkedProjectionRoutes = CheckedProjectionRoutes()
+        /// Only the specializer plans these routes. No later pass can change one.
+        let checkedProjectionRoutes: CheckedProjectionRoutes
         let variableTypes: [VariableID: CompiledValueType]
         let checkingRegisterTypes: [CheckingRegisterID: CompiledValueType]
         let bindingTypes: [BinderID: CompiledValueType]
