@@ -31,7 +31,7 @@ A dictionary keyed by destination loses the first write. To detect a stale read 
 
 ## Program publication
 
-Type checking can finish before the concrete instances of a generic function are known. The [pipeline](Driver/Pipeline.swift) separates checked input, specialized storage and the sealed program accepted by emitters. Final validation covers references, declarations, initialization, domains and postconditions.
+Type checking can finish before the concrete instances of a generic function are known. The [pipeline](Driver/Pipeline.swift) separates checked input, specialized storage and the sealed program accepted by emitters. Final validation covers references, declarations, binder scopes, initialization, domains and postconditions.
 
 An in-range slot establishes that a declaration exists. Establishing ownership also requires its originating scope or a validated import mapping. Exercise the same ordinal in two scopes, a missing declaration, a foreign control destination and a valid polymorphic call. A lookup can be removed once every construction and rewrite path preserves the stronger reference.
 

@@ -1900,5 +1900,25 @@
     "expect_layer": "tests",
     "expect_test": "ProcessTurnPlanTests/payloadReadsEnabledness",
     "why": "The plan is the only place that refuses this operand. Without it the turn reaches the one-body step, which receives fields and not the whole snapshot that ENABLED reads."
+  },
+  {
+    "id": "sibling-scope-read-accepted-by-type-checker",
+    "construct": "lexical scope: lowered program entering type checking",
+    "file": "Sources/SwiftTLACompiler/TypeCheck/TypeChecker.swift",
+    "find": "        try inputs.requireBindersInScope()\n",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "LexicalScopeBoundaryTests/checksAlternativeScope",
+    "why": "One alternative of a choice reads the value that the other alternative wrote. The two binders have the same type, so type checking accepts the read."
+  },
+  {
+    "id": "sibling-scope-read-published",
+    "construct": "lexical scope: publication of the specialized program",
+    "file": "Sources/SwiftTLACompiler/IR/IRProgram.swift",
+    "find": "        var scopes = BinderScopeCheck(parameters: layout.parameters)\n        for root in roots { try scopes.require(root.expression, in: root.scope, at: path(of: root.scope.owner)) }\n",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "LexicalScopeBoundaryTests/sealsAlternativeScope",
+    "why": "Specialization replaces binders. A read left outside the scope of its declaration reaches both emitters and names a value that does not exist there."
   }
 ]

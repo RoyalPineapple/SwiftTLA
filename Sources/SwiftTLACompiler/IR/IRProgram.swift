@@ -342,11 +342,11 @@ extension IRProgram {
 
     private func validateResolution() throws {
         try validateCatalogs()
-        var pending: [IRExpr] = []
+        var roots: [(expression: IRExpr, scope: IRStructuralScope)] = []
         let variables = Set(layout.variables.map(\.id))
         try visitExpressionRoots(observe: { node, scope in
             try validateStructuralNode(node, in: scope, variables: variables)
-        }) { expression, _, _ in pending.append(expression) }
+        }) { expression, scope, _ in roots.append((expression, scope)) }
         for (index, function) in functions.enumerated() {
             for (offset, parameter) in function.parameters.enumerated() where !parameter.type.resolved {
                 throw CompiledValueType.unresolvedDiagnostic(parameter.type, at: "function[\(index)].parameter[\(offset)]")
@@ -356,10 +356,13 @@ extension IRProgram {
             }
         }
         let locations = Set(layout.controlLocations.map(\.id))
-        _ = try containsExpression(in: pending) { expression in
+        _ = try containsExpression(in: roots.map(\.expression)) { expression in
             try validateResolvedExpression(expression, locations: locations)
             return false
         }
+        // Specialization replaces captured binders with parameters, so check the scopes that the emitters will see.
+        var scopes = BinderScopeCheck(parameters: layout.parameters)
+        for root in roots { try scopes.require(root.expression, in: root.scope, at: path(of: root.scope.owner)) }
         for refinement in refinements {
             for mapping in refinement.variableMappings {
                 // A mapped record can keep its own declared type, so the two types agree when merging adds nothing.
@@ -442,15 +445,15 @@ extension IRProgram {
     ) throws {
         switch node {
         case .action(let action):
-            try action.body.verifyBranchwiseContinuation(at: actionBodyPath(action.id))
+            try action.body.verifyBranchwiseContinuation(at: path(of: scope.owner))
         case .actionDestination(let target):
             guard variables.contains(target) else {
-                throw Self.incompleteResolution(actionBodyPath(scope),
+                throw Self.incompleteResolution(path(of: scope.owner),
                     "no state declaration for destination \(target.ordinal)")
             }
         case .actionBinder(let binder):
             guard binderNames[binder] != nil else {
-                throw Self.incompleteResolution(actionBodyPath(scope), "no declaration for binder \(binder.ordinal)")
+                throw Self.incompleteResolution(path(of: scope.owner), "no declaration for binder \(binder.ordinal)")
             }
         case .plusCalProcedure(let id):
             guard let declaration = layout.procedure(id), declaration.algorithm == authoredAlgorithm?.algorithmName else {
@@ -458,11 +461,11 @@ extension IRProgram {
             }
         case .plusCalDestination(let target):
             guard variableTypes[target] != nil else {
-                throw Self.incompleteResolution(plusCalPath(scope), "no state declaration for destination \(target.ordinal)")
+                throw Self.incompleteResolution(path(of: scope.owner), "no state declaration for destination \(target.ordinal)")
             }
         case .plusCalStep(let label):
             guard let owner = plusCalOwner(scope), layout.controlLocation(label)?.owner == owner else {
-                throw Self.incompleteResolution(plusCalPath(scope), "step \(label.ordinal) belongs to a different or missing control owner")
+                throw Self.incompleteResolution(path(of: scope.owner), "step \(label.ordinal) belongs to a different or missing control owner")
             }
         case .plusCalTransfer(let id):
             guard let algorithm = authoredAlgorithm?.algorithmName,
@@ -470,31 +473,13 @@ extension IRProgram {
                   let destination = layout.controlLocation(id),
                   destination.owner == owner || destination.owner == .generated(algorithm: algorithm,
                       purpose: CompilerControlSymbol.done.rawValue) else {
-                throw Self.incompleteResolution(plusCalPath(scope), "exit \(id.ordinal) belongs to a different or missing control owner")
+                throw Self.incompleteResolution(path(of: scope.owner), "exit \(id.ordinal) belongs to a different or missing control owner")
             }
         case .plusCalCall(let id, let count):
             guard let procedure = authoredAlgorithm?.procedures.first(where: { $0.id == id }),
                   procedure.parameters.count == count else {
-                throw Self.incompleteResolution(plusCalPath(scope), "call \(id.ordinal) has no matching procedure signature")
+                throw Self.incompleteResolution(path(of: scope.owner), "call \(id.ordinal) has no matching procedure signature")
             }
-        }
-    }
-
-    private func actionBodyPath(_ id: ActionID) -> String {
-        "actions.\(self[id].declaration.name).body"
-    }
-
-    private func actionBodyPath(_ scope: IRStructuralScope) -> String {
-        if case .action(let id) = scope.owner { return actionBodyPath(id) }
-        return "actions"
-    }
-
-    private func plusCalPath(_ scope: IRStructuralScope) -> String {
-        switch scope.owner {
-        case .sequential: "authoredPlusCal.sequentialSteps"
-        case .process(let index): "authoredPlusCal.processes[\(index)]"
-        case .procedure(let id): "authoredPlusCal.procedures[\(id.ordinal)]"
-        default: "authoredPlusCal"
         }
     }
 

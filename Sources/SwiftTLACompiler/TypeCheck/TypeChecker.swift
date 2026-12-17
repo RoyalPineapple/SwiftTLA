@@ -348,6 +348,7 @@ package struct TypeChecker: Sendable {
     }
 
     package mutating func checkProgram() throws -> CheckedIR {
+        try inputs.requireBindersInScope()
         var checkingRegisterInitializations: [CheckingRegisterID: IRExpr] = [:]
         for register in inputs.layout.checkingRegisters {
             guard let type = inputs.checkingRegisterTypes[register.id], type.resolved,
