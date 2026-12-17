@@ -56,7 +56,7 @@ extension ParserSession {
         if let written, let kind = resolved?.baseName.text, ["weakForEachProcess", "strongForEachProcess"].contains(kind) {
             let strength = kind == "strongForEachProcess" ? "strong" : "weak"
             throw SourceParseDiagnostic(message: "Write a process family's fairness on the process: "
-                + "`@Process(\"Name\", fairness: .\(strength))`, or `.\(strength)(excluding: [Position.turn])` to leave out turns.",
+                + "`@Process(\"Name\", fairness: .\(strength))`, and mark a turn that is left out with `@Unfair`.",
                 source: written)
         }
         guard let call = written, let operation = resolved, ["weak", "strong"].contains(operation.baseName.text),

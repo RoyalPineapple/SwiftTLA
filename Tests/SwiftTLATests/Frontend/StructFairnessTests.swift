@@ -140,7 +140,7 @@ struct StructFairnessTests {
         }
     }
 
-    private static func family(fairness: String, extra: String = "") -> String {
+    private static func family(fairness: String, extra: String = "", restMark: String = "") -> String {
         """
         @TLAModel struct FairFamily {
             var value = 0
@@ -154,7 +154,7 @@ struct StructFairnessTests {
                 }
             }
 
-            func rest(_ member: Int) {}
+            \(restMark)func rest(_ member: Int) {}
             mutating func work(_ member: Int) { value = member }
             \(extra)
         }
@@ -164,11 +164,12 @@ struct StructFairnessTests {
     @Test("Fairness on a family's @Process makes each member fair over its turns, without the excluded ones", arguments: [
         (".weak", AlgorithmFairness.weak, [String]()),
         (".strong", AlgorithmFairness.strong, [String]()),
-        (".weak(excluding: [Position.rest])", AlgorithmFairness.weak, ["rest"]),
-        (".strong(excluding: [Position.rest])", AlgorithmFairness.strong, ["rest"])
+        (".weak", AlgorithmFairness.weak, ["rest"]),
+        (".strong", AlgorithmFairness.strong, ["rest"])
     ])
     func processFairness(written: String, policy: AlgorithmFairness, excluded: [String]) throws {
-        let spec = try CompiledModel(source: Self.family(fairness: written), declarationNamed: "FairFamily").parsedSpecification
+        let source = Self.family(fairness: written, restMark: excluded.isEmpty ? "" : "@Unfair ")
+        let spec = try CompiledModel(source: source, declarationNamed: "FairFamily").parsedSpecification
         let processes = spec.sourceAlgorithms.flatMap(\.model.processes)
         try #require(processes.count == 1)
         #expect(processes[0].fairness == policy)
@@ -185,12 +186,9 @@ struct StructFairnessTests {
         }
     }
 
-    @Test("Process fairness names the family's own turns once, by position", arguments: [
-        (".weak(excluding: [])", "Process fairness is `.weak` or `.strong`"),
-        (".weakForEach", "Process fairness is `.weak` or `.strong`"),
-        (".weak(excluding: [.rest])", "Name an excluded turn by its position"),
-        (".weak(excluding: [Position.missing])", "Exclude an awaited turn of this process."),
-        (".weak(excluding: [Position.rest, Position.rest])", "Exclude each process turn only once.")
+    @Test("Process fairness is one word; a left-out turn carries its own mark", arguments: [
+        (".weak(excluding: [Position.rest])", "Process fairness is `.weak` or `.strong`"),
+        (".weakForEach", "Process fairness is `.weak` or `.strong`")
     ])
     func rejectsProcessFairness(written: String, message: String) {
         let reason = rejection(Self.family(fairness: written), model: "FairFamily")

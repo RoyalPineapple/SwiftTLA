@@ -13,11 +13,9 @@ extension StructModelSyntax {
         /// `fairness:` on the family's `@Process`.
         var fairness: Fairness?
 
-        /// One obligation per member over its turns, without the turns written in `excluding:`.
+        /// One obligation per member over its turns, without the turns marked `@Unfair`.
         struct Fairness {
             let strong: Bool
-            /// As written, `Position.outside`. The parser resolves each against the process's turns.
-            let excluded: [MemberAccessExprSyntax]
         }
 
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
@@ -200,32 +198,15 @@ extension StructModelSyntax {
         return result
     }
 
-    /// `.weak` or `.strong`, either with `excluding: [Position.turn, ...]`. The written form is kept for the parser, which
-    /// knows the process's turns.
+    /// `.weak` or `.strong`. A turn where a member may stop forever carries `@Unfair` itself: Swift cannot name a turn
+    /// from inside the attribute, because the `Position` enum is written by the macro.
     private static func processFairness(_ expression: ExprSyntax) throws -> ProcessMethod.Fairness {
-        let usage = "Process fairness is `.weak` or `.strong`, or `.weak(excluding: [Position.turn])` to leave out turns."
-        if let kind = expression.as(MemberAccessExprSyntax.self), kind.base == nil, kind.declName.argumentNames == nil,
-           ["weak", "strong"].contains(kind.declName.baseName.text) {
-            return .init(strong: kind.declName.baseName.text == "strong", excluded: [])
+        guard let kind = expression.as(MemberAccessExprSyntax.self), kind.base == nil, kind.declName.argumentNames == nil,
+              ["weak", "strong"].contains(kind.declName.baseName.text) else {
+            throw SourceParseDiagnostic(message: "Process fairness is `.weak` or `.strong`. "
+                + "Mark a turn where a member may stop forever with `@Unfair`.", source: expression)
         }
-        guard let call = expression.as(FunctionCallExprSyntax.self),
-              let kind = call.calledExpression.as(MemberAccessExprSyntax.self), kind.base == nil,
-              kind.declName.argumentNames == nil, ["weak", "strong"].contains(kind.declName.baseName.text),
-              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "excluding",
-              let list = argument.expression.as(ArrayExprSyntax.self), !list.elements.isEmpty else {
-            throw SourceParseDiagnostic(message: usage, source: expression)
-        }
-        var excluded: [MemberAccessExprSyntax] = []
-        for element in list.elements {
-            guard let turn = element.expression.as(MemberAccessExprSyntax.self), turn.declName.argumentNames == nil,
-                  turn.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Position" else {
-                throw SourceParseDiagnostic(message: "Name an excluded turn by its position, as in `Position.outside`.",
-                    source: element)
-            }
-            excluded.append(turn)
-        }
-        return .init(strong: kind.declName.baseName.text == "strong", excluded: excluded)
+        return .init(strong: kind.declName.baseName.text == "strong")
     }
 }
 

@@ -208,7 +208,8 @@ struct GeneratedIntegerChoiceAlgorithm {
     }
 
     mutating func choose(_ process: Node) throws {
-        selected = try oneOf(1...3)
+        let value = try oneOf(1...3)
+        selected = value
     }
 }
 

@@ -359,7 +359,7 @@ receiver's generated `Action.Delivery` member.
 | Swift authoring | Formal role |
 | --- | --- |
 | `@Process` method | Sequential algorithm body, or a process family when its parameter has a domain |
-| `@Process(..., fairness: .weak)` or `.strong` on a family | `fair process` or `fair+ process`; each turn in `excluding: [Position.turn]` gets a `:-` label |
+| `@Process(..., fairness: .weak)` or `.strong` on a family | `fair process` or `fair+ process`; each turn marked `@Unfair` gets a `:-` label |
 | Await of a synchronous turn | One labeled atomic step |
 | `try require(predicate)` | An enabling guard at the point where it appears |
 | Assignment | Sequential write in the reached turn |
@@ -449,8 +449,8 @@ actions enabled infinitely often.
   its arguments.
 - One process family: `@Process("Bakery", fairness: .weak)` or `.strong`
   gives each member one obligation over its turns, like a PlusCal
-  `fair process`. `.weak(excluding: [Position.outside])` leaves out turns
-  where a member may stop forever, like PlusCal's `ncs:-` label.
+  `fair process`. `@Unfair` on a turn leaves out a turn where a member
+  may stop forever, like PlusCal's `ncs:-` label.
 - Anything else is a typed `@Fairness` property: the whole next step
   (`.weak(.next)`, with `on:` or `preserving:`), a group of actions taken
   together (`.weak(anyOf: [...])`), a rule quantified over a method

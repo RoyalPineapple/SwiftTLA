@@ -3,24 +3,20 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 extension ParserSession {
-    /// `fairness:` on a family's `@Process`: one obligation per member over its turns, without the excluded ones.
+    /// `fairness:` on a family's `@Process`: one obligation per member over its turns, without the `@Unfair` ones.
     func processFairness(_ process: StructModelSyntax.ProcessMethod, model: StructModelSyntax)
         throws(SourceParseDiagnostic) -> (AlgorithmFairness, [AlgorithmLabelModel]) {
-        guard let fairness = process.fairness else { return (.none, []) }
-        var excluded: [AlgorithmLabelModel] = []
-        for turn in fairness.excluded {
-            guard let action = model.actions.first(where: {
-                $0.isProcessTurn && $0.swiftName == turn.declName.baseName.sourceIdentifierName
-            }) else {
-                throw SourceParseDiagnostic(message: "Exclude an awaited turn of this process.", source: turn)
-            }
-            let label = AlgorithmLabelModel(name: action.formalName)
-            guard !excluded.contains(label) else {
-                throw SourceParseDiagnostic(message: "Exclude each process turn only once.", source: turn)
-            }
-            excluded.append(label)
+        let unfair = model.actions.filter {
+            $0.isProcessTurn && StructModelSyntax.attribute(named: "Unfair", in: $0.function.attributes) != nil
         }
-        return (fairness.strong ? .strong : .weak, excluded)
+        guard let fairness = process.fairness else {
+            if let turn = unfair.first {
+                throw SourceParseDiagnostic(message: "@Unfair leaves a turn out of its process's fairness. "
+                    + "Give the process `fairness: .weak` or `.strong`, or remove the mark.", source: turn.function.name)
+            }
+            return (.none, [])
+        }
+        return (fairness.strong ? .strong : .weak, unfair.map { AlgorithmLabelModel(name: $0.formalName) })
     }
 
     func decodeProcessFinished(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {

@@ -6,7 +6,7 @@ import SwiftTLAMacros
 struct ProcessFairnessExemptionModel {
     var entered = false
 
-    @Process("processFairnessExemption", label: "ProcessFairnessExemption", fairness: .weak(excluding: [Position.ncs]))
+    @Process("processFairnessExemption", label: "ProcessFairnessExemption", fairness: .weak)
     static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await ncs(member)
@@ -14,7 +14,7 @@ struct ProcessFairnessExemptionModel {
         }
     }
 
-    func ncs(_ member: Int) {}
+    @Unfair func ncs(_ member: Int) {}
 
     mutating func cs(_ member: Int) {
         entered = member == 0

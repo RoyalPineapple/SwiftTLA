@@ -81,8 +81,8 @@ private func trapFinding(model: String, signal: CInt, checked: ExitTest.Result, 
     }
     switch traced.exitStatus {
     case .signal:
-        return TraceLog(ChildOutput(traced.standardErrorContent).text).finding(model: model) + "\n" + stopped
-            + runtimeMessages(traced.standardErrorContent)
+        return TraceLog(ChildOutput(traced.standardErrorContent).text)
+            .finding(model: model, detail: runtimeMessages(traced.standardErrorContent)) + "\n" + stopped
     case .exitCode(CheckChildExit.held.rawValue):
         // The traced run visits the states in its own order and stops at the state limit like the check does,
         // so it can miss a trap that depends on which states the check reached first.

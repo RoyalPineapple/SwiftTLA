@@ -117,7 +117,7 @@ process migration and its parity checks visible.
 | Inductive starts | `@SwiftTLAMacros.Initial` on the selected `@Invariant`, with domains for every initial field |
 | Fairness per action argument | `@Action("Label", fairness: .weakForEach)` or `.strongForEach` |
 | Fairness for a disjunction of actions | `@Fairness` with `.weak(anyOf: [.take, .release])` or `.strong(anyOf: ...)` |
-| Weak fairness per process | `@Process("Bakery", fairness: .weak(excluding: [Position.outside]))` for a process family, or `fairness: .weak` |
+| Weak fairness per process | `@Process("Bakery", fairness: .weak)` for a process family; `@Unfair` on a turn where a member may stop forever |
 | TLA+ `ASSUME` / TLC `CONSTRAINT` | `@Assumption` / `@Constraint` Boolean properties |
 | Safety or liveness claim | `@Invariant("Name")` or `@Temporal("Name")` |
 

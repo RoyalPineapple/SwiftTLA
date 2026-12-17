@@ -38,14 +38,14 @@ private func chainConfiguration<Key: TLAKey>(_ a: Key, _ b: Key, _ c: Key, empty
 
 private func checkChainExecution<Key: TLAKey>(_ configuration: KeyedChains<Key>.Configuration) throws {
     var machine = try KeyedChains<Key>.Machine.makeMachine(configuration: configuration)
-    #expect(machine.state.heldChains == configuration.chains)
+    #expect(machine.state.chains == configuration.chains)
     #expect(machine.state.last.isEmpty && machine.state.seen.isEmpty && machine.state.visited == 0)
     for (index, expected) in configuration.expected.enumerated() {
         try machine.send(.qualify)
         #expect(machine.state.visited == index + 1)
         #expect(machine.state.last == expected)
         #expect(machine.state.seen == Set(configuration.expected.prefix(index + 1)))
-        #expect(machine.state.heldChains == configuration.chains)
+        #expect(machine.state.chains == configuration.chains)
     }
     #expect(machine.state.seen == configuration.expectedDistinct)
     #expect(machine.state.seen.count == 4)
@@ -161,8 +161,16 @@ struct KeyTypeParameterTests {
             SwiftTLA.ModelValue("k3"), emptyNamespace: emptyNamespace))
     }
 
-    @Test("configuration inputs retain symbolic domains for key sequences and their subsets")
+    @Test("both configuration routes retain symbolic domains for key sequences and their subsets")
     func nestedKeyConfigurationDomains() throws {
+        let scope = SpecificationScope()
+        _ = KeyedChains<SwiftTLA.ModelValue>.Configuration._parameters.register(in: scope)
+        let chains = try #require(scope.parameters.first { $0.reference.name == "chains" })
+        let distinct = try #require(scope.parameters.first { $0.reference.name == "expectedDistinct" })
+        let sequences = StateExpr.sequenceSet(.typeParameterValues("Key"))
+        #expect(chains.domain == .sequenceSet(sequences))
+        #expect(distinct.domain == .powerSet(sequences))
+
         let program = try CompiledModel(fixtureContentsOf: keyTypeParameterFixtures, declarationNamed: "KeyedChains").program
         let parameter = try #require(program.layout.parameters.first { $0.reference.name == "expectedDistinct" })
         let domain = try #require(program.behavior.parameterDomains[parameter.binder])
@@ -221,17 +229,18 @@ struct KeyTypeParameterTests {
     @Test("a key used as a dictionary key and compared for equality type-checks")
     func dictionaryOfKeysTypeChecks() throws {
         let source = try keyedVisit(replacing: "var last: [Key] = []", with: "var last: [Key: Int] = [:]")
-            .replacingOccurrences(of: "last.append(key)", with: "try require(seen.allSatisfy { other in other != key })")
-            .replacingOccurrences(of: "last.count == seen.count", with: "last.count == 0")
+            .replacingOccurrences(of: "Assign(state.last, to: state.last.appending(key))",
+                                  with: "Guard(state.seen.allSatisfy { other in other != key })")
+            .replacingOccurrences(of: "state.last.count == state.seen.count", with: "state.last.count == 0")
         let message = try rejection(source)
         #expect(message == nil, "\(message ?? "")")
     }
 
     @Test("filtering and quantifying over a set of keys type-checks: none depends on order")
     func setOperationsOverKeysTypeCheck() throws {
-        let source = try keyedVisit(replacing: "try require(!seen.contains(key))", with: """
-            try require(!seen.contains(key) && !keys.filter { other in other != key }.contains(key)
-                && keys.allSatisfy { other in other == key || other != key })
+        let source = try keyedVisit(replacing: "Guard(!state.seen.contains(key))", with: """
+            Guard(!state.seen.contains(key) && !config.keys.filter { other in other != key }.contains(key)
+                && config.keys.allSatisfy { other in other == key || other != key })
             """)
         let message = try rejection(source)
         #expect(message == nil, "\(message ?? "")")
@@ -253,20 +262,20 @@ struct KeyTypeParameterTests {
     }
 
     @Test("ordering keys is rejected: a key has no order",
-          arguments: ["last[0] < key", "key >= key", "last[0] <= last[1]"])
+          arguments: ["state.last[1] < key", "key >= key", "state.last[1] <= state.last[2]"])
     func orderingRejected(comparison: String) throws {
-        let source = try keyedVisit(replacing: "try require(!seen.contains(key))",
-                                    with: "try require(!seen.contains(key) && \(comparison))")
+        let source = try keyedVisit(replacing: "Guard(!state.seen.contains(key))",
+                                    with: "Guard(!state.seen.contains(key) && \(comparison))")
         let found = try #require(try diagnostic(source), "\(comparison)")
         #expect(found.code == .unsupportedTypeParameterOperation, "\(found)")
         #expect(found.actual.contains("type parameter Key supports equality only"), "\(found)")
     }
 
     @Test("arithmetic on keys is rejected: a key is not a number",
-          arguments: ["key + 1 == 2", "last[0] - key == 0"])
+          arguments: ["key + 1 == 2", "state.last[1] - key == 0"])
     func arithmeticRejected(expression: String) throws {
-        let source = try keyedVisit(replacing: "try require(!seen.contains(key))",
-                                    with: "try require(!seen.contains(key) && \(expression))")
+        let source = try keyedVisit(replacing: "Guard(!state.seen.contains(key))",
+                                    with: "Guard(!state.seen.contains(key) && \(expression))")
         let found = try #require(try diagnostic(source), "\(expression)")
         #expect(found.code == .unsupportedTypeParameterOperation, "\(found)")
         #expect(found.actual.contains("type parameter Key supports equality only"), "\(found)")
@@ -274,8 +283,9 @@ struct KeyTypeParameterTests {
 
     @Test("an order made by iterating a set of keys with CHOOSE is rejected: the order is the set's, which the keys do not have")
     func chooseOverKeysRejected() throws {
-        let source = try keyedVisit(replacing: "last.append(key)",
-            with: "last.append(keys.first(where: { other in !seen.contains(other) })!)")
+        let source = try keyedVisit(
+            replacing: "Assign(state.last, to: state.last.appending(key))",
+            with: "Assign(state.last, to: state.last.appending(Select(from: config.keys) { other in !state.seen.contains(other) }))")
         let found = try #require(try diagnostic(source))
         #expect(found.code == .orderDependentTypeParameterUse, "\(found)")
         #expect(found.actual.contains("CHOOSE over a set of Key"), "\(found)")
@@ -283,7 +293,8 @@ struct KeyTypeParameterTests {
 
     @Test("a random element of a set of keys is rejected: the draw depends on the set's iteration order")
     func randomElementOfKeysRejected() throws {
-        let source = try keyedVisit(replacing: "last.append(key)", with: "last.append(randomElement(from: keys))")
+        let source = try keyedVisit(replacing: "Assign(state.last, to: state.last.appending(key))",
+                                    with: "Assign(state.last, to: state.last.appending(RandomElement(from: config.keys)))")
         let found = try #require(try diagnostic(source))
         #expect(found.code == .orderDependentTypeParameterUse, "\(found)")
         #expect(found.actual.contains("RandomElement over a set of Key"), "\(found)")
@@ -292,11 +303,11 @@ struct KeyTypeParameterTests {
     @Test("CHOOSE and RandomElement over a set of numbers still type-check in a generic model")
     func choiceOverNumbersTypeChecks() throws {
         let source = try keyedVisit(replacing: "var last: [Key] = []", with: "var last: [Int] = []")
-            .replacingOccurrences(of: "last.append(key)", with: """
-                last.append(randomElement(from: Set<Int>([1, 2])))
-                        last.append(Set<Int>([1, 2]).first(where: { number in number > 1 })!)
+            .replacingOccurrences(of: "Assign(state.last, to: state.last.appending(key))", with: """
+                Assign(state.last, to: state.last.appending(RandomElement(from: Set<Int>([1, 2])))
+                    .appending(Select(from: Set<Int>([1, 2])) { number in number > 1 }))
                 """)
-            .replacingOccurrences(of: "last.count == seen.count", with: "last.count == 2 * seen.count")
+            .replacingOccurrences(of: "state.last.count == state.seen.count", with: "state.last.count == 2 * state.seen.count")
         let message = try rejection(source)
         #expect(message == nil, "\(message ?? "")")
     }

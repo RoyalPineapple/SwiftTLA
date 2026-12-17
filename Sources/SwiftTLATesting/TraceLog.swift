@@ -100,17 +100,19 @@ struct TraceLog {
     }
 
     /// The issue text: what was running, from which state, and the trace from an initial state to it.
-    func finding(model: String) -> String {
+    /// What trapped, then `detail` (where Swift stopped and what it said), then the trace to the state. The reader
+    /// wants the failing line first; the trace explains how the model got there.
+    func finding(model: String, detail: String = "") -> String {
         switch last {
         case .step(let id, let action):
-            "\(model) trapped in action \(action) from state \(describe(id)).\n" + trace(to: id)
+            "\(model) trapped in action \(action) from state \(describe(id))." + detail + "\n" + trace(to: id)
         case .properties(let id):
             "\(model) trapped while evaluating its invariants, reachability predicates or state constraint "
-                + "in state \(describe(id)).\n" + trace(to: id)
+                + "in state \(describe(id))." + detail + "\n" + trace(to: id)
         case .initial:
-            "\(model) trapped while building its initial states."
+            "\(model) trapped while building its initial states." + detail
         default:
-            "\(model) trapped before the traced rerun named a step."
+            "\(model) trapped before the traced rerun named a step." + detail
         }
     }
 
