@@ -17,6 +17,7 @@ usage: scripts/local-validation.sh static
        scripts/local-validation.sh xcode-test <test-identifier> [release]
        scripts/local-validation.sh ticket-office-host [1|4]
        scripts/local-validation.sh ticket-office-xcode <plain|check> [TICKET_CHECK_SETTING=value ...]
+       scripts/local-validation.sh build-check-demo <swiftpm|xcode> [1|4]
        /path/to/SwiftTLA/scripts/local-validation.sh draft-save-ios <swifttla-sha> <simulator-udid>
 EOF
     exit 64
@@ -79,6 +80,11 @@ case "$mode" in
             ticket_office_settings+=("$setting")
         done
         ;;
+    build-check-demo)
+        [[ $# -ge 2 && $# -le 3 && "$2" =~ ^(swiftpm|xcode)$ && "${3-1}" =~ ^(1|4)$ ]] || usage
+        demo_route="$2"
+        build_jobs="${3-1}"
+        ;;
     draft-save-ios)
         [[ $# -eq 3 ]] || usage
         [[ "$2" =~ ^[0-9a-f]{40}$ ]] || fail "draft-save-ios requires a full lowercase SwiftTLA SHA"
@@ -112,11 +118,15 @@ else
 fi
 readonly common_git_dir worktree_git_dir
 readonly product_lock="$worktree_git_dir/swifttla-product-cache.advisory.lock"
-if [[ "$mode" == ticket-office-host || "$mode" == ticket-office-xcode ]]; then
+# The Xcode demonstration takes the same locks as any other Xcode check of the example package.
+lock_mode="$mode"
+if [[ "$mode" == build-check-demo && "$demo_route" == xcode ]]; then lock_mode=ticket-office-xcode; fi
+readonly lock_mode
+if [[ "$lock_mode" == ticket-office-host || "$lock_mode" == ticket-office-xcode ]]; then
     readonly ticket_office_package="$(git rev-parse --show-toplevel)/Examples/ApplePlatformExamples"
     [[ -f "$ticket_office_package/Package.swift" ]] || fail "Ticket Office example package is missing"
 fi
-if [[ "$mode" == xcode-test || "$mode" == draft-save-ios || "$mode" == ticket-office-xcode ]]; then
+if [[ "$lock_mode" == xcode-test || "$lock_mode" == draft-save-ios || "$lock_mode" == ticket-office-xcode ]]; then
     readonly xcode_gate="$common_git_dir/swifttla-xcode-validation.advisory.lock"
     exec 7>>"$xcode_gate"
     if [[ "$mode" == xcode-test ]]; then
@@ -126,12 +136,12 @@ if [[ "$mode" == xcode-test || "$mode" == draft-save-ios || "$mode" == ticket-of
             [[ "$parent_dir" != "$package_dir" ]] || fail "xcode-test requires a Swift package directory"
             package_dir="$parent_dir"
         done
-    elif [[ "$mode" == ticket-office-xcode ]]; then
+    elif [[ "$lock_mode" == ticket-office-xcode ]]; then
         package_dir="$ticket_office_package"
     fi
     package_key="$(printf '%s' "$package_dir" | shasum -a 256 | cut -d' ' -f1)"
     readonly lock_file="$common_git_dir/swifttla-xcode-package-$package_key.advisory.lock"
-elif [[ "$mode" == port-build || "$mode" == swiftpm-test || "$mode" == ticket-office-host ]]; then
+elif [[ "$mode" == port-build || "$mode" == swiftpm-test || "$mode" == ticket-office-host || "$mode" == build-check-demo ]]; then
     readonly lock_file="$product_lock"
 else
     readonly lock_file="$worktree_git_dir/swifttla-static.advisory.lock"
@@ -187,7 +197,7 @@ lock_started=$SECONDS
 exec 9>>"$lock_file"
 set +e
 # Block in the kernel. The lock stays on the shell's open file description.
-python3 - "$lock_wait_seconds" "$mode" <<'PYTHON'
+python3 - "$lock_wait_seconds" "$lock_mode" <<'PYTHON'
 import fcntl
 import signal
 import sys
@@ -463,6 +473,10 @@ run_guarded() {
                     -derivedDataPath "$scratch_dir/DerivedData" ${ticket_office_settings[@]+"${ticket_office_settings[@]}"}
             ) &
             ;;
+        build-check-demo)
+            python3 "$(git rev-parse --show-toplevel)/Examples/ApplePlatformExamples/Tools/demonstrate-build-checks.py" \
+                "$demo_route" --work "$scratch_dir/demonstration" --jobs "$build_jobs" &
+            ;;
         draft-save-ios)
             xcodebuild test SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO \
                 -workspace "$ios_workspace" -scheme DraftSaveDemo -destination "platform=iOS Simulator,id=$ios_simulator" \
@@ -495,5 +509,5 @@ run_guarded() {
 }
 
 case "$mode" in
-    static|port-build|swiftpm-test|xcode-test|ticket-office-host|ticket-office-xcode|draft-save-ios) run_guarded ;;
+    static|port-build|swiftpm-test|xcode-test|ticket-office-host|ticket-office-xcode|build-check-demo|draft-save-ios) run_guarded ;;
 esac
