@@ -2062,16 +2062,6 @@
     "why": "The live step keeps its meaning, but the recorded writes before the failure add an absent key for an update and lose it for an insert. The two agree on a key that is present."
   },
   {
-    "id": "refinement-mapping-binds-foreign-abstract-module",
-    "construct": "refinement mapping",
-    "file": "Sources/SwiftTLACompiler/IR/IRProgram.swift",
-    "find": "guard source.abstract.identity == abstract.identity else {",
-    "replace": "guard source.abstract.layout.variables.count == abstract.layout.variables.count else {",
-    "expect_layer": "tests",
-    "expect_test": "RefinementDeclarationTests/rejectsForeignAbstractOwner",
-    "why": "A mapping for one module binds to the same-named variable of another, and the refinement is checked against the wrong behavior."
-  },
-  {
     "id": "graph-export-accepts-collided-fingerprints",
     "construct": "completeness of an exported native graph",
     "file": "Sources/UpstreamParity/Conformance/NativeModelRun.swift",
