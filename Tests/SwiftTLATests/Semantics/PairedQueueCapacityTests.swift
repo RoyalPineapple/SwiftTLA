@@ -44,7 +44,7 @@ struct PairedQueueCapacityTests {
             Issue.record("Issued exact completion after a full queue refused \(rejected) steps")
             return
         }
-        #expect(reasons.count == 1)
+        #expect(reasons == [.queueCapacityRejections(rejected)])
     }
 
     @Test("A queue that never fills past its capacity keeps an exact completion")

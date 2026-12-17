@@ -2100,5 +2100,15 @@
     "expect_layer": "tests",
     "expect_test": "NativeReportCommandTests/strictRequestDefaultsToEquality",
     "why": "The same three-state search runs with 64-bit fingerprints, so a satisfiable strict request is refused instead of admitted."
+  },
+  {
+    "id": "full-queue-accepted-as-exact-completion",
+    "construct": "completeness of a pair's bounded message queues",
+    "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
+    "find": "if let rejected = traversal.queueCapacityRejections, rejected > 0 {",
+    "replace": "if let rejected = traversal.queueCapacityRejections, rejected < 0 {",
+    "expect_layer": "tests",
+    "expect_test": "PairedQueueCapacityTests/fullQueuePreventsExactCompletion",
+    "why": "NoThreeWaiting is false at capacity three. At capacity one the queue refuses the second push, so the exhausted search reports the rule as held and would claim exact completion."
   }
 ]

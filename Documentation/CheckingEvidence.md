@@ -80,6 +80,11 @@ Read its coverage to learn whether those observations met the expectations.
 An `.insufficient` result explains the missing evidence. The report still
 contains any observed violations.
 
+A pair of machines bounds each message queue. A step that finds the queue full
+waits, so the search can end without visiting states that need more waiting
+messages. The report counts those rejections, and any rejection rules out exact
+completion. Raise `queueCapacity` until the count is zero to remove that limit.
+
 ## State comparison
 
 On a 64-bit host, generated full-snapshot searches use 64-bit fingerprints

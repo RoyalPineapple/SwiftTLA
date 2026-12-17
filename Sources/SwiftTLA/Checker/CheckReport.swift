@@ -123,6 +123,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         case searchStopped(StopReason)
         case traversalUnavailable
         case excludedCandidates(NativeConstraintExclusions)
+        /// A full queue refused this many steps, so states that need more waiting messages were not visited.
+        case queueCapacityRejections(Int)
         case traversalDependentBehavior
         case propertiesNotSelected(Set<Machine.Property>)
         case propertiesUndetermined(Set<Machine.Property>)
@@ -197,6 +199,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             if stopReason != .exhausted { reasons.append(.searchStopped(stopReason)) }
             if let traversal = context.traversal {
                 if traversal.exclusions != NativeConstraintExclusions() { reasons.append(.excludedCandidates(traversal.exclusions)) }
+                if let rejected = traversal.queueCapacityRejections, rejected > 0 { reasons.append(.queueCapacityRejections(rejected)) }
                 if traversal.checkingContextAccess.mayDependOnTraversal { reasons.append(.traversalDependentBehavior) }
             }
             if !traversalMatchesOutcome {

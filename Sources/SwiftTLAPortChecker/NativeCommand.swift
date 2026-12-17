@@ -215,6 +215,7 @@ package func runNativeReport(arguments: [String], output: (String) -> Void, diag
                     case .searchStopped: "the search did not establish exhaustion"
                     case .traversalUnavailable: "traversal evidence is unavailable"
                     case .excludedCandidates: "the search excluded candidates"
+                    case .queueCapacityRejections: "a full message queue rejected steps"
                     case .traversalDependentBehavior: "behavior may depend on the traversal"
                     case .propertiesNotSelected(let missing):
                         "required checks were omitted: " + missing.compactMap { scenario.formalPropertyNames[$0] }
