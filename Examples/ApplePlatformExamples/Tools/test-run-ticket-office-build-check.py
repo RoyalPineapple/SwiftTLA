@@ -151,5 +151,61 @@ class DeadlineTests(unittest.TestCase):
         self.assertRegex(err, "(?m)^warning: .*timed out")
 
 
+class XcodePhaseTests(unittest.TestCase):
+    """The shell phase of the TicketOfficeBuildCheck target, run with scripted tools."""
+
+    def arguments(self, **settings):
+        """The exit status, the arguments the supervisor received, and standard error."""
+        project = SUPERVISOR.parents[1] / "Apps/TicketOffice/Project.swift"
+        phase = project.read_text(encoding="utf-8").split('#"""')[1].split('"""#')[0]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "Apps/TicketOffice"
+            source.mkdir(parents=True)
+            (root / "Tools").mkdir()
+            (root / "Tools" / SUPERVISOR.name).write_text("import json, sys\nprint(json.dumps(sys.argv[1:]))\n", encoding="utf-8")
+            (root / "host").write_text("host", encoding="utf-8")
+            for tool in ("codesign", "xcrun"):
+                (root / tool).write_text("#!/bin/sh\necho scripted\n", encoding="utf-8")
+                (root / tool).chmod(0o700)
+            environment = {
+                "PATH": f"{root}:{Path(sys.executable).parent}:/usr/bin:/bin", "SRCROOT": str(source), "TARGET_TEMP_DIR": directory,
+                "TARGET_BUILD_DIR": directory, "EXECUTABLE_PATH": "host", "EXECUTABLE_NAME": "host", "XCODE_VERSION_ACTUAL": "1",
+                "SDK_VERSION": "1", "TICKET_CHECK_RESERVE_FIRST": "true", "TICKET_CHECK_PROPERTY": "oneSeat",
+                "TICKET_CHECK_EXPECT": "satisfied", "TICKET_CHECK_MAXIMUM_STATES": "32", "TICKET_CHECK_TIMEOUT": "15",
+                "TICKET_CHECK_COMPARISON": "exact", "TICKET_CHECK_POLICY": "warn", **settings}
+            result = subprocess.run(["/bin/sh", "-c", phase.replace("/usr/bin/codesign", "codesign")], env=environment,
+                                    stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+        lines = result.stdout.splitlines()
+        return result.returncode, json.loads(lines[-1]) if result.returncode == 0 else None, result.stderr
+
+    def test_a_forced_check_accepts_the_usual_spellings(self):
+        for value in ("YES", "yes", "true", "TRUE", "1"):
+            with self.subTest(value):
+                status, arguments, err = self.arguments(TICKET_CHECK_FRESH=value)
+                self.assertEqual(status, 0, err)
+                self.assertIn("--fresh", arguments)
+        for value in ("NO", "no", "false", "FALSE", "0", ""):
+            with self.subTest(value):
+                status, arguments, err = self.arguments(TICKET_CHECK_FRESH=value)
+                self.assertEqual(status, 0, err)
+                self.assertNotIn("--fresh", arguments)
+        self.assertNotIn("--fresh", self.arguments()[1])
+
+    def test_the_reservation_accepts_the_usual_spellings(self):
+        for value, expected in (("YES", "true"), ("true", "true"), ("1", "true"), ("NO", "false"), ("false", "false"), ("0", "false")):
+            with self.subTest(value):
+                _, arguments, err = self.arguments(TICKET_CHECK_RESERVE_FIRST=value)
+                self.assertIsNotNone(arguments, err)
+                self.assertEqual(arguments[arguments.index("--reserve-first") + 1], expected)
+
+    def test_an_unknown_spelling_fails_the_build(self):
+        for name in ("TICKET_CHECK_FRESH", "TICKET_CHECK_RESERVE_FIRST"):
+            with self.subTest(name):
+                status, _, err = self.arguments(**{name: "maybe"})
+                self.assertNotEqual(status, 0)
+                self.assertIn(f"error: Invalid {name} setting", err)
+
+
 if __name__ == "__main__":
     unittest.main()

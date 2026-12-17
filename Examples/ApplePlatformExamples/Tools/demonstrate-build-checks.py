@@ -192,7 +192,9 @@ def xcode(work):
                  package / "Package.swift", package / "Package.resolved", package / "Sources"]
         files = {str(file.relative_to(checkout)): str(file)
                  for root in roots for file in ([root] if root.is_file() else sorted(root.rglob("*"))) if file.is_file()}
-        manifest.write_text(json.dumps({"target": f"macOS {scheme}", "compilerFlags": ["Debug", *settings],
+        # A forced run must meet the entry it withdraws, so the request to force it is not part of the key.
+        flags = ["Debug", *(setting for setting in settings if not setting.startswith("TICKET_CHECK_FRESH="))]
+        manifest.write_text(json.dumps({"target": f"macOS {scheme}", "compilerFlags": flags,
                                         "files": files, "environmentKeys": []}), encoding="utf-8")
         return Build(name, run([
             "xcodebuild", "build", "-project", "TicketOffice.xcodeproj", "-scheme", scheme, "-destination", "platform=macOS",
@@ -217,6 +219,10 @@ def xcode(work):
         unchanged.passed()
         unchanged = check("unchanged again")
     unchanged.passed(source="reused")
+    check("forced", "TICKET_CHECK_FRESH=true").passed()
+    misspelled = check("misspelled force", "TICKET_CHECK_FRESH=maybe")
+    misspelled.require(misspelled.status != 0 and misspelled.receipt is None and "Invalid TICKET_CHECK_FRESH" in misspelled.log,
+                       "an unknown setting must fail the build")
     check("state limit, strict", "TICKET_CHECK_MAXIMUM_STATES=1").insufficient(strict=True)
     # The check target reaches this model through two package products.
     edit(model, guard, "")

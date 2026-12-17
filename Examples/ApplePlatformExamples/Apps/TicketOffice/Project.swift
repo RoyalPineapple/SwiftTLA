@@ -19,11 +19,15 @@ let buildCheck = Target.target(
         cp "$TARGET_BUILD_DIR/$EXECUTABLE_PATH" "$host"
         /usr/bin/codesign --sign - --force "$host"
         # Xcode normalizes Boolean build settings, while CLI overrides may keep their spelling.
-        case "$TICKET_CHECK_RESERVE_FIRST" in
-            YES|true) reserve=true ;;
-            NO|false) reserve=false ;;
-            *) echo "error: Invalid TICKET_CHECK_RESERVE_FIRST setting" >&2; exit 2 ;;
-        esac
+        boolean() {
+            case "$2" in
+                YES|yes|TRUE|true|1) echo true ;;
+                NO|no|FALSE|false|0) echo false ;;
+                *) echo "error: Invalid $1 setting" >&2; return 2 ;;
+            esac
+        }
+        reserve=$(boolean TICKET_CHECK_RESERVE_FIRST "$TICKET_CHECK_RESERVE_FIRST")
+        fresh=$(boolean TICKET_CHECK_FRESH "${TICKET_CHECK_FRESH:-NO}")
         set -- --host "$host" \
             --reserve-first "$reserve" --property "$TICKET_CHECK_PROPERTY" \
             --expect "$TICKET_CHECK_EXPECT" --maximum-states "$TICKET_CHECK_MAXIMUM_STATES" \
@@ -34,7 +38,7 @@ let buildCheck = Target.target(
             set -- "$@" --manifest "${TICKET_CHECK_MANIFEST:?Missing input manifest}" \
                 --cache "${TICKET_CHECK_CACHE:?Missing cache directory}"
         fi
-        if [ "${TICKET_CHECK_FRESH:-NO}" = YES ]; then set -- "$@" --fresh; fi
+        if [ "$fresh" = true ]; then set -- "$@" --fresh; fi
         /usr/bin/env python3 "$SRCROOT/../../Tools/run-ticket-office-build-check.py" "$@"
         """#, name: "Check Ticket Office", basedOnDependencyAnalysis: false)],
     dependencies: [.package(product: "TicketOfficeCheckCommand")],
