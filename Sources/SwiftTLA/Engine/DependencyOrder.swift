@@ -528,14 +528,7 @@ package struct DependencyOrder {
                 .terminates: "terminates"]
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .orderHoldsEachPlacedDeclarationOnce: "orderHoldsEachPlacedDeclarationOnce",
-                .everyDependencyComesFirst: "everyDependencyComesFirst",
-                .eachPlacedDeclarationIsTheFirstReadyOne: "eachPlacedDeclarationIsTheFirstReadyOne",
-                .everyDeclarationBeforeLowestIsPlaced: "everyDeclarationBeforeLowestIsPlaced",
-                .pathFollowsTheFirstUnplacedDependency: "pathFollowsTheFirstUnplacedDependency",
-                .finishedRunHasAnOrderOrACycle: "finishedRunHasAnOrderOrACycle",
-                .terminates: "terminates"]
+            formalPropertyNames
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "DependencyOrder.swift", line: 180, column: 5, endLine: 186, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
@@ -583,25 +576,19 @@ package struct DependencyOrder {
                 .init(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil)
             }
             public let checkingMode: ValidationCheckingMode
+
             public let behavior: ModelBehavior
-            public let selectedSymmetry: SwiftTLA.TLAValue.StringLiteralType?
-            let selectedFairnessProfile: SwiftTLA.TLAValue.IntegerLiteralType?
-            public let selectedFairnessProfileName: SwiftTLA.TLAValue.StringLiteralType?
-            let selectedView: SwiftTLA.TLAValue.IntegerLiteralType?
-            fileprivate let selectedPostcondition: (index: SwiftTLA.TLAValue.IntegerLiteralType, name: SwiftTLA.TLAValue.StringLiteralType, expectation: ValidationExpectation)?
-            public var postconditionName: SwiftTLA.TLAValue.StringLiteralType? {
-                selectedPostcondition?.name
-            }
-            public var postconditionExpectation: ValidationExpectation? {
-                selectedPostcondition?.expectation
-            }
+
+
+
+
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
 
+            fileprivate let isExternal: SwiftTLA.TLAValue.BooleanLiteralType
 
 
 
-            fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
                 guard isExternal else {
                 return nil
@@ -614,37 +601,23 @@ package struct DependencyOrder {
                 Self(name: name, displayName: label ?? name, configuration: configuration,
                     interactions: expectations,
                     checkingMode: checkingMode,
-                    behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: nil,
-                    selectedFairnessProfileName: nil, selectedView: nil,
-                    selectedPostcondition: nil,
+
+                    behavior: behavior,
+
+
+
                     expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
                     deadlockExpectation: deadlock, isExternal: true)
             }
 
-            public var selectedViewOperator: SwiftTLA.TLAValue.StringLiteralType? {
-                selectedView.map {
-                    "__SwiftTLAView" + SwiftTLA.TLAValue.StringLiteralType($0)
-                }
-            }
+
             public var usesView: SwiftTLA.TLAValue.BooleanLiteralType {
-                selectedView != nil
+                false
             }
             public var enumeratesAllInitialStates: SwiftTLA.TLAValue.BooleanLiteralType {
                 !usesSampledInitialStates
             }
 
-            public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-                guard case .exhausted = summary.completion else {
-                    return nil
-                }
-                switch selectedPostcondition?.index {
-
-                case nil:
-                    return nil
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
 
             public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
 
@@ -658,13 +631,7 @@ package struct DependencyOrder {
                 Machine.formalPropertyNames
             }
             public func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
-                switch selectedFairnessProfile {
-
-                case nil:
-                    return try machine.fairnessConditions()
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+                return try machine.fairnessConditions()
             }
             public func runValidation(initialMachines: [Machine], maximumStates: SwiftTLA.TLAValue.IntegerLiteralType, checking: ModelChecks<Property>,
                 stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
@@ -678,39 +645,21 @@ package struct DependencyOrder {
                 checking: ModelChecks<Property>, stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
                 fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
                 emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-
-                case nil:
-                    return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation,
-                        stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+                return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation,
+            stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
             }
             public func captureValidation(initialMachines: [Machine], maximumStates: SwiftTLA.TLAValue.IntegerLiteralType, checking: ModelChecks<Property>,
                 stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
                 fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
                 observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-
-                case nil:
-                    return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                        fairness: fairness, observe: observe)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+                return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+            fairness: fairness, observe: observe)
             }
             public func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
                 atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAStateProjection {
-                switch selectedView {
-
-                case nil:
-                    return try machine.formalProjection(of: snapshot)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+                return try machine.formalProjection(of: snapshot)
             }
         }
         public struct CheckingRegisters: Sendable {
@@ -721,11 +670,9 @@ package struct DependencyOrder {
         }
         public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            var run: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = run!
-            }
-            return try _visitSuccessors(checking: &run, visit)
+            try visitValidationOutcomes(checking: &context, visit, onEvaluationFailure: { action, reason in
+            throw MachineActionEvaluationFailure(action: action, reason: reason)
+                })
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
@@ -738,11 +685,7 @@ package struct DependencyOrder {
         }
 
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
-            var probe: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = probe!
-            }
-            _ = try _visitSuccessors(checking: &probe) { _, _ in
+            _ = try visitSuccessors(checking: &context) { _, _ in
                 true
             }
         }
@@ -802,13 +745,10 @@ package struct DependencyOrder {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []
             var evaluatingInitializerOrdinal: SwiftTLA.TLAValue.IntegerLiteralType?
-            var evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = {
+            let evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = {
                 try SwiftTLA._nativeFormalProjection([])
             }
             try SwiftTLA._visitNativeInitialBranch({
-                    evaluatingInitialBindings = {
-                        try SwiftTLA._nativeFormalProjection([])
-                    }
                     evaluatingInitializerOrdinal = 0
                     let _value_rank_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             var ___binder_4_1_14_0_4_1_3_0_0_2_2_0_e0_3Value: SwiftTLA.TLAValue.IntegerLiteralType?
@@ -827,9 +767,6 @@ package struct DependencyOrder {
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.rank == _value_rank_0 else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_rank_0] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try DependencyOrder.Machine._nativeFormalValue0(_value_rank_0))])
                     }
                     evaluatingInitializerOrdinal = 1
                     let _value_onPath_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
@@ -850,17 +787,11 @@ package struct DependencyOrder {
                     guard _selectedInitial == nil || _selectedInitial!.onPath == _value_onPath_1 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_rank_0, _value_onPath_1] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try DependencyOrder.Machine._nativeFormalValue0(_value_rank_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try DependencyOrder.Machine._nativeFormalValue0(_value_onPath_1))])
-                    }
                     evaluatingInitializerOrdinal = 2
                     let _value_order_2: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.order == _value_order_2 else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_rank_0, _value_onPath_1, _value_order_2] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try DependencyOrder.Machine._nativeFormalValue0(_value_rank_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try DependencyOrder.Machine._nativeFormalValue0(_value_onPath_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try DependencyOrder.Machine._nativeFormalValue0(_value_order_2))])
                     }
                     evaluatingInitializerOrdinal = 3
                     let _value_lowest_3: SwiftTLA.TLAValue.IntegerLiteralType = 1
@@ -868,17 +799,11 @@ package struct DependencyOrder {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.lowest, _value_lowest_3) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_rank_0, _value_onPath_1, _value_order_2, _value_lowest_3] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try DependencyOrder.Machine._nativeFormalValue0(_value_rank_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try DependencyOrder.Machine._nativeFormalValue0(_value_onPath_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try DependencyOrder.Machine._nativeFormalValue0(_value_order_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_lowest_3))])
-                    }
                     evaluatingInitializerOrdinal = 4
                     let _value_candidate_4: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.candidate, _value_candidate_4) else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_rank_0, _value_onPath_1, _value_order_2, _value_lowest_3, _value_candidate_4] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try DependencyOrder.Machine._nativeFormalValue0(_value_rank_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try DependencyOrder.Machine._nativeFormalValue0(_value_onPath_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try DependencyOrder.Machine._nativeFormalValue0(_value_order_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_lowest_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_candidate_4))])
                     }
                     evaluatingInitializerOrdinal = 5
                     let _value_edge_5: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -886,17 +811,11 @@ package struct DependencyOrder {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.edge, _value_edge_5) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_rank_0, _value_onPath_1, _value_order_2, _value_lowest_3, _value_candidate_4, _value_edge_5] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try DependencyOrder.Machine._nativeFormalValue0(_value_rank_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try DependencyOrder.Machine._nativeFormalValue0(_value_onPath_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try DependencyOrder.Machine._nativeFormalValue0(_value_order_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_lowest_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_candidate_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_edge_5))])
-                    }
                     evaluatingInitializerOrdinal = 6
                     let _value_path_6: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.path == _value_path_6 else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_rank_0, _value_onPath_1, _value_order_2, _value_lowest_3, _value_candidate_4, _value_edge_5, _value_path_6] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try DependencyOrder.Machine._nativeFormalValue0(_value_rank_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try DependencyOrder.Machine._nativeFormalValue0(_value_onPath_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try DependencyOrder.Machine._nativeFormalValue0(_value_order_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_lowest_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_candidate_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_edge_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try DependencyOrder.Machine._nativeFormalValue0(_value_path_6))])
                     }
                     evaluatingInitializerOrdinal = 7
                     let _value_cursor_7: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -904,17 +823,11 @@ package struct DependencyOrder {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.cursor, _value_cursor_7) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_rank_0, _value_onPath_1, _value_order_2, _value_lowest_3, _value_candidate_4, _value_edge_5, _value_path_6, _value_cursor_7] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try DependencyOrder.Machine._nativeFormalValue0(_value_rank_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try DependencyOrder.Machine._nativeFormalValue0(_value_onPath_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try DependencyOrder.Machine._nativeFormalValue0(_value_order_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_lowest_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_candidate_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_edge_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try DependencyOrder.Machine._nativeFormalValue0(_value_path_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_cursor_7))])
-                    }
                     evaluatingInitializerOrdinal = 8
                     let _value_cycle_8: [SwiftTLA.TLAValue.IntegerLiteralType] = [SwiftTLA.TLAValue.IntegerLiteralType]()
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.cycle == _value_cycle_8 else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_rank_0, _value_onPath_1, _value_order_2, _value_lowest_3, _value_candidate_4, _value_edge_5, _value_path_6, _value_cursor_7, _value_cycle_8] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try DependencyOrder.Machine._nativeFormalValue0(_value_rank_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try DependencyOrder.Machine._nativeFormalValue0(_value_onPath_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try DependencyOrder.Machine._nativeFormalValue0(_value_order_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: SwiftTLA._nativeFormalInt(_value_lowest_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: SwiftTLA._nativeFormalInt(_value_candidate_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: SwiftTLA._nativeFormalInt(_value_edge_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: try DependencyOrder.Machine._nativeFormalValue0(_value_path_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_cursor_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: try DependencyOrder.Machine._nativeFormalValue0(_value_cycle_8))])
                     }
                     evaluatingInitializerOrdinal = 9
                     let _value_pc_9: Location = Location.`scan`
@@ -1994,17 +1907,13 @@ package struct DependencyOrder {
         public func successors() throws -> [(action: Action, machine: Self)] {
             var context: CheckingContext<CheckingRegisters>?
             var result: [(action: Action, machine: Self)] = []
-            _ = try _visitSuccessors(checking: &context) { action, machine in
+            _ = try _visitSuccessors(checking: &context, { action, machine in
                 SwiftTLA._appendNativeOutcome(&result, (action, machine))
                 return true
-            }
-            return result
-        }
-        private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
-                                      _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            }, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
+            return result
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,

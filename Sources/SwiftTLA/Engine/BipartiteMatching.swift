@@ -547,14 +547,7 @@ struct BipartiteMatching {
                 .terminates: "terminates"]
         }
         public static var propertyDisplayNames: [Property: SwiftTLA.TLAValue.StringLiteralType] {
-            [.cursorsStayInRange: "cursorsStayInRange",
-                .matchingIsAPartialInjectionOfCandidates: "matchingIsAPartialInjectionOfCandidates",
-                .leftVerticesBeforeTheRootAreMatched: "leftVerticesBeforeTheRootAreMatched",
-                .searchFollowsAlternatingPaths: "searchFollowsAlternatingPaths",
-                .augmentationWalksBackToTheRoot: "augmentationWalksBackToTheRoot",
-                .failureIsAHallViolation: "failureIsAHallViolation",
-                .finishedRunMatchesEveryLeftVertex: "finishedRunMatchesEveryLeftVertex",
-                .terminates: "terminates"]
+            formalPropertyNames
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
             [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 196, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
@@ -605,25 +598,19 @@ struct BipartiteMatching {
                 .init(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil)
             }
             public let checkingMode: ValidationCheckingMode
+
             public let behavior: ModelBehavior
-            public let selectedSymmetry: SwiftTLA.TLAValue.StringLiteralType?
-            let selectedFairnessProfile: SwiftTLA.TLAValue.IntegerLiteralType?
-            public let selectedFairnessProfileName: SwiftTLA.TLAValue.StringLiteralType?
-            let selectedView: SwiftTLA.TLAValue.IntegerLiteralType?
-            fileprivate let selectedPostcondition: (index: SwiftTLA.TLAValue.IntegerLiteralType, name: SwiftTLA.TLAValue.StringLiteralType, expectation: ValidationExpectation)?
-            public var postconditionName: SwiftTLA.TLAValue.StringLiteralType? {
-                selectedPostcondition?.name
-            }
-            public var postconditionExpectation: ValidationExpectation? {
-                selectedPostcondition?.expectation
-            }
+
+
+
+
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
 
+            fileprivate let isExternal: SwiftTLA.TLAValue.BooleanLiteralType
 
 
 
-            fileprivate var isExternal = false
             public func externalRunParameters() throws -> SwiftTLA.TLAStateProjection? {
                 guard isExternal else {
                 return nil
@@ -636,37 +623,23 @@ struct BipartiteMatching {
                 Self(name: name, displayName: label ?? name, configuration: configuration,
                     interactions: expectations,
                     checkingMode: checkingMode,
-                    behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: nil,
-                    selectedFairnessProfileName: nil, selectedView: nil,
-                    selectedPostcondition: nil,
+
+                    behavior: behavior,
+
+
+
                     expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
                     deadlockExpectation: deadlock, isExternal: true)
             }
 
-            public var selectedViewOperator: SwiftTLA.TLAValue.StringLiteralType? {
-                selectedView.map {
-                    "__SwiftTLAView" + SwiftTLA.TLAValue.StringLiteralType($0)
-                }
-            }
+
             public var usesView: SwiftTLA.TLAValue.BooleanLiteralType {
-                selectedView != nil
+                false
             }
             public var enumeratesAllInitialStates: SwiftTLA.TLAValue.BooleanLiteralType {
                 !usesSampledInitialStates
             }
 
-            public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> SwiftTLA.TLAValue.BooleanLiteralType? {
-                guard case .exhausted = summary.completion else {
-                    return nil
-                }
-                switch selectedPostcondition?.index {
-
-                case nil:
-                    return nil
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
-            }
 
             public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
 
@@ -680,13 +653,7 @@ struct BipartiteMatching {
                 Machine.formalPropertyNames
             }
             public func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
-                switch selectedFairnessProfile {
-
-                case nil:
-                    return try machine.fairnessConditions()
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+                return try machine.fairnessConditions()
             }
             public func runValidation(initialMachines: [Machine], maximumStates: SwiftTLA.TLAValue.IntegerLiteralType, checking: ModelChecks<Property>,
                 stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
@@ -700,39 +667,21 @@ struct BipartiteMatching {
                 checking: ModelChecks<Property>, stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
                 fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
                 emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-
-                case nil:
-                    return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation,
-                        stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+                return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation,
+            stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
             }
             public func captureValidation(initialMachines: [Machine], maximumStates: SwiftTLA.TLAValue.IntegerLiteralType, checking: ModelChecks<Property>,
                 stopOnViolation: SwiftTLA.TLAValue.BooleanLiteralType, stopOnReachability: SwiftTLA.TLAValue.BooleanLiteralType,
                 fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
                 observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-
-                case nil:
-                    return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
-                        checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
-                        fairness: fairness, observe: observe)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+                return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
+            checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
+            fairness: fairness, observe: observe)
             }
             public func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
                 atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAStateProjection {
-                switch selectedView {
-
-                case nil:
-                    return try machine.formalProjection(of: snapshot)
-                default:
-                    throw ExplorationError.configurationMismatch
-                }
+                return try machine.formalProjection(of: snapshot)
             }
         }
         public struct CheckingRegisters: Sendable {
@@ -743,11 +692,9 @@ struct BipartiteMatching {
         }
         public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            var run: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = run!
-            }
-            return try _visitSuccessors(checking: &run, visit)
+            try visitValidationOutcomes(checking: &context, visit, onEvaluationFailure: { action, reason in
+            throw MachineActionEvaluationFailure(action: action, reason: reason)
+                })
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
@@ -760,11 +707,7 @@ struct BipartiteMatching {
         }
 
         public func _checkArrivalEvaluation(checking context: inout CheckingContext<CheckingRegisters>) throws {
-            var probe: CheckingContext<CheckingRegisters>? = context
-            defer {
-                context = probe!
-            }
-            _ = try _visitSuccessors(checking: &probe) { _, _ in
+            _ = try visitSuccessors(checking: &context) { _, _ in
                 true
             }
         }
@@ -830,13 +773,10 @@ struct BipartiteMatching {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []
             var evaluatingInitializerOrdinal: SwiftTLA.TLAValue.IntegerLiteralType?
-            var evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = {
+            let evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = {
                 try SwiftTLA._nativeFormalProjection([])
             }
             try SwiftTLA._visitNativeInitialBranch({
-                    evaluatingInitialBindings = {
-                        try SwiftTLA._nativeFormalProjection([])
-                    }
                     evaluatingInitializerOrdinal = 0
                     let _value_partner_0: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             var ___binder_4_1_18_0_4_1_4_0_0_2_2_0_e0_4Value: SwiftTLA.TLAValue.IntegerLiteralType?
@@ -855,9 +795,6 @@ struct BipartiteMatching {
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.partner == _value_partner_0 else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_partner_0] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0))])
                     }
                     evaluatingInitializerOrdinal = 1
                     let _value_owner_1: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
@@ -878,9 +815,6 @@ struct BipartiteMatching {
                     guard _selectedInitial == nil || _selectedInitial!.owner == _value_owner_1 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1))])
-                    }
                     evaluatingInitializerOrdinal = 2
                     let _value_seen_2: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             var ___binder_4_1_18_0_4_1_6_0_0_2_2_0_e0_8Value: SwiftTLA.TLAValue.IntegerLiteralType?
@@ -899,9 +833,6 @@ struct BipartiteMatching {
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.seen == _value_seen_2 else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1, _value_seen_2] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_seen_2))])
                     }
                     evaluatingInitializerOrdinal = 3
                     let _value_from_3: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
@@ -922,9 +853,6 @@ struct BipartiteMatching {
                     guard _selectedInitial == nil || _selectedInitial!.from == _value_from_3 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1, _value_seen_2, _value_from_3] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_seen_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_from_3))])
-                    }
                     evaluatingInitializerOrdinal = 4
                     let _value_via_4: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             var ___binder_4_1_18_0_4_1_8_0_0_2_2_0_e0_12Value: SwiftTLA.TLAValue.IntegerLiteralType?
@@ -943,9 +871,6 @@ struct BipartiteMatching {
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.via == _value_via_4 else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1, _value_seen_2, _value_from_3, _value_via_4] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_seen_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_from_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_via_4))])
                     }
                     evaluatingInitializerOrdinal = 5
                     let _value_cursor_5: [SwiftTLA.TLAValue.IntegerLiteralType] = (try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
@@ -966,17 +891,11 @@ struct BipartiteMatching {
                     guard _selectedInitial == nil || _selectedInitial!.cursor == _value_cursor_5 else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1, _value_seen_2, _value_from_3, _value_via_4, _value_cursor_5] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_seen_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_from_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_via_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_cursor_5))])
-                    }
                     evaluatingInitializerOrdinal = 6
                     let _value_root_6: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.root, _value_root_6) else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1, _value_seen_2, _value_from_3, _value_via_4, _value_cursor_5, _value_root_6] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_seen_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_from_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_via_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_cursor_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_root_6))])
                     }
                     evaluatingInitializerOrdinal = 7
                     let _value_current_7: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -984,17 +903,11 @@ struct BipartiteMatching {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.current, _value_current_7) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1, _value_seen_2, _value_from_3, _value_via_4, _value_cursor_5, _value_root_6, _value_current_7] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_seen_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_from_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_via_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_cursor_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_root_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_current_7))])
-                    }
                     evaluatingInitializerOrdinal = 8
                     let _value_candidate_8: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.candidate, _value_candidate_8) else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1, _value_seen_2, _value_from_3, _value_via_4, _value_cursor_5, _value_root_6, _value_current_7, _value_candidate_8] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_seen_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_from_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_via_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_cursor_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_root_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_current_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_candidate_8))])
                     }
                     evaluatingInitializerOrdinal = 9
                     let _value_walker_9: SwiftTLA.TLAValue.IntegerLiteralType = 0
@@ -1002,26 +915,17 @@ struct BipartiteMatching {
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.walker, _value_walker_9) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1, _value_seen_2, _value_from_3, _value_via_4, _value_cursor_5, _value_root_6, _value_current_7, _value_candidate_8, _value_walker_9] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_seen_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_from_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_via_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_cursor_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_root_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_current_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_candidate_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_walker_9))])
-                    }
                     evaluatingInitializerOrdinal = 10
                     let _value_gift_10: SwiftTLA.TLAValue.IntegerLiteralType = 0
                     evaluatingInitializerOrdinal = nil
                     guard SwiftTLA._nativeIntInitialMatches(_selectedInitial?.gift, _value_gift_10) else {
                         return
                     }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1, _value_seen_2, _value_from_3, _value_via_4, _value_cursor_5, _value_root_6, _value_current_7, _value_candidate_8, _value_walker_9, _value_gift_10] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_seen_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_from_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_via_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_cursor_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_root_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_current_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_candidate_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_walker_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_gift_10))])
-                    }
                     evaluatingInitializerOrdinal = 11
                     let _value_failed_11: SwiftTLA.TLAValue.BooleanLiteralType = false
                     evaluatingInitializerOrdinal = nil
                     guard _selectedInitial == nil || _selectedInitial!.failed == _value_failed_11 else {
                         return
-                    }
-                    evaluatingInitialBindings = { [_value_partner_0, _value_owner_1, _value_seen_2, _value_from_3, _value_via_4, _value_cursor_5, _value_root_6, _value_current_7, _value_candidate_8, _value_walker_9, _value_gift_10, _value_failed_11] in
-                        try SwiftTLA._nativeFormalProjection([SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 0, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_partner_0)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 1, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_owner_1)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 2, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_seen_2)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 3, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_from_3)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 4, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_via_4)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 5, value: try BipartiteMatching.Machine._nativeFormalValue0(_value_cursor_5)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 6, value: SwiftTLA._nativeFormalInt(_value_root_6)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 7, value: SwiftTLA._nativeFormalInt(_value_current_7)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 8, value: SwiftTLA._nativeFormalInt(_value_candidate_8)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 9, value: SwiftTLA._nativeFormalInt(_value_walker_9)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 10, value: SwiftTLA._nativeFormalInt(_value_gift_10)), SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: 11, value: SwiftTLA.TLAValue.bool(_value_failed_11))])
                     }
                     evaluatingInitializerOrdinal = 12
                     let _value_pc_12: Location = Location.`nextLeft`
@@ -2159,17 +2063,13 @@ struct BipartiteMatching {
         public func successors() throws -> [(action: Action, machine: Self)] {
             var context: CheckingContext<CheckingRegisters>?
             var result: [(action: Action, machine: Self)] = []
-            _ = try _visitSuccessors(checking: &context) { action, machine in
+            _ = try _visitSuccessors(checking: &context, { action, machine in
                 SwiftTLA._appendNativeOutcome(&result, (action, machine))
                 return true
-            }
-            return result
-        }
-        private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
-                                      _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            try _visitSuccessors(checking: &context, visit, onEvaluationFailure: { action, reason in
+            }, onEvaluationFailure: { action, reason in
                 throw MachineActionEvaluationFailure(action: action, reason: reason)
             })
+            return result
         }
         private func _visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>?,
                                       _ visit: (Action, Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType,
