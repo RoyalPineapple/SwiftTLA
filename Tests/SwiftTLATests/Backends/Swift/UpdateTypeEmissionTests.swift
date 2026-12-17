@@ -89,7 +89,7 @@ struct UpdateTypeEmissionTests {
         ], actions: [
             .init(name: "ready", body: .and(.guard_(.lessThan(.variable("count"), .value(.int(1)))), .unchanged(.named("count")))),
             .init(name: "advance", body: .and(.guard_(.enabledAction("ready")), .assign(.named("count"), .value(.int(1)))))
-        ]))
+        ], invariants: []))
         #expect(functions(in: members).isSuperset(of: ["_step0", "_visitUpdates1"]))
         #expect(updateTypes(in: members).count == 1)
     }
@@ -110,7 +110,7 @@ struct UpdateTypeEmissionTests {
             .init(name: "advance", body: .and(
                 .authoredGuard(.lessThan(.variable("count"), .value(.int(1))), armOffset: 4),
                 .assign(.named("count"), .value(.int(1)))))
-        ]), branchLocations: [4: location])
+        ], invariants: []), branchLocations: [4: location])
         #expect(updateTypes(in: members).isEmpty)
         let locations = members.compactMap { $0.as(VariableDeclSyntax.self) }.filter {
             $0.bindings.first?.pattern.trimmedDescription == "authoredBranchLocations"
