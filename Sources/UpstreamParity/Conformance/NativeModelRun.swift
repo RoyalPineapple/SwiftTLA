@@ -85,6 +85,10 @@ package struct NativeModelRun: Sendable {
     rendered: RenderedSpecification, checkingDeadlock: Bool = false, for finiteGraphCase: FiniteGraphCase? = nil,
     viewStarts: [Machine]? = nil
   ) throws {
+    // The run below claims a complete full-state graph. A merged fingerprint hides whole states.
+    guard !native.fingerprintOmittedSnapshots else {
+      throw NativeValidationRunnerError.unavailable("distinct snapshots share a fingerprint")
+    }
     guard native.safetyViolations.keys.allSatisfy(native.contains),
           native.reachabilityTargets.values.allSatisfy({ $0.allSatisfy(native.contains) }) else {
       throw EvidenceFormatError.invalidField(record: rendered.tlaBundle.root.name,
