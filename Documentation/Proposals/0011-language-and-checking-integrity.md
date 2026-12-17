@@ -69,9 +69,9 @@ A strict client rejects insufficient evidence and checks the selection separatel
 
 [Current policy](../../Sources/SwiftTLA/Checker/MachineValidation.swift) defaults to `.fingerprint64` for generated, full-snapshot searches on 64-bit hosts. VIEW compares projected identities by equality. Caller-provided identities retain equality. The comparison choice and the graph identity are independent.
 
-**Proposed decision rule for ordinary generated checks.** Keep explicit settings stable. Use equality for strict exact requests. Compare exact and fingerprint modes on HourClock, Binary Search, Token Ring, Bakery and Nano Medium, on macOS and Ubuntu. Fix starts, checks, budgets and flags. Alternate at least five measured Release runs per mode after warm-up. Publish the raw times, median and peak resident memory by model and host. Require matching outcomes and labeled graphs on the ordinary fixtures, then separately demonstrate the injected collision and honest reporting of both policies.
+**Decision rule for ordinary generated checks.** Keep explicit settings stable. Use equality for strict exact requests. Compare exact and fingerprint modes on HourClock, Binary Search, Token Ring, Bakery and Nano Medium, on macOS and Ubuntu. Fix starts, checks, budgets and flags. Alternate at least five measured Release runs per mode after warm-up. Publish the raw times, median and peak resident memory by model and host. Require matching outcomes and labeled graphs on the ordinary fixtures, then separately demonstrate the injected collision and honest reporting of both policies.
 
-Choose exact by default if it completes every case within the existing budgets, with median time and peak memory each at most 1.20 times the fingerprint baseline on each case except HourClock. Use HourClock as a correctness control only. Keep the current ordinary default if exact misses those costs and correctness controls pass. A behavioral discrepancy or missing measurement blocks a decision. The 1.20 ratio is a proposed decision threshold. Confirm it before collecting results. An exact requirement never falls back to fingerprints.
+Choose exact by default if it completes every case within the existing budgets, with median time and peak memory each at most 1.20 times the fingerprint baseline on each case except HourClock. Use HourClock as a correctness control only. Keep the current ordinary default if exact misses those costs and correctness controls pass. A behavioral discrepancy or missing measurement blocks a decision. The owner locked the 1.20 ratio on 17 December 2026, before any of these results were collected. It does not change after measurement. An exact requirement never falls back to fingerprints.
 
 ## Work under consideration
 
@@ -95,4 +95,4 @@ Start with an uncached run. Repeat unchanged, edit an unrelated file, then chang
 
 ## Still open
 
-Which comparison policy should applications default to? How small can the cache input manifest be while still detecting relevant changes? Can the existing transition checks distinguish a withdrawal of nine from a requested ten? Try these questions on real clients before adding API. SIL analysis and universal compiler verification are outside this proposal.
+How small can the cache input manifest be while still detecting relevant changes? Can the existing transition checks distinguish a withdrawal of nine from a requested ten? Try these questions on real clients before adding API. SIL analysis and universal compiler verification are outside this proposal.

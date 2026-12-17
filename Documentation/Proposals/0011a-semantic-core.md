@@ -53,6 +53,8 @@ Test both scheduling routes. Substitute the stale first binder and require rejec
 | Specialize → `IRProgram.Storage` | Substitutions preserve binding identity and capture roles. Each concrete call resolves to the intended signature. |
 | Seal → `IRProgram` | Validate catalogs, references, initialization dependencies, domains and postconditions together. Only this stage goes to emitters. |
 
+These checks always run, in Debug and Release. A failed check stops compilation, normally with a compiler error. None of them is an assertion that an optimized build can remove.
+
 Stage types prevent calling a consumer too early. The producer still has to check whether a particular ID belongs to this program. Use a negative fixture at each boundary. For example, replace one argument with an in-range ID owned by a sibling scope. Report the first failing boundary.
 
 ## Is the structural walk worth keeping?
@@ -77,7 +79,7 @@ Snapshot of [PR 504](https://github.com/RoyalPineapple/SwiftTLA/pull/504) at `97
 
 | ID and owner | Status | What changed or remains |
 |---|---|---|
-| [R01 · IR](../../Sources/SwiftTLACompiler/IR/IRAction+StructuralTraversal.swift) | Implemented | Scheduled writes carry target and failure arm. Confirm both emitters consume them without duplicate classification. |
+| [R01 · IR](../../Sources/SwiftTLACompiler/IR/IRExpr+Operators.swift) | Implemented | Scheduled writes carry target and failure arm. Confirm both emitters consume them without duplicate classification. |
 | [R02 · Driver](../../Sources/SwiftTLACompiler/Driver/Pipeline.swift) | Implemented | Checked inputs and specialized storage pass through one seal. Qualify rejected malformed inputs. |
 | [R03 · CASE](../../Sources/SwiftTLACompiler/IR/IRExpr.swift) | Implemented | Arms keep conditions and values together. Confirm first-match and missing OTHER behavior on both outputs. |
 | [R04 · Expression demand](../../Sources/SwiftTLACompiler/IR/StateLevelDependencies.swift) | Partial | Shared demand analysis exists. Qualify nested calls and distinguish structural visits from reached operands. |
@@ -85,7 +87,7 @@ Snapshot of [PR 504](https://github.com/RoyalPineapple/SwiftTLA/pull/504) at `97
 | [R06 · Entry](../../Sources/SwiftTLACompiler/Driver/NativeInitializerReads.swift) | Partial | Direct copies have controls. General computed operands and complete start selection remain. |
 | [R07 · Source identity](../../Sources/SwiftTLACompiler/Frontend/FieldIdentitySource.swift) | Partial | Check origin across linking, shadowing and specialization, including same-typed foreign owners. |
 | [R08 · Native output](../../Sources/SwiftTLACompiler/Driver/NativeFieldIdentityPlan.swift) | Partial | Selected field checks exist. Qualify conversions and remove redundant markers only with equivalent controls. |
-| [R09 · Process](../../Sources/SwiftTLACompiler/Driver/NativeProcessTransitionPlan.swift) | Partial | The synchronous single-process pilot leaves pending turns, repeated calls and families open. |
+| [R09 · Process](../../Sources/SwiftTLACompiler/Driver/NativeProcessTransitionPlan.swift) | Partial | The synchronous single-process pilot leaves pending turns, repeated calls and families open. [The process emitter](../../Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+ProcessTransition.swift) still recognizes the entry guard by child count and position. The transition plan should carry that identity. |
 | [R10 · Composition](../../Sources/SwiftTLACompiler/Driver/PairedModelSurface.swift) | Partial | Check participant identity, queue roles and publication on refusal across every route. |
 | [R11 · Formal output](../../Sources/SwiftTLACompiler/Backends/TLA/TLAEmitter.swift) | Partial | Shared prefixes supply formal failures. Check scoped operands and independently mutated output. |
 | [R12 · Checking](../../Sources/SwiftTLA/Checker/CheckReport.swift) | Partial | Typed completion exists. Verify every consumer distinguishes scope, comparison and expectations. |
