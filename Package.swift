@@ -1,12 +1,11 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.0
 
 import Foundation
 import PackageDescription
 import CompilerPluginSupport
 
-let settings: [SwiftSetting] = [
-    .enableExperimentalFeature("StrictConcurrency")
-]
+// Every target builds in Swift 6 language mode (the tools-version default), so strict concurrency is always on.
+let settings: [SwiftSetting] = []
 
 let crypto: Target.Dependency = .product(name: "Crypto", package: "swift-crypto")
 

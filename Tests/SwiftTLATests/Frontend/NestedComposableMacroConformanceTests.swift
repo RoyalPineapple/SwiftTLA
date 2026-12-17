@@ -86,7 +86,7 @@ struct NestedComposableMacroConformanceTests {
             ))
             for case let sourceFile as URL in sourceFiles
                 where sourceFile.pathExtension == "swift" && !sourceFile.pathComponents.contains(".build") {
-                let source = try String(contentsOf: sourceFile)
+                let source = try String(contentsOf: sourceFile, encoding: .utf8)
                 let uncheckedAttribute = "@un" + "checked"
                 #expect(!source.contains(uncheckedAttribute))
             }

@@ -31,8 +31,8 @@ struct RenderedSpecificationDefinition: Sendable, Equatable {
                 nextSafeAction: "Choose a valid formal definition name.")
         }
         // Legacy clauses arrive in their final layout and stay source.
-        let section: (String) -> TLAModuleSource.Section = predicates.allSatisfy { $0.expression != nil }
-            ? TLAModuleSource.Section.declaration : TLAModuleSource.Section.rendered
+        let declares = predicates.allSatisfy { $0.expression != nil }
+        let section: (String) -> TLAModuleSource.Section = { text in declares ? .declaration(text) : .rendered(text) }
         switch predicates.count {
         case 0: return section("\(name) == \(junction == .and ? "TRUE" : "FALSE")")
         case 1: return section("\(name) == \(predicates[0])")
