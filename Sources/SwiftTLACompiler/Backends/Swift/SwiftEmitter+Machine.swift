@@ -1061,11 +1061,14 @@ extension SwiftEmitter {
         let samplingParameter = hasRandomSubset ? ", _sampleRandomSubset: \(nativeBoolType) = false" : ""
         let unselectedArguments = "_selectedInitial: nil as State?\(hasRandomSubset ? ", _sampleRandomSubset: false" : "")\(appendedArguments)"
         let body = try initialBody(source.code, scopes: source.scopes, fragments: fragments)
+        let bindings = source.observesPrefix ? "var" : "let"
         let prefix = Parser.parse(source: """
         var result: [Snapshot] = []
         var failures: [SwiftTLA.InitialEvaluationFailure] = []
         var evaluatingInitializerOrdinal: \(nativeIntType)?
-        \(source.observesPrefix ? "var" : "let") evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = { try SwiftTLA._nativeFormalProjection([]) }
+        \(bindings) evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = {
+            try SwiftTLA._nativeFormalProjection([])
+        }
         """).statements
         let branch = try initialBranch(body.body).with(\.leadingTrivia, .newlines(1))
         let returning = Parser.parse(source: "return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)")
