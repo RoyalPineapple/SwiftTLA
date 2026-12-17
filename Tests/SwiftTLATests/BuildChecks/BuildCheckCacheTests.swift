@@ -122,7 +122,8 @@ struct BuildCheckCacheTests {
         func isReused(changing part: String, _ name: String, to value: Any) throws -> Bool {
             var envelope = try #require(JSONSerialization.jsonObject(with: original) as? [String: Any])
             let version = try #require(envelope["version"] as? Int)
-            let payload = try #require(Data(base64Encoded: try #require(envelope["payload"] as? String)))
+            let encoded = try #require(envelope["payload"] as? String)
+            let payload = try #require(Data(base64Encoded: encoded))
             var receipt = try #require(JSONSerialization.jsonObject(with: payload) as? [String: Any])
             var scope = try #require(receipt["scope"] as? [String: Any])
             var traversal = try #require(scope["traversal"] as? [String: Any])
