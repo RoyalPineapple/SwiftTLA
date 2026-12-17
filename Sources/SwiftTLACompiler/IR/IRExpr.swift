@@ -124,7 +124,13 @@ package struct IRExpr: Hashable, Sendable {
     package let resultType: CompiledValueType
     private let operands: [Self]
 
-    /// Compatibility projection for flat readers. Structural walks use the named operands directly.
+    /// The direct operand expressions, in the order of `forEachStructuralOperand` and without their roles.
+    ///
+    /// Use it in a walk that treats every operand alike, and to index an operation whose operand count is fixed.
+    /// Do not index it for a CASE, a fold or a variant switch: there a position does not say whether an operand is
+    /// a condition, a result or OTHER. Read the structured operation, or `forEachStructuralOperand`, instead.
+    /// It omits the arguments of an `operatorApplication`, which the operation holds, and the definitions of a
+    /// `letIn`, which the operator table holds.
     package var children: [Self] {
         switch operation {
         case .caseExpr, .foldFunction, .variantSwitch:
