@@ -111,7 +111,7 @@ struct SpecializedProgramBoundaryTests {
             _ = try IRProgram(sealing: replacingArguments(Array(call.children.dropLast())))
             Issue.record("Published a local call with a missing lexical argument")
         } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.path == "call[\(id.ordinal)]")
+            #expect(diagnostic.path == "nativeMachine.call[\(id.ordinal)]")
             #expect(diagnostic.actual == "expected 3 operands, found 2")
         }
     }
