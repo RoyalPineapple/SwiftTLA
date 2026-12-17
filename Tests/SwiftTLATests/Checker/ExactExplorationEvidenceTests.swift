@@ -86,6 +86,53 @@ struct ExactExplorationEvidenceTests {
         #expect(reasons == [.startsNotExhaustive(.configuredCandidates)])
     }
 
+    @Test("An expectation for a check that never ran leaves the requirements undetermined")
+    func expectationWithoutSelection() throws {
+        let met = try PartiallySelectedScenario().checkReport(maximumStates: 3, stateComparison: .exact)
+        #expect(met.selectionSummary == .metWithinScope)
+
+        // BelowTwo is false at 2 and the search deadlocks there. Neither check is selected, so neither can be met.
+        let property = try PartiallySelectedScenario(expectedProperty: .satisfied)
+            .checkReport(maximumStates: 3, stateComparison: .exact)
+        #expect(property.coverage.stopReason == .exhausted)
+        #expect(property.propertyResults[.Bounded]?.observed == .satisfied)
+        #expect(property.coverage.omittedProperties == [.BelowTwo])
+        #expect(property.selectionSummary == .undetermined)
+        #expect(property.description.contains("BelowTwo  NOT CHECKED · expected to hold"))
+        #expect(property.coverage.exactExplorationUnmetReasons(requiring: [.Bounded, .BelowTwo])
+            == [.propertiesNotSelected([.BelowTwo])])
+
+        let deadlock = try PartiallySelectedScenario(deadlockExpectation: .satisfied)
+            .checkReport(maximumStates: 3, stateComparison: .exact)
+        #expect(deadlock.deadlockResult == nil)
+        #expect(deadlock.selectionSummary == .undetermined)
+        #expect(deadlock.description.contains("Deadlock  NOT CHECKED · expected no deadlock"))
+        #expect(deadlock.coverage.exactExplorationUnmetReasons(requiring: [.Bounded], checkDeadlock: true)
+            == [.deadlockNotSelected])
+    }
+
+    private struct PartiallySelectedScenario: ModelValidationScenario {
+        typealias Machine = ExactExplorationCounter.Machine
+        typealias Property = Machine.Property
+
+        var expectedProperty: ValidationExpectation?
+        var deadlockExpectation: ValidationExpectation?
+        let name = "partiallySelected"
+        let displayName = "Partially selected"
+        let compilationIdentity = ""
+        let behavior = ModelBehavior.initialAndNext
+        let checking = ModelChecks<Property>(properties: [.Bounded], checkDeadlock: false)
+        let enumeratesAllInitialStates = true
+        var expectations: [Property: ValidationExpectation] {
+            var expectations: [Property: ValidationExpectation] = [.Bounded: .satisfied]
+            expectations[.BelowTwo] = expectedProperty
+            return expectations
+        }
+        var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
+
+        func initialMachines() throws -> [Machine] { try Machine.initialMachines() }
+    }
+
     private struct DroppedRootScenario: ModelValidationScenario {
         typealias Machine = ExactExplorationCounter.Machine
         typealias Property = Machine.Property
