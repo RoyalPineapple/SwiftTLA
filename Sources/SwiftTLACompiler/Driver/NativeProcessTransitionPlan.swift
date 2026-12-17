@@ -74,8 +74,8 @@ enum NativeProcessTransitionPlan {
         return steps.dropFirst().filter { $0.writeTarget != counter }
     }
 
-    /// The guard that reads `from`, in a turn that writes `to` once and whose other operands do not read the control.
-    /// Nil when the turn branches, chooses or reads the control elsewhere: the process takes the ordinary route.
+    /// The guard that reads `from`, in a turn that writes `to` once and whose other operands read neither the control nor ENABLED.
+    /// Nil when the turn branches, chooses or has such an operand: the process takes the ordinary route.
     private static func entryGuard(
         of action: CompiledAction, counter: VariableID, from: ControlLocationID, to: ControlLocationID, call: ProcessTransitionSource.Call
     ) throws -> IRExpr? {
@@ -96,11 +96,11 @@ enum NativeProcessTransitionPlan {
                         throw mismatch(call.formalName, "the returned entry guard does not read the authored control location")
                     }
                     entry = guardValue
-                } else if guardValue.booleanConstant == false || readsControl(guardValue, counter: counter) {
+                } else if guardValue.booleanConstant == false || readsControlOrEnabledness(guardValue, counter: counter) {
                     return nil
                 }
             case .define(_, let value, let body):
-                guard !readsControl(value, counter: counter) else { return nil }
+                guard !readsControlOrEnabledness(value, counter: counter) else { return nil }
                 work.append(body)
             case .assign(let target, let value) where target == counter:
                 guard !commitsExit, matches(value, location: to) else {
@@ -108,7 +108,7 @@ enum NativeProcessTransitionPlan {
                 }
                 commitsExit = true
             case .assign(_, let value):
-                guard !readsControl(value, counter: counter) else { return nil }
+                guard !readsControlOrEnabledness(value, counter: counter) else { return nil }
             case .unchanged:
                 continue
             case .or, .ifElse, .existsAction:
@@ -119,7 +119,8 @@ enum NativeProcessTransitionPlan {
         return entry
     }
 
-    private static func readsControl(_ expression: IRExpr, counter: VariableID) -> Bool {
+    /// ENABLED reads the whole snapshot, the control included. The one body of a turn receives only its own fields.
+    private static func readsControlOrEnabledness(_ expression: IRExpr, counter: VariableID) -> Bool {
         var pending = [expression]
         while let operand = pending.popLast() {
             if operand.operation == .stateVariable(counter) { return true }

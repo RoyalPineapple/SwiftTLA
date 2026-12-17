@@ -1890,5 +1890,15 @@
     "expect_layer": "tests",
     "expect_test": "ProcessTurnPlanTests/wrongDestination",
     "why": "The plan is the only reader of the returned control write. Without this comparison a turn that skips the next authored call would be emitted with the authored destination."
+  },
+  {
+    "id": "process-turn-accepts-enabledness",
+    "construct": "ENABLED operand in the payload of a process turn",
+    "file": "Sources/SwiftTLACompiler/Driver/NativeProcessTransitionPlan.swift",
+    "find": "            if case .enabledAction = operand.operation { return true }",
+    "replace": "            if case .enabledAction = operand.operation { return false }",
+    "expect_layer": "tests",
+    "expect_test": "ProcessTurnPlanTests/payloadReadsEnabledness",
+    "why": "The plan is the only place that refuses this operand. Without it the turn reaches the one-body step, which receives fields and not the whole snapshot that ENABLED reads."
   }
 ]

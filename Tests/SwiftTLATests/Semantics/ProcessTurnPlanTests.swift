@@ -13,9 +13,13 @@ struct ProcessTurnPlanTests {
         let storage: IRProgram.Storage
 
         init() throws {
-            let source = try String(contentsOf: testSourceFile("TypedProcessTransitionFixtures.swift"), encoding: .utf8)
+            try self.init(source: String(contentsOf: testSourceFile("TypedProcessTransitionFixtures.swift"), encoding: .utf8),
+                name: "TypedCustomerTurn")
+        }
+
+        init(source: String, name: String) throws {
             let declaration = try #require(Parser.parse(source: source).statements
-                .compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == "TypedCustomerTurn" })
+                .compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == name })
             let verified = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(declaration)
             compilation = verified.model
             let inputs = try SourceTypeResolver().resolve(in: verified.specification)
@@ -150,6 +154,17 @@ struct ProcessTurnPlanTests {
         let dependent = IRExpr(operation: .ifThenElse, resultType: .int, children: [
             IRExpr(operation: .equal, resultType: entry.resultType, children: entry.children), written, other
         ])
+        #expect(try turns.plan(replacing: written, with: dependent).isEmpty)
+    }
+
+    @Test("A turn whose payload asks whether an action is enabled takes the ordinary route")
+    func payloadReadsEnabledness() throws {
+        let turns = try Turns()
+        let written = try #require(turns.operands(of: turns.action("collect")).writes
+            .first { $0.value.operation == .value(.integer(19)) }).value
+        let other = IRExpr(operation: .value(.integer(20)), resultType: .int, children: [])
+        let enabled = IRExpr(operation: .enabledAction(try turns.action("finish").id), resultType: .bool, children: [])
+        let dependent = IRExpr(operation: .ifThenElse, resultType: .int, children: [enabled, written, other])
         #expect(try turns.plan(replacing: written, with: dependent).isEmpty)
     }
 }
