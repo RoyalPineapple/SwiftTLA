@@ -41,8 +41,10 @@ struct SuccessorMatchingTests {
     }
 
     @Test("A matching sibling wins over a failed one, and a missing match reports the failure",
-          arguments: [DivisionBesideMatch.Action.matchFirst, .failFirst])
-    func prefersMatchToSiblingFailure(action: DivisionBesideMatch.Action) throws {
+          arguments: [true, false])
+    func prefersMatchToSiblingFailure(matchComesFirst: Bool) throws {
+        // The test attribute cannot name a case that the model macro generates.
+        let action: DivisionBesideMatch.Action = matchComesFirst ? .matchFirst : .failFirst
         let start = try DivisionBesideMatch.Machine.makeMachine()
         var reached: [DivisionBesideMatch.Machine] = []
         var context = CheckingContext(registers: try start.initialCheckingRegisters())
