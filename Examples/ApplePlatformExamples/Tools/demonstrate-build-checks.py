@@ -129,7 +129,7 @@ def swiftpm(work, jobs):
     edit(model, guard, "")
     disabled = build("disabled")
     disabled.ran_no_check()
-    hosts = [path for path in (client / ".build").rglob("ticket-office-build-check") if path.is_file()]
+    hosts = [path for path in (client / ".check-build").rglob("ticket-office-build-check") if path.is_file()]
     disabled.require(not hosts and not (client / ".check-cache").exists(), "a disabled build must not even link the checker")
 
     build("seeded defect", "--verify").failed(model, actions=4)
@@ -146,7 +146,7 @@ def swiftpm(work, jobs):
     restored.passed(source=restored.source)
 
     flags = ["--configuration", "debug", "-Xswiftc", "-warnings-as-errors"]
-    binaries = run(["swift", "build", "--package-path", client, "--scratch-path", client / ".build",
+    binaries = run(["swift", "build", "--package-path", client, "--scratch-path", client / ".check-build",
                     "--disable-automatic-resolution", *flags, "--show-bin-path"], env=environment, stdout=subprocess.PIPE)
     require(binaries.returncode == 0, "the client has no products")
     binaries = Path(binaries.stdout.strip())

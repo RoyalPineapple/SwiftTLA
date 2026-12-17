@@ -169,8 +169,9 @@ The harness runs existing binaries. Build time and checker invocation time are m
 - **The manifest is complete.** The cache hashes the files you list. It cannot find one you left out.
 - **The host was built from those files.** The key binds the running host's bytes and the listed sources
   separately. If the build system keeps a stale macro expansion, both the fresh and the reused check describe
-  the old model. The external client's [build command](../Tests/Fixtures/BuildCheckClient/build.py) deletes its
-  build products whenever an input of its macro host changes.
+  the old model. The external client's [build command](../Tests/Fixtures/BuildCheckClient/build.py) keeps its
+  own build folder and deletes it whenever an input of its macro host changes. If such an input changes during
+  a build, the command fails. It refuses a source directory that is a link, because it cannot list those files.
 - **The entry is authentic.** Its checksum finds damage. Anyone who can write to the cache directory can also
   write a matching checksum, so keep the directory private to the build and run release validation fresh.
 - **The tool versions are true.** The cache compares the versions the caller supplies.
