@@ -74,6 +74,9 @@ extension SwiftEmitter {
             snapshotState = "public let state: State"
         }
         let processFreshness = model.processTransitionPlans.isEmpty ? "" : "\nprivate var _processFreshness = SwiftTLA._NativeProcessFreshness()"
+        // An action type without cases has no failure to throw, and Swift reports a throw there as unreachable.
+        let evaluationFailure = api.actions.isEmpty ? "{ _, _ in false }"
+            : "{ action, reason in throw MachineActionEvaluationFailure(action: action, reason: reason) }"
         var machineDeclarations = try nativeDeclarations("""
         public struct CheckingRegisters: Sendable {
             \(registerFields)
@@ -83,9 +86,7 @@ extension SwiftEmitter {
         }
         public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Action, Self) throws -> \(nativeBoolType)) throws -> \(nativeBoolType) {
-            try visitValidationOutcomes(checking: &context, visit, onEvaluationFailure: { action, reason in
-                throw MachineActionEvaluationFailure(action: action, reason: reason)
-            })
+            try visitValidationOutcomes(checking: &context, visit, onEvaluationFailure: \(evaluationFailure))
         }
         public func visitValidationOutcomes(checking context: inout CheckingContext<CheckingRegisters>,
                                             _ visit: (Action, Self) throws -> \(nativeBoolType),
