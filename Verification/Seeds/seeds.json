@@ -732,6 +732,16 @@
     "why": "TypeOK forgets a record's last field: DOMAIN note = {\"count\"} rejects every state TLC reaches, and no field predicate checks label. The predicate-text and AuthoredStorageModel tests read the missing field."
   },
   {
+    "id": "scenario-names-a-fairness-profile-it-does-not-use",
+    "construct": "a generated scenario checks under the fairness profile it selects",
+    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Validation.swift",
+    "find": "selectedFairnessProfile: \\(index),",
+    "replace": "selectedFairnessProfile: nil,",
+    "expect_layer": "tests",
+    "expect_test": "ScenarioDispatchAgreementTests/selectsFairness",
+    "why": "The report still names the chosen profile while the search uses the model's own rules, so the excluded action keeps its strong condition."
+  },
+  {
     "id": "shared-type-qualified-by-model",
     "construct": "@TLAShared types in generated Swift",
     "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter.swift",

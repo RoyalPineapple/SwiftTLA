@@ -87,6 +87,10 @@ extension SwiftEmitter {
         let projectionSlots = Dictionary(uniqueKeysWithValues: program.layout.variables.sorted {
             $0.formalName.utf8.lexicographicallyPrecedes($1.formalName.utf8)
         }.enumerated().map { ($0.element.id, $0.offset) })
+        let selectsFairness = !program.behavior.fairnessProfiles.isEmpty
+        func fairnessArguments(_ index: String, _ name: String) -> String {
+            selectsFairness ? "selectedFairnessProfile: \(index), selectedFairnessProfileName: \(name)," : ""
+        }
         var viewRuns: [String] = []
         var captures: [String] = []
         var viewProjections: [String] = []
@@ -220,8 +224,7 @@ extension SwiftEmitter {
                 checkingMode: \(checkingMode),
                 selectedSymmetry: \(symmetry),
                 behavior: .\(scenario.behavior.rawValue),
-                selectedFairnessProfile: \(scenario.fairnessProfileIndex.map(String.init) ?? "nil"),
-                selectedFairnessProfileName: \(profileName),
+                \(fairnessArguments(scenario.fairnessProfileIndex.map(String.init) ?? "nil", profileName))
                 \(selectsView ? "selectedView: \(scenario.view == nil ? "nil" : String(index))," : "")
                 selectedPostcondition: \(postcondition),
                 expectations: [\(expectations.isEmpty ? ":" : expectations)],
@@ -298,8 +301,6 @@ extension SwiftEmitter {
             let symmetryCases = zip(cases, symmetries).map { "case `" + $0.0 + "` = " + String(reflecting: "Symm" + $0.1) }.joined(separator: "\n")
             let profiles = program.behavior.fairnessProfiles
             let profileParameter = profiles.isEmpty ? "" : ", fairness: Fairness? = nil"
-            let profile = profiles.isEmpty ? "nil" : "fairness?.rawValue"
-            let ordinal = profiles.isEmpty ? "nil" : "fairness.map { Fairness.allCases.firstIndex(of: $0)! }"
             let profileCases = profiles.map { "case `" + $0.name + "` = " + String(reflecting: $0.name) }.joined(separator: "\n")
             let postconditions = program.behavior.namedPostconditions
             let postconditionType: String
@@ -355,8 +356,7 @@ extension SwiftEmitter {
                     checkingMode: checkingMode,
                     selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"),
                     behavior: behavior,
-                    selectedFairnessProfile: \(ordinal),
-                    selectedFairnessProfileName: \(profile),
+                    \(fairnessArguments("fairness.map { Fairness.allCases.firstIndex(of: $0)! }", "fairness?.rawValue"))
                     \(selectsView ? "selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue")," : "")
                     selectedPostcondition: \(postconditionSelection),
                     expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
@@ -392,8 +392,8 @@ extension SwiftEmitter {
             public let checkingMode: ValidationCheckingMode
             public let selectedSymmetry: \(nativeStringType)?
             public let behavior: ModelBehavior
-            let selectedFairnessProfile: \(nativeIntType)?
-            public let selectedFairnessProfileName: \(nativeStringType)?
+            \(selectsFairness ? "let selectedFairnessProfile: \(nativeIntType)?" : "")
+            \(selectsFairness ? "public let selectedFairnessProfileName: \(nativeStringType)?" : "")
             \(selectsView ? "let selectedView: \(nativeIntType)?" : "")
             fileprivate let selectedPostcondition: (index: \(nativeIntType), name: \(nativeStringType), expectation: ValidationExpectation)?
             public var postconditionName: \(nativeStringType)? { selectedPostcondition?.name }
