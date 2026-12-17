@@ -61,6 +61,8 @@ package struct GeneratedSurface: Sendable {
         package var state: [String]
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
+        /// No action calls a word that only the machine can answer, such as `isEnabled`.
+        package var readsOnlyItsState: Bool
     }
 
     package init(typeName: String) {
@@ -73,6 +75,9 @@ package final class MacroCompilation: Sendable {
     package let program: IRProgram
     package let surface: GeneratedSurface
     let swiftAssumptions: ResolvedSwiftAssumptions
+    /// Whether the machine steps by calling the author's own methods: a struct model whose whole state is its
+    /// stored properties, with no process, effects or pair.
+    let stepsThroughAuthoredMethods: Bool
     let fieldIdentityPlans: [ActionID: NativeFieldIdentityPlan]
     let processTransitionPlans: [ActionID: NativeProcessTransitionPlan.Edge]
     package let fieldIdentityProjections: [FieldIdentityProjection]
@@ -120,7 +125,11 @@ package final class MacroCompilation: Sendable {
         }
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
-        (fieldIdentityPlans, fieldIdentityProjections) = try NativeFieldIdentityPlan.resolve(program: program, surface: surface, api: api)
+        stepsThroughAuthoredMethods = surface.authoredStruct?.readsOnlyItsState == true && surface.pair == nil
+            && surface.effectsType == nil && program.layout.variables.allSatisfy(\.exposesPublicState)
+        // A machine that runs the author's methods has no generated step to check against the authored fields.
+        (fieldIdentityPlans, fieldIdentityProjections) = stepsThroughAuthoredMethods ? ([:], [])
+            : try NativeFieldIdentityPlan.resolve(program: program, surface: surface, api: api)
         processTransitionPlans = try NativeProcessTransitionPlan.resolve(program: program, surface: surface, api: api)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)

@@ -221,7 +221,8 @@ extension SwiftEmitter {
         // The step body of each action with one outcome at most: the checker, `send` and the run all take it.
         declarations += try processTransitionDeclarations()
         var bodies: [ActionID: StepBody] = [:]
-        for action in emitted {
+        // An action that steps through the author's method has no generated step body.
+        for action in emitted where authoredMethod(of: action.id) == nil {
             let implementation = try actionImplementation(action, configurationParameters: appendedParameters)
             declarations += implementation.declarations
             bodies[action.id] = implementation.body
@@ -1404,6 +1405,8 @@ extension SwiftEmitter {
                 closing += "}\n"
                 arguments.append("\(name): \(name)")
             }
+            let visitor = authoredMethod(of: action.id) == nil ? "_visitUpdates\(action.id.ordinal)" : "_visitSuccessors\(action.id.ordinal)"
+            let extra = arguments.isEmpty ? "" : ", " + arguments.joined(separator: ", ")
             let step = try bodies[action.id].map { body in
                 if model.processTransitionPlans[action.id] != nil {
                     return """
@@ -1432,7 +1435,7 @@ extension SwiftEmitter {
                 return (copies + arm + ["if \(call) { return true }"]).joined(separator: "\n")
             } ?? """
                 var enabled = false
-                let failures = try _visitUpdates\(action.id.ordinal)(from: state\(arguments.isEmpty ? "" : ", " + arguments.joined(separator: ", "))\(configurationArguments), checking: &context) { _ in enabled = true }
+                let failures = try \(visitor)(from: state\(extra)\(configurationArguments), checking: &context) { _ in enabled = true }
                 if let failure = SwiftTLA._firstNativeEvaluationFailure(failures) { throw failure }
                 if enabled { return true }
                 """
@@ -1470,13 +1473,7 @@ extension SwiftEmitter {
         return declarations
     }
 
-    /// Whether the machine steps by calling the author's own methods: a struct model whose whole state is its
-    /// stored properties, with no process, effects or pair.
-    var stepsThroughAuthoredMethods: Bool {
-        model.surface.authoredStruct != nil && model.pair == nil && model.surface.effectsType == nil
-            && model.processTransitionPlans.isEmpty && !convertsAuthoredStorage
-            && program.layout.variables.allSatisfy { stateMemberNames[$0.id] != nil }
-    }
+    var stepsThroughAuthoredMethods: Bool { model.stepsThroughAuthoredMethods }
 
     /// Builds the author's struct for one configuration. The caller sets the state properties.
     func authoredModelFunction(configurationParameters: String) -> String? {
@@ -1490,19 +1487,25 @@ extension SwiftEmitter {
         """
     }
 
-    /// The step of `action` as one call of the author's method on a copy of the author's struct.
-    func authoredStepBody(_ action: CompiledAction, api: GeneratedMachineAPI.Action, configurationArguments: String) throws -> String? {
+    /// The author's method that `action` runs, when the machine steps through it.
+    func authoredMethod(of action: ActionID) -> (name: String, labels: [String?])? {
+        guard stepsThroughAuthoredMethods, let authored = model.surface.authoredStruct,
+              let api = model.api.actions.first(where: { $0.compiledAction == action }) else { return nil }
         let name = api.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
-        guard stepsThroughAuthoredMethods, let authored = model.surface.authoredStruct, let method = authored.actions[name],
-              method.labels.count == action.bindings.count else { return nil }
-        let field = fieldIdentityArgument(action.id)
-        let arguments = zip(method.labels, action.bindings).map { label, binding in
-            let name = binder(binding.binder)
-            let value = field?.name == name ? "SwiftTLA._authoredArgument(\(name))" : name
-            return label.map { "\($0): \(value)" } ?? value
+        guard let method = authored.actions[name], method.labels.count == program[action].bindings.count else { return nil }
+        return (name, method.labels)
+    }
+
+    /// The step of `action` as one call of the author's method on a copy of the author's struct.
+    func authoredStepBody(_ action: CompiledAction, configurationArguments: String) -> String? {
+        guard let (name, labels) = authoredMethod(of: action.id) else { return nil }
+        let arguments = zip(labels, action.bindings).map { label, binding in
+            label.map { "\($0): \(binder(binding.binder))" } ?? binder(binding.binder)
         }.joined(separator: ", ")
-        let load = authored.state.map { "_model.`\($0)` = state.state.`\($0)`" }.joined(separator: "\n")
-        let successor = executionState { id in "_next.`\(stateMemberNames[id]!)`" }
+        // State holds the author's own types, so each property moves as it is.
+        let load = model.api.variables.map { "_model.\($0.swiftIdentifier) = state.state.\($0.swiftIdentifier)" }.joined(separator: "\n")
+        let fields = model.api.variables.map { "\($0.argumentLabel): _next.\($0.swiftIdentifier)" }.joined(separator: ", ")
+        let successor = "Snapshot(state: State(\(fields)))"
         let configuration = configurationArguments.drop { $0 == "," || $0 == " " }
         return """
         var _model = Self._authoredModel(\(configuration))
@@ -1588,7 +1591,7 @@ extension SwiftEmitter {
         return DeclSyntax(stringLiteral: """
         private static func _visitSuccessors\(action.id.ordinal)(from state: Snapshot\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            \(try authoredStepBody(action, api: api, configurationArguments: configurationArguments) ?? body)
+            \(authoredStepBody(action, configurationArguments: configurationArguments) ?? body)
         }
         """)
     }

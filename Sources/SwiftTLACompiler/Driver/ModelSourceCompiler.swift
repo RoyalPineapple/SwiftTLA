@@ -385,7 +385,7 @@ package enum ModelSourceCompiler {
                 }
             }
         }
-        if let read = try? StructModelSyntax.read(declaration), let authored = read { surface.authoredStruct = authored.generatedMachineFacts }
+        if let authored = try? StructModelSyntax.read(declaration) { surface.authoredStruct = authored.generatedMachineFacts }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {
             if let syntax = field.annotatedType, let authored = try? resolver.authoredSwiftType(for: syntax) {

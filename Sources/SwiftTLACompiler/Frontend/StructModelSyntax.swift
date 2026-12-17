@@ -97,7 +97,13 @@ package struct StructModelSyntax {
             (action.function.name.text, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }))
         }
-        return .init(inputs: inputs, state: stateFields.compactMap(name), actions: Dictionary(methods) { first, _ in first })
+        // shortcut: these words still trap when the author's method runs. Give each a real answer, then drop this scan.
+        let machineWords: Set<String> = ["isEnabled", "printValue", "randomElement", "effects", "position", "isFinished"]
+        let plain = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self)?.body }.allSatisfy { body in
+            !body.tokens(viewMode: .sourceAccurate).contains { machineWords.contains($0.text) }
+        }
+        return .init(inputs: inputs, state: stateFields.compactMap(name), actions: Dictionary(methods) { first, _ in first },
+            readsOnlyItsState: plain)
     }
 
     /// Every part of the model the parser reads, for finding the helper functions it calls.
