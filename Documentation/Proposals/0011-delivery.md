@@ -8,14 +8,14 @@ The goal is a supported Swift model that can be checked during a build, diagnose
 
 ## Scoreboard
 
-**Paused on 17 December 2026** while a design for running the authored Swift directly is written. That design may change 11C and rows R07 to R09. Nothing merges until the pause ends.
+**Paused on 17 December 2026** while a design for running the authored Swift directly is written. That design may change 11C and rows R07 to R09. 11B was merged during the pause. 11C, 11D and 11E wait until the pause ends.
 
-11A landed on 17 December 2026 as [`e30e9d5b`](https://github.com/RoyalPineapple/SwiftTLA/commit/e30e9d5b2311c65d6b87fb16ef09bd7e3780648b), with a tree identical to the tested head. [#505](https://github.com/RoyalPineapple/SwiftTLA/pull/505) is the open 11B pull request.
+11A landed on 17 December 2026 as [`e30e9d5b`](https://github.com/RoyalPineapple/SwiftTLA/commit/e30e9d5b2311c65d6b87fb16ef09bd7e3780648b), with a tree identical to the tested head. 11B landed the same day as [`33237be1`](https://github.com/RoyalPineapple/SwiftTLA/commit/33237be1e8b685e5136fcf749812a7a7ca09c59f), also with a tree identical to the tested head.
 
 | PR | Implementation | Validation | Merged | Remaining decision |
 |---|---|---|---|---|
 | 11A · Integrity | [#504](https://github.com/RoyalPineapple/SwiftTLA/pull/504) at `974a1b11` | [Product CI passed](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/50010149725). Five native and TLC comparisons matched in a local run, [recorded in the pull request](https://github.com/RoyalPineapple/SwiftTLA/pull/504). | [`e30e9d5b`](https://github.com/RoyalPineapple/SwiftTLA/commit/e30e9d5b2311c65d6b87fb16ef09bd7e3780648b) | None. |
-| 11B · Simplification | [#505](https://github.com/RoyalPineapple/SwiftTLA/pull/505), draft, at `59d004de`, on main with Swift 6 mode. Direct iteration chosen for the traversal. | On `59d004de`, locally: 2,624 tests in 464 suites, the engine check and five TLC comparisons pass. In hosted CI the Apple, examples and Ubuntu client jobs passed. The main Ubuntu test job had not finished when this was written. | No | Paused. Confirm the last hosted job. |
+| 11B · Simplification | [#505](https://github.com/RoyalPineapple/SwiftTLA/pull/505) at `59d004de`. Direct iteration chosen for the traversal. | [Product CI passed](https://github.com/RoyalPineapple/SwiftTLA/actions/runs/50079317187). Locally, 2,624 tests in 464 suites, the engine check and five TLC comparisons pass. | [`33237be1`](https://github.com/RoyalPineapple/SwiftTLA/commit/33237be1e8b685e5136fcf749812a7a7ca09c59f) | None. |
 | 11C · Runtime | Stacked on 11B at `088729dd`, backed up on `codex/train-11-runtime`. Sharing experiments 7 and 8 rejected. | 341 focused tests and five local TLC comparisons passed before the last two rebases. The current stack has not been built. | No | Paused. The native runtime design may change its scope. No release measurements have been taken. |
 | 11D · Evidence | Stacked on 11C at `44e32323`, backed up on `train-11d/evidence`. | 189 focused tests passed for 11D and 11E together before the last rebases. The current stack has not been built. | No | Paused. Measure on macOS and Ubuntu against the locked 1.20 ratio. Nano Medium is now a correctness check only. |
 | 11E · Verification | Stacked on 11D at `1edde368`, backed up on `train-11e/build-checks`. Second round of review findings fixed. | Both demonstrations passed before the review fixes. The Python tests pass with them. The Swift changes have not been built. | No | Paused. Build the fixes and repeat both demonstrations. |
