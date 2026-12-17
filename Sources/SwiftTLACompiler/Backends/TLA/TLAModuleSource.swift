@@ -127,14 +127,50 @@ package struct TLAModuleSource: Sendable, Hashable {
         imports.contains(module)
     }
 
-    package var text: String {
+    /// Every section of the module, in order, after the `MODULE` line.
+    private var sections: [Section] {
         let body = bodySections
         let importSection = imports.isEmpty ? [] : [Self.nameSection(.imports, imports)]
         let encodesStrings = [name, imports.joined(separator: ", ")].contains { $0.contains(FormalStringEncoding.prefix) }
             || headerComments.contains { $0.contains(FormalStringEncoding.prefix) } || body.contains(where: \.containsStringEncoding)
         let headers = headerComments + (encodesStrings ? [FormalStringEncoding.declaration] : [])
-        let sections = headers.map(Section.trivia) + importSection + body
-        return ([moduleLine] + sections.map(\.text)).joined(separator: "\n") + "\n====\n"
+        return headers.map(Section.trivia) + importSection + body
+    }
+
+    /// The module as one syntax tree, or nil while a section is still text outside the syntax library:
+    /// PlusCal, a configured Int64 checking view, or a name the identifier grammar rejects.
+    ///
+    /// The frame, comments and blank lines are parsed with one placeholder per declaration, and each
+    /// placeholder is then replaced by its declaration tree, so the parser never reads a declaration again.
+    package var syntax: SourceFileSyntax? {
+        var skeleton: [String] = [moduleLine]
+        var declarations: [DeclSyntax] = []
+        for section in sections {
+            switch section {
+            case .syntax(let nodes):
+                for node in nodes {
+                    skeleton.append(ModuleDeclarationFiller.placeholder(declarations.count))
+                    declarations.append(node)
+                }
+            case .trivia(let text):
+                skeleton.append(text)
+            case .rendered(let text):
+                // Names outside the identifier grammar, PlusCal and checking views are still text.
+                skeleton.append(text)
+            case .syntaxFragment:
+                return nil
+            }
+        }
+        let frame = Parser.parse(source: skeleton.joined(separator: "\n") + "\n====\n")
+        guard !frame.hasError else { return nil }
+        let filler = ModuleDeclarationFiller(declarations)
+        guard let file = filler.rewrite(frame).as(SourceFileSyntax.self), filler.filled == declarations.count else { return nil }
+        return file
+    }
+
+    package var text: String {
+        let text = syntax?.description ?? ([moduleLine] + sections.map(\.text)).joined(separator: "\n") + "\n====\n"
+        return text
     }
 
     package var declaresConfiguredInt64: Bool { headerComments.contains(ConfiguredInt64.declaration) }
@@ -196,5 +232,29 @@ package struct TLAModuleSource: Sendable, Hashable {
         guard !names.isEmpty, kind != .imports else { return nil }
         guard names.allSatisfy({ syntaxIdentifier($0) != nil }) else { return nil }
         return try? DeclSyntax(validating: DeclSyntax(stringLiteral: "\(kind.rawValue) \(names.joined(separator: ", "))"))
+    }
+}
+
+/// Replaces each placeholder unit of a module frame with its declaration tree.
+private final class ModuleDeclarationFiller: SyntaxRewriter {
+    let declarations: [DeclSyntax]
+    var filled = 0
+
+    static func placeholder(_ index: Int) -> String { "__SwiftTLADeclaration\(index) == 0" }
+
+    init(_ declarations: [DeclSyntax]) {
+        self.declarations = declarations
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: UnitListSyntax) -> UnitListSyntax {
+        UnitListSyntax(node.map { unit in
+            guard filled < declarations.count, unit.trimmedDescription == Self.placeholder(filled) else { return unit }
+            let declaration = declarations[filled]
+            filled += 1
+            return declaration
+                .with(\.leadingTrivia, unit.leadingTrivia + declaration.leadingTrivia)
+                .with(\.trailingTrivia, declaration.trailingTrivia + unit.trailingTrivia)
+        })
     }
 }
