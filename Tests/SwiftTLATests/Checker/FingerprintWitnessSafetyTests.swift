@@ -1,6 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 import Testing
+import UpstreamParity
 
 struct FingerprintWitnessSafetyTests {
     @Test("A fingerprint redirect is a table edge but cannot support a concrete finding")
@@ -52,6 +53,24 @@ struct FingerprintWitnessSafetyTests {
         #expect(violation.trace.map(\.state.complete.state.value) == [0, 1])
         #expect(violation.violations == [.invariant(.BeforeMiddle)])
         #expect(try start.replay(violation).snapshot.complete.state.value == 1)
+    }
+
+    @Test("A graph that lost snapshots to a collision is not exported as a complete full-state run")
+    func collidedGraphIsNotExportedAsComplete() throws {
+        typealias Scenario = FingerprintCollisionModel.Machine.ValidationScenario
+        let rendered = try compiledFixture(FingerprintCollisionModel.self, in: "FingerprintWitnessSafetyTests.swift")
+            .render(validation: Scenario.run("collision", checking: [.BeforeTerminal], deadlock: nil))
+        let start = try CollidingFingerprintMachine(generated: FingerprintCollisionModel.Machine.makeMachine())
+        let report = try start.checkReport(properties: [.BeforeTerminal], checkDeadlock: false, maximumStates: 3,
+                                           stateComparison: .fingerprint64)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("Expected the fingerprint table to hide the terminal violation")
+            return
+        }
+        #expect(graph.fingerprintOmittedSnapshots)
+        #expect(throws: NativeValidationRunnerError.unavailable("distinct snapshots share a fingerprint")) {
+            try NativeModelRun(graph, rendered: rendered)
+        }
     }
 }
 
