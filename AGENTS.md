@@ -78,6 +78,7 @@ These stay as they are, each for the reason given. A change that turns one of th
 - **`MachineSimulator`**: a random walk is a different job from exhaustive checking, not a second checker.
 - **`swifttla-generate`**: the bootstrap driver that runs the macro expansion outside the compiler, so the engine machines can be generated and committed. It links the same model and declaration expansions as the two compiler plugins, so every macro runs the same code. Only the one-line macro types are declared twice: swift-syntax finds a macro by the type's full name (`SwiftTLAModelPlugin.ModelMacro`), so the plugin module must declare them, and an executable cannot be imported. `MacroExpansionHost` holds the generator's copies. A test checks that the macro declarations, the plugin's list and the host's table name the same macros with the same roles and conformances, and the two hosts behave the same.
 - **The macro roles**: one generator, split across roles because a member macro cannot write into nested types.
+- **`SwiftTLADirect`**: a trial of checking a model by running its own compiled methods, with no generated machine ([design](https://claude.ai/artifact/3V6BHP2eJ82n6ctxLVYFeL)). It is a second route on purpose while the trial runs. It depends on nothing else in the package and no product code depends on it. The trial ends in one of two ways: this route replaces the generated machine, or this target is deleted.
 - **The PlusCal renderer**: a different output language, built on the same expression renderer as the TLA+ export.
 
 ## PlusCal Fidelity
