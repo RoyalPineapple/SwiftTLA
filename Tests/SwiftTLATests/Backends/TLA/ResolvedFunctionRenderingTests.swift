@@ -110,8 +110,8 @@ struct ResolvedFunctionRenderingTests {
         let definition = try #require(lines.first { $0.hasPrefix("    \(helper)Fn0(") })
         #expect(definition.hasPrefix("    \(helper)Fn0(\(input)) == (LET \(left) == \(input) IN IF \(left).site = 0 "
             + "THEN (LET \(right) == [site |-> 0, operands |-> <<>>, value |-> 1] IN IF \(right).site = 0 THEN (IF "))
-        #expect(definition.contains("ELSE (IF \(right).value > 0 THEN \(left).value <= "
-            + "((9 * 1000000000 + 223372036) * 1000000000 + 854775807) - (\(right).value)"))
+        #expect(definition.contains("THEN (IF SwiftAddOK(\(left).value, \(right).value) THEN "))
+        #expect(lines.contains { $0.hasPrefix("LOCAL SwiftAddOK(lhs, rhs) == ") })
         #expect(definition.hasSuffix(" THEN [site |-> 0, operands |-> <<>>, value |-> (\(left).value + \(right).value)] "
             + "ELSE [site |-> 1, operands |-> <<\(left).value, \(right).value>>]) ELSE \(right)) ELSE \(left))"))
         #expect(lines.contains { $0 == "__SwiftTLAOverflowFailure0 == ~((\(call).site # 1))" })

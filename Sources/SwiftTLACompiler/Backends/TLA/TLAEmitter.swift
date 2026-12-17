@@ -348,6 +348,8 @@ struct TLAEmitter {
     var modelValueSymbols: [String: String] = [:]
     var groupTotalRecordFields = false
     var shapeOperators: ShapeOperators?
+    /// The Swift `Int` range checks this module defines. The owner reserves every module name before rendering.
+    var swiftArithmetic: SwiftArithmeticOperators
     var configuredInt64: ConfiguredInt64?
     /// Names the author gave to resolved functions. The owner reserves them against generated names.
     var functionNames: [ResolvedFunctionID: String] = [:]
@@ -387,6 +389,10 @@ struct TLAEmitter {
         self.operators = operators
         self.actions = actions
         declaredNames = Set(layout.declarations(including: actions.map(\.declaration)).map(\.name))
+        swiftArithmetic = SwiftArithmeticOperators(reserving: reservedNames.union(declaredNames)
+            .union(bindings.binders.values).union(bindings.operatorNames.values)
+            .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
+            .union(actions.map(\.renderedName)).union(moduleNames.values))
         self.functions = functions
         self.enums = enums
         self.moduleNames = moduleNames
@@ -2294,15 +2300,10 @@ struct TLAEmitter {
     private func arithmeticSite(
         _ computation: CompiledOperation, operands: [TLAExpressionSource]
     ) throws -> (guard_: String, operands: String, operation: NativeMachineEvaluationError.IntegerOperation) {
-        let lhs = operands[0]
         let payload = TLAExpressionSource.tuple(operands)
-        let swiftIntMinimum = TLAValue.int(.min).description
-        let swiftIntMaximum = TLAValue.int(.max).description
         if case .negate = computation {
-            let small = "(\(lhs) >= -1000000000 /\\ \(lhs) <= 1000000000)"
-            return ("(IF \(small) THEN TRUE ELSE \(lhs) # \(swiftIntMinimum))", payload.description, .negation)
+            return (try swiftArithmetic.check(.negate, operands).description, payload.description, .negation)
         }
-        let rhs = operands[1]
         if let configuredInt64 {
             let check: (String, NativeMachineEvaluationError.IntegerOperation)? = switch computation {
             case .add: (configuredInt64.canAdd, .addition)
@@ -2315,25 +2316,15 @@ struct TLAEmitter {
                 return (guard_.description, payload.description, operation)
             }
         }
-        let smallLimit = computation == .multiply ? 40000 : 1000000000
-        let small = "(\(lhs) >= -\(smallLimit) /\\ \(lhs) <= \(smallLimit) /\\ \(rhs) >= -\(smallLimit) /\\ \(rhs) <= \(smallLimit))"
-        let exact: String
-        let operation: NativeMachineEvaluationError.IntegerOperation
+        let check: (SwiftArithmeticOperators.Check, NativeMachineEvaluationError.IntegerOperation)
         switch computation {
-        case .add:
-            operation = .addition
-            exact = "(IF \(rhs) > 0 THEN \(lhs) <= \(swiftIntMaximum) - (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) >= \(swiftIntMinimum) - (\(rhs)) ELSE TRUE)"
-        case .subtract:
-            operation = .subtraction
-            exact = "(IF \(rhs) > 0 THEN \(lhs) >= \(swiftIntMinimum) + (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) <= \(swiftIntMaximum) + (\(rhs)) ELSE TRUE)"
-        case .multiply:
-            operation = .multiplication
-            let product = lhs.multiplying(rhs)
-            exact = "(\(product) >= \(swiftIntMinimum) /\\ \(product) <= \(swiftIntMaximum))"
+        case .add: check = (.add, .addition)
+        case .subtract: check = (.subtract, .subtraction)
+        case .multiply: check = (.multiply, .multiplication)
         default:
             throw CompiledValueType.diagnostic("rendering.arithmetic", "expected checked arithmetic")
         }
-        return ("(IF \(small) THEN TRUE ELSE \(exact))", payload.description, operation)
+        return (try swiftArithmetic.check(check.0, operands).description, payload.description, check.1)
     }
 
     private func arithmeticTreeIsRepeatable(_ expression: IRExpr) -> Bool {

@@ -468,6 +468,9 @@ extension IRProgram {
         try renderer.install(expressionOutlining, reserving: reserved.union(modelValues)
             .union(metadata.modelValueSymbols.values).union(binderNames.values)
             .union(behavior.actions.map(\.renderedName)).union(moduleNames.values))
+        renderer.swiftArithmetic.reserve(reserved.union(modelValues)
+            .union(metadata.modelValueSymbols.values).union(binderNames.values)
+            .union(behavior.actions.map(\.renderedName)).union(moduleNames.values))
         if directImports.isEmpty && formalModuleReplacements.isEmpty && renderer.configuredInt64 == nil {
             renderer.shapeOperators = ShapeOperators(reserving: reserved.union(modelValues)
                 .union(metadata.modelValueSymbols.values).union(binderNames.values)
@@ -795,7 +798,8 @@ extension CompiledModuleMetadata {
         return RenderedModule(
             moduleName: name, moduleNames: renderer.moduleNames,
             source: directOutput.source, constantValues: constants,
-            localDefinitions: (renderer.foldRightDefinition().map { [$0] } ?? []) + renderer.outlineDefinitions
+            localDefinitions: (renderer.foldRightDefinition().map { [$0] } ?? []) + renderer.swiftArithmetic.definitions
+                + renderer.outlineDefinitions
                 + (renderer.shapeOperators?.definitions ?? []) + renderer.checkedCallDeclarations(),
             evaluationFailureDeclarations: directOutput.evaluationFailureDeclarations,
             initialEvaluationFailure: directOutput.initialFailureAggregate,
@@ -884,8 +888,9 @@ extension CompiledModuleMetadata {
             // Outlined definitions can contain a fold, so FoldRight comes first.
             if let foldRight = renderer.foldRightDefinition() { group([foldRight]) }
             group(renderer.stringOrderDefinitions())
-            group(renderer.outlineDefinitions + (renderer.shapeOperators?.definitions ?? [])
-                + renderer.checkedCallDeclarations())
+            // Outlines and checked calls read the Swift Int checks, so the checks come first.
+            group(renderer.swiftArithmetic.definitions + renderer.outlineDefinitions
+                + (renderer.shapeOperators?.definitions ?? []) + renderer.checkedCallDeclarations())
             for replacement in renderedFormalModuleReplacements { group([replacement]) }
             for definition in definitionsBeforeInstances { completed += [definition, .blank] }
             if !recursiveFunctions.isEmpty { completed += recursiveFunctions + [.blank] }
