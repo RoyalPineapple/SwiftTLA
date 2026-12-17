@@ -64,7 +64,12 @@ class Build:
 
     def require(self, condition, message):
         if not condition:
-            print(self.log[-8000:], file=sys.stderr)
+            # Compiler command lines can fill the end of the log, so print the diagnostics first.
+            lines = self.log.splitlines()
+            for number, line in enumerate(lines):
+                if re.search(r"\berror: ", line):
+                    print("\n".join(text[:600] for text in lines[number:number + 6]), file=sys.stderr)
+            print(self.log[-4000:], file=sys.stderr)
         require(condition, f"{self.name}: {message}")
 
     def ran_no_check(self):
