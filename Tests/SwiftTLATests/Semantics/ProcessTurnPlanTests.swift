@@ -1,0 +1,143 @@
+import Foundation
+import SwiftParser
+import SwiftSyntax
+import Testing
+@testable import SwiftTLA
+@testable import SwiftTLACompiler
+
+/// The plan compares the control edge of each authored call with the control the returned program reads and writes.
+struct ProcessTurnPlanTests {
+    /// `TypedCustomerTurn` runs `collect`, then `finish`, then stops at `Done`.
+    private struct Turns {
+        let compilation: MacroCompilation
+        let storage: IRProgram.Storage
+
+        init() throws {
+            let source = try String(contentsOf: testSourceFile("TypedProcessTransitionFixtures.swift"), encoding: .utf8)
+            let declaration = try #require(Parser.parse(source: source).statements
+                .compactMap { $0.item.as(StructDeclSyntax.self) }.first { $0.name.text == "TypedCustomerTurn" })
+            let verified = try ModelSourceCompiler.parseAndVerifyRetainingSpecification(declaration)
+            compilation = verified.model
+            let inputs = try SourceTypeResolver().resolve(in: verified.specification)
+            var checker = try TypeChecker(inputs: inputs)
+            storage = try specialize(checker.checkProgram(), inputs: inputs)
+        }
+
+        func plan(replacing expression: IRExpr? = nil, with replacement: IRExpr? = nil) throws
+            -> [ActionID: NativeProcessTransitionPlan.Edge] {
+            var altered = storage
+            if let expression, let replacement {
+                var count = 0
+                altered.behavior = storage.behavior.map { root in
+                    guard root.hasSameOccurrence(as: expression) else { return root }
+                    count += 1
+                    return replacement
+                }
+                try #require(count == 1)
+            }
+            return try NativeProcessTransitionPlan.resolve(program: IRProgram(sealing: altered),
+                surface: compilation.surface, api: compilation.api)
+        }
+
+        func action(_ name: String) throws -> CompiledAction {
+            try #require(storage.behavior.actions.first { $0.declaration.name == name })
+        }
+
+        func location(_ name: String) throws -> ControlLocationID {
+            try #require(storage.layout.controlLocations.first { $0.sourceName == name }).id
+        }
+
+        func variable(_ name: String) throws -> VariableID {
+            try #require(storage.layout.variables.first { $0.declaration.name == name }).id
+        }
+
+        func counter() throws -> VariableID {
+            try #require(storage.layout.variables.first { !$0.exposesPublicState }).id
+        }
+
+        /// The guards and the assigned or bound values of a straight-line body, in order.
+        func operands(of action: CompiledAction) -> (guards: [IRExpr], writes: [(target: VariableID?, value: IRExpr)]) {
+            var pending = [action.body]
+            var guards: [IRExpr] = []
+            var writes: [(target: VariableID?, value: IRExpr)] = []
+            while let node = pending.popLast() {
+                switch node {
+                case .and(let left, let right): pending += [right, left]
+                case .guard_(let predicate): guards.append(predicate)
+                case .assign(let target, let value): writes.append((target, value))
+                case .define(let definition, let value, let body):
+                    writes.append((definition.target, value))
+                    pending.append(body)
+                case .unchanged: break
+                case .or, .ifElse, .existsAction: Issue.record("Expected a straight-line turn")
+                }
+            }
+            return (guards, writes)
+        }
+    }
+
+    private func expectMismatch(_ actual: String, _ plan: () throws -> [ActionID: NativeProcessTransitionPlan.Edge]) {
+        do {
+            let edges = try plan()
+            Issue.record("Accepted a turn with a different control edge: \(edges.count) turns")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.code == .compilationIdentityMismatch)
+            #expect(diagnostic.path == "native.process.collect")
+            #expect(diagnostic.actual == actual)
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+    }
+
+    @Test("Each authored call leads from its own location to the next call or to the exit")
+    func authoredEdges() throws {
+        let turns = try Turns()
+        let plan = try turns.plan()
+        #expect(plan.count == 2)
+        let collect = try #require(plan[try turns.action("collect").id])
+        let finish = try #require(plan[try turns.action("finish").id])
+        #expect(try collect.from == turns.location("collect"))
+        #expect(try collect.to == turns.location("finish"))
+        #expect(try collect.writtenFields == [turns.variable("trail"), turns.variable("receipt")])
+        #expect(try finish.from == turns.location("finish"))
+        #expect(try finish.to == turns.location("Done"))
+        #expect(try finish.writtenFields == [turns.variable("trail")])
+    }
+
+    @Test("A turn that enters at another call's location is rejected")
+    func wrongEntry() throws {
+        let turns = try Turns()
+        let entry = try #require(turns.operands(of: turns.action("collect")).guards.first)
+        try #require(entry.operation == .equal && entry.children.count == 2)
+        let other = IRExpr(operation: .controlLocation(try turns.location("finish")),
+            resultType: entry.children[1].resultType, children: [])
+        let wrong = IRExpr(operation: .equal, resultType: entry.resultType, children: [entry.children[0], other])
+        expectMismatch("the returned entry guard does not read the authored control location") {
+            try turns.plan(replacing: entry, with: wrong)
+        }
+    }
+
+    @Test("A turn that skips the next authored call is rejected")
+    func wrongDestination() throws {
+        let turns = try Turns()
+        let counter = try turns.counter()
+        let destination = try #require(turns.operands(of: turns.action("collect")).writes.first { $0.target == counter }).value
+        let exit = IRExpr(operation: .controlLocation(try turns.location("Done")), resultType: destination.resultType, children: [])
+        expectMismatch("the returned control write does not advance to the next authored call or exit") {
+            try turns.plan(replacing: destination, with: exit)
+        }
+    }
+
+    @Test("A turn whose payload reads the process control takes the ordinary route")
+    func payloadReadsControl() throws {
+        let turns = try Turns()
+        let collect = turns.operands(of: try turns.action("collect"))
+        let entry = try #require(collect.guards.first)
+        let written = try #require(collect.writes.first { $0.value.operation == .value(.integer(19)) }).value
+        let other = IRExpr(operation: .value(.integer(20)), resultType: .int, children: [])
+        let dependent = IRExpr(operation: .ifThenElse, resultType: .int, children: [
+            IRExpr(operation: .equal, resultType: entry.resultType, children: entry.children), written, other
+        ])
+        #expect(try turns.plan(replacing: written, with: dependent).isEmpty)
+    }
+}
