@@ -156,6 +156,19 @@ struct NativeReportCommandTests {
         }
     }
 
+    @Test("A strict request uses equality unless the caller names another comparison")
+    func strictRequestDefaultsToEquality() {
+        let id = "diagnostic-report-history-required"
+        let strict = invokeReport(id, limit: 3, options: ["--require-exact"])
+        #expect(strict.status == 0, "\(strict.diagnostics)")
+        #expect(strict.output.contains("State comparison · exact equality\n"))
+        #expect(strict.output.hasSuffix("Exact exploration requirement met."))
+
+        let ordinary = invokeReport(id, limit: 3, options: [])
+        #expect(ordinary.status == 0)
+        #expect(ordinary.output.contains("State comparison · 64-bit fingerprints\n"))
+    }
+
     @Test("Strict admission preserves a decisive expected violation without treating it as exhaustive")
     func strictReportRetainsDecisiveFinding() {
         let result = invokeReport("diagnostic-report-history-expected", limit: 3,
