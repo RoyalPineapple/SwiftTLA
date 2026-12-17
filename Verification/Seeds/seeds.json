@@ -2150,5 +2150,45 @@
     "expect_layer": "tests",
     "expect_test": "NativeReportCommandTests/checkStatesReportCoverage",
     "why": "An expected violation that occurred is summarized as a failed requirement, unlike the detailed report."
+  },
+  {
+    "id": "traversal-dependence-accepted-as-exact-completion",
+    "construct": "exact completion of a search whose guards read checking state",
+    "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
+    "find": "if traversal.checkingContextAccess.mayDependOnTraversal { reasons.append(.traversalDependentBehavior) }",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "ExactExplorationEvidenceTests/registerReadPreventsExactCompletion",
+    "why": "The goal is found in one sibling order and missed in the other because a guard reads a shared register. Without the reason, both exhausted searches claim exact completion."
+  },
+  {
+    "id": "level-read-not-traversal-dependent",
+    "construct": "checking level reads counted as traversal dependence",
+    "file": "Sources/SwiftTLA/Runtime/CheckingContext.swift",
+    "find": "readsRegisters || readsLevel || registerMutationMayRead }",
+    "replace": "readsRegisters || registerMutationMayRead }",
+    "expect_layer": "tests",
+    "expect_test": "ExactExplorationEvidenceTests/levelReadPreventsExactCompletion",
+    "why": "A guard reads the search depth and no register. The level depends on how the state was first reached, so the search cannot support exact completion."
+  },
+  {
+    "id": "missing-traversal-accepted-as-exact-completion",
+    "construct": "exact completion of a custom search without traversal evidence",
+    "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
+    "find": "if !traversalMatchesOutcome {",
+    "replace": "if !traversalMatchesOutcome && context.traversal != nil {",
+    "expect_layer": "tests",
+    "expect_test": "ExactExplorationEvidenceTests/missingTraversalEvidence",
+    "why": "The custom scenario rebuilds its checks, so nothing records exclusions or checking reads. The exhausted report would still claim exact completion."
+  },
+  {
+    "id": "undetermined-deadlock-omitted-from-exact-reasons",
+    "construct": "deadlock verdict required for exact completion",
+    "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
+    "find": "if deadlockResult.observed == nil { reasons.append(.deadlockUndetermined) }",
+    "replace": "_ = deadlockResult",
+    "expect_layer": "tests",
+    "expect_test": "ExactExplorationEvidenceTests/deadlockNeedsCompleteSearch",
+    "why": "The state limit stops the search before any deadlock verdict. The reasons name the limit and no longer say that the requested deadlock check has no answer."
   }
 ]

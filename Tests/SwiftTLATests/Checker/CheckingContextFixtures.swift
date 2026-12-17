@@ -134,3 +134,26 @@ enum TraversalDepthRead {
         }
     }
 }
+
+/// The guard is true in every state where it is evaluated. Only the configuration decides whether it reads the level.
+@TLAModel(.fixture)
+enum TraversalLevelGuard {
+    @_FixtureConfiguration struct Configuration {
+        @TLADomain(Set<Bool>([false, true])) package let readsLevel: Bool
+    }
+
+    @_FixtureState struct State { var phase: Int }
+
+    enum Action: String, CaseIterable, Sendable { case advance }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (checking: SpecificationScope, config: Configuration.Fields) in
+            let state = State.initially(in: checking, phase: .value(0))
+            Do(Action.advance, when: state.phase == 0) {
+                Guard(!config.readsLevel || checking.checkingLevel == 1)
+                state.phase.set(1)
+            }
+            Invariant("Bounded") { state.phase <= 1 }
+        }
+    }
+}

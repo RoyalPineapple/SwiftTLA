@@ -5,6 +5,9 @@ import Testing
 struct ExactExplorationEvidenceTests {
     private typealias Machine = ExactExplorationCounter.Machine
     private typealias Scenario = Machine.ValidationScenario
+    private typealias LevelGuard = TraversalLevelGuard.Machine
+    private typealias Siblings = TraversalSiblingOrder.Machine
+    private typealias Toggle = ExactExplorationToggle.Machine
 
     @Test("Exact exploration requires complete snapshots, every legal start, exhaustion, and the requested checks")
     func strictScope() throws {
@@ -111,6 +114,115 @@ struct ExactExplorationEvidenceTests {
             == [.deadlockNotSelected])
     }
 
+    @Test("A guard that reads the checking level prevents exact completion of an otherwise identical search")
+    func levelReadPreventsExactCompletion() throws {
+        for readsLevel in [false, true] {
+            let coverage = try LevelGuard.ValidationScenario.run("level guard", configuration: .init(readsLevel: readsLevel),
+                checking: [.Bounded], deadlock: nil).checkReport(maximumStates: 2, stateComparison: .exact).coverage
+            // The guard holds wherever it is evaluated, so both searches visit the same two states and one step.
+            #expect(coverage.stopReason == .exhausted)
+            #expect(coverage.context.traversal?.distinctStates == 2)
+            #expect(coverage.context.traversal?.retainedTransitions == 1)
+            #expect(coverage.propertyResults[.Bounded]?.observed == .satisfied)
+            #expect(coverage.context.traversal?.checkingContextAccess.readsLevel == readsLevel)
+            switch coverage.exactExplorationEvidence(requiring: [.Bounded]) {
+            case .complete: #expect(!readsLevel, "Issued exact completion after a guard read the checking level")
+            case .insufficient(let reasons): #expect(readsLevel && reasons == [.traversalDependentBehavior])
+            }
+        }
+    }
+
+    @Test("A guard that reads a shared checking register prevents exact completion in either sibling order")
+    func registerReadPreventsExactCompletion() throws {
+        for rightFirst in [false, true] {
+            for pathLocal in [false, true] {
+                let coverage = try Siblings.ValidationScenario.run("siblings",
+                    configuration: .init(rightFirst: rightFirst, pathLocal: pathLocal, recordInspection: true),
+                    checking: [.Finished, .Nonnegative], deadlock: nil)
+                    .checkReport(maximumStates: 5, stateComparison: .exact).coverage
+                #expect(coverage.stopReason == .exhausted)
+                #expect(coverage.propertyResults[.Nonnegative]?.observed == .satisfied)
+                // With the shared register, the order of two siblings decides whether the goal is found.
+                if pathLocal || rightFirst {
+                    #expect(coverage.goals[.Finished] == .reached(atConstraintBoundary: false))
+                } else {
+                    #expect(coverage.goals[.Finished] == .notReachedWithinTraversal)
+                }
+                // Both variants write the register. Only a read makes the search depend on its order.
+                #expect(coverage.context.traversal?.checkingContextAccess.writesRegisters == true)
+                switch coverage.exactExplorationEvidence(requiring: [.Nonnegative]) {
+                case .complete: #expect(pathLocal, "Issued exact completion after a guard read a shared register")
+                case .insufficient(let reasons): #expect(!pathLocal && reasons == [.traversalDependentBehavior])
+                }
+            }
+        }
+    }
+
+    @Test("A deadlock check is undetermined after the state limit and definite after a complete search")
+    func deadlockNeedsCompleteSearch() throws {
+        let scenario = Toggle.ValidationScenario.run("toggle", checking: [.Bounded], deadlock: .satisfied)
+        let complete = try scenario.checkReport(maximumStates: 2, stateComparison: .exact)
+        #expect(complete.deadlockResult?.observed == .satisfied)
+        guard case .complete(let completion) = complete.coverage.exactExplorationEvidence(
+            requiring: [.Bounded], checkDeadlock: true) else {
+            Issue.record("Expected exact completion of a two-state cycle")
+            return
+        }
+        #expect(completion.checksDeadlock)
+
+        let limited = try scenario.checkReport(maximumStates: 1, stateComparison: .exact)
+        #expect(limited.deadlockResult?.observed == nil)
+        #expect(limited.coverage.exactExplorationUnmetReasons(requiring: [], checkDeadlock: true)
+            == [.searchStopped(.stateLimit), .deadlockUndetermined])
+        #expect(limited.coverage.exactExplorationUnmetReasons(requiring: []) == [.searchStopped(.stateLimit)])
+    }
+
+    @Test("An exhausted custom search that returns no traversal evidence is not an exact completion")
+    func missingTraversalEvidence() throws {
+        for forwardsChecks in [false, true] {
+            let report = try RebuiltChecksScenario(forwardsChecks: forwardsChecks)
+                .checkReport(maximumStates: 3, stateComparison: .exact)
+            #expect(report.coverage.stopReason == .exhausted)
+            #expect(report.stateComparison == .exact)
+            #expect(report.propertyResults[.Bounded]?.observed == .satisfied)
+            #expect((report.coverage.context.traversal != nil) == forwardsChecks)
+            switch report.coverage.exactExplorationEvidence(requiring: [.Bounded]) {
+            case .complete: #expect(forwardsChecks, "Issued exact completion without traversal evidence")
+            case .insufficient(let reasons): #expect(!forwardsChecks && reasons == [.traversalUnavailable])
+            }
+        }
+    }
+
+    /// Runs its own search. Without `forwardsChecks` it rebuilds the checks and loses the request for traversal evidence.
+    private struct RebuiltChecksScenario: ModelValidationScenario {
+        typealias Machine = ExactExplorationCounter.Machine
+        typealias Property = Machine.Property
+
+        let forwardsChecks: Bool
+        let name = "rebuiltChecks"
+        let displayName = "Rebuilt checks"
+        let compilationIdentity = ""
+        let behavior = ModelBehavior.initialAndNext
+        let checking = ModelChecks<Property>(properties: [.Bounded], checkDeadlock: false)
+        let expectations: [Property: ValidationExpectation] = [.Bounded: .satisfied]
+        let deadlockExpectation: ValidationExpectation? = nil
+        let enumeratesAllInitialStates = true
+        var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
+
+        func initialMachines() throws -> [Machine] { try Machine.initialMachines() }
+
+        func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
+                           stopOnViolation: Bool, stopOnReachability: Bool,
+                           fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
+                           emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
+            let rebuilt = ModelChecks<Property>(properties: checking.properties, checkDeadlock: checking.checkDeadlock,
+                                                stateComparison: checking.stateComparison)
+            return try MachineValidator.run(initialMachines: initialMachines, maximumStates: maximumStates,
+                checking: forwardsChecks ? checking : rebuilt, stopOnViolation: stopOnViolation,
+                stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
+        }
+    }
+
     private struct PartiallySelectedScenario: ModelValidationScenario {
         typealias Machine = ExactExplorationCounter.Machine
         typealias Property = Machine.Property
@@ -172,4 +284,13 @@ struct ExactExplorationCounter {
     @Invariant("Bounded") var bounded: Bool { value <= 2 }
     @Invariant("BelowTwo") var belowTwo: Bool { value < 2 }
     @StateView("parity") var parity: Int { value % 2 }
+}
+
+@TLAModel
+struct ExactExplorationToggle {
+    var value: Int = 0
+
+    @Action("flip") mutating func flip() { value = 1 - value }
+
+    @Invariant("Bounded") var bounded: Bool { value <= 1 }
 }
