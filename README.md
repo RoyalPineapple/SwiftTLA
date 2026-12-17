@@ -6,7 +6,7 @@ SwiftTLA uses a [defined subset of Swift](Documentation/ModelAuthoring.md#langua
 
 The native checker explores the same generated machine your app runs. When a rule breaks, inspect the sequence of actions that led there. You can also export the model to TLA+ and check it independently with TLC.
 
-[Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Validation](#from-five-states-to-33-million)
+[Get started](Documentation/GettingStarted.md) · [Install](#installation) · [Examples](#examples) · [Validation](#from-five-states-to-33-million) · [Philosophy](PHILOSOPHY.md)
 
 ## Two buyers, one seat
 
