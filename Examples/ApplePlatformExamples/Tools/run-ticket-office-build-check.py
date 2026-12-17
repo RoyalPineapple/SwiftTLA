@@ -90,6 +90,13 @@ def cacheable_observation(receipt):
                     for result in receipt["properties"].values()))
 
 
+def withdraw_entries(cache):
+    # The key needs the host's starting states, and the host can stop before it has one. So withdraw every entry.
+    for entry in cache.iterdir():
+        if re.fullmatch(r"[0-9a-f]{64}\.json", entry.name):
+            entry.unlink(missing_ok=True)
+
+
 def promote_staged_entry(output, stage, cache):
     name = output.get("stagedEntry")
     if name is None:
@@ -168,7 +175,7 @@ def main():
     parser.add_argument("--tool-version", action="append", required=True, metavar="TOOL=VERSION")
     parser.add_argument("--manifest", type=Path, help="explicit complete build input manifest for cache reuse")
     parser.add_argument("--cache", type=Path, help="local evidence cache directory")
-    parser.add_argument("--fresh", action="store_true", help="execute the checker even when a cache entry exists")
+    parser.add_argument("--fresh", action="store_true", help="withdraw every cache entry, then execute the checker")
     args = parser.parse_args()
 
     if args.maximum_states <= 0 or not math.isfinite(args.timeout) or args.timeout <= 0:
@@ -202,8 +209,14 @@ def main():
         if cache is not None:
             try:
                 cache.mkdir(parents=True, exist_ok=True)
+                if args.fresh:
+                    withdraw_entries(cache)
                 stage = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix=".pending-", dir=cache)))
-            except OSError:
+            except OSError as error:
+                if args.fresh:
+                    print(f"error: Ticket Office build check could not withdraw the earlier results and prepare a forced run "
+                          f"({error}).", file=sys.stderr)
+                    return 1
                 invocation["manifest"] = invocation["cacheDirectory"] = None
         invocation["stagingDirectory"] = str(stage) if stage is not None else None
         result, status = run_host(args, invocation)

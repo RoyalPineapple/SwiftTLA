@@ -233,6 +233,48 @@ struct BuildCheckCacheTests {
         #expect(next.source == .fresh && next.receipt.origin.runID == "next")
     }
 
+    @Test("A forced run that stops early or has no key leaves nothing to reuse")
+    func forcedRunWithoutKeyWithdraws() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let scenario = Scenario.run("bounded", checking: [.Bounded], deadlock: nil)
+        let other = Scenario.run("narrower", checking: [.Zero], deadlock: nil)
+        let request = try makeRequest(for: scenario)
+        let cache = fixture.cache
+        let helper = try Data(contentsOf: fixture.helper)
+
+        func run(_ id: String, fresh: Bool = false) throws -> BuildCheckResult {
+            try cache.run(request: request, scenario: scenario, origin: origin(id), inputs: fixture.inputs, fresh: fresh)
+        }
+        _ = try run("earlier")
+        #expect(try run("control").source == .reused)
+        #expect(throws: BuildCheckError.requestMismatch) {
+            try cache.run(request: request, scenario: other, origin: origin("stopped"), inputs: fixture.inputs, fresh: true)
+        }
+        #expect(try run("after the stop").source == .fresh)
+        #expect(try run("control").source == .reused)
+
+        // Without this input there is no key. The same bytes return afterwards, so the earlier key is valid again.
+        try FileManager.default.removeItem(at: fixture.helper)
+        #expect(try run("no key", fresh: true).source == .fresh)
+        try helper.write(to: fixture.helper)
+        #expect(try run("after the missing key").source == .fresh)
+    }
+
+    @Test("A forced run that cannot read the cache directory throws, and an ordinary run does not")
+    func forcedRunRequiresWithdrawal() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let scenario = Scenario.run("bounded", checking: [.Bounded], deadlock: nil)
+        let request = try makeRequest(for: scenario)
+        let cache = BuildCheckCache(directory: fixture.helper)
+        let ordinary = try cache.run(request: request, scenario: scenario, origin: origin("ordinary"), inputs: fixture.inputs)
+        #expect(ordinary.source == .fresh)
+        #expect(throws: (any Error).self) {
+            try cache.run(request: request, scenario: scenario, origin: origin("forced"), inputs: fixture.inputs, fresh: true)
+        }
+    }
+
     @Test("Incomplete and violated checks always run fresh")
     func neverCachesAnIncompleteOrViolatedCheck() throws {
         let fixture = try Fixture()

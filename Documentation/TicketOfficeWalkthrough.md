@@ -153,9 +153,15 @@ inputs, and any relevant environment keys. Pass the real build tool versions wit
 also binds the running tool and its loaded libraries. Xcode's dedicated check target can read the caller-supplied
 local paths, so the script sandbox is off for that target.
 
-Use `--fresh` (`TICKET_CHECK_FRESH=YES` in Xcode) to run even when a reusable result exists. It withdraws the
-earlier result first, so a forced run that fails or stops leaves nothing to reuse. A hit returns the
-original run ID and receipt. Only successful, exact, completed checks qualify. The host stages a new entry
+Use `--fresh` (`TICKET_CHECK_FRESH=YES` in Xcode) to run even when a reusable result exists. Before it starts the
+host, the supervisor withdraws every result in the named cache directory, because it cannot know the key of this
+check yet. So a forced run that fails or stops leaves nothing to reuse, and other checks that share the directory
+run again once. If the supervisor cannot withdraw a result or prepare the run, it fails the build under either
+policy. Two cases are outside this guarantee. A command that fails before withdrawal, such as one with invalid
+arguments or a directory that refuses deletion, can leave an earlier result. A separate run that is active at the
+same time can still publish its own success.
+
+A hit returns the original run ID and receipt. Only successful, exact, completed checks qualify. The host stages a new entry
 and the supervisor publishes it after an on-time successful exit and a matching receipt. The harness's optional
 `--manifest /absolute/path/to/inputs.json` runs a cold check, unchanged reuse, an edit outside the declared
 inputs, forced refresh, truncation recovery, refused publication after staging, and a warm pass followed by the

@@ -10,11 +10,15 @@ public struct BuildCheckCache: Sendable {
     }
 
     /// A supervisor can supply a private staging directory and publish only after the host exits successfully.
+    /// `fresh` first withdraws every entry in the directory. The run throws if it cannot.
     @available(iOS, unavailable, message: "Run build checks in a separate host executable.")
     public func run<Scenario: ModelValidationScenario>(
         request: BuildCheckRequest, scenario: Scenario, origin: BuildCheckOrigin,
         inputs: BuildCheckInputManifest? = nil, fresh: Bool = false, stagingDirectory: URL? = nil
     ) throws -> BuildCheckResult where Scenario.Machine: PublicDispatchMachine {
+        // A forced run challenges earlier successes. Its key can be unavailable, and it can stop at any later point.
+        // So withdraw all entries first, without a key.
+        if fresh { try withdrawEntries() }
         try Task.checkCancellation()
         // Check the invocation before lookup. Even a valid receipt for the supplied request cannot authorize another scenario.
         try request.validate(scenario: scenario)
@@ -35,8 +39,6 @@ public struct BuildCheckCache: Sendable {
             try Task.checkCancellation()
             return .init(receipt: receipt, source: .reused, stagedEntry: nil)
         }
-        // A forced run challenges the earlier success. Withdraw it first, so a crash or a violation cannot leave it reusable.
-        if fresh, let key { try withdraw(key) }
 
         try Task.checkCancellation()
         let receipt = try BuildCheck.run(request: request, scenario: scenario, origin: origin).receipt
@@ -93,12 +95,17 @@ public struct BuildCheckCache: Sendable {
         }
     }
 
-    private func withdraw(_ key: String) throws {
-        let file = entry(key)
-        do {
-            try FileManager.default.removeItem(at: file)
-        } catch where !FileManager.default.fileExists(atPath: file.path) {
-            // No entry, or another forced run withdrew it.
+    private func withdrawEntries() throws {
+        let files = FileManager.default
+        guard files.fileExists(atPath: directory.path) else { return }
+        for file in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+            let key = file.deletingPathExtension().lastPathComponent
+            guard file.pathExtension == "json", key.count == 64, key.allSatisfy(\.isHexDigit) else { continue }
+            do {
+                try files.removeItem(at: file)
+            } catch where !files.fileExists(atPath: file.path) {
+                // Another forced run withdrew it.
+            }
         }
     }
 

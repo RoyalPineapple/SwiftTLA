@@ -2195,11 +2195,11 @@
     "id": "forced-build-check-keeps-earlier-success",
     "construct": "withdrawal of a cached build check",
     "file": "Sources/SwiftTLABuildChecks/BuildCheckCache.swift",
-    "find": "        if fresh, let key { try withdraw(key) }\n",
+    "find": "        if fresh { try withdrawEntries() }\n",
     "replace": "",
     "expect_layer": "tests",
-    "expect_test": "BuildCheckCacheTests/forcedRunWithdrawsEarlierSuccess",
-    "why": "A forced run that is never published must not leave the success it challenged available to the next build."
+    "expect_test": "BuildCheckCacheTests/forcedRunWithoutKeyWithdraws",
+    "why": "A forced run that stops early or is never published must not leave the success it challenged available to the next build."
   },
   {
     "id": "build-check-reuse-accepts-handwritten-starts",

@@ -117,6 +117,74 @@ class SupervisorTests(unittest.TestCase):
                 self.assertNotEqual(self.supervise(ending).returncode, 0)
 
 
+class ForcedRunTests(unittest.TestCase):
+    """A forced run leaves no earlier success to reuse, however it ends."""
+
+    def supervise(self, *flags, ending="", host=True, stage=True, entry_is_file=True):
+        """The status, standard error, the cache's entries afterwards, and whether the host ran."""
+        load = importlib.util.spec_from_file_location("supervisor", SUPERVISOR)
+        supervisor = importlib.util.module_from_spec(load)
+        with mock.patch.object(sys, "dont_write_bytecode", True):
+            load.loader.exec_module(supervisor)
+        temporary = tempfile.TemporaryDirectory
+
+        def make_directory(*arguments, **options):
+            if not stage and options.get("prefix") == ".pending-":
+                raise PermissionError("no staging directory")
+            return temporary(*arguments, **options)
+
+        with temporary() as directory:
+            root = Path(directory)
+            program, cache, ran = root / "host", root / "cache", root / "ran"
+            if host:
+                program.write_text(HOST.format(python=sys.executable, change=f"open({str(ran)!r}, 'w').close()\n{ending}"),
+                                   encoding="utf-8")
+                program.chmod(0o700)
+            cache.mkdir()
+            entry = cache / ("a" * 64 + ".json")
+            if entry_is_file:
+                entry.write_text("an earlier success", encoding="utf-8")
+            else:
+                entry.mkdir()
+            (cache / "notes.json").write_text("not an entry", encoding="utf-8")
+            command = [str(SUPERVISOR), "--host", str(program), "--tool-version", "swift=test", "--timeout", "5",
+                       "--manifest", str(root / "missing-manifest.json"), "--cache", str(cache), *flags]
+            err = io.StringIO()
+            with mock.patch.object(sys, "argv", command), mock.patch.object(tempfile, "TemporaryDirectory", make_directory), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                status = supervisor.main()
+            self.assertTrue((cache / "notes.json").exists())
+            return status, err.getvalue(), entry.exists(), ran.exists()
+
+    def test_an_ordinary_run_keeps_the_earlier_success(self):
+        for options in ({}, {"stage": False}):
+            with self.subTest(options):
+                status, err, kept, ran = self.supervise(**options)
+                self.assertEqual((status, kept, ran), (0, True, True), err)
+
+    def test_a_forced_run_that_computes_no_key_leaves_nothing_to_reuse(self):
+        # This host succeeds and stages nothing, as when it cannot read an input.
+        status, err, kept, ran = self.supervise("--fresh")
+        self.assertEqual((status, kept, ran), (0, False, True), err)
+
+    def test_a_forced_run_that_stops_early_leaves_nothing_to_reuse(self):
+        for options in ({"host": False}, {"ending": "sys.exit(3)"}, {"ending": "import os, signal; os.kill(os.getpid(), signal.SIGTERM)"}):
+            with self.subTest(options):
+                status, err, kept, _ = self.supervise("--fresh", **options)
+                self.assertNotEqual(status, 0, err)
+                self.assertFalse(kept)
+
+    def test_a_forced_run_without_a_staging_directory_fails_and_leaves_nothing_to_reuse(self):
+        status, err, kept, ran = self.supervise("--fresh", stage=False)
+        self.assertEqual((status, kept, ran), (1, False, False), err)
+        self.assertRegex(err, "(?m)^error: .*no staging directory")
+
+    def test_a_forced_run_that_cannot_withdraw_fails_before_the_host_runs(self):
+        status, err, kept, ran = self.supervise("--fresh", entry_is_file=False)
+        self.assertEqual((status, kept, ran), (1, True, False), err)
+        self.assertRegex(err, "(?m)^error: .*withdraw")
+
+
 VIOLATION = "/model/TicketOffice.swift:31:5: error: oneSeat: oneSeat was violated, expected satisfied."
 
 

@@ -149,7 +149,8 @@ def check_cache(temp, args, run):
         changed = ["--host", str(args.changed_host.resolve()), "--manifest", str(args.changed_manifest.resolve()),
                    "--cache", str(cache)]
         broken = run("authored-guard-removed", *changed, status=1, stop="counterexample", observed="violated")
-        reference = run("authored-guard-removed-forced", *changed, "--fresh", status=1, stop="counterexample",
+        # A forced run withdraws every entry of its cache. This one uses its own, so the original entry stays.
+        reference = run("authored-guard-removed-forced", *changed, "--cache", str(temp / "reference"), "--fresh", status=1, stop="counterexample",
                         observed="violated")
         require(result_without_origin(broken) == result_without_origin(reference), "Changed host disagreed with a real run")
         require(broken["request"]["compilationIdentity"] != cold["request"]["compilationIdentity"],
