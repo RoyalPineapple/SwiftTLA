@@ -2110,5 +2110,15 @@
     "expect_layer": "tests",
     "expect_test": "PairedQueueCapacityTests/fullQueuePreventsExactCompletion",
     "why": "NoThreeWaiting is false at capacity three. At capacity one the queue refuses the second push, so the exhausted search reports the rule as held and would claim exact completion."
+  },
+  {
+    "id": "async-check-drops-requested-comparison",
+    "construct": "state comparison of an asynchronous check",
+    "file": "Sources/SwiftTLA/Checker/ConcurrentNativeCheck.swift",
+    "find": "stateComparison: stateComparison)",
+    "replace": "stateComparison: nil)",
+    "expect_layer": "tests",
+    "expect_test": "ConcurrentNativeCheckTests/comparesStatesAsRequested",
+    "why": "The caller asks for equality and the search silently uses 64-bit fingerprints. The states and verdicts of this small graph are the same, so only the reported comparison shows it."
   }
 ]

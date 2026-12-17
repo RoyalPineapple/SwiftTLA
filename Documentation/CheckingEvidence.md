@@ -83,7 +83,8 @@ contains any observed violations.
 A pair of machines bounds each message queue. A step that finds the queue full
 waits, so the search can end without visiting states that need more waiting
 messages. The report counts those rejections, and any rejection rules out exact
-completion. Raise `queueCapacity` until the count is zero to remove that limit.
+completion. A larger `queueCapacity` removes that limit when the count reaches
+zero.
 
 ## State comparison
 

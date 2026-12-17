@@ -18,6 +18,18 @@ struct ConcurrentNativeCheckTests {
         }
     }
 
+    @Test("The asynchronous check runs the comparison the caller names and otherwise keeps the synchronous default")
+    func comparesStatesAsRequested() async throws {
+        let start = try ExactExplorationCounter.Machine.makeMachine(.init(value: 0))
+        let named = try await start.checkReportAsync(properties: [.Bounded], checkDeadlock: false, maximumStates: 3,
+                                                     stateComparison: .exact)
+        #expect(named.stateComparison == .exact)
+        #expect(named.coverage.exactExplorationUnmetReasons(requiring: [.Bounded]) == [.startsNotExhaustive(.currentSnapshot)])
+
+        let ordinary = try await start.checkReportAsync(properties: [.Bounded], checkDeadlock: false, maximumStates: 3)
+        #expect(ordinary.stateComparison == .fingerprint64)
+    }
+
     @MainActor
     @Test("Live cancellation leaves the terminal state unexpanded and returns no report",
           .timeLimit(.minutes(1)), arguments: Caller.allCases)
