@@ -91,7 +91,8 @@ struct VariantPatternContractTests {
     ])
     func unsupportedShapes(result: String, body: String, rule: String) throws {
         let source = """
-            enum PatternRule {
+            @TLAModel
+            struct PatternRule {
                 enum Manager: CaseIterable, Sendable { case r1, r2 }
                 enum Outcome: String, CaseIterable, Sendable { case prepared, aborted }
                 enum Message: Hashable, Sendable {
@@ -99,17 +100,14 @@ struct VariantPatternContractTests {
                     case commit
                 }
                 struct Reply: Hashable, Sendable { let bal: Int; let val: Outcome }
-                struct State { var msgs: Set<Message> = Set<Message>() }
-                enum Action: String, CaseIterable, Sendable { case keep }
+                var msgs: Set<Message> = []
                 static func probe(_ msgs: Set<Message>, _ m: Message, _ i: Manager) -> \(result) { \(body) }
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Action.self) { state in
-                        Do(Action.keep) { Guard(probe(state.msgs, Message.commit, Manager.r1) == probe(state.msgs, Message.commit, Manager.r1)) }
-                    }
+                @Action("keep") mutating func keep() throws {
+                    try require(Self.probe(msgs, Message.commit, Manager.r1) == Self.probe(msgs, Message.commit, Manager.r1))
                 }
             }
             """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         do {
             _ = try ModelSourceCompiler.parseAndVerify(declaration)
             Issue.record("\(body) compiled")

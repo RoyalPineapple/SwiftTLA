@@ -1,60 +1,46 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum SymmetricBoundary {
-    enum Member: String, FiniteTLAValueDomain {
+/// Each member acts only while it owns the stage. The state constraint stops the search past stage 1 and the action
+/// constraint rejects a step that lowers the stage, so exchanging the two members preserves every outcome.
+@TLAModel
+struct SymmetricBoundary {
+    enum Member: String, CaseIterable, FiniteTLAValueDomain {
         case a, b
         static var defaultValue: Self { .a }
         static let finiteValues: [Self] = [.a, .b]
     }
 
-    @_FixtureConfiguration struct Configuration {
-        let includeFailure: Bool
+    var owner: Member = anyOf(Member.allCases)
+    var stage: Int = 0
+
+    @Action("advance") mutating func advance(member: Member) throws {
+        try require(owner == member && stage == 0)
+        stage = 1
     }
 
-    @_FixtureState struct State {
-        var owner: Member
-        var stage: Int
+    @Action("outside") mutating func outside(member: Member) throws {
+        try require(owner == member && stage == 0)
+        stage = 2
     }
 
-    enum Action: Hashable, Sendable {
-        case advance(member: Member)
-        case outside(member: Member)
-        case reverse(member: Member)
-        case fault(member: Member)
+    @Action("reverse") mutating func reverse(member: Member) throws {
+        try require(owner == member && stage == 1)
+        stage = 0
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope, owner: .oneOf(Member.all), stage: .value(0))
-            Do(Action.Label.advance, over: Member.all) { member in
-                Guard(state.owner == member && state.stage == 0)
-                state.stage.set(1)
-            }
-            Do(Action.Label.outside, over: Member.all) { member in
-                Guard(state.owner == member && state.stage == 0)
-                state.stage.set(2)
-            }
-            Do(Action.Label.reverse, over: Member.all) { member in
-                Guard(state.owner == member && state.stage == 1)
-                state.stage.set(0)
-            }
-            Do(Action.Label.fault, over: Member.all) { member in
-                Guard(config.includeFailure && state.owner == member && state.stage == 1)
-                state.stage.set(1 / (state.stage - 1))
-            }
-            Constraint(state.stage <= 1)
-            ActionConstraint(on: state.stage) { before, after in before <= after }
-            WeakFairnessNext(on: state.stage)
-            Reachable("Reached") { state.stage == 1 }
-            Invariant("Nonnegative") { state.stage >= 0 }
-            StateView("stageOnly", state.stage)
-            let target = Instance(of: FairRefinementTarget.Machine.self) { Bind(\.N, to: 1) }
-            Refinement("ProgressMapping", instance: target, behavior: .initialAndNext) {
-                Map(\.value, from: state.stage)
-            }
+    @Constraint var withinStage: Bool { stage <= 1 }
+    @ActionConstraint(on: \Self.stage)
+    func nonDecreasing(_ before: Int, _ after: Int) -> Bool { before <= after }
+    @Fairness var progress: FairnessRule<Action> { .weak(.next, on: stage) }
+    @Reachable("Reached") var reached: Bool { stage == 1 }
+    @Invariant("Nonnegative") var nonnegative: Bool { stage >= 0 }
+    @StateView("stageOnly") var stageOnly: Int { stage }
+
+    @Refinement("ProgressMapping", behavior: .initialAndNext)
+    var progressMapping: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
+        get throws {
+            (configuration: try .init(N: 1), state: .init(value: stage))
         }
     }
 }

@@ -36,9 +36,9 @@ struct GeneratedStateMachineTests {
         var enabled = try ThreeParameterActionMachine.Machine.makeMachine()
         try enabled.send(.transfer(source: 2, destination: 20, amount: 200))
         #expect(enabled.state.value == 1)
-        #expect(try syntaxSource(ThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift").actions[0].bindings.map(\.name) == [
-            "source", "destination", "amount"
-        ])
+        // A struct model's action is still an atomic step when parsed; it becomes a formal action only when lowered.
+        #expect(try syntaxSource(ThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift")
+            .sourceAtomicSteps[0].bindings.map(\.name) == ["source", "destination", "amount"])
 
         var invalidMiddleParameter = try ThreeParameterActionMachine.Machine.makeMachine()
         let before = invalidMiddleParameter.state
@@ -49,53 +49,15 @@ struct GeneratedStateMachineTests {
         #expect(invalidMiddleParameter.state == before)
     }
 
-    @Test("Three-parameter actions preserve one contract across source, compilation, generated execution, and rendering")
+    @Test("Three-parameter actions preserve one contract across compilation, generated execution, and rendering")
     func threeParameterActionIsConsistentAcrossEveryExecutionPath() throws {
-        let sourceText = """
-        {
-            let value = Var<Int>("value")
-            Variable(value, 0)
-            Action("transfer", parameters: [
-                ActionParameter("source", values: [1, 2]),
-                ActionParameter("destination", values: [10, 20]),
-                ActionParameter("amount", values: [100, 200])
-            ]) {
-                value.becomes(source + destination + amount)
-            }
-        }
-        """
-        let closure = try #require(Parser.parse(source: sourceText).statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
-        let value = Var<Int>("value")
-        let source = Expr<Int>(.variable("source"))
-        let destination = Expr<Int>(.variable("destination"))
-        let amount = Expr<Int>(.variable("amount"))
-        let sourceSpecification = TLASpec("EndToEndThreeParameterActionMachine") {
-            Variable(value, 0)
-            Action("transfer", parameters: [
-                ActionParameter("source", values: [1, 2]),
-                ActionParameter("destination", values: [10, 20]),
-                ActionParameter("amount", values: [100, 200])
-            ]) {
-                value.becomes(source + destination + amount)
-            }
-        }
-
-        #expect(parsed.diagnostics.isEmpty)
-        #expect(parsed.actions.count == 1)
-        let parsedAction = try #require(parsed.actions.first)
-        #expect(parsedAction.name == sourceSpecification.actions[0].name)
-        #expect(parsedAction.body == sourceSpecification.actions[0].body)
-        #expect(parsedAction.bindings == sourceSpecification.actions[0].bindings)
-        #expect(try syntaxSource(EndToEndThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift").actions == sourceSpecification.actions)
-
         let expectedArguments: [[TLAValue]] = [
             [.int(1), .int(10), .int(100)], [.int(1), .int(10), .int(200)],
             [.int(1), .int(20), .int(100)], [.int(1), .int(20), .int(200)],
             [.int(2), .int(10), .int(100)], [.int(2), .int(10), .int(200)],
             [.int(2), .int(20), .int(100)], [.int(2), .int(20), .int(200)]
         ]
-        let compilation = try sourceSpecification.compile()
+        let compilation = try syntaxSpecification(EndToEndThreeParameterActionMachine.self, in: "GeneratedStateMachineFixtures.swift")
         let machine = try EndToEndThreeParameterActionMachine.Machine.makeMachine()
         let graph = try ReachabilityGraph(initialMachines: [machine], maximumStates: 100)
         let initialTransitions = try #require(graph.transitions[machine.snapshot])

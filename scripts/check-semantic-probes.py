@@ -143,8 +143,6 @@ def cases():
            "Semantic probe · signed-arithmetic · six signed starts agree with plain Swift and the generated graph exhausts twelve states")
     yield ("AuthoredIntegerArithmeticTests/configuredSignedMatrix",
            "Semantic probe · signed-arithmetic-tlc · pinned TLC exhausts twelve states with the independent signed result invariant")
-    yield ("WideIntegerArithmeticTests/nativeOverflow",
-           "Semantic probe · arithmetic-overflow · subtraction and multiplication retain ordered operands and preserve the snapshot")
     yield ("CheckingContextTests/threadsRunContext",
            "Semantic probe · handwritten-register-mutation · traversal-dependent")
     for capacity, outcome in ((1, "exhausted · holds"), (2, "exhausted · holds"), (3, "three pushes · violated")):

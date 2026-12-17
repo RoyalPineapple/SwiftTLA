@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 import Testing
@@ -189,40 +188,42 @@ struct ViewRefinementTests {
     }
 }
 
-@TLAModel(.fixture)
-private enum RefinementViewWalk {
-    @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Int>([0, 1, 2])) let limit: Int
-        let includeTerminalStart: Bool
+/// `phase` alternates while `history` counts up to `limit`. `History` maps `history` onto the target's value, which
+/// can step only from 0 to 1; `ScaledHistory` maps twice `history`, which no target step matches.
+@TLAModel
+struct RefinementViewWalk {
+    @TLADomain(Set<Int>([0, 1, 2])) let limit: Int
+    let includeTerminalStart: Bool
+
+    var phase: Int = 0
+    var history: Int
+
+    init(limit: Int, includeTerminalStart: Bool) {
+        self.limit = limit
+        self.includeTerminalStart = includeTerminalStart
+        history = anyOf(includeTerminalStart ? Set<Int>([0, 2]) : Set<Int>([0]))
     }
 
-    @_FixtureState struct State {
-        var phase: Int = 0
-        var history: Int
+    @Action("advance") mutating func advance() throws {
+        try require(history < limit)
+        phase = 1 - phase
+        history += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self) { (scope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: scope,
-                history: .oneOf(If(config.includeTerminalStart, then: SetExpr<Int>(0, 2), else: SetExpr<Int>(0))))
-            Do(Action.advance, when: state.history < config.limit) {
-                state.phase.set(1 - state.phase)
-                state.history.set(state.history + 1)
-            }
-            let abstract = Instance(of: FairRefinementTarget.Machine.self) { Bind(\.N, to: 1) }
-            let scaled = Instance(of: FairRefinementTarget.Machine.self) { Bind(\.N, to: 1) }
-            Refinement("History", instance: abstract, behavior: .initialAndNext) {
-                Map(\.value, from: state.history)
-            }
-            Refinement("ScaledHistory", instance: scaled, behavior: .initialAndNext) {
-                Map(\.value, from: 2 * state.history)
-            }
-            StateView("phaseOnly", state.phase)
-            StateView("byHistory", state.history)
+    @Refinement("History", behavior: .initialAndNext)
+    var abstract: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
+        get throws {
+            (configuration: try .init(N: 1), state: .init(value: history))
         }
     }
+
+    @Refinement("ScaledHistory", behavior: .initialAndNext)
+    var scaled: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
+        get throws {
+            (configuration: try .init(N: 1), state: .init(value: 2 * history))
+        }
+    }
+
+    @StateView("phaseOnly") var phaseOnly: Int { phase }
+    @StateView("byHistory") var byHistory: Int { history }
 }

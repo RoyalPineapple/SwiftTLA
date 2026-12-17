@@ -13,7 +13,7 @@ struct GeneratedGuardedChoiceProofTests {
         let fixture = testSourceFile("GeneratedGuardedChoiceProofFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
+            $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "GeneratedGuardedChoiceProofModel" })
         let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
         let action = try #require(compiled.program.behavior.actions.first)
@@ -33,9 +33,10 @@ struct GeneratedGuardedChoiceProofTests {
             Issue.record("The source choice no longer lowers to the proved guarded candidate assignment")
             return
         }
+        // A struct model's step runs the author's method, so its successor visitor calls `_authoredStep`.
         var emitter = SwiftEmitter(model: compiled)
         _ = try #require(try emitter.machineMembers().first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitUpdates0"
+            $0.as(FunctionDeclSyntax.self)?.name.text == "_visitSuccessors0" && $0.description.contains("_authoredStep(")
         })
     }
 

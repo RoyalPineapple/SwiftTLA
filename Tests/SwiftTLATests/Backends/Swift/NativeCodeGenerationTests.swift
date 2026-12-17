@@ -65,7 +65,7 @@ struct NativeCodeGenerationTests {
 
         let fixture = testSourceFile("ConfiguredWideIntegerOutcomeFixtures.swift")
         let file = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
-        let declaration = try #require(file.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }
+        let declaration = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
             .first { $0.name.text == "ConfiguredWideIntegerSuccessModel" })
         let model = try ModelSourceCompiler.parseAndVerify(declaration)
         let swiftMembers = try SwiftBackend.members(for: model)
@@ -86,7 +86,8 @@ struct NativeCodeGenerationTests {
 
     @Test("finite union ordering emits linear rank switches instead of a Cartesian case table")
     func boundsFiniteUnionOrderingSize() throws {
-        let compilation = try TLASpec("FiniteOrdering") { Var("value", 0) }.compile()
+        let compilation = try TLASpec(name: "FiniteOrdering", variables: [.init(name: "value", initial: .int(0))], actions: [],
+            invariants: []).compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let first = CompiledValueType.finite((0..<32).map(CompiledValue.integer))
         let second = CompiledValueType.finite((32..<64).map(CompiledValue.integer))
@@ -395,17 +396,19 @@ struct NativeCodeGenerationTests {
 
     @Test("Native emission plans each execution and temporal function once")
     func plansReachableFunctions() throws {
-        let count = Var<Int>("count", 0)
-        let specification = TLASpec("FunctionPlanning") {
-            Variable(count)
-            FormalDefinition("Increment", parameters: [.value("value")],
-                body: StateExpr.tupleAccess(.tupleLiteral([.variable("value"), .value(.int(1))]), 1) + 1)
-            FormalDefinition("Positive", parameters: [.value("value")],
-                body: StateExpr.tupleAccess(.tupleLiteral([.variable("value"), .value(.string("formal-only"))]), 1) > 0)
-            Action("advance") { count.becomes(FormalCall("Increment", count)) }
-            Action("reset") { count.becomes(FormalCall("Increment", 0)) }
-            Always("PositiveCount", FormalCall("Positive", count))
+        func call(_ name: String, _ argument: StateExpr) -> StateExpr {
+            .operatorApplication(.reference(name, arity: 1), [.value(argument)])
         }
+        let specification = TLASpec(name: "FunctionPlanning", variables: [.init(name: "count", initial: .int(0))], actions: [
+            .init(name: "advance", body: .assign(.named("count"), call("Increment", .variable("count")))),
+            .init(name: "reset", body: .assign(.named("count"), call("Increment", .int(0))))
+        ], invariants: [], temporalProperties: [.init(name: "PositiveCount", expr: .always(call("Positive", .variable("count"))))],
+            formalOperatorDefinitions: [
+                .init(name: "Increment", parameters: [.value("value")],
+                    body: .add(.tupleAccess(.tupleLiteral([.variable("value"), .value(.int(1))]), 1), .int(1))),
+                .init(name: "Positive", parameters: [.value("value")],
+                    body: .greaterThan(.tupleAccess(.tupleLiteral([.variable("value"), .value(.string("formal-only"))]), 1), .int(0)))
+            ])
         let compilation = try specification.compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         #expect(program.functions.count == 2)
@@ -554,17 +557,16 @@ struct NativeCodeGenerationTests {
 
     @Test("Resolved call targets retain each specialization's types")
     func resolvedCallTypes() throws {
-        let specification = TLASpec("CallTypes") {
-            let number = Var<Int>("number")
-            let flag = Var<Bool>("flag")
-            Variable(number, 0)
-            Variable(flag, false)
-            FormalDefinition("Identity", parameters: [.value("value")], body: StateExpr.variable("value"))
-            SwiftTLA.Action("update") {
-                number.becomes(FormalCall("Identity", 1))
-                flag.becomes(FormalCall("Identity", true))
-            }
+        func identity(_ argument: StateExpr) -> StateExpr {
+            .operatorApplication(.reference("Identity", arity: 1), [.value(argument)])
         }
+        let specification = TLASpec(name: "CallTypes", variables: [
+            .init(name: "number", initial: .int(0)), .init(name: "flag", initial: .bool(false))
+        ], actions: [.init(name: "update", body: .and(
+            .assign(.named("number"), identity(.int(1))), .assign(.named("flag"), identity(.bool(true)))))
+        ], invariants: [], formalOperatorDefinitions: [
+            .init(name: "Identity", parameters: [.value("value")], body: .variable("value"))
+        ])
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
         var calls: [IRExpr] = []
         for action in program.behavior.actions {
@@ -588,9 +590,8 @@ struct NativeCodeGenerationTests {
 
     @Test("Models without actions omit unreachable dispatch methods")
     func actionlessModelsOmitDispatch() throws {
-        let specification = TLASpec("StateOnly") {
-            Variable(Var<Int>("count"), 0)
-        }
+        let specification = TLASpec(name: "StateOnly", variables: [.init(name: "count", initial: .int(0))], actions: [],
+            invariants: [])
         let compilation = try specification.compile()
         let model = try MacroCompilation(program: IRProgram(inputs: SourceTypeResolver().resolve(in: compilation)), surface: GeneratedSurface(typeName: "StateOnly"))
         var emitter = SwiftEmitter(model: model)
@@ -607,17 +608,10 @@ struct NativeCodeGenerationTests {
     func emittedMachineExecutesSwift() throws {
         let source = Parser.parse(source: """
         struct NativeCounter {
-            struct State { var count = 0 }
-            enum Step: String, CaseIterable, Sendable { case advance, Terminating }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Step.self) { state in
-                    Algorithm("nativeCounter", label: "NativeCounter") {
-                        While(Step.advance, true) {
-                            Guard(state.count < 3)
-                            Assign(state.count, to: state.count + 1)
-                        }
-                    }
-                }
+            var count: Int = 0
+            @Action("advance") mutating func advance() throws {
+                try require(count < 3)
+                count += 1
             }
         }
         """)
@@ -665,11 +659,8 @@ struct NativeCodeGenerationTests {
         #expect(!model.program.behavior.actions.contains {
             $0.declaration.name == CompilerControlSymbol.terminatingAction.rawValue
         })
-        let advance = try #require(model.program.behavior.actions.first {
-            $0.declaration.name == "advance"
-        })
+        #expect(model.program.behavior.actions.contains { $0.declaration.name == "advance" })
         #expect(!generated.contains("func isTerminated()"))
-        #expect(generated.contains("func _step\(advance.id.ordinal)("))
         #expect(!Parser.parse(source: "struct Expansion {\n\(generated)\n}").hasError)
         print("native-code-generation model=counter declarations=\(members.count) sourceBytes=\(generated.utf8.count)")
     }
@@ -688,14 +679,9 @@ struct NativeCodeGenerationTests {
                 case outside
             }
             typealias Value = OneOf<Left, Right>
-            struct State { var value: Value = Value.first(Left.left) }
-            enum Step: String, CaseIterable, Sendable { case advance, Terminating }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Step.self) { state in
-                    Algorithm("nativeUnion", label: "NativeUnion") {
-                        Do(Step.advance) { Assign(state.value, to: Value.second(Pair<Right, Int>.literal(Expr<Right>(Right.right), Expr<Int>(1) / 0).first())) }
-                    }
-                }
+            var value: Value = OneOf<Left, Right>.first(Left.left)
+            @Action("advance") mutating func advance() {
+                value = OneOf<Left, Right>.second(Right.right)
             }
         }
         """)
@@ -703,8 +689,6 @@ struct NativeCodeGenerationTests {
         let model = try ModelSourceCompiler.parseAndVerify(declaration)
         var emitter = SwiftEmitter(model: model)
         let generated = try emitter.machineMembers().map(\.description).joined(separator: "\n")
-        #expect(generated.contains("OneOf<Left, Right>.second"))
-        #expect(generated.contains("SwiftTLA._nativeIntSwiftQuotient("))
         let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" })
         #expect(model.program.variableTypes[value.id] == .oneOf(.named("Left"), .named("Right")))
         #expect(!NativeTypeDeclarations(model: model).finiteValues.contains([.constant("left"), .constant("right")]))
@@ -719,7 +703,8 @@ struct NativeCodeGenerationTests {
 extension NativeCodeGenerationTests {
     @Test("nested value conditionals emit on a 512 KiB secondary thread")
     func nestedValueEmissionFitsASecondaryThreadStack() async throws {
-        let compilation = try TLASpec("NestedValueEmission") { Var("count", 0) }.compile()
+        let compilation = try TLASpec(name: "NestedValueEmission", variables: [.init(name: "count", initial: .int(0))],
+            actions: [], invariants: []).compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         let model = try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "NestedValueEmission"))
         let condition = IRExpr(operation: .value(.boolean(true)), resultType: .bool, children: [])
@@ -773,8 +758,7 @@ extension NativeCodeGenerationTests {
     func nestedSourceUpdates() throws {
         let declaration = try Self.nestedSourceDeclaration()
         let model = try ModelSourceCompiler.parseAndVerify(declaration)
-        let compilation = try parsedAuthoredStateSpec(declaration).compile()
-        #expect(model.program.identity == compilation.identity)
+        #expect(model.program.behavior.actions.contains { $0.declaration.name == "advance" })
     }
 
     /// A Darwin secondary thread, a Swift Testing worker among them, has a 512 KB stack. In a debug build the
@@ -791,22 +775,17 @@ extension NativeCodeGenerationTests {
             thread.stackSize = 448 * 1024
             thread.start()
         }
-        #expect(identity == (try parsedAuthoredStateSpec(declaration).compile().identity))
+        #expect(identity == (try ModelSourceCompiler.parseAndVerify(declaration).program.identity))
     }
 
     static func nestedSourceDeclaration() throws -> StructDeclSyntax {
-        let update = (0..<12).reduce("state.count.expr") { expression, _ in "(\(expression) + 1)" }
+        let update = (0..<12).reduce("count") { expression, _ in "(\(expression) + 1)" }
         let source = Parser.parse(source: """
         struct NestedSource {
-            struct State { var count = 0 }
-            enum Step: String, CaseIterable, Sendable { case advance, Terminating }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Step.self) { state in
-                    Algorithm("nestedSource", label: "NestedSource") {
-                        Do(Step.advance) { Assign(state.count, to: \(update)) }
-                    }
-                }
-            }
+            var count: Int = 0
+            @Process("nestedSource", label: "NestedSource")
+            static func run() async throws { try await advance() }
+            mutating func advance() { count = \(update) }
         }
         """)
         #expect(!source.hasError)

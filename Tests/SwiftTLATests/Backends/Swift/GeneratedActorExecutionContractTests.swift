@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
@@ -66,25 +65,17 @@ struct GeneratedActorExecutionContractTests {
     private enum Submission: Sendable { case applied, disabled }
 }
 
-@TLAModel(.fixture)
-private enum ParameterizedActorModel {
-    @_FixtureState struct State {
-        var leader: Int = 1
-        var turn: Int = 0
-    }
+/// The leader passes the turn to the other process, one round after another.
+@TLAModel
+struct ParameterizedActorModel {
+    var leader: Int = 1
+    var turn: Int = 0
 
-    enum Action: Hashable, Sendable {
-        case pass(from: Int, to: Int, round: Int)
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.Label.pass, over: Set<Int>([1, 2]), Set<Int>([1, 2]), Set<Int>([1, 2, 3])) {
-                from, to, round in
-                Guard(state.leader == from && to != from && state.turn + 1 == round)
-                Assign(state.leader, to: to)
-                Assign(state.turn, to: round)
-            }
-        }
+    @Action("pass") mutating func pass(
+        @In(Set<Int>([1, 2])) from: Int, @In(Set<Int>([1, 2])) to: Int, @In(Set<Int>([1, 2, 3])) round: Int
+    ) throws {
+        try require(leader == from && to != from && turn + 1 == round)
+        leader = to
+        turn = round
     }
 }

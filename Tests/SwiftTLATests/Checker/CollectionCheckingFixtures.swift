@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -55,27 +54,15 @@ struct FallibleSequenceConcatenationMachine {
     }
 }
 
-@TLAModel(.fixture)
-enum FallibleSequenceAppendMachine {
-    @_FixtureState struct State {
-        var values: [Int]
-        var length: Int
-    }
+/// The prefix of `values` through `length`, then 3. A length beyond the array is invalid: only length 1 runs.
+@TLAModel
+struct FallibleSequenceAppendMachine {
+    var values: [Int] = [1]
+    var length: Int = anyOf(1...2)
 
-    enum Action: String, CaseIterable, Sendable {
-        case append
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FallibleSequenceAppendMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                values: .value([Int]([1])),
-                length: .oneOf(IntRange(1, through: 2)))
-
-            Do(Action.append) {
-                Assign(state.values, to: state.values.prefix(length: state.length).appending(3))
-            }
-        }
+    @Action("append") mutating func append() {
+        values = values.prefix(length: length)
+        values.append(3)
     }
 }
 
@@ -90,28 +77,20 @@ struct FallibleSequenceLengthMachine {
     }
 }
 
-@TLAModel(.fixture)
-enum FallibleSequenceHeadMachine {
-    @_FixtureState struct State {
-        var values: [Int]
-        var length: Int
-        var result: Int = 0
+/// The first entry of the prefix of `values` through `length`. Length 0 has no first entry and length 2 exceeds the
+/// array, so only length 1 runs.
+@TLAModel
+struct FallibleSequenceHeadMachine {
+    var values: [Int] = [1]
+    var length: Int = anyOf(0...2)
+    var result: Int = 0
+
+    static func firstEntry(_ entries: [Int]) -> Int {
+        entries[0]
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case readHead
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "FallibleSequenceHeadMachine") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                values: .value([Int]([1])),
-                length: .oneOf(IntRange(0, through: 2)))
-
-            Do(Action.readHead) {
-                Assign(state.result, to: state.values.prefix(length: state.length).head())
-            }
-        }
+    @Action("readHead") mutating func readHead() {
+        result = Self.firstEntry(values.prefix(length: length))
     }
 }
 

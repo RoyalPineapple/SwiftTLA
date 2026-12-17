@@ -1,4 +1,3 @@
-import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
@@ -6,7 +5,7 @@ import SwiftTLAMacros
 struct CompleteExplorationSafetyTests {
     @Test("complete native exploration retains every initial branch and safety failure")
     func preservesGraphAndAllSafetyChecks() throws {
-        let scenario = try #require(CompleteExplorationSafetyModel.Machine.validationScenarios().first)
+        let scenario = try #require(CompleteExplorationSafetyModel.scenarios().first)
         let graph = try scenario.explore(maximumStates: 10)
 
         #expect(Set(graph.initialStates.map { $0.state.value }) == [0, 10])
@@ -36,27 +35,20 @@ struct CompleteExplorationSafetyTests {
     }
 }
 
-@TLAModel(.fixture)
-private enum CompleteExplorationSafetyModel {
-    @_FixtureState struct State {
-        var value: Int
+/// Two starts: 0 deadlocks at once, 10 counts up to 13 and breaks both invariants on the way.
+@TLAModel(named: "CompleteSafety")
+struct CompleteExplorationSafetyModel {
+    var value: Int = anyOf(Set<Int>([0, 10]))
+
+    @Action("advance") mutating func advance() throws {
+        try require(value >= 10 && value < 13)
+        value += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
+    @Invariant("belowEleven") var belowEleven: Bool { value < 11 }
+    @Invariant("belowThirteen") var belowThirteen: Bool { value < 13 }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "CompleteSafety") { (initialScope: SpecificationScope) in
-            let state = State.initially(in: initialScope,
-                value: .oneOf(Set<Int>([0, 10])))
-
-            Do(Action.advance, when: state.value >= 10 && state.value < 13) {
-                Assign(state.value, to: state.value + 1)
-            }
-            Invariant("belowEleven") { state.value < 11 }
-            Invariant("belowThirteen") { state.value < 13 }
-            Validation("completeSafety", label: "Complete safety") {}
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [.run("completeSafety", label: "Complete safety", checking: Set(Machine.Property.allCases))]
     }
 }

@@ -1,84 +1,58 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum WideIntegerArithmeticModel: Sendable {
-    @_FixtureState struct State {
-        var input: Int = 65_535
-        var negative: Int = -4_294_901_760
-        var product: Int = 0
-        var difference: Int = 0
-        var computed: Bool = false
+/// Products and differences beyond 32 bits, computed once.
+@TLAModel
+struct WideIntegerArithmeticModel {
+    var input: Int = 65_535
+    var negative: Int = -4_294_901_760
+    var product: Int = 0
+    var difference: Int = 0
+    var computed: Bool = false
+
+    @Action("compute") mutating func compute() throws {
+        try require(!computed)
+        product = input * input
+        difference = negative - input
+        computed = true
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case compute
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.compute, when: !state.computed) {
-                Assign(state.product, to: state.input * state.input)
-                Assign(state.difference, to: state.negative - state.input)
-                Assign(state.computed, to: true)
-            }
-            Invariant("ExpectedResult") {
-                !state.computed || (state.product == 4_294_836_225 && state.difference == -4_294_967_295)
-            }
-        }
+    @Invariant("ExpectedResult") var expectedResult: Bool {
+        !computed || (product == 4_294_836_225 && difference == -4_294_967_295)
     }
 }
 
-@TLAModel(.fixture)
-enum WideIntegerOverflowModel: Sendable {
-    @_FixtureState struct State {
-        var operand: Int
-        var minusOne: Int = -1
-        var result: Int = 0
-    }
+/// From `Int.max` the subtraction overflows, from `Int.min` the multiplication. Only the export is checked: the
+/// action runs as the author's Swift method, where an overflow stops the process.
+@TLAModel
+struct WideIntegerOverflowModel {
+    var operand: Int = anyOf(Set([Int.min, Int.max]))
+    var minusOne: Int = -1
+    var result: Int = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case compute
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                operand: .oneOf(SetExpr<Int>.literal(Int.min, Int.max)))
-            Do(Action.compute) {
-                Assign(state.result, to: state.operand - state.minusOne)
-                Assign(state.result, to: state.operand * state.minusOne)
-            }
-        }
+    @Action("compute") mutating func compute() {
+        result = operand - minusOne
+        result = operand * minusOne
     }
 }
 
-@TLAModel(.fixture)
-enum WideProductLimitModel: Sendable {
-    @_FixtureState struct State {
-        var operand: Int
-        var result: Int = 0
-        var computed: Bool = false
+/// Products at the signed limits: two starts reach `Int.min` and `Int.max - 7`, the other two overflow.
+@TLAModel
+struct WideProductLimitModel {
+    var operand: Int = anyOf(Set([
+        -1_152_921_504_606_846_977, -1_152_921_504_606_846_976,
+        1_152_921_504_606_846_975, 1_152_921_504_606_846_976
+    ]))
+    var result: Int = 0
+    var computed: Bool = false
+
+    @Action("multiply") mutating func multiply() throws {
+        try require(!computed)
+        result = operand * 8
+        computed = true
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case multiply
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-            let state = State.initially(in: scope,
-                operand: .oneOf(SetExpr<Int>.literal(
-                    -1_152_921_504_606_846_977, -1_152_921_504_606_846_976,
-                    1_152_921_504_606_846_975, 1_152_921_504_606_846_976)))
-            Do(Action.multiply, when: !state.computed) {
-                Assign(state.result, to: state.operand * 8)
-                Assign(state.computed, to: true)
-            }
-            Invariant("ProductAtLimit") {
-                !state.computed || state.result == If(state.operand < 0, then: Int.min, else: Int.max - 7)
-            }
-        }
+    @Invariant("ProductAtLimit") var productAtLimit: Bool {
+        !computed || result == (operand < 0 ? Int.min : Int.max - 7)
     }
 }

@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftParser
 import Testing
 @testable import SwiftTLA
@@ -83,28 +82,19 @@ struct GeneratedBooleanOperatorTests {
 }
 
 /// Each invariant guards or exposes a quotient by `divisor`, which is 0 or 1.
-@TLAModel(.fixture)
-private enum InvariantOperandFailureModel: Sendable {
-    @_FixtureState struct State {
-        var divisor: Int
+@TLAModel
+struct InvariantOperandFailureModel {
+    var divisor: Int = anyOf(0...1)
+
+    // The action changes nothing, so every start is its own successor.
+    @Action("stay") mutating func stay() throws {
+        try require(true)
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case stay
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "InvariantOperandFailureModel") { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, divisor: .oneOf(IntRange(0, through: 1)))
-            Do(Action.stay) {
-                Assign(state.divisor, to: state.divisor)
-            }
-            Invariant("GuardedDisjunction") { state.divisor == 0 || 1 / state.divisor == 1 }
-            Invariant("GuardedConjunction") { state.divisor != 0 && 1 / state.divisor == 1 }
-            Invariant("LeftFailure") { 1 / state.divisor == 1 || state.divisor == 0 }
-            Invariant("SelectedBranch") { If(state.divisor == 0, then: state.divisor == 0, else: 1 / state.divisor == 1) }
-            Invariant("ConditionFailure") { If(1 / state.divisor == 1, then: state.divisor == 1, else: state.divisor == 0) }
-            Invariant("Negation") { !(1 / state.divisor == 2) }
-        }
-    }
+    @Invariant("GuardedDisjunction") var guardedDisjunction: Bool { divisor == 0 || 1 / divisor == 1 }
+    @Invariant("GuardedConjunction") var guardedConjunction: Bool { divisor != 0 && 1 / divisor == 1 }
+    @Invariant("LeftFailure") var leftFailure: Bool { 1 / divisor == 1 || divisor == 0 }
+    @Invariant("SelectedBranch") var selectedBranch: Bool { divisor == 0 ? divisor == 0 : 1 / divisor == 1 }
+    @Invariant("ConditionFailure") var conditionFailure: Bool { 1 / divisor == 1 ? divisor == 1 : divisor == 0 }
+    @Invariant("Negation") var negation: Bool { !(1 / divisor == 2) }
 }

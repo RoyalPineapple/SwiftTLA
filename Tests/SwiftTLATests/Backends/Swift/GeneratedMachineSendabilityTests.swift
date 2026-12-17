@@ -1,48 +1,33 @@
-import CompilerFixtures
 import Testing
 import SwiftTLA
 import SwiftTLAMacros
 
 // Public, non-frozen structs do not gain implicit Sendable conformance.
-@TLAModel(.fixture)
-public enum TransferableCounter {
+@TLAModel(named: "TransferableCounter")
+public struct TransferableCounter {
+    public var count: Int = 0
 
-    @_FixtureState public struct State {
-        public var count: Int = 0
+    @Process("transferableCounter", label: "TransferableCounter")
+    public static func run() async throws {
+        try await advance()
     }
 
-    public enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "TransferableCounter") { state in
-            Algorithm("transferableCounter", label: "TransferableCounter") {
-                Do(Action.advance) { Assign(state.count, to: state.count + 1) }
-            }
-        }
+    mutating func advance() {
+        count += 1
     }
 }
 
-@TLAModel(.fixture)
-public enum ExplicitlyTransferableCounter: Sendable {
+@TLAModel(named: "ExplicitlyTransferableCounter")
+public struct ExplicitlyTransferableCounter: Sendable {
+    public var count: Int = 0
 
-    @_FixtureState public struct State {
-        public var count: Int = 0
+    @Process("explicitlyTransferableCounter", label: "ExplicitlyTransferableCounter")
+    public static func run() async throws {
+        try await advance()
     }
 
-    public enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ExplicitlyTransferableCounter") { state in
-            Algorithm("explicitlyTransferableCounter", label: "ExplicitlyTransferableCounter") {
-                Do(Action.advance) { Assign(state.count, to: state.count + 1) }
-            }
-        }
+    mutating func advance() {
+        count += 1
     }
 }
 

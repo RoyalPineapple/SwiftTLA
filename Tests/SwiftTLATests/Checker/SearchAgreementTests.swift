@@ -202,7 +202,7 @@ struct SearchAgreementTests {
 
     @Test("explore, check and checkReport honour a scenario's VIEW")
     func viewedScenario() throws {
-        let scenario = try #require(SearchAgreementViewedCounter.Machine.validationScenarios().first)
+        let scenario = try #require(SearchAgreementViewedCounter.scenarios().first)
         #expect(scenario.usesView)
 
         let streamed = try scenario.runValidation(maximumStates: 10, checking: scenario.checking,
@@ -244,7 +244,7 @@ struct SearchAgreementTests {
                 "Invariants and reachability also check applicable constraint boundaries.",
             ])
         }
-        let scenarios = try Machine.validationScenarios()
+        let scenarios = try SearchAgreementViewedInvariants.scenarios()
         let merged = try #require(scenarios.first { $0.name == "merged" })
         let separate = try #require(scenarios.first { $0.name == "separate" })
         #expect(merged.usesView && separate.usesView)

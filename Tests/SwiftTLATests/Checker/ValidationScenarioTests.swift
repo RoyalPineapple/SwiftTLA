@@ -49,7 +49,7 @@ struct ValidationScenarioTests {
     @Test("A violation expectation selects a property and takes precedence over default satisfaction")
     func normalizesPublicExpectations() throws {
         typealias Scenario = DecisiveCounter.Machine.ValidationScenario
-        let registered = try #require(DecisiveCounter.Machine.validationScenarios().first { $0.name == "initialViolation" })
+        let registered = try #require(DecisiveCounter.scenarios().first { $0.name == "initialViolation" })
         let selections: [Set<DecisiveCounter.Machine.Property>] = [[], [.belowThree]]
         let compiled = try compiledFixture(DecisiveCounter.self, in: "DecisiveCheckingFixtures.swift")
         let propertyName = try #require(DecisiveCounter.Machine.formalPropertyNames[.belowThree])
@@ -87,7 +87,7 @@ struct ValidationScenarioTests {
     @Test("Empty selection and an interrupted selected check report distinct outcomes")
     func keepsExpectationScope() throws {
         typealias Scenario = DecisiveCounter.Machine.ValidationScenario
-        let registered = try #require(DecisiveCounter.Machine.validationScenarios().first { $0.name == "exhaustive" })
+        let registered = try #require(DecisiveCounter.scenarios().first { $0.name == "exhaustive" })
         let configuration = registered.configuration
         let unselected = Scenario.run("unselected", configuration: configuration, checking: [], deadlock: nil)
         #expect(unselected.expectations.isEmpty)

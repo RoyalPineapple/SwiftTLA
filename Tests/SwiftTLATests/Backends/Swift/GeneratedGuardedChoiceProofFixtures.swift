@@ -1,25 +1,14 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum GeneratedGuardedChoiceProofModel {
-    @_FixtureState struct State {
-        var selected: Int = 0
-    }
+/// From 0 the action chooses 1 or 2; afterwards its guard is false.
+@TLAModel
+struct GeneratedGuardedChoiceProofModel {
+    var selected: Int = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case choose
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedGuardedChoiceProofModel") { state in
-            Do(Action.choose) {
-                Guard(state.selected == 0)
-                Choose(1...2) { value in
-                    Assign(state.selected, to: value.expr)
-                }
-            }
-        }
+    @Action("choose") mutating func choose() throws {
+        try require(selected == 0)
+        let value = try oneOf(1...2)
+        selected = value
     }
 }

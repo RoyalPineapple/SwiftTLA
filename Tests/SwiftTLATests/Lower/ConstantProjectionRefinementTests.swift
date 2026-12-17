@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLACompiler
 import SwiftTLAMacros
@@ -63,8 +62,9 @@ struct ConstantProjectionRefinementTests {
         #expect(abstract.state.value == 1 && abstract.snapshot != abstractStart)
 
         let rendered = try render(run)
-        #expect(rendered.tlaBundle.root.tla.contains("Step == abstract!Init /\\ [][abstract!Next]_"))
-        #expect(rendered.tlaBundle.root.tla.contains("Progress == abstract!Spec"))
+        // Each struct refinement owns the instance `RefinementTarget_<property>`.
+        #expect(rendered.tlaBundle.root.tla.contains("Step == RefinementTarget_step!Init /\\ [][RefinementTarget_step!Next]_"))
+        #expect(rendered.tlaBundle.root.tla.contains("Progress == RefinementTarget_progress!Spec"))
         #expect(rendered.checkNames == ["Step", "Progress"])
         let parity = try NativeScenarioRun(run, rendered: rendered, maximumStates: 2)
         #expect(parity.native.checks.properties["Step"] == .satisfied)
@@ -115,23 +115,24 @@ struct ConstantProjectionRefinementTests {
     }
 }
 
-@TLAModel(.fixture)
-enum ConstantProjectionRefinement {
-    @_FixtureState struct State { var stage: Int = 0 }
-    enum Action: String, CaseIterable, Sendable { case advance }
+/// One fair step from stage 0 to stage 1. Both refinements map every state to the abstract start, so the concrete step
+/// is an abstract stutter: it satisfies the abstract initial predicate and next step, but not the abstract fairness.
+@TLAModel
+struct ConstantProjectionRefinement {
+    var stage: Int = 0
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            let advance = Do(Action.advance, when: state.stage == 0) { state.stage.set(1) }
-            WeakFairness(advance)
+    @Action("advance", fairness: .weak) mutating func advance() throws {
+        try require(stage == 0)
+        stage = 1
+    }
 
-            let abstract = Instance(of: FairRefinementTarget.Machine.self) { Bind(\.N, to: 1) }
-            Refinement("Step", instance: abstract, behavior: .initialAndNext) {
-                Map(\.value, projecting: Expr<Int>(0))
-            }
-            Refinement("Progress", instance: abstract, behavior: .specification) {
-                Map(\.value, projecting: Expr<Int>(0))
-            }
-        }
+    @Refinement("Step", behavior: .initialAndNext)
+    var step: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
+        get throws { (configuration: try .init(N: 1), state: .init(value: 0)) }
+    }
+
+    @Refinement("Progress")
+    var progress: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
+        get throws { (configuration: try .init(N: 1), state: .init(value: 0)) }
     }
 }

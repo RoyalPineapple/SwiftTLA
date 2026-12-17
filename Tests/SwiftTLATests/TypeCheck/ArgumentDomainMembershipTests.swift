@@ -19,15 +19,15 @@ private func shapedActions(limit: Int, skip: Int, wide: Bool) -> [(action: Shape
         all.append((.inDifference(value: value), 5, attempt && value != skip && 0 <= value && value <= 4))
         all.append((.inFailingUnion(value: value), 13, attempt || 1 <= value && value <= 6 / skip))
         all.append((.doubled(value: value), 10, value % 2 == 0 && 1 <= value / 2 && value / 2 <= limit))
-        for verdict in Shapes.Action.Verdict.allCases {
-            let report = Shapes.Action.Report(attempt: value, verdict: verdict)
+        for verdict in Shapes.Verdict.allCases {
+            let report = Shapes.Report(attempt: value, verdict: verdict)
             all.append((.report(report: report), 6, attempt))
             all.append((.acceptedReport(report: report), 7, attempt && verdict == .accepted))
             all.append((.nestedReport(report: report), 8,
                         attempt && value != skip || -2 <= value && value <= 0 && verdict == .rejected))
         }
         for second in probes {
-            let span = Shapes.Action.Span(first: value, second: second)
+            let span = Shapes.Span(first: value, second: second)
             all.append((.span(span: span), 9, attempt && 1 <= second && second <= value))
             all.append((.repeated(span: span), 11, attempt && second == value))
         }

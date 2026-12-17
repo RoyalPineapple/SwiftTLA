@@ -23,26 +23,20 @@ struct SharedDeclarationTests {
     private static func queue(named name: String, types: String = "") -> String {
         """
         @TLAModel
-        enum \(name) {
+        struct \(name) {
             \(types)
-            struct State {
-                var phase: SharedPhase = SharedPhase.idle
-                var tickets: FormalSet<SharedTicket>
+            var phase: SharedPhase = SharedPhase.idle
+            var tickets: Set<SharedTicket> = []
+
+            @Action("start") mutating func start() throws {
+                try require(phase == SharedPhase.idle)
+                phase = SharedPhase.busy
+                tickets.insert(SharedTicket(owner: SharedPhase.busy, count: 1))
             }
-            enum Action: String, CaseIterable, Sendable { case start, stop }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) { (scope: SpecificationScope) in
-                    let state = State.initially(in: scope, tickets: .value(FormalSet<SharedTicket>()))
-                    Do(Action.start) {
-                        Guard(state.phase == SharedPhase.idle)
-                        state.phase.set(SharedPhase.busy)
-                        state.tickets.insert(SharedTicket.expression(owner: SharedPhase.busy, count: 1))
-                    }
-                    Do(Action.stop) {
-                        Guard(state.phase == SharedPhase.busy)
-                        state.phase.set(SharedPhase.idle)
-                    }
-                }
+
+            @Action("stop") mutating func stop() throws {
+                try require(phase == SharedPhase.busy)
+                phase = SharedPhase.idle
             }
         }
         """
@@ -181,13 +175,8 @@ struct SharedDeclarationTests {
     func unnamedLinkedTypeChangesNothing() throws {
         let source = """
             @TLAModel struct Counter {
-                struct State { var count = 0 }
-                enum Step: String, CaseIterable, Sendable { case tick }
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Step.self) { state in
-                        Do(Step.tick) { state.count.set(state.count + 1) }
-                    }
-                }
+                var count = 0
+                @Action("tick") mutating func tick() { count += 1 }
             }
             """
         let linked = try CompiledModel(fixtureSource: source, declarationNamed: "Counter", linked: Self.linked)
@@ -201,16 +190,11 @@ struct SharedDeclarationTests {
         // As in the Echo port, whose `Node` is a set of nodes, while the ports' plugin links the German `Node` enum.
         let source = """
             @TLAModel struct BoundedCounter {
-                struct State { var count = 0 }
-                enum Step: String, CaseIterable, Sendable { case tick }
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Step.self) { state in
-                        let SharedPhase = IntRange(0, through: 2)
-                        Do(Step.tick) {
-                            Guard(SharedPhase.contains(state.count + 1))
-                            state.count.set(state.count + 1)
-                        }
-                    }
+                var count = 0
+                @Action("tick") mutating func tick() throws {
+                    let SharedPhase = 0...2
+                    try require(SharedPhase.contains(count + 1))
+                    count += 1
                 }
             }
             """

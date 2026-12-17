@@ -69,21 +69,16 @@ struct HelperFunctionContractTests {
 
     // MARK: - The rules of a helper body
 
-    /// Compiles a one-step model that calls `twice(state.level)` and declares `helper`.
+    /// Compiles a one-step model that calls `Self.twice(level)` and declares `helper`.
     static func diagnostic(helper: String) throws -> SourceParseDiagnostic? {
         let source = """
-        enum Shelf {
-            struct State { var level: Int = 0 }
-            enum Action: String, CaseIterable, Sendable { case fill }
+        struct Shelf {
+            var level: Int = 0
             \(helper)
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) { state in
-                    Do(Action.fill) { state.level.set(twice(state.level)) }
-                }
-            }
+            @Action("fill") mutating func fill() { level = Self.twice(level) }
         }
         """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
+        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         do {
             _ = try ModelSourceCompiler.parseAndVerify(declaration)
             return nil

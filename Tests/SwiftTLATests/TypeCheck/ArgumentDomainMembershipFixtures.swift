@@ -1,49 +1,43 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
 /// An action over records built from a configured integer range and an enumeration.
-@TLAModel(.fixture)
-enum RecordArgumentOverConfiguredRange {
-    @_FixtureConfiguration struct Configuration: Sendable {
-        let limit: Int
+@TLAModel
+struct RecordArgumentOverConfiguredRange {
+    enum Verdict: String, CaseIterable, Sendable { case accepted, rejected }
+
+    struct Report: Hashable, Sendable {
+        let attempt: Int
+        let verdict: Verdict
     }
 
-    @_FixtureState struct State {
-        var current = 1
-        var accepted = 0
-        var rejected = 0
+    let limit: Int
+    var current = 1
+    var accepted = 0
+    var rejected = 0
+
+    var attempts: ClosedRange<Int> { 1...limit }
+
+    var reports: Set<Report> {
+        Set(attempts.flatMap { attempt in
+            [
+                RecordArgumentOverConfiguredRange.Report(attempt: attempt, verdict: Verdict.accepted),
+                RecordArgumentOverConfiguredRange.Report(attempt: attempt, verdict: Verdict.rejected)
+            ]
+        })
     }
 
-    enum Action: Hashable, Sendable {
-        enum Verdict: String, CaseIterable, Sendable { case accepted, rejected }
-
-        struct Report: Hashable, Sendable {
-            let attempt: Int
-            let verdict: Verdict
-        }
-
-        case advance
-        case complete(report: Report)
+    @Action("advance") mutating func advance() throws {
+        try require(current < limit)
+        current += 1
     }
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-        let attempts = IntRange(1, through: config.limit)
-        let reports = attempts.flatMapping { attempt in
-            Set<Action.Verdict>([.accepted, .rejected]).mapping { verdict in
-                Action.Report.expression(attempt: attempt, verdict: verdict)
-            }
-        }
-        Do(Action.Label.advance, when: state.current < config.limit) {
-            state.current.set(state.current + 1)
-        }
-        Do(Action.Label.complete, over: reports) { report in
-            Guard(report.attempt == state.current)
-            If(report.verdict == Action.Verdict.accepted) {
-                state.accepted.set(report.attempt)
-            } else: {
-                state.rejected.set(report.attempt)
-            }
+    @Action("complete") mutating func complete(@In(\Self.reports) report: Report) throws {
+        try require(report.attempt == current)
+        if report.verdict == Verdict.accepted {
+            accepted = report.attempt
+        } else {
+            rejected = report.attempt
         }
     }
 }
@@ -80,83 +74,79 @@ struct RecordAlternativesOverConfiguredRange {
 }
 
 /// One action for each shape of domain that holds an integer range. Each action records its own number.
-@TLAModel(.fixture)
-enum ArgumentDomainShapes {
-    @_FixtureConfiguration struct Configuration: Sendable {
-        let limit: Int
-        let skip: Int
-        let wide: Bool
+///
+/// The domains are computed properties that the compiler reads as formal sets; the machine decides membership from
+/// them and never calls them in Swift, so a configured `limit` of 0 gives empty ranges and a `skip` of 0 fails the
+/// division in `failingUnionDomain` as an evaluation failure.
+@TLAModel
+struct ArgumentDomainShapes {
+    enum Verdict: String, CaseIterable, Sendable { case accepted, rejected }
+
+    struct Report: Hashable, Sendable {
+        let attempt: Int
+        let verdict: Verdict
     }
 
-    @_FixtureState struct State {
-        var last = 0
+    struct Span: Hashable, Sendable {
+        let first: Int
+        let second: Int
     }
 
-    enum Action: Hashable, Sendable {
-        enum Verdict: String, CaseIterable, Sendable { case accepted, rejected }
+    let limit: Int
+    let skip: Int
+    let wide: Bool
 
-        struct Report: Hashable, Sendable {
-            let attempt: Int
-            let verdict: Verdict
-        }
+    var last = 0
 
-        struct Span: Hashable, Sendable {
-            let first: Int
-            let second: Int
-        }
+    var attempts: ClosedRange<Int> { 1...limit }
+    var belowOne: ClosedRange<Int> { -2...0 }
+    var unionDomain: Set<Int> { Set(1...limit).union(Set([-3, 40])) }
+    // The right operand fails for a zero `skip`, whichever value is tested.
+    var failingUnionDomain: Set<Int> { Set(1...limit).union(Set(1...(6 / skip))) }
+    var conditionalDomain: Set<Int> { wide ? Set(1...limit) : Set(2...3) }
+    var filteredDomain: Set<Int> { Set(1...limit).filter { value in value != skip } }
+    var differenceDomain: Set<Int> { Set(1...limit).subtracting(Set(skip...skip)).intersection(Set(0...4)) }
+    var reports: Set<Report> {
+        Set(attempts.flatMap { attempt in
+            [
+                ArgumentDomainShapes.Report(attempt: attempt, verdict: Verdict.accepted),
+                ArgumentDomainShapes.Report(attempt: attempt, verdict: Verdict.rejected)
+            ]
+        })
+    }
+    var acceptedReports: Set<Report> {
+        Set(attempts.map { attempt in ArgumentDomainShapes.Report(attempt: attempt, verdict: Verdict.accepted) })
+    }
+    var rejectedBelowOne: Set<Report> {
+        Set(belowOne.map { attempt in ArgumentDomainShapes.Report(attempt: attempt, verdict: Verdict.rejected) })
+    }
+    var nestedReports: Set<Report> { reports.filter { report in report.attempt != skip }.union(rejectedBelowOne) }
+    var spans: Set<Span> {
+        Set(attempts.flatMap { first in
+            Set(1...first).map { second in ArgumentDomainShapes.Span(first: first, second: second) }
+        })
+    }
+    // The check cannot give these two domains' binders back from the value, so it builds the domain.
+    var doubledDomain: Set<Int> { Set(attempts.map { value in value + value }) }
+    var repeatedSpans: Set<Span> { Set(attempts.map { value in ArgumentDomainShapes.Span(first: value, second: value) }) }
 
-        case inRange(value: Int), inUnion(value: Int), inConditional(value: Int), inFiltered(value: Int)
-        case inDifference(value: Int), inFailingUnion(value: Int)
-        case report(report: Report), acceptedReport(report: Report), nestedReport(report: Report)
-        case span(span: Span)
-        case doubled(value: Int), repeated(span: Span)
-        case probeUnion
+    @Action("inRange") mutating func inRange(@In(\Self.attempts) value: Int) { last = 1 }
+    @Action("inUnion") mutating func inUnion(@In(\Self.unionDomain) value: Int) { last = 2 }
+
+    // Asks whether the one recorded number is an argument of `inUnion`.
+    @Action("probeUnion") mutating func probeUnion() throws {
+        try require(isEnabled(.action(.inUnion(value: last))))
+        last = 12
     }
 
-    static let spec: TLASpec = #spec(State.self, actions: Action.self, configuration: Configuration.self) { state, config in
-        let attempts = IntRange(1, through: config.limit)
-        let reports = attempts.flatMapping { attempt in
-            Set<Action.Verdict>([.accepted, .rejected]).mapping { verdict in
-                Action.Report.expression(attempt: attempt, verdict: verdict)
-            }
-        }
-        let rejectedBelowOne = IntRange(-2, through: 0).mapping { attempt in
-            Action.Report.expression(attempt: attempt, verdict: Action.Verdict.rejected)
-        }
-
-        Do(Action.Label.inRange, over: attempts) { value in state.last.set(1) }
-        let inUnion = Do(Action.Label.inUnion, over: attempts.union(Set<Int>([-3, 40]))) { value in state.last.set(2) }
-        // Asks whether the one recorded number is an argument of `inUnion`.
-        Do(Action.Label.probeUnion) {
-            Guard(inUnion.isEnabled(for: state.last))
-            state.last.set(12)
-        }
-        // The right operand fails for a zero `skip`, whichever value is tested.
-        Do(Action.Label.inFailingUnion, over: attempts.union(IntRange(1, through: 6 / config.skip))) { value in
-            state.last.set(13)
-        }
-        Do(Action.Label.inConditional,
-           over: If(config.wide, then: attempts, else: IntRange(2, through: 3))) { value in state.last.set(3) }
-        Do(Action.Label.inFiltered, over: attempts.filtering { $0 != config.skip }) { value in state.last.set(4) }
-        Do(Action.Label.inDifference,
-           over: attempts.subtracting(IntRange(config.skip, through: config.skip)).intersection(IntRange(0, through: 4))) { value in
-            state.last.set(5)
-        }
-        Do(Action.Label.report, over: reports) { report in state.last.set(6) }
-        Do(Action.Label.acceptedReport, over: attempts.mapping { attempt in
-            Action.Report.expression(attempt: attempt, verdict: Action.Verdict.accepted)
-        }) { report in state.last.set(7) }
-        Do(Action.Label.nestedReport,
-           over: reports.filtering { $0.attempt != config.skip }.union(rejectedBelowOne)) { report in state.last.set(8) }
-        Do(Action.Label.span, over: attempts.flatMapping { first in
-            IntRange(1, through: first).mapping { second in
-                Action.Span.expression(first: first, second: second)
-            }
-        }) { span in state.last.set(9) }
-        // The check cannot give these two domains' binders back from the value, so it builds the domain.
-        Do(Action.Label.doubled, over: attempts.mapping { $0 + $0 }) { value in state.last.set(10) }
-        Do(Action.Label.repeated, over: attempts.mapping { value in
-            Action.Span.expression(first: value, second: value)
-        }) { span in state.last.set(11) }
-    }
+    @Action("inFailingUnion") mutating func inFailingUnion(@In(\Self.failingUnionDomain) value: Int) { last = 13 }
+    @Action("inConditional") mutating func inConditional(@In(\Self.conditionalDomain) value: Int) { last = 3 }
+    @Action("inFiltered") mutating func inFiltered(@In(\Self.filteredDomain) value: Int) { last = 4 }
+    @Action("inDifference") mutating func inDifference(@In(\Self.differenceDomain) value: Int) { last = 5 }
+    @Action("report") mutating func report(@In(\Self.reports) report: Report) { last = 6 }
+    @Action("acceptedReport") mutating func acceptedReport(@In(\Self.acceptedReports) report: Report) { last = 7 }
+    @Action("nestedReport") mutating func nestedReport(@In(\Self.nestedReports) report: Report) { last = 8 }
+    @Action("span") mutating func span(@In(\Self.spans) span: Span) { last = 9 }
+    @Action("doubled") mutating func doubled(@In(\Self.doubledDomain) value: Int) { last = 10 }
+    @Action("repeated") mutating func repeated(@In(\Self.repeatedSpans) span: Span) { last = 11 }
 }

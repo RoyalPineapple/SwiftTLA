@@ -8,12 +8,12 @@ import SwiftTLA
 
 @Suite("Generated Skip frame")
 struct GeneratedSkipFrameTests {
-    @Test("A source Skip keeps the complete generated state and renders an unchanged frame")
+    @Test("An action that writes nothing keeps the complete generated state and renders an unchanged frame")
     func skipPreservesCompleteStateInBothOutputs() throws {
         let fixture = testSourceFile("GeneratedSkipFrameFixtures.swift")
         let source = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(source.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
+            $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "GeneratedSkipFrameModel" })
         let model = try ModelSourceCompiler.parseAndVerify(declaration)
         let actions = model.program.behavior.actions
@@ -21,23 +21,25 @@ struct GeneratedSkipFrameTests {
         #expect(actions.count == 1)
         #expect(action.bindings.isEmpty)
         let variable = try #require(model.program.layout.variables.first)
-        guard model.program.layout.variables.count == 1,
-              case .and(let guardPart, let framePart) = action.body,
-              case .guard_(let predicate) = guardPart,
-              case .value(.boolean(true)) = predicate.operation,
-              case .unchanged(let framedVariable) = framePart else {
-            Issue.record("Skip must lower to a true guard and a complete unchanged frame")
-            return
+        #expect(model.program.layout.variables.count == 1)
+        // `try require(true)` adds its own guard to the step's empty write, so the conjuncts are flattened: every guard
+        // is `true`, and the only other conjunct is the complete unchanged frame.
+        var pending = [action.body]
+        var guards: [IRExpr] = []
+        var frames: [VariableID] = []
+        var others = 0
+        while let part = pending.popLast() {
+            switch part {
+            case .and(let left, let right): pending += [left, right]
+            case .guard_(let predicate): guards.append(predicate)
+            case .unchanged(let framed): frames.append(framed)
+            default: others += 1
+            }
         }
-        #expect(framedVariable == variable.id)
-
-        var emitter = SwiftEmitter(model: model)
-        let members = try emitter.machineMembers()
-        // The step body stages no write: the successor keeps every variable.
-        let step = try #require(members.first {
-            $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
-        })
-        #expect(step.description.contains("return ()"))
+        #expect(!guards.isEmpty)
+        #expect(guards.allSatisfy { if case .value(.boolean(true)) = $0.operation { true } else { false } })
+        #expect(frames == [variable.id])
+        #expect(others == 0)
 
         _ = try compiledFixture(GeneratedSkipFrameModel.self, in: "GeneratedSkipFrameFixtures.swift").render().tlaBundle.root.tla
 

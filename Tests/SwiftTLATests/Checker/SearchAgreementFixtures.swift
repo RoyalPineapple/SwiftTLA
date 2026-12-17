@@ -1,4 +1,3 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -40,22 +39,15 @@ struct SearchAgreementLimitBeforeViolation {
 }
 
 /// A two-state cycle returns to the initial state at behavior length three.
-@TLAModel(.fixture)
-enum SearchAgreementLevelBoundedCycle {
-    @_FixtureState struct State {
-        var value: Int = 0
+@TLAModel
+struct SearchAgreementLevelBoundedCycle {
+    var value: Int = 0
+
+    @Action("flip") mutating func flip() {
+        value = 1 - value
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case flip
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SearchAgreementLevelBoundedCycle") { state, checkingScope in
-            Do(Action.flip) { Assign(state.value, to: 1 - state.value) }
-            Invariant("BeforeThirdLevel") { checkingScope.checkingLevel < 3 }
-        }
-    }
+    @Invariant("BeforeThirdLevel") var beforeThirdLevel: Bool { Checking.level < 3 }
 }
 
 /// Two of the three states match the reachability goal.
@@ -72,51 +64,46 @@ struct SearchAgreementRepeatedGoal {
 }
 
 /// Three complete states that a view on `phase` merges into two.
-@TLAModel(.fixture)
-enum SearchAgreementViewedCounter {
-    @_FixtureState struct State {
-        var phase: Int = 0
-        var history: Int = 0
+@TLAModel
+struct SearchAgreementViewedCounter {
+    var phase: Int = 0
+    var history: Int = 0
+
+    @Action("advance") mutating func advance() throws {
+        try require(history < 2)
+        phase = 1 - phase
+        history += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
+    @StateView("byPhase") var byPhase: Int { phase }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SearchAgreementViewedCounter") { state in
-            Do(Action.advance, when: state.history < 2) {
-                Assign(state.phase, to: 1 - state.phase)
-                Assign(state.history, to: state.history + 1)
-            }
-            Validation("byPhase") { }.viewing(state.phase)
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [.run("byPhase", checking: [], view: .byPhase)]
     }
 }
 
 /// A view on `phase` merges the third complete state into the first. The state that breaks
 /// `historyBelowTwo` is therefore never a new view state; `phaseStaysZero` breaks in the second state.
-@TLAModel(.fixture)
-enum SearchAgreementViewedInvariants {
-    @_FixtureState struct State {
-        var phase: Int = 0
-        var history: Int = 0
+@TLAModel
+struct SearchAgreementViewedInvariants {
+    var phase: Int = 0
+    var history: Int = 0
+
+    @Action("advance") mutating func advance() throws {
+        try require(history < 2)
+        phase = 1 - phase
+        history += 1
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
+    @Invariant("historyBelowTwo") var historyBelowTwo: Bool { history < 2 }
+    @Invariant("phaseStaysZero") var phaseStaysZero: Bool { phase == 0 }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SearchAgreementViewedInvariants") { state in
-            Do(Action.advance, when: state.history < 2) {
-                Assign(state.phase, to: 1 - state.phase)
-                Assign(state.history, to: state.history + 1)
-            }
-            let historyBelowTwo = Invariant { state.history < 2 }
-            let phaseStaysZero = Invariant { state.phase == 0 }
-            Validation("merged") { }.viewing(state.phase).checking(only: [historyBelowTwo]).checkingDeadlock(false)
-            Validation("separate") { }.viewing(state.phase).checking(only: [phaseStaysZero]).checkingDeadlock(false)
-        }
+    @StateView("byPhase") var byPhase: Int { phase }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("merged", checking: [.historyBelowTwo], deadlock: nil, view: .byPhase),
+            .run("separate", checking: [.phaseStaysZero], deadlock: nil, view: .byPhase)
+        ]
     }
 }

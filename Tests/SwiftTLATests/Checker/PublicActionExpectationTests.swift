@@ -1,10 +1,4 @@
-import CompilerFixtures
 import Foundation
-#if canImport(os)
-import os
-#else
-import Synchronization
-#endif
 import Testing
 import SwiftTLA
 import SwiftTLACompiler
@@ -12,40 +6,6 @@ import SwiftTLAMacros
 import UpstreamParity
 
 struct PublicActionExpectationTests {
-    @Test("a returned builder keeps the registered identity of its selected interaction")
-    func returnedBuilderOwnsTheSelectedReference() throws {
-        final class CapturedCheck: PublicActionDeclaration, SpecComponent {
-            #if canImport(os)
-            let storage: OSAllocatedUnfairLock<PropertyReference>
-            #else
-            let storage: Mutex<PropertyReference>
-            #endif
-            var reference: PropertyReference { storage.withLock { $0 } }
-
-            init(_ reference: PropertyReference) {
-                #if canImport(os)
-                storage = OSAllocatedUnfairLock(initialState: reference)
-                #else
-                storage = Mutex(reference)
-                #endif
-            }
-        }
-        let original = PublicActionExpectation<Int, Int>("first", sending: 1, from: 0, toProduce: 1)
-        let replacement = PublicActionExpectation<Int, Int>("second", sending: 2, from: 0, toProduce: 2)
-        let captured = CapturedCheck(original.reference)
-        let spec = #spec("CapturedCheck") {
-            let count = Var<Int>("count")
-            Variable(count, 0)
-            SwiftTLA.Action("stay") { count.becomes(0) }
-            captured
-            Validation("Selected") {}.checking(only: [captured])
-        }
-        try #require((try? spec.compile())?.semantics.behavior.validationScenarios.map(\.publicActionNames) == [["first"]])
-        captured.storage.withLock { $0 = replacement.reference }
-        let after = try spec.compile()
-        #expect(after.semantics.behavior.validationScenarios.map(\.publicActionNames) == [["first"]])
-    }
-
     @Test("public send and pinned TLC agree on rollover, rejection and hidden-state ambiguity",
           .enabled(if: pinnedTLCIsInstalled))
     func publicDispatchParity() throws {
@@ -191,7 +151,7 @@ struct PublicActionExpectationTests {
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: work) }
 
-        let scenario = try #require(ConfiguredWideIntegerSuccessModel.Machine.validationScenarios().first { $0.name == "wideSend" })
+        let scenario = try #require(ConfiguredWideIntegerSuccessModel.scenarios().first { $0.name == "wideSend" })
         #expect(try scenario.checkPublicActions().map(\.verdict) == [.passed])
         let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render(validation: scenario)
         try #require(rendered.tlaBundle.usesConfiguredInt64)

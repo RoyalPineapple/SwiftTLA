@@ -6,7 +6,7 @@ struct NativeScenarioViewRoutingTests {
     @Test("The corpus runner uses the chosen VIEW for its state count and invariant result")
     func respectsSelectedView() throws {
         typealias Machine = SearchAgreementViewedInvariants.Machine
-        let scenarios = try Machine.validationScenarios()
+        let scenarios = try SearchAgreementViewedInvariants.scenarios()
         let viewed = try #require(scenarios.first { $0.name == "merged" })
         let concrete = Machine.ValidationScenario.run("concrete", checking: viewed.checking.properties,
             deadlock: nil, behavior: viewed.behavior)

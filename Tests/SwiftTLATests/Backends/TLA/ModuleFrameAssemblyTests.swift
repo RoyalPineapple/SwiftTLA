@@ -178,7 +178,7 @@ struct ModuleFrameAssemblyTests {
 
     @Test("a public action check is a wrapper module the frame writes, with INIT and NEXT first in its cfg")
     func frameWritesPublicActionCheck() throws {
-        let scenario = try #require(ConfiguredWideIntegerSuccessModel.Machine.validationScenarios().first { $0.name == "wideSend" })
+        let scenario = try #require(ConfiguredWideIntegerSuccessModel.scenarios().first { $0.name == "wideSend" })
         let rendered = try compiledFixture(ConfiguredWideIntegerSuccessModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift")
             .render(validation: scenario)
         let check = try #require(rendered.publicActionChecks.first)
