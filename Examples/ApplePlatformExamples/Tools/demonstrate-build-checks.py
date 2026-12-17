@@ -142,8 +142,14 @@ def swiftpm(work, jobs):
     edit(model, "booked: Set<Int> = []", "booked: Set<Int> = [1, 2]")
     build("changed initializer", "--verify").failed(model, actions=0)
     model.write_text(authored, encoding="utf-8")
+    # The sources are the repaired ones again, but the linker can stamp new object file times into the host. Its bytes are
+    # part of the key, so a reused and a fresh result are both valid. Either way the violation must leave no trace.
     restored = build("restored", "--verify")
-    restored.passed(source=restored.source)
+    again = restored.passed(source="reused" if restored.source == "reused" else "fresh")
+    if restored.source == "reused":
+        restored.require(again == repaired, "reuse must return the repaired receipt")
+    else:
+        restored.require({**again, "origin": None} == {**repaired, "origin": None}, "the same sources gave other evidence")
 
     flags = ["--configuration", "debug", "-Xswiftc", "-warnings-as-errors"]
     binaries = run(["swift", "build", "--package-path", client, "--scratch-path", client / ".check-build",
