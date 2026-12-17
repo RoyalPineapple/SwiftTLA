@@ -63,13 +63,8 @@ public enum BuildCheck {
                 values[name] = entry.value
             }
         }
-        var issues = coverage.exactExplorationUnmetReasons(requiring: scenario.checking.properties,
+        let issues = coverage.exactExplorationUnmetReasons(requiring: scenario.checking.properties,
             checkDeadlock: scenario.checking.checkDeadlock).map { issue($0, machine: S.Machine.self, names: names) }
-        // A handwritten scenario supplies its own fairness and runs its own search. The checker's evidence does not judge either.
-        if coverage.context.fairnessResolution == .unavailable { issues.append(.fairnessUnavailable) }
-        if let traversal = coverage.context.traversal, traversal.distinctStates > request.maximumStates {
-            issues.append(.stateLimitIgnored)
-        }
         let startingPopulationDigest: String? = if issues.isEmpty, case .exhausted(let graph) = report.outcome {
             try? BuildCheckPopulation.digest(report.startingSnapshots.map { try graph.formalProjection(of: $0) })
         } else {
@@ -115,6 +110,8 @@ public enum BuildCheck {
         case .propertiesUndetermined(let properties): .propertiesUndetermined(properties.compactMap { names[$0] }.sorted())
         case .deadlockNotSelected: .deadlockNotSelected
         case .deadlockUndetermined: .deadlockUndetermined
+        case .fairnessUnavailable: .fairnessUnavailable
+        case .stateLimitIgnored: .stateLimitIgnored
         }
     }
 

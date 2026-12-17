@@ -225,6 +225,8 @@ package func runNativeReport(arguments: [String], output: (String) -> Void, diag
                             .sorted().joined(separator: ", ")
                     case .deadlockNotSelected: "deadlock checking was omitted"
                     case .deadlockUndetermined: "deadlock checking is undetermined"
+                    case .fairnessUnavailable: "the scenario's fairness could not be evaluated"
+                    case .stateLimitIgnored: "the search visited more states than its limit allows"
                     }
                 }
                 diagnostic("native report \(id): exact exploration requirement unmet. \(explanations.joined(separator: ", ")).\n")

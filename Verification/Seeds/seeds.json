@@ -2232,24 +2232,24 @@
     "why": "A build that stops on a full message queue names a state constraint instead, so the author looks for a constraint the model does not have."
   },
   {
-    "id": "build-check-accepts-unavailable-fairness",
-    "construct": "reasons a build check is incomplete",
-    "file": "Sources/SwiftTLABuildChecks/BuildCheck.swift",
-    "find": "if coverage.context.fairnessResolution == .unavailable {",
-    "replace": "if coverage.context.fairnessResolution == .unavailable, request.maximumStates < 0 {",
+    "id": "exact-completion-without-fairness",
+    "construct": "reasons an exploration is not exact",
+    "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
+    "find": "            if context.fairnessResolution == .unavailable { reasons.append(.fairnessUnavailable) }\n",
+    "replace": "",
     "expect_layer": "tests",
-    "expect_test": "BuildCheckCustomScenarioTests/unavailableFairnessIsIncomplete",
-    "why": "A scenario whose fairness query threw passes a strict build as a complete check."
+    "expect_test": "ExactExplorationEvidenceTests/unavailableFairness",
+    "why": "A scenario whose fairness query threw is reported as an exact completion and passes a strict build."
   },
   {
-    "id": "build-check-accepts-ignored-state-limit",
-    "construct": "reasons a build check is incomplete",
-    "file": "Sources/SwiftTLABuildChecks/BuildCheck.swift",
-    "find": "traversal.distinctStates > request.maximumStates {",
-    "replace": "traversal.distinctStates > request.maximumStates, request.maximumStates < 0 {",
+    "id": "exact-completion-past-state-limit",
+    "construct": "reasons an exploration is not exact",
+    "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
+    "find": "                if traversal.distinctStates > maximumStates { reasons.append(.stateLimitIgnored) }\n",
+    "replace": "",
     "expect_layer": "tests",
-    "expect_test": "BuildCheckCustomScenarioTests/ignoredStateLimitIsIncomplete",
-    "why": "A handwritten search that ignores the requested limit passes a strict build as if it ran within it."
+    "expect_test": "ExactExplorationEvidenceTests/ignoredStateLimit",
+    "why": "A custom search that ignores the requested limit is reported as an exact completion and passes a strict build."
   },
   {
     "id": "build-check-reuses-contradictory-scope",

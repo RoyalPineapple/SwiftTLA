@@ -193,16 +193,50 @@ struct ExactExplorationEvidenceTests {
         }
     }
 
+    @Test("A scenario whose fairness cannot be evaluated is not an exact completion")
+    func unavailableFairness() throws {
+        for fails in [false, true] {
+            let coverage = try RebuiltChecksScenario(behavior: .specification, failsFairness: fails)
+                .checkReport(maximumStates: 3, stateComparison: .exact).coverage
+            #expect(coverage.stopReason == .exhausted)
+            #expect(coverage.propertyResults[.Bounded]?.observed == .satisfied)
+            switch coverage.exactExplorationEvidence(requiring: [.Bounded]) {
+            case .complete: #expect(!fails, "Issued exact completion without the scenario's fairness")
+            case .insufficient(let reasons): #expect(fails && reasons == [.fairnessUnavailable])
+            }
+        }
+    }
+
+    @Test("A custom search that visits more states than the requested limit is not an exact completion")
+    func ignoredStateLimit() throws {
+        // The model has three states.
+        for limit in [2, 3] {
+            let coverage = try RebuiltChecksScenario(ownLimit: 8)
+                .checkReport(maximumStates: limit, stateComparison: .exact).coverage
+            #expect(coverage.stopReason == .exhausted)
+            #expect(coverage.context.traversal?.distinctStates == 3)
+            switch coverage.exactExplorationEvidence(requiring: [.Bounded]) {
+            case .complete: #expect(limit == 3, "Issued exact completion of a search that ignored its limit")
+            case .insufficient(let reasons): #expect(limit == 2 && reasons == [.stateLimitIgnored])
+            }
+        }
+    }
+
     /// Runs its own search. Without `forwardsChecks` it rebuilds the checks and loses the request for traversal evidence.
     private struct RebuiltChecksScenario: ModelValidationScenario {
         typealias Machine = ExactExplorationCounter.Machine
         typealias Property = Machine.Property
 
-        let forwardsChecks: Bool
+        enum Failure: Error { case fairnessUnavailable }
+
+        var forwardsChecks = true
+        var behavior = ModelBehavior.initialAndNext
+        var failsFairness = false
+        /// A limit the scenario uses in place of the requested one.
+        var ownLimit: Int?
         let name = "rebuiltChecks"
         let displayName = "Rebuilt checks"
         let compilationIdentity = ""
-        let behavior = ModelBehavior.initialAndNext
         let checking = ModelChecks<Property>(properties: [.Bounded], checkDeadlock: false)
         let expectations: [Property: ValidationExpectation] = [.Bounded: .satisfied]
         let deadlockExpectation: ValidationExpectation? = nil
@@ -211,13 +245,18 @@ struct ExactExplorationEvidenceTests {
 
         func initialMachines() throws -> [Machine] { try Machine.initialMachines() }
 
+        func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
+            if failsFairness { throw Failure.fairnessUnavailable }
+            return try machine.fairnessConditions()
+        }
+
         func runValidation(initialMachines: [Machine], maximumStates: Int, checking: ModelChecks<Property>,
                            stopOnViolation: Bool, stopOnReachability: Bool,
                            fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
                            emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
             let rebuilt = ModelChecks<Property>(properties: checking.properties, checkDeadlock: checking.checkDeadlock,
                                                 stateComparison: checking.stateComparison)
-            return try MachineValidator.run(initialMachines: initialMachines, maximumStates: maximumStates,
+            return try MachineValidator.run(initialMachines: initialMachines, maximumStates: ownLimit ?? maximumStates,
                 checking: forwardsChecks ? checking : rebuilt, stopOnViolation: stopOnViolation,
                 stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
         }

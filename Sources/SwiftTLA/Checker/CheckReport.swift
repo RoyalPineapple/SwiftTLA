@@ -136,6 +136,10 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         case propertiesUndetermined(Set<Machine.Property>)
         case deadlockNotSelected
         case deadlockUndetermined
+        /// The scenario's fairness query threw, so the behavior it selects is not known.
+        case fairnessUnavailable
+        /// A scenario's own search visited more states than the requested limit allows.
+        case stateLimitIgnored
     }
 
     /// Evidence that the requested checks have definite observations from complete exact exploration.
@@ -203,9 +207,11 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                 reasons.append(.startsNotExhaustive(context.startingSelection))
             }
             if stopReason != .exhausted { reasons.append(.searchStopped(stopReason)) }
+            if context.fairnessResolution == .unavailable { reasons.append(.fairnessUnavailable) }
             if let traversal = context.traversal {
                 if traversal.exclusions != NativeConstraintExclusions() { reasons.append(.excludedCandidates(traversal.exclusions)) }
                 if let rejected = traversal.queueCapacityRejections, rejected > 0 { reasons.append(.queueCapacityRejections(rejected)) }
+                if traversal.distinctStates > maximumStates { reasons.append(.stateLimitIgnored) }
                 if traversal.checkingContextAccess.mayDependOnTraversal { reasons.append(.traversalDependentBehavior) }
             }
             if !traversalMatchesOutcome {
