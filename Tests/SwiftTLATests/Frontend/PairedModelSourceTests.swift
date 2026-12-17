@@ -97,6 +97,15 @@ struct PairedModelSourceTests {
             == "Mark 'Helper' with @TLAModel: a pair runs two models.")
     }
 
+    @Test("a pair runs models that name a client's own model macro")
+    func readsClientModels() throws {
+        let models = [Fixture.asker, Fixture.helper].map { $0.replacingOccurrences(of: "@TLAModel(", with: "@TicketModel(") }
+        let pair = try #require(try PairedModelSource.machines(in: Fixture.pair(members: models)))
+        #expect(pair.first.role == "asker")
+        #expect(pair.second.role == "helper")
+        #expect(try pair.combined().sourceAtomicSteps.contains { $0.model.label.name == "deliver_asker_request" })
+    }
+
     @Test("pair requests bind both effect families outside the generated receiver alias")
     func keepsReceiverAliasOutOfParticipantLookup() throws {
         let members = try compiledFixture(QueuePriorityPair.self, in: "PairedMachineCheckingFixtures.swift").nativeMembers()
