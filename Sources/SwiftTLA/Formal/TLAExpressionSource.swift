@@ -23,17 +23,12 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         return .syntax(reference)
     }
 
-    /// The one expression `spelling` reads as, for spellings that are already TLA+ expressions.
+    /// The one expression `spelling` reads as: a name, a field of one, or a short flat expression.
     ///
-    /// The failure-observation layer still spells its guards as strings, and those nest as deep
-    /// as the model's evaluation order. They are read with the release parser's nesting limit
-    /// in every build until that layer builds trees itself.
+    /// Nested expressions are built from spellings instead, so the parser's default nesting
+    /// limit always suffices here.
     package static func parsed(_ spelling: String) throws -> Self {
-        var parser = Parser(spelling, maximumNestingLevel: 256)
-        let expression = ExprSyntax.parse(from: &parser)
-        guard !expression.hasError, expression.description == spelling, expression.trimmedDescription == spelling else {
-            throw TLASyntaxAssemblyError(spelling: spelling)
-        }
+        guard let expression = ExprSyntax.parsed(spelling) else { throw TLASyntaxAssemblyError(spelling: spelling) }
         return .syntax(expression)
     }
 
