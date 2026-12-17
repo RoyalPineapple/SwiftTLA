@@ -32,8 +32,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/RoyalPineapple/TLAPlusSyntax.git",
       "state" : {
-        "revision" : "32d1815351d4c4f59c7e28af3a544e3d3c465e4c",
-        "version" : "0.2.2"
+        "revision" : "51b8875e8e5c099ea1ccb0a2d2b7d1fef0ad980d",
+        "version" : "0.2.3"
       }
     }
   ],
