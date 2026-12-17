@@ -646,7 +646,7 @@ package struct VisibleSymbols {
                 .aFoldedModuleShowsWhatItDeclaresAndImports: .init(file: "VisibleSymbols.swift", line: 296, column: 5, endLine: 321, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift"),
                 .finishedRunHasTheSymbolsOrTheFirstClash: .init(file: "VisibleSymbols.swift", line: 324, column: 5, endLine: 332, endColumn: 6, fileID: "SwiftTLA/VisibleSymbols.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = VisibleSymbols.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
                 "VisibleSymbols"

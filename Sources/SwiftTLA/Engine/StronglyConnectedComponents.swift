@@ -629,7 +629,7 @@ package struct StronglyConnectedComponents {
                 .finishedComponentsAreStronglyConnected: .init(file: "StronglyConnectedComponents.swift", line: 335, column: 5, endLine: 351, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
                 .finishedRunPutsEveryStateInAComponent: .init(file: "StronglyConnectedComponents.swift", line: 354, column: 5, endLine: 359, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = StronglyConnectedComponents.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
                 "StronglyConnectedComponents"

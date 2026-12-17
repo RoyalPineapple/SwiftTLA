@@ -498,7 +498,7 @@ package struct InitializationCertificate {
                 .certifiedEntriesComeAfterEveryEarlierReadyVariable: .init(file: "InitializationCertificate.swift", line: 210, column: 5, endLine: 222, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift"),
                 .finishedRunCertifiesOrNamesTheFirstOffender: .init(file: "InitializationCertificate.swift", line: 225, column: 5, endLine: 250, endColumn: 6, fileID: "SwiftTLA/InitializationCertificate.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = InitializationCertificate.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
                 "InitializationCertificate"

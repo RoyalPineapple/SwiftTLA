@@ -531,7 +531,7 @@ package struct ValueNumbering {
                 .costsAreCapped: .init(file: "ValueNumbering.swift", line: 251, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift"),
                 .finishedRunNumbersEveryEligibleNode: .init(file: "ValueNumbering.swift", line: 259, column: 5, endLine: 275, endColumn: 6, fileID: "SwiftTLA/ValueNumbering.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = ValueNumbering.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
                 "ValueNumbering"

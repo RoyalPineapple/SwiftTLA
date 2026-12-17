@@ -539,7 +539,7 @@ package struct DependencyOrder {
                 .pathFollowsTheFirstUnplacedDependency: .init(file: "DependencyOrder.swift", line: 230, column: 5, endLine: 249, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift"),
                 .finishedRunHasAnOrderOrACycle: .init(file: "DependencyOrder.swift", line: 253, column: 5, endLine: 265, endColumn: 6, fileID: "SwiftTLA/DependencyOrder.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = DependencyOrder.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
                 "DependencyOrder"

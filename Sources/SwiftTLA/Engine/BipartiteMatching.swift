@@ -558,7 +558,7 @@ struct BipartiteMatching {
                 .failureIsAHallViolation: .init(file: "BipartiteMatching.swift", line: 280, column: 5, endLine: 297, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
                 .finishedRunMatchesEveryLeftVertex: .init(file: "BipartiteMatching.swift", line: 300, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = BipartiteMatching.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
                 "BipartiteMatching"

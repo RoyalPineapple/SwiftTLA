@@ -530,7 +530,7 @@ struct SimulationControl {
                 .stopBeforeTheLimitIsBelowTheLimit: .init(file: "SimulationControl.swift", line: 197, column: 5, endLine: 200, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift"),
                 .reportFollowsAWalkOrAnInitialViolation: .init(file: "SimulationControl.swift", line: 202, column: 5, endLine: 204, endColumn: 6, fileID: "SwiftTLA/SimulationControl.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = SimulationControl.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
                 "SimulationControl"

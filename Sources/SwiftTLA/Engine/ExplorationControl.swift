@@ -424,7 +424,7 @@ struct ExplorationControl {
                 .exhaustedMeansNoRecordedFailure: .init(file: "ExplorationControl.swift", line: 162, column: 5, endLine: 164, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift"),
                 .visitingOnlyWhileExpanding: .init(file: "ExplorationControl.swift", line: 166, column: 5, endLine: 168, endColumn: 6, fileID: "SwiftTLA/ExplorationControl.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = ExplorationControl.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
                 "ExplorationControl"

@@ -441,7 +441,7 @@ struct EffectDelivery {
                 .refusedSendIssuedNothing: .init(file: "EffectDelivery.swift", line: 181, column: 5, endLine: 183, endColumn: 6, fileID: "SwiftTLA/EffectDelivery.swift"),
                 .nothingEndedMeansNothingRecorded: .init(file: "EffectDelivery.swift", line: 185, column: 5, endLine: 187, endColumn: 6, fileID: "SwiftTLA/EffectDelivery.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = EffectDelivery.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
                 "EffectDelivery"

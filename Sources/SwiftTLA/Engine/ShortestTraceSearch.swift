@@ -681,7 +681,7 @@ package struct ShortestTraceSearch {
                 .traceIsWrittenFromTheGoalBack: .init(file: "ShortestTraceSearch.swift", line: 352, column: 5, endLine: 360, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift"),
                 .finishedTraceReachesAnInitialState: .init(file: "ShortestTraceSearch.swift", line: 364, column: 5, endLine: 371, endColumn: 6, fileID: "SwiftTLA/ShortestTraceSearch.swift")]
         }
-        public struct ValidationScenario: ModelValidationScenario {
+        public struct ValidationScenario: _GeneratedBuildCheckScenario {
             public typealias Machine = ShortestTraceSearch.Machine
             public static var modelDeclarationName: SwiftTLA.TLAValue.StringLiteralType {
                 "ShortestTraceSearch"
