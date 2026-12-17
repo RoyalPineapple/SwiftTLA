@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import runpy
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -190,6 +191,18 @@ class InputTests(unittest.TestCase):
                 with patch("sys.argv", [str(script), "decide", *selected]), contextlib.redirect_stdout(output):
                     self.assertEqual(tool["main"](), status)
                 self.assertEqual(json.loads(output.getvalue())["decision"], decision)
+
+    def test_release_folder_is_recognized_in_either_case(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            for folder, accepted in (("release", True), ("out/Products/Release", True), ("out/Products/Debug", False)):
+                validator = root / folder / "tlc-validate"
+                validator.parent.mkdir(parents=True, exist_ok=True)
+                validator.touch()
+                # An accepted path reaches the checkout test, which fails because this folder is not a repository.
+                with self.subTest(folder), patch.dict("os.environ", {"GIT_CEILING_DIRECTORIES": str(root.parent)}):
+                    with self.assertRaises(subprocess.CalledProcessError if accepted else ValueError):
+                        tool["measure"](validator, root, 5)
 
     def test_process_measurement(self):
         result = tool["run_process"]([sys.executable, "-c", "print('done')"], None, 60)
