@@ -86,8 +86,8 @@ struct BuildCheckScope: Codable, Equatable, Sendable {
         traversal = context.traversal.map(BuildCheckTraversal.init)
     }
 
-    /// Whether a stored receipt still describes the exact search that earned it.
-    /// A stored receipt has no `CheckReport` to ask. A fresh one is judged by its `exactIssues` alone.
+    /// Guards one thing: reuse of an entry whose recorded scope contradicts its empty `exactIssues`. A check report that
+    /// omitted a reason would write such an entry, with a valid checksum. This does not detect a forged entry.
     var describesExactSearch: Bool {
         guard stop == .exhausted, identity == .fullSnapshot, comparison == .exact, enumeratesAllInitialStates,
               startingSelection == .configuredCandidates, viewOperator == nil, viewName == nil, let traversal else { return false }
