@@ -2372,9 +2372,11 @@ extension SwiftEmitter {
         guard case .straightLine(let steps, _) = stepPath(for: action) else { return .updates(nil) }
         return .updates(steps)
     }
+}
 
+extension StepShape {
     /// Reads `body` as one straight line of steps, or gives the first reason it has to be a tree of outcomes.
-    func stepShape(for action: CompiledAction, body: IRAction) -> StepShape {
+    static func read(_ body: IRAction, in layout: DeclTable) -> StepShape {
         enum Segment {
             case visit(IRAction, [BinderID])
             case otherwise(Set<VariableID>)
@@ -2400,7 +2402,7 @@ extension SwiftEmitter {
             return false
         }
         var canStartChoice = true
-        func name(_ target: VariableID) -> String { program.layout.variables[target.ordinal].declaration.name }
+        func name(_ target: VariableID) -> String { layout.variables[target.ordinal].declaration.name }
         while let segment = pending.popLast() {
             switch segment {
             case .otherwise(let incoming):
@@ -2451,10 +2453,12 @@ extension SwiftEmitter {
         }
         return .straightLine(steps)
     }
+}
 
+extension SwiftEmitter {
     /// The code the generated machine runs for one step of `action`. The emitter and the execution report both read it.
     func stepPath(for action: CompiledAction) -> StepPath {
-        switch stepShape(for: action, body: action.body) {
+        switch StepShape.read(action.body, in: program.layout) {
         case .tree(let reason): return .tree(reason)
         case .straightLine(let steps):
             // `send` reaches an action through the public API. Converted storage is applied by a throwing function.

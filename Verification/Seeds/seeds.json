@@ -1880,5 +1880,15 @@
     "expect_layer": "tests",
     "expect_test": "UpdateTypeEmissionTests/singleOutcomeMachine",
     "why": "The emitter and the validator read one selection, so both accept the unused type. Only the hand-written expectation for a machine with direct steps sees it."
+  },
+  {
+    "id": "process-turn-accepts-wrong-destination",
+    "construct": "control destination of a planned process turn",
+    "file": "Sources/SwiftTLACompiler/Driver/NativeProcessTransitionPlan.swift",
+    "find": "                guard !commitsExit, matches(value, location: to) else {",
+    "replace": "                guard !commitsExit else {",
+    "expect_layer": "tests",
+    "expect_test": "ProcessTurnPlanTests/wrongDestination",
+    "why": "The plan is the only reader of the returned control write. Without this comparison a turn that skips the next authored call would be emitted with the authored destination."
   }
 ]

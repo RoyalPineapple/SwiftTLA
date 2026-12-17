@@ -278,7 +278,6 @@ struct SequentialRunToCompletionTests {
     @Test("the step classifier names the first thing that makes a step a tree")
     func namesTreeReasons() throws {
         let model = try emitter(SequentialBlockedStep.self)
-        let action = try #require(model.program.behavior.actions.first)
         let value = try #require(model.program.layout.variables.first { $0.declaration.name == "value" }).id
         let binding = BinderID(ordinal: 9_000)
         let literal = IRExpr.value(.boolean(true))
@@ -294,13 +293,13 @@ struct SequentialRunToCompletionTests {
             (.define(.local(binding), literal, .define(.local(binding), literal, pass)), .bindingDefinedTwice)
         ]
         for (body, expected) in cases {
-            guard case .tree(let reason) = model.stepShape(for: action, body: body) else {
+            guard case .tree(let reason) = StepShape.read(body, in: model.program.layout) else {
                 Issue.record("expected a tree for \(expected)")
                 continue
             }
             #expect(reason == expected)
         }
-        guard case .straightLine = model.stepShape(for: action, body: .and(pass, .assign(value, literal))) else {
+        guard case .straightLine = StepShape.read(.and(pass, .assign(value, literal)), in: model.program.layout) else {
             Issue.record("expected a straight line")
             return
         }

@@ -7,7 +7,10 @@ enum NativeProcessTransitionPlan {
         let counter: VariableID
         let from: ControlLocationID
         let to: ControlLocationID
-        let writtenFields: Set<VariableID>
+        /// The steps of the turn without its entry guard and its control write, which `from` and `to` replace.
+        /// Nil when the turn has no supported one-body form; the emitter rejects it.
+        let payload: [CompactStep]?
+        var writtenFields: Set<VariableID> { Set(payload?.compactMap(\.writeTarget) ?? []) }
         var callOrdinal: Int { call.ordinal }
         var allowsPending: Bool { false }
     }
@@ -46,9 +49,9 @@ enum NativeProcessTransitionPlan {
                   exposed.swiftIdentifier.filter({ $0 != "`" }).utf8.elementsEqual(call.swiftName.utf8) else {
                 throw mismatch(call.formalName, "the authored call occurrence has a different returned action")
             }
-            guard let written = try straightLineWrites(action, counter: counter, from: from, to: to, call: call)
-            else { return [:] }
-            edges[action.id] = Edge(call: call, counter: counter, from: from, to: to, writtenFields: written)
+            guard let entry = try entryGuard(of: action, counter: counter, from: from, to: to, call: call) else { return [:] }
+            edges[action.id] = Edge(call: call, counter: counter, from: from, to: to,
+                payload: payload(of: action, after: entry, counter: counter, layout: program.layout))
         }
         return edges
     }
@@ -63,27 +66,36 @@ enum NativeProcessTransitionPlan {
         return found.id
     }
 
-    private static func straightLineWrites(
-        _ action: CompiledAction, counter: VariableID, from: ControlLocationID, to: ControlLocationID, call: ProcessTransitionSource.Call
-    ) throws -> Set<VariableID>? {
+    private static func payload(
+        of action: CompiledAction, after entry: IRExpr, counter: VariableID, layout: DeclTable
+    ) -> [CompactStep]? {
+        guard entry.guardObservation == nil, case .straightLine(let steps) = StepShape.read(action.body, in: layout),
+              case .predicate(let first, _)? = steps.first, first.hasSameOccurrence(as: entry) else { return nil }
+        return steps.dropFirst().filter { $0.writeTarget != counter }
+    }
+
+    /// The guard that reads `from`, in a turn that writes `to` once and whose other operands do not read the control.
+    /// Nil when the turn branches, chooses or reads the control elsewhere: the process takes the ordinary route.
+    private static func entryGuard(
+        of action: CompiledAction, counter: VariableID, from: ControlLocationID, to: ControlLocationID, call: ProcessTransitionSource.Call
+    ) throws -> IRExpr? {
         guard action.bindings.isEmpty else { return nil }
         var work = [action.body]
-        var readsEntry = false
+        var entry: IRExpr?
         var commitsExit = false
-        var written: Set<VariableID> = []
         while let node = work.popLast() {
             switch node {
             case .and(let left, let right):
                 work.append(right)
                 work.append(left)
             case .guard_(let guardValue):
-                if !readsEntry {
+                if entry == nil {
                     guard guardValue.operation == .equal, guardValue.children.count == 2,
                           guardValue.children[0].operation == .stateVariable(counter), guardValue.children[0].children.isEmpty,
                           matches(guardValue.children[1], location: from) else {
                         throw mismatch(call.formalName, "the returned entry guard does not read the authored control location")
                     }
-                    readsEntry = true
+                    entry = guardValue
                 } else if guardValue.booleanConstant == false || readsControl(guardValue, counter: counter) {
                     return nil
                 }
@@ -95,17 +107,16 @@ enum NativeProcessTransitionPlan {
                     throw mismatch(call.formalName, "the returned control write does not advance to the next authored call or exit")
                 }
                 commitsExit = true
-            case .assign(let target, let value):
+            case .assign(_, let value):
                 guard !readsControl(value, counter: counter) else { return nil }
-                written.insert(target)
             case .unchanged:
                 continue
             case .or, .ifElse, .existsAction:
                 return nil
             }
         }
-        guard readsEntry, commitsExit else { throw mismatch(call.formalName, "the completed turn omits its entry or destination") }
-        return written
+        guard let entry, commitsExit else { throw mismatch(call.formalName, "the completed turn omits its entry or destination") }
+        return entry
     }
 
     private static func readsControl(_ expression: IRExpr, counter: VariableID) -> Bool {

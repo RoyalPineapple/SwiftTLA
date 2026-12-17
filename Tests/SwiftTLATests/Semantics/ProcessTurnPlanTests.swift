@@ -104,6 +104,18 @@ struct ProcessTurnPlanTests {
         #expect(try finish.writtenFields == [turns.variable("trail")])
     }
 
+    @Test("The payload of a turn holds its field writes, without the entry guard and the control write")
+    func payloadWithoutControl() throws {
+        let turns = try Turns()
+        let plan = try turns.plan()
+        let expected = try ["collect": [turns.variable("trail"), turns.variable("receipt")], "finish": [turns.variable("trail")]]
+        for (name, fields) in expected {
+            let payload = try #require(plan[try turns.action(name).id]?.payload)
+            #expect(payload.compactMap(\.writeTarget) == fields)
+            #expect(!payload.contains { if case .predicate = $0 { true } else { false } })
+        }
+    }
+
     @Test("A turn that enters at another call's location is rejected")
     func wrongEntry() throws {
         let turns = try Turns()
