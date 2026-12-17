@@ -23,6 +23,9 @@ private let diagnosticModels: [PortModel] = [
     .init(id: "report-constraint", file: #filePath, scenarios: {
         [ReportCommandConstraint.Machine.ValidationScenario.run("excluded", checking: [.belowFour], deadlock: nil)]
     }),
+    .init(id: "report-queue", file: #filePath, scenarios: {
+        [ReportCommandQueue.Machine.ValidationScenario.run("full", checking: [.NoTwoWaiting], deadlock: nil)]
+    }),
 ]
 
 // The command decodes the complete published manifest before selecting a diagnostic scenario.
@@ -93,6 +96,42 @@ struct ReportCommandConstraint {
     @Constraint var admitted: Bool { value == 0 }
     @ActionConstraint(on: \Self.value) func allowed(_ before: Int, _ after: Int) -> Bool { after != 3 }
     @Invariant("belowFour") var belowFour: Bool { value < 4 }
+}
+
+@TLAEffects
+enum ReportCommandQueueEffect: Hashable, Sendable { case message }
+
+/// Two pushes before a delivery break `NoTwoWaiting`. The one-message queue refuses the second push.
+@TLAModel
+struct ReportCommandQueue {
+    static let queueCapacity = 1
+
+    @TLAModel(effects: ReportCommandQueueEffect.self)
+    struct Sender {
+        var pushes: Int = 0
+
+        @Action("push") mutating func push() {
+            require(pushes < 2)
+            pushes += 1
+            effects.message()
+        }
+    }
+
+    @TLAModel
+    struct Receiver {
+        var deliveries: Int = 0
+
+        @Action("receive") mutating func receive() {
+            require(deliveries < 2)
+            deliveries += 1
+        }
+    }
+
+    @PairBuilder
+    static func pair(sender: MachineInPair<Sender>, receiver: MachineInPair<Receiver>, link: PairLink) -> [any PairComponent] {
+        Deliver(sender.effects.message, to: receiver, as: .receive)
+        Invariant("NoTwoWaiting") { sender.state.pushes < 2 || receiver.state.deliveries > 0 }
+    }
 }
 
 struct ExactReportCommandScenario: ModelValidationScenario {

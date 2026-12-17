@@ -190,6 +190,21 @@ struct NativeReportCommandTests {
         #expect(!result.output.contains("Exact exploration requirement met."))
     }
 
+    @Test("An exhausted strict search is refused after a full message queue rejected steps")
+    func strictReportRefusesCapacityRejections() throws {
+        let result = invokeReport("diagnostic-report-queue-full", limit: 100, options: ["--require-exact"])
+        #expect(result.status == 2)
+        #expect(result.diagnostics.hasSuffix(
+            "exact exploration requirement unmet. a full message queue rejected steps.\n"), "\(result.diagnostics)")
+        #expect(!result.output.contains("Exact exploration requirement met."))
+        // The observation and the bound that produced it stay in the report.
+        #expect(result.output.contains("NoTwoWaiting  HELD in every checked state · expected to hold"))
+        let summary = try #require(result.output.split(separator: "\n").dropFirst().first)
+        #expect(summary.contains("queue capacity 1 per sender"))
+        #expect(!summary.contains(" 0 capacity rejections"))
+        #expect(summary.contains("search exhausted within 100-state limit"))
+    }
+
     @Test("Strict admission preserves a decisive expected violation without treating it as exhaustive")
     func strictReportRetainsDecisiveFinding() {
         let result = invokeReport("diagnostic-report-history-expected", limit: 3,

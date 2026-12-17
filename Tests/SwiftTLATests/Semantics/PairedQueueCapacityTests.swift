@@ -31,4 +31,27 @@ struct PairedQueueCapacityTests {
         try check(CapacityTwo.Interleaving.makeMachine(), property: .NoThreeWaiting, push: .sender_push, capacity: 2)
         try check(CapacityThree.Interleaving.makeMachine(), property: .NoThreeWaiting, push: .sender_push, capacity: 3)
     }
+    @Test("An exhausted search that a full queue cut short is not an exact completion")
+    func fullQueuePreventsExactCompletion() throws {
+        let bounded = try CapacityOne.Machine.ValidationScenario.run("one waiting", checking: [.NoThreeWaiting], deadlock: nil)
+            .checkReport(maximumStates: 100, stateComparison: .exact)
+        try #require(bounded.coverage.stopReason == .exhausted)
+        // The property is false at capacity three. Here it only holds because later pushes were refused.
+        try #require(bounded.propertyResults[.NoThreeWaiting]?.observed == .satisfied)
+        let rejected = try #require(bounded.coverage.context.traversal?.queueCapacityRejections)
+        try #require(rejected > 0)
+        guard case .insufficient(let reasons) = bounded.coverage.exactExplorationEvidence(requiring: [.NoThreeWaiting]) else {
+            Issue.record("Issued exact completion after a full queue refused \(rejected) steps")
+            return
+        }
+        #expect(reasons.count == 1)
+    }
+
+    @Test("A queue that never fills past its capacity keeps an exact completion")
+    func sufficientQueueKeepsExactCompletion() throws {
+        let roomy = try CapacityThree.Machine.ValidationScenario.run("three waiting", checking: [], deadlock: nil)
+            .checkReport(maximumStates: 100, stateComparison: .exact)
+        #expect(roomy.coverage.context.traversal?.queueCapacityRejections == 0)
+        #expect(roomy.coverage.exactExplorationUnmetReasons(requiring: []).isEmpty)
+    }
 }
