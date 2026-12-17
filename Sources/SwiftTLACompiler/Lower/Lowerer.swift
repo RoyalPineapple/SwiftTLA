@@ -439,7 +439,7 @@ struct Lowerer {
         let scenarios = try lowerValidationScenarios(spec)
         let postconditionNames = spec.namedPostconditions.map(\.name)
         let swiftPostconditionNames = spec.namedPostconditions.map(\.swiftName)
-        let occupiedPostconditions = Set(scenarios.compactMap(\.postconditionName))
+        let occupiedPostconditions = Set(scenarios.compactMap { $0.postcondition?.name })
         guard Set(swiftPostconditionNames).count == swiftPostconditionNames.count,
               Set(postconditionNames).count == postconditionNames.count,
               occupiedPostconditions.isDisjoint(with: postconditionNames) else {
@@ -637,25 +637,23 @@ struct Lowerer {
                 }
                 bindings[parameter.binder] = value
             }
-            var expectations: [PropertyID: ValidationExpectation] = [:]
-            for expectation in scenario.expectations {
-                guard let property = properties.first(where: { $0.reference == expectation.property }) else {
-                    throw invalid(scenario.name, "unresolved property expectation")
-                }
-                expectations[property.id] = expectation.expected
-            }
+            let violations = Set(scenario.expectations.compactMap { $0.expected == .violated ? $0.property : nil })
+            let expectedViolations = Set(properties.compactMap { property in
+                property.reference.map(violations.contains) == true ? property.id : nil
+            })
+            let expectations = _nativeValidationExpectations(checking: checks, expectingViolations: expectedViolations)
+            let deadlock = checkDeadlock ? scenario.deadlockExpectations.first ?? .satisfied : nil
             scenarios.append(.init(publicActionNames: interactions.map(\.name), name: scenario.name, displayLabel: scenario.displayLabel,
-                bindings: bindings, expectations: expectations,
-                deadlockExpectation: scenario.deadlockExpectations.first, checks: checks, checkDeadlock: checkDeadlock,
+                bindings: bindings, expectations: expectations, deadlockExpectation: deadlock,
                 behavior: scenario.behaviorSelections.first ?? .specification,
                 checkingMode: scenario.checkingModeSelections.first ?? .exhaustive,
                 symmetry: selectedSymmetry, fairnessProfileIndex: fairnessProfileIndex,
                 view: try scenario.viewSelections.first.map {
                     try lower($0, at: "validation.\(scenario.name).view", scope: rootScope)
                 }, postcondition: try scenario.postconditionSelections.first.map {
-                    try lower($0.condition, at: "validation.\(scenario.name).postcondition", scope: rootScope)
-                }, postconditionName: scenario.postconditionSelections.isEmpty ? nil : postconditionName,
-                postconditionExpectation: scenario.postconditionSelections.first?.expected))
+                    try .init(name: postconditionName, expectation: $0.expected,
+                        expression: lower($0.condition, at: "validation.\(scenario.name).postcondition", scope: rootScope))
+                }))
         }
         return scenarios
     }
@@ -664,7 +662,7 @@ struct Lowerer {
         _ profiles: [FairnessProfileDecl], base: [CompiledFairnessCondition]
     ) throws -> [CompiledFairnessProfile] {
         let grouped = Set(base.flatMap { condition -> [ActionID] in
-            if case .eachActionGroup(let ids) = condition.scope { return ids }
+            if case .eachActionGroup(let group) = condition.scope { return group.members.map(\.action) }
             return []
         })
         var usedNames = reservedRenderedNames
@@ -685,9 +683,8 @@ struct Lowerer {
                 return id
             })
             let filtered = base.compactMap { condition -> CompiledFairnessCondition? in
-                guard case .eachActionGroup(let ids) = condition.scope else { return condition }
-                let retained = ids.filter { !excluded.contains($0) }
-                guard !retained.isEmpty else { return nil }
+                guard case .eachActionGroup(let group) = condition.scope else { return condition }
+                guard let retained = group.excluding(excluded) else { return nil }
                 return .init(scope: .eachActionGroup(retained), isStrong: condition.isStrong,
                     projection: condition.projection, enabledActions: condition.enabledActions)
             }
@@ -1248,9 +1245,9 @@ struct Lowerer {
                     nextSafeAction: "Use actions from the same @Process family in the quantified @Fairness rule.")
             }
             let ids = try names.map { try self.action(named: $0, at: "\(path).action") }
+            guard let group = actions.bindProcessFairnessGroup(ids) else { throw diagnostic(path: path) }
             for id in ids {
                 let action = actions[id.ordinal]
-                guard !action.bindings.isEmpty else { throw diagnostic(path: path) }
                 for binding in action.bindings {
                     let requirements = binding.domain.stateRequirements(operators: operators)
                     guard requirements.variables.isEmpty, !requirements.requiresCompleteState else {
@@ -1261,7 +1258,7 @@ struct Lowerer {
                     }
                 }
             }
-            return .init(scope: .eachActionGroup(ids), isStrong: condition.isStrong)
+            return .init(scope: .eachActionGroup(group), isStrong: condition.isStrong)
         case .weakFairness(let name):
             action = try self.action(named: name, at: "\(path).action")
             arguments = nil
@@ -1766,12 +1763,17 @@ struct Lowerer {
                         throw issue.compilationDiagnostic(stage: .binding, path: "\(path).operator")
                     }
                     requiredStandardModules.insert(.naturals)
+                    guard lambda.parameters.count == 2 else {
+                        throw CompiledValueType.diagnostic("fold", "expected two lambda parameters")
+                    }
                     let nested = try bind(lambda.parameters, at: "\(path).parameters", scope: scope)
-                    let parameters = try lambda.parameters.map { try bound($0, in: nested, at: path) }
-                    schedule([(lambda.body, "\(path).body"), (initial, "\(path).initial"), (sequence, "\(path).sequence")], at: path, scope: scope, childScopes: [nested, scope, scope], build: {
-                        .foldFunction(parameters: parameters, body: $0[0].expression, initial: $0[1].expression,
-                                      sequence: $0[2].expression, direction: direction)
-                    }, on: &tasks)
+                    let member = try bound(lambda.parameters[0], in: nested, at: path)
+                    let accumulator = try bound(lambda.parameters[1], in: nested, at: path)
+                    schedule([(lambda.body, "\(path).body"), (initial, "\(path).initial"), (sequence, "\(path).sequence")],
+                        at: path, scope: scope, childScopes: [nested, scope, scope], build: { operands in
+                            .init(operation: .foldFunction(.init(member: member, accumulator: accumulator, direction: direction,
+                                body: operands[0].expression, initial: operands[1].expression, sequence: operands[2].expression)), children: [])
+                        }, on: &tasks)
                     }()
                 case .operatorApplication(let operation, let arguments):
                     try { () throws in

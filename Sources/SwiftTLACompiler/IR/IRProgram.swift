@@ -218,7 +218,7 @@ package struct IRProgram: Sendable {
         return stored == read.resultType ? read : nil
     }
 
-    package func requireImmutableDomain(_ domain: IRExpr, path: String) throws {
+    private func requireImmutableDomain(_ domain: IRExpr, path: String) throws {
         _ = try containsExpression(in: [domain], followingCalls: true) { expression in
             switch expression.operation {
             case .stateVariable, .enabledAction, .controlLocation, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter:

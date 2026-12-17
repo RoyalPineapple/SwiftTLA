@@ -508,7 +508,7 @@ struct BipartiteMatching {
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
         fileprivate static var _configurationIdentity: String {
-            "dd6d34600a032e3a1df182805817e46208f698869283953514c5263acdbdde17"
+            "66aceb9d5339675c4ef08b7cc4bb52077a4c76cd1203b972332a46f22eed9357"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`leftCount`: .init(swiftName: "leftCount", formalName: "leftCount"),
@@ -572,7 +572,7 @@ struct BipartiteMatching {
             }
             public typealias Property = BipartiteMatching.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "dd6d34600a032e3a1df182805817e46208f698869283953514c5263acdbdde17"
+                "66aceb9d5339675c4ef08b7cc4bb52077a4c76cd1203b972332a46f22eed9357"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -601,18 +601,25 @@ struct BipartiteMatching {
                     try Machine.makeMachine($0, configuration: configuration)
                 }
             }
-            public let checking: ModelChecks<Property>
+            public var checking: ModelChecks<Property> {
+                .init(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil)
+            }
             public let checkingMode: ValidationCheckingMode
             public let behavior: ModelBehavior
             public let selectedSymmetry: SwiftTLA.TLAValue.StringLiteralType?
             let selectedFairnessProfile: SwiftTLA.TLAValue.IntegerLiteralType?
             public let selectedFairnessProfileName: SwiftTLA.TLAValue.StringLiteralType?
             let selectedView: SwiftTLA.TLAValue.IntegerLiteralType?
-            let selectedPostcondition: SwiftTLA.TLAValue.IntegerLiteralType?
-            public let postconditionName: SwiftTLA.TLAValue.StringLiteralType?
-            public let postconditionExpectation: ValidationExpectation?
+            fileprivate let selectedPostcondition: (index: SwiftTLA.TLAValue.IntegerLiteralType, name: SwiftTLA.TLAValue.StringLiteralType, expectation: ValidationExpectation)?
+            public var postconditionName: SwiftTLA.TLAValue.StringLiteralType? {
+                selectedPostcondition?.name
+            }
+            public var postconditionExpectation: ValidationExpectation? {
+                selectedPostcondition?.expectation
+            }
             public let expectations: [Property: ValidationExpectation]
             public let deadlockExpectation: ValidationExpectation?
+
 
 
 
@@ -626,15 +633,13 @@ struct BipartiteMatching {
             public static func run(_ name: SwiftTLA.TLAValue.StringLiteralType, label: SwiftTLA.TLAValue.StringLiteralType? = nil, configuration: Configuration, checking: Set<Property>,
                 expectingViolations: Set<Property> = [], deadlock: SwiftTLA.ValidationExpectation? = .satisfied,
                 checkingMode: SwiftTLA.ValidationCheckingMode = .exhaustive, behavior: SwiftTLA.ModelBehavior = .specification, expectations: [Machine.Expect] = []) -> Self {
-                let selected = checking.union(expectingViolations)
-                return Self(name: name, displayName: label ?? name, configuration: configuration,
+                Self(name: name, displayName: label ?? name, configuration: configuration,
                     interactions: expectations,
-                    checking: .init(properties: selected, checkDeadlock: deadlock != nil), checkingMode: checkingMode,
+                    checkingMode: checkingMode,
                     behavior: behavior, selectedSymmetry: nil, selectedFairnessProfile: nil,
-                    selectedFairnessProfileName: nil, selectedView: nil, selectedPostcondition: nil, postconditionName: nil,
-                    postconditionExpectation: nil, expectations: Dictionary(uniqueKeysWithValues: selected.map {
-                        ($0, expectingViolations.contains($0) ? .violated : .satisfied)
-                    }),
+                    selectedFairnessProfileName: nil, selectedView: nil,
+                    selectedPostcondition: nil,
+                    expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
                     deadlockExpectation: deadlock, isExternal: true)
             }
 
@@ -654,7 +659,7 @@ struct BipartiteMatching {
                 guard case .exhausted = summary.completion else {
                     return nil
                 }
-                switch selectedPostcondition {
+                switch selectedPostcondition?.index {
 
                 case nil:
                     return nil

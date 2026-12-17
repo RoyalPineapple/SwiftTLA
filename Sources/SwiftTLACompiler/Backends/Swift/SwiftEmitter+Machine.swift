@@ -1036,17 +1036,18 @@ extension SwiftEmitter {
             statements
         }
         let makeDefault: String
-        let preferredFields = try model.preferredStart?.map { name, value, type in
-            guard let field = model.api.variables.first(where: { $0.swiftIdentifier == name || $0.argumentLabel == name }) else {
-                throw unsupported("preferred initial state field " + name)
+        let preferredFields = try model.api.variables.compactMap { field -> String? in
+            guard let value = program.layout.variables[field.id.ordinal].preferredValue else { return nil }
+            guard let type = program.variableTypes[field.id] else {
+                throw unsupported("preferred initial state field " + field.argumentLabel)
             }
-            let value = try literal(value, as: type)
+            let valueSource = try literal(value, as: type)
             let needsType = needsStateProjection(field.id) || zeroBasedStateFields.contains(field.id)
-            let native = needsType ? "(\(value) as \(try swiftType(type)))" : value
+            let native = needsType ? "(\(valueSource) as \(try swiftType(type)))" : valueSource
             return field.argumentLabel + ": " + authoredStateValue(field.id, from: native)
         }
-        if let values = preferredFields {
-            makeDefault = "return try Self.makeMachine(State(" + values.joined(separator: ", ") + ")" + appendedArguments + ")"
+        if !preferredFields.isEmpty || program.layout.hasEmptyPreferredStart {
+            makeDefault = "return try Self.makeMachine(State(" + preferredFields.joined(separator: ", ") + ")" + appendedArguments + ")"
         } else {
             makeDefault = """
             let execution = try SwiftTLA._singleNativeOutcome(
@@ -2116,15 +2117,12 @@ extension SwiftEmitter {
                     arguments: try call.arguments.map { try $0.rendered(using: program.layout) }
                 ).description
                 matcher = "{ \(captureList)action in action == \(value) }"
-            case .actionCallGroup:
-                throw unsupported("unexpanded process fairness group")
             case .eachAction(let id):
                 let action = model.api.actions.first { $0.compiledAction == id }!
                 let bindings = program[id].bindings
                 var loops: [String] = []
                 var arguments: [String] = []
                 for (index, binding) in bindings.enumerated() {
-                    try program.requireImmutableDomain(binding.domain, path: "fairness.\(id.ordinal).domain")
                     loops.append("for \(binder(binding.binder)) in \(try actionDomain(binding, state: "")) {")
                     if action.bindings[index].isPublic {
                         arguments.append("\(action.bindings[index].swiftIdentifier): \(binder(binding.binder))")
@@ -2137,30 +2135,29 @@ extension SwiftEmitter {
                     isStrong: \(condition.isStrong), matches: { [ _action ] in $0 == _action }, changes: \(changes)))
                 """ + String(repeating: "\n}", count: loops.count))
                 continue
-            case .eachActionGroup(let ids):
-                guard let first = ids.first else { throw unsupported("empty process fairness group") }
-                let actor = program[first].bindings[0]
+            case .eachActionGroup(let group):
+                let catalog = program.behavior.actions
+                let actor = catalog[group.population]
                 let outer = binder(actor.binder)
                 var members: [String] = []
-                for id in ids {
-                    let action = model.api.actions.first { $0.compiledAction == id }!
-                    let bindings = program[id].bindings
-                    for binding in bindings {
-                        try program.requireImmutableDomain(binding.domain, path: "fairness.\(id.ordinal).domain")
-                    }
-                    let values = [outer] + bindings.dropFirst().map { binder($0.binder) }
-                    let arguments = zip(action.bindings, values).compactMap { binding, value in
-                        binding.isPublic ? "\(binding.argumentPrefix)\(value)" : nil
+                for member in group.members {
+                    let action = model.api.actions.first { $0.compiledAction == member.action }!
+                    let values = [(member.actor, outer)] + member.suffix.map { ($0, binder(catalog[$0].binder)) }
+                    let arguments = values.compactMap { slot, value -> String? in
+                        let binding = action.bindings[slot.index]
+                        return binding.isPublic ? "\(binding.argumentPrefix)\(value)" : nil
                     }
                     let call = ".\(action.swiftIdentifier)" + (arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))")
                     var add = "_actions.append(\(call))"
-                    for binding in bindings.dropFirst().reversed() {
+                    for slot in member.suffix.reversed() {
+                        let binding = catalog[slot]
                         let domain = try actionDomain(binding, state: "")
                         let order = try ordering(program.bindingTypes[binding.binder]!)
                         add = "for \(binder(binding.binder)) in (\(domain)).sorted(by: \(order)) {\n\(add)\n}"
                     }
-                    if bindings.count > 1, bindings[0].binder != actor.binder {
-                        let local = binder(bindings[0].binder)
+                    let localActor = catalog[member.actor].binder
+                    if !member.suffix.isEmpty, localActor != actor.binder {
+                        let local = binder(localActor)
                         add = "do {\nlet \(local) = \(outer)\n_ = \(local)\n\(add)\n}"
                     }
                     members.append(add)

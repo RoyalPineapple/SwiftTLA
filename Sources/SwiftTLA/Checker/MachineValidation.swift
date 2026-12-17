@@ -583,7 +583,8 @@ public enum MachineValidator {
         let observations = observesContext ? CheckingContextObservations() : nil
         var firstEvaluationFailure = initialFailure
         var orderedActionFailureHistory: [ValidationActionFailureOccurrence]? =
-            !stopOnViolation && !stopOnReachability && !retainsGraph && initialFailure == nil ? [] : nil
+            checking.retainsOrderedActionFailureHistory && !stopOnViolation && !stopOnReachability
+                && !retainsGraph && initialFailure == nil ? [] : nil
         var successorNanoseconds: UInt64 = 0
         var invariantNanoseconds: UInt64 = 0
         var reachabilityNanoseconds: UInt64 = 0

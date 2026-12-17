@@ -68,7 +68,7 @@ extension IRProgram {
               behavior.validationScenarios.allSatisfy({ scenario in
             scenario.bindings.keys.allSatisfy { parameterIDs.contains($0) }
                 && scenario.symmetry == nil && scenario.fairnessProfileIndex == nil
-                && scenario.checks.isSubset(of: predicateIDs)
+                && scenario.expectations.keys.allSatisfy(predicateIDs.contains)
         }) else { return nil }
 
         guard behavior.actions.allSatisfy({ action in

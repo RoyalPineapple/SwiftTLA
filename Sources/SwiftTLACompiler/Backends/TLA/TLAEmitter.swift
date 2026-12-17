@@ -1968,11 +1968,10 @@ struct TLAEmitter {
     ) throws -> (sites: [OrderedEvaluationSite], fold: DirectFoldOutcome?)? {
         var checkedFoldCount = 0
         var hasCheckedCall = false
-        func foldOperands(_ value: IRExpr, parameters: [BinderID]) throws
+        func foldOperands(_ fold: CompiledFold) throws
             -> (inputs: [OrderedEvaluationSite], combinations: [OrderedEvaluationSite])? {
-            guard parameters.count == 2, value.children.count == 3,
-                  let sequence = try collect(value.children[2]), let base = try collect(value.children[1]),
-                  let body = try collect(value.children[0]),
+            guard let sequence = try collect(fold.sequence), let base = try collect(fold.initial),
+                  let body = try collect(fold.body),
                   !(sequence + base + body).contains(where: { if case .choice = $0 { return true }; return false })
             else { return nil }
             return (sequence + base, body)
@@ -2079,14 +2078,13 @@ struct TLAEmitter {
                       let preceding = try collect(value.children[0]) else { return nil }
                 let sequence = try state(value.children[0], stateNames: stateNames)
                 return preceding + [.emptySequence(guard_: "Len(\(sequence)) > 0")]
-            case .foldFunction(let parameters, let direction):
-                guard let operands = try foldOperands(value, parameters: parameters) else { return nil }
+            case .foldFunction(let fold):
+                guard let operands = try foldOperands(fold) else { return nil }
                 guard !operands.inputs.isEmpty || !operands.combinations.isEmpty else { return [] }
                 let ordinal = checkedFoldCount
                 checkedFoldCount += 1
                 guard !operands.combinations.isEmpty else { return operands.inputs }
-                let cell = try foldFailureCell(value, parameters: parameters, direction: direction, sites: operands.combinations,
-                    ordinal: ordinal, stateNames: stateNames).value
+                let cell = try foldFailureCell(fold, sites: operands.combinations, ordinal: ordinal, stateNames: stateNames).value
                 return operands.inputs + operands.combinations.enumerated().map {
                     $0.element.observingFoldCell(cell, site: $0.offset + 1)
                 }
@@ -2152,9 +2150,9 @@ struct TLAEmitter {
             }
         }
         if let consumer = directFoldConsumer {
-            guard case .foldFunction(let parameters, let direction) = expression.operation,
-                  let operands = try foldOperands(expression, parameters: parameters), !operands.combinations.isEmpty else { return nil }
-            let cell = try foldFailureCell(expression, parameters: parameters, direction: direction, sites: operands.combinations,
+            guard case .foldFunction(let fold) = expression.operation,
+                  let operands = try foldOperands(fold), !operands.combinations.isEmpty else { return nil }
+            let cell = try foldFailureCell(fold, sites: operands.combinations,
                 ordinal: checkedFoldCount, stateNames: stateNames, bindingRole: consumer)
             return ([], .init(name: cell.binding, cell: cell.value, inputs: operands.inputs, combinations: operands.combinations))
         }
@@ -2193,8 +2191,7 @@ struct TLAEmitter {
     }
 
     private func foldFailureCell(
-        _ expression: IRExpr, parameters: [BinderID], direction: SequenceFoldDirection,
-        sites: [OrderedEvaluationSite], ordinal: Int,
+        _ fold: CompiledFold, sites: [OrderedEvaluationSite], ordinal: Int,
         stateNames: [VariableID: String], bindingRole: String = "cell"
     ) throws -> (value: String, binding: String) {
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
@@ -2208,11 +2205,10 @@ struct TLAEmitter {
         }
         let setup = name("setup"), suffix = name("suffix"), index = name("index")
         let previous = name("previous"), arguments = name("arguments"), returned = name("returned")
-        let member = try binderName(parameters[0]), accumulator = try binderName(parameters[1])
-        let children = expression.children
-        let sequence = try state(children[2], stateNames: stateNames)
-        let base = try state(children[1], stateNames: stateNames)
-        let body = try state(children[0], stateNames: stateNames)
+        let member = try binderName(fold.member), accumulator = try binderName(fold.accumulator)
+        let sequence = try state(fold.sequence, stateNames: stateNames)
+        let base = try state(fold.initial, stateNames: stateNames)
+        let body = try state(fold.body, stateNames: stateNames)
         let success = "[site |-> 0, operands |-> <<>>, value |-> \(body)]"
         let selected = sites.enumerated().reversed().reduce(success) { rest, item in
             let (offset, site) = item
@@ -2220,7 +2216,7 @@ struct TLAEmitter {
                 + "operands |-> \(site.operands ?? "<<>>"), value |-> <<>>])"
         }
         let result = name("result")
-        let position = foldPosition(direction, index: index, sequence: "\(setup)[1]")
+        let position = foldPosition(fold.direction, index: index, sequence: "\(setup)[1]")
         let cell = """
         (CHOOSE \(result) \\in {(LET \(suffix)[\(index) \\in 1..(Len(\(setup)[1]) + 1)] ==
             IF \(index) > Len(\(setup)[1]) THEN [site |-> 0, operands |-> <<>>, value |-> \(setup)[2]]
@@ -2563,8 +2559,6 @@ struct TLAEmitter {
         case .actionCall(let call):
             guard let name = actionCalls[call] else { throw missing("action", call.action.ordinal) }
             action = .reference(name)
-        case .actionCallGroup:
-            throw missing("unexpanded process fairness group", 0)
         case .eachAction(let id):
             let bindings = actions[id.ordinal].bindings
             let parameters = try bindings.map { try binderName($0.binder) }
@@ -2574,32 +2568,41 @@ struct TLAEmitter {
                 result = try result.quantified(.universal, name: parameter, in: stateSource(binding.domain), spacedColon: false)
             }
             return result
-        case .eachActionGroup(let ids):
-            guard let first = ids.first, let actor = actions[first.ordinal].bindings.first else {
-                throw missing("process fairness group", 0)
-            }
+        case .eachActionGroup(let group):
+            let actor = actions[group.population]
             let actorName = try binderName(actor.binder)
-            let suffixNames = try ids.flatMap { id in
-                try actions[id.ordinal].bindings.dropFirst().map { try binderName($0.binder) }
+            let members = group.members
+            let suffixNames = try members.flatMap { member in
+                try member.suffix.map { try binderName(actions[$0].binder) }
             }
-            let outer = suffixNames.contains(actorName)
-                ? StateExpr.freshBoundName(actorName, avoiding: reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values))
-                : actorName
-            let calls = try ids.map { id in
-                let arguments = actions[id.ordinal].bindings
-                let names = try arguments.map { try binderName($0.binder) }
-                let callee = TLAExpressionSource.reference(actions[id.ordinal].renderedName)
-                var call = try callee.applying(([outer] + names.dropFirst()).map(TLAExpressionSource.reference))
-                for (name, binding) in zip(names, arguments).dropFirst().reversed() {
-                    call = try call.quantified(.existential, name: name, in: stateSource(binding.domain), spacedColon: false)
+            let outer: String
+            if suffixNames.contains(actorName) {
+                let occupied = reservedNames.union(declaredNames).union(bindings.binders.values).union(bindings.operatorNames.values)
+                    .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
+                    .union(actions.map(\.renderedName)).union(functionNames.values).union(moduleNames.values)
+                outer = StateExpr.freshBoundName(actorName, avoiding: occupied)
+            } else {
+                outer = actorName
+            }
+            let calls = try members.map { member in
+                let suffix = try member.suffix.map { slot in
+                    let binding = actions[slot]
+                    return (name: try binderName(binding.binder), domain: binding.domain)
                 }
-                if arguments.count > 1, names[0] != outer {
-                    call = try call.binding(names[0], to: .reference(outer))
+                let callee = TLAExpressionSource.reference(actions[member.action.ordinal].renderedName)
+                var call = try callee.applying(([outer] + suffix.map(\.name)).map(TLAExpressionSource.reference))
+                for argument in suffix.reversed() {
+                    call = try call.quantified(.existential, name: argument.name,
+                        in: stateSource(argument.domain), spacedColon: false)
+                }
+                let localActor = try binderName(actions[member.actor].binder)
+                if !suffix.isEmpty, localActor != outer {
+                    call = try call.binding(localActor, to: .reference(outer))
                 }
                 return call
             }
-            let group = calls.count == 1 ? calls[0] : TLAExpressionSource.joined(calls, by: .or).parenthesized()
-            return try fair(group).quantified(.universal, name: outer, in: stateSource(actor.domain), spacedColon: false)
+            let actionGroup = calls.count == 1 ? calls[0] : TLAExpressionSource.joined(calls, by: .or).parenthesized()
+            return try fair(actionGroup).quantified(.universal, name: outer, in: stateSource(actor.domain), spacedColon: false)
         }
         return try fair(action)
     }
@@ -3173,21 +3176,19 @@ struct TLAEmitter {
                     schedule([.expression(expression.children[0]), .text(" IN (LET \(divisor) == "),
                         .expression(expression.children[1]), .text(" IN "), .source(.syntax(body)), .text("))"),
                         .finishSignedArithmetic(dividend: dividend, divisor: divisor, start: start)])
-                case .foldFunction(let binders, let direction):
-                    guard binders.count == 2, expression.children.count == 3 else {
-                        throw CompiledValueType.diagnostic("rendering.fold", "sequence fold requires two parameters, a body, a base, and a sequence")
-                    }
+                case .foldFunction(let fold):
                     finiteCandidateCache.usesFoldRight = true
-                    parts.append(.text("\(foldRightNames["FoldRight"]!)(LAMBDA \(try binders.map(binderName).joined(separator: ", ")) : "))
-                    let (body, base, sequence) = (expression.children[0], expression.children[1], expression.children[2])
-                    if direction == .left {
+                    let member = try binderName(fold.member), accumulator = try binderName(fold.accumulator)
+                    parts.append(.text("\(foldRightNames["FoldRight"]!)(LAMBDA \(member), \(accumulator) : "))
+                    if fold.direction == .left {
                         let input = localName("reduceInput"), index = localName("reduceIndex")
-                        let position = foldPosition(direction, index: index, sequence: input)
+                        let position = foldPosition(fold.direction, index: index, sequence: input)
                         let reverse = " IN [\(index) \\in 1..Len(\(input)) |-> \(input)[\(position)]])"
-                        schedule([.expression(body), .text(", (LET \(input) == "), .expression(sequence),
-                                  .text(reverse + ", "), .expression(base), .text(")")])
+                        schedule([.expression(fold.body), .text(", (LET \(input) == "), .expression(fold.sequence),
+                                  .text(reverse + ", "), .expression(fold.initial), .text(")")])
                     } else {
-                        schedule([.expression(body), .text(", "), .expression(sequence), .text(", "), .expression(base), .text(")")])
+                        schedule([.expression(fold.body), .text(", "), .expression(fold.sequence), .text(", "),
+                                  .expression(fold.initial), .text(")")])
                     }
                 case .choose(let binder) where expression.resultType == .int || expression.resultType == .bool
                     || expression.resultType == .array(.int) || expression.resultType == .array(.bool)

@@ -332,10 +332,13 @@ package enum NativeValidationRunner {
         let preparation = try prepare(scenario, rendered: rendered, stateComparison: stateComparison)
         var capture = ReachabilityGraphCapture<Scenario.Machine>()
         let needsGraph = preparation.needsGraph
+        // A selected postcondition receives the full summary through the scenario's callback.
+        let checking = scenario.postconditionName == nil
+            ? preparation.checking.omittingOrderedActionFailureHistory : preparation.checking
         let searchStartedAt = DispatchTime.now().uptimeNanoseconds
         let batch = try scenario.runValidation(
             initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,
-            checking: preparation.checking,
+            checking: checking,
             stopOnViolation: false, stopOnReachability: false, fairness: preparation.fairness) { event in
             if needsGraph { try capture.observe(event) }
         }

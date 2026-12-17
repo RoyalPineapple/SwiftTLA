@@ -28,6 +28,7 @@ package struct PairedModelSurface: Sendable {
 
     struct Member: Sendable {
         let role: String
+        let queue: VariableID
         let typeName: String
         let stateType: String
         let hasEffects: Bool
@@ -42,8 +43,6 @@ package struct PairedModelSurface: Sendable {
     let capacity: Int
     /// The delivery and discard steps, in the order the generated session tries them.
     let deliverySteps: [String]
-    /// The combined model's two queue variables.
-    let queues: [String]
 
     var members: [Member] { [first, second] }
     var hasEffects: Bool { members.contains(where: \.hasEffects) }
@@ -57,15 +56,15 @@ package struct PairedModelSurface: Sendable {
 }
 
 extension PairedModelSource.Reading {
-    func surface(of combined: TLASpec) throws -> PairedModelSurface {
-        let own = try [first, second].map(Self.member)
-        let memberSteps = Set(own.flatMap(\.steps).map(\.step))
-        return PairedModelSurface(first: own[0], second: own[1], capacity: machines.capacity,
-            deliverySteps: combined.sourceAtomicSteps.map(\.model.label.name).filter { !memberSteps.contains($0) },
-            queues: [machines.first.role, machines.second.role].map(PairedMachines.queueName))
+    func surface(of combined: TLASpec, layout: DeclTable) throws -> PairedModelSurface {
+        let first = try Self.member(self.first, in: layout)
+        let second = try Self.member(self.second, in: layout)
+        let memberSteps = Set((first.steps + second.steps).map(\.step))
+        return PairedModelSurface(first: first, second: second, capacity: machines.capacity,
+            deliverySteps: combined.sourceAtomicSteps.map(\.model.label.name).filter { !memberSteps.contains($0) })
     }
 
-    private static func member(_ member: PairedModelSource.Member) throws -> PairedModelSurface.Member {
+    private static func member(_ member: PairedModelSource.Member, in layout: DeclTable) throws -> PairedModelSurface.Member {
         let model = member.model
         guard let header = model.source.header, let state = header.state, let actions = header.actions,
               let actionDeclaration = model.members.compactMap({ $0.decl.as(EnumDeclSyntax.self) })
@@ -98,7 +97,14 @@ extension PairedModelSource.Reading {
             return .init(caseName: caseName, step: PairedMachines.stepName(role: member.handle, label: label),
                 payload: zip(labels, step.bindings).map { ($0, $1.generatedSwiftType == "String") })
         }
-        return .init(role: member.handle, typeName: member.typeName, stateType: state, hasEffects: model.source.effects != nil,
+        let queueName = PairedMachines.queueName(from: member.handle)
+        guard let queue = layout.variables.first(where: { $0.declaration.name == queueName && $0.declaration.origin == .compiler }) else {
+            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                path: "native.pair.\(member.handle)", expected: "the compiler-owned outgoing queue for this role",
+                actual: "no compiler declaration named '\(queueName)'", nextSafeAction: "Report the missing queue in the combined model.")
+        }
+        return .init(role: member.handle, queue: queue.id, typeName: member.typeName, stateType: state,
+            hasEffects: model.source.effects != nil,
             actionCaseCount: payloadLabels.count,
             fields: member.specification.variables.filter { !$0.isControl }.map {
                 .init(name: $0.name, variable: PairedMachines.variableName(role: member.handle, field: $0.name),

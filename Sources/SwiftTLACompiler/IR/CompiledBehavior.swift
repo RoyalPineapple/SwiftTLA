@@ -14,7 +14,7 @@ package struct CompiledBehavior: Sendable {
     package var namedPostconditions: [CompiledNamedPostcondition] = []
     package var validationPostconditions: [(index: Int, name: String, expression: IRExpr)] {
         let inline: [(index: Int, name: String, expression: IRExpr)] = validationScenarios.enumerated().compactMap { index, scenario in
-            scenario.postconditionName.flatMap { name in scenario.postcondition.map { (index, name, $0) } }
+            scenario.postcondition.map { (index, $0.name, $0.expression) }
         }
         return inline + namedPostconditions.enumerated().map {
             (validationScenarios.count + $0.offset, $0.element.name, $0.element.expression)
@@ -84,14 +84,14 @@ package struct CompiledBehavior: Sendable {
             let scope = IRStructuralScope(.scenario(scenario.name))
             let bindings = try mode.mapValues(scenario.bindings) { try expression($0, scope, .value) }
             let view = try scenario.view.map { try expression($0, scope, .view) }
-            let postcondition = try scenario.postcondition.map { try expression($0, scope, .postcondition) }
+            let postcondition = try scenario.postcondition.map { postcondition in
+                try postcondition.map { try expression($0, scope, .postcondition) }
+            }
             return mode.assemble(scenario) {
                 .init(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
                     bindings: bindings, expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
-                    checks: scenario.checks, checkDeadlock: scenario.checkDeadlock, behavior: scenario.behavior,
-                    checkingMode: scenario.checkingMode, symmetry: scenario.symmetry, fairnessProfileIndex: scenario.fairnessProfileIndex,
-                    view: view, postcondition: postcondition, postconditionName: scenario.postconditionName,
-                    postconditionExpectation: scenario.postconditionExpectation)
+                    behavior: scenario.behavior, checkingMode: scenario.checkingMode, symmetry: scenario.symmetry,
+                    fairnessProfileIndex: scenario.fairnessProfileIndex, view: view, postcondition: postcondition)
             }
         }
         let initializations = try mode.map(initializations) { entry in
@@ -176,16 +176,22 @@ package struct CompiledValidationScenario: Sendable {
     package let bindings: [BinderID: IRExpr]
     package let expectations: [PropertyID: ValidationExpectation]
     package let deadlockExpectation: ValidationExpectation?
-    package let checks: Set<PropertyID>
-    package let checkDeadlock: Bool
     package let behavior: ModelBehavior
     package let checkingMode: ValidationCheckingMode
     package let symmetry: SymmetrySet?
     package let fairnessProfileIndex: Int?
     package let view: IRExpr?
-    package let postcondition: IRExpr?
-    package let postconditionName: String?
-    package let postconditionExpectation: ValidationExpectation?
+    let postcondition: CompiledValidationPostcondition?
+}
+
+struct CompiledValidationPostcondition: Sendable {
+    let name: String
+    let expectation: ValidationExpectation
+    let expression: IRExpr
+
+    func map(_ transform: (IRExpr) throws -> IRExpr) rethrows -> Self {
+        try .init(name: name, expectation: expectation, expression: transform(expression))
+    }
 }
 
 extension CompiledFairnessCondition {

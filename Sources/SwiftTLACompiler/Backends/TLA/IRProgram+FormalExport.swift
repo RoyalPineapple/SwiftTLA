@@ -116,11 +116,12 @@ extension IRProgram {
             result.compiledValidation = (scenario.name, identity)
             return result
         }
-        var selected = try result.selectingChecks(.init(properties: scenario.checks, checkDeadlock: scenario.checkDeadlock),
+        var selected = try result.selectingChecks(
+            .init(properties: Set(scenario.expectations.keys), checkDeadlock: scenario.deadlockExpectation != nil),
             formalPropertyNames: Dictionary(uniqueKeysWithValues: layout.properties.map { ($0.id, $0.formalName) }),
             behavior: scenario.behavior, symmetry: scenario.symmetry.map { "Symm\($0.variableName)" },
             fairnessProfile: scenario.fairnessProfileIndex.map { behavior.fairnessProfiles[$0].name },
-            view: scenario.view.map { _ in "__SwiftTLAView\(index)" }, postcondition: scenario.postconditionName,
+            view: scenario.view.map { _ in "__SwiftTLAView\(index)" }, postcondition: scenario.postcondition?.name,
             publicActions: publicActions)
         selected.compiledValidation = (scenario.name, identity)
         return selected
@@ -169,7 +170,6 @@ extension IRProgram {
         func visit(_ parameters: ArraySlice<CompiledActionBinding>, _ scope: CompiledBindings, _ values: [TLAValue],
                    _ emit: ([TLAValue]) throws -> Void) throws {
             guard let binding = parameters.first else { try emit(values); return }
-            try requireImmutableDomain(binding.domain, path: "export.\(binding.sourceName).domain")
             let domain = try evaluateExportExpression(binding.domain, in: scope)
             guard case .set(let members) = domain else { throw EvalError.expected(.set, actual: [domain]) }
             for member in CompiledValue.sorted(members) {

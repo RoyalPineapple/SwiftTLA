@@ -28,7 +28,7 @@ extension ModelParser {
         let helpers = try model.namedHelpers()
         try parser.registerHelperSignatures(helpers, forStructModel: true)
         var specification = parser.parseStructModel(named: input.name, model, namedHelpers: helpers)
-        specification.preferredStart = authoredState.preferredStart?.map { ($0.field, $0.value) }
+        specification.preferredStart = authoredState.preferredStart
         specification.observesTransitionEffects = input.observesTransitionEffects
         if let diagnostic = parser.enablednessDiagnostic ?? parser.linkedLibraryDiagnostic ?? specification.diagnostics.first { throw diagnostic }
         specification.moduleInstances += try parser.linkedLibraryInstances()
@@ -37,21 +37,19 @@ extension ModelParser {
             authoredStateFields: authoredState.fields, swiftOperationAssumptions: parser.swiftOperationAssumptions,
             fieldIdentitySourceActions: parser.fieldIdentitySourceActions,
             processTransitionSource: ProcessTransitionSource(model: model),
-            preferredStart: authoredState.preferredStart?.map { ($0.field, $0.type) },
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
             declarationLocations: parser.declarationLocations)
     }
 }
 
 extension ParserSession {
-    func preferredStart(_ fields: [AuthoredStateField]) throws -> [(field: String, value: StateExpr, type: CompiledValueType)] {
+    func preferredStart(_ fields: [AuthoredStateField]) throws -> [(field: String, value: StateExpr)] {
         try fields.map { field in
-            let type = try field.resolvedType(using: sourceTypeResolver)
             guard let syntax = field.preferredInitial,
                   let expression = decodeTypedFacadeValue(syntax, scope: .empty, expectedEnumType: field.type) else {
                 throw SourceParseDiagnostic(message: "The default start must supply a closed value for each field.", source: field.identifier)
             }
-            return (field.identifier.text, expression, type)
+            return (field.name, expression)
         }
     }
 

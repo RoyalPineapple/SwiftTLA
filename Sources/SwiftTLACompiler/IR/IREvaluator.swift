@@ -156,25 +156,12 @@ private struct CollectionEvaluation {
 }
 
 private struct FoldEvaluation {
-    let memberParameter: BinderID
-    let accumulatorParameter: BinderID
-    let direction: SequenceFoldDirection
+    let operation: CompiledFold
     var members: ArraySlice<CompiledValue>
     var accumulator: CompiledValue
 
     mutating func nextMember() -> CompiledValue? {
-        direction == .left ? members.popFirst() : members.popLast()
-    }
-
-    init(parameters: [BinderID], direction: SequenceFoldDirection, members: [CompiledValue], initial: CompiledValue) throws {
-        guard parameters.count == 2 else {
-            throw EvalError.invalidArity(.foldFunction, expected: 2, actual: parameters.count)
-        }
-        self.direction = direction
-        memberParameter = parameters[0]
-        accumulatorParameter = parameters[1]
-        self.members = members[...]
-        accumulator = initial
+        operation.direction == .left ? members.popFirst() : members.popLast()
     }
 }
 
@@ -210,12 +197,10 @@ private enum EvaluatorTask {
     case collectionResult(CollectionEvaluation, body: IRExpr, scope: EvaluatorScope)
     case caseCondition(CompiledCase, index: Int, scope: EvaluatorScope)
     case exceptFunction(key: IRExpr, scope: EvaluatorScope)
-    case foldSequence(parameters: [BinderID], direction: SequenceFoldDirection, body: IRExpr,
-                      initial: IRExpr, scope: EvaluatorScope)
-    case foldInitial(parameters: [BinderID], direction: SequenceFoldDirection, body: IRExpr,
-                      members: [CompiledValue], scope: EvaluatorScope)
-    case foldStep(FoldEvaluation, body: IRExpr, scope: EvaluatorScope)
-    case foldResult(FoldEvaluation, body: IRExpr, scope: EvaluatorScope)
+    case foldSequence(CompiledFold, scope: EvaluatorScope)
+    case foldInitial(CompiledFold, members: ArraySlice<CompiledValue>, scope: EvaluatorScope)
+    case foldStep(FoldEvaluation, scope: EvaluatorScope)
+    case foldResult(FoldEvaluation, scope: EvaluatorScope)
     case formalCall(
         EvaluatorOperatorBinding,
         arguments: [CompiledFormalCallArgument],
@@ -484,30 +469,30 @@ struct IREvaluator: Sendable {
                     throw EvalError.expected(.function, actual: [function])
                 }
 
-            case .foldSequence(let parameters, let direction, let body, let initial, let scope):
+            case .foldSequence(let operation, let scope):
                 let members = try sequenceElements(from: popValue(from: &values))
-                tasks.append(.foldInitial(parameters: parameters, direction: direction, body: body, members: members, scope: scope))
-                tasks.append(.expression(initial, scope))
+                tasks.append(.foldInitial(operation, members: members[...], scope: scope))
+                tasks.append(.expression(operation.initial, scope))
 
-            case .foldInitial(let parameters, let direction, let body, let members, let scope):
-                let fold = try FoldEvaluation(parameters: parameters, direction: direction, members: members, initial: popValue(from: &values))
-                tasks.append(.foldStep(fold, body: body, scope: scope))
+            case .foldInitial(let operation, let members, let scope):
+                let fold = try FoldEvaluation(operation: operation, members: members, accumulator: popValue(from: &values))
+                tasks.append(.foldStep(fold, scope: scope))
 
-            case .foldStep(var fold, let body, let scope):
+            case .foldStep(var fold, let scope):
                 guard let member = fold.nextMember() else {
                     values.append(fold.accumulator)
                     continue
                 }
                 var bodyScope = scope
                 bodyScope.bindings = bodyScope.bindings
-                    .binding(member, to: fold.memberParameter)
-                    .binding(fold.accumulator, to: fold.accumulatorParameter)
-                tasks.append(.foldResult(fold, body: body, scope: scope))
-                tasks.append(.expression(body, bodyScope))
+                    .binding(member, to: fold.operation.member)
+                    .binding(fold.accumulator, to: fold.operation.accumulator)
+                tasks.append(.foldResult(fold, scope: scope))
+                tasks.append(.expression(fold.operation.body, bodyScope))
 
-            case .foldResult(var fold, let body, let scope):
+            case .foldResult(var fold, let scope):
                 fold.accumulator = try popValue(from: &values)
-                tasks.append(.foldStep(fold, body: body, scope: scope))
+                tasks.append(.foldStep(fold, scope: scope))
 
             case .formalCall(let boundOperation, let arguments, let argumentScope):
                 let operation = boundOperation.operation
@@ -780,13 +765,9 @@ struct IREvaluator: Sendable {
                     } else {
                         values.append(.boolean(try isEnabled(action, nil)))
                     }
-                case .foldFunction(let parameters, let direction):
-                    let body = expression.children[0]
-                    let initial = expression.children[1]
-                    let sequence = expression.children[2]
-
-                    tasks.append(.foldSequence(parameters: parameters, direction: direction, body: body, initial: initial, scope: scope))
-                    tasks.append(.expression(sequence, scope))
+                case .foldFunction(let fold):
+                    tasks.append(.foldSequence(fold, scope: scope))
+                    tasks.append(.expression(fold.sequence, scope))
                 case .sequenceSelect(let binder):
                     let sequence = expression.children[0]
                     let predicate = expression.children[1]

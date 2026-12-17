@@ -287,11 +287,10 @@ private final class Specializer {
             let site = CheckedCallSite(expression: node, function: function)
             if resolvedExpressions[site] != nil { continue }
             if task.expanded {
-                if case .caseExpr(let selection) = node.operation {
-                    let mapped = try selection.mapOperands { _, operand in
-                        try require(resolvedExpressions[.init(expression: operand, function: function)])
-                    }
-                    resolvedExpressions[site] = .init(operation: .caseExpr(mapped), resultType: node.resultType, children: [])
+                if let mapped = try node.mapStructuredOperands({ _, operand in
+                    try require(resolvedExpressions[.init(expression: operand, function: function)])
+                }) {
+                    resolvedExpressions[site] = mapped
                     continue
                 }
                 let children = try node.children.map {

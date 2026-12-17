@@ -936,7 +936,9 @@ struct SwiftEmitter {
                 case .setFilter(let binding), .setMap(let binding), .forAll(let binding),
                      .exists(let binding), .choose(let binding), .sequenceSelect(let binding),
                      .functionLiteral(let binding), .letValue(let binding, _): bound.insert(binding)
-                case .foldFunction(let bindings, _): bound.formUnion(bindings)
+                case .foldFunction(let fold):
+                    bound.insert(fold.member)
+                    bound.insert(fold.accumulator)
                 case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
                 case .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                      .enabledAction, .nextState, .stutteringStep, .printT, .printReturning:
@@ -1286,7 +1288,9 @@ struct SwiftEmitter {
                  .exists(let binder), .choose(let binder), .sequenceSelect(let binder),
                  .functionLiteral(let binder), .letValue(let binder, _):
                 bound.insert(binder)
-            case .foldFunction(let binders, _): bound.formUnion(binders)
+            case .foldFunction(let fold):
+                bound.insert(fold.member)
+                bound.insert(fold.accumulator)
             case .variantSwitch(let arms): bound.formUnion(arms.flatMap { $0.binders.compactMap { $0 } })
             case .stateVariable, .checkingRegister, .setCheckingRegister, .checkingLevel, .checkingDiameter,
                  .enabledAction, .nextState, .stutteringStep, .printT, .printReturning, .call,
@@ -2274,20 +2278,20 @@ struct SwiftEmitter {
         let node = id
         let expression = node.operation
         func childType(_ index: Int) -> CompiledValueType { node.children[index].resultType }
-        func emit(_ index: Int) throws -> String {
-            try self.expression(node.children[index], state: state, substitutions: substitutions, activeFunctions: activeFunctions)
+        func emit(_ operand: IRExpr) throws -> String {
+            try self.expression(operand, state: state, substitutions: substitutions, activeFunctions: activeFunctions)
         }
+        func emit(_ index: Int) throws -> String { try emit(node.children[index]) }
         switch expression {
-        case .foldFunction(let parameters, let direction):
-            guard parameters.count == 2 else { throw unsupported("fold arity") }
+        case .foldFunction(let fold):
             var nested = substitutions
-            nested[parameters[0]] = binder(parameters[0])
-            nested[parameters[1]] = binder(parameters[1])
-            let body = try self.expression(node.children[0], state: state, substitutions: nested, activeFunctions: activeFunctions)
-            let source = childType(2)
-            let elements = try nativeSequenceElements(emit(2), source: source)
-            let arguments = "\(elements), fromRight: \(direction != .left), initial: \(try emit(1))"
-            return "(try SwiftTLA._nativeFold(\(arguments)) { \(binder(parameters[1])), \(binder(parameters[0])) in \(body) })"
+            let member = binder(fold.member), accumulator = binder(fold.accumulator)
+            nested[fold.member] = member
+            nested[fold.accumulator] = accumulator
+            let body = try self.expression(fold.body, state: state, substitutions: nested, activeFunctions: activeFunctions)
+            let elements = try nativeSequenceElements(emit(fold.sequence), source: fold.sequence.resultType)
+            let arguments = "\(elements), fromRight: \(fold.direction != .left), initial: \(try emit(fold.initial))"
+            return "(try SwiftTLA._nativeFold(\(arguments)) { \(accumulator), \(member) in \(body) })"
         case .sequenceSelect(let binding):
             let source = childType(0)
             let elements = try nativeSequenceElements(emit(0), source: source)

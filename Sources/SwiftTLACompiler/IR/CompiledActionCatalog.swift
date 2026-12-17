@@ -10,6 +10,22 @@ package struct CompiledActionCatalog: RandomAccessCollection, Sendable {
     package var endIndex: Int { entries.endIndex }
     package subscript(index: Int) -> CompiledAction { entries[index] }
 
+    subscript(slot: CompiledProcessFairnessGroup.Argument) -> CompiledActionBinding {
+        self[slot.action.ordinal].bindings[slot.index]
+    }
+
+    func bindProcessFairnessGroup(_ ids: [ActionID]) -> CompiledProcessFairnessGroup? {
+        var members: [CompiledProcessFairnessGroup.Member] = []
+        for id in ids {
+            let positions = self[id.ordinal].bindings.indices
+            guard let actor = positions.first else { return nil }
+            let suffix = positions.dropFirst().map { CompiledProcessFairnessGroup.Argument(action: id, index: $0) }
+            members.append(.init(actor: .init(action: id, index: actor), suffix: suffix))
+        }
+        guard let first = members.first else { return nil }
+        return .init(population: first.actor, first: first, rest: Array(members.dropFirst()))
+    }
+
     func traverse(
         mode: IRStructuralMode, observe: IRStructuralObserver, expression: IRStructuralExpression
     ) rethrows -> Self {
@@ -57,6 +73,50 @@ package struct CompiledActionCatalog: RandomAccessCollection, Sendable {
             }
             entries[index].renderedName = name
         }
+    }
+}
+
+/// A nonempty set of process turns sharing the same actor population.
+package struct CompiledProcessFairnessGroup: Hashable, Sendable {
+    struct Argument: Hashable, Sendable {
+        let action: ActionID
+        let index: Int
+
+        fileprivate init(action: ActionID, index: Int) {
+            self.action = action
+            self.index = index
+        }
+    }
+
+    struct Member: Hashable, Sendable {
+        let actor: Argument
+        let suffix: [Argument]
+
+        var action: ActionID { actor.action }
+
+        fileprivate init(actor: Argument, suffix: [Argument]) {
+            self.actor = actor
+            self.suffix = suffix
+        }
+    }
+
+    // Resolve the original population even if a profile omits the turn that declared this binding.
+    let population: Argument
+    private let first: Member
+    private let rest: [Member]
+
+    var members: [Member] { [first] + rest }
+
+    fileprivate init(population: Argument, first: Member, rest: [Member]) {
+        self.population = population
+        self.first = first
+        self.rest = rest
+    }
+
+    func excluding(_ actions: Set<ActionID>) -> Self? {
+        let retained = members.filter { !actions.contains($0.action) }
+        guard let first = retained.first else { return nil }
+        return .init(population: population, first: first, rest: Array(retained.dropFirst()))
     }
 }
 

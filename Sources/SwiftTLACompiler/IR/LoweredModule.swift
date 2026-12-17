@@ -117,7 +117,6 @@ struct CompiledModule: Sendable {
     let definitionsAfterInstances: [Int]
     /// The literal each closed initial value folded to, by variable name.
     let foldedInitializations: [String: TLAValue]
-    let preferredStart: [(field: String, value: CompiledValue)]?
 }
 
 /// The orderings and closures the export runs over numbered nodes. Each one runs an existing engine model;
@@ -329,8 +328,6 @@ public struct LoweredModule: Sendable {
             return definitions[index]
         })
     }
-    /// The authored State's default start, each field's closed expression folded by the lowerer.
-    package var preferredStart: [(field: String, value: CompiledValue)]? { module.preferredStart }
     let module: CompiledModule
     let imports: [CompiledModule]
     let provenance: TLAModuleBundle.Provenance

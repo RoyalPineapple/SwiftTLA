@@ -3,7 +3,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 /// What the generated Swift takes from the model's Swift source beyond its compiled program: Swift spellings and
-/// storage choices, the registered header, the preferred start and the diagnostic locations.
+/// storage choices, the registered header and the diagnostic locations.
 ///
 /// It is computed from the parse in one place (`ModelSourceCompiler.surface`); nothing is read from syntax after that.
 package struct GeneratedSurface: Sendable {
@@ -42,7 +42,6 @@ package struct GeneratedSurface: Sendable {
     package var invariantLocations: [String: String] = [:]
     package var effectsType: String?
     package var authoredHeader: SpecTypeHeader?
-    package var preferredStart: [(String, CompiledValue, CompiledValueType)]?
     /// The authored arguments of each `Expect`, by name.
     package var publicActionArguments: [String: String] = [:]
     /// Set when the model is a pair of machines. Its generated surface is the pair's, not a single model's.
@@ -306,7 +305,6 @@ package final class MacroCompilation: Sendable {
     var sharedTypeNames: Set<String> { surface.sharedTypeNames }
     var constrainedConfigurationFields: Set<String> { surface.constrainedConfigurationFields }
     var authoredConfigurationTypes: [String: AuthoredSwiftType] { surface.authoredConfigurationTypes }
-    var preferredStart: [(String, CompiledValue, CompiledValueType)]? { surface.preferredStart }
     var authoredHeader: SpecTypeHeader? { surface.authoredHeader }
     var effectsType: String? { surface.effectsType }
     var typeName: String { surface.typeName }

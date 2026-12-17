@@ -81,7 +81,7 @@ package enum CompiledOperation: Hashable, Sendable {
     case functionSet
     case randomSubset
     case randomElement
-    case foldFunction([BinderID], SequenceFoldDirection)
+    indirect case foldFunction(CompiledFold)
     case letValue(BinderID, eager: Bool = false)
     case call(ResolvedFunctionID)
     case checkedCall(CheckedOperatorCall, origin: OperatorID?, operatorParameters: Set<OperatorID>)
@@ -123,13 +123,21 @@ package struct IRExpr: Hashable, Sendable {
     package let resultType: CompiledValueType
     private let operands: [Self]
 
-    /// Structural traversal in source order. CASE evaluation uses its ordered arms directly.
+    /// Compatibility projection for flat readers. Structural walks use the named operands directly.
     package var children: [Self] {
-        guard case .caseExpr(let selection) = operation else { return operands }
-        var projected: [Self] = []
-        projected.reserveCapacity(selection.operandCount)
-        selection.forEachOperand { _, expression in projected.append(expression) }
-        return projected
+        switch operation {
+        case .caseExpr(let selection):
+            var projected: [Self] = []
+            projected.reserveCapacity(selection.operandCount)
+            selection.forEachOperand { _, expression in projected.append(expression) }
+            return projected
+        case .foldFunction(let fold):
+            var projected: [Self] = []
+            projected.reserveCapacity(3)
+            fold.forEachOperand(reversed: false) { _, expression in projected.append(expression) }
+            return projected
+        default: return operands
+        }
     }
 
     package init(operation: CompiledOperation, resultType: CompiledValueType = .unknown,
@@ -139,20 +147,37 @@ package struct IRExpr: Hashable, Sendable {
         operands = children
     }
 
-    enum OperandRole {
+    enum OperandRole: Hashable {
         case ordinary(Int)
         case selection(CompiledCase.OperandRole)
+        case fold(CompiledFold.OperandRole)
     }
 
     func forEachStructuralOperand(reversed: Bool = false, _ visit: (OperandRole, Self) throws -> Void) rethrows {
-        if case .caseExpr(let selection) = operation {
+        switch operation {
+        case .caseExpr(let selection):
             try selection.forEachOperand(reversed: reversed) { try visit(.selection($0), $1) }
-        } else {
+        case .foldFunction(let fold):
+            try fold.forEachOperand(reversed: reversed) { try visit(.fold($0), $1) }
+        default:
             for offset in operands.indices {
                 let index = reversed ? operands.count - 1 - offset : offset
                 try visit(.ordinary(index), operands[index])
             }
         }
+    }
+
+    /// Rebuild the structured operands using the roles exposed by the structural walk.
+    func mapStructuredOperands(_ rewrite: (OperandRole, Self) throws -> Self) rethrows -> Self? {
+        let mapped: CompiledOperation
+        switch operation {
+        case .caseExpr(let selection):
+            mapped = try .caseExpr(selection.mapOperands { try rewrite(.selection($0), $1) })
+        case .foldFunction(let fold):
+            mapped = try .foldFunction(fold.mapOperands { try rewrite(.fold($0), $1) })
+        default: return nil
+        }
+        return .init(operation: mapped, resultType: resultType, children: [])
     }
 
     /// Validate the shape before a compiler pass indexes or ignores any child.
@@ -161,7 +186,7 @@ package struct IRExpr: Hashable, Sendable {
         switch operation {
         case .value, .integerSet, .stringSet, .typeParameterValues, .stateVariable, .boundValue,
              .checkingRegister, .checkingLevel, .checkingDiameter, .controlLocation, .operatorReference,
-             .operatorApplication, .caseExpr:
+             .operatorApplication, .caseExpr, .foldFunction:
             expected = 0
         case .setCheckingRegister, .negate, .assertView, .nextState, .convert, .not, .printT, .cardinality,
              .powerSet, .sequenceSet, .unionAll, .tupleAccess, .tupleLength, .tupleHead, .tupleTail,
@@ -173,7 +198,7 @@ package struct IRExpr: Hashable, Sendable {
              .tupleDynamicAccess, .tupleAppend, .tupleConcatenate, .tupleRemoving, .tuplePrefix, .sequenceSelect,
              .functionLiteral, .functionApply, .forAll, .exists, .choose, .setSum, .functionSet, .randomSubset, .letValue:
             expected = 2
-        case .ifThenElse, .tupleReplacing, .tupleSwapping, .except, .foldFunction:
+        case .ifThenElse, .tupleReplacing, .tupleSwapping, .except:
             expected = 3
         case .recordLiteral(let fields): expected = fields.count
         case .variantSwitch(let arms): expected = 1 + arms.count
@@ -348,11 +373,6 @@ extension IRExpr {
     }
     package static func enabledAction(_ id: ActionID) -> Self {
         .init(operation: .enabledAction(id), children: [])
-    }
-    package static func foldFunction(
-        parameters: [BinderID], body: Self, initial: Self, sequence: Self, direction: SequenceFoldDirection
-    ) -> Self {
-        .init(operation: .foldFunction(parameters, direction), children: [body, initial, sequence])
     }
     package static func operatorApplication(_ operation: CompiledFormalOperator, _ arguments: [CompiledFormalCallArgument]) -> Self {
         .init(operation: .operatorApplication(operation, arguments), children: [])

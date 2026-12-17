@@ -278,9 +278,10 @@ extension TLASpec {
             incomingModuleParameters: incomingModuleParameters, importedOperatorNames: importedOperatorNames
         )
         var semantics = try lowerer.lower()
-        let preferredStart = try self.preferredStart?.map { start in
-            (field: start.field, value: CompiledValue(formal:
-                try lowerer.closedValue(start.value, at: "variables.\(start.field).preferredStart")))
+        if let preferredStart {
+            try layout.bindPreferredStart(preferredStart) { expression, path in
+                CompiledValue(formal: try lowerer.closedValue(expression, at: path))
+            }
         }
         let authoredAlgorithm: (plan: CompiledAuthoredPlusCalAlgorithmPlan, declarations: AuthoredPlusCalDeclarationOrder)?
         if sourceAlgorithms.count == 1, let plan = authoredPlusCalAlgorithmPlan {
@@ -419,8 +420,7 @@ extension TLASpec {
             requiredStandardModules: lowerer.requiredStandardModules,
             definitionsBeforeInstances: definitionOrder.beforeInstances,
             definitionsAfterInstances: definitionOrder.afterInstances,
-            foldedInitializations: lowerer.foldedInitializations,
-            preferredStart: preferredStart
+            foldedInitializations: lowerer.foldedInitializations
         )
     }
 

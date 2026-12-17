@@ -165,6 +165,32 @@ private struct SavedValueBinding {
     let domain: Set<CompiledValue>?
 }
 
+private enum SequenceBodyCheck {
+    case selection(member: BinderID, sequence: IRExpr, predicate: IRExpr)
+    case fold(CompiledFold)
+
+    var member: BinderID {
+        switch self {
+        case .selection(let member, _, _): member
+        case .fold(let fold): fold.member
+        }
+    }
+
+    var sequence: (expression: IRExpr, role: IRExpr.OperandRole) {
+        switch self {
+        case .selection(_, let sequence, _): (sequence, .ordinary(0))
+        case .fold(let fold): (fold.sequence, .fold(.sequence))
+        }
+    }
+
+    var body: (expression: IRExpr, role: IRExpr.OperandRole) {
+        switch self {
+        case .selection(_, _, let predicate): (predicate, .ordinary(1))
+        case .fold(let fold): (fold.body, .fold(.body))
+        }
+    }
+}
+
 private enum ExpressionCheckTask {
     case check(IRExpr, expected: CompiledValueType)
     case nextUnionAlternative
@@ -183,7 +209,7 @@ private enum ExpressionCheckTask {
     case finishCheckedOperands(expected: CompiledValueType)
     case finish(expected: CompiledValueType)
     case completeOccurrence(CheckedType)
-    case retainCaseOperand(CompiledCase.OperandRole)
+    case retainStructuredOperand(IRExpr.OperandRole)
     case caseOperands(CompiledCase.OperandRole?, type: CompiledValueType, expected: CompiledValueType)
     case caseValue(CompiledCase.OperandRole?, expected: CompiledValueType)
     case variantArm(index: Int, type: CompiledValueType, expected: CompiledValueType)
@@ -205,10 +231,10 @@ private enum ExpressionCheckTask {
     case finishRecordAccess(expected: CompiledValueType)
     case finishSequenceOperation(expected: CompiledValueType)
     case sequenceContext(element: CompiledValueType, source: IRExpr)
-    case sequenceBodyContext(binder: BinderID, source: Int, expected: CompiledValueType)
-    case bindSequenceBody(binder: BinderID, source: Int, item: CompiledValueType, expected: CompiledValueType)
-    case sequenceBodyResult(binder: BinderID, source: Int, item: CompiledValueType, expected: CompiledValueType)
-    case refineBodySequence(binder: BinderID, source: Int, item: CompiledValueType, result: CompiledValueType, expected: CompiledValueType)
+    case sequenceBodyContext(SequenceBodyCheck, expected: CompiledValueType)
+    case bindSequenceBody(SequenceBodyCheck, item: CompiledValueType, expected: CompiledValueType)
+    case sequenceBodyResult(SequenceBodyCheck, item: CompiledValueType, expected: CompiledValueType)
+    case refineBodySequence(SequenceBodyCheck, item: CompiledValueType, result: CompiledValueType, expected: CompiledValueType)
     case domainArgument(isFunction: Bool, expected: CompiledValueType)
     case sequenceValue(IRExpr, expected: CompiledValueType)
     case sequenceReplacement(IRExpr)
@@ -368,13 +394,12 @@ package struct TypeChecker: Sendable {
             return CompiledValidationScenario(publicActionNames: scenario.publicActionNames, name: scenario.name, displayLabel: scenario.displayLabel,
                 bindings: values,
                 expectations: scenario.expectations, deadlockExpectation: scenario.deadlockExpectation,
-                checks: scenario.checks, checkDeadlock: scenario.checkDeadlock, behavior: scenario.behavior,
-                checkingMode: scenario.checkingMode, symmetry: scenario.symmetry,
+                behavior: scenario.behavior, checkingMode: scenario.checkingMode, symmetry: scenario.symmetry,
                 fairnessProfileIndex: scenario.fairnessProfileIndex,
-                view: try scenario.view.map { try checkView($0, at: "validation.\(scenario.name).view") }, postcondition: try scenario.postcondition.map {
-                    try checkOperand($0, expected: .bool)
-                }, postconditionName: scenario.postconditionName,
-                postconditionExpectation: scenario.postconditionExpectation)
+                view: try scenario.view.map { try checkView($0, at: "validation.\(scenario.name).view") },
+                postcondition: try scenario.postcondition.map { postcondition in
+                    try postcondition.map { try checkOperand($0, expected: .bool) }
+                })
         }
         var invariants: [CompiledStatePredicate] = []
         var reachabilityProperties: [CompiledStatePredicate] = []
@@ -1284,7 +1309,7 @@ package struct TypeChecker: Sendable {
         var ancestors: [IRExpr] = []
         var completed: IRExpr?
         var operandFrames: [[Int: IRExpr]] = []
-        var caseFrames: [[CompiledCase.OperandRole: IRExpr]] = []
+        var structuredFrames: [[IRExpr.OperandRole: IRExpr]] = []
         var suspendedScopes: [TypeChecker] = []
         var checkedCalls: [CheckedCallResult] = []
         // A union tries each interpretation in its own checker scope. Resume the
@@ -1298,7 +1323,7 @@ package struct TypeChecker: Sendable {
             let results: [CompiledValueType]
             let ancestors: [IRExpr]
             let frames: [[Int: IRExpr]]
-            let caseFrames: [[CompiledCase.OperandRole: IRExpr]]
+            let structuredFrames: [[IRExpr.OperandRole: IRExpr]]
             let scopes: [TypeChecker]
             let calls: [CheckedCallResult]
             var matches: [(TypeChecker, IRExpr)] = []
@@ -1309,7 +1334,7 @@ package struct TypeChecker: Sendable {
             results = trial.results
             ancestors = trial.ancestors
             operandFrames = trial.frames
-            caseFrames = trial.caseFrames
+            structuredFrames = trial.structuredFrames
             suspendedScopes = trial.scopes
             checkedCalls = trial.calls
             completed = nil
@@ -1318,38 +1343,35 @@ package struct TypeChecker: Sendable {
             guard let expression = ancestors.last else {
                 throw CompiledValueType.diagnostic("checking", "missing checked occurrence")
             }
-            if case .caseExpr(let selection) = expression.operation {
-                guard let operands = caseFrames.last else {
-                    throw CompiledValueType.diagnostic("case", "missing CASE frame")
-                }
-                if refineOperands {
-                    let before = pending.count
-                    pending.append(.completeOccurrence(annotation))
-                    try selection.forEachOperand(reversed: true) { role, source in
-                        guard let child = operands[role] else {
-                            throw CompiledValueType.diagnostic("case", "missing checked arm operand")
-                        }
-                        let expected: CompiledValueType
-                        switch role {
-                        case .condition: expected = .bool
-                        case .value, .otherwise: expected = annotation.computationType
-                        }
-                        if child.resultType != expected {
-                            pending.append(contentsOf: [.discard, .retainCaseOperand(role), .check(source, expected: expected)])
-                        }
-                    }
-                    if pending.count > before + 1 { return }
-                    pending.removeLast()
-                }
-                let mapped = try selection.mapOperands { role, _ in
-                    guard let child = operands[role] else {
+            if refineOperands, case .caseExpr(let selection) = expression.operation {
+                let before = pending.count
+                pending.append(.completeOccurrence(annotation))
+                try selection.forEachOperand(reversed: true) { role, source in
+                    let operand = IRExpr.OperandRole.selection(role)
+                    guard let child = structuredFrames.last?[operand] else {
                         throw CompiledValueType.diagnostic("case", "missing checked arm operand")
                     }
-                    return child
+                    let expected: CompiledValueType
+                    switch role {
+                    case .condition: expected = .bool
+                    case .value, .otherwise: expected = annotation.computationType
+                    }
+                    if child.resultType != expected {
+                        pending.append(contentsOf: [.discard, .retainStructuredOperand(operand), .check(source, expected: expected)])
+                    }
                 }
+                if pending.count > before + 1 { return }
+                pending.removeLast()
+            }
+            if let mapped = try expression.mapStructuredOperands({ role, _ in
+                guard let child = structuredFrames.last?[role] else {
+                    throw CompiledValueType.diagnostic(expression.diagnosticName, "missing checked structured operand")
+                }
+                return child
+            }) {
                 _ = ancestors.popLast()
-                _ = caseFrames.popLast()
-                completed = scope.checkedOccurrence(.init(operation: .caseExpr(mapped), children: []), annotation: annotation)
+                _ = structuredFrames.popLast()
+                completed = scope.checkedOccurrence(mapped, annotation: annotation)
                 return
             }
             guard let operands = operandFrames.last else {
@@ -1382,6 +1404,14 @@ package struct TypeChecker: Sendable {
             if !children.isEmpty || annotation.call != nil { checked.children = children }
             completed = scope.checkedOccurrence(expression, annotation: checked)
         }
+        func retain(_ role: IRExpr.OperandRole) -> ExpressionCheckTask {
+            if case .ordinary(let index) = role { return .retainOperand(index) }
+            return .retainStructuredOperand(role)
+        }
+        func retained(_ role: IRExpr.OperandRole) -> IRExpr? {
+            if case .ordinary(let index) = role { return operandFrames.last?[index] }
+            return structuredFrames.last?[role]
+        }
         let initialArgumentRefinements = activeArgumentRefinements
         let initialBindingRefinements = activeBindingRefinements
         while let task = pending.popLast() {
@@ -1397,7 +1427,7 @@ package struct TypeChecker: Sendable {
                             operandFrames.append([:])
                             trials.append(UnionTrial(expression: expression, expected: expected,
                                 alternatives: alternatives[...], scope: self, pending: pending, results: results,
-                                ancestors: ancestors, frames: operandFrames, caseFrames: caseFrames,
+                                ancestors: ancestors, frames: operandFrames, structuredFrames: structuredFrames,
                                 scopes: suspendedScopes, calls: checkedCalls))
                             pending.append(.nextUnionAlternative)
                             return
@@ -1407,7 +1437,7 @@ package struct TypeChecker: Sendable {
                     switch expression.operation {
                     case .caseExpr:
                         ancestors.append(expression)
-                        caseFrames.append([:])
+                        structuredFrames.append([:])
                         pending.append(.caseOperands(.condition(0), type: expected, expected: expected))
                     case .variantSwitch:
                         // The subject first: its variant gives each arm's payload types.
@@ -1842,21 +1872,20 @@ package struct TypeChecker: Sendable {
                         ])
                     case .sequenceSelect(let binder):
                         let source = expression.children[0]
+                        let selection = SequenceBodyCheck.selection(member: binder, sequence: source, predicate: expression.children[1])
                         ancestors.append(expression)
                         operandFrames.append([:])
                         pending.append(contentsOf: [
-                            .sequenceBodyContext(binder: binder, source: 0, expected: expected),
+                            .sequenceBodyContext(selection, expected: expected),
                             .sequenceContext(element: .unknown, source: source), .check(source, expected: .unknown),
                         ])
-                    case .foldFunction(let parameters, _):
-                        guard parameters.count == 2 else { throw CompiledValueType.diagnostic("fold", "expected two lambda parameters") }
-                        let source = expression.children[2]
+                    case .foldFunction(let fold):
                         ancestors.append(expression)
-                        operandFrames.append([:])
+                        structuredFrames.append([:])
                         pending.append(contentsOf: [
-                            .sequenceBodyContext(binder: parameters[0], source: 2, expected: expected),
-                            .sequenceContext(element: .unknown, source: source), .check(source, expected: .unknown),
-                            .bind(parameters[1]), .retainOperand(1), .check(expression.children[1], expected: expected),
+                            .sequenceBodyContext(.fold(fold), expected: expected),
+                            .sequenceContext(element: .unknown, source: fold.sequence), .check(fold.sequence, expected: .unknown),
+                            .bind(fold.accumulator), .retainStructuredOperand(.fold(.initial)), .check(fold.initial, expected: expected)
                         ])
                     case .setSum:
                         ancestors.append(expression)
@@ -2430,11 +2459,11 @@ package struct TypeChecker: Sendable {
                     results.append(checked.type)
                     try finish(checked, in: &self)
                     }()
-                case .retainCaseOperand(let role):
-                    guard let completed, !caseFrames.isEmpty else {
-                        throw CompiledValueType.diagnostic("case", "missing checked arm operand")
+                case .retainStructuredOperand(let role):
+                    guard let completed, !structuredFrames.isEmpty else {
+                        throw CompiledValueType.diagnostic("checking", "missing checked structured operand")
                     }
-                    caseFrames[caseFrames.count - 1][role] = completed
+                    structuredFrames[structuredFrames.count - 1][role] = completed
                 case .caseOperands(let role, let type, let expected):
                     try { () throws in
                     guard let node = ancestors.last, case .caseExpr(let selection) = node.operation else {
@@ -2454,12 +2483,12 @@ package struct TypeChecker: Sendable {
                     case .condition:
                         pending.append(contentsOf: [
                             .caseOperands(next, type: type, expected: expected),
-                            .discard, .retainCaseOperand(role), .check(operand, expected: .bool)
+                            .discard, .retainStructuredOperand(.selection(role)), .check(operand, expected: .bool)
                         ])
                     case .value, .otherwise:
                         pending.append(contentsOf: [
                             .caseValue(next, expected: expected),
-                            .retainCaseOperand(role), .check(operand, expected: type)
+                            .retainStructuredOperand(.selection(role)), .check(operand, expected: type)
                         ])
                     }
                     }()
@@ -2904,47 +2933,44 @@ package struct TypeChecker: Sendable {
                     pending.append(contentsOf: [.finishCheckedOperands(expected: expected), .result(isFunction ? .int : .bool),
                         .discard, .retainOperand(0), .check(expression.children[0], expected: isFunction ? .dictionary(key, .int) : key)])
                     }()
-                case .sequenceBodyContext(let binder, let index, let expected):
+                case .sequenceBodyContext(let scope, let expected):
                     try { () throws in
-                    guard let type = results.last, let source = ancestors.last?.children[index] else {
+                    guard let type = results.last else {
                         throw CompiledValueType.diagnostic("sequence", "missing source for bound expression")
                     }
-                    // Selection stores [sequence, predicate]. Fold stores [body, initial, sequence].
-                    let hint: CompiledValueType = if index == 0, case .array(let item) = expected { item } else { .unknown }
+                    let hint: CompiledValueType = if case .selection = scope, case .array(let item) = expected { item } else { .unknown }
                     let item = try projectionStorageType(sequenceElementType(type), expected: hint)
-                    pending.append(contentsOf: [.bindSequenceBody(binder: binder, source: index, item: item, expected: expected),
-                        .retainOperand(index), .sequenceContext(element: item, source: source)])
+                    pending.append(contentsOf: [.bindSequenceBody(scope, item: item, expected: expected),
+                        retain(scope.sequence.role), .sequenceContext(element: item, source: scope.sequence.expression)])
                     }()
-                case .bindSequenceBody(let binder, let index, let item, let expected):
-                    try { () throws in
-                    guard let expression = ancestors.last else { throw CompiledValueType.diagnostic("sequence", "missing binder body") }
+                case .bindSequenceBody(let scope, let item, let expected):
                     _ = results.popLast()
-                    bindSequenceElement(binder, type: item, source: expression.children[index])
-                    let body = index == 0 ? 1 : 0
-                    let bodyType = index == 0 ? .bool : operandFrames.last?[1]?.resultType ?? .unknown
-                    pending.append(contentsOf: [.sequenceBodyResult(binder: binder, source: index, item: item, expected: expected),
-                        .retainOperand(body), .check(expression.children[body], expected: bodyType)])
-                    }()
-                case .sequenceBodyResult(let binder, let index, let item, let expected):
-                    try { () throws in
-                    guard let body = results.popLast(), let expression = ancestors.last else {
+                    bindSequenceElement(scope.member, type: item, source: scope.sequence.expression)
+                    let bodyType: CompiledValueType = if case .fold = scope {
+                        retained(.fold(.initial))?.resultType ?? .unknown
+                    } else { .bool }
+                    pending.append(contentsOf: [.sequenceBodyResult(scope, item: item, expected: expected),
+                        retain(scope.body.role), .check(scope.body.expression, expected: bodyType)])
+                case .sequenceBodyResult(let scope, let item, let expected):
+                    guard let body = results.popLast() else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked body")
                     }
-                    pending.append(.refineBodySequence(binder: binder, source: index, item: item, result: body, expected: expected))
-                    if index == 2, operandFrames.last?[1]?.resultType != body {
-                        pending.append(contentsOf: [.discard, .retainOperand(1), .check(expression.children[1], expected: body)])
+                    pending.append(.refineBodySequence(scope, item: item, result: body, expected: expected))
+                    if case .fold(let fold) = scope, retained(.fold(.initial))?.resultType != body {
+                        pending.append(contentsOf: [.discard, .retainStructuredOperand(.fold(.initial)), .check(fold.initial, expected: body)])
                     }
-                    }()
-                case .refineBodySequence(let binder, let index, let item, let result, let expected):
+                case .refineBodySequence(let scope, let item, let result, let expected):
                     try { () throws in
-                    guard let source = operandFrames.last?[index], let expression = ancestors.last else {
+                    let sequence = scope.sequence
+                    guard let source = retained(sequence.role) else {
                         throw CompiledValueType.diagnostic("sequence", "missing checked source")
                     }
-                    let selected = bindings[binder] ?? item
-                    pending.append(contentsOf: [.finishCheckedOperands(expected: expected), .result(index == 0 ? .array(selected) : result)])
+                    let selected = bindings[scope.member] ?? item
+                    let resultType: CompiledValueType = if case .selection = scope { .array(selected) } else { result }
+                    pending.append(contentsOf: [.finishCheckedOperands(expected: expected), .result(resultType)])
                     let type = try sequenceContext(source.resultType, element: selected)
                     if source.resultType != type {
-                        pending.append(contentsOf: [.discard, .retainOperand(index), .check(expression.children[index], expected: type)])
+                        pending.append(contentsOf: [.discard, retain(sequence.role), .check(sequence.expression, expected: type)])
                     }
                     }()
                 case .sequenceReplacement(let value):

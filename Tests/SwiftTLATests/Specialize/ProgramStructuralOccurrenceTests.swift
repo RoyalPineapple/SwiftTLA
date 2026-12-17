@@ -64,6 +64,50 @@ struct ProgramStructuralOccurrenceTests {
         #expect(guardResult.authoredArmOffset == 10)
     }
 
+    @Test("Fold rewrites keep distinct occurrences and distinguish the body from an equal base")
+    func preservesFoldOperands() throws {
+        let body = IRExpr.value(.integer(2))
+        let initial = IRExpr.value(.integer(2))
+        let sequence = IRExpr.value(.tuple([.integer(9)]))
+        let fold = CompiledFold(member: .init(ordinal: 0), accumulator: .init(ordinal: 1),
+            direction: .right, body: body, initial: initial, sequence: sequence)
+        let expression = IRExpr(operation: .foldFunction(fold), resultType: .int, children: [])
+
+        var forward: [IRExpr.OperandRole] = []
+        var reverse: [IRExpr.OperandRole] = []
+        expression.forEachStructuralOperand { role, _ in forward.append(role) }
+        expression.forEachStructuralOperand(reversed: true) { role, _ in reverse.append(role) }
+        #expect(forward == [.fold(.body), .fold(.initial), .fold(.sequence)])
+        #expect(reverse == Array(forward.reversed()))
+        #expect(!body.hasSameOccurrence(as: initial))
+
+        let replacement = IRExpr.value(.integer(7))
+        let rewritten = try #require(expression.mapStructuredOperands { role, operand in
+            role == .fold(.body) ? replacement : operand
+        })
+        guard case .foldFunction(let resolved) = rewritten.operation else {
+            Issue.record("The fold lost its structured operands during rewrite")
+            return
+        }
+        #expect(resolved.member == fold.member && resolved.accumulator == fold.accumulator)
+        #expect(resolved.direction == fold.direction)
+        #expect(resolved.body.hasSameOccurrence(as: replacement))
+        #expect(resolved.initial.hasSameOccurrence(as: initial))
+        #expect(resolved.sequence.hasSameOccurrence(as: sequence))
+
+        let evaluator = IREvaluator(variableValues: [:], operators: .init())
+        #expect(try evaluator.evaluate(expression) == .integer(2))
+        #expect(try evaluator.evaluate(rewritten) == .integer(7))
+        let swapped = try #require(rewritten.mapStructuredOperands { role, operand in
+            switch role {
+            case .fold(.body): resolved.initial
+            case .fold(.initial): resolved.body
+            default: operand
+            }
+        })
+        #expect(try evaluator.evaluate(swapped) == .integer(2))
+    }
+
     @Test("PlusCal structural sites retain assignment keys, destination and both alternatives")
     func preservesAuthoredAssignmentRoles() {
         let destination = VariableID(ordinal: 0)

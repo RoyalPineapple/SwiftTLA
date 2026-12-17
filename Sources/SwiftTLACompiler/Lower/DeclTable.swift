@@ -35,7 +35,8 @@ package struct CompiledVariableLayout: Hashable, Sendable {
     package let generatedSwiftType: String?
     package let resolvedValueType: CompiledValueType?
     package let authoredSwiftType: AuthoredSwiftType?
-    package let formalName: String
+    package fileprivate(set) var preferredValue: CompiledValue?
+    package fileprivate(set) var formalName: String
     package let isControl: Bool
     package var exposesPublicState: Bool { declaration.origin == .source && !isControl }
 
@@ -103,6 +104,8 @@ package struct DeclTable: Hashable, Sendable {
     package let parameters: [CompiledParameterLayout]
     package let checkingRegisters: [CompiledCheckingRegisterLayout]
     package private(set) var variables: [CompiledVariableLayout]
+    // A selected empty State has no field on which to store its preference.
+    private(set) var hasEmptyPreferredStart = false
     private(set) var stateProperties: [CompiledPropertyLayout]
     private(set) var temporalProperties: [CompiledPropertyLayout]
     private(set) var refinementProperties: [CompiledPropertyLayout]
@@ -228,22 +231,45 @@ package struct DeclTable: Hashable, Sendable {
         generatedRefinementProperties = generatedRefinementProperties.map(resolve)
     }
 
+    mutating func bindPreferredStart(
+        _ start: [(field: String, value: StateExpr)], folding: (StateExpr, String) throws -> CompiledValue
+    ) throws {
+        func failure(_ field: String, actual: String) -> CompilationDiagnostic {
+            .init(code: .invalidFormalDeclaration, stage: .lowering, path: "variables.\(field).preferredStart",
+                expected: "exactly one preferred value for each public State field",
+                actual: actual, nextSafeAction: "Supply a complete preferred State with only its declared fields.")
+        }
+
+        var unbound = Dictionary(uniqueKeysWithValues: variables.filter(\.exposesPublicState).map {
+            ($0.declaration.name, $0.id)
+        })
+        for (field, expression) in start {
+            guard let id = unbound.removeValue(forKey: field) else {
+                throw failure(field, actual: "a repeated or undeclared public State field")
+            }
+            variables[id.ordinal].preferredValue = try folding(expression, "variables.\(field).preferredStart")
+        }
+        if let missing = unbound.values.min(by: { $0.ordinal < $1.ordinal }) {
+            throw failure(variables[missing.ordinal].declaration.name, actual: "no preferred value")
+        }
+        hasEmptyPreferredStart = start.isEmpty
+    }
+
     mutating func resolveVariableNames(reserving names: Set<String>) {
         let reserved = names.union(["Init", "Next", "Spec"]).union(tlaPredefinedIdentifierNames)
         var used = reserved.union(variables.map(\.formalName))
-        variables = variables.map { variable in
-            let stem = tlaDeclarationStem(variable.formalName)
+        for index in variables.indices {
+            let previousName = variables[index].formalName
+            let stem = tlaDeclarationStem(previousName)
             var name = stem
-            if reserved.contains(name) || stem != variable.formalName {
+            if reserved.contains(name) || stem != previousName {
                 var suffix = 2
                 while !used.insert(name).inserted {
                     name = "\(stem)__\(suffix)"
                     suffix += 1
                 }
             }
-            return .init(id: variable.id, declaration: variable.declaration, displayLabel: variable.displayLabel,
-                generatedSwiftType: variable.generatedSwiftType, resolvedValueType: variable.resolvedValueType,
-                authoredSwiftType: variable.authoredSwiftType, formalName: name, isControl: variable.isControl)
+            variables[index].formalName = name
         }
     }
 

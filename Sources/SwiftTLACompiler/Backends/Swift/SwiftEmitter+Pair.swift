@@ -10,15 +10,15 @@ import SwiftTLACompilerSupport
 extension SwiftEmitter {
     /// An expression that appends, for each queue that is not empty, the effects that wait in it.
     func waitingMessageReport(_ pair: PairedModelSurface) throws -> String {
-        try zip(pair.members, pair.queues).map { member, queue in
-            guard let slot = program.layout.variables.first(where: { $0.declaration.name == queue }),
-                  case .array(let row)? = program.variableTypes[slot.id] else {
-                throw unsupported("missing queue \(queue) of a pair")
+        try pair.members.map { member in
+            guard case .array(let row)? = program.variableTypes[member.queue] else {
+                throw unsupported("outgoing queue of pair role \(member.role)")
             }
+            let queue = variable(member.queue)
             let name = fieldRead("item", type: row, index: 0)
             let sent = String(reflecting: " · \(member.role) sent ")
-            return " + (snapshot.\(variable(slot.id)).isEmpty ? \"\" : \(sent) + "
-                + "snapshot.\(variable(slot.id)).map { item in \(name) }.joined(separator: \", \"))"
+            return " + (snapshot.\(queue).isEmpty ? \"\" : \(sent) + "
+                + "snapshot.\(queue).map { item in \(name) }.joined(separator: \", \"))"
         }.joined()
     }
 
@@ -39,13 +39,6 @@ extension SwiftEmitter {
             }) else { throw unsupported("missing state field \(name) of a pair") }
             return field.swiftIdentifier
         }
-        let queues = try pair.queues.map { name -> String in
-            guard let slot = program.layout.variables.first(where: { $0.declaration.name == name }) else {
-                throw unsupported("missing queue \(name) of a pair")
-            }
-            return variable(slot.id)
-        }
-
         // One case for each step of a model, in both directions.
         var toStep: [String] = [], fromStep: [String] = []
         for member in pair.members {
@@ -174,6 +167,9 @@ extension SwiftEmitter {
             }
             """
         let member = checked.lowercasedFirst
+        let quiet = pair.members.map {
+            "SwiftTLA._nativeIsEmpty(\(member).snapshot.\(variable($0.queue)))"
+        }.joined(separator: " && ")
         declarations += try nativeDeclarations("""
         /// The pair as the application runs it. It takes the actions of the two models only.
         public struct Machine: Sendable {
@@ -207,7 +203,7 @@ extension SwiftEmitter {
             private static var _deliveries: [\(checked).Action] { [\(deliveries.joined(separator: ", "))] }
 
             private var _isQuiet: \(nativeBoolType) {
-                \(queues.map { "SwiftTLA._nativeIsEmpty(\(member).snapshot.\($0))" }.joined(separator: " && "))
+                \(quiet)
             }
 
             /// Runs the waiting deliveries, the first queue first, until both queues are empty.

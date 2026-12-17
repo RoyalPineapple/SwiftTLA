@@ -183,13 +183,19 @@ struct PairedMachineCheckingTests {
         let steps: [Pair.Interleaving.Action] = [
             .sender_begin, .deliver_sender_reading, .deliver_sender_reading, .deliver_receiver_acknowledge
         ]
-        let expectedQueues: [Set<String>] = [["sender"], ["sender", "receiver"], ["receiver"], []]
+        let expectedQueues = [
+            " · sender sent reading(value:), reading(value:)",
+            " · sender sent reading(value:) · receiver sent acknowledge()",
+            " · receiver sent acknowledge()",
+            "",
+        ]
         for (index, action) in steps.enumerated() {
             let before = path.snapshot
             try path.send(action)
             #expect(graph.transitions[before]?.contains { $0.action == action && $0.target == path.snapshot } == true)
             let description = path.describeForReport(path.snapshot)
-            #expect(Set(["sender", "receiver"].filter { description.contains(" · \($0) sent ") }) == expectedQueues[index])
+            let queues = expectedQueues[index]
+            #expect(queues.isEmpty ? !description.contains(" sent ") : description.hasSuffix(queues))
             if index == 1 {
                 #expect(try path.isEnabled(.deliver_sender_reading))
                 #expect(try path.isEnabled(.deliver_receiver_acknowledge))

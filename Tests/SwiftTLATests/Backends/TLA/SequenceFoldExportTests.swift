@@ -279,6 +279,22 @@ extension SequenceFoldExportTests {
             .render(configuration: configuration)
     }
 
+    @Test("Lowering rejects a fold with no accumulator parameter")
+    func requiresTwoFoldParameters() throws {
+        let fold = StateExpr.foldFunction(.init(parameters: ["item"], body: .variable("item")),
+            initial: .int(3), sequence: .tupleLiteral([.int(8)]))
+        let spec = canonicalTestSpec(variables: [("result", .value(.int(0)))],
+            actions: [("assignFold", .assign(.named("result"), fold), [])])
+        do {
+            _ = try spec.compile()
+            Issue.record("A one-parameter fold reached the IR")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.stage == .lowering)
+            #expect(diagnostic.path == "nativeMachine.fold")
+            #expect(diagnostic.actual == "expected two lambda parameters")
+        }
+    }
+
     @Test("Fallible fold assignments and lexical bindings use one returned cell")
     func checkedFoldUsesOneCell() throws {
         let lambda = FormalLambda(parameters: ["item", "accumulated"],

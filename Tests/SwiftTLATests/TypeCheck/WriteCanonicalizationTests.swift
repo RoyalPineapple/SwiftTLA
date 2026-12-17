@@ -54,6 +54,78 @@ import Testing
             bindings: [], targets: ["x", "x", "y", "x", "z"])
     }
 
+    @Test("Reassociating a scheduled choice changes the identity of its failure arms")
+    func reassociatedWriteArms() throws {
+        let first = AlgorithmStatementModel.set(target: .root("result"),
+            value: .integerDivide(.int(1), .variable("divisor")))
+        let second = AlgorithmStatementModel.set(target: .root("result"), value: .int(2))
+        let third = AlgorithmStatementModel.set(target: .root("result"), value: .int(3))
+        func compile(_ alternatives: AlgorithmStatementModel) throws -> IRProgram {
+            var spec = TLASpec(name: "WriteArmIdentity", variables: [
+                .init(name: "result", initial: .int(0)), .init(name: "divisor", initial: .int(0))
+            ], actions: [], invariants: [])
+            spec.sourceAtomicSteps = [.init(model: .init(label: .init(name: "pick"), statements: [alternatives]))]
+            return try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
+        }
+
+        let left = try compile(.either([.either([first], [second])], [third]))
+        let right = try compile(.either([first], [.either([second], [third])]))
+        #expect(left.identity != right.identity)
+        for (program, arm, otherArm) in [(left, 2, 0), (right, 0, 2)] {
+            let action = try #require(program.behavior.actions.first)
+            let module = try program.renderModule().renderedModuleSource
+            let history = try #require(module.split(separator: "\n").first {
+                $0.hasPrefix("__SwiftTLAActionFailureHistory\(action.id.ordinal) == ")
+            })
+            #expect(history.contains("branch |-> \(arm), site |-> "))
+            #expect(!history.contains("branch |-> \(otherArm), site |-> "))
+            #expect(history.contains("payload |-> <<\"divisionByZero\">>"))
+        }
+    }
+
+    @Test("A Boolean guard's equivalent grouping retains the linear scheduled write identity")
+    func linearWritePreservesGuardNormalization() throws {
+        func compile(_ guardCondition: StateExpr) throws -> IRProgram {
+            let fields: [NamedVar] = ["ready", "left", "right"].map { .init(name: $0, initial: .bool(true)) }
+            var spec = TLASpec(name: "LinearWriteGuardIdentity", variables: fields + [
+                .init(name: "result", initial: .int(0)), .init(name: "divisor", initial: .int(0))
+            ], actions: [], invariants: [])
+            spec.sourceAtomicSteps = [.init(model: .init(label: .init(name: "pick"), statements: [
+                .when(guardCondition),
+                .set(target: .root("result"), value: .integerDivide(.int(1), .variable("divisor")))
+            ]))]
+            return try Pipeline.typedIR(Pipeline.lower(spec), types: SourceTypeResolver())
+        }
+
+        let ready = StateExpr.variable("ready"), left = StateExpr.variable("left"), right = StateExpr.variable("right")
+        let factored = try compile(.and(ready, .or(left, right)))
+        let distributed = try compile(.or(.and(ready, left), .and(ready, right)))
+        #expect(factored.identity == distributed.identity)
+
+        for program in [factored, distributed] {
+            let action = try #require(program.behavior.actions.first)
+            let module = try program.renderModule().renderedModuleSource
+            let history = try #require(module.split(separator: "\n").first {
+                $0.hasPrefix("__SwiftTLAActionFailureHistory\(action.id.ordinal) == ")
+            })
+            #expect(history.contains("branch |-> 0, site |-> "))
+            #expect(history.contains("payload |-> <<\"divisionByZero\">>"))
+        }
+    }
+
+    @Test("Reassociating an unscheduled disjunction preserves its transition identity")
+    func relationalDisjunctionIdentity() throws {
+        let choices = (1...3).map { ActionExpr.assign(.named("result"), .int($0)) }
+        func compile(_ body: ActionExpr) throws -> LoweredModule {
+            try TLASpec(name: "RelationalChoiceIdentity", variables: [.init(name: "result", initial: .int(0))],
+                        actions: [.init(name: "pick", body: body)], invariants: []).compile()
+        }
+
+        let left = try compile(.or(.or(choices[0], choices[1]), choices[2]))
+        let right = try compile(.or(choices[0], .or(choices[1], choices[2])))
+        #expect(left.identity == right.identity)
+    }
+
     private func ordinaryStep(firstTarget: String) -> AtomicStep {
         let statements: [AlgorithmStatementModel] = [
             .set(target: .root(firstTarget), value: .int(1)),

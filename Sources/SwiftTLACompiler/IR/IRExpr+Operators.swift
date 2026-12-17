@@ -81,6 +81,35 @@ package struct CompiledCase: Hashable, Sendable {
     }
 }
 
+/// A sequence fold binds its member and accumulator only in the combination body.
+package struct CompiledFold: Hashable, Sendable {
+    enum OperandRole: Hashable { case body, initial, sequence }
+
+    let member: BinderID
+    let accumulator: BinderID
+    let direction: SequenceFoldDirection
+    let body: IRExpr
+    let initial: IRExpr
+    let sequence: IRExpr
+
+    func forEachOperand(reversed: Bool, _ visit: (OperandRole, IRExpr) throws -> Void) rethrows {
+        if reversed {
+            try visit(.sequence, sequence)
+            try visit(.initial, initial)
+            try visit(.body, body)
+        } else {
+            try visit(.body, body)
+            try visit(.initial, initial)
+            try visit(.sequence, sequence)
+        }
+    }
+
+    func mapOperands(_ transform: (OperandRole, IRExpr) throws -> IRExpr) rethrows -> Self {
+        try .init(member: member, accumulator: accumulator, direction: direction,
+            body: transform(.body, body), initial: transform(.initial, initial), sequence: transform(.sequence, sequence))
+    }
+}
+
 private struct CompiledDependencyScope {
     var operatorBindings: [OperatorID: CompiledDependencyBinding<CompiledFormalOperator>] = [:]
     var valueBindings: [BinderID: CompiledDependencyBinding<IRExpr>] = [:]
@@ -619,8 +648,7 @@ package struct CompiledFairnessCondition: Sendable {
         case actionGroup([ActionID])
         case actionCall(CompiledActionCall)
         case eachAction(ActionID)
-        case actionCallGroup([CompiledActionCall])
-        case eachActionGroup([ActionID])
+        case eachActionGroup(CompiledProcessFairnessGroup)
     }
 
     package let scope: Scope
