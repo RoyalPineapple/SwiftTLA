@@ -71,6 +71,35 @@ struct NativeWriteHistory {
     }
 }
 
+extension IRExpr {
+    /// Whether evaluation can raise a failure that `NativeMachineEvaluationError.isModelEvaluationFailure` accepts.
+    /// An operation that is not listed can. A range or a mapping over it can only exceed a capacity limit,
+    /// which ends the run without a reached prefix.
+    var canRaiseModelFailure: Bool {
+        var pending = [self]
+        var visited: Set<IRExpr> = []
+        while let node = pending.popLast() {
+            guard visited.insert(node).inserted else { continue }
+            switch node.operation {
+            case .value, .boundValue, .stateVariable, .controlLocation,
+                 .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
+                 .and, .or, .not, .ifThenElse, .letValue,
+                 .setLiteral, .tupleLiteral, .recordLiteral, .integerRange, .functionLiteral: break
+            case .sequenceFromFunction where node.children[0].mapsOneBasedRange: break
+            default: return true
+            }
+            pending += node.children
+        }
+        return false
+    }
+
+    /// `[i \in 1..n |-> e]`, which always has a sequence's domain.
+    private var mapsOneBasedRange: Bool {
+        guard case .functionLiteral = operation, let domain = children.first, domain.operation == .integerRange else { return false }
+        return domain.children[0].operation == .value(.integer(1))
+    }
+}
+
 extension SwiftEmitter {
     func reachedWriteSource(_ definition: IRDefinition, value: String, type: CompiledValueType) throws -> String {
         guard case .write(let binder, let target, _) = definition else { return "" }

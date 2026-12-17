@@ -625,18 +625,13 @@ struct GeneratedAtomicUpdateProofTests {
         \s* var \s+ result: \s* \[Snapshot\] \s* = \s* \[\]
         \s* var \s+ failures: \s* \[SwiftTLA\.InitialEvaluationFailure\] \s* = \s* \[\]
         \s* var \s+ evaluatingInitializerOrdinal: \s* \#(integerType)\?
-        \s* var \s+ evaluatingInitialBindings: \s* @Sendable \s* \(\) \s* throws \s* -> \s* SwiftTLA\.TLAStateProjection
+        \s* let \s+ evaluatingInitialBindings: \s* @Sendable \s* \(\) \s* throws \s* -> \s* SwiftTLA\.TLAStateProjection
         \s* = \s* \{ \s* try \s+ SwiftTLA\._nativeFormalProjection \( \s* \[\] \) \s* \}
         \s* try \s+ SwiftTLA\._visitNativeInitialBranch \s* \( \s* \{
-        \s* evaluatingInitialBindings \s* = \s* \{ \s* try \s+ SwiftTLA\._nativeFormalProjection \( \s* \[\] \) \s* \}
         \s* evaluatingInitializerOrdinal \s* = \s* 0
         \s* let \s+ _value_first_0: \s* \#(integerType) \s* = \s* (-?[0-9]+)
         \s* evaluatingInitializerOrdinal \s* = \s* nil
         \s* guard \s+ SwiftTLA\._nativeIntInitialMatches \( _selectedInitial\?\.first, \s* _value_first_0 \) \s* else \s* \{ \s* return \s* \}
-        \s* evaluatingInitialBindings \s* = \s* \{ \s* \[_value_first_0\] \s+ in
-        \s* try \s+ SwiftTLA\._nativeFormalProjection \( \s* \[
-        SwiftTLA\._nativeFormalProjectionEntry\(Self\.__swifttlaFormalProjectionTokens,\s*at:\s*0,
-        \s* value: \s* SwiftTLA\._nativeFormalInt\(_value_first_0\) \) \] \) \s* \}
         \s* evaluatingInitializerOrdinal \s* = \s* 1
         \s* let \s+ _value_second_1: \s* \#(integerType) \s* = \s* (-?[0-9]+)
         \s* evaluatingInitializerOrdinal \s* = \s* nil

@@ -19,8 +19,8 @@ struct GeneratedInitialStateNestingTests {
             InitialStatesFinder.find(in: $0)
         }.first)
         // `func _initialStates(...) throws -> Outcomes<Snapshot> {` is two levels; the branch
-        // closure, a local branch function, its `for` loop and the visit call inside it, and the
-        // widest binding projection, `{ [...] in f([g(_, value: h(x))]) }`, add the rest.
+        // closure, a local branch function, its `for` loop and the visit call inside it add
+        // the rest. A model with a fallible initializer also has `{ [...] in f([g(_, value: h(x))]) }`.
         #expect(Self.maximumNesting(initialStates) <= 9)
         // What the tool parses again: each member as its own text, with the default limit.
         for member in members {

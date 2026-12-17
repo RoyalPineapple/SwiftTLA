@@ -801,18 +801,36 @@ extension SwiftEmitter {
         return declarations
     }
 
-    private func initialFailureBindingsSource(
-        _ prefix: ArraySlice<(variable: VariableID, initialization: CompiledVariableInitialization)>,
-        fragments: NativeExpressionFragments
+    private static let initialPrefixType = "@Sendable () throws -> [SwiftTLA.TLAStateProjection.Entry]"
+
+    /// An immutable closure over the values `added` since `earlier`, in the scope of the branch that bound them.
+    /// The next failure reads it through `evaluatingInitialBindings`. A sibling branch declares its own.
+    private func initialPrefixSource(
+        _ added: ArraySlice<(variable: VariableID, initialization: CompiledVariableInitialization)>,
+        extending earlier: String?, named name: String, fragments: NativeExpressionFragments
     ) throws -> String {
-        let captures = prefix.map { variable($0.variable) }
-        let entries = try prefix.map { entry in
+        let captures = (earlier.map { [$0] } ?? []) + added.map { variable($0.variable) }
+        let entries = try added.map { entry in
             let value = try formalValue(variable(entry.variable), type: program.variableTypes[entry.variable]!)
             let projected = fragments.insert(value)
             return "SwiftTLA._nativeFormalProjectionEntry(Self.__swifttlaFormalProjectionTokens, at: \(entry.variable.ordinal), value: \(projected))"
+        }.joined(separator: ", ")
+        let body = if let earlier {
+            """
+            var entries = try \(earlier)()
+            SwiftTLA._nativeAppendContents(&entries, [\(entries)])
+            return entries
+            """
+        } else {
+            "return [\(entries)]"
         }
-        let capture = captures.isEmpty ? "" : "[" + captures.joined(separator: ", ") + "] in "
-        return "{ \(capture)try SwiftTLA._nativeFormalProjection([\(entries.joined(separator: ", "))]) }"
+        return """
+        let \(name): \(Self.initialPrefixType) = { [\(captures.joined(separator: ", "))] in
+            \(body)
+        }
+        evaluatingInitialBindings = { [\(name)] in try SwiftTLA._nativeFormalProjection(\(name)()) }
+
+        """
     }
 
     /// The statements before one variable's scope, and the scope itself. A selection keeps the
@@ -833,14 +851,33 @@ extension SwiftEmitter {
     }
 
     private mutating func initialStateSource(arguments: String, fragments: NativeExpressionFragments) throws -> (
-        code: String, scopes: [InitialScope]
+        code: String, scopes: [InitialScope], observesPrefix: Bool
     ) {
         var code = ""
         var scopes: [InitialScope] = []
-        for (index, initialization) in program.behavior.initializations.enumerated() {
+        let initializations = program.behavior.initializations
+        // A reached prefix is read only by a model failure of the next initializer, or of the selected
+        // invariant after the last one. Conversions of a selected or published state throw other errors.
+        var observers: [Bool] = initializations.map { entry in
+            switch entry.initialization {
+            case .value(let expression), .memberOf(let expression): expression.canRaiseModelFailure
+            }
+        }
+        let invariant = program.behavior.invariants.first { $0.id == program.behavior.initialInvariant }
+        observers.append(invariant?.predicate.expression.canRaiseModelFailure ?? false)
+        // The branch's latest prefix closure, and the number of initializers it covers.
+        var prefix: String?
+        var covered = 0
+        func observePrefix(before index: Int) throws -> String {
+            guard observers[index], index > covered else { return "" }
+            let name = "_initialPrefix\(index)"
+            defer { (prefix, covered) = (name, index) }
+            return try initialPrefixSource(initializations[covered..<index], extending: prefix, named: name, fragments: fragments)
+        }
+        for (index, initialization) in initializations.enumerated() {
             let type = program.variableTypes[initialization.variable]!
             let name = variable(initialization.variable)
-            code += "evaluatingInitialBindings = \(try initialFailureBindingsSource(program.behavior.initializations.prefix(index), fragments: fragments))\n"
+            code += try observePrefix(before: index)
             switch initialization.initialization {
             case .value(let expression):
                 code += "evaluatingInitializerOrdinal = \(initialization.variable.ordinal)\n"
@@ -925,8 +962,11 @@ extension SwiftEmitter {
                 } else {
                     candidates = candidateSource
                 }
-                let bound = try program.behavior.initializations.prefix(index + 1).map {
+                var bound = try initializations.prefix(index + 1).map {
                     (name: variable($0.variable), type: try swiftType(program.variableTypes[$0.variable]!))
+                }
+                if let prefix, observers[(index + 1)...].contains(true) {
+                    bound.append((name: prefix, type: "@escaping " + Self.initialPrefixType))
                 }
                 scopes.append(.branch(
                     prefix: code, variable: name, candidates: candidates,
@@ -936,13 +976,13 @@ extension SwiftEmitter {
         }
         if let selected = program.behavior.initialInvariant {
             let arguments = arguments.isEmpty ? "" : ", " + arguments
-            code += "evaluatingInitialBindings = \(try initialFailureBindingsSource(program.behavior.initializations[...], fragments: fragments))\n"
+            code += try observePrefix(before: initializations.count)
             code += "let candidate = \(executionState(values: variable))\n"
             code += "if try Self._invariant\(selected.ordinal)(in: candidate, atLevel: 0\(arguments)) { SwiftTLA._appendNativeOutcome(&result, candidate) }\n"
         } else {
             code += "SwiftTLA._appendNativeOutcome(&result, \(executionState(values: variable)))\n"
         }
-        return (code, scopes)
+        return (code, scopes, prefix != nil)
     }
 
     private func initialBranch(_ body: CodeBlockItemListSyntax) throws -> CodeBlockItemSyntax {
@@ -1025,7 +1065,7 @@ extension SwiftEmitter {
         var result: [Snapshot] = []
         var failures: [SwiftTLA.InitialEvaluationFailure] = []
         var evaluatingInitializerOrdinal: \(nativeIntType)?
-        var evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = { try SwiftTLA._nativeFormalProjection([]) }
+        \(source.observesPrefix ? "var" : "let") evaluatingInitialBindings: @Sendable () throws -> SwiftTLA.TLAStateProjection = { try SwiftTLA._nativeFormalProjection([]) }
         """).statements
         let branch = try initialBranch(body.body).with(\.leadingTrivia, .newlines(1))
         let returning = Parser.parse(source: "return SwiftTLA._nativeInitialOutcomes(states: result, failures: failures)")
