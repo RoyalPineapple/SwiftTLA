@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct ReachabilityExportModel {
     var value = 0
 
-    @Process("counter", label: "Counter") mutating func run() async throws {
+    @Process("counter", label: "Counter") static func run() async throws {
         while true { try await advance() }
     }
 

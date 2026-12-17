@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct SelectedChecksModel {
     var value: Int = anyOf(Set([0, 1]))
 
-    @Process("Advance") mutating func loop() async throws {
+    @Process("Advance") static func loop() async throws {
         while true { try await advance() }
     }
 

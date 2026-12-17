@@ -8,9 +8,9 @@ struct PendingScan {
     @Control var saved = 0
 
     @Process
-    mutating func countTwice() async {
-        let result = await scan()
-        await record(result)
+    static func countTwice() async throws {
+        let result = try await scan()
+        try await record(result)
     }
 
     @TLAName("Scan")
@@ -39,9 +39,9 @@ struct FailingTurn {
     var amount = 9_223_372_036_854_775_807
 
     @Process
-    mutating func transfer() async {
-        await prepare()
-        await increment()
+    static func transfer() async throws {
+        try await prepare()
+        try await increment()
     }
 
     mutating func prepare() { prepared = true }
@@ -61,9 +61,9 @@ struct InterleavedTurns {
     var participants: ClosedRange<Int> { 1...2 }
 
     @Process
-    mutating func collect(@In(\Self.participants) id: Int) async {
-        let contribution = await reserve(id)
-        await record(id, value: contribution)
+    static func collect(@In(\Self.participants) id: Int) async throws {
+        let contribution = try await reserve(id)
+        try await record(id, value: contribution)
     }
 
     mutating func reserve(_ id: Int) -> Progress<Int> {

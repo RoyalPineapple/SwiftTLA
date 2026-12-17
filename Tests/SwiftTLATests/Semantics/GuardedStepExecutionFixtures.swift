@@ -7,9 +7,9 @@ struct GuardedAlgorithm {
     var value = 0
 
     @Process("guardedAlgorithm")
-    mutating func run() async throws {
+    static func run() async throws {
         try await choose()
-        await finish()
+        try await finish()
     }
 
     mutating func choose() throws {
@@ -32,9 +32,9 @@ struct GuardedProcesses {
     var nodes: Set<Node> { Set(Node.allCases) }
 
     @Process("guardedProcesses")
-    mutating func run(@In(\Self.nodes) node: Node) async throws {
+    static func run(@In(\Self.nodes) node: Node) async throws {
         try await enter(node)
-        await finish(node)
+        try await finish(node)
     }
 
     mutating func enter(_ node: Node) async throws {
@@ -78,7 +78,7 @@ struct CheckedGuardOverflow {
     var count: Int = anyOf(Set([1, 9_223_372_036_854_775_807]))
 
     @Process("algorithm")
-    mutating func run() async throws { try await advance() }
+    static func run() async throws { try await advance() }
 
     mutating func advance() throws {
         try require(count + 1 > 0)

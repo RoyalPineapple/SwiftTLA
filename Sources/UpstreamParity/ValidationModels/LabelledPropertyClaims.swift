@@ -5,8 +5,8 @@ import SwiftTLAMacros
 package struct LabelledPropertyClaims {
     package var value = 0
 
-    @Process("Loop") mutating func loop() async {
-        while true { await stay() }
+    @Process("Loop") static func loop() async throws {
+        while true { try await stay() }
     }
 
     @TLAName("stay") func stay() {}

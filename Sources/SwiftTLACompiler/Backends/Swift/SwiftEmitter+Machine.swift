@@ -248,6 +248,7 @@ extension SwiftEmitter {
                 configurationArguments: appendedArguments, body: bodies[action.id]))
         }
         if let build = authoredModelFunction(configurationParameters: appendedParameters) { declarations += try nativeDeclarations(build) }
+        if let control = try authoredProcessDeclarations() { declarations += try nativeDeclarations(control) }
         declarations += try dispatchDeclarations(configurationArguments: appendedArguments, bodies: bodies)
         if !api.actions.isEmpty {
             let entry: DeclSyntax
@@ -1487,6 +1488,37 @@ extension SwiftEmitter {
         """
     }
 
+    /// The table of the author's process function and the location of each turn it can stand at.
+    func authoredProcessDeclarations() throws -> String? {
+        guard stepsThroughAuthoredMethods, let process = model.surface.authoredStruct?.process else { return nil }
+        let cases = try process.turns.enumerated().map { index, turn in
+            "case \(index): return _ControlLocation.location\(try turnLocation(named: turn.name).ordinal)"
+        }.joined(separator: "\n")
+        let done = program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
+        let finished = done.map { "return _ControlLocation.location\($0.id.ordinal)" }
+            ?? #"Swift.preconditionFailure("The process function returned, but the model has no finished position.")"#
+        return """
+        private static let _processControl = SwiftTLA._AuthoredProcessControl()
+        private static func _turnLocation(_ turn: Swift.Int) throws -> _ControlLocation {
+            switch turn {
+            \(cases)
+            default: \(finished)
+            }
+        }
+        """
+    }
+
+    /// The control location at which the process stands before the turn method `name` runs.
+    private func turnLocation(named name: String) throws -> ControlLocationID {
+        guard let api = model.api.actions.first(where: { $0.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`")) == name }) else {
+            throw unsupported("process turn '\(name)' has no action")
+        }
+        let formal = program[api.compiledAction].declaration.name
+        let matches = program.layout.controlLocations.filter { $0.sourceName == formal }
+        guard matches.count == 1, let location = matches.first else { throw unsupported("process turn '\(name)' has no single control location") }
+        return location.id
+    }
+
     /// The author's method that `action` runs, when the machine steps through it.
     func authoredMethod(of action: ActionID) -> (name: String, labels: [String?])? {
         guard stepsThroughAuthoredMethods, let authored = model.surface.authoredStruct,
@@ -1497,33 +1529,131 @@ extension SwiftEmitter {
     }
 
     /// The step of `action` as one call of the author's method on a copy of the author's struct.
-    func authoredStepBody(_ action: CompiledAction, configurationArguments: String) -> String? {
+    /// The key under which the position of the process that takes `action` is stored: what the turn's own entry guard reads.
+    /// Nil for a model with one process, whose position is one value.
+    private mutating func processKey(of action: CompiledAction, counter: VariableID) throws -> String? {
+        var work = [action.body]
+        while let node = work.popLast() {
+            switch node {
+            case .and(let left, let right):
+                work.append(right)
+                work.append(left)
+            case .guard_(let value):
+                guard value.operation == .equal, let position = value.children.first else { continue }
+                if position.operation == .stateVariable(counter) { return nil }
+                if position.children.count == 2, position.children[0].operation == .stateVariable(counter) {
+                    return try expression(position.children[1])
+                }
+            default:
+                continue
+            }
+        }
+        throw unsupported("a process turn without the guard that reads its position")
+    }
+
+    mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
         guard let (name, labels) = authoredMethod(of: action.id) else { return nil }
         let arguments = zip(labels, action.bindings).map { label, binding in
             label.map { "\($0): \(binder(binding.binder))" } ?? binder(binding.binder)
         }.joined(separator: ", ")
         // State holds the author's own types, so each property moves as it is.
-        let load = model.api.variables.map { "_model.\($0.swiftIdentifier) = state.state.\($0.swiftIdentifier)" }.joined(separator: "\n")
+        // A control field is the author's stored property too. The snapshot keeps it outside State, in the type generated code computes with.
+        let control = program.layout.variables.filter { stateMemberNames[$0.id] == nil && $0.declaration.origin == .source }
+        let load = try (model.api.variables.map { "_model.\($0.swiftIdentifier) = state.state.\($0.swiftIdentifier)" } + control.map {
+            "_model.`\($0.declaration.name)` = \(try authoredControlValue($0.id, from: "state." + variable($0.id)))"
+        }).joined(separator: "\n")
         let fields = model.api.variables.map { "\($0.argumentLabel): _next.\($0.swiftIdentifier)" }.joined(separator: ", ")
-        let successor = "Snapshot(state: State(\(fields)))"
+        // What the successor snapshot holds for each variable outside State.
+        var kept: [VariableID: String] = [:]
+        for field in control { kept[field.id] = try nativeControlValue(field.id, from: "_next.`\(field.declaration.name)`") }
+        // The requests a run made through `effects` become the state's list of requests, as the machine stores them.
+        let effects = program.layout.variables.first { $0.declaration.name == TransitionEffectOperand.root }
+        var rows = ""
+        if let effects {
+            guard case .array(let row) = program.variableTypes[effects.id], case .tuple(let rowFields) = row, rowFields.count == 2,
+                  case .array(let operand) = rowFields[1] else { throw unsupported("invalid transition effect observation layout") }
+            let lanes = ["lanes.tag", "lanes.integer", "SwiftTLA._authoredEffectText(lanes.string)", "lanes.boolean"]
+            let argument = lanes.indices.map { fieldArgument(lanes[$0], type: operand, index: $0) }.joined(separator: ", ")
+            let signature = fieldArgument("SwiftTLA._authoredEffectText(item.signature)", type: row, index: 0)
+            rows = """
+            let _rows = try _effects.map { item in
+                let _arguments = try item.arguments.map { argument in
+                    let lanes = argument._lanes
+                    return \(try swiftType(operand))(\(argument))
+                }
+                return \(try swiftType(row))(\(signature), \(fieldArgument("_arguments", type: row, index: 1)))
+            }
+            """
+            kept[effects.id] = "_rows"
+        }
+        // A turn of a process runs only where its process stands at it. The author's process function then says where the
+        // process goes: the machine asks it with the turn's result.
+        var entry = "", destination = "", call = "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))"
+        if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
+           let process = model.surface.authoredStruct?.process {
+            let slot = "state." + variable(counter.id)
+            if let index = process.turns.firstIndex(where: { $0.name == name }) {
+                let here = "_ControlLocation.location\(try turnLocation(named: name).ordinal)"
+                let member = process.hasParameter ? action.bindings.first.map { binder($0.binder) } : nil
+                let key = try processKey(of: action, counter: counter.id)
+                let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
+                entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
+                let argument = member.map { (process.label.map { $0 + ": " } ?? "") + $0 } ?? ""
+                entry += "\nlet _process: @Sendable () async throws -> Swift.Void = "
+                    + "{ try await \(model.surface.typeName).`\(process.name)`(\(argument)) }"
+                let after = "try Self._turnLocation(Self._processControl.next(after: \(index), running: _process))"
+                let afterValue = "try Self._turnLocation(Self._processControl.next(after: \(index), result: _value, running: _process))"
+                let next: String
+                switch process.turns[index].result {
+                case .unit:
+                    next = after
+                case .boolean:
+                    entry += "\nvar _turn: Swift.Bool = false"
+                    call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
+                    next = "try { (_value: Swift.Bool) throws -> _ControlLocation in \(afterValue) }(_turn)"
+                case .progressUnit:
+                    entry += "\nvar _turn = SwiftTLA.Progress<Swift.Void>.pending"
+                    call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
+                    next = "try { () throws -> _ControlLocation in if case .pending = _turn { return \(here) }; return \(after) }()"
+                case .progressBoolean:
+                    entry += "\nvar _turn = SwiftTLA.Progress<Swift.Bool>.pending"
+                    call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
+                    next = "try { () throws -> _ControlLocation in "
+                        + "guard case .completed(let _value) = _turn else { return \(here) }; return \(afterValue) }()"
+                }
+                destination = "let _to: _ControlLocation = \(next)"
+                kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
+            } else {
+                kept[counter.id] = slot
+            }
+        }
+        let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
+            guard let value = kept[field.id] else { throw unsupported("state outside State in a machine that runs the author's methods") }
+            return ", \(variable(field.id)): \(value)"
+        }.joined()
+        let successor = "Snapshot(state: State(\(fields))\(hidden))"
+        let visitor = effects == nil ? ") { _next in" : ", effects: { _next, _effects in"
         let configuration = configurationArguments.drop { $0 == "," || $0 == " " }
         return """
+        \(entry)
         var _model = Self._authoredModel(\(configuration))
         \(load)
         var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
-        try SwiftTLA._forEachAuthoredSuccessor(of: _model, { try SwiftTLA._authoredStep($0.`\(name)`(\(arguments))) }) { _next in
+        try SwiftTLA._forEachAuthoredSuccessor(of: _model, { \(call) }\(visitor)
+            \(rows)
+            \(destination)
             let candidate = \(successor)
             let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
             SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
             if retained { try visit(candidate) }
-        }
+        }\(effects == nil ? "" : ")")
         return []
         """
     }
 
-    func successorFunction(_ action: CompiledAction, api: GeneratedMachineAPI.Action, configurationParameters: String, configurationArguments: String, body stepBody: StepBody?) throws -> DeclSyntax {
+    mutating func successorFunction(_ action: CompiledAction, api: GeneratedMachineAPI.Action, configurationParameters: String, configurationArguments: String, body stepBody: StepBody?) throws -> DeclSyntax {
         let fieldArgument = fieldIdentityArgument(action.id)
         let parameters: String
         if let fieldArgument {
@@ -1591,7 +1721,7 @@ extension SwiftEmitter {
         return DeclSyntax(stringLiteral: """
         private static func _visitSuccessors\(action.id.ordinal)(from state: Snapshot\(parameters.isEmpty ? "" : ", " + parameters)\(configurationParameters), checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
-            \(authoredStepBody(action, configurationArguments: configurationArguments) ?? body)
+            \(try authoredStepBody(action, configurationArguments: configurationArguments) ?? body)
         }
         """)
     }

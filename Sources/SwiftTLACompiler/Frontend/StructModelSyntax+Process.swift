@@ -30,14 +30,28 @@ extension StructModelSyntax {
         }
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
-        func declarations(_ turns: [ActionMethod], procedureTurns: [ActionMethod], throwing: Set<String>) -> String {
+        func declarations(_ turns: [ActionMethod], procedureTurns: [ActionMethod]) -> String {
             var source = "\n"
-            for turn in turns + procedureTurns where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {
+            // The process function is static, so each `await` of a turn calls this static twin. It asks the machine for the
+            // turn's result. The machine runs the author's instance method on the state.
+            for (index, turn) in turns.enumerated() where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {
                 let function = turn.function
                 let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
-                let effects = throwing.contains(function.name.text) ? " async throws" : " async"
+                let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
+                let handed = turn.payloadType.map { "(" + $0.trimmedDescription + ")" } ?? "Swift.Void"
                 source += """
-                private mutating func \(function.name.trimmedDescription)\(function.signature.parameterClause.trimmedDescription)\(effects)\(result) {
+                private static func \(head) async throws\(result) {
+                    try await SwiftTLA._awaitedTurn(\(index), returning: \(handed).self)
+                }
+
+                """
+            }
+            for turn in procedureTurns where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {
+                let function = turn.function
+                let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
+                let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
+                source += """
+                private static func \(head) async throws\(result) {
                     Swift.preconditionFailure("Execute the process through its generated Machine.")
                 }
 
@@ -78,9 +92,9 @@ extension StructModelSyntax {
             let parameters = try parameters(of: method)
             guard result == nil, let body = method.body, method.signature.effectSpecifiers?.asyncSpecifier != nil,
                   method.signature.effectSpecifiers?.throwsClause == nil, method.signature.returnClause == nil,
-                  method.modifiers.contains(where: { $0.name.text == "mutating" }), method.genericParameterClause == nil,
+                  method.modifiers.contains(where: { $0.name.text == "static" }), method.genericParameterClause == nil,
                   method.genericWhereClause == nil, parameters.count <= 1 else {
-                throw SourceParseDiagnostic(message: "Declare one @Process on a mutating async method with no result.",
+                throw SourceParseDiagnostic(message: "Declare one @Process on a static async method with no result.",
                     source: method.signature)
             }
             var name = method.name.sourceIdentifierName

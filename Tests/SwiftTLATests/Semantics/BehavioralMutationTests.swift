@@ -120,10 +120,10 @@ struct BehavioralMutationTests {
             struct ContinuationSeed {
                 var marker = 0
 
-                @Process mutating func run() async {
-                    await launch()
-                    await finish()
-                    await cleanup()
+                @Process static func run() async throws {
+                    try await launch()
+                    try await finish()
+                    try await cleanup()
                 }
 
                 mutating func launch() { marker = 1 }

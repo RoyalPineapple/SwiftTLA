@@ -93,17 +93,37 @@ package struct StructModelSyntax {
         let initializer = model.memberBlock.members.lazy.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
         let inputs = initializer.map { $0.signature.parameterClause.parameters.map(\.firstName.text) }
             ?? configurationFields.compactMap(name)
-        let methods = actions.filter { !$0.isProcessTurn }.map { action in
+        let methods = actions.map { action in
             (action.function.name.text, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }))
         }
         // shortcut: these words still trap when the author's method runs. Give each a real answer, then drop this scan.
-        let machineWords: Set<String> = ["isEnabled", "printValue", "randomElement", "effects", "position", "isFinished"]
-        let plain = model.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self)?.body }.allSatisfy { body in
+        let machineWords: Set<String> = ["isEnabled", "printValue", "randomElement", "position", "isFinished"]
+        let plain = actions.compactMap(\.function.body).allSatisfy { body in
             !body.tokens(viewMode: .sourceAccurate).contains { machineWords.contains($0.text) }
         }
         return .init(inputs: inputs, state: stateFields.compactMap(name), actions: Dictionary(methods) { first, _ in first },
-            readsOnlyItsState: plain)
+            readsOnlyItsState: plain, process: processFacts)
+    }
+
+    /// The process function as the machine runs it. Nil for a process whose turns hand values to later turns, and for procedures.
+    private var processFacts: GeneratedSurface.AuthoredStruct.Process? {
+        guard let process, procedures.isEmpty else { return nil }
+        var turns: [(name: String, result: GeneratedSurface.ProcessTurnKind)] = []
+        for turn in actions where turn.isProcessTurn {
+            let result: GeneratedSurface.ProcessTurnKind
+            switch turn.resultKind {
+            case .unit: result = .unit
+            case .boolean: result = .boolean
+            case .progressUnit: result = .progressUnit
+            case .progressBoolean: result = .progressBoolean
+            case .value, .optional, .progressValue: return nil
+            }
+            turns.append((turn.function.name.text, result))
+        }
+        let parameter = process.function.signature.parameterClause.parameters.first
+        return .init(name: process.function.name.text, hasParameter: parameter != nil,
+            label: parameter.flatMap { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }, turns: turns)
     }
 
     /// Every part of the model the parser reads, for finding the helper functions it calls.
@@ -406,13 +426,13 @@ package struct StructModelSyntax {
 
             private var effects: \(requests)._ModelBinding {
                 let _: \(requests).Declaration.Type = \(effectDeclaration).self
-                Swift.preconditionFailure("Issue transition effects through the generated machine.")
+                return .init()
             }
             """
         }
         if let process {
             source += process.declarations(actions.filter(\.isProcessTurn),
-                procedureTurns: procedures.filter(\.isAsync).flatMap(\.turns), throwing: throwingMethods)
+                procedureTurns: procedures.filter(\.isAsync).flatMap(\.turns))
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }

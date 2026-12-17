@@ -13,8 +13,8 @@ struct IntEnumToggleModel {
 
     var mode: Mode = .idle
 
-    @Process("algorithm", label: "Toggle") mutating func run() async {
-        while true { await toggle() }
+    @Process("algorithm", label: "Toggle") static func run() async throws {
+        while true { try await toggle() }
     }
 
     @TLAName("toggle") mutating func toggle() {
@@ -35,8 +35,8 @@ struct StringEnumToggleModel {
 
     var status: Status = .on
 
-    @Process("algorithm", label: "Toggle") mutating func run() async {
-        while true { await toggle() }
+    @Process("algorithm", label: "Toggle") static func run() async throws {
+        while true { try await toggle() }
     }
 
     @TLAName("toggle") mutating func toggle() {

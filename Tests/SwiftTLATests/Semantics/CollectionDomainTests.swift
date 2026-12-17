@@ -55,7 +55,7 @@ struct CollectionDomainTests {
             }
             private var transactions: Set<Transaction> { Self.transactionIDs }
             @Process("SlotTest")
-            mutating func transaction(@In(\Self.transactions) id: Transaction) async throws {
+            static func transaction(@In(\Self.transactions) id: Transaction) async throws {
                 try await start(id)
             }
             mutating func start(_ id: Transaction) throws {

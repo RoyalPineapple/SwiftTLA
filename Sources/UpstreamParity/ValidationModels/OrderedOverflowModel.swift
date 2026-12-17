@@ -7,8 +7,8 @@ package struct OrderedOverflowModel {
     package var next = 0
 
     @Process("algorithm", label: "OrderedOverflow")
-    mutating func run() async {
-        await advance()
+    static func run() async throws {
+        try await advance()
     }
 
     @TLAName("advance") mutating func advance() {

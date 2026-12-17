@@ -43,7 +43,7 @@ struct LanguageExecutionBoundaryTests {
         let source = """
             @TLAModel struct SuspendedTurn {
                 var value: Int = 0
-                @Process mutating func run() async { await update() }
+                @Process static func run() async throws { try await update() }
                 mutating func update() async { await wait() }
                 func wait() async {}
             }

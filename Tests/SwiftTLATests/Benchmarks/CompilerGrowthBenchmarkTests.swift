@@ -57,7 +57,7 @@ private struct GrowthSample: Sendable {
         if axis == .actions {
             let turns = actions.map { "await \($0)()" }.joined(separator: "\n")
             process = """
-                @Process("growth") mutating func run() async {
+                @Process("growth") static func run() async throws {
                     \(turns)
                 }
                 """

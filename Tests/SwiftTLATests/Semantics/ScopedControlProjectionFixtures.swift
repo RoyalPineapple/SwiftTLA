@@ -4,9 +4,9 @@ import SwiftTLAMacros
 @TLAModel
 struct ScopedControlProjectionMachine {
     @Process("algorithm")
-    mutating func run() async {
-        await start()
-        await finish()
+    static func run() async throws {
+        try await start()
+        try await finish()
     }
 
     mutating func start() async { await outer() }

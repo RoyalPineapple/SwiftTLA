@@ -9,15 +9,15 @@ struct OptionalLookupTurn {
     var total = 0
 
     @Process("Lookup")
-    mutating func run() async {
-        while let left = await choose() {
+    static func run() async throws {
+        while let left = try await choose() {
             if left {
-                await takeLeft()
+                try await takeLeft()
             } else {
-                await takeRight()
+                try await takeRight()
             }
         }
-        await finish()
+        try await finish()
     }
 
     mutating func choose() -> Bool? {

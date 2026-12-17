@@ -39,25 +39,25 @@ package struct DijkstraMutexModel {
     }
 
     @Process("DijkstraMutex")
-    mutating func compete(@In(\Self.processes) process: Process) async throws {
+    static func compete(@In(\Self.processes) process: Process) async throws {
         while true {
-            await announceIntent(process)
+            try await announceIntent(process)
             while true {
-                while await checkTurn(process) {
-                    await withdrawClaim(process)
-                    await readOwner(process)
-                    if await checkOwnerIntent(process) {
-                        await takeTurn(process)
+                while try await checkTurn(process) {
+                    try await withdrawClaim(process)
+                    try await readOwner(process)
+                    if try await checkOwnerIntent(process) {
+                        try await takeTurn(process)
                     }
-                    await retryTurn(process)
+                    try await retryTurn(process)
                 }
-                await beginPeerCheck(process)
+                try await beginPeerCheck(process)
                 if try await checkNextPeer(process) { break }
             }
-            await critical(process)
-            await releaseClaim(process)
-            await withdrawIntent(process)
-            await nonCritical(process)
+            try await critical(process)
+            try await releaseClaim(process)
+            try await withdrawIntent(process)
+            try await nonCritical(process)
         }
     }
 

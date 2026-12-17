@@ -39,8 +39,8 @@ package struct ChangRobertsModel {
     }
 
     @Process("ChangRoberts")
-    mutating func electLeader(@In(\Self.nodes) process: Int) async throws {
-        await sendIDIfInitiator(process)
+    static func electLeader(@In(\Self.nodes) process: Int) async throws {
+        try await sendIDIfInitiator(process)
         while true { try await processIncomingID(process) }
     }
 

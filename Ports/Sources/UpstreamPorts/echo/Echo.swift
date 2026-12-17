@@ -85,10 +85,10 @@ package struct EchoModel {
     }
 
     @Process("Echo")
-    mutating func echo(@In(\Self.nodes) id: NodeID) async throws {
-        await startBroadcast(id)
+    static func echo(@In(\Self.nodes) id: NodeID) async throws {
+        try await startBroadcast(id)
         try await receiveUntilAllNeighborsReply(id)
-        await acknowledgeParent(id)
+        try await acknowledgeParent(id)
     }
 
     @TLAName("n0")

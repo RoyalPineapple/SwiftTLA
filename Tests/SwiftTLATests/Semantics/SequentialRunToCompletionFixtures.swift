@@ -49,9 +49,9 @@ struct SequentialInputSum {
     }
 
     @Process("sum", label: "SequentialInputSum")
-    mutating func run() async {
-        while await add() {}
-        await record()
+    static func run() async throws {
+        while try await add() {}
+        try await record()
     }
 
     mutating func add() -> Bool {
@@ -74,8 +74,8 @@ struct SequentialDoubling {
     var rounds = 0
 
     @Process("doubling", label: "SequentialDoubling")
-    mutating func run() async {
-        while await grow() {}
+    static func run() async throws {
+        while try await grow() {}
     }
 
     mutating func grow() -> Bool {
@@ -126,8 +126,8 @@ struct SequentialTwoMemberChoice {
     var value = 0
 
     @Process("algorithm", label: "SequentialTwoMemberChoice")
-    mutating func run() async throws {
-        await prepare()
+    static func run() async throws {
+        try await prepare()
         try await pick()
     }
 
@@ -145,8 +145,8 @@ struct SequentialBlockedStep {
     var value = 0
 
     @Process("algorithm", label: "SequentialBlockedStep")
-    mutating func run() async throws {
-        await prepare()
+    static func run() async throws {
+        try await prepare()
         try await wait()
     }
 

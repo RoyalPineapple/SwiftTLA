@@ -13,9 +13,9 @@ enum SelfAssignmentTurnFixtures {
             var trail: Int = 5
             var receipt: Int = 0
 
-            @Process("Customer") mutating func run() async {
-                await keep()
-                await stamp()
+            @Process("Customer") static func run() async throws {
+                try await keep()
+                try await stamp()
             }
 
             mutating func keep() {

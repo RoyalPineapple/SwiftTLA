@@ -7,9 +7,9 @@ package struct OrderedCallModel {
     package var output = 0
 
     @Process("OrderedCall")
-    mutating func run() async {
-        await start()
-        await finished()
+    static func run() async throws {
+        try await start()
+        try await finished()
     }
 
     mutating func start() {

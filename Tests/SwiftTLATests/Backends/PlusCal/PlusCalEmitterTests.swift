@@ -440,7 +440,7 @@ struct PlusCalEmitterTests {
                 var value: Int = 0
 
                 @Process("TerminatingCounter")
-                mutating func count() async { await increment() }
+                static func count() async throws { try await increment() }
 
                 mutating func increment() { value += 1 }
 

@@ -77,6 +77,7 @@ extension EffectsExpansion {
         for (methodName, parameters) in operations {
             var inputs: [String] = [], payload: [String] = [], operands: [String] = []
             var tests: [String] = [], calls: [String] = [], bindings: [String] = [], labels: [String] = []
+            var recorded: [String] = []
             for (i, parameter) in parameters.enumerated() {
                 let (label, spelling) = parameter
                 let type = spelling.hasPrefix("Swift.") ? String(spelling.dropFirst(6)) : spelling
@@ -87,6 +88,7 @@ extension EffectsExpansion {
                 inputs.append("`\(label)` arg\(i): some SwiftTLA.TypedExpression<Swift.\(type)>")
                 payload.append("`\(label)`: Swift.\(type)")
                 operands.append(".\(tag)(arg\(i).stateExpr)")
+                recorded.append(".\(tag)(`\(label)`)")
                 tests.append("case .\(tag)(let arg\(i)) = row.arguments[\(i)]")
                 calls.append("\(label): arg\(i)")
                 bindings.append("\(label): let arg\(i)")
@@ -112,7 +114,8 @@ extension EffectsExpansion {
             """)
             modelMethods.append("""
             @discardableResult \(access)func \(caseName)(\(payload.joined(separator: ", "))) -> _Request {
-                Swift.preconditionFailure("Issue transition effects through the generated machine.")
+                SwiftTLA._recordAuthoredEffect(\(String(reflecting: signature)), [\(recorded.joined(separator: ", "))])
+                return _Request()
             }
             """)
         }
@@ -136,9 +139,9 @@ extension EffectsExpansion {
             \(access)typealias Declaration = \(isProtocol ? "any " : "")\(name)
             \(access)typealias Receiver = \(receiver)
             \(access)struct _ModelBinding {
-                private init() {}
+                \(access)init() {}
                 \(access)struct _Request {
-                    private init() {}
+                    fileprivate init() {}
                     \(access)var wasOnlyRequest: Swift.Bool {
                         Swift.preconditionFailure("Check transition effects through the generated machine.")
                     }

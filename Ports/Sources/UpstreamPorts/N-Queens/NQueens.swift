@@ -27,7 +27,7 @@ package struct NQueensModel {
     @Assumption var positiveBoardSize: Bool { boardSize > 0 }
 
     @Process("QueensPluscal")
-    mutating func placeQueens() async throws {
+    static func placeQueens() async throws {
         try await nextQueen()
     }
 

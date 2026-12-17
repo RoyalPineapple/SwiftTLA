@@ -6,8 +6,8 @@ struct BranchingControl {
     var value = 0
 
     @Process("branchingControl")
-    mutating func branch() async throws {
-        await enter()
+    static func branch() async throws {
+        try await enter()
         try await choose()
     }
 
@@ -26,7 +26,7 @@ struct BlockedControl {
     var value = 0
 
     @Process("blockedControl")
-    mutating func run() async throws {
+    static func run() async throws {
         try await wait()
     }
 
@@ -41,8 +41,8 @@ struct InvalidAssumption {
     var value = 0
 
     @Process("invalidAssumption")
-    mutating func run() async {
-        await advance()
+    static func run() async throws {
+        try await advance()
     }
 
     @TLAName("advance") mutating func advance() {

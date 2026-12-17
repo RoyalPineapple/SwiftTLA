@@ -8,7 +8,7 @@ struct RetryFairnessFamily {
     var workers: ClosedRange<Int> { 1...2 }
 
     @Process("RetryFamily")
-    mutating func serve(@In(\Self.workers) worker: Int) async throws {
+    static func serve(@In(\Self.workers) worker: Int) async throws {
         try await attempt(worker)
     }
 
@@ -46,8 +46,8 @@ struct IntermittentRetryFairness {
     var completed = false
 
     @Process("IntermittentRetry")
-    mutating func serve() async {
-        await retry()
+    static func serve() async throws {
+        try await retry()
     }
 
     mutating func retry() -> Progress<Void> {

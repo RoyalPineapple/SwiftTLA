@@ -15,8 +15,8 @@ struct ConditionalScalarScan {
     var parked: Int = 0
 
     @Process("scan", label: "ConditionalScalarScan")
-    mutating func run() async throws {
-        while await scan() {}
+    static func run() async throws {
+        while try await scan() {}
         try await settle()
     }
 

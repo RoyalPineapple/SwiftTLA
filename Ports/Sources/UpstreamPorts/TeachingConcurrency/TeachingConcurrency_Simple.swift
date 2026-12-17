@@ -23,9 +23,9 @@ package struct TeachingSimpleModel {
     @Assumption var validPopulation: Bool { processCount > 0 }
 
     @Process("Simple")
-    mutating func run(@In(\Self.processes) process: Int) async {
-        await raiseFlag(process)
-        await readPredecessor(process)
+    static func run(@In(\Self.processes) process: Int) async throws {
+        try await raiseFlag(process)
+        try await readPredecessor(process)
     }
 
     @TLAName("a")

@@ -365,9 +365,9 @@ struct OrderedAssignmentLoweringTests {
                 limit = input.count
             }
 
-            @Process("Order") mutating func run() async {
-                while await readNext() { await exchange() }
-                await finish()
+            @Process("Order") static func run() async throws {
+                while try await readNext() { try await exchange() }
+                try await finish()
             }
 
             @TLAName("Read") mutating func readNext() -> Progress<Bool> {

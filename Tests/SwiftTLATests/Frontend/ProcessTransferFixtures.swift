@@ -9,10 +9,10 @@ struct ProcessTransfer {
     var settled = 0
 
     @Process("Payment")
-    mutating func moveFunds() async {
-        await prepare()
-        await transfer()
-        await settle()
+    static func moveFunds() async throws {
+        try await prepare()
+        try await transfer()
+        try await settle()
     }
 
     mutating func prepare() -> Progress<Void> {

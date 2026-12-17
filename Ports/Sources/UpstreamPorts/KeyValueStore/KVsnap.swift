@@ -81,11 +81,11 @@ package struct KVsnapModel {
     }
 
     @Process("KVsnap")
-    mutating func transaction(@In(\Self.transactions) id: Transaction) async throws {
+    static func transaction(@In(\Self.transactions) id: Transaction) async throws {
         try await start(id)
-        await read(id)
-        await update(id)
-        await commit(id)
+        try await read(id)
+        try await update(id)
+        try await commit(id)
     }
 
     @TLAName("START")

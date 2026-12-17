@@ -34,12 +34,12 @@ package struct DiningPhilosophersModel {
     @Assumption var validTableSize: Bool { tableSize > 0 }
 
     @Process("DiningPhilosophers")
-    mutating func philosopherAtSeat(@In(\Self.seats) process: Int) async {
+    static func philosopherAtSeat(@In(\Self.seats) process: Int) async throws {
         while true {
-            if await takeTurn(process) {
-                await think(process)
+            if try await takeTurn(process) {
+                try await think(process)
             } else {
-                await eat(process)
+                try await eat(process)
             }
         }
     }

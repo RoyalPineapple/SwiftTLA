@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct OverlappingGuards {
     var value: Int = anyOf(0...2)
 
-    @Process("choices") mutating func choices() async throws { try await pick() }
+    @Process("choices") static func choices() async throws { try await pick() }
 
     mutating func pick() throws {
         let choice = try oneOf(3...5)

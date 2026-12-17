@@ -57,8 +57,8 @@ struct DirectCopyWrites {
     var y: Int = 0
 
     @Process("copies")
-    mutating func copies() async {
-        await copy()
+    static func copies() async throws {
+        try await copy()
     }
 
     mutating func copy() {

@@ -13,8 +13,8 @@ package struct ScopedReachabilityClaims {
     }
 
     @Process("Ownership")
-    mutating func ownership(@In(\Self.members) member: Int) async {
-        while true { await visit(member) }
+    static func ownership(@In(\Self.members) member: Int) async throws {
+        while true { try await visit(member) }
     }
 
     @TLAName("visit") mutating func visit(_ member: Int) {

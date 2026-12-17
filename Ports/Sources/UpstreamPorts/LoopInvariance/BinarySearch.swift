@@ -44,8 +44,8 @@ package struct BinarySearchModel {
     @Assumption var validLength: Bool { maximumSequenceLength >= 0 }
 
     @Process("BinarySearch")
-    mutating func search() async {
-        await probeMidpointOrFinish()
+    static func search() async throws {
+        try await probeMidpointOrFinish()
     }
 
     @TLAName("a")

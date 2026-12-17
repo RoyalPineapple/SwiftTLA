@@ -23,8 +23,8 @@ package struct FindHighestModel {
     @Constraint var boundedLength: Bool { values.count <= maxLength }
 
     @Process("Highest")
-    mutating func findHighest() async {
-        while await scanNextValue() {}
+    static func findHighest() async throws {
+        while try await scanNextValue() {}
     }
 
     @TLAName("lb")

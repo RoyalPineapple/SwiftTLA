@@ -52,7 +52,7 @@ struct SequentialLoopControlTests {
                     var value = 1
                     var unread = 0
 
-                    @Process("loop") mutating func run() async { await advance() }
+                    @Process("loop") static func run() async throws { try await advance() }
 
                     mutating func advance() -> Progress<Void> {
                         if value < 2 {

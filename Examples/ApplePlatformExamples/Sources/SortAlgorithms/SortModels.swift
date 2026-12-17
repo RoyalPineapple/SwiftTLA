@@ -20,11 +20,11 @@ public struct BubbleSort {
     }
 
     @Process("BubbleSort")
-    mutating func sort() async {
-        while await compare() {
-            await swap()
+    static func sort() async throws {
+        while try await compare() {
+            try await swap()
         }
-        await finish()
+        try await finish()
     }
 
     mutating func compare() -> Progress<Bool> {
@@ -89,11 +89,11 @@ public struct InsertionSort {
     }
 
     @Process("InsertionSort")
-    mutating func sort() async {
-        while await compare() {
-            await slide()
+    static func sort() async throws {
+        while try await compare() {
+            try await slide()
         }
-        await finish()
+        try await finish()
     }
 
     mutating func compare() -> Progress<Bool> {
@@ -156,11 +156,11 @@ public struct SelectionSort {
     }
 
     @Process("SelectionSort")
-    mutating func sort() async {
-        while await scan() {
-            await place()
+    static func sort() async throws {
+        while try await scan() {
+            try await place()
         }
-        await finish()
+        try await finish()
     }
 
     mutating func scan() -> Progress<Bool> {
@@ -231,20 +231,20 @@ public struct MergeSort {
     }
 
     @Process("MergeSort")
-    mutating func sort() async {
-        while await startMerge() {
-            while let takeLeftNext = await compare() {
+    static func sort() async throws {
+        while try await startMerge() {
+            while let takeLeftNext = try await compare() {
                 if takeLeftNext {
-                    await takeLeft()
+                    try await takeLeft()
                 } else {
-                    await takeRight()
+                    try await takeRight()
                 }
             }
-            while await copyBack() {
-                await copyOne()
+            while try await copyBack() {
+                try await copyOne()
             }
         }
-        await finish()
+        try await finish()
     }
 
     mutating func startMerge() -> Bool {

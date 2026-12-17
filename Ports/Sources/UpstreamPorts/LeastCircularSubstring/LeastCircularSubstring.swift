@@ -25,24 +25,24 @@ package struct LeastCircularSubstringModel {
     }
 
     @Process("LeastCircularSubstring")
-    mutating func search() async {
-        while await checkCursor() {
-            await readFailureLink()
-            while await compareAfterMatch() {
-                if await compareRotations() {
-                    await shiftCandidate()
+    static func search() async throws {
+        while try await checkCursor() {
+            try await readFailureLink()
+            while try await compareAfterMatch() {
+                if try await compareRotations() {
+                    try await shiftCandidate()
                 }
-                await followFailureLink()
+                try await followFailureLink()
             }
-            if await compareFirstCharacter() {
-                if await compareStarts() {
-                    await replaceCandidate()
+            if try await compareFirstCharacter() {
+                if try await compareStarts() {
+                    try await replaceCandidate()
                 }
-                await clearFailureLink()
+                try await clearFailureLink()
             } else {
-                await extendMatch()
+                try await extendMatch()
             }
-            await advanceCursor()
+            try await advanceCursor()
         }
     }
 

@@ -32,10 +32,10 @@ enum ContinuationFamilyFixtures {
                     @Control var saved = \(initialSaved)
 
                     @Process
-                    mutating func run() async {
-                        let \(result) = await collect()
-                        await accept(\(result))
-                        await finish()
+                    static func run() async throws {
+                        let \(result) = try await collect()
+                        try await accept(\(result))
+                        try await finish()
                     }
 
                     mutating func collect() -> Progress<Int> {

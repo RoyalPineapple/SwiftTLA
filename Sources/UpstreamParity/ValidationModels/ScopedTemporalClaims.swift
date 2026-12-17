@@ -13,8 +13,8 @@ package struct ScopedTemporalClaims {
     }
 
     @Process("Toggle")
-    mutating func toggler(@In(\Self.members) member: Int) async {
-        while true { await toggle(member) }
+    static func toggler(@In(\Self.members) member: Int) async throws {
+        while true { try await toggle(member) }
     }
 
     @TLAName("toggle") mutating func toggle(_ member: Int) {

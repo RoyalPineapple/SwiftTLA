@@ -15,7 +15,7 @@ package struct MixedStepComposition {
     }
 
     @SwiftTLAMacros.Process("Advance")
-    mutating func advancing(@In(Set<Process>([.only])) process: Process) async throws {
+    static func advancing(@In(Set<Process>([.only])) process: Process) async throws {
         while true { try await advance(process) }
     }
 

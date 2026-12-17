@@ -5,8 +5,8 @@ import SwiftTLAMacros
 struct HourRangeFixture {
     var hour: Int = -1
 
-    @Process("clock") mutating func clock() async {
-        while true { await tick() }
+    @Process("clock") static func clock() async throws {
+        while true { try await tick() }
     }
 
     mutating func tick() { hour += 1 }

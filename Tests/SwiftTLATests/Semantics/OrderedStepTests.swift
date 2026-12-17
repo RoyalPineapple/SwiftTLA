@@ -271,13 +271,13 @@ import SwiftSyntax
         @TLAModel
         struct BranchingCall {
             var value = 0
-            @Process mutating func run() async {
-                if await choose() {
-                    await start()
+            @Process static func run() async throws {
+                if try await choose() {
+                    try await start()
                 } else {
-                    await skip()
+                    try await skip()
                 }
-                await finished()
+                try await finished()
             }
             func choose() -> Bool { value == 0 }
             mutating func start() { copy(7) }

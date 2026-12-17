@@ -17,11 +17,11 @@ struct TailDroppingMerge {
             && (0..<right.count).allSatisfy { index in index == 0 || right[index - 1] <= right[index] }
     }
 
-    @Process("TailDroppingMerge") mutating func merge() async {
-        while await pick() {
-            await append()
+    @Process("TailDroppingMerge") static func merge() async throws {
+        while try await pick() {
+            try await append()
         }
-        await finish()
+        try await finish()
     }
 
     mutating func pick() -> Progress<Bool> {

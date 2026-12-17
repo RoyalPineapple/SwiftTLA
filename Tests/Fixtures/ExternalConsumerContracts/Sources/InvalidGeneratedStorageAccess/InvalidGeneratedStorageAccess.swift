@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct GeneratedStorageAccess {
     var value = 0
 
-    @Process("generatedStorageAccess") mutating func run() async throws {
+    @Process("generatedStorageAccess") static func run() async throws {
         try await advance()
     }
 

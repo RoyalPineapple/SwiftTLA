@@ -31,9 +31,9 @@ struct ProgressAliasBindingModel {
     var value: Int = 0
 
     @Process("retry")
-    mutating func run() async {
-        await advance()
-        await finish()
+    static func run() async throws {
+        try await advance()
+        try await finish()
     }
 
     private mutating func advance() -> Retry {

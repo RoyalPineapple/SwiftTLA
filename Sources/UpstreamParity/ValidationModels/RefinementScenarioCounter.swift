@@ -16,7 +16,7 @@ package struct RefinementScenarioCounter {
     @TLADomain(IntRange(1, through: 2)) package let stride: Int
     package var count = 0
 
-    @Process("Loop") mutating func loop() async throws {
+    @Process("Loop") static func loop() async throws {
         while true { try await advance() }
     }
 

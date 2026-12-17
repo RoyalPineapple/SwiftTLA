@@ -73,10 +73,10 @@ struct PublicActionExpectationTests {
         @TLAModel struct Branch {
             var value = 0
 
-            @Process("branch") mutating func run() async throws {
+            @Process("branch") static func run() async throws {
                 while true {
                     while try await choose() {}
-                    await other()
+                    try await other()
                 }
             }
 
@@ -449,8 +449,8 @@ struct PublicActionExpectationTests {
             @TLADomain(IntRange(1, through: 2)) let increment: Int
             var value: Int = 9_223_372_036_854_775_807
 
-            @Process("accumulate") mutating func run() async {
-                while true { await add() }
+            @Process("accumulate") static func run() async throws {
+                while true { try await add() }
             }
 
             mutating func add() { value += increment }

@@ -34,17 +34,17 @@ package struct BoulangerModel {
     @Assumption var validPopulation: Bool { tickets.contains(processCount) }
 
     @Process("Boulanger")
-    mutating func boulanger(@In(\Self.processes) id: Int) async throws {
+    static func boulanger(@In(\Self.processes) id: Int) async throws {
         while true {
-            await outside(id)
+            try await outside(id)
             try await beginChoosing(id)
             let maximum = try await findMaximum(id)
             try await chooseTicket(id, above: maximum)
             try await finishChoosing(id)
             while let peer = try await selectPeer(id) {
-                guard await waitForTicket(id, peer: peer) else { break }
+                guard try await waitForTicket(id, peer: peer) else { break }
             }
-            await criticalSection(id)
+            try await criticalSection(id)
             try await releaseTicket(id)
         }
     }

@@ -6,8 +6,8 @@ struct InvalidMutableProcessPopulationModel {
     var activeDevices: Set<String> = ["east", "west"]
 
     @Process("algorithm")
-    mutating func visit(@In(\Self.activeDevices) device: String) async {
-        await advance(device)
+    static func visit(@In(\Self.activeDevices) device: String) async throws {
+        try await advance(device)
     }
 
     mutating func advance(_ device: String) {}

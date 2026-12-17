@@ -10,8 +10,8 @@ public struct ClockModel {
 
     public static var initial: State { .init(hour: 0, minute: 0, second: 0) }
 
-    @Process("clock") mutating func clock() async {
-        while true { await tick() }
+    @Process("clock") static func clock() async throws {
+        while true { try await tick() }
     }
 
     mutating func tick() {

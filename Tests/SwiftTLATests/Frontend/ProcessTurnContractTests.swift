@@ -40,7 +40,7 @@ struct ProcessTurnContractTests {
         let source = """
         @TLAModel struct AwaitedAction {
             var value = 0
-            @Process("Once") mutating func once() async { await increment() }
+            @Process("Once") static func once() async throws { try await increment() }
             @Action("Increment") mutating func increment() { value += 1 }
         }
         """
@@ -57,7 +57,7 @@ struct ProcessTurnContractTests {
         let source = """
         @TLAModel struct EarlyExit {
             var count = 0
-            @Process("Count") mutating func countOnce() async { await increment() }
+            @Process("Count") static func countOnce() async throws { try await increment() }
             mutating func increment() -> Progress<Void> {
                 if count == 0 { return .pending }
                 count += 1

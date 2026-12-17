@@ -6,8 +6,8 @@ struct ProcessPositionDomainFixture {
     var observed: Set<Int> = []
     var members: Range<Int> { 0..<2 }
 
-    @Process mutating func record(@In(\Self.members) id: Int) async {
-        await mark(id)
+    @Process static func record(@In(\Self.members) id: Int) async throws {
+        try await mark(id)
     }
 
     mutating func mark(_ id: Int) {

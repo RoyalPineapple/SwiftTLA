@@ -15,8 +15,8 @@ package struct CheckedAdditionPrefixInitialModel {
     }
 
     @Process("algorithm", label: "CheckedAdditionPrefixInitial")
-    mutating func run() async {
-        await stay()
+    static func run() async throws {
+        try await stay()
     }
 
     @TLAName("stay") mutating func stay() {

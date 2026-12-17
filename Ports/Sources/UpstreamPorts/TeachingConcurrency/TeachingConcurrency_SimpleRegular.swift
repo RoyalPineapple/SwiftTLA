@@ -23,9 +23,9 @@ package struct TeachingSimpleRegularModel {
     @Assumption var validPopulation: Bool { processCount > 0 }
 
     @Process("SimpleRegular")
-    mutating func run(@In(\Self.processes) process: Int) async throws {
-        await beginWrite(process)
-        await finishWrite(process)
+    static func run(@In(\Self.processes) process: Int) async throws {
+        try await beginWrite(process)
+        try await finishWrite(process)
         try await readPredecessor(process)
     }
 

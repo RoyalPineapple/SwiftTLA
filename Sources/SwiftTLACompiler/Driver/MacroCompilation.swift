@@ -63,7 +63,21 @@ package struct GeneratedSurface: Sendable {
         package var actions: [String: Method]
         /// No action calls a word that only the machine can answer, such as `isEnabled`.
         package var readsOnlyItsState: Bool
+        /// The process function, when the machine can run it to learn which turn follows a turn.
+        package var process: Process?
+
+        package struct Process: Sendable {
+            /// The static process function and the argument label of its process identifier, `nil` for `_` or no parameter.
+            package var name: String
+            package var hasParameter: Bool
+            package var label: String?
+            /// The turns in the order the macro numbers their twins.
+            package var turns: [(name: String, result: ProcessTurnKind)]
+        }
     }
+
+    /// What an awaited turn hands back to the process function.
+    package enum ProcessTurnKind: Sendable { case unit, boolean, progressUnit, progressBoolean }
 
     package init(typeName: String) {
         self.typeName = typeName
@@ -126,11 +140,15 @@ package final class MacroCompilation: Sendable {
         api = try GeneratedMachineAPI(layout: program.layout, actions: program.behavior.actions,
             authoredActionNames: surface.authoredActionNames, payloadLabels: surface.payloadLabels)
         stepsThroughAuthoredMethods = surface.authoredStruct?.readsOnlyItsState == true && surface.pair == nil
-            && surface.effectsType == nil && program.layout.variables.allSatisfy(\.exposesPublicState)
+            && program.layout.variables.allSatisfy {
+                $0.declaration.origin == .source || $0.declaration.name == TransitionEffectOperand.root
+                    || ($0.declaration.origin == .programCounter && surface.authoredStruct?.process != nil)
+            }
         // A machine that runs the author's methods has no generated step to check against the authored fields.
         (fieldIdentityPlans, fieldIdentityProjections) = stepsThroughAuthoredMethods ? ([:], [])
             : try NativeFieldIdentityPlan.resolve(program: program, surface: surface, api: api)
-        processTransitionPlans = try NativeProcessTransitionPlan.resolve(program: program, surface: surface, api: api)
+        processTransitionPlans = stepsThroughAuthoredMethods ? [:]
+            : try NativeProcessTransitionPlan.resolve(program: program, surface: surface, api: api)
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
         try Self.rejectFormalCollisions(program: program, surface: surface)

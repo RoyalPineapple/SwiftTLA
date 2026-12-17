@@ -5,8 +5,8 @@ import SwiftTLAMacros
 struct ConstraintReachabilityCounter {
     var count = 0
 
-    @Process("counter", label: "Counter") mutating func run() async {
-        while true { await advance() }
+    @Process("counter", label: "Counter") static func run() async throws {
+        while true { try await advance() }
     }
 
     @TLAName("advance") mutating func advance() { count += 1 }
@@ -19,8 +19,8 @@ struct ConstraintBoundaryCounter {
     @TLADomain(IntRange(2, through: 3)) let safetyLimit: Int
     var count = 0
 
-    @Process("counter", label: "Counter") mutating func run() async {
-        while true { await advance() }
+    @Process("counter", label: "Counter") static func run() async throws {
+        while true { try await advance() }
     }
 
     @TLAName("advance") mutating func advance() { count += 1 }
@@ -32,8 +32,8 @@ struct ConstraintBoundaryCounter {
 struct ConstraintInitialCounter {
     var count: Int = anyOf(0...2)
 
-    @Process("counter", label: "Counter") mutating func run() async {
-        while true { await stay() }
+    @Process("counter", label: "Counter") static func run() async throws {
+        while true { try await stay() }
     }
 
     @TLAName("stay") mutating func stay() {}

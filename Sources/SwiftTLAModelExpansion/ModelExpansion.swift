@@ -123,19 +123,6 @@ extension ModelExpansion {
             }
             return []
         }
-        if declaration.is(StructDeclSyntax.self), let method = member.as(FunctionDeclSyntax.self),
-           method.signature.effectSpecifiers?.asyncSpecifier != nil {
-            let attributes = method.attributes.compactMap { $0.as(AttributeSyntax.self) }
-            if attributes.contains(where: { SourceDeclarationTypes.attributeName($0) == "Process" }) {
-                let alreadyUnavailable = attributes.contains { attribute in
-                    guard let arguments = attribute.arguments?.as(AvailabilityArgumentListSyntax.self),
-                          arguments.first?.argument.as(TokenSyntax.self)?.text == "*" else { return false }
-                    return arguments.contains { $0.argument.as(TokenSyntax.self)?.text == "unavailable" }
-                }
-                if alreadyUnavailable { return [] }
-                return [#"@available(*, unavailable, message: "Run the process through the generated Machine.")"#]
-            }
-        }
         if let action = member.as(EnumDeclSyntax.self),
            let host = declaration.asProtocol(NamedDeclSyntax.self),
            ModelSourceCompiler.modelHeader(in: declaration)?.actions == action.name.text, let facts = declarationFacts(declaration) {

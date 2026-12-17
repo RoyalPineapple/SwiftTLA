@@ -9,9 +9,9 @@ package struct HourClockModel {
     package var hr: Int = anyOf(1...12)
 
     @Process("Clock")
-    mutating func clock() async {
+    static func clock() async throws {
         while true {
-            await tick()
+            try await tick()
         }
     }
 

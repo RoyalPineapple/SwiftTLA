@@ -32,9 +32,9 @@ package struct BakeryModel {
     @Assumption var validPopulation: Bool { tickets.contains(processCount) }
 
     @Process("Bakery")
-    mutating func baker(@In(\Self.processes) id: Int) async throws {
+    static func baker(@In(\Self.processes) id: Int) async throws {
         while true {
-            await outside(id)
+            try await outside(id)
             try await beginChoosing(id)
             let maximum = try await findMaximum(id)
             try await chooseTicket(id, above: maximum)
@@ -42,7 +42,7 @@ package struct BakeryModel {
             while let peer = try await selectPeer(id) {
                 try await waitForTicket(id, peer: peer)
             }
-            await criticalSection(id)
+            try await criticalSection(id)
             try await releaseTicket(id)
         }
     }

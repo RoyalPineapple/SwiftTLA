@@ -6,7 +6,7 @@ struct GuardedEndlessLoop {
     var value = 0
 
     @Process("loop", label: "Loop")
-    mutating func run() async throws {
+    static func run() async throws {
         while true { try await advance() }
     }
 
@@ -21,8 +21,8 @@ struct FinishingLoop {
     var value = 0
 
     @Process("loop", label: "Loop")
-    mutating func run() async {
-        while await advance() {}
+    static func run() async throws {
+        while try await advance() {}
     }
 
     mutating func advance() -> Bool {

@@ -106,7 +106,7 @@ package struct MultiPaxosSMRModel {
     @Symmetry("replicaSymmetry") var replicaSymmetry: Set<Atom> { replicas }
 
     @Process("MultiPaxos")
-    mutating func replicaLoop(@In(\Self.replicas) replica: Atom) async throws {
+    static func replicaLoop(@In(\Self.replicas) replica: Atom) async throws {
         try await rloop(replica)
     }
 

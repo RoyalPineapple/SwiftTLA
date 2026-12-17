@@ -296,9 +296,9 @@ struct ProcessContinuationTests {
         let source = """
         @TLAModel struct MergeDecision {
             var remaining = 1
-            @Process("Merge") mutating func run() async {
-                while let left = await choose() {
-                    if left { await takeLeft() } else { await takeRight() }
+            @Process("Merge") static func run() async throws {
+                while let left = try await choose() {
+                    if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
             func choose() -> Bool? {
@@ -317,9 +317,9 @@ struct ProcessContinuationTests {
         let source = """
         @TLAModel struct OptionalLookup {
             var flags: [Int: Bool] = [1: false]
-            @Process("Lookup") mutating func run() async {
-                while let left = await choose() {
-                    if left { await takeLeft() } else { await takeRight() }
+            @Process("Lookup") static func run() async throws {
+                while let left = try await choose() {
+                    if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
             func choose() -> Bool? { flags[2] }
@@ -342,9 +342,9 @@ struct ProcessContinuationTests {
         let source = """
         @TLAModel struct NonBooleanDecision {
             var count = 0
-            @Process("Decide") mutating func run() async {
-                while let left = await choose() {
-                    if left { await takeLeft() } else { await takeRight() }
+            @Process("Decide") static func run() async throws {
+                while let left = try await choose() {
+                    if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
             func choose() -> Int? { 1 }

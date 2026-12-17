@@ -60,7 +60,7 @@ package struct QuicksortModel {
     }
 
     @Process("Quicksort")
-    mutating func sort() async throws {
+    static func sort() async throws {
         try await partitionOrRemoveSingleton()
     }
 

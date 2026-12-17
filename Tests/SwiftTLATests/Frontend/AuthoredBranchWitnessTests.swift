@@ -73,10 +73,10 @@ struct AuthoredBranchWitnessTests {
             var value: Int = anyOf(0...2)
             var route: Int = anyOf(0...2)
 
-            @Process("advanceValue") mutating func process() async throws {
+            @Process("advanceValue") static func process() async throws {
                 while true {
                     if try await advance() {
-                        await alternate()
+                        try await alternate()
                     }
                 }
             }

@@ -6,7 +6,7 @@ import UpstreamParity
 struct DeadlockScenarios {
     var value = 0
 
-    @Process("blocked", label: "Blocked") mutating func run() async throws {
+    @Process("blocked", label: "Blocked") static func run() async throws {
         while true { try await wait() }
     }
 
@@ -41,8 +41,8 @@ struct IncompleteCounterScenario: ModelValidationScenario {
 struct RecordedOverflowModel {
     var count = 9_223_372_036_854_775_807
 
-    @Process("algorithm", label: "RecordedOverflowModel") mutating func run() async {
-        await advance()
+    @Process("algorithm", label: "RecordedOverflowModel") static func run() async throws {
+        try await advance()
     }
 
     @TLAName("advance") mutating func advance() { count += 1 }
@@ -59,8 +59,8 @@ struct InitialFailureWithSiblingModel {
 
     init() { quotient = 1 / divisor }
 
-    @Process("algorithm", label: "InitialFailureWithSiblingModel") mutating func run() async {
-        await stay()
+    @Process("algorithm", label: "InitialFailureWithSiblingModel") static func run() async throws {
+        try await stay()
     }
 
     @TLAName("stay") mutating func stay() {}

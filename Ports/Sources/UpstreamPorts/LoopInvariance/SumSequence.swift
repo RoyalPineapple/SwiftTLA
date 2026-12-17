@@ -29,8 +29,8 @@ package struct SumSequenceModel {
     }
 
     @Process("SumSequence")
-    mutating func sumSequence() async {
-        await accumulate()
+    static func sumSequence() async throws {
+        try await accumulate()
     }
 
     @TLAName("a")

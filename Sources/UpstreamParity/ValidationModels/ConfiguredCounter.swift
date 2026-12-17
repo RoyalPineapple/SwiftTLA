@@ -13,7 +13,7 @@ package struct ConfiguredCounter {
     package var copied = 0
 
     @SwiftTLAMacros.Process("Counter")
-    mutating func count(@In(Set<Process>([.only])) id: Process) async throws {
+    static func count(@In(Set<Process>([.only])) id: Process) async throws {
         try await advance(id)
     }
 

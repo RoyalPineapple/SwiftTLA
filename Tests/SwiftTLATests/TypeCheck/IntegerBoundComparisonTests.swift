@@ -16,7 +16,7 @@ struct IntegerBoundComparisonTests {
             private static let maximum = 9_223_372_036_854_775_807
             var value = 3
 
-            @Process("program") mutating func run() async throws {
+            @Process("program") static func run() async throws {
                 while true { try await tick() }
             }
 

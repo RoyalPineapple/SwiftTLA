@@ -32,7 +32,7 @@ struct Counter {
     @Control var visits: [Node: Int] = [Node.only: 0]
 
     @Process("counterAlgorithm", label: "Counting algorithm")
-    mutating func count(@In(Set<Node>([.only])) node: Node) async throws {
+    static func count(@In(Set<Node>([.only])) node: Node) async throws {
         try await advance(node)
     }
 

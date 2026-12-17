@@ -15,8 +15,8 @@ package struct ConfiguredProcessMachine {
     }
 
     @Process("Visits")
-    mutating func visits(@In(\Self.nodes) member: Int) async {
-        await visit(member)
+    static func visits(@In(\Self.nodes) member: Int) async throws {
+        try await visit(member)
     }
 
     @TLAName("visit") mutating func visit(_ member: Int) {
@@ -49,8 +49,8 @@ package struct WeaklyFairConfiguredProcessMachine {
     }
 
     @Process("Visits")
-    mutating func visits(@In(\Self.nodes) member: Int) async {
-        while true { await visit(member) }
+    static func visits(@In(\Self.nodes) member: Int) async throws {
+        while true { try await visit(member) }
     }
 
     @TLAName("visit") mutating func visit(_ member: Int) { selected.insert(member) }
@@ -80,8 +80,8 @@ package struct StronglyFairConfiguredProcessMachine {
     }
 
     @Process("Visits")
-    mutating func visits(@In(\Self.nodes) member: Int) async {
-        while true { await visit(member) }
+    static func visits(@In(\Self.nodes) member: Int) async throws {
+        while true { try await visit(member) }
     }
 
     @TLAName("visit") mutating func visit(_ member: Int) { selected.insert(member) }
