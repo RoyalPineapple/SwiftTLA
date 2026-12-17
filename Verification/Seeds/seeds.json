@@ -472,6 +472,16 @@
     "why": "A default helper and its generated references take the host's unique name. The compiler plugin and swifttla-generate then write different Swift for the same public State."
   },
   {
+    "id": "scenario-hides-its-selected-view",
+    "construct": "a generated scenario states whether its search uses a VIEW",
+    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Validation.swift",
+    "find": "selectsView ? \"selectedView != nil\" : \"false\"",
+    "replace": "selectsView ? \"false\" : \"false\"",
+    "expect_layer": "tests",
+    "expect_test": "ScenarioDispatchAgreementTests/capturesSelectedView",
+    "why": "The search still merges by the VIEW, but the scenario claims complete snapshots. Reports and replay then treat a reduced graph as complete."
+  },
+  {
     "id": "module-closure-cycle-left-open-in-committed-machine",
     "construct": "compile-time algorithm run by the compiler: post-order closure",
     "file": "Sources/SwiftTLA/Engine/PostOrderClosure.swift",

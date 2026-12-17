@@ -81,6 +81,8 @@ extension SwiftEmitter {
         let properties = program.layout.properties
         let identifiers = properties.map { propertyCases[$0.id]! }
         let hasConfiguration = !program.layout.parameters.isEmpty
+        // `usesView` is always written, so full-state search is never inferred from a missing VIEW.
+        let selectsView = !program.behavior.validationViews.isEmpty
         var scenarios: [String] = []
         let projectionSlots = Dictionary(uniqueKeysWithValues: program.layout.variables.sorted {
             $0.formalName.utf8.lexicographicallyPrecedes($1.formalName.utf8)
@@ -220,7 +222,7 @@ extension SwiftEmitter {
                 behavior: .\(scenario.behavior.rawValue),
                 selectedFairnessProfile: \(scenario.fairnessProfileIndex.map(String.init) ?? "nil"),
                 selectedFairnessProfileName: \(profileName),
-                selectedView: \(scenario.view == nil ? "nil" : String(index)),
+                \(selectsView ? "selectedView: \(scenario.view == nil ? "nil" : String(index))," : "")
                 selectedPostcondition: \(postcondition),
                 expectations: [\(expectations.isEmpty ? ":" : expectations)],
                 deadlockExpectation: \(deadlock))
@@ -355,7 +357,7 @@ extension SwiftEmitter {
                     behavior: behavior,
                     selectedFairnessProfile: \(ordinal),
                     selectedFairnessProfileName: \(profile),
-                    selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue"),
+                    \(selectsView ? "selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue")," : "")
                     selectedPostcondition: \(postconditionSelection),
                     expectations: SwiftTLA._nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
                     deadlockExpectation: deadlock\(searchArgument), isExternal: true)
@@ -367,6 +369,9 @@ extension SwiftEmitter {
             [\(scenarios.joined(separator: ",\n"))]
         }
         """
+        let viewOperator = selectsView ? """
+            public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
+            """ : ""
         let fairnessCases = program.behavior.fairnessProfiles.indices.map { index in
             "case \(index): return try machine._fairnessProfile\(index)Conditions()"
         }
@@ -389,7 +394,7 @@ extension SwiftEmitter {
             public let behavior: ModelBehavior
             let selectedFairnessProfile: \(nativeIntType)?
             public let selectedFairnessProfileName: \(nativeStringType)?
-            let selectedView: \(nativeIntType)?
+            \(selectsView ? "let selectedView: \(nativeIntType)?" : "")
             fileprivate let selectedPostcondition: (index: \(nativeIntType), name: \(nativeStringType), expectation: ValidationExpectation)?
             public var postconditionName: \(nativeStringType)? { selectedPostcondition?.name }
             public var postconditionExpectation: ValidationExpectation? { selectedPostcondition?.expectation }
@@ -398,8 +403,8 @@ extension SwiftEmitter {
             \(canFreeze ? "fileprivate var globalFreeze: SwiftTLA.GlobalFreeze? = nil" : "")
             \(peerAPI)
             \(viewDeclarations.joined(separator: "\n"))
-            public var selectedViewOperator: \(nativeStringType)? { selectedView.map { "__SwiftTLAView" + \(nativeStringType)($0) } }
-            public var usesView: \(nativeBoolType) { selectedView != nil }\(reportDeclarations)
+            \(viewOperator)
+            public var usesView: \(nativeBoolType) { \(selectsView ? "selectedView != nil" : "false") }\(reportDeclarations)
             public var enumeratesAllInitialStates: \(nativeBoolType) { !usesSampledInitialStates }
 
             public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
