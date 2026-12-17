@@ -80,6 +80,73 @@ struct LexicalScopeBoundaryTests {
         #expect(throws: CompilationDiagnostic.self) { _ = try IRProgram(sealing: redirected) }
     }
 
+    @Test("A local call cannot pass a captured value outside the scope that declares it")
+    func sealsCapturedArgumentScope() throws {
+        let local = LocalOperator("Between", parameters: ["n"], body: .and(
+            .lessThan(.variable("lower"), .variable("n")), .lessThan(.variable("n"), .variable("upper"))))
+        let body = StateExpr.letValue("lower", .int(3), .letValue("upper", .int(9),
+            .letIn([local], .operatorApplication(.reference("Between", arity: 1), [.value(.int(7))]))))
+        var storage = try specialized(TLASpec(name: "CapturedArgument", variables: [.init(name: "count", initial: .int(0))],
+            actions: [], invariants: [.init(name: "Ordered", body: body)]))
+        _ = try IRProgram(sealing: storage)
+        let lower = try #require(storage.behavior.invariants.first?.predicate.expression)
+        guard case .letValue(let binder, _) = lower.operation, let withoutLower = lower.children.last else {
+            Issue.record("Expected the declaration of the captured value")
+            return
+        }
+        storage.behavior = storage.behavior.replacing(lower, with: withoutLower)
+        expectOutOfScope(binder, in: storage)
+    }
+
+    @Test("The domain of an action parameter can read an earlier parameter, not a later one")
+    func sealsActionParameterScope() throws {
+        var storage = try specialized(TLASpec(name: "ParameterScope", variables: [.init(name: "x", initial: .int(0))],
+            actions: [.init(name: "pick", body: .assign(.named("x"), .variable("second")), bindings: [
+                .init(name: "first", domain: .setLiteral([.int(1), .int(2)]), generatedSwiftType: "Int"),
+                .init(name: "second", domain: .integerRange(.int(1), .variable("first")), generatedSwiftType: "Int")
+            ])], invariants: []))
+        _ = try IRProgram(sealing: storage)
+        let parameters = try #require(storage.behavior.actions.first).bindings
+        try #require(parameters.count == 2)
+        let later = IRExpr(operation: .boundValue(parameters[1].binder), resultType: .int, children: [])
+        storage.behavior = storage.behavior.replacing(parameters[0].domain,
+            with: .init(operation: .setLiteral, resultType: parameters[0].domain.resultType, children: [later]))
+        expectOutOfScope(parameters[1].binder, in: storage)
+    }
+
+    @Test("A write before a choice stays readable in both alternatives")
+    func sharesPrefixWrite() throws {
+        let storage = try specialized(scheduledModel(fields: ["x", "y"], steps: [scheduledStep("pick", [
+            assigning("x", .int(1)),
+            .either([assigning("y", .variable("x"))], [assigning("y", .add(.variable("x"), .int(1)))])
+        ])]))
+        _ = try IRProgram(sealing: storage)
+        let action = try #require(storage.behavior.actions.first)
+        guard case .define(let prefix, _, let choice) = action.body else {
+            Issue.record("Expected the shared write before the choice")
+            return
+        }
+        var readers: [IRExpr] = []
+        _ = choice.traverse(scope: .init(), mode: .read, observe: { _, _ in }) { expression, _, role in
+            let reads = [expression] + expression.children
+            if case .value = role, reads.contains(where: { $0.operation == .boundValue(prefix.binder) }) { readers.append(expression) }
+            return expression
+        }
+        #expect(readers.count == 2)
+    }
+
+    private func expectOutOfScope(_ binder: BinderID, in storage: IRProgram.Storage) {
+        do {
+            _ = try IRProgram(sealing: storage)
+            Issue.record("Published a read outside the scope of its declaration")
+        } catch let diagnostic as CompilationDiagnostic {
+            #expect(diagnostic.path.hasSuffix(".binder[\(binder.ordinal)]"))
+            #expect(diagnostic.actual == "no declaration for the binder in this scope")
+        } catch {
+            Issue.record(error)
+        }
+    }
+
     private func reading(_ foreign: BinderID, insteadOf own: BinderID, in expression: IRExpr) -> IRExpr {
         .init(operation: expression.operation == .boundValue(own) ? .boundValue(foreign) : expression.operation,
             resultType: expression.resultType, children: expression.children.map { reading(foreign, insteadOf: own, in: $0) })
