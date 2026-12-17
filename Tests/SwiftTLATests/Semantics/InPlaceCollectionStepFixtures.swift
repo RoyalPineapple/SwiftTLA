@@ -271,3 +271,45 @@ enum InPlaceSequenceHistory {
         }
     }
 }
+
+/// Five collection writes before a division that always fails. Key 1 is in each collection and key 3 is in none.
+@TLAModel(.fixture)
+enum InPlaceWriteHistory {
+    @_FixtureState struct State {
+        var members: Set<Int>
+        var updated: [Int: Int]
+        var inserted: [Int: Int]
+        var removed: [Int: Int]
+        var row: [Int]
+        var cursor: Int
+        var partner: Int
+        var result: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case update
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "InPlaceWriteHistory") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                members: .value(Set<Int>([1, 5])),
+                updated: .value([1: 10, 5: 50]),
+                inserted: .value([1: 10, 5: 50]),
+                removed: .value([1: 10, 5: 50]),
+                row: .value([5, 3, 8]),
+                cursor: .oneOf(SetExpr<Int>.literal(1, 3)),
+                partner: .value(2),
+                result: .value(0))
+
+            Do(Action.update) {
+                Assign(state.members, to: state.members.removing(state.cursor))
+                Assign(state.updated, to: state.updated.updating(state.cursor, to: state.cursor + 20))
+                state.inserted.updateValue(state.cursor + 30, forKey: state.cursor)
+                state.removed.removeValue(forKey: state.cursor)
+                state.row.swapAt(state.cursor, state.partner)
+                Assign(state.result, to: 1 / state.result)
+            }
+        }
+    }
+}

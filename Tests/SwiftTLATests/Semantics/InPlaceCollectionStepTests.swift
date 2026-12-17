@@ -308,6 +308,37 @@ struct InPlaceCollectionStepTests {
         #expect(entry.state.members.isEmpty)
     }
 
+    @Test("A removal, a key update, a key insert, a key removal and a swap are recorded with the values they leave",
+          arguments: [1, 3])
+    func writesPrecedingFailedDivision(cursor: Int) throws {
+        #expect(try Set(inPlaceCommits(InPlaceWriteHistory.self, in: fixtures).keys) == ["update"])
+        let entry = try #require(try InPlaceWriteHistory.Machine.initialMachines().first { $0.state.cursor == cursor })
+        var context = CheckingContext(registers: try entry.initialCheckingRegisters())
+        context.startRecordingActionFailureHistory()
+        _ = try entry.visitValidationOutcomes(checking: &context) { _, _ in true } onEvaluationFailure: { _, _ in true }
+        let events = context.finishRecordingActionFailureHistory()
+        try #require(events.count == 1)
+        #expect(events[0].reason == .divisionByZero && events[0].target == 7)
+
+        // Only an insert adds an absent key. An update or a removal of one changes nothing.
+        let present: [TLAValue] = [
+            .set([.int(5)]),
+            .function([.int(1): .int(21), .int(5): .int(50)]),
+            .function([.int(1): .int(31), .int(5): .int(50)]),
+            .function([.int(5): .int(50)]),
+            .tuple([.int(3), .int(5), .int(8)])
+        ]
+        let absent: [TLAValue] = [
+            .set([.int(1), .int(5)]),
+            .function([.int(1): .int(10), .int(5): .int(50)]),
+            .function([.int(1): .int(10), .int(3): .int(33), .int(5): .int(50)]),
+            .function([.int(1): .int(10), .int(5): .int(50)]),
+            .tuple([.int(5), .int(8), .int(3)])
+        ]
+        #expect(events[0].before.map(\.target) == [0, 1, 2, 3, 4])
+        #expect(events[0].before.map(\.value) == (cursor == 1 ? present : absent))
+    }
+
     @Test("a step with a payload changes its collection in place and steps like plain Swift")
     func payloadSteps() throws {
         typealias Machine = InPlacePayloadSteps.Machine

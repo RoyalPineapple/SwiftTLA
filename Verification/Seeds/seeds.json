@@ -2050,5 +2050,15 @@
     "expect_layer": "tests",
     "expect_test": "InPlaceCollectionStepTests/setWritePrecedingFailedUpdate",
     "why": "The live step still inserts the member, but the recorded write before the failure shows the set without it."
+  },
+  {
+    "id": "key-update-and-insert-snapshots-exchanged",
+    "construct": "recorded dictionary write",
+    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+CollectionCommit.swift",
+    "find": "            case .update: \"SwiftTLA._nativeFunctionUpdated(\\(buffer), at: \\(key), to: \\(element))\"\n            case .insertKey: \"SwiftTLA._nativeFunctionInserting(\\(buffer), key: \\(key), value: \\(element))\"",
+    "replace": "            case .insertKey: \"SwiftTLA._nativeFunctionUpdated(\\(buffer), at: \\(key), to: \\(element))\"\n            case .update: \"SwiftTLA._nativeFunctionInserting(\\(buffer), key: \\(key), value: \\(element))\"",
+    "expect_layer": "tests",
+    "expect_test": "InPlaceCollectionStepTests/writesPrecedingFailedDivision",
+    "why": "The live step keeps its meaning, but the recorded writes before the failure add an absent key for an update and lose it for an insert. The two agree on a key that is present."
   }
 ]
