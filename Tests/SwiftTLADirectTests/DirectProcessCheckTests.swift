@@ -37,7 +37,7 @@ struct DirectProcessCheckTests {
             Issue.record("The defect was not found: \(report.outcome)")
             return
         }
-        #expect(name == "MutualExclusion")
+        #expect(name == "mutualExclusion")
         // Each process announces, sees that it is its turn or takes the turn, begins the peer check and enters.
         #expect(trace.last?.state.mutualExclusion == false)
         #expect(trace.count >= 7)

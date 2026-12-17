@@ -33,8 +33,14 @@ let package = Package(
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         ], swiftSettings: settings),
-        // Checks a model by running its own compiled methods. It depends on nothing else in the package.
-        .target(name: "SwiftTLADirect", swiftSettings: settings),
+        // Checks a model by running its own compiled methods. Its only dependency in the package is its own macro.
+        .target(name: "SwiftTLADirect", dependencies: ["SwiftTLADirectPlugin"], swiftSettings: settings),
+        // Writes the conformance of a directly checked model. It reads syntax only.
+        .macro(name: "SwiftTLADirectPlugin", dependencies: [
+            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
+        ], swiftSettings: settings),
         .testTarget(name: "SwiftTLADirectTests", dependencies: ["SwiftTLADirect"], swiftSettings: settings),
         // Run in release: `swift run -c release direct-check-benchmark`.
         .executableTarget(name: "direct-check-benchmark", dependencies: ["SwiftTLADirect"],
