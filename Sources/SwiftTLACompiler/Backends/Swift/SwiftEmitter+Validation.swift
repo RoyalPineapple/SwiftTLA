@@ -78,6 +78,7 @@ extension SwiftEmitter {
         let fragments = NativeExpressionFragments()
         expressionFragments = fragments
         defer { expressionFragments = nil }
+        let selectsSymmetry = !program.symmetryNames.isEmpty
         let properties = program.layout.properties
         let identifiers = properties.map { propertyCases[$0.id]! }
         let hasConfiguration = !program.layout.parameters.isEmpty
@@ -223,7 +224,7 @@ extension SwiftEmitter {
                 \(hasConfiguration ? "configuration: \(model.authoredHeader?.configuration == nil || !model.constrainedConfigurationFields.isEmpty ? "try " : "")Configuration(\(bindings))," : "")
                 \(interactionArgument)
                 checkingMode: \(checkingMode),
-                selectedSymmetry: \(symmetry),
+                \(selectsSymmetry ? "selectedSymmetry: \(symmetry)," : "")
                 behavior: .\(scenario.behavior.rawValue),
                 \(fairnessArguments(scenario.fairnessProfileIndex.map(String.init) ?? "nil", profileName))
                 \(selectsView ? "selectedView: \(scenario.view == nil ? "nil" : String(index))," : "")
@@ -354,7 +355,7 @@ extension SwiftEmitter {
                 Self(name: name, displayName: label ?? name, \(hasConfiguration ? "configuration: configuration," : "")
                     \(model.supportsPublicActions ? "interactions: expectations," : "")
                     checkingMode: checkingMode,
-                    selectedSymmetry: \(symmetries.isEmpty ? "nil" : "symmetry?.rawValue"),
+                    \(selectsSymmetry ? "selectedSymmetry: symmetry?.rawValue," : "")
                     behavior: behavior,
                     \(fairnessArguments("fairness.map { Fairness.allCases.firstIndex(of: $0)! }", "fairness?.rawValue"))
                     \(selectsView ? "selectedView: \(viewNames.isEmpty ? "nil" : "view?.rawValue")," : "")
@@ -403,7 +404,7 @@ extension SwiftEmitter {
                 .init(properties: \(set)(expectations.keys), checkDeadlock: deadlockExpectation != nil\(freezeArgument))
             }
             public let checkingMode: ValidationCheckingMode
-            public let selectedSymmetry: \(nativeStringType)?
+            \(selectsSymmetry ? "public let selectedSymmetry: \(nativeStringType)?" : "")
             public let behavior: ModelBehavior
             \(selectsFairness ? "let selectedFairnessProfile: \(nativeIntType)?" : "")
             \(selectsFairness ? "public let selectedFairnessProfileName: \(nativeStringType)?" : "")
