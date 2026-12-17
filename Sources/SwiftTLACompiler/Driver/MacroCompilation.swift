@@ -347,9 +347,8 @@ package final class MacroCompilation: Sendable {
 
     package var authoredActionIdentityPayloads: [(name: String, positions: [Int])] {
         api.actions.compactMap { action in
-            let bindings = zip(program[action.compiledAction].bindings, action.bindings).filter { $0.1.isPublic }
-            let positions: [Int] = bindings.enumerated().compactMap { position, binding in
-                guard let type = program.bindingTypes[binding.0.binder], program.enums.hasAliasedCases(type) else { return nil }
+            let positions: [Int] = action.bindings.filter(\.isPublic).enumerated().compactMap { position, binding in
+                guard let type = program.bindingTypes[binding.binder], program.enums.hasAliasedCases(type) else { return nil }
                 return position
             }
             guard !positions.isEmpty else { return nil }
@@ -359,8 +358,8 @@ package final class MacroCompilation: Sendable {
 
     package var authoredDeliveryPayloadActions: [String] {
         api.actions.compactMap { action in
-            let bindings = zip(program[action.compiledAction].bindings, action.bindings).filter { $0.1.isPublic }
-            guard !bindings.isEmpty, bindings.allSatisfy({ PairedMachines.isDeliveryPayloadType($0.0.generatedSwiftType) }) else {
+            let bindings = program[action.compiledAction].bindings.filter { action[$0.binder].isPublic }
+            guard !bindings.isEmpty, bindings.allSatisfy({ PairedMachines.isDeliveryPayloadType($0.generatedSwiftType) }) else {
                 return nil
             }
             return action.swiftIdentifier.filter { $0 != "`" }

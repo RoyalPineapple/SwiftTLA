@@ -17,12 +17,14 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
     }
 
     package struct Binding: Sendable, Equatable {
+        package let binder: BinderID
         package let swiftIdentifier: String
         package let isPublic: Bool
 
         var argumentPrefix: String { swiftIdentifier == "_" ? "" : swiftIdentifier + ": " }
 
-        init(formalName: String, isPublic: Bool) throws {
+        init(binder: BinderID, formalName: String, isPublic: Bool) throws {
+            self.binder = binder
             self.swiftIdentifier = formalName == "_" ? "_" : try nativeSourceIdentifier(formalName)
             self.isPublic = isPublic
         }
@@ -32,6 +34,9 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
         package let compiledAction: ActionID
         package let swiftIdentifier: String
         package let bindings: [Binding]
+
+        /// The exposed form of one of the action's own resolved bindings.
+        subscript(binder: BinderID) -> Binding { bindings.first { $0.binder == binder }! }
     }
 
     package let variables: [Variable]
@@ -59,7 +64,7 @@ package struct GeneratedMachineAPI: Sendable, Equatable {
                 zip(visible.map(\.binder), labels ?? visible.map(\.sourceName)))
             let bindings = try action.bindings.map { binding in
                 let publicName = publicNames[binding.binder]
-                return try Binding(formalName: publicName ?? binding.sourceName, isPublic: publicName != nil)
+                return try Binding(binder: binding.binder, formalName: publicName ?? binding.sourceName, isPublic: publicName != nil)
             }
             return Action(compiledAction: action.id, swiftIdentifier: identifier, bindings: bindings)
         }

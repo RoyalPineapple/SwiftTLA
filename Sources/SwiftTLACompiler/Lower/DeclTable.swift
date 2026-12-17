@@ -114,6 +114,8 @@ package struct DeclTable: Hashable, Sendable {
     package let controlLocations: [CompiledControlLocation]
     private(set) var moduleInstances: [CompiledModuleInstanceLayout]
 
+    /// Each table is one pass over its source array, and renaming keeps the order. So a table and its source array
+    /// agree by position, which is how the lowerer pairs a declaration with the identity given to it here.
     init(source spec: TLASpec) {
         checkingRegisters = spec.checkingRegisters.enumerated().map {
             .init(id: CheckingRegisterID(ordinal: $0.offset), reference: $0.element.reference,
