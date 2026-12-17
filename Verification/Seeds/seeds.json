@@ -2080,5 +2080,15 @@
     "expect_layer": "tests",
     "expect_test": "FingerprintWitnessSafetyTests/collidedGraphIsNotExportedAsComplete",
     "why": "The collided graph keeps one of three states and hides the terminal violation. Without the guard the export calls it complete and reports the invariant as satisfied."
+  },
+  {
+    "id": "native-report-ignores-unselected-expectation",
+    "construct": "expected results for checks a custom scenario did not select",
+    "file": "Sources/SwiftTLA/Checker/CheckReport.swift",
+    "find": "requirements.properties.filter({ !checking.properties.contains($0.key) })",
+    "replace": "requirements.properties.filter({ _ in false })",
+    "expect_layer": "tests",
+    "expect_test": "ExactExplorationEvidenceTests/expectationWithoutSelection",
+    "why": "BelowTwo is false at the last state and was not checked. Dropping its expectation lets the one selected invariant report every requirement as met."
   }
 ]

@@ -796,6 +796,16 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             if deadlockVerdict == nil { lines.append("Deadlock  UNDETERMINED" + deadlockIntent) }
         } else {
             deadlockResult = nil
+            if let expected = requirements.deadlock {
+                summary.record(nil, expecting: expected)
+                lines.append("Deadlock  NOT CHECKED" + deadlockIntent)
+            }
+        }
+        // A custom scenario can expect a result for a property that it did not select.
+        for (property, expected) in requirements.properties.filter({ !checking.properties.contains($0.key) })
+            .sorted(by: { name($0.key) < name($1.key) }) {
+            summary.record(nil, expecting: expected)
+            lines.append("\(name(property))  NOT CHECKED" + (expected == .violated ? " · expected violation" : " · expected to hold"))
         }
         if let postcondition = requirements.postcondition {
             let observed: ValidationExpectation?
