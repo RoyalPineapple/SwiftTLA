@@ -117,9 +117,10 @@ struct NativeReportCommandTests {
         #expect(coverage["selectedRequirements"] as? String == "MET WITHIN SCOPE")
     }
 
+    private typealias History = ReportCommandHistory.Machine.ValidationScenario
+
     @Test("The plain check states the coverage and requirements of the detailed report")
     func checkStatesReportCoverage() throws {
-        typealias History = ReportCommandHistory.Machine.ValidationScenario
         func expectCoverage(_ scenario: some ModelValidationScenario, of model: CompiledModel, limit: Int = 3,
                             _ expected: (Int) -> String) throws {
             let measured = try NativeValidationRunner.check(scenario: scenario, rendered: model.render(validation: scenario),
