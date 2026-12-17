@@ -1950,5 +1950,15 @@
     "expect_layer": "tests",
     "expect_test": "VariantCaseLiteralTests/misplacedFieldsAreRejected",
     "why": "A record whose payload fields are exchanged or renamed is accepted as the enum case, so the machine builds a case from values that the record gives to other fields."
+  },
+  {
+    "id": "write-history-ignores-first-arm-demand",
+    "construct": "recorded write before a branch",
+    "file": "Sources/SwiftTLACompiler/Frontend/NativeActionFailureRecording.swift",
+    "find": "pending += [.merge(demand || after), .visit(other, then: continuation)]",
+    "replace": "pending += [.merge(after), .visit(other, then: continuation)]",
+    "expect_layer": "tests",
+    "expect_test": "ScheduledWriteHistoryTests/nativeReachedWriteHistory",
+    "why": "The writes before a branch are dropped when only its first arm can fail."
   }
 ]
