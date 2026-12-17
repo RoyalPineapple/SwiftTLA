@@ -80,7 +80,7 @@ class SupervisorTests(unittest.TestCase):
         self.assertRejected('output["source"] = "reused"', "unexpected reused")
 
     def test_rejects_a_host_that_stops_before_reporting(self):
-        for ending in ("sys.exit(0)", "import os, signal; os.kill(os.getpid(), signal.SIGTRAP)", "sys.exit(3)"):
+        for ending in ("sys.exit(0)", "import os, signal; os.kill(os.getpid(), signal.SIGTERM)", "sys.exit(3)"):
             with self.subTest(ending):
                 self.assertNotEqual(self.supervise(ending).returncode, 0)
 
