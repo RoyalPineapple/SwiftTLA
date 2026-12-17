@@ -36,6 +36,15 @@ Run both `unique` and `aliased` at widths 16, 128, and 512. The client commits t
 
 The optional directory retains the optimized executable and a separate optimized SIL emission of the same consumer source. The build timing excludes SIL emission and execution. Inspect SIL for the two replacement stores and buffer uniqueness checks, then profile the retained executable with Instruments Allocations to count allocations in the measured send loop. Use distinct output directories for different revisions. The harness refuses to replace an existing named output.
 
+## Initialization and sequence writes
+
+```sh
+SWIFTTLA_RUNTIME_HISTORY_BENCHMARK=1 \
+  swift test -c release -Xswiftc -enable-testing --filter RuntimeHistoryBenchmarkTests
+```
+
+The suite prints every timed sample in order. The initialization models have 1, 4 and 16 fields and two starts each. The `literal` models cannot fail. In the `dependent` models every field after the first is a checked addition to the field before it. The sequence samples call the runtime operations that generated steps call, on buffers of 16, 256, 4,096 and 65,536 elements. A `unique` buffer has one owner. A `shared` buffer is still owned by the original at each write, so its time includes the copy.
+
 ## Application feature cost
 
 ```sh
