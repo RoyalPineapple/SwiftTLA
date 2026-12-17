@@ -76,7 +76,7 @@ struct TypedSignedArithmeticRenderingTests {
         #expect(extremeOperands == "<<\(minimum), -1>>")
     }
 
-    @Test("An opaque qualified input retains its source in the legacy division span")
+    @Test("An opaque qualified input keeps its source in the division syntax")
     func opaqueInput() throws {
         let compiled = try TLASpec(name: "Signed", variables: [.init(name: "value", initial: .int(0))],
             actions: [], invariants: []).compile()
@@ -86,7 +86,7 @@ struct TypedSignedArithmeticRenderingTests {
         let expression = IRExpr(operation: .integerDivide, resultType: .int,
             children: [.stateVariable(id), .value(.integer(-2))])
         let source = try renderer.stateSource(expression, stateNames: [id: "Numbers!Dividend"])
-        #expect(source.expression == nil)
+        #expect(source.expression?.is(ParenExprSyntax.self) == true)
         #expect(source.description ==
             #"(LET __Signed_dividend0 == Numbers!Dividend IN (LET __Signed_divisor1 == -2 IN (IF __Signed_divisor1 < 0 THEN (-__Signed_dividend0) \div (-__Signed_divisor1) ELSE __Signed_dividend0 \div __Signed_divisor1)))"#)
     }

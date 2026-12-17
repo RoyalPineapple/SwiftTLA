@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTLA
+import TLAPlusSyntax
 
 extension CompiledOperation {
     var tlaApplicationName: String? {
@@ -20,6 +21,11 @@ extension CompiledOperation {
         }
     }
 
+    /// Current SANY rejects a bare `SUBSET s` or `UNION s` as an operand of `\cup` or `\`.
+    var groupsPrefixSetOperands: Bool {
+        self == .union || self == .setDifference
+    }
+
     var constructsExpression: Bool {
         switch self {
         case .and, .or, .ifThenElse, .nextState, .stutteringStep, .tupleLiteral, .letValue, .tupleDynamicAccess,
@@ -31,5 +37,13 @@ extension CompiledOperation {
         default:
             tlaInfixOperator != nil || tlaApplicationName != nil
         }
+    }
+}
+
+extension TLAExpressionSource {
+    /// A prefix `SUBSET` or `UNION` application.
+    var isPrefixSetOperation: Bool {
+        guard let prefix = expression?.as(PrefixOperatorExprSyntax.self) else { return false }
+        return prefix.operator.text == "SUBSET" || prefix.operator.text == "UNION"
     }
 }

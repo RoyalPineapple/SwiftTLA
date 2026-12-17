@@ -107,7 +107,7 @@ struct TypedIRExprRenderingTests {
             #"(\E choice \in {FALSE, TRUE}: (LET saved == choice IN (IF TRUE THEN ((flag' = saved /\ TRUE)) ELSE (UNCHANGED flag))))"#)
     }
 
-    @Test("A fallible child retains the original compound action layout")
+    @Test("A fallible child keeps the compound action layout in the syntax tree")
     func compoundWithCheckedOperand() throws {
         let compiled = try TLASpec(name: "Checked", variables: [.init(name: "count", initial: .int(0))],
             actions: [], invariants: []).compile()
@@ -119,7 +119,7 @@ struct TypedIRExprRenderingTests {
         let assignment = IRAction.assign(count, division)
         let action = IRAction.and(.unchanged(count), assignment)
         let result = try renderer.actionSource(action)
-        #expect(result.expression == nil)
+        #expect(result.expression?.is(ParenExprSyntax.self) == true)
         #expect(result.description == "(UNCHANGED count /\\ \(try renderer.action(assignment)))")
         #expect(result.description.contains(" ELSE FALSE)"))
     }

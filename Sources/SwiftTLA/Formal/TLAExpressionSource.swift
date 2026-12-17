@@ -40,6 +40,27 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
         return .text(template.text)
     }
 
+    /// The one expression a template spells, keeping each operand's grouping.
+    package static func assembledExpression(_ template: TLASourceTemplate) throws -> Self {
+        guard let expression = ExprSyntax.assembled(template) else {
+            throw TLASyntaxAssemblyError(spelling: template.text)
+        }
+        return .syntax(expression)
+    }
+
+    /// Fragments and operands that together spell one expression.
+    package static func collapsing(_ parts: ArraySlice<Self>) throws -> Self {
+        if parts.count == 1, let only = parts.first, only.expression != nil { return only }
+        var template = TLASourceTemplate(stringLiteral: "")
+        for part in parts {
+            switch part {
+            case .syntax: template.append(part)
+            case .text(let fragment): template.append(fragment)
+            }
+        }
+        return try assembledExpression(template)
+    }
+
     /// Field selection admits names that a record constructor in the same position
     /// rejects. Check the whole ordered list before choosing
     /// between a record and the equivalent function over string keys.
@@ -168,6 +189,14 @@ package enum TLAExpressionSource: CustomStringConvertible, Equatable, Sendable {
     }
 }
 
+/// Generated TLA+ that does not read back as the expression the compiler built.
+package struct TLASyntaxAssemblyError: Error, CustomStringConvertible {
+    package let spelling: String
+    package var description: String {
+        "generated TLA+ does not parse as one expression with its operands' grouping: \(spelling.prefix(400))"
+    }
+}
+
 /// The record constructors that name their fields.
 package enum RecordKind: Sendable {
     case literal, set
@@ -204,31 +233,56 @@ package enum TLAQuantifier: String, Sendable, CaseIterable {
 /// TLA+ source with marked operands, written with string interpolation.
 /// An interpolated `TLAExpressionSource` or `ExprSyntax` is an operand; `\(raw:)` and other values are text.
 package struct TLASourceTemplate: ExpressibleByStringInterpolation, Sendable {
-    package private(set) var text = ""
-    /// The UTF-8 range of each operand in `text`.
-    package private(set) var operands: [Range<Int>] = []
+    package enum Piece: Sendable {
+        case literal(String)
+        case operand(TLAExpressionSource)
+    }
+
+    package private(set) var pieces: [Piece] = []
     /// False once an operand has no tree, or the caller knows the spelling has no tree.
     package var typed = true
 
-    package init(stringLiteral value: String) { text = value }
+    package init(stringLiteral value: String) { if !value.isEmpty { pieces = [.literal(value)] } }
 
     package init(stringInterpolation: Interpolation) { self = stringInterpolation.template }
 
-    package mutating func append(_ literal: String) { text += literal }
+    /// The spelling with every operand written out.
+    package var text: String {
+        pieces.map {
+            switch $0 {
+            case .literal(let text): text
+            case .operand(let operand): operand.description
+            }
+        }.joined()
+    }
+
+    package var operandCount: Int {
+        pieces.reduce(0) { count, piece in if case .operand = piece { count + 1 } else { count } }
+    }
+
+    package mutating func append(_ literal: String) {
+        guard !literal.isEmpty else { return }
+        if case .literal(let previous) = pieces.last {
+            pieces[pieces.count - 1] = .literal(previous + literal)
+        } else {
+            pieces.append(.literal(literal))
+        }
+    }
 
     package mutating func append(_ operand: TLAExpressionSource) {
         if operand.expression == nil { typed = false }
-        let start = text.utf8.count
-        text += operand.description
-        operands.append(start..<text.utf8.count)
+        pieces.append(.operand(operand))
     }
 
     package mutating func append(_ operand: ExprSyntax) { append(.syntax(operand)) }
 
     package mutating func append(_ other: TLASourceTemplate) {
-        let offset = text.utf8.count
-        text += other.text
-        operands += other.operands.map { ($0.lowerBound + offset)..<($0.upperBound + offset) }
+        for piece in other.pieces {
+            switch piece {
+            case .literal(let text): append(text)
+            case .operand(let operand): pieces.append(.operand(operand))
+            }
+        }
         typed = typed && other.typed
     }
 
@@ -286,18 +340,136 @@ extension ExprSyntax {
         return expression
     }
 
-    /// Parse the template, then require each operand to be one expression of the result,
-    /// so the parser has kept every operand's own grouping.
+    /// Build the template's expression around its operand trees.
+    ///
+    /// The template is parsed with a placeholder name in each operand position, and each
+    /// placeholder is then replaced by its operand. The parser never reads an operand again,
+    /// so the depth of generated TLA+ is not bounded by the parser's nesting limit.
+    /// The spelling must still read back as the same tree: the template is parsed a second
+    /// time with each operand's outline, in which every bracketed part of the operand is
+    /// one name, and each outline must stay one expression.
     package static func assembled(_ template: TLASourceTemplate) -> ExprSyntax? {
-        guard let expression = parsed(template.text) else { return nil }
-        if template.operands.isEmpty { return expression }
-        let spans = ExpressionSpans(viewMode: .sourceAccurate)
-        spans.walk(expression)
-        return template.operands.allSatisfy { spans.ranges.contains([$0.lowerBound, $0.upperBound]) } ? expression : nil
+        var operands: [ExprSyntax] = []
+        var skeleton = ""
+        var outline = TLASourceOutline()
+        for piece in template.pieces {
+            switch piece {
+            case .literal(let text):
+                skeleton += text
+                outline.text += text
+            case .operand(let source):
+                guard let operand = source.expression else { return nil }
+                let name = TLASourceOutline.placeholder(operands.count)
+                operands.append(operand)
+                skeleton += name
+                outline.append(operand)
+            }
+        }
+        guard let parsedSkeleton = parsed(skeleton) else { return nil }
+        if operands.isEmpty { return parsedSkeleton }
+        if outline.needsCheck {
+            guard let parsedOutline = parsed(outline.text) else { return nil }
+            let spans = ExpressionSpans(viewMode: .sourceAccurate)
+            spans.walk(parsedOutline)
+            guard outline.operands.allSatisfy({ spans.ranges.contains([$0.lowerBound, $0.upperBound]) }) else { return nil }
+        }
+        let filler = PlaceholderFiller(operands)
+        let result = filler.rewrite(parsedSkeleton).as(ExprSyntax.self)
+        guard filler.filled == operands.count else { return nil }
+        return result
     }
 
     package var isNegation: Bool {
         self.as(PrefixOperatorExprSyntax.self)?.operator.text == "-"
+    }
+}
+
+/// The spelling of operands with each bracketed part replaced by a name. A bracketed part
+/// cannot group with the text around it, so the outline groups as the full spelling does.
+private struct TLASourceOutline {
+    var text = ""
+    var operands: [Range<Int>] = []
+    var needsCheck = false
+
+    static func placeholder(_ index: Int) -> String { "__SwiftTLAOperand\(index)" }
+
+    mutating func append(_ operand: ExprSyntax) {
+        let start = text.utf8.count
+        if operand.isClosed {
+            text += Self.placeholder(operands.count)
+        } else {
+            needsCheck = true
+            let writer = OutlineWriter(viewMode: .sourceAccurate)
+            writer.walk(operand)
+            text += writer.text.trimmingTrivia(of: operand)
+        }
+        operands.append(start..<text.utf8.count)
+    }
+}
+
+private final class OutlineWriter: SyntaxAnyVisitor {
+    var text = ""
+    var started = false
+
+    override func visitAny(_ node: Syntax) -> SyntaxVisitorContinueKind {
+        if let token = node.as(TokenSyntax.self) {
+            text += token.description
+            return .skipChildren
+        }
+        guard started, let expression = node.as(ExprSyntax.self), expression.isClosed else {
+            started = true
+            return .visitChildren
+        }
+        text += expression.leadingTrivia.description + "__SwiftTLAOutline" + expression.trailingTrivia.description
+        return .skipChildren
+    }
+}
+
+private extension String {
+    /// The outline written without the operand's own leading and trailing trivia.
+    func trimmingTrivia(of node: ExprSyntax) -> String {
+        let leading = node.leadingTrivia.description.utf8.count
+        let trailing = node.trailingTrivia.description.utf8.count
+        let bytes = Array(utf8)
+        return String(decoding: bytes[leading..<(bytes.count - trailing)], as: UTF8.self)
+    }
+}
+
+extension ExprSyntax {
+    /// Whether nothing around the expression can group with any part of it.
+    var isClosed: Bool {
+        switch kind {
+        case .parenExpr, .tupleExpr, .setEnumerationExpr, .setOfAllExpr, .subsetOfExpr, .recordConstructorExpr,
+             .recordSetExpr, .functionConstructorExpr, .functionSetExpr, .exceptExpr, .numberLiteralExpr,
+             .stringLiteralExpr, .realLiteralExpr:
+            return true
+        case .generalIdentifierExpr:
+            return self.as(GeneralIdentifierExprSyntax.self)?.prefixElements.isEmpty ?? false
+        default:
+            return false
+        }
+    }
+}
+
+private final class PlaceholderFiller: SyntaxRewriter {
+    let operands: [ExprSyntax]
+    var filled = 0
+
+    init(_ operands: [ExprSyntax]) {
+        self.operands = operands
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: GeneralIdentifierExprSyntax) -> ExprSyntax {
+        guard let name = node.name?.text else { return super.visit(node) }
+        guard node.prefixElements.isEmpty, name.hasPrefix("__SwiftTLAOperand"),
+              let index = Int(name.dropFirst("__SwiftTLAOperand".count)), operands.indices.contains(index) else {
+            return super.visit(node)
+        }
+        filled += 1
+        return operands[index]
+            .with(\.leadingTrivia, node.leadingTrivia + operands[index].leadingTrivia)
+            .with(\.trailingTrivia, operands[index].trailingTrivia + node.trailingTrivia)
     }
 }
 
