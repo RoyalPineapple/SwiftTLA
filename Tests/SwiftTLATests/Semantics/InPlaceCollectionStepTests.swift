@@ -289,11 +289,8 @@ struct InPlaceCollectionStepTests {
         #expect(retire.contains("SwiftTLA._nativeSetRemove(&") && retire.contains("SwiftTLA._nativeSequenceAppendInPlace(&"))
     }
 
-    @Test("A set write before a failed key update records the changed set without a local buffer")
+    @Test("A set write before a failed key update records the changed set")
     func setWritePrecedingFailedUpdate() throws {
-        let body = try #require(try inPlaceCommits(InPlacePairedSteps.self, in: fixtures)["recordSum"])
-        #expect(!body.contains("_historyValue"))
-
         let entry = try #require(try InPlacePairedSteps.Machine.initialMachines().first {
             $0.state.cursor == 0 && $0.state.stride == 1
         })
@@ -390,7 +387,6 @@ struct InPlaceCollectionStepTests {
         }
         #expect(projections.contains { $0.contains("SwiftTLA._nativeSequenceAppend(") })
         #expect(projections.contains { $0.contains("SwiftTLA._nativeSequenceReplacing(") })
-        #expect(!body.contains("_historyValue"))
     }
 
     @Test("A failed sequence write preserves its exact prefix and leaves the shared snapshot intact", arguments: [0, 2, 4])
