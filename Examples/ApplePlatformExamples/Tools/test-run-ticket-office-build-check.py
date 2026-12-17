@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Challenge the build supervisor with scripted hosts. Runs no build and no checker."""
 
+import contextlib
+import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 SUPERVISOR = Path(__file__).with_name("run-ticket-office-build-check.py")
 
@@ -83,6 +88,67 @@ class SupervisorTests(unittest.TestCase):
         for ending in ("sys.exit(0)", "import os, signal; os.kill(os.getpid(), signal.SIGTERM)", "sys.exit(3)"):
             with self.subTest(ending):
                 self.assertNotEqual(self.supervise(ending).returncode, 0)
+
+
+VIOLATION = "/model/TicketOffice.swift:31:5: error: oneSeat: oneSeat was violated, expected satisfied."
+
+
+class DeadlineTests(unittest.TestCase):
+    """A host that outlives the deadline, and one whose launch alone takes longer than the deadline."""
+
+    def supervise(self, ending, policy="warn", launch_seconds=0.0):
+        specification = importlib.util.spec_from_file_location("supervisor", SUPERVISOR)
+        supervisor = importlib.util.module_from_spec(specification)
+        with mock.patch.object(sys, "dont_write_bytecode", True):
+            specification.loader.exec_module(supervisor)
+        launch = subprocess.Popen.__init__
+
+        def slow_launch(process, *arguments, **options):
+            launch(process, *arguments, **options)
+            time.sleep(launch_seconds)
+
+        out, err = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            host = Path(directory) / "host"
+            host.write_text(f"#!/bin/sh\ncat >/dev/null\n{ending}\n", encoding="utf-8")
+            host.chmod(0o700)
+            command = [str(SUPERVISOR), "--host", str(host), "--tool-version", "swift=test", "--timeout", "1", "--policy", policy]
+            with mock.patch.object(sys, "argv", command), mock.patch.object(subprocess.Popen, "__init__", slow_launch), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                status = supervisor.main()
+        return status, out.getvalue(), err.getvalue()
+
+    def test_a_slow_launch_does_not_hide_a_finished_violation(self):
+        status, _, err = self.supervise(f"echo '{VIOLATION}' >&2; exit 1", launch_seconds=1.2)
+        self.assertEqual(status, 1, err)
+        self.assertIn(VIOLATION, err)
+        self.assertNotIn("timed out", err)
+
+    def test_a_slow_launch_does_not_hide_a_host_stopped_by_a_signal(self):
+        status, _, err = self.supervise("kill -TERM $$", launch_seconds=1.2)
+        self.assertEqual(status, 1, err)
+        self.assertIn("stopped with signal", err)
+
+    def test_a_late_success_is_a_timeout(self):
+        for policy, expected in (("warn", 0), ("strict", 1)):
+            with self.subTest(policy):
+                status, out, err = self.supervise("exit 0", policy, launch_seconds=1.2)
+                self.assertEqual(status, expected, err)
+                self.assertEqual(json.loads(out)["outcome"], "timeout")
+                self.assertIn("timed out", err)
+
+    def test_a_violation_reported_before_the_deadline_fails_the_build(self):
+        status, out, err = self.supervise(f"echo '{VIOLATION}' >&2; exec sleep 30")
+        self.assertEqual(status, 1, err)
+        self.assertIn(VIOLATION, err)
+        self.assertRegex(err, "(?m)^error: .*timed out")
+        self.assertEqual(json.loads(out)["outcome"], "timeout")
+
+    def test_a_timeout_prints_what_the_host_reported(self):
+        status, _, err = self.supervise("echo 'warning: oneSeat: state limit reached.' >&2; exec sleep 30")
+        self.assertEqual(status, 0, err)
+        self.assertIn("state limit reached", err)
+        self.assertRegex(err, "(?m)^warning: .*timed out")
 
 
 if __name__ == "__main__":

@@ -113,25 +113,33 @@ def promote_staged_entry(output, stage, cache):
 
 def run_host(args, invocation):
     started = time.monotonic()
-    command = [str(args.host.resolve())]
-    try:
-        # The host runs the native checker in-process and launches no child tools.
-        result = subprocess.run(command, input=json.dumps(invocation), text=True,
-                                capture_output=True, timeout=args.timeout, check=False)
-        if time.monotonic() - started > args.timeout:
-            raise subprocess.TimeoutExpired(command, args.timeout)
-    except subprocess.TimeoutExpired:
-        severity = "error" if invocation["strict"] else "warning"
-        print(f"{severity}: Ticket Office {args.property} timed out after {args.timeout:g}s "
+    result = None
+    # A file keeps everything the host wrote to standard error, including after a timeout.
+    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as log:
+        try:
+            # The host runs the native checker in-process and launches no child tools.
+            result = subprocess.run([str(args.host.resolve())], input=json.dumps(invocation), text=True,
+                                    stdout=subprocess.PIPE, stderr=log, timeout=args.timeout, check=False)
+        except subprocess.TimeoutExpired:
+            pass
+        except OSError as error:
+            print(f"error: Ticket Office build check could not launch the compiled host ({error}).", file=sys.stderr)
+            return None, 1
+        log.seek(0)
+        reported = log.read()
+    # subprocess counts its deadline after launch. A late success is a timeout, but a failure stays a failure.
+    if result is None or (result.returncode == 0 and time.monotonic() - started > args.timeout):
+        sys.stderr.write(reported)
+        # The host can report a violation and then miss the deadline. The violation decides the build.
+        failed = invocation["strict"] or re.search(r"(?m)^(.*: )?error: ", reported) is not None
+        print(f"{'error' if failed else 'warning'}: Ticket Office {args.property} timed out after {args.timeout:g}s "
               f"(reserveFirst={args.reserve_first}, expectation={args.expect}, "
               f"comparison={args.comparison}, maximumStates={args.maximum_states}).", file=sys.stderr)
         print(json.dumps({"outcome": "timeout", "timeoutSeconds": args.timeout}, sort_keys=True))
-        return None, 1 if invocation["strict"] else 0
-    except OSError as error:
-        print(f"error: Ticket Office build check could not launch the compiled host ({error}).", file=sys.stderr)
-        return None, 1
+        return None, 1 if failed else 0
+    result.stderr = reported
     if result.returncode < 0:
-        sys.stderr.write(result.stderr)
+        sys.stderr.write(reported)
         print(f"error: Ticket Office build check host stopped with signal {-result.returncode}.", file=sys.stderr)
         return None, 1
     return result, result.returncode
