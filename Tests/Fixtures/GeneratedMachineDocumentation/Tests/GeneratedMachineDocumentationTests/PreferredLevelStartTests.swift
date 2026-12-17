@@ -45,10 +45,10 @@ struct PreferredLevelStartTests {
     @Test("Declaration and initializer choices give the same independent three-start Init")
     func initialDomainSourceFormsAgree() throws {
         let source = try modelSource()
-        let field = "var level: Int = oneOf(0...2)"
+        let field = "var level: Int = anyOf(0...2)"
         try #require(source.contains(field))
         let initializer = source.replacingOccurrences(of: field,
-            with: "var level: Int\n    init() { level = oneOf(0...2) }")
+            with: "var level: Int\n    init() { level = anyOf(0...2) }")
         let bundles = try [source, initializer].map {
             try CompiledModel(source: $0, declarationNamed: "PreferredLevelStart").render().tlaBundle
         }
@@ -67,10 +67,10 @@ struct PreferredLevelStartTests {
     @Test("A declaration and an initializer cannot both set the same field", arguments: ["0...2", "1...2"])
     func rejectsOverlappingInitialDomains(domain: String) throws {
         let source = try modelSource()
-        let field = "var level: Int = oneOf(0...2)"
+        let field = "var level: Int = anyOf(0...2)"
         try #require(source.contains(field))
         let conflicting = source.replacingOccurrences(of: field,
-            with: "\(field)\n    init() { level = oneOf(\(domain)) }")
+            with: "\(field)\n    init() { level = anyOf(\(domain)) }")
         do {
             _ = try CompiledModel(source: conflicting, declarationNamed: "PreferredLevelStart")
             Issue.record("Expected competing initial domain registrations to fail")

@@ -18,11 +18,11 @@ package struct BakeryModel {
     init(processCount: Int, maximumNatural: Int) {
         self.processCount = processCount
         self.maximumNatural = maximumNatural
-        numbers = oneOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
-        choosing = oneOf(Dictionary.all(from: 1...processCount, to: Set([false, true])))
-        unchecked = oneOf(Dictionary.all(from: 1...processCount, to: Set.all(subsetsOf: 1...processCount)))
-        maxima = oneOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
-        nextMembers = oneOf(Dictionary.all(from: 1...processCount, to: 1...processCount))
+        numbers = anyOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
+        choosing = anyOf(Dictionary.all(from: 1...processCount, to: Set([false, true])))
+        unchecked = anyOf(Dictionary.all(from: 1...processCount, to: Set.all(subsetsOf: 1...processCount)))
+        maxima = anyOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
+        nextMembers = anyOf(Dictionary.all(from: 1...processCount, to: 1...processCount))
     }
 
     var processes: ClosedRange<Int> { 1...processCount }

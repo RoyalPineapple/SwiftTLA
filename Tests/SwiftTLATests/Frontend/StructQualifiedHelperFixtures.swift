@@ -8,7 +8,7 @@ struct QualifiedHelperCounter {
 
     init(limit: Int) {
         self.limit = limit
-        value = oneOf(Self.startingValues(limit))
+        value = anyOf(Self.startingValues(limit))
     }
 
     static func startingValues(_ limit: Int) -> Set<Int> { Set([1, limit]) }

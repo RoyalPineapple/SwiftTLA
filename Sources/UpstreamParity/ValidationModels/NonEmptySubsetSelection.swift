@@ -11,7 +11,7 @@ package struct NonEmptySubsetSelectionModel: Sendable {
 
     init(members: Set<Int>) {
         self.members = members
-        selectedKeys = oneOf(Set.all(subsetsOf: members).filter { subset in !subset.isEmpty })
+        selectedKeys = anyOf(Set.all(subsetsOf: members).filter { subset in !subset.isEmpty })
     }
 
     @Action("keep") mutating func keep() {

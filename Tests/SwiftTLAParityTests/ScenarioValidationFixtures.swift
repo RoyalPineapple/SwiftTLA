@@ -54,7 +54,7 @@ struct RecordedOverflowModel {
 
 @TLAModel
 struct InitialFailureWithSiblingModel {
-    var divisor: Int = oneOf(Set([0, 1]))
+    var divisor: Int = anyOf(Set([0, 1]))
     var quotient: Int
 
     init() { quotient = 1 / divisor }

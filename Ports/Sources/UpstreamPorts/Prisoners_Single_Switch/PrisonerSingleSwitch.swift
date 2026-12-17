@@ -31,7 +31,7 @@ package struct PrisonerSingleSwitchModel {
         self.initialLightIsUnknown = initialLightIsUnknown
         signalled = Dictionary(uniqueKeysWithValues: prisoners.subtracting(Set<String>([prisoners.first(where: { _ in true })!]))
             .map { prisoner in (prisoner, 0) })
-        light = oneOf(initialLightIsUnknown ? Set<Light>([.off, .on]) : Set<Light>([.off]))
+        light = anyOf(initialLightIsUnknown ? Set<Light>([.off, .on]) : Set<Light>([.off]))
     }
 
     @Action("WardenAction", fairness: .weakForEach)

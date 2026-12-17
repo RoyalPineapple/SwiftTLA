@@ -20,11 +20,11 @@ package struct ABCorrectnessModel {
 
     init(dataValues: Set<Datum>) {
         self.dataValues = dataValues
-        senderBit = oneOf(0...1)
+        senderBit = anyOf(0...1)
         acknowledgedBit = senderBit
         receiverBit = senderBit
-        sent = oneOf(dataValues)
-        receivedValue = oneOf(dataValues)
+        sent = anyOf(dataValues)
+        receivedValue = anyOf(dataValues)
     }
 
     @Action("CSndNewValue") mutating func send(value: Datum) {

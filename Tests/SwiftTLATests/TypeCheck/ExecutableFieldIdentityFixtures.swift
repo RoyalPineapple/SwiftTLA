@@ -8,7 +8,7 @@ enum ExecutableFieldIdentityFixtures {
         @TLAModel
         struct ExecutableTwins {
             var first: Int = 0
-            var second: Int = oneOf(Swift.Set<Int>([0, 8]))
+            var second: Int = anyOf(Swift.Set<Int>([0, 8]))
             var result: Int = 0
             var unread: Int = 17
             var ready: Bool = true

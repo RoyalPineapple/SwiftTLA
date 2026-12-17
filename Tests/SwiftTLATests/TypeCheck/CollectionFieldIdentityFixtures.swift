@@ -9,7 +9,7 @@ enum CollectionFieldIdentityFixtures {
         struct CollectionIdentity {
             var members: Swift.Set<Int> = [1, 4]
             var values: [Int] = [2, 2]
-            var cursor: Int = oneOf(Swift.Set<Int>([1, 3]))
+            var cursor: Int = anyOf(Swift.Set<Int>([1, 3]))
             var spare: Int = 1
             var observed: Int = 0
             var maximum: Int = 9_223_372_036_854_775_807

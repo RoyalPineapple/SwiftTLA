@@ -75,13 +75,13 @@ package struct FlashWithMutexModel {
         self.nodes = nodes
         self.data = data
         self.undefined = undefined
-        home = oneOf(nodes)
+        home = anyOf(nodes)
         proc = Dictionary(uniqueKeysWithValues: nodes.map { node in
             (node, Processor(ProcCmd: "NODE_None", InvMarked: false, CacheState: "CACHE_I", CacheData: undefined))
         })
         dir = Directory(Pending: false, Local: false, Dirty: false, HeadVld: false, HeadPtr: undefined,
             ShrVld: false, ShrSet: Set<Atom>(), InvSet: Set<Atom>())
-        memData = oneOf(data)
+        memData = anyOf(data)
         uniMsg = Dictionary(uniqueKeysWithValues: nodes.map { node in
             (node, Message(Cmd: "UNI_None", Proc: undefined, Data: undefined))
         })

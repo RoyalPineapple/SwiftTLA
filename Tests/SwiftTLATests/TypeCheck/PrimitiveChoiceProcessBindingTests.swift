@@ -58,7 +58,7 @@ struct PrimitiveChoiceProcessBindingTests {
                 static func oneOf(_ values: [Int]) -> Int { 7 }
             }
             typealias SwiftTLA = Other
-            var value: Int = SwiftTLA.oneOf([0, 1])
+            var value: Int = SwiftTLA.anyOf([0, 1])
             @Action("choose") mutating func choose() { value = 2 }
         }
         """

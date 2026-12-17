@@ -25,9 +25,9 @@ package struct RaynalAtomicCommitModel {
 
     init(processCount: Int) {
         self.processCount = processCount
-        phases = oneOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
+        phases = anyOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
         inboxes = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Set<Message>()) })
-        suspectsFailure = oneOf(Dictionary.all(from: 1...processCount, to: [true, false]))
+        suspectsFailure = anyOf(Dictionary.all(from: 1...processCount, to: [true, false]))
     }
 
     var processes: ClosedRange<Int> { 1...processCount }

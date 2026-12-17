@@ -22,8 +22,8 @@ package struct MajorityModel {
     init(choices: Set<Element>, maximumLength: Int) {
         self.choices = choices
         self.maximumLength = maximumLength
-        votes = oneOf(Array.all(of: choices, counts: 0...maximumLength))
-        candidate = oneOf(choices)
+        votes = anyOf(Array.all(of: choices, counts: 0...maximumLength))
+        candidate = anyOf(choices)
     }
 
     @Assumption var validInputs: Bool { !choices.isEmpty && maximumLength >= 0 }

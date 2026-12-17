@@ -15,9 +15,9 @@ package struct EWD998TerminationModel {
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = oneOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        active = anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
         pendingMessages = Dictionary(uniqueKeysWithValues: (0..<nodeCount).map { node in (node, 0) })
-        terminationDetected = oneOf([false, active.values.allSatisfy { !$0 }])
+        terminationDetected = anyOf([false, active.values.allSatisfy { !$0 }])
     }
 
     var nodes: Range<Int> { 0..<nodeCount }

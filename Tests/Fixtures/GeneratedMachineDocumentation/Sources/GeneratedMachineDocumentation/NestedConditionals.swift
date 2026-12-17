@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct NestedConditionals {
-    var depth: Int = oneOf(0...18)
+    var depth: Int = anyOf(0...18)
     var value = 0
 
     @Process("nested") mutating func nested() async { await advance() }

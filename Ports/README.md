@@ -6,7 +6,7 @@ Each model under `Sources/UpstreamPorts` keeps the published action labels. The 
 
 | When your machine needs… | Read | Follow one transition |
 |---|---|---|
-| Several legal starting states | [Hour Clock](Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift) | `var hr: Int = oneOf(1...12)` gives the checker twelve starts. A tick at 12 wraps to 1. |
+| Several legal starting states | [Hour Clock](Sources/UpstreamPorts/SpecifyingSystems/HourClock/HourClock.swift) | `var hr: Int = anyOf(1...12)` gives the checker twelve starts. A tick at 12 wraps to 1. |
 | An ordered queue and distinct participants | [Readers–Writers](Sources/UpstreamPorts/ReadersWriters/ReadersWriters.swift) | `.enqueueReadRequest(actor: 2)` appends a request. `grantNextRequest` examines the head. |
 | A read–modify–write operation | [Split counter](Sources/UpstreamPorts/SpecificationRefinement/SplitCounter.swift) and [locked counter](Sources/UpstreamPorts/SpecificationRefinement/LockedCounter.swift) | Let both threads read zero. Each writes one. The lock makes the second reader wait for the first write. |
 | A decision based on old data | [Stale views](Sources/UpstreamPorts/StaleViewShrink/StaleShrink.swift) | Each node chooses how old a snapshot it consults. Compare the wait in ticks with the maximum lag. |

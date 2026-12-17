@@ -44,7 +44,7 @@ package struct TCPModel {
     init(peers: Set<Peer>) {
         self.peers = peers
         hasControlBlock = Dictionary(uniqueKeysWithValues: peers.map { peer in (peer, true) })
-        phase = oneOf(Set(peers.map { initiator in
+        phase = anyOf(Set(peers.map { initiator in
             Dictionary(uniqueKeysWithValues: peers.map { peer in
                 (peer, peer == initiator ? Phase.synSent : Phase.listening)
             })

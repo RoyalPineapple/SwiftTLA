@@ -5,7 +5,7 @@ import SwiftTLAMacros
 package struct ConditionalTemporalClaims {
     enum Location: String, CaseIterable { case converge; case done = "Done" }
 
-    package var value: Int = oneOf(0...1)
+    package var value: Int = anyOf(0...1)
     @Control var pc: Location = .converge
 
     @Action("converge", fairness: .weak) mutating func converge() {

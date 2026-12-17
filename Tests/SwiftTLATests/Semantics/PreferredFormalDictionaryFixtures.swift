@@ -6,7 +6,7 @@ struct PreferredFormalDictionarySurface {
   typealias Flags = FormalDictionary<Int, Bool>
 
   var flags: Flags = [0: true, 2: false]
-  var value: Int = oneOf(1...2)
+  var value: Int = anyOf(1...2)
 
   static var initial: State { .init(flags: [0: true, 2: false], value: 2) }
 

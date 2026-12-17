@@ -109,7 +109,7 @@ struct NominalSequenceMachine {
     init(members: FormalSet<Choice>, limit: Int) {
         self.members = members
         self.limit = limit
-        row = oneOf(Array.all(of: members, counts: 0...limit))
+        row = anyOf(Array.all(of: members, counts: 0...limit))
     }
 
     @Action("stay") mutating func stay() { require(true) }

@@ -30,7 +30,7 @@ struct ConstraintBoundaryCounter {
 
 @TLAModel
 struct ConstraintInitialCounter {
-    var count: Int = oneOf(0...2)
+    var count: Int = anyOf(0...2)
 
     @Process("counter", label: "Counter") mutating func run() async {
         while true { await stay() }

@@ -25,7 +25,7 @@ package struct ChangRobertsModel {
         self.nodeCount = nodeCount
         self.nodeIDs = nodeIDs
         messages = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, Set<Int>()) })
-        initiators = oneOf(Dictionary.all(from: 1...nodeCount, to: [true, false]))
+        initiators = anyOf(Dictionary.all(from: 1...nodeCount, to: [true, false]))
         status = initiators.mapValues { $0 ? ProcessState.candidate : ProcessState.lost }
     }
 

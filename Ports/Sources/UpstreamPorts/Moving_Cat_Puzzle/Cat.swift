@@ -22,9 +22,9 @@ package struct CatModel {
 
     init(boxCount: Int) {
         self.boxCount = boxCount
-        catBox = oneOf(1...boxCount)
-        observedBox = oneOf(2...(boxCount - 1))
-        direction = oneOf(Direction.allCases)
+        catBox = anyOf(1...boxCount)
+        observedBox = anyOf(2...(boxCount - 1))
+        direction = anyOf(Direction.allCases)
     }
 
     @Assumption var enoughBoxes: Bool { boxCount >= 2 }

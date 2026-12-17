@@ -14,8 +14,8 @@ package struct PrisonersModel {
     @TLAName("Prisoner") package let prisoners: Set<PrisonerID>
     @TLAName("Counter") package let designatedCounter: PrisonerID
 
-    package var switchAUp: Bool = oneOf([false, true])
-    package var switchBUp: Bool = oneOf([false, true])
+    package var switchAUp: Bool = anyOf([false, true])
+    package var switchBUp: Bool = anyOf([false, true])
     package var timesSwitched: [PrisonerID: Int]
     package var count = 0
 

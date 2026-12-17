@@ -14,7 +14,7 @@ struct DependentRecordSetModel {
 
     init(maximum: Int) {
         self.maximum = maximum
-        pair = oneOf(Set(Set<Int>([0, 1, 2, 3, 4]).filter { first in first <= maximum }.flatMap { first in
+        pair = anyOf(Set(Set<Int>([0, 1, 2, 3, 4]).filter { first in first <= maximum }.flatMap { first in
             (0...first).map { second in
                 DependentRecordSetModel.Pair(first: first, second: second)
             }

@@ -40,9 +40,9 @@ package struct ByzantineBroadcastModel {
         self.threshold = threshold
         self.faultLimit = faultLimit
         self.noBroadcast = noBroadcast
-        correct = oneOf(Set.all(subsetsOf: 1...processCount).filter { members in members.count == processCount - faultLimit })
+        correct = anyOf(Set.all(subsetsOf: 1...processCount).filter { members in members.count == processCount - faultLimit })
         faulty = Set(1...processCount).subtracting(correct)
-        phases = oneOf(Dictionary.all(from: 1...processCount, to: noBroadcast ? Set([Phase.v0]) : Set([Phase.v0, Phase.v1])))
+        phases = anyOf(Dictionary.all(from: 1...processCount, to: noBroadcast ? Set([Phase.v0]) : Set([Phase.v0, Phase.v1])))
         inboxes = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Set<Message>()) })
     }
 

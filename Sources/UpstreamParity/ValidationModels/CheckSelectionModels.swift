@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel(named: "SelectedChecks")
 struct SelectedChecksModel {
-    var value: Int = oneOf(Set([0, 1]))
+    var value: Int = anyOf(Set([0, 1]))
 
     @Process("Advance") mutating func loop() async {
         while true { await advance() }

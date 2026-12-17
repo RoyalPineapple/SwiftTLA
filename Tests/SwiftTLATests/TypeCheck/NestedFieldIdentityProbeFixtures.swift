@@ -9,7 +9,7 @@ enum NestedFieldIdentityProbeFixtures {
         @TLAModel
         struct SignedNestedIdentity {
             var x: Int = 6
-            var y: Int = oneOf(Swift.Set<Int>([2, 5]))
+            var y: Int = anyOf(Swift.Set<Int>([2, 5]))
             var delta: Int = 3
             var divisor: Int = 3
             var zero: Int = 0
@@ -75,7 +75,7 @@ enum NestedFieldIdentityProbeFixtures {
         @TLAModel
         struct WideNestedIdentity {
             var x: Int = 6
-            var y: Int = oneOf(Swift.Set<Int>([2, 5]))
+            var y: Int = anyOf(Swift.Set<Int>([2, 5]))
             var unread: Int = 17
             var maximum: Int = 9_223_372_036_854_775_807
             var sum: Int = 0

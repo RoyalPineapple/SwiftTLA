@@ -15,8 +15,8 @@ package struct SyncTerminationDetectionModel {
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = oneOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        terminationDetected = oneOf([false, active.values.allSatisfy { !$0 }])
+        active = anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        terminationDetected = anyOf([false, active.values.allSatisfy { !$0 }])
     }
 
     var terminated: Bool { nodes.allSatisfy { !active[$0]! } }

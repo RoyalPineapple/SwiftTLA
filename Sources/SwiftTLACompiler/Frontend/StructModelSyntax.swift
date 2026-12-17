@@ -225,7 +225,7 @@ package struct StructModelSyntax {
             guard let binding = field.decl.as(VariableDeclSyntax.self)?.bindings.first,
                   let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
                   let initial = binding.initializer?.value ?? initialValues[name] else { continue }
-            initialDomains[name] = try primitives.oneOfArgument(in: initial)
+            initialDomains[name] = try primitives.anyOfArgument(in: initial)
         }
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
             derived: derived, process: process, procedures: procedures, effectDeclaration: effects?.name,
@@ -249,7 +249,7 @@ package struct StructModelSyntax {
     }
 
     /// An `init` takes each configuration input by name and sets each state property it does not declare a value for:
-    /// `self.limit = limit` stores an input; `tokens = Dictionary(...)` or `ballot = oneOf(values)` is a start.
+    /// `self.limit = limit` stores an input; `tokens = Dictionary(...)` or `ballot = anyOf(values)` is a start.
     private static func initialValues(
         _ initializer: InitializerDeclSyntax, configuration: [MemberBlockItemSyntax]
     ) throws -> [String: ExprSyntax] {

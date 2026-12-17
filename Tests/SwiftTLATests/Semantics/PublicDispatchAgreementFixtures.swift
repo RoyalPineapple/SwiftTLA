@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct DispatchChoiceMatrix {
-    var mode: Int = oneOf(0...3)
+    var mode: Int = anyOf(0...3)
     var receipt = 0
     var unchanged = 17
 

@@ -27,11 +27,11 @@ package struct AlternatingBitModel {
         self.dataValues = dataValues
         self.messageQueueLimit = messageQueueLimit
         self.acknowledgementQueueLimit = acknowledgementQueueLimit
-        senderBit = oneOf(0...1)
+        senderBit = anyOf(0...1)
         acknowledgedBit = senderBit
         receiverBit = senderBit
-        sent = oneOf(dataValues)
-        receivedValue = oneOf(dataValues)
+        sent = anyOf(dataValues)
+        receivedValue = anyOf(dataValues)
     }
 
     @Action("SndNewValue") mutating func send(@In(\Self.dataValues) value: Datum) {

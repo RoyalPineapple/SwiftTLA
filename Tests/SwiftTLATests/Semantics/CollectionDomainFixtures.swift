@@ -12,7 +12,7 @@ struct CollectionDomainModel {
     init(alphabet: Set<Int>, lengths: Set<Int>) {
         self.alphabet = alphabet
         self.lengths = lengths
-        row = oneOf(Array.all(of: alphabet, counts: lengths))
+        row = anyOf(Array.all(of: alphabet, counts: lengths))
     }
 
     @Action("Choose") mutating func choose() {

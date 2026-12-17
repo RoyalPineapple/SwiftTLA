@@ -44,7 +44,7 @@ package struct WriteThroughCacheModel {
         self.addresses = addresses
         self.values = values
         self.noValue = noValue
-        memory = oneOf(Dictionary.all(from: addresses, to: values))
+        memory = anyOf(Dictionary.all(from: addresses, to: values))
         phase = Dictionary(uniqueKeysWithValues: processes.map { p in (p, "rdy") })
         buffer = Dictionary(uniqueKeysWithValues: processes.map { p in (p, Message.second(noValue)) })
         cache = Dictionary(uniqueKeysWithValues: processes.map { p in

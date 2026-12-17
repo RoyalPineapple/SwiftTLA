@@ -39,7 +39,7 @@ struct NativeCounterTarget {
 
 @TLAModel
 struct InvalidNativeRefinement {
-    var count: Int = oneOf(0...1)
+    var count: Int = anyOf(0...1)
 
     @Action("advance") mutating func advance() {
         require(count < 2)

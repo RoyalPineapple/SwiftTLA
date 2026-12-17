@@ -54,7 +54,7 @@ package struct InnerSerialModel {
         self.values = values
         self.initialWrite = initialWrite
         self.maxQueueLength = maxQueueLength
-        registerFile = oneOf(Dictionary.all(from: processes, to: Dictionary.all(from: registers,
+        registerFile = anyOf(Dictionary.all(from: processes, to: Dictionary.all(from: registers,
             to: Self.registerValues(addresses, values: values, operations: Set(["Free"])))))
         operationQueues = Dictionary(uniqueKeysWithValues: processes.map { process in (process, [QueueEntry]()) })
     }

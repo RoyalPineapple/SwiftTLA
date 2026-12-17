@@ -8,21 +8,21 @@ import SwiftTLACompilerSupport
 ///         let buyer = try oneOf(buyers)
 ///     }
 ///
+/// The same holds for every other method of the model: a turn, a helper, or a process function written
+/// `async throws` that awaits its turns with `try await`.
+///
 /// `try` and `throws` say how Swift leaves the method. They add nothing to the step's formal meaning, so the model
 /// is read without them. Each removed word leaves blank space of its own length, which keeps every source offset,
 /// and `original(of:)` gives the authored node for a location that the compiler reports.
 struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
-    /// The declaration with every plain `try` and `throws` of its actions blanked.
+    /// The declaration with every plain `try` and `throws` of its methods blanked.
     let declaration: Declaration
     private let authored: Declaration
 
-    /// `nil` when no action of `authored` is written with `throws` or `try`.
+    /// `nil` when no method of `authored` is written with `throws` or `try`.
     init?(_ authored: Declaration) {
-        let actions = Set(authored.memberBlock.members.compactMap { member -> SyntaxIdentifier? in
-            guard let function = member.decl.as(FunctionDeclSyntax.self), Self.isAction(function) else { return nil }
-            return function.id
-        })
-        let blanking = Blanking(actions: actions)
+        let methods = Set(authored.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self)?.id })
+        let blanking = Blanking(methods: methods)
         let root = blanking.rewrite(authored.root)
         guard blanking.changed, let declaration = Self.node(in: root, matching: Syntax(authored))?.as(Declaration.self) else { return nil }
         self.declaration = declaration
@@ -32,10 +32,6 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
     /// The authored node that `node` of `declaration` was read from.
     func original(of node: Syntax) -> Syntax {
         Self.node(in: authored.root, matching: node) ?? node
-    }
-
-    static func isAction(_ function: FunctionDeclSyntax) -> Bool {
-        function.attributes.contains { $0.as(AttributeSyntax.self).map(SourceDeclarationTypes.attributeName) == "Action" }
     }
 
     /// Whether `function` has no effects or is exactly `throws`: no `async`, no thrown type and no `rethrows`.
@@ -57,31 +53,46 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
     }
 
     private final class Blanking: SyntaxRewriter {
-        private let actions: Set<SyntaxIdentifier>
-        private var insideAction = false
+        private let methods: Set<SyntaxIdentifier>
+        private var insideMethod = false
         private(set) var changed = false
 
-        init(actions: Set<SyntaxIdentifier>) {
-            self.actions = actions
+        init(methods: Set<SyntaxIdentifier>) {
+            self.methods = methods
             super.init(viewMode: .sourceAccurate)
         }
 
         override func visit(_ node: FunctionDeclSyntax) -> DeclSyntax {
-            guard actions.contains(node.id), ThrowingActionSyntax.hasPlainEffects(node) else { return DeclSyntax(node) }
-            insideAction = true
-            defer { insideAction = false }
+            guard methods.contains(node.id) else { return DeclSyntax(node) }
+            insideMethod = true
+            defer { insideMethod = false }
             guard var function = super.visit(node).as(FunctionDeclSyntax.self) else { return DeclSyntax(node) }
-            if let effects = function.signature.effectSpecifiers, var body = function.body {
-                body.leadingTrivia = Self.blank(effects.description) + body.leadingTrivia
+            // A thrown type or `rethrows` is not the plain word, so it stays for the reader to refuse.
+            guard var effects = function.signature.effectSpecifiers, let thrown = effects.throwsClause, thrown.type == nil,
+                  thrown.throwsSpecifier.tokenKind == .keyword(.throws) else { return DeclSyntax(function) }
+            let space = Self.blank(thrown.description)
+            effects.throwsClause = nil
+            if var asynchronous = effects.asyncSpecifier {
+                asynchronous.trailingTrivia += space
+                effects.asyncSpecifier = asynchronous
+                function.signature.effectSpecifiers = effects
+            } else if var result = function.signature.returnClause {
+                result.leadingTrivia = space + result.leadingTrivia
+                function.signature.effectSpecifiers = nil
+                function.signature.returnClause = result
+            } else if var body = function.body {
+                body.leadingTrivia = space + body.leadingTrivia
                 function.signature.effectSpecifiers = nil
                 function.body = body
-                changed = true
+            } else {
+                return DeclSyntax(function)
             }
+            changed = true
             return DeclSyntax(function)
         }
 
         override func visit(_ node: TryExprSyntax) -> ExprSyntax {
-            guard insideAction, node.questionOrExclamationMark == nil else { return super.visit(node) }
+            guard insideMethod, node.questionOrExclamationMark == nil else { return super.visit(node) }
             var expression = visit(node.expression)
             expression.leadingTrivia = Self.blank(node.tryKeyword.description) + expression.leadingTrivia
             changed = true

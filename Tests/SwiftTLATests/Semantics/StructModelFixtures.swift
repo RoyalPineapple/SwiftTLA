@@ -104,7 +104,7 @@ struct StructCountdown {
 
     init(start: Int) {
         self.start = start
-        count = oneOf(0...start)
+        count = anyOf(0...start)
     }
 
     @Action("Tick", fairness: .weak) mutating func tick() {
@@ -126,7 +126,7 @@ struct StructUnfairCountdown {
 
     init(start: Int) {
         self.start = start
-        count = oneOf(0...start)
+        count = anyOf(0...start)
     }
 
     @Action("Tick") mutating func tick() {
@@ -147,7 +147,7 @@ struct StructNextFairCountdown {
 
     init(start: Int) {
         self.start = start
-        count = oneOf(0...start)
+        count = anyOf(0...start)
     }
 
     @Action("Tick") mutating func tick() {
@@ -167,7 +167,7 @@ struct QualifiedNextFairCountdown {
 
     init(start: Int) {
         self.start = start
-        count = oneOf(0...start)
+        count = anyOf(0...start)
     }
 
     @Action("Tick") mutating func tick() {

@@ -8,7 +8,7 @@ enum NestedFieldIdentityFixtures {
         @TLAModel
         struct NestedIdentity {
             var x: Int = 6
-            var y: Int = oneOf(Swift.Set<Int>([2, 5]))
+            var y: Int = anyOf(Swift.Set<Int>([2, 5]))
             var delta: Int = 3
             var divisor: Int = 3
             var zero: Int = 0

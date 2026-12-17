@@ -22,10 +22,10 @@ package struct EWD998SequenceChannel {
 
     init(n: Int) {
         self.n = n
-        active = oneOf(Dictionary.all(from: 0..<n, to: [true, false]))
-        color = oneOf(Dictionary.all(from: 0..<n, to: Color.allCases))
+        active = anyOf(Dictionary.all(from: 0..<n, to: [true, false]))
+        color = anyOf(Dictionary.all(from: 0..<n, to: Color.allCases))
         counter = Dictionary(uniqueKeysWithValues: (0..<n).map { node in (node, 0) })
-        inbox = oneOf(Set((0..<n).map { holder in Self.initialInbox(n, tokenHolder: holder) }))
+        inbox = anyOf(Set((0..<n).map { holder in Self.initialInbox(n, tokenHolder: holder) }))
     }
 
     static func initialInbox(_ count: Int, tokenHolder: Int) -> [Int: [Message]] {

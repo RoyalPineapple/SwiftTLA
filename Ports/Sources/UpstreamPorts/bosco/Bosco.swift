@@ -35,7 +35,7 @@ package struct BoscoModel {
         self.population = population
         self.tolerance = tolerance
         self.faultyCount = faultyCount
-        phase = oneOf(Dictionary.all(from: 1...(population - faultyCount), to: [Phase.v0, Phase.v1]))
+        phase = anyOf(Dictionary.all(from: 1...(population - faultyCount), to: [Phase.v0, Phase.v1]))
         received = Dictionary(uniqueKeysWithValues: (1...(population - faultyCount)).map { process in
             (process, Set<Vote>())
         })

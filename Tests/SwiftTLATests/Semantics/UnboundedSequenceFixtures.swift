@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel(named: "UnboundedSequence")
 struct UnboundedSequenceModel: Sendable {
-    var sequence: [Int] = oneOf(Array<Int>.all(of: Set([1, 2])))
+    var sequence: [Int] = anyOf(Array<Int>.all(of: Set([1, 2])))
 
     @Process("unboundedSequence", label: "UnboundedSequence")
     mutating func run() async { await append() }

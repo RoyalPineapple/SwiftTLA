@@ -3,7 +3,7 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 enum ModelPrimitive: String {
-    case require, assert, oneOf
+    case require, assert, oneOf, anyOf
     case progress = "Progress"
     case actionFairness = "ActionFairness"
     case fairnessRule = "FairnessRule"
@@ -59,7 +59,7 @@ struct ModelPrimitiveBindings {
         let name = reference.lookupName
         guard lexical || declares(name) else { return }
         let primitive = reference.primitive
-        let isCall = [.require, .assert, .oneOf].contains(primitive)
+        let isCall = [.require, .assert, .oneOf, .anyOf].contains(primitive)
         let spelling = primitive.qualifiedName + (isCall ? "(...)" : "")
         let remedy = reference.qualified
             ? "Rename that declaration to use the `\(primitive.module)` module qualifier."
@@ -69,10 +69,26 @@ struct ModelPrimitiveBindings {
     }
 
     func oneOfArgument(in expression: ExprSyntax, lexical: (String) -> Bool = { _ in false }) throws(SourceParseDiagnostic) -> ExprSyntax? {
+        try argument(of: .oneOf, in: expression, lexical: lexical)
+    }
+
+    /// The values a state property starts from, written `anyOf(values)`. A check starts from each of them.
+    func anyOfArgument(in expression: ExprSyntax) throws(SourceParseDiagnostic) -> ExprSyntax? {
+        if let call = expression.as(FunctionCallExprSyntax.self), ModelPrimitive.oneOf.call(in: call.calledExpression) != nil {
+            throw SourceParseDiagnostic(message: "Write `anyOf(values)` for the values a state property starts from.",
+                source: call.calledExpression, expected: "`oneOf` only inside an action, where it chooses a value for one step",
+                nextSafeAction: "Replace `oneOf` with `anyOf` here.")
+        }
+        return try argument(of: .anyOf, in: expression, lexical: { _ in false })
+    }
+
+    private func argument(
+        of primitive: ModelPrimitive, in expression: ExprSyntax, lexical: (String) -> Bool
+    ) throws(SourceParseDiagnostic) -> ExprSyntax? {
         guard let call = expression.as(FunctionCallExprSyntax.self), call.arguments.count == 1,
               let argument = call.arguments.first, argument.label == nil,
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              let reference = ModelPrimitive.oneOf.call(in: call.calledExpression) else { return nil }
+              let reference = primitive.call(in: call.calledExpression) else { return nil }
         try validate(reference, at: call.calledExpression, lexical: lexical(reference.lookupName))
         return argument.expression
     }

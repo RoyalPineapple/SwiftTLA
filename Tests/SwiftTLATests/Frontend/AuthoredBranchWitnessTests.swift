@@ -70,8 +70,8 @@ struct AuthoredBranchWitnessTests {
         // 🕰 — addresses below must index the original UTF-8 source.
         @TLAModel
         struct Duplicate {
-            var value: Int = oneOf(0...2)
-            var route: Int = oneOf(0...2)
+            var value: Int = anyOf(0...2)
+            var route: Int = anyOf(0...2)
 
             @Process("advanceValue") mutating func process() async {
                 while true {

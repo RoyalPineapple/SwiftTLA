@@ -47,8 +47,8 @@ struct SequenceConcatenationMachine {
 struct FallibleSequenceConcatenationMachine {
     var front: [Int] = [1]
     var back: [Int] = [2, 2]
-    var frontLength: Int = oneOf(1...2)
-    var backLength: Int = oneOf(2...3)
+    var frontLength: Int = anyOf(1...2)
+    var backLength: Int = anyOf(2...3)
 
     @Action("combine") mutating func combine() {
         front = front.prefix(length: frontLength) + back.prefix(length: backLength)
@@ -82,7 +82,7 @@ enum FallibleSequenceAppendMachine {
 @TLAModel
 struct FallibleSequenceLengthMachine {
     var values: [Int] = [1]
-    var length: Int = oneOf(1...2)
+    var length: Int = anyOf(1...2)
     var result: Int = 0
 
     @Action("measure") mutating func measure() {
@@ -117,7 +117,7 @@ enum FallibleSequenceHeadMachine {
 
 @TLAModel
 struct FiniteInitialStepMachine {
-    var phase: Int = oneOf(Set<Int>([1, 2]))
+    var phase: Int = anyOf(Set<Int>([1, 2]))
 
     @Action("prepare") mutating func prepare() {
         require(phase == 1)

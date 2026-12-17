@@ -15,9 +15,9 @@ public func require(_ condition: Bool) throws {
 
 /// Chooses any element of `values`. A check runs the action once for each element.
 ///
-/// `values` is ordered, so a choice has the same meaning in every run and in every process.
+/// A check tries every element, so the order of `values` does not change its result.
 @inlinable
-public func oneOf<Values: RandomAccessCollection>(_ values: Values) throws -> Values.Element {
+public func oneOf<Values: Collection>(_ values: Values) throws -> Values.Element {
     guard let script = ChoiceScript.current else {
         preconditionFailure("oneOf(_:) is only meaningful while a check or a machine runs the action.")
     }

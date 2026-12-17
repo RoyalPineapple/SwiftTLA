@@ -36,7 +36,7 @@ package struct QuicksortModel {
     init(values: Set<Int>, maximumSequenceLength: Int) {
         self.values = values
         self.maximumSequenceLength = maximumSequenceLength
-        sequence = oneOf(Array.all(of: values, counts: 1...maximumSequenceLength))
+        sequence = anyOf(Array.all(of: values, counts: 1...maximumSequenceLength))
         originalSequence = sequence
         pendingRanges = Set([Set(1...sequence.count)])
     }

@@ -22,7 +22,7 @@ package struct AllGraphSpanTreesModel {
         self.nodes = nodes
         self.root = root
         self.maxCardinality = maxCardinality
-        edges = oneOf(Set.all(subsetsOf: Set.all(subsetsOf: nodes).filter { $0.count == 2 }))
+        edges = anyOf(Set.all(subsetsOf: Set.all(subsetsOf: nodes).filter { $0.count == 2 }))
         parent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node) })
         distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node == root ? 0 : maxCardinality) })
     }

@@ -52,7 +52,7 @@ package struct NonBlockingAtomicCommitModel {
     init(participants: Set<Member>, decideBeforeForwarding: Bool) {
         self.participants = participants
         self.decideBeforeForwarding = decideBeforeForwarding
-        participant = oneOf(Dictionary.all(from: participants, to: Self.initialParticipants(participants)))
+        participant = anyOf(Dictionary.all(from: participants, to: Self.initialParticipants(participants)))
         coordinator = Self.initialCoordinator(participants)
     }
 

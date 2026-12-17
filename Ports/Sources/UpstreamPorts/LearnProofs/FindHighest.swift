@@ -16,7 +16,7 @@ package struct FindHighestModel {
     init(maxLength: Int, maxNat: Int) {
         self.maxLength = maxLength
         self.maxNat = maxNat
-        values = oneOf(Array.all(of: 0...maxNat, counts: 0...maxNat))
+        values = anyOf(Array.all(of: 0...maxNat, counts: 0...maxNat))
     }
 
     @Assumption var nonnegativeBounds: Bool { maxLength >= 0 && maxNat >= 0 }

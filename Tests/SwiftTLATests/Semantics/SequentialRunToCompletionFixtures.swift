@@ -70,7 +70,7 @@ struct SequentialInputSum {
 /// Doubles `value` three times. The larger start overflows on the second doubling.
 @TLAModel
 struct SequentialDoubling {
-    var value: Int = oneOf(Set([1, 2_305_843_009_213_693_952]))
+    var value: Int = anyOf(Set([1, 2_305_843_009_213_693_952]))
     var rounds = 0
 
     @Process("doubling", label: "SequentialDoubling")

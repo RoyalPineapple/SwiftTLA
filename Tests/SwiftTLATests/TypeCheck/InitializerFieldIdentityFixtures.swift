@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct InitializerFieldIdentityModel {
-    var origin: Int = oneOf(3...4)
+    var origin: Int = anyOf(3...4)
     var decoy: Int = 4
     var copied: Int
 

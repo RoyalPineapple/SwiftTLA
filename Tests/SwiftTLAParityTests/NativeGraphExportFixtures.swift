@@ -34,7 +34,7 @@ struct ReachabilityExportModel {
 
 @TLAModel(named: "FailingExport")
 struct FailingExportModel {
-    var value: Int = oneOf(0...1)
+    var value: Int = anyOf(0...1)
 
     @Action("advance") mutating func advance() {
         require(value == 1)

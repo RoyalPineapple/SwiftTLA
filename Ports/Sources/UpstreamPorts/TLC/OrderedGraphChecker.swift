@@ -34,7 +34,7 @@ package struct OrderedGraphChecker {
         self.graph = graph
         self.witnesses = witnesses
         self.workers = workers
-        s = oneOf(Array.all(of: initials, counts: initials.count...initials.count).filter { permutation in
+        s = anyOf(Array.all(of: initials, counts: initials.count...initials.count).filter { permutation in
             initials.allSatisfy { node in permutation.contains(node) }
         })
     }

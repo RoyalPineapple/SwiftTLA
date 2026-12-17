@@ -40,7 +40,7 @@ package struct InternalMemoryModel {
         self.addresses = addresses
         self.values = values
         self.noValue = noValue
-        memory = oneOf(Dictionary.all(from: addresses, to: values))
+        memory = anyOf(Dictionary.all(from: addresses, to: values))
         requestPhase = Dictionary(uniqueKeysWithValues: processes.map { p in (p, "rdy") })
         messageBuffer = Dictionary(uniqueKeysWithValues: processes.map { p in (p, Message.second(noValue)) })
         memoryInterface = Pair(first: processes.first(where: { _ in true })!, second: Message.second(noValue))

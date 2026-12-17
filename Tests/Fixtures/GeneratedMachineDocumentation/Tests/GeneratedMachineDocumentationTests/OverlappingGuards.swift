@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct OverlappingGuards {
-    var value: Int = oneOf(0...2)
+    var value: Int = anyOf(0...2)
 
     @Process("choices") mutating func choices() async { await pick() }
 

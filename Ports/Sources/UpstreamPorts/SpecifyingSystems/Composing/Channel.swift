@@ -30,7 +30,7 @@ package struct ChannelModel {
 
     init(dataValues: Set<Datum>) {
         self.dataValues = dataValues
-        chan = oneOf(Set(dataValues.flatMap { value in
+        chan = anyOf(Set(dataValues.flatMap { value in
             [Channel(ack: 0, rdy: 0, val: value), Channel(ack: 1, rdy: 1, val: value)]
         }))
     }

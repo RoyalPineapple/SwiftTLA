@@ -32,7 +32,7 @@ package struct DijkstraMutexModel {
         self.processes = processes
         outsideProtocol = Dictionary(uniqueKeysWithValues: processes.map { process in (process, true) })
         outsideFinalCheck = Dictionary(uniqueKeysWithValues: processes.map { process in (process, true) })
-        preferredProcess = oneOf(processes)
+        preferredProcess = anyOf(processes)
         temporary = Dictionary(uniqueKeysWithValues: processes.map { process in
             (process, OneOf<TemporaryInitial, ActiveTemporary>.first(TemporaryInitial.notAssigned))
         })

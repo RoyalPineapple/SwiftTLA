@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct GuardedAlgorithm {
-    var ready: Int = oneOf(0...1)
+    var ready: Int = anyOf(0...1)
     var value = 0
 
     @Process("guardedAlgorithm")
@@ -26,8 +26,8 @@ struct GuardedAlgorithm {
 struct GuardedProcesses {
     enum Node: String, CaseIterable, Sendable { case first, second }
 
-    var entryReady: Int = oneOf(0...1)
-    var bodyReady: Int = oneOf(0...1)
+    var entryReady: Int = anyOf(0...1)
+    var bodyReady: Int = anyOf(0...1)
     var value = 0
     var nodes: Set<Node> { Set(Node.allCases) }
 
@@ -75,7 +75,7 @@ struct GuardedProcesses {
 
 @TLAModel
 struct CheckedGuardOverflow {
-    var count: Int = oneOf(Set([1, 9_223_372_036_854_775_807]))
+    var count: Int = anyOf(Set([1, 9_223_372_036_854_775_807]))
 
     @Process("algorithm")
     mutating func run() async { await advance() }
@@ -88,7 +88,7 @@ struct CheckedGuardOverflow {
 
 @TLAModel
 struct PrioritizedStep {
-    var input: Int = oneOf(0...3)
+    var input: Int = anyOf(0...3)
     var value = 0
 
     @Action("select") mutating func select() {

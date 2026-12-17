@@ -42,7 +42,7 @@ package struct ChameneosModel {
         self.creatureCount = creatureCount
         self.faded = faded
         self.empty = empty
-        chameneoses = oneOf(Dictionary.all(from: 1...creatureCount, to: Set<CreatureState>([
+        chameneoses = anyOf(Dictionary.all(from: 1...creatureCount, to: Set<CreatureState>([
             Pair(first: Color.first(Hue.blue), second: 0),
             Pair(first: Color.first(Hue.red), second: 0),
             Pair(first: Color.first(Hue.yellow), second: 0),

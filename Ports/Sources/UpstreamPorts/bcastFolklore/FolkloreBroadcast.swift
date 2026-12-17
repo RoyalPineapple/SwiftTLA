@@ -34,7 +34,7 @@ package struct FolkloreBroadcastModel {
         self.threshold = threshold
         self.faultLimit = faultLimit
         correct = Set(1...processCount)
-        phases = oneOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
+        phases = anyOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
         inboxes = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Set<Message>()) })
     }
 

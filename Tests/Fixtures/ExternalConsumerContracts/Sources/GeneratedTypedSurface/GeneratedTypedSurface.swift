@@ -87,7 +87,7 @@ struct SparseDictionarySurface {
 
   var values: Slots = [0: 7, 2: 9]
   var flags: Flags = [0: true, 2: false]
-  var value: Int = oneOf(1...2)
+  var value: Int = anyOf(1...2)
 
   static var initial: State { .init(values: [0: 7, 2: 9], flags: [0: true, 2: false], value: 2) }
 

@@ -31,7 +31,7 @@ package struct OneStepByzantineConsensusModel {
         self.processCount = processCount
         self.faultTolerance = faultTolerance
         self.faultCount = faultCount
-        pc = oneOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
+        pc = anyOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
         nRcvd0 = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
         nRcvd1 = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
     }

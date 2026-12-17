@@ -35,10 +35,10 @@ package struct BoundedFIFOModel {
         self.messages = messages
         self.constrainQueue = constrainQueue
         self.queueLimit = queueLimit
-        input = oneOf(Set(messages.flatMap { value in
+        input = anyOf(Set(messages.flatMap { value in
             [Channel(val: value, rdy: 0, ack: 0), Channel(val: value, rdy: 1, ack: 1)]
         }))
-        output = oneOf(Set(messages.flatMap { value in
+        output = anyOf(Set(messages.flatMap { value in
             [Channel(val: value, rdy: 0, ack: 0), Channel(val: value, rdy: 1, ack: 1)]
         }))
     }

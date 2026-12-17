@@ -27,8 +27,8 @@ package struct AsynchInterfaceModel {
 
     init(dataValues: Set<Datum>) {
         self.dataValues = dataValues
-        value = oneOf(dataValues)
-        ready = oneOf(0...1)
+        value = anyOf(dataValues)
+        ready = anyOf(0...1)
         acknowledged = ready
     }
 

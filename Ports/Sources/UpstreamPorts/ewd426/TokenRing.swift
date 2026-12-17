@@ -21,7 +21,7 @@ package struct TokenRingModel {
     init(nodeCount: Int, counterModulus: Int) {
         self.nodeCount = nodeCount
         self.counterModulus = counterModulus
-        counters = oneOf(Dictionary.all(from: 0..<nodeCount, to: 0..<counterModulus))
+        counters = anyOf(Dictionary.all(from: 0..<nodeCount, to: 0..<counterModulus))
     }
 
     @Action("CreateToken") mutating func createToken() {

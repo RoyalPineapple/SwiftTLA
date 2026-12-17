@@ -34,8 +34,8 @@ package struct GuerraouiAtomicCommitModel {
         self.processCount = processCount
         yesVotesReceived = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
         noVotesReceived = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
-        phases = oneOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
-        suspectsFailure = oneOf(Dictionary.all(from: 1...processCount, to: [false, true]))
+        phases = anyOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
+        suspectsFailure = anyOf(Dictionary.all(from: 1...processCount, to: [false, true]))
     }
 
     @Action("Next") mutating func advanceOneProcess() {

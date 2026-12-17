@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel(named: "HourClock")
 package struct HourClockModel {
-    package var hr: Int = oneOf(1...12)
+    package var hr: Int = anyOf(1...12)
 
     @Process("Clock")
     mutating func clock() async {

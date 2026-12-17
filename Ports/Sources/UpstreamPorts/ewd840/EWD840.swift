@@ -22,9 +22,9 @@ package struct EWD840Model {
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = oneOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        color = oneOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
-        tpos = oneOf(0..<nodeCount)
+        active = anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        color = anyOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
+        tpos = anyOf(0..<nodeCount)
     }
 
     var nodes: Range<Int> { 0..<nodeCount }

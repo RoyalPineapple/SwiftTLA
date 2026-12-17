@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct GeneratedScalarConditionalProofModel {
-    package var left: Int = oneOf(Set([2, 4]))
+    package var left: Int = anyOf(Set([2, 4]))
     package var right = 3
     package var selected = false
 

@@ -52,8 +52,8 @@ package struct MultiCarElevator {
         self.people = people
         self.carIDs = carIDs
         self.floorCount = floorCount
-        riders = oneOf(Dictionary.all(from: people, to: Self.initialRiders(floorCount)))
-        cars = oneOf(Dictionary.all(from: carIDs, to: Self.initialCars(floorCount)))
+        riders = anyOf(Dictionary.all(from: people, to: Self.initialRiders(floorCount)))
+        cars = anyOf(Dictionary.all(from: carIDs, to: Self.initialCars(floorCount)))
     }
 
     static let directions = Set([Direction.up, Direction.down])

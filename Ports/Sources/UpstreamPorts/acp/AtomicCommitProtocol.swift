@@ -79,7 +79,7 @@ package struct AtomicCommitProtocolModel {
     init(participants: Set<Member>, stringTags: Bool) {
         self.participants = participants
         self.stringTags = stringTags
-        participant = oneOf(Dictionary.all(from: participants, to: Self.initialParticipants(stringTags)))
+        participant = anyOf(Dictionary.all(from: participants, to: Self.initialParticipants(stringTags)))
         coordinator = Self.initialCoordinator(participants, stringTags)
     }
 

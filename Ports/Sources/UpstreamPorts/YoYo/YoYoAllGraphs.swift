@@ -38,7 +38,7 @@ package struct YoYoAllGraphsModel {
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
         phases = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, Direction.down) })
-        incoming = oneOf(Self.orientations(for: nodeCount))
+        incoming = anyOf(Self.orientations(for: nodeCount))
         outgoing = Self.reverse(incoming, count: nodeCount)
         mailbox = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, Set<Message>()) })
         active = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, true) })

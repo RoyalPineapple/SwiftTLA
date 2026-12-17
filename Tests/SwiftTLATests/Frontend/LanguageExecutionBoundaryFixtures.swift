@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct LanguageExecutionBoundaryModel {
-    var limit: Int = oneOf(0...1)
-    var key: Int = oneOf(1...2)
+    var limit: Int = anyOf(0...1)
+    var key: Int = anyOf(1...2)
     var table: [Int: Int] = [1: 8]
     var value = 0
 

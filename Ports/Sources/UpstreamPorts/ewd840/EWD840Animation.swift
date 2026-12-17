@@ -36,8 +36,8 @@ package struct EWD840AnimationModel {
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = oneOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        color = oneOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
+        active = anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        color = anyOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
         tpos = nodeCount - 1
     }
 

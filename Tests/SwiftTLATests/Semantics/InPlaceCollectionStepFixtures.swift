@@ -6,8 +6,8 @@ import SwiftTLAMacros
 @TLAModel
 struct InPlaceSetSteps {
     var members: Set<Int> = Set<Int>([])
-    var cursor: Int = oneOf(0...2)
-    var stride: Int = oneOf(Set<Int>([1, 9223372036854775807]))
+    var cursor: Int = anyOf(0...2)
+    var stride: Int = anyOf(Set<Int>([1, 9223372036854775807]))
 
     @Action("insert") mutating func insert() {
         require(cursor < 6)

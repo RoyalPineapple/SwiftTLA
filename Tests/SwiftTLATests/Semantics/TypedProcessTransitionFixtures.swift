@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 public struct TypedCustomerTurn {
-    public var ticket: Int = oneOf(Set<Int>([7, 9_223_372_036_854_775_807]))
+    public var ticket: Int = anyOf(Set<Int>([7, 9_223_372_036_854_775_807]))
     public var trail: Int = 0
     public var receipt: Int = 0
 

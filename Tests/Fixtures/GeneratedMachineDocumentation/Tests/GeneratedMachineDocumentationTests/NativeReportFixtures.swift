@@ -27,7 +27,7 @@ extension ViewedHistoryReport {
 
 @TLAModel
 struct ConstraintReport {
-    var value: Int = oneOf(0...1)
+    var value: Int = anyOf(0...1)
 
     @Action("stateExcluded") mutating func stateExcluded() {
         require(value == 0)

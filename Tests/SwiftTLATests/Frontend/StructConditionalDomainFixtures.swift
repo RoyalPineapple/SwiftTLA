@@ -14,7 +14,7 @@ struct ConditionalPhaseDomain {
 
     init(restricted: Bool) {
         self.restricted = restricted
-        phases = oneOf(Dictionary.all(from: 1...2, to: restricted ? Set([Phase.idle]) : Set([Phase.idle, Phase.active])))
+        phases = anyOf(Dictionary.all(from: 1...2, to: restricted ? Set([Phase.idle]) : Set([Phase.idle, Phase.active])))
     }
 
     @Action("Stay") mutating func stay() { require(true) }

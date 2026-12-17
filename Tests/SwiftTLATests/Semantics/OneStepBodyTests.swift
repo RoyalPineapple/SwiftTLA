@@ -28,7 +28,7 @@ private func stagedCounterSource(actions: [String], operation: String) -> String
 
         @TLAModel
         struct Counter {
-            var value: Int = oneOf(Set([0, 9_223_372_036_854_775_807]))
+            var value: Int = anyOf(Set([0, 9_223_372_036_854_775_807]))
             var written: Bool = false
 
             @Process("counter") mutating func run() async {

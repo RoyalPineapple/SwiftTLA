@@ -9,9 +9,9 @@ import SwiftTLAMacros
 struct ConditionalScalarScan {
     @TLADomain(Sequences(of: IntRange(-1, through: 3))) package let input: [Int]
 
-    var cursor: Int = oneOf(0...1)
-    var total: Int = oneOf(Set([0, 3, 9_223_372_036_854_775_807]))
-    var bound: Int = oneOf(0...3)
+    var cursor: Int = anyOf(0...1)
+    var total: Int = anyOf(Set([0, 3, 9_223_372_036_854_775_807]))
+    var bound: Int = anyOf(0...3)
     var parked: Int = 0
 
     @Process("scan", label: "ConditionalScalarScan")

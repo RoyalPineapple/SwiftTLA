@@ -35,7 +35,7 @@ package struct CigaretteSmokersModel {
         self.ingredients = ingredients
         self.offers = offers
         smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in (ingredient, Smoker(smoking: false)) })
-        offered = oneOf(offers)
+        offered = anyOf(offers)
     }
 
     @Action("startSmoking") mutating func startSmoking() {

@@ -14,8 +14,8 @@ struct SwiftOperandFailureOrderModel: Sendable {
 
 @TLAModel
 struct SwiftSignedMatrixModel: Sendable {
-    var dividend: Int = oneOf(Set([-7, -1, 7]))
-    var divisor: Int = oneOf(Set([-3, 3]))
+    var dividend: Int = anyOf(Set([-7, -1, 7]))
+    var divisor: Int = anyOf(Set([-3, 3]))
     var quotient: Int = 0
     var remainder: Int = 0
     var computed: Bool = false

@@ -26,11 +26,11 @@ package struct SafraTerminationDetectionModel {
 
     init(n: Int) {
         self.n = n
-        active = oneOf(Dictionary.all(from: 0..<n, to: [true, false]))
-        color = oneOf(Dictionary.all(from: 0..<n, to: Color.allCases))
+        active = anyOf(Dictionary.all(from: 0..<n, to: [true, false]))
+        color = anyOf(Dictionary.all(from: 0..<n, to: Color.allCases))
         counter = Dictionary(uniqueKeysWithValues: (0..<n).map { node in (node, 0) })
         pending = Dictionary(uniqueKeysWithValues: (0..<n).map { node in (node, 0) })
-        token = oneOf(Set((0..<n).map { position in Token(pos: position, q: 0, color: Color.black) }))
+        token = anyOf(Set((0..<n).map { position in Token(pos: position, q: 0, color: Color.black) }))
     }
 
     var nodes: Range<Int> { 0..<n }

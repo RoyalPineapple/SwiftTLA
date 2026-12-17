@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct QualifiedChoiceBindingModel {
-    var value: Int = SwiftTLA.oneOf([0, 1])
+    var value: Int = SwiftTLA.anyOf([0, 1])
 
     private func oneOf(named value: Int) -> Int { value }
 

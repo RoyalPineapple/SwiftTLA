@@ -82,9 +82,9 @@ import SwiftTLAMacros
 
 @TLAModel(named: "Clock")
 public struct ClockModel {
-    public var hour: Int = oneOf(0...23)
-    public var minute: Int = oneOf(0...59)
-    public var second: Int = oneOf(0...59)
+    public var hour: Int = anyOf(0...23)
+    public var minute: Int = anyOf(0...59)
+    public var second: Int = anyOf(0...59)
 
     public static var initial: State { .init(hour: 0, minute: 0, second: 0) }
 

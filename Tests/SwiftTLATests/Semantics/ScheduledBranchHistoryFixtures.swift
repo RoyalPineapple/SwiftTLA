@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ScheduledBranchHistoryMatrix {
-    var mode: Int = oneOf(0...5)
+    var mode: Int = anyOf(0...5)
     var x: Int = 0
     var y: Int = 0
     var result: Int = 0

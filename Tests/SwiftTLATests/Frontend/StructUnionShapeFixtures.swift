@@ -29,7 +29,7 @@ struct UnionResultInitialization {
 
     init(useString: Bool) {
         self.useString = useString
-        participants = oneOf(Dictionary.all(from: [1], to: Self.starts(useString)))
+        participants = anyOf(Dictionary.all(from: [1], to: Self.starts(useString)))
     }
 
     static func tag(_ useString: Bool) -> Tag {

@@ -19,7 +19,7 @@ package struct CoffeeCanModel {
 
     init(maximumBeans: Int) {
         self.maximumBeans = maximumBeans
-        can = oneOf(Self.validCans(maximumBeans))
+        can = anyOf(Self.validCans(maximumBeans))
     }
 
     static func validCans(_ maximum: Int) -> Set<Can> {
