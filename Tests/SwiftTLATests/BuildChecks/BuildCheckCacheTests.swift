@@ -155,6 +155,23 @@ struct BuildCheckCacheTests {
         #expect(read.source == .reused && read.receipt.origin.runID == "completed" && read.stagedEntry == nil)
     }
 
+    @Test("A forced run withdraws the earlier success even when its own result is never published")
+    func forcedRunWithdrawsEarlierSuccess() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let scenario = Scenario.run("bounded", checking: [.Bounded], deadlock: nil)
+        let request = try makeRequest(for: scenario)
+        let cache = fixture.cache
+        _ = try cache.run(request: request, scenario: scenario, origin: origin("earlier"), inputs: fixture.inputs)
+
+        // The supervisor never publishes this staged entry, as after a crash, a deadline or a rejected result.
+        let forced = try cache.run(request: request, scenario: scenario, origin: origin("forced"), inputs: fixture.inputs,
+                                   fresh: true, stagingDirectory: fixture.root.appendingPathComponent("abandoned-stage"))
+        #expect(forced.source == .fresh)
+        let next = try cache.run(request: request, scenario: scenario, origin: origin("next"), inputs: fixture.inputs)
+        #expect(next.source == .fresh && next.receipt.origin.runID == "next")
+    }
+
     @Test("Incomplete and violated checks always run fresh")
     func neverCachesAnIncompleteOrViolatedCheck() throws {
         let fixture = try Fixture()
