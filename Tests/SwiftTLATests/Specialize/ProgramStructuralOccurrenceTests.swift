@@ -3,6 +3,13 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct ProgramStructuralOccurrenceTests {
+    /// Debug builds copy operations into many stack slots. At 64 bytes, exporting a model overflowed the 512 KB stack
+    /// of a macOS test thread. Store a large payload with `indirect`.
+    @Test("An operation stays small enough to export on a 512 KB stack")
+    func operationsStaySmall() {
+        #expect(MemoryLayout<CompiledOperation>.size <= 32)
+    }
+
     @Test("An action visitor error escapes the walk before it reaches the next sibling")
     func rethrowsActionVisitorErrors() {
         enum Stop: Error { case destination, operand }

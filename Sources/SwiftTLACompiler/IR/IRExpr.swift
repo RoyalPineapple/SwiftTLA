@@ -66,7 +66,7 @@ package enum CompiledOperation: Hashable, Sendable {
     case sequenceSelect(BinderID)
     case recordLiteral([String])
     /// The record of a declared enum case. Its operands are the case's `recordFields`, the tag first.
-    case variantLiteral(CompiledVariantCase)
+    indirect case variantLiteral(CompiledVariantCase)
     case recordAccess(String)
     case domain
     case functionLiteral(BinderID)
