@@ -289,6 +289,25 @@ struct InPlaceCollectionStepTests {
         #expect(retire.contains("SwiftTLA._nativeSetRemove(&") && retire.contains("SwiftTLA._nativeSequenceAppendInPlace(&"))
     }
 
+    @Test("A set write before a failed key update records the changed set without a local buffer")
+    func setWritePrecedingFailedUpdate() throws {
+        let body = try #require(try inPlaceCommits(InPlacePairedSteps.self, in: fixtures)["recordSum"])
+        #expect(!body.contains("_historyValue"))
+
+        let entry = try #require(try InPlacePairedSteps.Machine.initialMachines().first {
+            $0.state.cursor == 0 && $0.state.stride == 1
+        })
+        var context = CheckingContext(registers: try entry.initialCheckingRegisters())
+        context.startRecordingActionFailureHistory()
+        _ = try entry.visitValidationOutcomes(checking: &context) { _, _ in true } onEvaluationFailure: { _, _ in true }
+        let events = context.finishRecordingActionFailureHistory()
+        try #require(events.count == 1)
+        #expect(events[0].reason == .divisionByZero && events[0].target == 1)
+        #expect(events[0].before.map(\.target) == [0])
+        #expect(events[0].before.map(\.value) == [.set([.int(1)])])
+        #expect(entry.state.members.isEmpty)
+    }
+
     @Test("a step with a payload changes its collection in place and steps like plain Swift")
     func payloadSteps() throws {
         typealias Machine = InPlacePayloadSteps.Machine
