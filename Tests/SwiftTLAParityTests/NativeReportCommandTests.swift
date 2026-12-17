@@ -93,6 +93,30 @@ struct NativeReportCommandTests {
         #expect(retained.states == measured.report.states)
     }
 
+    @Test("The retained report states the starts, exclusions and expectations of its search")
+    func retainsCoverage() throws {
+        // Starts 0 and 1. The constraint admits only 0, whose two steps reach 2 (state constraint) and 3 (action constraint).
+        let scenario = ReportCommandConstraint.Machine.ValidationScenario.run("excluded", checking: [.belowFour], deadlock: nil)
+        let rendered = try compiledFixture(ReportCommandConstraint.self, in: "NativeReportCommandFixtures.swift")
+            .render(validation: scenario)
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: output) }
+        _ = try NativeValidationRunner.run(scenario: scenario, caseID: scenario.name, rendered: rendered,
+            maximumStates: 3, to: output)
+        let report = try #require(JSONSerialization.jsonObject(
+            with: Data(contentsOf: output.appendingPathComponent("report.json"))) as? [String: Any])
+        #expect(report["initialStates"] as? Int == 1)
+        let coverage = try #require(report["coverage"] as? [String: Any])
+        #expect(coverage["startingCandidates"] as? Int == 2)
+        #expect(coverage["startingSelection"] as? String == "configuredCandidates")
+        #expect(coverage["enumeratesAllInitialStates"] as? Bool == true)
+        #expect(coverage["exclusions"] as? [String: Int] == [
+            "initialStateCandidates": 1, "successorStateCandidates": 1, "actionCandidates": 1, "frozenCandidates": 0
+        ])
+        #expect(coverage["expectations"] as? [String: String] == ["belowFour": "satisfied"])
+        #expect(coverage["selectedRequirements"] as? String == "MET WITHIN SCOPE")
+    }
+
     @Test("The native report command discloses VIEW coverage and distinguishes an expected full-state violation")
     func hiddenHistory() throws {
         let reduced = try report("diagnostic-report-history-byphase", limit: 3, allStarts: true)
