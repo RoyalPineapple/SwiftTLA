@@ -1,4 +1,5 @@
 import Testing
+import SwiftParser
 import SwiftSyntax
 import SwiftTLACompilerSupport
 @testable import SwiftTLA
@@ -327,5 +328,76 @@ struct InPlaceCollectionStepTests {
         #expect(replace.contains("SwiftTLA._nativeCheckSequenceIndex(") && !replace.contains("sequenceReplacing"))
         let swap = try #require(commits["swap"])
         #expect(swap.contains("SwiftTLA._nativeSequenceSwapInPlace(&") && !swap.contains("sequenceSwapping"))
+    }
+
+    @Test("Sequence snapshots are formed inside the history recorder")
+    func lazySequenceWriteProjection() throws {
+        let body = try #require(try inPlaceCommits(InPlaceSequenceHistory.self, in: fixtures)["update"])
+        let calls = IdentityStepSites(viewMode: .sourceAccurate)
+        calls.walk(SwiftParser.Parser.parse(source: body))
+        let projections = calls.calls["_nativeRecordReachedWrite", default: []].compactMap { call in
+            call.arguments.first { $0.label?.text == "value" }?.expression.trimmedDescription
+        }
+        #expect(projections.contains { $0.contains("SwiftTLA._nativeSequenceAppend(") })
+        #expect(projections.contains { $0.contains("SwiftTLA._nativeSequenceReplacing(") })
+        #expect(!body.contains("_historyValue"))
+    }
+
+    @Test("A failed sequence write preserves its exact prefix and leaves the shared snapshot intact", arguments: [0, 2, 4])
+    func failedSequenceWrites(cursor: Int) throws {
+        let entry = try #require(try InPlaceSequenceHistory.Machine.initialMachines().first {
+            $0.state.cursor == cursor && $0.state.divisor == 0
+        })
+        let before = entry.snapshot
+        let valid = cursor == 2
+        let reason: NativeMachineEvaluationError = valid ? .divisionByZero : .indexOutOfBounds(index: cursor, count: 3)
+        var context = CheckingContext(registers: try entry.initialCheckingRegisters())
+        context.startRecordingActionFailureHistory()
+        var errors: [NativeMachineEvaluationError] = []
+        _ = try entry.visitValidationOutcomes(checking: &context) { _, _ in
+            Issue.record("A failed write yielded a successor")
+            return true
+        } onEvaluationFailure: { _, error in
+            errors.append(error)
+            return true
+        }
+        #expect(errors == [reason])
+        let events = context.finishRecordingActionFailureHistory()
+        try #require(events.count == 1)
+        let event = try #require(events.first)
+        var expected: [TLAValue] = [.tuple([.int(5), .int(3), .int(8), .int(0)])]
+        if valid { expected.append(.tuple([.int(5), .int(20), .int(8)])) }
+        #expect(event.reason == reason)
+        #expect(event.before.map(\.target) == (valid ? [0, 1] : [0]))
+        #expect(event.before.map(\.value) == expected)
+
+        var live = entry
+        #expect(throws: reason) { try live.send(.update) }
+        #expect(live.snapshot == before)
+        #expect(before.state.log == [5, 3, 8] && before.state.row == [5, 3, 8])
+    }
+
+    @Test("Successive sequence writes advance the live buffers and preserve older snapshots")
+    func successiveSequenceWrites() throws {
+        var live = try #require(try InPlaceSequenceHistory.Machine.initialMachines().first {
+            $0.state.cursor == 2 && $0.state.divisor == 1
+        })
+        let before = live.snapshot
+        var context = CheckingContext(registers: try live.initialCheckingRegisters())
+        var successors: [InPlaceSequenceHistory.Machine.Snapshot] = []
+        _ = try live.visitValidationOutcomes(checking: &context) { _, next in
+            successors.append(next.snapshot)
+            return true
+        } onEvaluationFailure: { _, reason in
+            Issue.record("Unexpected evaluation failure: \(reason)")
+            return true
+        }
+        try live.send(.update)
+        let first = live.snapshot
+        try live.send(.update)
+        #expect(successors == [first])
+        #expect(live.state.log == [5, 3, 8, 0, 10] && live.state.row == [5, 30, 8] && live.state.result == 20)
+        #expect(first.state.log == [5, 3, 8, 0] && first.state.row == [5, 20, 8] && first.state.result == 10)
+        #expect(before.state.log == [5, 3, 8] && before.state.row == [5, 3, 8] && before.state.result == 0)
     }
 }

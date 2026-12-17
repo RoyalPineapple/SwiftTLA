@@ -1176,11 +1176,7 @@ package struct VisibleSymbols {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 0, site: 12, target: 0, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 12, target: 0, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_start_0
-                        SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                        return try Self._nativeFormalValue0(_historyValue)
-                            })())
+                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 12, target: 0, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_start_0, at: _key0, with: _element0)))
                     let ___atomic_2_13: SwiftTLA.TLAValue.IntegerLiteralType
                     do {
                         ___atomic_2_13 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1821,11 +1817,7 @@ package struct VisibleSymbols {
                     }
                     SwiftTLA._nativeRecordReachedWrite(&context, binding: 41, target: 2, value: try Self._nativeFormalValue0(___atomic_0_41))
                     let _element0: SwiftTLA.TLAValue.IntegerLiteralType = _value_value_9
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 42, target: 3, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_pairSymbols_3
-                        SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element0)
-                        return try Self._nativeFormalValue0(_historyValue)
-                            })())
+                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 42, target: 3, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceAppend(_value_pairSymbols_3, _element0)))
                     let ___atomic_2_43: SwiftTLA.TLAValue.IntegerLiteralType
                     do {
                         ___atomic_2_43 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in

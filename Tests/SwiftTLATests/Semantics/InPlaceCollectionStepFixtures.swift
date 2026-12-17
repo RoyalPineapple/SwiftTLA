@@ -239,3 +239,35 @@ enum InPlaceArraySteps {
         }
     }
 }
+
+@TLAModel(.fixture)
+enum InPlaceSequenceHistory {
+    @_FixtureState struct State {
+        var log: [Int]
+        var row: [Int]
+        var cursor: Int
+        var divisor: Int
+        var result: Int
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case update
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "InPlaceSequenceHistory") { (initialScope: SpecificationScope) in
+            let state = State.initially(in: initialScope,
+                log: .value([5, 3, 8]),
+                row: .value([5, 3, 8]),
+                cursor: .oneOf(IntRange(0, through: 4)),
+                divisor: .oneOf(IntRange(0, through: 1)),
+                result: .value(0))
+
+            Do(Action.update) {
+                Assign(state.log, to: state.log.appending(state.result))
+                state.row[state.cursor].set(state.result + 20)
+                Assign(state.result, to: (state.result + 10) / state.divisor)
+            }
+        }
+    }
+}

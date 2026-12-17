@@ -1288,11 +1288,7 @@ package struct StronglyConnectedComponents {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 0, site: 21, target: 0, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 21, target: 0, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_index_0
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key1, with: _element1)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 21, target: 0, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_index_0, at: _key1, with: _element1)))
                 let _key2: SwiftTLA.TLAValue.IntegerLiteralType
                 let _element2: SwiftTLA.TLAValue.IntegerLiteralType
                 do {
@@ -1310,11 +1306,7 @@ package struct StronglyConnectedComponents {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 0, site: 22, target: 1, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 22, target: 1, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_lowlink_1
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key2, with: _element2)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 22, target: 1, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_lowlink_1, at: _key2, with: _element2)))
                 let ___atomic_3_23: SwiftTLA.TLAValue.IntegerLiteralType
                 do {
                     ___atomic_3_23 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1345,11 +1337,7 @@ package struct StronglyConnectedComponents {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 0, site: 24, target: 5, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 24, target: 5, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_stack_5
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key4, with: _element4)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 24, target: 5, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_stack_5, at: _key4, with: _element4)))
                 let _key3: SwiftTLA.TLAValue.IntegerLiteralType
                 let _element3: SwiftTLA.TLAValue.IntegerLiteralType
                 do {
@@ -1367,11 +1355,7 @@ package struct StronglyConnectedComponents {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 2, branch: 0, site: 25, target: 3, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 25, target: 3, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_parent_3
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key3, with: _element3)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 25, target: 3, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_parent_3, at: _key3, with: _element3)))
                 let _key0: SwiftTLA.TLAValue.IntegerLiteralType
                 let _element0: SwiftTLA.TLAValue.IntegerLiteralType
                 do {
@@ -1653,11 +1637,7 @@ package struct StronglyConnectedComponents {
                                 SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 3, branch: 6, site: 34, target: 4, reason: failure)
                                 throw failure
                             }
-                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 34, target: 4, value: try ({ () throws -> SwiftTLA.TLAValue in
-                                var _historyValue = _value_cursor_4
-                                SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key1, with: _element1)
-                                return try Self._nativeFormalValue0(_historyValue)
-                                    })())
+                            SwiftTLA._nativeRecordReachedWrite(&context, binding: 34, target: 4, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_cursor_4, at: _key1, with: _element1)))
                             let _key2: SwiftTLA.TLAValue.IntegerLiteralType
                             let _element2: SwiftTLA.TLAValue.IntegerLiteralType
                             do {
@@ -1827,11 +1807,7 @@ package struct StronglyConnectedComponents {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 0, site: 40, target: 2, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 40, target: 2, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_component_2
-                        SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                        return try Self._nativeFormalValue0(_historyValue)
-                            })())
+                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 40, target: 2, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_component_2, at: _key0, with: _element0)))
                     let ___atomic_2_41: SwiftTLA.TLAValue.IntegerLiteralType
                     do {
                         ___atomic_2_41 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1886,11 +1862,7 @@ package struct StronglyConnectedComponents {
                         SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 1, site: 44, target: 2, reason: failure)
                         throw failure
                     }
-                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 44, target: 2, value: try ({ () throws -> SwiftTLA.TLAValue in
-                        var _historyValue = _value_component_2
-                        SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key1, with: _element1)
-                        return try Self._nativeFormalValue0(_historyValue)
-                            })())
+                    SwiftTLA._nativeRecordReachedWrite(&context, binding: 44, target: 2, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_component_2, at: _key1, with: _element1)))
                     let ___atomic_6_45: SwiftTLA.TLAValue.IntegerLiteralType
                     do {
                         ___atomic_6_45 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -2047,11 +2019,7 @@ package struct StronglyConnectedComponents {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 5, branch: 2, site: 49, target: 1, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 49, target: 1, value: try ({ () throws -> SwiftTLA.TLAValue in
-                            var _historyValue = _value_lowlink_1
-                            SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                            return try Self._nativeFormalValue0(_historyValue)
-                                })())
+                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 49, target: 1, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_lowlink_1, at: _key0, with: _element0)))
                         let ___atomic_3_50: SwiftTLA.TLAValue.IntegerLiteralType
                         do {
                             ___atomic_3_50 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in

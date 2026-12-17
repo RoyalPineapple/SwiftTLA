@@ -216,20 +216,29 @@ extension SwiftEmitter {
                 } else {
                     lines += evaluated.map { "let \($0.name): \($0.type) = \($0.rhs.source)" } + checks
                 }
-                if case .write(let binder, let target, _)? = definition, case .binding(_, let value, _) = step {
+                if let definition, case .binding(_, let value, _) = step {
                     let source = variable(site.target)
-                    history.projections.append(.init(binding: binder, line: lines.count - 1, reads: source) { emitter in
-                        let mutation = site.mutation(of: "_historyValue", key: "_key\(ordinal)", element: "_element\(ordinal)")
-                        // Only an active observer copies the staged buffer to obtain the reached write.
-                        let projection = try emitter.formalValue("_historyValue", type: value.resultType, receiver: "Self")
-                        let historyValue = """
-                        try ({ () throws -> SwiftTLA.TLAValue in
-                            var _historyValue = \(source)
-                            \(mutation)
-                            return \(projection)
-                        })()
-                        """
-                        return emitter.reachedWriteSource(binder: binder, target: target, projected: historyValue)
+                    history.projections.append(.init(binding: definition.binder, line: lines.count - 1, reads: source) { emitter in
+                        let key = "_key\(ordinal)", element = "_element\(ordinal)"
+                        // The recorder's autoclosure builds the snapshot only when history is active.
+                        let snapshot: String
+                        switch site.mutation {
+                        case .append:
+                            snapshot = "SwiftTLA._nativeSequenceAppend(\(source), \(element))"
+                        case .replaceElement:
+                            snapshot = "SwiftTLA._nativeSequenceReplacing(\(source), at: \(key), with: \(element))"
+                        case .swapElements:
+                            snapshot = "SwiftTLA._nativeSequenceSwapping(\(source), at: \(key), and: \(element))"
+                        case .insert, .remove, .update, .insertKey, .removeKey:
+                            snapshot = """
+                            {
+                                var _historyValue = \(source)
+                                \(site.mutation(of: "_historyValue", key: key, element: element))
+                                return _historyValue
+                            }()
+                            """
+                        }
+                        return try emitter.reachedWriteSource(definition, value: snapshot, type: value.resultType)
                     })
                 }
             }

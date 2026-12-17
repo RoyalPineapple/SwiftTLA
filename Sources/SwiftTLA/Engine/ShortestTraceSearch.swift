@@ -1470,17 +1470,9 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 4, branch: 0, site: 23, target: 0, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 23, target: 0, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_level_0
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 23, target: 0, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_level_0, at: _key0, with: _element0)))
                 let _element1: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_8
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 24, target: 3, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_queue_3
-                    SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element1)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 24, target: 3, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceAppend(_value_queue_3, _element1)))
                 let ___atomic_2_25: SwiftTLA.TLAValue.BooleanLiteralType
                 do {
                     ___atomic_2_25 = (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
@@ -1676,11 +1668,7 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 6, branch: 0, site: 32, target: 0, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 32, target: 0, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_level_0
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 32, target: 0, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_level_0, at: _key0, with: _element0)))
                 let _key1: SwiftTLA.TLAValue.IntegerLiteralType
                 let _element1: SwiftTLA.TLAValue.IntegerLiteralType
                 do {
@@ -1698,11 +1686,7 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 6, branch: 0, site: 33, target: 1, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 33, target: 1, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_parent_1
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key1, with: _element1)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 33, target: 1, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_parent_1, at: _key1, with: _element1)))
                 let _key2: SwiftTLA.TLAValue.IntegerLiteralType
                 let _element2: SwiftTLA.TLAValue.IntegerLiteralType
                 do {
@@ -1725,17 +1709,9 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 6, branch: 0, site: 34, target: 2, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 34, target: 2, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_parentEdge_2
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key2, with: _element2)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 34, target: 2, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_parentEdge_2, at: _key2, with: _element2)))
                 let _element3: SwiftTLA.TLAValue.IntegerLiteralType = _value_candidate_8
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 35, target: 3, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_queue_3
-                    SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element3)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 35, target: 3, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceAppend(_value_queue_3, _element3)))
                 let ___atomic_4_36 = (SwiftTLA._nativeEqual(_value_candidate_8, configuration.`goal`))
                 SwiftTLA._nativeRecordReachedWrite(&context, binding: 36, target: 9, value: SwiftTLA.TLAValue.bool(___atomic_4_36))
                 let ___atomic_5_37: SwiftTLA.TLAValue.IntegerLiteralType
@@ -1944,11 +1920,7 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 9, branch: 0, site: 49, target: 11, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 49, target: 11, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_trace_11
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key0, with: _element0)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 49, target: 11, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_trace_11, at: _key0, with: _element0)))
                 let _key1: SwiftTLA.TLAValue.IntegerLiteralType
                 let _element1: SwiftTLA.TLAValue.IntegerLiteralType
                 do {
@@ -1988,11 +1960,7 @@ package struct ShortestTraceSearch {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 9, branch: 0, site: 50, target: 12, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 50, target: 12, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_traceEdges_12
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key1, with: _element1)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 50, target: 12, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_traceEdges_12, at: _key1, with: _element1)))
                 let ___atomic_2_51: SwiftTLA.TLAValue.IntegerLiteralType
                 do {
                     ___atomic_2_51 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in

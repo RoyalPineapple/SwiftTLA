@@ -1186,11 +1186,7 @@ package struct ValueNumbering {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 3, site: 11, target: 0, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 11, target: 0, value: try ({ () throws -> SwiftTLA.TLAValue in
-                            var _historyValue = _value_visited_0
-                            SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key3, with: _element3)
-                            return try Self._nativeFormalValue1(_historyValue)
-                                })())
+                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 11, target: 0, value: try Self._nativeFormalValue1(SwiftTLA._nativeSequenceReplacing(_value_visited_0, at: _key3, with: _element3)))
                         let _element2: SwiftTLA.TLAValue.IntegerLiteralType
                         do {
                             _element2 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -1209,11 +1205,7 @@ package struct ValueNumbering {
                             SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 0, branch: 3, site: 12, target: 2, reason: failure)
                             throw failure
                         }
-                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 12, target: 2, value: try ({ () throws -> SwiftTLA.TLAValue in
-                            var _historyValue = _value_frames_2
-                            SwiftTLA._nativeSequenceAppendInPlace(&_historyValue, _element2)
-                            return try Self._nativeFormalValue0(_historyValue)
-                                })())
+                        SwiftTLA._nativeRecordReachedWrite(&context, binding: 12, target: 2, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceAppend(_value_frames_2, _element2)))
                         let _element1: SwiftTLA.TLAValue.IntegerLiteralType
                         do {
                             _element1 = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -2328,11 +2320,7 @@ package struct ValueNumbering {
                     SwiftTLA._nativeRecordReachedWriteFailure(&context, action: 5, branch: 0, site: 55, target: 1, reason: failure)
                     throw failure
                 }
-                SwiftTLA._nativeRecordReachedWrite(&context, binding: 55, target: 1, value: try ({ () throws -> SwiftTLA.TLAValue in
-                    var _historyValue = _value_value_1
-                    SwiftTLA._nativeSequenceReplaceInPlace(&_historyValue, at: _key2, with: _element2)
-                    return try Self._nativeFormalValue0(_historyValue)
-                        })())
+                SwiftTLA._nativeRecordReachedWrite(&context, binding: 55, target: 1, value: try Self._nativeFormalValue0(SwiftTLA._nativeSequenceReplacing(_value_value_1, at: _key2, with: _element2)))
                 let _key0: SwiftTLA.TLAValue.IntegerLiteralType
                 let _element0: SwiftTLA.TLAValue.IntegerLiteralType
                 do {
