@@ -44,6 +44,13 @@ enum ProcessFlow {
         return collector.names
     }
 
+    /// The awaited steps in the order they first appear in the source, top to bottom.
+    static func stepOrder(in statements: CodeBlockItemListSyntax) -> [String] {
+        let collector = AwaitedNames(viewMode: .sourceAccurate)
+        collector.walk(statements)
+        return collector.order
+    }
+
     static func bindsResult(of step: String, in statements: CodeBlockItemListSyntax) -> Bool {
         let collector = AwaitedNames(viewMode: .sourceAccurate)
         collector.walk(statements)
@@ -114,6 +121,7 @@ enum ProcessFlow {
 
     private final class AwaitedNames: SyntaxVisitor {
         var names: Set<String> = []
+        var order: [String] = []
         var boundResults: Set<String> = []
         var immediateBooleanSteps: Set<String> = []
         var foundAwait = false
@@ -133,7 +141,7 @@ enum ProcessFlow {
 
         override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
             foundAwait = true
-            if let invocation = Invocation(ExprSyntax(node)) { names.insert(invocation.name) }
+            if let invocation = Invocation(ExprSyntax(node)), names.insert(invocation.name).inserted { order.append(invocation.name) }
             return .visitChildren
         }
     }

@@ -73,11 +73,34 @@ package struct GeneratedSurface: Sendable {
             package var label: String?
             /// The turns in the order the macro numbers their twins.
             package var turns: [(name: String, result: ProcessTurnKind)]
+            /// For each turn that takes a value an earlier turn returned, by turn name: one entry per parameter of the
+            /// author's method, the field that holds the value, or nil for a parameter the machine fills itself.
+            /// The parser reads this from the program it lowers; the syntax alone does not say where a value waits.
+            package var handed: [String: [HandedValue?]] = [:]
         }
     }
 
+    /// Where a value waits between the turn that returns it and the turn that takes it: a `@Control` field the
+    /// returning turn read, or this process's entry of one.
+    package struct HandedValue: Sendable, Equatable {
+        /// The Swift name of the field.
+        package var field: String
+        /// The field holds one entry for each process, keyed by the process identifier.
+        package var indexed: Bool
+    }
+
     /// What an awaited turn hands back to the process function.
-    package enum ProcessTurnKind: Sendable { case unit, boolean, progressUnit, progressBoolean }
+    package enum ProcessTurnKind: Sendable {
+        case unit, boolean, progressUnit, progressBoolean
+        /// A value bound with `let` and passed to the next turn.
+        case value
+        /// An optional unwrapped with `while let`: only whether it holds a value decides the next turn.
+        case optionalValue
+        /// A `Bool?` unwrapped with `while let` and tested at once: all three values decide the next turn.
+        case optionalBoolean
+        /// A `Progress` whose completed value is bound with `let` and passed to the next turn.
+        case progressValue
+    }
 
     package init(typeName: String) {
         self.typeName = typeName

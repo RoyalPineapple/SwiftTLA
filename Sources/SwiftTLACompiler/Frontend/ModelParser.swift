@@ -106,6 +106,8 @@ package final class ParserSession {
     var enablednessDiagnostic: SourceParseDiagnostic?
     var symmetryDeclarations: [SymmetrySetDecl] = []
     var authoredActionNames: [String: String] = [:]
+    /// For each process turn that takes values earlier turns returned, by Swift name: where each parameter's value waits.
+    var processHandedValues: [String: [GeneratedSurface.HandedValue?]] = [:]
     var declarationLocations = DeclarationLocations()
     /// The source location of each choice arm, keyed by the arm's ordinal among the model's arms.
     var branchLocations: [Int: String] = [:]
@@ -3961,6 +3963,8 @@ package enum ModelParser {
         package let branchLocations: [Int: String]
         package let invariantLocations: [String: String]
         package let declarationLocations: DeclarationLocations
+        /// For each process turn that takes values earlier turns returned: where each parameter's value waits.
+        var processHandedValues: [String: [GeneratedSurface.HandedValue?]] = [:]
     }
 
     /// Parses one model and throws the first source diagnostic.

@@ -146,6 +146,20 @@ struct PairedMachineCombinationTests {
             == .ifThenElse(Fixture.isFront(helperQueue, "reply()"), .variable("askerPending"), .bool(true)))
     }
 
+    @Test("each route names the message's signature, the receiver's step and the steps that deliver and discard it")
+    func wireRoutes() throws {
+        let routes = try Fixture.pair(wires: [
+            .init(from: .first, effect: "request", action: "serve", unaccepted: .discard),
+            .init(from: .second, effect: "reply", action: "answered")
+        ]).routes()
+
+        #expect(routes.map(\.sender) == [.first, .second])
+        #expect(routes.map(\.signature) == ["request()", "reply()"])
+        #expect(routes.map(\.receiverStep) == ["serve", "answered"])
+        #expect(routes.map(\.deliveryStep) == ["deliver_asker_request", "deliver_helper_reply"])
+        #expect(routes.map(\.discardStep) == ["discard_asker_request", nil])
+    }
+
     @Test("without a failing wire there is no acceptance check, and an unwired effect of either machine stays an effect")
     func unwiredPair() throws {
         let combined = try Fixture.pair(wires: []).combined()

@@ -57,12 +57,13 @@ after completion.
   starting at zero with `require(value < 5)` can advance five times.
   See the [first counter](CounterAndClock.md#write-and-run-your-first-action).
 
-A method marked `@Process` is unavailable to Swift callers. Its `async` body
-expresses the sequence of modeled turns. Replace a direct call such as
-`await model.count()` with calls to the generated `Machine`'s `send(_:)`.
-On a sequential machine that provides `runToCompletion(maximumSteps:)`,
-you can use it to run uniquely enabled turns to completion. Other authored
-async methods retain their Swift availability.
+A method marked `@Process` is a `static async throws` function. Its body
+awaits the modeled turns in order. The generated machine runs this function to
+learn which turn comes next. A direct call such as `try await BoundedCounter.count()`
+stops the program, because no machine is running it. Use the generated
+`Machine`'s `send(_:)` instead. On a sequential machine that provides
+`runToCompletion(maximumSteps:)`, you can use it to run uniquely enabled turns
+to completion. A process model runs on macOS 15, iOS 18 or later, and on Linux.
 
 ## State, actions, and transitions
 
@@ -104,11 +105,10 @@ order. The checker can retain both authored occurrences.
 | Zero successors | Throws `GeneratedMachineError.noMatchingSuccessor`. |
 | One distinct successor | Commits that complete snapshot. |
 | Several distinct successors | Throws `GeneratedMachineError.ambiguousAction`. |
-| A reached evaluation error | Throws the first reached error, including when another alternative offered a successor. |
+| An overflow, a missing dictionary key or a failed `precondition` | Stops the program with the ordinary Swift trap. |
 
 A throw preserves the starting snapshot. `isEnabled(_:)` on a generated machine
-can return `true` for several distinct successors. It can also throw when
-invocation evaluation fails.
+can return `true` for several distinct successors.
 
 Generated model expressions evaluate `ENABLED` only when expression evaluation reaches that operand.
 A false guard or a satisfied alternative can skip the reference and its dependencies.
@@ -195,8 +195,8 @@ run calls it over the state held in local variables for the whole run, and a
 collection it changes by one element changes in its own storage. Any other step
 goes through `send(_:)`, which takes it only when it has exactly one outcome. It throws `RunToCompletionError` when more than one step is possible,
 when no step is possible before the end, or when the step limit is reached. It
-throws `CancellationError` when the current task is cancelled, and rethrows the
-evaluation error of a step. After an error the machine holds the state after
+throws `CancellationError` when the current task is cancelled, and rethrows an
+error that a step throws. After an error the machine holds the state after
 its last completed step. A model with several processes, or without a control
 location, has no such method.
 

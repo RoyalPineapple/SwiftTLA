@@ -30,7 +30,7 @@ Add both products to the dependencies of the target containing the model.
 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
 ```
 
-Use a Swift 6.2 or newer toolchain for current development revisions. The package declares macOS 14 and iOS 17 deployment targets. The project also exercises the portable package on Ubuntu 24.04. See the [installation rehearsal](RemoteClientRehearsal.md) for compiler and language mode details and [production readiness](ProductionReadiness.md) for release qualification.
+Use a Swift 6.2 or newer toolchain for current development revisions. The package declares macOS 14 and iOS 17 deployment targets. A model with a `@Process` runs on macOS 15, iOS 18 or later. The project also exercises the portable package on Ubuntu 24.04. See the [installation rehearsal](RemoteClientRehearsal.md) for compiler and language mode details and [production readiness](ProductionReadiness.md) for release qualification.
 
 </details>
 
@@ -170,6 +170,23 @@ Here's the ordinary Swift test you can keep alongside the exploration test.
 ```
 
 Run this test after fixing the completion handler. The regression protects the incident you know about. The exploration test keeps asking the same question when you change the rules.
+
+## Check a model in a test
+
+`#check` runs the whole check of a model from one line of a Swift Testing test. Add the `SwiftTLATesting` product to your test target.
+
+```swift
+import SwiftTLATesting
+import Testing
+
+@Test func holds() async {
+    await #check(TicketOffice.self)
+}
+```
+
+The check starts from every initial state of the model. It checks every property the model declares and uses the model's own deadlock setting. Pass `configuration:` for a model with inputs and `maximumStates:` to change the limit of one million states. The configuration is copied into the check's code as written. It can use types and literals but not the test's local values.
+
+The checker runs the model's own methods. An overflow, a missing dictionary key or a failed `precondition` in an action stops the process that runs it. For this reason `#check` runs the check in a child process. A broken property or a search that does not finish fails the test with the check's report. A stop in an action fails the test with the action, its arguments, the state it started from and the trace to that state. `#check` runs on macOS and Linux test targets. On other platforms it records an issue and checks nothing.
 
 ## Put the machine in your app
 

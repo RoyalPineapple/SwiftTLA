@@ -101,6 +101,14 @@ calling them. They compare the types of authored fields with the generated
 state and configuration and check selected uses, such as inserting a member
 into a set. They do not run the initializer or explore any transitions.
 
+The generated machine takes a step by calling the author's own method on a
+copy of the model. Swift compiles that method, so the step the checker
+explores is the method the app runs. Some models still step through code that
+the compiler generates from its reading of the method: a model with a
+`@Procedure`, a process whose turns hand values to later turns, and a model
+whose actions read `isEnabled`, `position`, `isFinished` or `Checking.level`.
+The checks below cover that generated step.
+
 Types alone cannot distinguish two `Int` fields. For example, in
 `first = 1`, `second = first + 1`, `first = 3`, the addition must read the
 first write even if the last write would eventually replace it. For supported
@@ -179,9 +187,9 @@ the singleton set containing `node`. The statement reads the current value
 of `marked` at that point in the step. Moving the insertion across a write
 to `node` can change which member the step inserts.
 
-Applications select transitions. Model checking explores transitions. Both use
-the same generated Swift implementations. Do not add an expression interpreter
-to provide a second execution path for Swift model checking.
+Applications select transitions. Model checking explores transitions. Both call
+the same generated step, and the step calls the author's method. Do not add an
+expression interpreter to provide a second execution path for Swift model checking.
 
 TLC runs separately. Application execution, Swift exploration, and ordinary
 Swift tests do not invoke it.
@@ -194,9 +202,9 @@ has one possible position, so it needs no extra stored control.
 
 ```swift
 @Process("Clock")
-mutating func clock() async {
+static func clock() async throws {
     while true {
-        await tick()
+        try await tick()
     }
 }
 
@@ -208,15 +216,17 @@ mutating func clock() async {
 An awaited turn normally has a synchronous body. An async turn can end by
 awaiting a declared async procedure; an ordinary async call inside a turn is
 rejected at the call. A successful turn publishes its writes and next position
-together. Other processes can run between turns. The process's `async` body
-supplies control flow to the compiler and never starts a Swift task.
+together. Other processes can run between turns. A process function is
+`static` and is not `mutating`. Each turn is an instance `mutating` method.
+The machine runs the process function itself to learn which turn follows a
+turn. It hands each `await` the result the machine holds for it, until it
+reaches the turn that has no result yet. A process model runs on macOS 15,
+iOS 18 or later, and on Linux.
 
-Swift callers get an unavailability diagnostic at a direct `@Process` call.
-Use the generated machine's actions. Ordinary authored helper methods keep
-their Swift availability, so calling a helper directly runs its ordinary Swift
-body and does not advance the generated machine. Model-only operations such as
-`require` and `oneOf` can trap if executed directly. The private async turn
-overloads used for Swift type checking also trap if executed.
+Use the generated machine's actions to advance a process. A process function
+called outside its machine stops the program. Calling a turn or a helper
+directly runs its ordinary Swift body and does not advance the generated
+machine. `oneOf` called outside a machine or a check also stops the program.
 
 * A Boolean predicate is itself a step. Both results commit and select a
   continuation. A false guard inside the step instead discards the candidate.
@@ -226,7 +236,7 @@ overloads used for Swift type checking also trap if executed.
   between two continuations, as in Boulanger's wait for a peer.
 * [Bakery](../Ports/Sources/UpstreamPorts/Bakery/Bakery.swift) runs a process
   for each member of a finite population. Declare the domain on the process
-  parameter, for example `mutating func baker(@In(\Self.processes) id: Int) async`.
+  parameter, for example `static func baker(@In(\Self.processes) id: Int) async throws`.
   Pass that ID as the first argument of each turn. The next step can consume a result
   saved in the process's own `@Control` slot. The saved maximum and peer are
   part of the snapshot, including when a check starts midway through a scan.
@@ -240,8 +250,8 @@ overloads used for Swift type checking also trap if executed.
   members. Use `position(of: process) == .raiseFlag` to test a specific turn
   and `isFinished(of: process)` to test completion. The generated machine owns
   this map, so a model cannot advance another process by assigning its position.
-* A reached failure publishes no successor for that branch. Application
-  execution and native checking consume the same generated transitions.
+* A false `require` publishes no successor for that branch. Application
+  execution and native checking call the same step.
   The formal renderer consumes the same resolved program.
 
 Keep a protocol's externally meaningful states explicit. Remove a manual
@@ -256,9 +266,9 @@ issues a receipt, then records it. The two calls establish when each action
 can run.
 
 ```swift
-@Process("Customer") public mutating func run() async {
-    await collect()
-    await finish()
+@Process("Customer") public static func run() async throws {
+    try await collect()
+    try await finish()
 }
 ```
 
@@ -274,23 +284,12 @@ try customer.send(.finish)
 
 Sending `.finish` before `.collect` throws. Starting with `Int.max` exercises
 a different failure. The first turn assigns 19 to `trail` before adding 1
-to the ticket. The addition overflows, so the machine commits neither the
-write nor the move to `finish`. The [client and formal checks](../Tests/SwiftTLATests/Semantics/TypedProcessTransitionTests.swift)
-exercise both starting values.
+to the ticket. The addition overflows, and Swift stops the program, as it
+would in the app. A [`#check`](GettingStarted.md#check-a-model-in-a-test) of
+the model reports the action, the state and the trace to it.
 
-For this straight-line process the compiler derives the next location from
-the order of the calls. It generates a private, single-use value carrying the
-prepared state. Committing it takes the destination from the location type.
-Swift checks the edge types and prevents consuming the same value twice.
-
-The location mapping itself still matters. When a test changed the generated
-commit to store the starting location, the edited Swift compiled. The client
-observed the wrong location after `.collect`, and SwiftTLA rejected the edit
-with `Invalid generated process transition: the consuming commit must store the prepared state at its typed destination`.
-
-This extra check covers a single parameterless process with distinct,
-straight-line scalar turns returning `Void`. It does not cover loops,
-`Progress`, process families or data passed between turns.
+The machine learns the next location by running `run()`. After `.collect`
+it hands the first `await` its result, and the function reaches `finish()`.
 
 ## 3. Behavior and atomic action semantics
 
@@ -311,7 +310,7 @@ In the [Ticket Office](../Examples/ApplePlatformExamples/Sources/TicketBooking/T
 
 `Action.begin(buyer: 1)` is a bound action value. The checker enumerates the
 domain of the action family. Its arguments can depend on fixed configuration
-and constants. To choose against current state, use `let buyer = oneOf(waiting)`
+and constants. To choose against current state, use `let buyer = try oneOf(waiting)`
 inside the method. An empty choice contributes no successor. A set's choice
 order is not a source-order guarantee.
 
@@ -330,16 +329,15 @@ report without changing the action, property or field identity.
 Later statements see preceding updates in the same step. An ordinary local
 `let` keeps the value captured at its declaration, which lets two assignments
 swap state without an intermediate state becoming observable. A late
-`require` filters that path and discards all of its writes. The compiler
-preserves the first reached failure, its operands and earlier bindings.
-Application dispatch succeeds only when it selects a unique acceptable
-successor. A refused, ambiguous or failed send commits nothing.
+`require` filters that path and discards all of its writes, because the method
+writes to a copy of the state. Application dispatch succeeds only when it
+selects a unique acceptable successor. A refused or ambiguous send commits
+nothing.
 
-A modeled read of `table[key]!` requires `key` in the dictionary's domain.
-For `table == [1: 8]`, the read at 1 produces 8. At 2 a reached read is an
-evaluation failure. A preceding false `require(key == 1)` disables that path
-without evaluating the read. An assignment before either refusal or failure
-remains uncommitted. For example, [the boundary model](../Tests/SwiftTLATests/Frontend/LanguageExecutionBoundaryFixtures.swift)
+A read of `table[key]!` requires `key` in the dictionary. For
+`table == [1: 8]`, the read at 1 produces 8. At 2 the read stops the program,
+as it does in ordinary Swift. A preceding false `require(key == 1)` disables
+that path without evaluating the read. For example, [the boundary model](../Tests/SwiftTLATests/Frontend/LanguageExecutionBoundaryFixtures.swift)
 also distinguishes a choice from `1...limit` at 0 and 1. At 0 the modeled
 range is empty and the action has no successor. At 1 it has one candidate.
 
@@ -362,15 +360,15 @@ receiver's generated `Action.Delivery` member.
 | --- | --- |
 | `@Process` method | Sequential algorithm body, or a process family when its parameter has a domain |
 | Await of a synchronous turn | One labeled atomic step |
-| `require(predicate)` | An enabling guard at the point where it appears |
+| `try require(predicate)` | An enabling guard at the point where it appears |
 | Assignment | Sequential write in the reached turn |
-| `let value = oneOf(domain)` | Choice of a member for the rest of the block |
+| `let value = try oneOf(domain)` | Choice of a member for the rest of the block |
 | Swift conditionals | A predicate selects one continuation |
 | `@Procedure` and its synchronous turns | A formal call and return with the procedure frame |
 | `Progress.pending` and `.completed` | Stay at the current turn or advance along the authored continuation |
 
 Comma-separated conditions run from left to right. In
-`if ready, oneOf(choices) { … } else { … }`, a false `ready` takes the
+`if ready, try oneOf(choices) { … } else { … }`, a false `ready` takes the
 `else` branch once, even when `choices` is empty. If `ready` is true and
 the choice is empty, the action has no successor. This distinction also
 applies to a choice in an `else if` arm that an earlier arm skipped.
@@ -396,10 +394,10 @@ run meets its expectation. The deadlock still appears in the outcome.
 ### Integer arithmetic
 
 Swift `Int` division truncates toward zero and remainder keeps the dividend's
-sign. The generated machine checks reached arithmetic, including overflow and
-division by zero. A turn that evaluates `count += 1` at `Int.max - 1`
-can commit `Int.max`. At `Int.max` it fails and keeps its complete entry
-snapshot. A false earlier guard suppresses that evaluation. A short-circuited
+sign. An action runs ordinary Swift arithmetic. A turn that evaluates
+`count += 1` at `Int.max - 1` can commit `Int.max`. At `Int.max` the addition
+overflows and Swift stops the program. Division by zero stops it too. A false
+earlier guard suppresses that evaluation. A short-circuited
 right operand of `&&` or `||` is also skipped. Use `integerDivided(by:)`
 and `modulo(_:)` when the original formal operation uses TLA+'s floor
 division and nonnegative remainder.
@@ -467,7 +465,7 @@ checking. Compare unreduced graphs when the claim concerns complete snapshots.
 
 Stored `let` properties without defaults are configuration inputs. A model's
 initializer can set state from those inputs. Stored defaults supply one start.
-`oneOf` in a field initializer supplies a domain of legal starts, and an
+`anyOf` in a field initializer supplies a domain of legal starts, and an
 invariant marked `@Initial` can constrain those starts. A preferred start
 selects a default for execution while the checker can still explore every legal
 start. The complete snapshot includes `@Control` fields and generated control.

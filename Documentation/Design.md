@@ -29,8 +29,8 @@ reconstruct types or independently reinterpret the source specification.
 
 Application execution selects generated transitions. Swift model checking
 explores all generated successors and evaluates generated properties. They use
-the same Swift transition functions, including guards, ordered assignments within atomic steps,
-choices, checked arithmetic, constraints, and failures. An expression interpreter
+the same Swift transition functions. Each one calls the author's own method, with
+its guards, ordered assignments within atomic steps, choices and arithmetic. An expression interpreter
 is not a second implementation of Swift model checking.
 
 An exploration key includes the complete execution state, including control

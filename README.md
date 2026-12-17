@@ -30,9 +30,9 @@ From booked: [], pending: [] [snapshot 0]
 The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat while she pays. [Ticket Office model](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketOffice.swift#L13-L18)
 
 ```diff
- require(booked.isEmpty)
- require(!pending.contains(buyer))
-+require(!reserveFirst || pending.isEmpty)
+ try require(booked.isEmpty)
+ try require(!pending.contains(buyer))
++try require(!reserveFirst || pending.isEmpty)
  pending.insert(buyer)
 ```
 
@@ -46,8 +46,8 @@ The `SumSequence` port adds one item per turn. Its process awaits `accumulate()`
 
 ```swift
 @Process("SumSequence")
-mutating func sumSequence() async {
-    await accumulate()
+static func sumSequence() async throws {
+    try await accumulate()
 }
 
 @TLAName("a")
@@ -68,7 +68,7 @@ mutating func accumulate() -> Progress<Void> {
 `@TLAName("a")` keeps the published TLA+ action label. The fairness rule supplies the scheduling assumption for the termination check.
 
 How does an app drive a process? In the [customer example](Documentation/ModelAuthoring.md#sending-process-actions),
-`await collect()` followed by `await finish()` makes the order part of the machine.
+`try await collect()` followed by `try await finish()` makes the order part of the machine.
 Sending `.finish` first throws and leaves the customer where it started.
 
 ### Check what an app asks the system to do

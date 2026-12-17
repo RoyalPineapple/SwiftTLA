@@ -128,7 +128,7 @@ public enum ClockChecks {
 
 Three declarations describe the clock.
 
-- **Where can it start?** The three `oneOf` expressions admit every combination of the ranges. `ClockModel.initial` picks midnight for a call to `makeMachine()` with no arguments.
+- **Where can it start?** The three `anyOf` expressions admit every combination of the ranges. `ClockModel.initial` picks midnight for a call to `makeMachine()` with no arguments.
 - **What must stay true?** `validTime` checks the reached state after each tick as well as the initial state. If the midnight branch writes hour 24, the invariant catches it.
 - **What should a caller see?** `midnightRollover` sends one public `.tick` from 23:59:59 and expects 00:00:00. `ClockChecks.clockCorrectness.checkPublicActions()` runs that interaction.
 

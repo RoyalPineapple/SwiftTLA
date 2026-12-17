@@ -19,8 +19,8 @@ The process runs one turn at a time for each configured device.
 
 ```swift
 @Process("advance")
-mutating func advanceDevices(@In(\Self.devices) device: DeviceID) async {
-    while true { await advance(device) }
+static func advanceDevices(@In(\Self.devices) device: DeviceID) async throws {
+    while true { try await advance(device) }
 }
 
 @TLAName("advance") mutating func advance(_ device: DeviceID) {

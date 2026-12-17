@@ -104,6 +104,12 @@ extension ParserSession {
                 for (index, argument) in arguments.enumerated() {
                     scope = scope.extending(binding: inputs[index].name, to: argument, shape: types[index])
                 }
+                // The generated machine calls the author's method with the value an earlier turn returned. That value
+                // waits in the field the lowering reads here; record it so the machine reads the same field.
+                let handed = arguments.map { argument in
+                    ProcessResultStorage(expression: argument).map { GeneratedSurface.HandedValue(field: $0.root, indexed: $0.indexed) }
+                }
+                if owner == nil, handed.contains(where: { $0 != nil }) { processHandedValues[action.swiftName] = handed }
                 let statements = try processBody(action, scope: scope, helpers: helpers, forwarded: forwarded,
                     paths: paths, procedures: procedures)
                 if Self.endsWithProcedureCall(statements) {

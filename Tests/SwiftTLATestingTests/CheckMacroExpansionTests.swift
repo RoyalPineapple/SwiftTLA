@@ -14,7 +14,7 @@ struct CheckMacroExpansionTests {
         let context = BasicMacroExpansionContext(sourceFiles: [
             file: .init(moduleName: "Checks", fullFilePath: "/checks/Checks.swift")
         ])
-        let node = try #require(file.statements.first?.item.as(MacroExpansionDeclSyntax.self))
+        let node = try #require(file.statements.first?.item.as(MacroExpansionExprSyntax.self))
         return try CheckMacro.expansion(of: node, in: context).description
     }
 

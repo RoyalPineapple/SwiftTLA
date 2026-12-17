@@ -147,11 +147,11 @@ as `[Int]`. `left[leftTaken]` reads the next element before the cursor advances.
 - `finish` ends the process after the loop exits.
 
 ```swift
-@Process("SortedMerge") mutating func merge() async {
-    while await pick() {
-        await append()
+@Process("SortedMerge") static func merge() async throws {
+    while try await pick() {
+        try await append()
     }
-    await finish()
+    try await finish()
 }
 ```
 

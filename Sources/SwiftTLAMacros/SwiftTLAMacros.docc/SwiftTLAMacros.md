@@ -13,9 +13,10 @@ model supplies the formal export.
 ## Authoring a model
 
 Use `@Action` on a synchronous method for an independently enabled transition.
-Use `@Process` on an `async` method to describe ordered turns. Each awaited
-turn defines one atomic step. Execute the program through the generated
-machine.
+Use `@Process` on a `static async throws` method to describe ordered turns.
+Each awaited turn is a `mutating` instance method and defines one atomic step.
+Execute the program through the generated machine. The machine calls your own
+methods.
 
 ```swift
 import SwiftTLA
@@ -26,7 +27,7 @@ struct Counter {
     var count = 0
 
     @Process("counter")
-    mutating func countOnce() async throws {
+    static func countOnce() async throws {
         try await advance()
     }
 
@@ -44,8 +45,8 @@ try counter.send(.advance)
 ```
 
 A successful turn commits its writes and next position together. In a process
-condition, a turn's Boolean result selects the continuation. A failed
-`require` makes that candidate unavailable. `Progress.pending` commits the
+condition, a turn's Boolean result selects the continuation. A false
+`require` throws and refuses that candidate. `Progress.pending` commits the
 turn's writes and keeps its position. `Progress.completed` commits the writes
 and follows the selected continuation. A process family declares a finite
 population with one `@In` parameter and passes its member ID as the first

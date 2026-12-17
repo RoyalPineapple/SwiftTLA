@@ -107,9 +107,10 @@ package struct StructModelSyntax {
             readsOnlyItsState: plain, process: processFacts)
     }
 
-    /// The process function as the machine runs it. Nil for a process whose turns hand values to later turns, and for procedures.
+    /// The process function as the machine runs it. Nil for a process with procedures.
     private var processFacts: GeneratedSurface.AuthoredStruct.Process? {
         guard let process, procedures.isEmpty else { return nil }
+        let immediate = process.function.body.map { ProcessFlow.immediateBooleanResultSteps(in: $0.statements) } ?? []
         var turns: [(name: String, result: GeneratedSurface.ProcessTurnKind)] = []
         for turn in actions where turn.isProcessTurn {
             let result: GeneratedSurface.ProcessTurnKind
@@ -118,7 +119,9 @@ package struct StructModelSyntax {
             case .boolean: result = .boolean
             case .progressUnit: result = .progressUnit
             case .progressBoolean: result = .progressBoolean
-            case .value, .optional, .progressValue: return nil
+            case .value: result = .value
+            case .optional: result = immediate.contains(turn.swiftName) ? .optionalBoolean : .optionalValue
+            case .progressValue: result = .progressValue
             }
             turns.append((turn.function.name.text, result))
         }

@@ -84,6 +84,26 @@ public func _forEachAuthoredSuccessor<Model>(
     }
 }
 
+/// Whether `body` completes on a copy of `model` for some combination of its choices: false when every run is refused.
+///
+/// A pair asks it to tell a message that the receiver's method accepts from one that it discards. The runs only
+/// answer that question. The step that takes the message runs the method again, so these runs print nothing,
+/// and their requests are dropped.
+@_documentation(visibility: internal)
+public func _authoredRunCompletes<Model>(of model: Model, _ body: (inout Model) throws -> Void) throws -> Bool {
+    let scope = _AuthoredRunScope(printsValues: false)
+    var completes = false
+    try _AuthoredRunScope.$current.withValue(scope) {
+        try _AuthoredEffectLog.$current.withValue(_AuthoredEffectLog()) {
+            try SwiftTLADirect.forEachSuccessor(of: model, { model in
+                scope.startRun()
+                try body(&model)
+            }, { _ in completes = true })
+        }
+    }
+    return completes
+}
+
 /// What `randomElement(from:)` and `printValue` remember across the runs of one step.
 ///
 /// A step runs the author's method again from the start for each combination of its `oneOf` choices. The runs of one
@@ -106,9 +126,13 @@ final class _AuthoredRunScope: Sendable {
     }
 
     private let calls = Locked(Calls())
+    /// False for runs that only ask whether the method completes: the step that follows prints the values.
+    private let printsValues: Bool
 
     @usableFromInline
-    init() {}
+    init() { printsValues = true }
+
+    init(printsValues: Bool) { self.printsValues = printsValues }
 
     /// Starts one run of the method: its calls count from the first again.
     @usableFromInline
@@ -132,7 +156,7 @@ final class _AuthoredRunScope: Sendable {
         calls.withLock { calls in
             let position = calls.position
             calls.position += 1
-            return calls.printed.insert(Printed(position: position, text: text)).inserted
+            return printsValues && calls.printed.insert(Printed(position: position, text: text)).inserted
         }
     }
 }

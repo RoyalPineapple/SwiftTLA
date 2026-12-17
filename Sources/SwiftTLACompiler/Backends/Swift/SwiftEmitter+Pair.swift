@@ -31,28 +31,72 @@ extension SwiftEmitter {
         return nil
     }
 
-    /// One step of one model of the pair, as one call of `call` on that model's own struct, built from its fields.
-    ///
-    /// The other model and the other queue stay as they are. The combined model routes the requests of the step:
-    /// a wired request joins this model's queue, every other one stays in the step's requests, marked with the role.
-    /// A step that can add to its queue waits while the queue, not empty before the step, would hold more than its
-    /// capacity: the combining pass puts that condition on exactly the steps whose body adds to the queue.
-    func pairedAuthoredStepBody(_ action: CompiledAction, member: PairedModelSurface.Member, call: String) throws -> String {
-        guard let pair = model.pair,
-              let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectOperand.root }),
+    /// The combined model's action named `name`.
+    func pairedAction(named name: String) -> ActionID? {
+        program.behavior.actions.first { $0.declaration.name == name }?.id
+    }
+
+    /// The wire whose front message `action` delivers or, when `discards`, drops. Nil for a model's own step.
+    func pairedDelivery(of action: ActionID) -> (delivery: PairedModelSurface.Delivery, discards: Bool)? {
+        let name = program[action].declaration.name
+        for delivery in model.pair?.deliveries ?? [] {
+            if delivery.deliveryStep == name { return (delivery, false) }
+            if delivery.discardStep == name { return (delivery, true) }
+        }
+        return nil
+    }
+
+    /// The pair's requests: each row is a signature and the arguments' lanes, as `Argument._lanes` writes them.
+    private func pairedRequestLayout() throws -> (id: VariableID, requests: CompiledValueType, row: CompiledValueType,
+                                                  lanes: CompiledValueType) {
+        guard let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectOperand.root }),
               let requests = program.variableTypes[effects.id], case .array(let row) = requests,
-              case .tuple(let rowFields) = row, rowFields.count == 2, case .array(let operand) = rowFields[1] else {
+              case .tuple(let rowFields) = row, rowFields.count == 2, case .array(let lanes) = rowFields[1] else {
             throw unsupported("invalid transition effect observation layout of a pair")
         }
+        return (effects.id, requests, row, lanes)
+    }
+
+    /// `_model`: the author's struct of `member`, with its fields read from the state.
+    private func pairedModelLoad(_ member: PairedModelSurface.Member) -> String {
         let own = Dictionary(uniqueKeysWithValues: member.fields.map { ($0.variable, $0.name) })
-        func property(_ field: GeneratedMachineAPI.Variable) -> String? {
-            own[program.layout.variables[field.id.ordinal].declaration.name].map { "`\($0)`" }
-        }
         let load = model.api.variables.compactMap { field in
-            property(field).map { "_model.\($0) = state.state.\(field.swiftIdentifier)" }
+            own[program.layout.variables[field.id.ordinal].declaration.name].map {
+                "_model.`\($0)` = state.state.\(field.swiftIdentifier)"
+            }
         }
+        return ([(load.isEmpty ? "let" : "var") + " _model = SwiftTLA._buildAuthoredModel { \(member.typeName)() }"] + load)
+            .joined(separator: "\n")
+    }
+
+    /// The successor's fields outside State. `values` holds those the step changes: a queue it takes from or adds to,
+    /// and its requests. Every other queue stays as it is.
+    private func pairedHiddenFields(_ values: [VariableID: String]) throws -> String {
+        try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
+            if let value = values[field.id] { return ", \(variable(field.id)): \(value)" }
+            guard model.pair?.members.contains(where: { $0.queue == field.id }) == true else {
+                throw unsupported("state outside State in a pair that runs its models' methods")
+            }
+            return ", \(variable(field.id)): state.\(variable(field.id))"
+        }.joined()
+    }
+
+    /// One step of one model of the pair, as one call of `call` on that model's own struct, built from its fields.
+    ///
+    /// The other model and the other queue stay as they are, except as `kept` says: a delivery takes its message
+    /// from the other queue. `entry` runs first and may end the step. The combined model routes the requests of the
+    /// step: a wired request joins this model's queue, every other one stays in the step's requests, marked with the
+    /// role. A step that can add to its queue waits while the queue, not empty before the step, would hold more than
+    /// its capacity: the combining pass puts that condition on exactly the steps whose body adds to the queue.
+    func pairedAuthoredStepBody(_ action: CompiledAction, member: PairedModelSurface.Member, call: String,
+                                entry: String = "", kept: [VariableID: String] = [:]) throws -> String {
+        guard let pair = model.pair else { throw unsupported("a pair step outside a pair") }
+        let layout = try pairedRequestLayout()
+        let own = Dictionary(uniqueKeysWithValues: member.fields.map { ($0.variable, $0.name) })
         let fields = model.api.variables.map { field in
-            "\(field.argumentLabel): " + (property(field).map { "_next.\($0)" } ?? "state.state.\(field.swiftIdentifier)")
+            field.argumentLabel + ": " + (own[program.layout.variables[field.id.ordinal].declaration.name].map {
+                "_next.`\($0)`"
+            } ?? "state.state.\(field.swiftIdentifier)")
         }.joined(separator: ", ")
         let queue = "state." + variable(member.queue)
         let waits = action.body.waitsOnQueueCapacity
@@ -63,11 +107,11 @@ extension SwiftEmitter {
         if member.hasEffects {
             // The same rows as the machine stores requests. The text of a field argument says whether building it can throw.
             let lanes = ["lanes.tag", "lanes.integer", "SwiftTLA._authoredEffectText(lanes.string)", "lanes.boolean"]
-            let argument = lanes.indices.map { fieldArgument(lanes[$0], type: operand, index: $0) }.joined(separator: ", ")
+            let argument = lanes.indices.map { fieldArgument(lanes[$0], type: layout.lanes, index: $0) }.joined(separator: ", ")
             func request(_ signature: String) throws -> String {
-                let fields = fieldArgument("SwiftTLA._authoredEffectText(\(signature))", type: row, index: 0) + ", "
-                    + fieldArgument("_arguments", type: row, index: 1)
-                return (fields.contains("try ") ? "try " : "") + "\(try swiftType(row))(\(fields))"
+                let fields = fieldArgument("SwiftTLA._authoredEffectText(\(signature))", type: layout.row, index: 0) + ", "
+                    + fieldArgument("_arguments", type: layout.row, index: 1)
+                return (fields.contains("try ") ? "try " : "") + "\(try swiftType(layout.row))(\(fields))"
             }
             let marked = "_rows.append(\(try request(String(reflecting: member.role + ".") + " + item.signature")))"
             let route = member.wiredEffects.isEmpty ? marked : """
@@ -80,11 +124,11 @@ extension SwiftEmitter {
             """
             routing = """
             \(member.wiredEffects.isEmpty ? "" : "var _queue = \(queue)")
-            var _rows: \(try swiftType(requests)) = []
+            var _rows: \(try swiftType(layout.requests)) = []
             for item in _effects {
                 let _arguments = \(argument.contains("try ") ? "try " : "")item.arguments.map { argument in
                     let lanes = argument._lanes
-                    return \(try swiftType(operand))(\(argument))
+                    return \(try swiftType(layout.lanes))(\(argument))
                 }
                 \(route)
             }
@@ -98,23 +142,14 @@ extension SwiftEmitter {
                 return
             }
             """
-        let hidden = try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
-            let value: String
-            if field.id == member.queue {
-                value = queued
-            } else if field.id == effects.id {
-                value = rows
-            } else if pair.members.contains(where: { $0.queue == field.id }) {
-                value = "state." + variable(field.id)
-            } else {
-                throw unsupported("state outside State in a pair that runs its models' methods")
-            }
-            return ", \(variable(field.id)): \(value)"
-        }.joined()
+        var changed = kept
+        changed[member.queue] = queued
+        changed[layout.id] = rows
+        let hidden = try pairedHiddenFields(changed)
         let visitor = member.hasEffects ? ", effects: { _next, _effects in" : ") { _next in"
         return """
-        \(load.isEmpty ? "let" : "var") _model = SwiftTLA._buildAuthoredModel { \(member.typeName)() }
-        \(load.joined(separator: "\n"))
+        \(entry)
+        \(pairedModelLoad(member))
         var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
@@ -126,6 +161,72 @@ extension SwiftEmitter {
             SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
             if retained { try visit(candidate) }
         }\(member.hasEffects ? ")" : "")
+        return []
+        """
+    }
+
+    /// A delivery or a discard of the message at the front of the sender's queue, through the receiver's own method.
+    ///
+    /// The message carries its arguments in lanes; each argument is read back from the lane of its type, the inverse
+    /// of `Argument._lanes`. The receiver accepts the message when each argument is in its parameter's domain and
+    /// its method completes for some choice. That is the condition the formal model writes, the domains and the
+    /// receiver's leading `require`s, because the combining pass refuses a receiver that can refuse anywhere else.
+    /// A delivery takes the message and runs the method, and its requests are routed as in the receiver's own step.
+    /// A discard takes the message from a receiver that does not accept it, and changes nothing else.
+    mutating func pairedDeliveryBody(_ action: CompiledAction, delivery: PairedModelSurface.Delivery, discards: Bool,
+                                     method: String, labels: [String?]) throws -> String {
+        let layout = try pairedRequestLayout()
+        guard let sender = model.pair?.members.first(where: { $0.role == delivery.sender }),
+              let target = pairedAction(named: delivery.receiverStep), let receiver = pairedStep(of: target)?.member,
+              program[target].bindings.count == labels.count else {
+            throw unsupported("the receiver of pair step \(action.declaration.name)")
+        }
+        let queue = "state." + variable(sender.queue)
+        let message = "_message." + fieldName(layout.row, index: 0)
+        var lines = [
+            "guard let _message = \(queue).first, \(message) == \(String(reflecting: delivery.signature)) else { return [] }",
+            "let _rest = try SwiftTLA._nativeSequenceTail(\(queue))"
+        ]
+        var arguments: [String] = [], tests: [String] = [], substitutions: [BinderID: String] = [:]
+        for (index, (label, binding)) in zip(labels, program[target].bindings).enumerated() {
+            // The lane in which a request keeps a value of the argument's type.
+            let lane: Int
+            let type = program.bindingTypes[binding.binder] ?? .unknown
+            switch type {
+            case .int: lane = 1
+            case .string: lane = 2
+            case .bool: lane = 3
+            default: throw unsupported("argument \(index) of pair step \(action.declaration.name)")
+            }
+            let name = "_argument\(index)"
+            lines.append("let \(name) = _message.\(fieldName(layout.row, index: 1))[\(index)].\(fieldName(layout.lanes, index: lane))")
+            // A later domain may read an earlier argument, as the formal model's domains read its arguments.
+            substitutions[binding.binder] = name
+            if let plan = argumentMembership(of: binding) {
+                tests.append(try membershipSource(plan, candidate: name, type: type, state: "state.", substitutions: substitutions))
+            } else {
+                let test = IRExpr(operation: .in, resultType: .bool, children: [
+                    IRExpr(operation: .boundValue(binding.binder), resultType: type, children: []), binding.domain
+                ])
+                tests.append(try expression(test, state: "state.", substitutions: substitutions))
+            }
+            arguments.append(label.map { "\($0): \(name)" } ?? name)
+        }
+        let call = "try SwiftTLA._authoredStep($0.`\(method)`(\(arguments.joined(separator: ", "))))"
+        let condition = tests.joined(separator: ", ")
+        guard discards else {
+            lines += tests.isEmpty ? [] : ["guard \(condition) else { return [] }"]
+            return try pairedAuthoredStepBody(action, member: receiver, call: call, entry: lines.joined(separator: "\n"),
+                kept: [sender.queue: "_rest"])
+        }
+        // The runs only ask whether the method completes; the receiver's state stays as it is.
+        let refused = pairedModelLoad(receiver)
+            + "\nguard try !SwiftTLA._authoredRunCompletes(of: _model, { \(call) }) else { return [] }"
+        lines.append(tests.isEmpty ? refused : "if \(condition) {\n\(refused)\n}")
+        return """
+        \(lines.joined(separator: "\n"))
+        defer { SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil) }
+        try visit(Snapshot(state: state.state\(try pairedHiddenFields([sender.queue: "_rest", layout.id: "[]"]))))
         return []
         """
     }

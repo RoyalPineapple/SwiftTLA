@@ -483,6 +483,35 @@ extension PairedMachines {
         }
     }
 
+    /// One wire as the combined model routes it. A generated machine reads it to run the receiver's own method
+    /// for a delivery, so that the routing has one owner: this pass.
+    package struct Route: Sendable {
+        package let sender: Sender
+        /// The signature that the message carries in the sender's queue.
+        package let signature: String
+        /// The receiver's own label for the step that takes the message.
+        package let receiverStep: String
+        package let deliveryStep: String
+        /// Nil when an unaccepted message is a failure that `NoUnacceptedMessage` reports.
+        package let discardStep: String?
+    }
+
+    /// The wires of the pair in the order `combined()` adds their steps: the first member's wires, then the second's.
+    package func routes() throws -> [Route] {
+        try validateShape()
+        let firstSide = try Side(first, path: "first")
+        let secondSide = try Side(second, path: "second")
+        func resolved(_ sender: Sender, from: Side, to: Side) throws -> [Route] {
+            try resolve(wires.filter { $0.sender == sender }, from: from, to: to).map { wire in
+                Route(sender: sender, signature: wire.signature, receiverStep: wire.receiverStep,
+                    deliveryStep: Self.deliveryStepName(from: wire.senderRole, effect: wire.effectName),
+                    discardStep: wire.unaccepted == .discard
+                        ? Self.discardStepName(from: wire.senderRole, effect: wire.effectName) : nil)
+            }
+        }
+        return try resolved(.first, from: firstSide, to: secondSide) + resolved(.second, from: secondSide, to: firstSide)
+    }
+
     package static func isDeliveryPayloadType(_ swiftType: String?) -> Bool {
         payloadKind(swiftType) != nil
     }

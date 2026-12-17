@@ -63,11 +63,27 @@ extension StructModelSyntax {
             }
             // The process function is static, so each `await` of a turn calls this static twin. It asks the machine for the
             // turn's result. The machine runs the author's instance method on the state.
+            // A value that a turn returns for the next turn waits in the state, and the next turn's step reads it there. The
+            // process function only passes it on, so it gets a `SwiftTLA._Handed` token in its place, and every parameter
+            // after the process identifier takes whatever the function passes. The reader checks the real types.
+            let immediate = function.body.map { ProcessFlow.immediateBooleanResultSteps(in: $0.statements) } ?? []
             for (index, turn) in turns.enumerated() where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {
                 let function = turn.function
-                let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
-                let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
-                let handed = turn.payloadType.map { "(" + $0.trimmedDescription + ")" } ?? "Swift.Void"
+                let returned: String? = switch turn.resultKind {
+                case .value, .progressValue: "SwiftTLA._Handed"
+                case .optional where !immediate.contains(turn.swiftName): "SwiftTLA._Handed?"
+                default: turn.payloadType?.trimmedDescription
+                }
+                let result = returned.map { " -> " + $0 } ?? ""
+                let inputs = Array(function.signature.parameterClause.parameters)
+                let handedInputs = inputs.indices.dropFirst(parameter == nil ? 0 : 1)
+                let parameters = inputs.enumerated().map { position, input in
+                    let type = handedInputs.contains(position) ? "Handed\(position)" : input.type.trimmedDescription
+                    return input.firstName.text + (input.secondName.map { " " + $0.text } ?? "") + ": " + type
+                }
+                let clause = handedInputs.isEmpty ? "" : "<" + handedInputs.map { "Handed\($0)" }.joined(separator: ", ") + ">"
+                let head = function.name.trimmedDescription + clause + "(" + parameters.joined(separator: ", ") + ")"
+                let handed = returned.map { "(" + $0 + ")" } ?? "Swift.Void"
                 source += """
                 private static func \(head) async throws\(result) {
                     try await SwiftTLA._awaitedTurn(\(index), returning: \(handed).self)
@@ -86,12 +102,20 @@ extension StructModelSyntax {
 
                 """
             }
+            // The positions in the order a reader meets their awaits in the process function, top to bottom.
+            let order = function.body.map { ProcessFlow.stepOrder(in: $0.statements) } ?? []
+            let positions = turns.sorted { first, second in
+                (order.firstIndex(of: first.swiftName) ?? order.count) < (order.firstIndex(of: second.swiftName) ?? order.count)
+            }
+            let cases = positions.map { "case " + $0.function.name.trimmedDescription }.joined(separator: "\n")
+            source += """
+            enum Position: Swift.Hashable, Swift.Sendable, Swift.CaseIterable {
+                \(cases)
+            }
+
+            """
             if let parameter {
-                let cases = turns.map { "case " + $0.function.name.trimmedDescription }.joined(separator: "\n")
                 source += """
-                enum Position: Swift.Hashable, Swift.Sendable {
-                    \(cases)
-                }
                 private var positionDomain: Swift.Set<\(parameter.type.trimmedDescription)> {
                     Swift.preconditionFailure("Read process positions through the generated machine.")
                 }

@@ -1497,8 +1497,18 @@ extension SwiftEmitter {
         let done = program.layout.controlLocations.first { $0.sourceName == CompilerControlSymbol.done.rawValue }
         let finished = done.map { "return _ControlLocation.location\($0.id.ordinal)" }
             ?? #"Swift.preconditionFailure("The process function returned, but the model has no finished position.")"#
+        // What each turn returns, so the table can find a turn that a state stands at before any step led there.
+        let results = process.turns.map { turn in
+            switch turn.result {
+            case .unit, .progressUnit: ".nothing"
+            case .boolean, .progressBoolean: ".boolean"
+            case .optionalBoolean: ".optionalBoolean"
+            case .value, .progressValue: ".handed"
+            case .optionalValue: ".optionalHanded"
+            }
+        }.joined(separator: ", ")
         return """
-        private static let _processControl = SwiftTLA._AuthoredProcessControl()
+        private static let _processControl = SwiftTLA._AuthoredProcessControl(turns: [\(results)])
         private static func _turnLocation(_ turn: Swift.Int) throws -> _ControlLocation {
             switch turn {
             \(cases)
@@ -1523,19 +1533,25 @@ extension SwiftEmitter {
     func authoredMethod(of action: ActionID) -> (name: String, labels: [String?])? {
         guard stepsThroughAuthoredMethods else { return nil }
         if model.isPair {
-            // A delivery or a discard is the pair's own step: no method of either model is the whole step.
-            guard let paired = pairedStep(of: action), let method = paired.member.authored?.actions[paired.step.caseName],
-                  method.labels.count == program[action].bindings.count else { return nil }
+            // A delivery and a discard run the receiver's method with the arguments of the message.
+            let step: ActionID? = if let delivery = pairedDelivery(of: action)?.delivery {
+                pairedAction(named: delivery.receiverStep)
+            } else {
+                action
+            }
+            guard let step, let paired = pairedStep(of: step), let method = paired.member.authored?.actions[paired.step.caseName],
+                  method.labels.count == program[step].bindings.count else { return nil }
             return (paired.step.caseName, method.labels)
         }
         guard let authored = model.surface.authoredStruct,
               let api = model.api.actions.first(where: { $0.compiledAction == action }) else { return nil }
         let name = api.swiftIdentifier.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
-        guard let method = authored.actions[name], method.labels.count == program[action].bindings.count else { return nil }
+        // A turn's parameter that takes a value an earlier turn returned has no binding: the step reads the value from the state.
+        let handed = authored.process?.handed[name]?.compactMap { $0 }.count ?? 0
+        guard let method = authored.actions[name], method.labels.count == program[action].bindings.count + handed else { return nil }
         return (name, method.labels)
     }
 
-    /// The step of `action` as one call of the author's method on a copy of the author's struct.
     /// The key under which the position of the process that takes `action` is stored: what the turn's own entry guard reads.
     /// Nil for a model with one process, whose position is one value.
     private mutating func processKey(of action: CompiledAction, counter: VariableID) throws -> String? {
@@ -1558,10 +1574,33 @@ extension SwiftEmitter {
         throw unsupported("a process turn without the guard that reads its position")
     }
 
+    /// The step of `action` as one call of the author's method on a copy of the author's struct.
     mutating func authoredStepBody(_ action: CompiledAction, configurationArguments: String) throws -> String? {
         guard let (name, labels) = authoredMethod(of: action.id) else { return nil }
-        let arguments = zip(labels, action.bindings).map { label, binding in
-            label.map { "\($0): \(binder(binding.binder))" } ?? binder(binding.binder)
+        if let (delivery, discards) = pairedDelivery(of: action.id) {
+            return try pairedDeliveryBody(action, delivery: delivery, discards: discards, method: name, labels: labels)
+        }
+        // A parameter that takes a value an earlier turn returned reads it where the formal step reads it: from the field
+        // that turn returned, in the state before this turn. The process function's argument only lets it type-check.
+        let handed = model.surface.authoredStruct?.process?.handed[name] ?? []
+        var bindings = action.bindings.makeIterator()
+        var takes: [String] = []
+        let arguments = try labels.enumerated().map { index, label in
+            let value: String
+            if index < handed.count, let source = handed[index] {
+                value = "_handed\(index)"
+                let read = "_model.`\(source.field)`"
+                if source.indexed {
+                    guard let member = action.bindings.first else { throw unsupported("a handed process value without its process") }
+                    takes.append("let \(value) = SwiftTLA._handedValue(\(read)[\(binder(member.binder))])")
+                } else {
+                    takes.append("let \(value) = \(read)")
+                }
+            } else {
+                guard let binding = bindings.next() else { throw unsupported("an authored step without a binding for each parameter") }
+                value = binder(binding.binder)
+            }
+            return label.map { "\($0): \(value)" } ?? value
         }.joined(separator: ", ")
         if let member = pairedStep(of: action.id)?.member {
             return try pairedAuthoredStepBody(action, member: member, call: "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))")
@@ -1613,6 +1652,9 @@ extension SwiftEmitter {
                     + "{ try await \(model.surface.typeName).`\(process.name)`(\(argument)) }"
                 let after = "try Self._turnLocation(Self._processControl.next(after: \(index), running: _process))"
                 let afterValue = "try Self._turnLocation(Self._processControl.next(after: \(index), result: _value, running: _process))"
+                func afterHanding(_ result: String) -> String {
+                    "try Self._turnLocation(Self._processControl.next(after: \(index), handing: \(result), running: _process))"
+                }
                 let next: String
                 switch process.turns[index].result {
                 case .unit:
@@ -1630,6 +1672,23 @@ extension SwiftEmitter {
                     call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
                     next = "try { () throws -> _ControlLocation in "
                         + "guard case .completed(let _value) = _turn else { return \(here) }; return \(afterValue) }()"
+                case .value:
+                    // The value waits in the state for the next turn, and the process function branches on nothing about it.
+                    call = "_ = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
+                    next = afterHanding("true")
+                case .optionalValue:
+                    entry += "\nvar _turn = false"
+                    call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments))) != nil"
+                    next = afterHanding("_turn")
+                case .optionalBoolean:
+                    // The process function tests the value at once, so each of nil, true and false leads its own way.
+                    entry += "\nvar _turn: Swift.Bool? = nil"
+                    call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
+                    next = "try { (_value: Swift.Bool?) throws -> _ControlLocation in \(afterValue) }(_turn)"
+                case .progressValue:
+                    entry += "\nvar _turn = false"
+                    call = "_turn = try SwiftTLA._completed($0.`\(name)`(\(arguments)))"
+                    next = "try { () throws -> _ControlLocation in if !_turn { return \(here) }; return \(afterHanding("true")) }()"
                 }
                 destination = "let _to: _ControlLocation = \(next)"
                 kept[counter.id] = key.map { "SwiftTLA._nativeFunctionUpdated(\(slot), at: \($0), to: _to)" } ?? "_to"
@@ -1647,7 +1706,7 @@ extension SwiftEmitter {
         return """
         \(entry)
         var _model = Self._authoredModel(\(configuration))
-        \(load)
+        \(([load] + takes).joined(separator: "\n"))
         var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
@@ -2548,10 +2607,12 @@ extension SwiftEmitter {
         return program.behavior.actions.filter { ids.contains($0.id) }
     }
 
-    /// Whether the machine declares `_Updates`. Only the visitors that collect outcomes use it.
+    /// Whether the machine declares `_Updates`. Only the visitors that collect outcomes use it, and an action that
+    /// steps through the author's method has no visitor.
     var needsUpdateType: Bool {
         emittedActions.contains {
-            if case .updates = stepImplementation(of: $0) { true } else { false }
+            guard authoredMethod(of: $0.id) == nil else { return false }
+            if case .updates = stepImplementation(of: $0) { return true } else { return false }
         }
     }
 

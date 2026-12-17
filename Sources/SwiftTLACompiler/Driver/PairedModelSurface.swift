@@ -42,13 +42,28 @@ package struct PairedModelSurface: Sendable {
         let wiredEffects: [String]
     }
 
+    /// A message one model sends and the other takes: the step that delivers it and the step that discards it.
+    struct Delivery: Sendable {
+        let deliveryStep: String
+        /// Nil when an unaccepted message is a failure, not a discard.
+        let discardStep: String?
+        /// The role whose queue holds the message.
+        let sender: String
+        /// The signature the message carries in the queue.
+        let signature: String
+        /// The combined model's own step of the receiver, whose method takes the message's arguments.
+        let receiverStep: String
+    }
+
     let first: Member
     let second: Member
     let capacity: Int
-    /// The delivery and discard steps, in the order the generated session tries them.
-    let deliverySteps: [String]
+    /// Each wire, as the combining pass routes it, in the order of its steps.
+    let deliveries: [Delivery]
 
     var members: [Member] { [first, second] }
+    /// The delivery and discard steps, in the order the generated session tries them.
+    var deliverySteps: [String] { deliveries.flatMap { [$0.deliveryStep] + ($0.discardStep.map { [$0] } ?? []) } }
     var hasEffects: Bool { members.contains(where: \.hasEffects) }
 
     /// The argument labels of each combined step, as its model's action case declares them.
@@ -60,16 +75,25 @@ package struct PairedModelSurface: Sendable {
 }
 
 extension PairedModelSource.Reading {
-    func surface(of combined: TLASpec, layout: DeclTable) throws -> PairedModelSurface {
-        let first = try Self.member(self.first, in: layout, combined: combined)
-        let second = try Self.member(self.second, in: layout, combined: combined)
-        let memberSteps = Set((first.steps + second.steps).map(\.step))
-        return PairedModelSurface(first: first, second: second, capacity: machines.capacity,
-            deliverySteps: combined.sourceAtomicSteps.map(\.model.label.name).filter { !memberSteps.contains($0) })
+    func surface(layout: DeclTable) throws -> PairedModelSurface {
+        // The combining pass decided which requests a wire takes: a model's own steps put exactly those in its queue.
+        let routes = try machines.routes()
+        func wired(_ sender: PairedMachines.Sender) -> [String] {
+            Set(routes.filter { $0.sender == sender }.map(\.signature)).sorted()
+        }
+        let first = try Self.member(self.first, in: layout, wiredEffects: wired(.first))
+        let second = try Self.member(self.second, in: layout, wiredEffects: wired(.second))
+        let deliveries = routes.map { route in
+            let (sender, receiver) = route.sender == .first ? (first, second) : (second, first)
+            return PairedModelSurface.Delivery(deliveryStep: route.deliveryStep, discardStep: route.discardStep,
+                sender: sender.role, signature: route.signature,
+                receiverStep: PairedMachines.stepName(role: receiver.role, label: route.receiverStep))
+        }
+        return PairedModelSurface(first: first, second: second, capacity: machines.capacity, deliveries: deliveries)
     }
 
     private static func member(_ member: PairedModelSource.Member, in layout: DeclTable,
-                               combined: TLASpec) throws -> PairedModelSurface.Member {
+                               wiredEffects: [String]) throws -> PairedModelSurface.Member {
         let model = member.model
         guard let header = model.source.header, let state = header.state, let actions = header.actions,
               let actionDeclaration = model.members.compactMap({ $0.decl.as(EnumDeclSyntax.self) })
@@ -108,22 +132,12 @@ extension PairedModelSource.Reading {
                 path: "native.pair.\(member.handle)", expected: "the compiler-owned outgoing queue for this role",
                 actual: "no compiler declaration named '\(queueName)'", nextSafeAction: "Report the missing queue in the combined model.")
         }
-        // The combining pass decided which requests a wire takes: its own steps append exactly those to the queue.
-        let ownSteps = Set(steps.map(\.step))
-        var wired: Set<String> = []
-        for step in combined.sourceAtomicSteps where ownSteps.contains(step.model.label.name) {
-            PairedMachines.visit(step.model.statements) { statement in
-                guard case .set(target: .root(queueName), value: .tupleAppend(.variable(queueName), .tupleLiteral(let parts))) = statement,
-                      parts.count == 2, case .value(.string(let signature)) = parts[0] else { return }
-                wired.insert(signature)
-            }
-        }
         return .init(role: member.handle, queue: queue.id, typeName: member.typeName, stateType: state,
             hasEffects: model.source.effects != nil,
             actionCaseCount: payloadLabels.count,
             fields: member.specification.variables.filter { !$0.isControl }.map {
                 .init(name: $0.name, variable: PairedMachines.variableName(role: member.handle, field: $0.name),
                     isString: $0.resolvedValueType == .string)
-            }, steps: steps, authored: member.authored, wiredEffects: wired.sorted())
+            }, steps: steps, authored: member.authored, wiredEffects: wiredEffects)
     }
 }

@@ -60,8 +60,9 @@ The compiler keeps two kinds of source information alongside the AST.
 `MacroCompilation` binds the recorded assumptions to the same `IRProgram`
 used for emission. Swift type-checks private, uncalled functions generated
 from those assumptions. Two fields of the same type satisfy the same type
-constraint, so covered actions also carry declaration and write identities
-through the executable step. For example, after `a = b` and `b = 0`, a read
+constraint, so covered actions of a model that still steps through generated
+code also carry declaration and write identities through the executable step.
+A machine that calls the author's own methods has no such step to check. For example, after `a = b` and `b = 0`, a read
 of `a` must still use the value captured by the first assignment.
 
 SwiftTLA inspects the generated syntax before returning the machine members.

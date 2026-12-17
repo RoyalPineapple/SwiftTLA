@@ -298,7 +298,7 @@ package enum ModelSourceCompiler {
         let combined = try pair.machines.combined()
         let (compilation, evidence) = try compile(combined)
         let resolver = SourceTypeResolver(metadata: SourceTypeMetadata(enums: pair.enums))
-        let surface = try pair.surface(of: combined, layout: compilation.layout)
+        let surface = try pair.surface(layout: compilation.layout)
         var generated = GeneratedSurface(typeName: pair.machines.name)
         generated.namespace = true
         generated.payloadLabels = surface.payloadLabels
@@ -385,7 +385,10 @@ package enum ModelSourceCompiler {
                 }
             }
         }
-        if let authored = try? StructModelSyntax.read(declaration) { surface.authoredStruct = authored.generatedMachineFacts }
+        if let authored = try? StructModelSyntax.read(declaration) {
+            surface.authoredStruct = authored.generatedMachineFacts
+            surface.authoredStruct?.process?.handed = facts.processHandedValues
+        }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {
             if let syntax = field.annotatedType, let authored = try? resolver.authoredSwiftType(for: syntax) {
