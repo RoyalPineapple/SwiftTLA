@@ -1,0 +1,70 @@
+import Foundation
+import SwiftTLA
+import SwiftTLACompiler
+import Testing
+
+/// `throws` on an action and `try` before `require` and `oneOf` say how Swift leaves the method. They do not change
+/// the step. The same body without them is the independent witness: both spellings give the same TLA+, the same
+/// configuration and the same generated machine, with every reported location on the authored line and column.
+@Suite("An action written with throws and try means what it means without them")
+struct ThrowingActionSyntaxTests {
+    private static func model(effects: String, _ body: String) -> String {
+        """
+        @TLAModel
+        struct ThrowingProbe {
+            var n: Int = 0
+            var seen: Set<Int> = []
+
+            @Action("step") mutating func step()\(effects) {
+        \(body)
+            }
+
+            @Invariant("Small") var small: Bool { n < 9 }
+        }
+        """
+    }
+
+    private static func outputs(effects: String, _ body: String) throws -> [String] {
+        let model = try CompiledModel(source: model(effects: effects, body), declarationNamed: "ThrowingProbe")
+        let rendered = try model.render()
+        return [rendered.tlaBundle.tla, rendered.tlaBundle.cfg,
+                try model.nativeMembers().map(\.description).joined(separator: "\n")]
+    }
+
+    /// Each word that Swift's error handling adds, replaced by spaces of its own length.
+    private static func blanked(_ text: String) -> String {
+        text.replacingOccurrences(of: "try ", with: "    ").replacingOccurrences(of: " throws", with: "       ")
+    }
+
+    @Test("each throwing spelling compiles to the outputs of its plain spelling", arguments: [
+        "        try require(n < 3)\n        n = n + 1",
+        "        let step = try oneOf([1, 2])\n        try require(!seen.contains(step))\n        seen.insert(step)\n        n += step",
+        "        if try oneOf([true, false]) {\n            try require(n < 2)\n            n += 1\n        } else {\n            n = 0\n        }",
+        "        try SwiftTLA.require(n < 3)\n        let step = try SwiftTLA.oneOf([1, 2])\n        n += step",
+        "        n = 1"
+    ])
+    func throwingSpellingMatchesPlainSpelling(body: String) throws {
+        let throwing = try Self.outputs(effects: " throws", body)
+        let plain = try Self.outputs(effects: Self.blanked(" throws"), Self.blanked(body))
+        #expect(throwing == plain)
+    }
+
+    @Test("an action that is async or names its thrown type is rejected", arguments: [
+        " async", " async throws", " throws(Refused)", " rethrows"
+    ])
+    func otherEffectsAreRejected(effects: String) {
+        #expect {
+            try CompiledModel(source: Self.model(effects: effects, "        n = 1"), declarationNamed: "ThrowingProbe")
+        } throws: { error in
+            String(describing: error).contains("An @Action is a mutating method with no result, async, thrown type or generics.")
+        }
+    }
+
+    @Test("try? and try! keep their own meaning and are not read as a plain try", arguments: ["try?", "try!"])
+    func optionalAndForcedTryAreNotBlanked(spelling: String) {
+        #expect(throws: (any Error).self) {
+            try CompiledModel(source: Self.model(effects: " throws", "        \(spelling) require(n < 3)\n        n = 1"),
+                declarationNamed: "ThrowingProbe")
+        }
+    }
+}

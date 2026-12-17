@@ -419,9 +419,9 @@ package struct StructModelSyntax {
     ) throws -> ActionMethod {
         guard function.modifiers.contains(where: { $0.name.text == "mutating" }),
               !function.modifiers.contains(where: { $0.name.text == "static" }),
-              function.signature.returnClause == nil, function.signature.effectSpecifiers == nil,
+              function.signature.returnClause == nil, ThrowingActionSyntax<StructDeclSyntax>.hasPlainEffects(function),
               function.genericParameterClause == nil, function.body != nil else {
-            throw SourceParseDiagnostic(message: "An @Action is a mutating method with no result, throws, async or generics.",
+            throw SourceParseDiagnostic(message: "An @Action is a mutating method with no result, async, thrown type or generics.",
                 source: function.signature)
         }
         guard let arguments = attribute.arguments?.as(LabeledExprListSyntax.self),

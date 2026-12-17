@@ -316,6 +316,12 @@ package enum ModelSourceCompiler {
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         try AuthoredSwiftSource.requireComplete(declaration)
+        if let throwing = ThrowingActionSyntax(declaration) {
+            return try verifiedModel(throwing.declaration, linked: linked,
+                armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
+                invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
+                compile: compile)
+        }
         if let pair = try PairedModelSource.read(in: declaration, linked: linked, invariantLocation: invariantLocation) {
             try validateActionNamePlacement(in: declaration.memberBlock.members, registeredAction: nil)
             return try pairedModel(pair, compile: compile)
