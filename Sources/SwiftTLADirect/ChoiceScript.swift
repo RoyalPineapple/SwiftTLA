@@ -1,9 +1,3 @@
-#if canImport(os)
-import os
-#else
-import Synchronization
-#endif
-
 /// The choices of one run of one action: the index each `oneOf` takes, in the order the action asks.
 ///
 /// A run follows the script and takes index zero once the script ends. `next` then gives the script of the next
@@ -16,11 +10,7 @@ package final class ChoiceScript: Sendable {
         var sizes: [Int] = []
     }
 
-    #if canImport(os)
-    private let run = OSAllocatedUnfairLock(initialState: Run())
-    #else
-    private let run = Mutex(Run())
-    #endif
+    private let run = Locked(Run())
 
     /// The script of the action that the current task is running, if a check or a machine is running one.
     @TaskLocal @usableFromInline package static var current: ChoiceScript?

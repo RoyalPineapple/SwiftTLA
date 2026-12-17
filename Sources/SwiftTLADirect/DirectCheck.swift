@@ -61,6 +61,16 @@ public func check<Model: DirectModel>(
     comparison: DirectStateComparison = .exact,
     recordsTrace: Bool = true
 ) -> DirectCheckReport<Model> {
+    check([initial], comparison: comparison, recordsTrace: recordsTrace)
+}
+
+/// Checks every state that any of the initial states can reach.
+@inlinable
+public func check<Model: DirectModel>(
+    _ initial: [Model],
+    comparison: DirectStateComparison = .exact,
+    recordsTrace: Bool = true
+) -> DirectCheckReport<Model> {
     let script = ChoiceScript()
     return ChoiceScript.$current.withValue(script) {
         var search = DirectSearch(initial, comparison: comparison, recordsTrace: recordsTrace, script: script)
@@ -76,7 +86,7 @@ public func check<Model: DirectModel>(
 struct DirectSearch<Model: DirectModel> {
     @usableFromInline typealias Step = DirectCheckReport<Model>.Step
 
-    @usableFromInline let initial: Model
+    @usableFromInline let initial: [Model]
     @usableFromInline let comparison: DirectStateComparison
     @usableFromInline let recordsTrace: Bool
     @usableFromInline let script: ChoiceScript
@@ -90,7 +100,7 @@ struct DirectSearch<Model: DirectModel> {
     @usableFromInline var depth = 0
 
     @inlinable
-    init(_ initial: Model, comparison: DirectStateComparison, recordsTrace: Bool, script: ChoiceScript) {
+    init(_ initial: [Model], comparison: DirectStateComparison, recordsTrace: Bool, script: ChoiceScript) {
         self.initial = initial
         self.recordsTrace = recordsTrace
         self.script = script
@@ -99,13 +109,15 @@ struct DirectSearch<Model: DirectModel> {
 
     @inlinable
     mutating func run() {
-        _ = isNew(initial)
-        states = 1
-        if let broken = brokenInvariant(of: initial) {
-            outcome = .invariantViolated(name: broken, trace: trace(to: initial))
-            return
+        var frontier: [Model] = []
+        for state in initial where isNew(state) {
+            states += 1
+            if let broken = brokenInvariant(of: state) {
+                outcome = .invariantViolated(name: broken, trace: trace(to: state))
+                return
+            }
+            frontier.append(state)
         }
-        var frontier = [initial]
         while !frontier.isEmpty {
             var next: [Model] = []
             for state in frontier {
