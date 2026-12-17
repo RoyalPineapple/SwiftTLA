@@ -152,7 +152,8 @@ inputs, and any relevant environment keys. Pass the real build tool versions wit
 also binds the running tool and its loaded libraries. Xcode's dedicated check target can read the caller-supplied
 local paths, so the script sandbox is off for that target.
 
-Use `--fresh` (`TICKET_CHECK_FRESH=YES` in Xcode) to run even when a reusable result exists. A hit returns the
+Use `--fresh` (`TICKET_CHECK_FRESH=YES` in Xcode) to run even when a reusable result exists. It withdraws the
+earlier result first, so a forced run that fails or stops leaves nothing to reuse. A hit returns the
 original run ID and receipt. Only successful, exact, completed checks qualify. The host stages a new entry
 and the supervisor publishes it after an on-time successful exit and a matching receipt. The harness's optional
 `--manifest /absolute/path/to/inputs.json` runs a cold check, unchanged reuse, an edit outside the declared
@@ -161,6 +162,33 @@ broken configuration. It records
 wall time and fresh or reused results for each invocation. Pass `--changed-host` and `--changed-manifest` as
 well to test a separately built copy with the seat-hold guard removed and the same configured reservation.
 The harness runs existing binaries. Build time and checker invocation time are measured separately.
+
+### What a reused result does not prove
+
+- **The manifest is complete.** The cache hashes the files you list. It cannot find one you left out.
+- **The host was built from those files.** The key binds the running host's bytes and the listed sources
+  separately. If the build system keeps a stale macro expansion, both the fresh and the reused check describe
+  the old model. The external client's [build command](../Tests/Fixtures/BuildCheckClient/build.py) deletes its
+  build products whenever an input of its macro host changes.
+- **The entry is authentic.** Its checksum finds damage. Anyone who can write to the cache directory can also
+  write a matching checksum, so keep the directory private to the build and run release validation fresh.
+- **The tool versions are true.** The cache compares the versions the caller supplies.
+- **The check is deterministic.** A model that reads an undeclared file, clock or service needs a fresh run.
+
+### See the whole sequence
+
+Two guarded commands build outside the checkout and stop at the first broken expectation:
+
+```sh
+scripts/local-validation.sh build-check-demo swiftpm 4
+scripts/local-validation.sh build-check-demo xcode
+```
+
+The first copies the [external client](../Tests/Fixtures/BuildCheckClient/Package.swift), a Swift 6 package whose
+model calls a seat policy in a second package. SwiftPM has no phase after linking, so the client's build command
+runs the check and returns its exit status. The sequence builds with the check off, fails on a removed guard,
+passes after the repair, reuses that result, rejects a capped search in strict mode, and fails again when only the
+policy package changes. The second runs the Ticket Office schemes from a copy of the committed tree.
 
 ## Inspect the formal inputs
 
