@@ -749,50 +749,6 @@ package struct InitializationCertificate {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 4), snapshot.state.reason, InitializationCertificate.Machine._nativeFormalVisit3)
             return true
         }
-        private struct _Updates: Sendable {
-
-            var _value_position_0: [SwiftTLA.TLAValue.IntegerLiteralType]? = nil
-            var _value_admitted_1: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_cursor_2: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_candidate_3: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_reason_4: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_offendingEntry_5: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_offender_6: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_pc_7: Location? = nil
-
-            func merging(_ other: Self) -> Self? {
-                var result = self
-                guard SwiftTLA._nativeMergeUpdate(&result._value_position_0, other._value_position_0) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_admitted_1, other._value_admitted_1) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_cursor_2, other._value_cursor_2) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_candidate_3, other._value_candidate_3) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_reason_4, other._value_reason_4) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_offendingEntry_5, other._value_offendingEntry_5) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_offender_6, other._value_offender_6) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_pc_7, other._value_pc_7) else {
-                    return nil
-                }
-
-                return result
-            }
-            func applying(to state: Snapshot) -> Snapshot {
-                Snapshot(state: State(position: _value_position_0 ?? state.state.position, admitted: _value_admitted_1 ?? state.state.admitted, cursor: _value_cursor_2 ?? state.state.cursor, candidate: _value_candidate_3 ?? state.state.candidate, reason: _value_reason_4 ?? state.state.reason, offendingEntry: _value_offendingEntry_5 ?? state.state.offendingEntry, offender: _value_offender_6 ?? state.state.offender, pc: _value_pc_7 ?? state.state.pc))
-            }
-        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []

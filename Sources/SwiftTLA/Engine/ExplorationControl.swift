@@ -675,50 +675,6 @@ struct ExplorationControl {
             try sink.field(SwiftTLA._nativeFormalProjectionToken(Self.__swifttlaFormalProjectionTokens, at: 6), snapshot.state.visiting, ExplorationControl.Machine._nativeFormalVisit3)
             return true
         }
-        private struct _Updates: Sendable {
-
-            var _value_phase_0: Phase? = nil
-            var _value_outcome_1: Outcome? = nil
-            var _value_discovered_2: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_head_3: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_layerEnd_4: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_level_5: SwiftTLA.TLAValue.IntegerLiteralType? = nil
-            var _value_visiting_6: SwiftTLA.TLAValue.BooleanLiteralType? = nil
-            var _value_failureRecorded_7: SwiftTLA.TLAValue.BooleanLiteralType? = nil
-
-            func merging(_ other: Self) -> Self? {
-                var result = self
-                guard SwiftTLA._nativeMergeUpdate(&result._value_phase_0, other._value_phase_0) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_outcome_1, other._value_outcome_1) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_discovered_2, other._value_discovered_2) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_head_3, other._value_head_3) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_layerEnd_4, other._value_layerEnd_4) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_level_5, other._value_level_5) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_visiting_6, other._value_visiting_6) else {
-                    return nil
-                }
-                guard SwiftTLA._nativeMergeUpdate(&result._value_failureRecorded_7, other._value_failureRecorded_7) else {
-                    return nil
-                }
-
-                return result
-            }
-            func applying(to state: Snapshot) -> Snapshot {
-                Snapshot(state: State(phase: _value_phase_0 ?? state.state.phase, outcome: _value_outcome_1 ?? state.state.outcome, discovered: _value_discovered_2 ?? state.state.discovered, head: _value_head_3 ?? state.state.head, layerEnd: _value_layerEnd_4 ?? state.state.layerEnd, level: _value_level_5 ?? state.state.level, visiting: _value_visiting_6 ?? state.state.visiting, failureRecorded: _value_failureRecorded_7 ?? state.state.failureRecorded))
-            }
-        }
         private static func _initialStates(_selectedInitial: State? = nil, configuration: Configuration) throws -> SwiftTLA.InitialEvaluationOutcomes<Snapshot> {
             var result: [Snapshot] = []
             var failures: [SwiftTLA.InitialEvaluationFailure] = []
