@@ -13,6 +13,23 @@ public macro DirectlyChecked() = #externalMacro(module: "SwiftTLADirectPlugin", 
 @attached(peer)
 public macro Action() = #externalMacro(module: "SwiftTLADirectPlugin", type: "MarkerMacro")
 
+/// The values an action parameter ranges over, written on the parameter: `@In(0...2) ballot: Int`, or a property of
+/// the model by key path, `@In(\Self.pending) message: Message`. A check runs the action once for each value, read
+/// from the state the action starts in. A Bool or CaseIterable parameter needs none. Inside the action the parameter
+/// is its plain value.
+@propertyWrapper
+public struct In<Value> {
+    public var wrappedValue: Value
+
+    public init<Values: Sequence>(wrappedValue: Value, _ values: Values) where Values.Element == Value {
+        self.wrappedValue = wrappedValue
+    }
+
+    public init<Model, Values: Sequence>(wrappedValue: Value, _ values: KeyPath<Model, Values>) where Values.Element == Value {
+        self.wrappedValue = wrappedValue
+    }
+}
+
 /// Marks a computed Bool property as an invariant.
 @attached(peer)
 public macro Invariant() = #externalMacro(module: "SwiftTLADirectPlugin", type: "MarkerMacro")

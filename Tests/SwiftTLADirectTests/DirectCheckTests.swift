@@ -71,4 +71,28 @@ struct DirectCheckTests {
         ]))
         #expect(report.states == 3)
     }
+
+    @Test("An action runs once for each value of its parameters, read from the state it starts in")
+    func actionParametersRangeOverTheState() {
+        // By hand: the delivered list is any ordered pick of the three messages. One empty, three of one, six of
+        // two, six of three: 16 states and 15 deliveries. Each of the six full lists is then marked as urgent or
+        // not: 12 more states and 12 more steps. `mark` is refused everywhere else.
+        let report = check(MailboxDirectModel())
+        #expect(report.outcome == .holds)
+        #expect(report.states == 28)
+        #expect(report.transitions == 27)
+        #expect(report.distinctEdges == 27)
+        #expect(report.depth == 4)
+    }
+
+    @Test("A step's label names the values the action took")
+    func labelsNameParameterValues() throws {
+        var model = MailboxDirectModel()
+        model.pending = [2]
+        var machine = DirectMachine(model)
+        var label = ""
+        try machine.send { label = try $0.step(0) }
+        #expect(label == "deliver(2)")
+        #expect(machine.state.delivered == [2])
+    }
 }

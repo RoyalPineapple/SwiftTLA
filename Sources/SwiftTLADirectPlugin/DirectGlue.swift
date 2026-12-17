@@ -9,8 +9,19 @@ struct DirectGlue {
         let label: String?
         let name: String
         let type: String
+        /// The values an action tries for the parameter, as an expression inside a method of the model.
+        let values: String
 
         init(_ syntax: FunctionParameterSyntax) {
+            let stated = DirectGlue.attribute("In", syntax.attributes)?.arguments?.as(LabeledExprListSyntax.self)?.first?.expression
+            if let stated {
+                let written = stated.trimmedDescription
+                values = stated.is(KeyPathExprSyntax.self) ? "Array(self[keyPath: \(written)])" : "Array(\(written))"
+            } else if syntax.type.trimmedDescription == "Bool" {
+                values = "[false, true]"
+            } else {
+                values = "Array(\(syntax.type.trimmedDescription).allCases)"
+            }
             let first = syntax.firstName.text
             name = (syntax.secondName ?? syntax.firstName).text
             label = first == "_" ? nil : first
@@ -95,9 +106,6 @@ struct DirectGlue {
             }
         }
         let actions = functions.filter { Self.has("Action", $0.attributes) }.map(Method.init)
-        if let action = actions.first(where: { !$0.parameters.isEmpty }) {
-            throw GlueError("The action \(action.name) has parameters, which @DirectlyChecked does not write yet.")
-        }
         let invariants = declaration.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
             .filter { Self.has("Invariant", $0.attributes) }
             .compactMap { $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text }
@@ -146,13 +154,19 @@ struct DirectGlue {
         } else {
             process = nil
         }
-        let listed = actions.map { "DirectAction(\"\($0.name)\", parameterCount: 0)" }
+        let listed = actions.map { "DirectAction(\"\($0.name)\", parameterCount: \($0.parameters.count))" }
             + (process == nil ? [] : ["DirectAction(\"process\", parameterCount: 1)"])
         lines.append("static let actions: [DirectAction] = [\(listed.joined(separator: ", "))]")
         let checks = invariants.map { "DirectInvariant<\(model)>(\"\($0)\") { $0.\($0) }" }
         lines.append("static let invariants: [DirectInvariant<\(model)>] = [\(checks.joined(separator: ", "))]")
-        var cases = actions.enumerated().map { index, action in
-            "case \(index): \(action.callFromPacked); return \"\(action.name)\""
+        // An action runs once for each value of each parameter. The label names the values.
+        var cases = actions.enumerated().map { index, action -> String in
+            let chosen = action.parameters.map { "let \($0.name) = try oneOf(\($0.values))" }
+            let call = "\(action.name)(\(action.parameters.map { $0.argument($0.name) }.joined(separator: ", ")))"
+            let label = action.parameters.isEmpty ? action.name
+                : "\(action.name)(\(action.parameters.map { "\\(\($0.name))" }.joined(separator: ", ")))"
+            return (["case \(index):"] + chosen + [action.throwing ? "try \(call)" : call, "return \"\(label)\""])
+                .joined(separator: "\n")
         }
         cases.append(process == nil ? "default: preconditionFailure(\"The model has no action \\(index).\")" : "default: return try processStep()")
         lines.append("mutating func step(_ index: Int) throws -> String {\nswitch index {\n\(cases.joined(separator: "\n"))\n}\n}")

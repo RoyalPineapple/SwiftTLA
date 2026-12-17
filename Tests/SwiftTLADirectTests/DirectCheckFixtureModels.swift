@@ -41,3 +41,25 @@ struct LimitedCounterDirectModel: DirectModel {
         return ".advance"
     }
 }
+
+/// Three messages delivered in any order, then marked once as urgent or not.
+@DirectlyChecked
+struct MailboxDirectModel {
+    var pending: Set<Int> = [1, 2, 3]
+    var delivered: [Int] = []
+    var urgent: Bool?
+
+    @Action
+    mutating func deliver(@In(\Self.pending) message: Int) {
+        pending.remove(message)
+        delivered.append(message)
+    }
+
+    @Action
+    mutating func mark(urgent: Bool) throws {
+        try require(pending.isEmpty && self.urgent == nil)
+        self.urgent = urgent
+    }
+
+    @Invariant var nothingIsLost: Bool { pending.count + delivered.count == 3 }
+}
