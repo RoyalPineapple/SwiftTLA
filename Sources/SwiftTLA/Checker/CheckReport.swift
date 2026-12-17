@@ -47,15 +47,16 @@ public enum NativeStateComparison: String, Codable, Sendable {
 }
 
 /// Where the invocation obtained its candidate starts.
-public enum NativeStartingSelection: Equatable, Sendable {
+public enum NativeStartingSelection: String, Codable, Sendable {
     case currentSnapshot
     /// Candidates returned by the scenario. This does not certify coverage of all legal starts.
     case configuredCandidates
     /// The invocation sampled an initial domain before starting the graph traversal or random walks.
     case sampledCandidates
 
-    fileprivate var description: String {
-        switch self {
+    package func sourceDescription(enumeratingAllInitialStates: Bool) -> String {
+        if enumeratingAllInitialStates { return "all legal starts" }
+        return switch self {
         case .currentSnapshot: "current snapshot"
         case .configuredCandidates: "configured candidates"
         case .sampledCandidates: "sampled candidates"
@@ -73,13 +74,18 @@ public enum NativeFairnessResolution: Equatable, Sendable {
 }
 
 /// Constraint rejections actually observed, counting candidate occurrences.
-public struct NativeConstraintExclusions: Equatable, Sendable {
+public struct NativeConstraintExclusions: Codable, Equatable, Sendable {
     public internal(set) var initialStateCandidates = 0
     public internal(set) var successorStateCandidates = 0
     /// Candidates rejected by the action constraint before applying a successor state constraint.
     public internal(set) var actionCandidates = 0
     /// Ordinary machine moves excluded by a previously solved component.
     public internal(set) var frozenCandidates = 0
+
+    /// The constraint rejections. Frozen moves are stated separately.
+    package var constraintCounts: String {
+        "\(initialStateCandidates) initial, \(successorStateCandidates) state, \(actionCandidates) action"
+    }
 }
 
 /// Counts from the actual traversal up to the report's stopping point.
@@ -278,8 +284,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                 scope.append(bound)
             }
             if let excluded = context.traversal?.exclusions {
-                scope.append("excluded candidates \(excluded.initialStateCandidates) initial, "
-                    + "\(excluded.successorStateCandidates) state, \(excluded.actionCandidates) action")
+                scope.append("excluded candidates " + excluded.constraintCounts)
             }
             if let count = context.traversal?.exclusions.frozenCandidates, count > 0 {
                 scope.append("\(count) moves excluded by global freeze")
@@ -291,7 +296,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
                 deadlock: deadlockResult, postcondition: postconditionResult, publicActions: publicActions)
             if !omitted.isEmpty { scope.append("omitted " + omitted.joined(separator: ", ")) }
             let candidates = startingCandidates == 1 ? "1 starting candidate" : "\(startingCandidates) starting candidates"
-            let sources = context.enumeratesAllInitialStates ? "all legal starts" : context.startingSelection.description
+            let sources = context.startingSelection.sourceDescription(enumeratingAllInitialStates: context.enumeratesAllInitialStates)
             scope.append(candidates + " (\(sources))")
 
             let stop = switch stopReason {
@@ -315,7 +320,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         /// A selected requirement has no established verdict and none is known to have failed.
         case undetermined
 
-        fileprivate mutating func record(_ observed: ValidationExpectation?, expecting expected: ValidationExpectation) {
+        package mutating func record(_ observed: ValidationExpectation?, expecting expected: ValidationExpectation) {
             guard self != .failed else { return }
             guard let observed else {
                 self = .undetermined
@@ -328,7 +333,11 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             }
         }
 
-        fileprivate var label: String {
+        package mutating func record(_ action: PublicActionResult) {
+            record(action.verdict == .passed ? .satisfied : .violated, expecting: .satisfied)
+        }
+
+        package var label: String {
             switch self {
             case .noRequirements: "NONE"
             case .metWithinScope: "MET WITHIN SCOPE"
@@ -837,7 +846,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         } else {
             true
         }
-        let source = allLegalStarts ? "all legal starts" : startingSelection.description
+        let source = startingSelection.sourceDescription(enumeratingAllInitialStates: allLegalStarts)
         let preview = try startingSnapshots.prefix(3).map(machine.describeForReport)
         lines.append("Starting candidates · \(startingSnapshots.count) · \(source)")
         let omittedStarts = startingSnapshots.count - preview.count
@@ -871,8 +880,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             }
             if let rejected = traversal.queueCapacityRejections { lines.append("Queue capacity rejections · \(rejected)") }
             let excluded = traversal.exclusions
-            lines.append("Excluded candidates · \(excluded.initialStateCandidates) initial, \(excluded.successorStateCandidates) state, "
-                + "\(excluded.actionCandidates) action")
+            lines.append("Excluded candidates · " + excluded.constraintCounts)
             if excluded.frozenCandidates > 0 {
                 lines.append("Excluded by global freeze · \(excluded.frozenCandidates) moves")
             }
@@ -893,7 +901,7 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
             deadlock: deadlockResult, postcondition: postconditionResult, publicActions: publicActions)
         if !omittedChecks.isEmpty { lines.append("Checks omitted · " + omittedChecks.joined(separator: ", ")) }
         for action in publicActions {
-            summary.record(action.verdict == .passed ? .satisfied : .violated, expecting: .satisfied)
+            summary.record(action)
             lines.append("\(action.name)  \(action.verdict) · \(action.detail)")
         }
         selectionSummary = summary

@@ -2120,5 +2120,35 @@
     "expect_layer": "tests",
     "expect_test": "ConcurrentNativeCheckTests/comparesStatesAsRequested",
     "why": "The caller asks for equality and the search silently uses 64-bit fingerprints. The states and verdicts of this small graph are the same, so only the reported comparison shows it."
+  },
+  {
+    "id": "native-run-drops-traversal-scope",
+    "construct": "exclusions in a retained native report",
+    "file": "Sources/UpstreamParity/Conformance/NativeValidationRunner.swift",
+    "find": "checking: checking.retainingInvocationScope,",
+    "replace": "checking: checking,",
+    "expect_layer": "tests",
+    "expect_test": "NativeReportCommandTests/retainsCoverage",
+    "why": "The search rejects one start and two successors, and the retained report no longer says so."
+  },
+  {
+    "id": "sampled-replay-ignores-coverage",
+    "construct": "expectations in retained sampled evidence",
+    "file": "Sources/UpstreamParity/Conformance/NativeValidationRunner.swift",
+    "find": "              retained.coverage == observed.coverage,\n",
+    "replace": "",
+    "expect_layer": "tests",
+    "expect_test": "NativeSampledValidationTests/rejectsIndependentMutationsBeforeTheFinalSample",
+    "why": "The retained report claims that the violated property was expected to hold. Replay still accepts it because the verdicts and totals agree."
+  },
+  {
+    "id": "native-check-summary-ignores-expectations",
+    "construct": "requirement summary of the plain native check",
+    "file": "Sources/UpstreamParity/Conformance/NativeValidationRunner.swift",
+    "find": "for (name, expected) in expectations { requirements.record(properties[name]?.observation, expecting: expected) }",
+    "replace": "for (name, _) in expectations { requirements.record(properties[name]?.observation, expecting: .satisfied) }",
+    "expect_layer": "tests",
+    "expect_test": "NativeReportCommandTests/checkStatesReportCoverage",
+    "why": "An expected violation that occurred is summarized as a failed requirement, unlike the detailed report."
   }
 ]

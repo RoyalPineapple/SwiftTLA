@@ -139,7 +139,9 @@ class InputTests(unittest.TestCase):
         line = ("native check: scenarios loaded in 0.100 s\n"
                 "native check bakery: Inv=satisfied deadlock=satisfied; states=12 edges=34 "
                 "identity=full-snapshot comparison=fingerprint64 fingerprint-collision-estimate=3.6e-18 "
-                "(sample=12 retained identities, assuming uniform independent 64-bit hashes); "
+                "(sample=12 retained identities, assuming uniform independent 64-bit hashes) "
+                "starting-candidates=1 (all legal starts) excluded-candidates=(0 initial, 0 state, 0 action) "
+                "requirements=(MET WITHIN SCOPE); "
                 "search exhausted; search=1.205 s prepare=0.900 s\n")
         self.assertEqual(tool["parse_check"](line, "bakery"), {
             "comparison": "fingerprint64", "searchMilliseconds": 1205,

@@ -213,8 +213,9 @@ To time the search itself, run `tlc-validate native check --case <id-or-all>
 --maximum-states <n>`. It runs the same exhaustive search and the same selected
 checks as `native run`, through the scenario's `runValidation`, but writes no
 evidence. For each case it prints the verdicts, the state and edge counts, the
-search's wall time, and the preparation time separately. It rejects decisive
-and simulation scenarios; use `native run` for those.
+starts, exclusions and expectations that scope them, the search's wall time, and
+the preparation time separately. It rejects decisive and simulation scenarios;
+use `native run` for those.
 
 ## Hosted admission
 

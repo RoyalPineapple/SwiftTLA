@@ -191,11 +191,22 @@ struct NativeSampledValidationTests {
         guard var totals = try JSONSerialization.jsonObject(with: reportData) as? [String: Any] else {
             throw NativeValidationRunnerError.invalidCoverage("expected a sampled totals object")
         }
-        totals["states"] = report.states + 1
-        let mismatched = try JSONDecoder().decode(NativeValidationReport.self, from: JSONSerialization.data(withJSONObject: totals))
-        #expect(throws: NativeValidationRunnerError.invalidCoverage("sampled native report")) {
-            try NativeValidationRunner.verifySampledWitness(scenario: checked, caseID: caseID, report: mismatched, in: evidence)
+        func rejectsReport(_ object: [String: Any]) throws {
+            let mismatched = try JSONDecoder().decode(NativeValidationReport.self, from: JSONSerialization.data(withJSONObject: object))
+            #expect(throws: NativeValidationRunnerError.invalidCoverage("sampled native report")) {
+                try NativeValidationRunner.verifySampledWitness(scenario: checked, caseID: caseID, report: mismatched, in: evidence)
+            }
         }
+        var expectation = totals
+        totals["states"] = report.states + 1
+        try rejectsReport(totals)
+
+        var coverage = try #require(expectation["coverage"] as? [String: Any])
+        #expect(coverage["expectations"] as? [String: String] == ["Allowed": "violated"])
+        #expect(coverage["selectedRequirements"] as? String == "MET WITHIN SCOPE")
+        coverage["expectations"] = ["Allowed": "satisfied"]
+        expectation["coverage"] = coverage
+        try rejectsReport(expectation)
     }
 
     @Test("sampled replay allows a failing excluded endpoint and rejects excluded intermediate steps", arguments: [false, true])

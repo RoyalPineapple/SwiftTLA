@@ -117,6 +117,50 @@ struct NativeReportCommandTests {
         #expect(coverage["selectedRequirements"] as? String == "MET WITHIN SCOPE")
     }
 
+    @Test("The plain check states the coverage and requirements of the detailed report")
+    func checkStatesReportCoverage() throws {
+        typealias History = ReportCommandHistory.Machine.ValidationScenario
+        func expectCoverage(_ scenario: some ModelValidationScenario, of model: CompiledModel, limit: Int = 3,
+                            _ expected: (Int) -> String) throws {
+            let measured = try NativeValidationRunner.check(scenario: scenario, rendered: model.render(validation: scenario),
+                maximumStates: limit, stateComparison: .exact)
+            let detailed = try scenario.checkReport(maximumStates: limit, stateComparison: .exact).coverage
+            let traversal = try #require(detailed.context.traversal)
+            let coverage = try #require(measured.report.coverage)
+            #expect(nativeCoverageDescription(measured.report) == expected(traversal.queueCapacityRejections ?? 0))
+            #expect(coverage.startingCandidates == detailed.startingCandidates)
+            #expect(coverage.startingSelection == detailed.context.startingSelection)
+            #expect(coverage.enumeratesAllInitialStates == detailed.context.enumeratesAllInitialStates)
+            #expect(coverage.exclusions == traversal.exclusions)
+            #expect(coverage.queueCapacityRejections == traversal.queueCapacityRejections)
+        }
+        let fixtures = "NativeReportCommandFixtures.swift"
+        let history = try compiledFixture(ReportCommandHistory.self, in: fixtures)
+        let nothingExcluded = "excluded-candidates=(0 initial, 0 state, 0 action)"
+        try expectCoverage(History.run("full", checking: [.historyBelowTwo], deadlock: nil), of: history) { _ in
+            "starting-candidates=1 (all legal starts) \(nothingExcluded) requirements=(FAILED)"
+        }
+        try expectCoverage(History.run("expected", checking: [], expectingViolations: [.historyBelowTwo], deadlock: nil),
+                           of: history) { _ in
+            "starting-candidates=1 (all legal starts) \(nothingExcluded) "
+                + "expected-violations=historyBelowTwo requirements=(MET WITHIN SCOPE)"
+        }
+        try expectCoverage(ExactReportCommandScenario(base: .run("sampled", checking: [.phaseIsBit], deadlock: nil),
+                                                      claimsEveryStartWhileSampling: true), of: history) { _ in
+            "starting-candidates=1 (sampled candidates) \(nothingExcluded) requirements=(MET WITHIN SCOPE)"
+        }
+        try expectCoverage(ReportCommandConstraint.Machine.ValidationScenario.run("excluded", checking: [.belowFour], deadlock: nil),
+                           of: compiledFixture(ReportCommandConstraint.self, in: fixtures)) { _ in
+            "starting-candidates=2 (all legal starts) excluded-candidates=(1 initial, 1 state, 1 action) "
+                + "requirements=(MET WITHIN SCOPE)"
+        }
+        try expectCoverage(ReportCommandQueue.Machine.ValidationScenario.run("full", checking: [.NoTwoWaiting], deadlock: nil),
+                           of: compiledFixture(ReportCommandQueue.self, in: fixtures), limit: 100) { rejected in
+            "starting-candidates=1 (all legal starts) \(nothingExcluded) queue-capacity-rejections=\(rejected) "
+                + "requirements=(MET WITHIN SCOPE)"
+        }
+    }
+
     @Test("The native report command discloses VIEW coverage and distinguishes an expected full-state violation")
     func hiddenHistory() throws {
         let reduced = try report("diagnostic-report-history-byphase", limit: 3, allStarts: true)

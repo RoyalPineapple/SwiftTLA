@@ -75,7 +75,6 @@ public struct ModelChecks<Property: Hashable & Sendable>: Equatable, Sendable {
     package private(set) var capturesInvocationScope = false
     /// Also used by graph consumers that stream through all evaluation failures.
     package var capturesIdentityEvidence = false
-    package var capturesCheckingContextAccess = false
     package private(set) var retainsOrderedActionFailureHistory = true
     package var boundaryTemporalProperties: Set<Property> = []
 
@@ -337,7 +336,7 @@ extension ModelValidationScenario {
         }
         let scenario = CheckReport<Machine>.Context.Scenario(displayName: displayName, configuredCheckingMode: checkingMode,
             formalSymmetry: selectedSymmetry, selectedFairnessProfile: selectedFairnessProfileName,
-            startingSelection: startingSelection, enumeratesAllInitialStates: enumeratesAllInitialStates && !usesSampledInitialStates,
+            startingSelection: startingSelection, enumeratesAllInitialStates: suppliesAllInitialStates,
             selectedViewName: selectedViewName)
         return try CheckReport(initial: initial, checking: checking.comparingStates(using: stateComparison), maximumStates: maximumStates,
                                      behavior: behavior, fairness: fairnessConditions(on:), scenario: scenario,
@@ -391,20 +390,24 @@ extension ModelValidationScenario {
             suppliedFairness: fairness.map(CheckReport<Machine>.FairnessScope.init))
     }
 
-    private var startingSelection: NativeStartingSelection {
+    package var startingSelection: NativeStartingSelection {
         usesSampledInitialStates ? .sampledCandidates : .configuredCandidates
     }
 
+    /// Sampled candidates never cover every legal start, whatever the scenario declares.
+    package var suppliesAllInitialStates: Bool { enumeratesAllInitialStates && !usesSampledInitialStates }
+
     package func simulate<Generator: RandomNumberGenerator>(
         initialMachines: [Machine], using generator: inout Generator,
-        onTrace: ((NativeSimulationResult<Machine>) throws -> Void)? = nil
+        onTrace: ((NativeSimulationResult<Machine>) throws -> Void)? = nil,
+        onCompletion: ((Int, NativeConstraintExclusions) -> Void)? = nil
     ) throws -> NativeSimulationResult<Machine> {
         let limits = try configuredSimulationLimits()
         let fairness = behavior == .specification
             ? try initialMachines.first.map { try fairnessConditions(on: $0) } : nil
         return try MachineSimulator.runConfigured(initialMachines: initialMachines,
             maximumDepth: limits.maximumDepth, traceCount: limits.traces, checking: checking,
-            behavior: behavior, fairness: fairness, onTrace: onTrace, using: &generator)
+            behavior: behavior, fairness: fairness, onTrace: onTrace, onCompletion: onCompletion, using: &generator)
     }
 
     private func configuredSimulationLimits() throws -> (traces: Int, maximumDepth: Int) {

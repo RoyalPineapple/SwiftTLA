@@ -72,7 +72,7 @@ func runNative(arguments: [String]) -> Never {
                     summary = result.properties.values.contains(.violated)
                         ? "sampled counterexample" : "inconclusive simulation"
                 }
-                print("native \(id): \(summary); \(nativeComparisonDescription(result))")
+                print("native \(id): \(summary); \(nativeComparisonDescription(result)) \(nativeCoverageDescription(result))")
             } catch {
                 failures += 1
                 writeDiagnostic("native \(id): \(error)\n")
@@ -162,7 +162,7 @@ private func runNativeCheck(arguments: [String]) -> Never {
                     maximumStates: options.maximumStates, stateComparison: options.comparison)
                 print("native check \(id): \(nativeCheckVerdicts(measured.report)); "
                     + "states=\(measured.report.states) edges=\(measured.report.edges) "
-                    + nativeComparisonDescription(measured.report) + "; search exhausted; "
+                    + nativeComparisonDescription(measured.report) + " " + nativeCoverageDescription(measured.report) + "; search exhausted; "
                     + "search=\(seconds(measured.searchNanoseconds)) s "
                     + "prepare=\(seconds(renderNanoseconds + measured.preparationNanoseconds)) s")
             } catch {
@@ -292,4 +292,25 @@ package func nativeComparisonDescription(_ report: NativeValidationReport) -> St
         return "identity=\(identity) comparison=fingerprint64 fingerprint-collision-estimate=\(estimate) "
             + "(sample=\(count) retained identities, assuming uniform independent 64-bit hashes)"
     }
+}
+
+/// The starts, exclusions and expectations the report records, on one line.
+package func nativeCoverageDescription(_ report: NativeValidationReport) -> String {
+    guard let coverage = report.coverage else { return "coverage=unavailable" }
+    let source = coverage.startingSelection.sourceDescription(
+        enumeratingAllInitialStates: coverage.enumeratesAllInitialStates)
+    var parts = ["starting-candidates=\(coverage.startingCandidates) (\(source))"]
+    if let exclusions = coverage.exclusions {
+        parts.append("excluded-candidates=(\(exclusions.constraintCounts))")
+        if exclusions.frozenCandidates > 0 { parts.append("frozen-moves=\(exclusions.frozenCandidates)") }
+    } else {
+        parts.append("excluded-candidates=unavailable")
+    }
+    if let rejected = coverage.queueCapacityRejections { parts.append("queue-capacity-rejections=\(rejected)") }
+    var expectedViolations = coverage.expectations.filter { $0.value == .violated }.map(\.key).sorted()
+    if coverage.deadlockExpectation == .violated { expectedViolations.append("deadlock") }
+    if coverage.postconditionExpectation == .violated, let name = report.postconditionName { expectedViolations.append(name) }
+    if !expectedViolations.isEmpty { parts.append("expected-violations=" + expectedViolations.joined(separator: ",")) }
+    parts.append("requirements=(\(coverage.selectedRequirements))")
+    return parts.joined(separator: " ")
 }

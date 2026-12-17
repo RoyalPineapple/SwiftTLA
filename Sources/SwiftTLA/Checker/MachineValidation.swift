@@ -579,7 +579,7 @@ public enum MachineValidator {
         var deadlockFound = false
         var decisiveArrivalExclusion: NativeCounterexampleAdmission?
         var exclusions: NativeConstraintExclusions? = checking.capturesInvocationScope ? .init() : nil
-        let observesContext = retainsGraph || checking.capturesInvocationScope || checking.capturesCheckingContextAccess
+        let observesContext = retainsGraph || checking.capturesInvocationScope
         let observations = observesContext ? CheckingContextObservations() : nil
         var firstEvaluationFailure = initialFailure
         var orderedActionFailureHistory: [ValidationActionFailureOccurrence]? =

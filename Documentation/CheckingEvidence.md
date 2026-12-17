@@ -124,6 +124,17 @@ policy against the requested run, applying the checker defaults and the VIEW
 equality rule. Reports written before scope was recorded require regeneration
 for graph or decisive comparison.
 
+`native check` and `native run` print the starting candidates and their source,
+the excluded candidates, any queue capacity rejections, the expected violations
+and whether the selected requirements were met. `native run` also writes them
+under `coverage` in `report.json`, with the expected result of each selected
+check. The starts, exclusions and expectations match `CheckReport.coverage`. The
+requirement summary uses the verdicts in the same file, where `unavailable` and
+`vacuous` are undetermined. "Search exhausted" in either command refers to that
+scope. Only `native report --require-exact` decides
+exact completion. Sampled evidence written before `coverage` was recorded must
+be regenerated before it can be verified.
+
 A native graph report records `search.identity` and `search.comparison` from
 the traversal. `graphComplete` records exhaustion within that search scope.
 A decisive witness also records the search scope. Simulation instead records

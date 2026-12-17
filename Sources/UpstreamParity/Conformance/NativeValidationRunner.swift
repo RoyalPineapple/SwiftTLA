@@ -11,13 +11,16 @@ package enum ValidationVerdict: String, Codable, Sendable {
     case unavailable
     case vacuous
 
-    package func satisfies(_ expected: ValidationExpectation) -> Bool {
-        switch (expected, self) {
-        case (.satisfied, .satisfied), (.satisfied, .reached),
-             (.violated, .violated), (.violated, .unreachable): true
-        default: false
+    /// The result an expectation is compared with. Nil when the check established none.
+    package var observation: ValidationExpectation? {
+        switch self {
+        case .satisfied, .reached: .satisfied
+        case .violated, .unreachable: .violated
+        case .unavailable, .vacuous: nil
         }
     }
+
+    package func satisfies(_ expected: ValidationExpectation) -> Bool { observation == expected }
 }
 
 /// The visited-state identity and comparison actually used by a recorded graph search.
@@ -34,8 +37,51 @@ package struct NativeValidationSearch: Codable, Equatable, Sendable {
     }
 }
 
+/// What the search started from and left out, and what its checks were expected to show.
+/// The names and wording follow `CheckReport.Coverage`.
+package struct NativeValidationCoverage: Codable, Equatable, Sendable {
+    /// Candidates supplied to the search, before constraints or identity deduplication.
+    package let startingCandidates: Int
+    package let startingSelection: NativeStartingSelection
+    package let enumeratesAllInitialStates: Bool
+    /// Nil when a custom search did not return its traversal evidence.
+    package let exclusions: NativeConstraintExclusions?
+    /// Steps refused by a full message queue. Nil for a machine without one, and for a simulation.
+    package let queueCapacityRejections: Int?
+    package let expectations: [String: ValidationExpectation]
+    package let deadlockExpectation: ValidationExpectation?
+    package let postconditionExpectation: ValidationExpectation?
+    /// The `CheckReport` summary of the recorded verdicts against these expectations.
+    package let selectedRequirements: String
+
+    fileprivate init<Scenario: ModelValidationScenario>(
+        of scenario: Scenario, startingCandidates: Int, exclusions: NativeConstraintExclusions?, queueCapacityRejections: Int? = nil,
+        properties: [String: ValidationVerdict], deadlock: ValidationVerdict?, postcondition: ValidationVerdict? = nil,
+        publicActions: [PublicActionResult]
+    ) {
+        let names = scenario.formalPropertyNames
+        let expectations = Dictionary(uniqueKeysWithValues: scenario.expectations.map { (names[$0.key]!, $0.value) })
+        var requirements = CheckReport<Scenario.Machine>.SelectionSummary.noRequirements
+        for (name, expected) in expectations { requirements.record(properties[name]?.observation, expecting: expected) }
+        if let expected = scenario.deadlockExpectation { requirements.record(deadlock?.observation, expecting: expected) }
+        if let expected = scenario.postconditionExpectation { requirements.record(postcondition?.observation, expecting: expected) }
+        for action in publicActions { requirements.record(action) }
+        self.startingCandidates = startingCandidates
+        startingSelection = scenario.startingSelection
+        enumeratesAllInitialStates = scenario.suppliesAllInitialStates
+        self.exclusions = exclusions
+        self.queueCapacityRejections = queueCapacityRejections
+        self.expectations = expectations
+        deadlockExpectation = scenario.deadlockExpectation
+        postconditionExpectation = scenario.postconditionExpectation
+        selectedRequirements = requirements.label
+    }
+}
+
 package struct NativeValidationReport: Codable, Sendable {
     package var publicActions: [PublicActionResult]?
+    /// Nil only in a report written before this record existed.
+    package var coverage: NativeValidationCoverage?
     package let schema: String
     package let scenario: String
     package let maximumStates: Int
@@ -146,7 +192,6 @@ package enum NativeValidationRunner {
             globalFreeze: scenario.checking.globalFreeze,
             stateComparison: stateComparison ?? scenario.checking.stateComparison)
         checking.capturesIdentityEvidence = needsGraph || (scenario.usesView && !safety.isDisjoint(with: reachability))
-        checking.capturesCheckingContextAccess = true
         checking.boundaryTemporalProperties = scenario.checking.properties.subtracting(safety).subtracting(refinement)
         var fairness: [MachineFairnessCondition<Scenario.Machine.Snapshot, Scenario.Machine.Action>] = []
         var fairnessFailure: (any Error)?
@@ -157,8 +202,17 @@ package enum NativeValidationRunner {
         return .init(names: names, initialOutcomes: initialOutcomes,
             initialFailureChecked: initialFailureCheck != nil, first: first,
             invariant: invariant, reachability: reachability, refinement: refinement,
-            safety: safety, decisive: decisive, needsGraph: needsGraph, checking: checking,
+            safety: safety, decisive: decisive, needsGraph: needsGraph, checking: checking.retainingInvocationScope,
             fairness: fairness, fairnessFailure: fairnessFailure)
+    }
+
+    /// A search that records its scope reports the state limit with that scope. Callers here receive the public error.
+    private static func searching<Result>(_ search: () throws -> Result) throws -> Result {
+        do {
+            return try search()
+        } catch let limit as ObservedNativeStateLimit {
+            throw ExplorationError.stateLimitExceeded(limit.maximumStates)
+        }
     }
 
     /// Verdicts from a finished search; `capture` holds the graph when a selected check needs one.
@@ -267,6 +321,9 @@ package enum NativeValidationRunner {
         let interactions = try scenario.checkPublicActions()
         return NativeValidationReport(
             publicActions: interactions.isEmpty ? nil : interactions,
+            coverage: .init(of: scenario, startingCandidates: preparation.initialOutcomes.states.count,
+                exclusions: batch.traversal?.exclusions, queueCapacityRejections: batch.traversal?.queueCapacityRejections,
+                properties: properties, deadlock: deadlock, postcondition: postcondition, publicActions: interactions),
             schema: "swifttla.native-validation-report", scenario: scenario.name,
             maximumStates: maximumStates,
             graphComplete: !decisive,
@@ -299,13 +356,15 @@ package enum NativeValidationRunner {
             try capture.observe(event)
         } : nil
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-        let batch = try MachineValidationEvidence.write(
-            scenario: scenario, initialMachines: preparation.initialOutcomes.states, caseID: caseID,
-            maximumStates: maximumStates, stopOnViolation: preparation.decisive,
-            stopOnReachability: preparation.decisive,
-            checking: preparation.checking,
-            fairness: preparation.fairness,
-            to: directory.appendingPathComponent("machine.bin.gz"), observe: observe)
+        let batch = try searching {
+            try MachineValidationEvidence.write(
+                scenario: scenario, initialMachines: preparation.initialOutcomes.states, caseID: caseID,
+                maximumStates: maximumStates, stopOnViolation: preparation.decisive,
+                stopOnReachability: preparation.decisive,
+                checking: preparation.checking,
+                fairness: preparation.fairness,
+                to: directory.appendingPathComponent("machine.bin.gz"), observe: observe)
+        }
         let report = try report(scenario: scenario, preparation: preparation, batch: batch,
             capture: capture, maximumStates: maximumStates)
         let encoder = JSONEncoder()
@@ -336,11 +395,13 @@ package enum NativeValidationRunner {
         let checking = scenario.postconditionName == nil
             ? preparation.checking.omittingOrderedActionFailureHistory : preparation.checking
         let searchStartedAt = DispatchTime.now().uptimeNanoseconds
-        let batch = try scenario.runValidation(
-            initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,
-            checking: checking,
-            stopOnViolation: false, stopOnReachability: false, fairness: preparation.fairness) { event in
-            if needsGraph { try capture.observe(event) }
+        let batch = try searching {
+            try scenario.runValidation(
+                initialMachines: preparation.initialOutcomes.states, maximumStates: maximumStates,
+                checking: checking,
+                stopOnViolation: false, stopOnReachability: false, fairness: preparation.fairness) { event in
+                if needsGraph { try capture.observe(event) }
+            }
         }
         let searchFinishedAt = DispatchTime.now().uptimeNanoseconds
         let report = try report(scenario: scenario, preparation: preparation, batch: batch,
@@ -474,7 +535,9 @@ package enum NativeValidationRunner {
             sampledStateCount += steps.count
             sampledEdgeCount += max(0, steps.count - 1)
         }
-        let sampled = try scenario.simulate(initialMachines: initial, using: &generator, onTrace: retain)
+        var exclusions: NativeConstraintExclusions?
+        let sampled = try scenario.simulate(initialMachines: initial, using: &generator, onTrace: retain,
+            onCompletion: { exclusions = $1 })
         var properties = Dictionary(uniqueKeysWithValues: scenario.checking.properties.map {
             (names[$0]!, ValidationVerdict.unavailable)
         })
@@ -494,6 +557,8 @@ package enum NativeValidationRunner {
         let interactions = try scenario.checkPublicActions()
         return NativeValidationReport(
             publicActions: interactions.isEmpty ? nil : interactions,
+            coverage: .init(of: scenario, startingCandidates: initial.count, exclusions: exclusions,
+                properties: properties, deadlock: deadlock, publicActions: interactions),
             schema: "swifttla.native-validation-report", scenario: scenario.name,
             maximumStates: maximumStates, graphComplete: false, search: nil,
             initialStates: sampledTraceCount, states: sampledStateCount, edges: sampledEdgeCount,
@@ -553,6 +618,7 @@ package enum NativeValidationRunner {
         // maximumStates is invocation metadata; the two sample limits are bound by every record.
         guard retained.schema == observed.schema,
               retained.scenario == observed.scenario,
+              retained.coverage == observed.coverage,
               retained.graphComplete == observed.graphComplete,
               retained.initialStates == observed.initialStates,
               retained.states == observed.states,
