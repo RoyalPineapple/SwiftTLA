@@ -60,6 +60,19 @@ extension SwiftEmitter {
         """
     }
 
+    /// A model that declares nothing to select has one statement. Otherwise every selection is dispatched
+    /// and an index without a declaration is an error.
+    private func selecting(_ selector: String, _ cases: [String], unselected: String) -> String {
+        guard !cases.isEmpty else { return unselected }
+        return """
+        switch \(selector) {
+        \(cases.joined(separator: "\n"))
+        case nil: \(unselected)
+        default: throw ExplorationError.configurationMismatch
+        }
+        """
+    }
+
     mutating func validationDeclarations() throws -> [DeclSyntax] {
         guard model.namespace || !program.behavior.validationScenarios.isEmpty else { return [] }
         let fragments = NativeExpressionFragments()
@@ -351,6 +364,9 @@ extension SwiftEmitter {
             [\(scenarios.joined(separator: ",\n"))]
         }
         """
+        let fairnessCases = program.behavior.fairnessProfiles.indices.map { index in
+            "case \(index): return try machine._fairnessProfile\(index)Conditions()"
+        }
         let freezeArgument = canFreeze ? ", globalFreeze: globalFreeze" : ""
         let declarations = try fragments.declarations("""
         public struct ValidationScenario: ModelValidationScenario {
@@ -385,11 +401,7 @@ extension SwiftEmitter {
 
             public func postconditionSatisfied(after summary: MachineValidationSummary<Property>) throws -> \(nativeBoolType)? {
                 guard case .exhausted = summary.completion else { return nil }
-                switch selectedPostcondition?.index {
-                \(postconditionCases.joined(separator: "\n"))
-                case nil: return nil
-                default: throw ExplorationError.configurationMismatch
-                }
+                \(selecting("selectedPostcondition?.index", postconditionCases, unselected: "return nil"))
             }
 
             public func initialOutcomes() throws -> SwiftTLA.InitialEvaluationOutcomes<Machine> {
@@ -404,13 +416,7 @@ extension SwiftEmitter {
                 Machine.formalPropertyNames
             }
             public func fairnessConditions(on machine: Machine) throws -> [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] {
-                switch selectedFairnessProfile {
-                \(program.behavior.fairnessProfiles.indices.map { index in
-                    "case \(index): return try machine._fairnessProfile\(index)Conditions()"
-                }.joined(separator: "\n"))
-                case nil: return try machine.fairnessConditions()
-                default: throw ExplorationError.configurationMismatch
-                }
+                \(selecting("selectedFairnessProfile", fairnessCases, unselected: "return try machine.fairnessConditions()"))
             }
             public func runValidation(initialMachines: [Machine], maximumStates: \(nativeIntType), checking: ModelChecks<Property>,
                 stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),
@@ -424,36 +430,25 @@ extension SwiftEmitter {
                 checking: ModelChecks<Property>, stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),
                 fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>] = [],
                 emit: (MachineValidationEvent<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-                \(viewRuns.joined(separator: "\n"))
-                case nil:
+                \(selecting("selectedView", viewRuns, unselected: """
                     return try MachineValidator.run(initialOutcomes: initialOutcomes, maximumStates: maximumStates,
                         checking: checking, stopOnViolation: stopOnViolation,
                         stopOnReachability: stopOnReachability, fairness: fairness, emit: emit)
-                default: throw ExplorationError.configurationMismatch
-                }
+                    """))
             }
             public func captureValidation(initialMachines: [Machine], maximumStates: \(nativeIntType), checking: ModelChecks<Property>,
                 stopOnViolation: \(nativeBoolType), stopOnReachability: \(nativeBoolType),
                 fairness: [MachineFairnessCondition<Machine.Snapshot, Machine.Action>],
                 observe: (MachineValidationObservation<Machine>) throws -> Void) throws -> MachineValidationSummary<Property> {
-                switch selectedView {
-                \(captures.joined(separator: "\n"))
-                case nil:
+                \(selecting("selectedView", captures, unselected: """
                     return try MachineValidator.capture(initialMachines: initialMachines, maximumStates: maximumStates,
                         checking: checking, stopOnViolation: stopOnViolation, stopOnReachability: stopOnReachability,
                         fairness: fairness, observe: observe)
-                default: throw ExplorationError.configurationMismatch
-                }
+                    """))
             }
             public func formalIdentityProjection(of snapshot: Machine.Snapshot, using machine: Machine,
                 atLevel level: \(nativeIntType)) throws -> SwiftTLA.TLAStateProjection {
-                switch selectedView {
-                \(viewProjections.joined(separator: "\n"))
-                case nil:
-                    return try machine.formalProjection(of: snapshot)
-                default: throw ExplorationError.configurationMismatch
-                }
+                \(selecting("selectedView", viewProjections, unselected: "return try machine.formalProjection(of: snapshot)"))
             }
         }
         \(registry)

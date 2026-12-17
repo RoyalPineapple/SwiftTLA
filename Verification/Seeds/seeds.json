@@ -212,6 +212,16 @@
     "why": "removingValue(forKey:) removes nothing: a present key stays in the dictionary."
   },
   {
+    "id": "scenario-dispatch-omits-a-single-declared-selection",
+    "construct": "a generated scenario dispatches every declared VIEW, fairness profile and postcondition",
+    "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+Validation.swift",
+    "find": "guard !cases.isEmpty else { return unselected }",
+    "replace": "guard cases.count > 1 else { return unselected }",
+    "expect_layer": "tests",
+    "expect_test": "ScenarioDispatchAgreementTests/retainsFailedStart",
+    "why": "A model with one VIEW would search complete snapshots although the scenario selects that VIEW. The merged search then keeps three states instead of one."
+  },
+  {
     "id": "dictionary-in-place-insert-keeps-present-value",
     "construct": "dictionary key insertion committed in place",
     "file": "Sources/SwiftTLACompiler/Backends/Swift/SwiftEmitter+CollectionCommit.swift",
