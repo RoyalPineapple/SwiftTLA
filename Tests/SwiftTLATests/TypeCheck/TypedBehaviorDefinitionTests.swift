@@ -51,24 +51,11 @@ struct TypedBehaviorDefinitionTests {
         let single = try RenderedSpecificationDefinition.definition(named: "Next", predicates: [.reference("Poll")], junction: .or)
         let multiple = try RenderedSpecificationDefinition.definition(named: "Next",
             predicates: [.reference("Poll"), .reference("Commit")], junction: .or)
-        let legacy = try RenderedSpecificationDefinition.definition(named: "Next",
-            predicates: [.reference("Poll"), .text("Commit(1)")], junction: .or)
+        let applied = try RenderedSpecificationDefinition.definition(named: "Next",
+            predicates: [.reference("Poll"), .parsed("Commit(1)")], junction: .or)
         #expect(empty.text == "Next == FALSE")
         #expect(single.text == "Next == Poll")
         #expect(multiple.text == "Next ==\n  \\/ Poll\n  \\/ Commit")
-        #expect(legacy.text == "Next ==\n  \\/ Poll\n  \\/ Commit(1)")
-    }
-
-    @Test("An exact legacy clause keeps its whitespace and stays in conjunction order")
-    func preservesLegacyFairnessLayout() throws {
-        let legacy = "WF_(counter)(\r\n      Next /\\ Enabled)"
-        let definition = RenderedSpecificationDefinition(name: "Spec", frame: ["counter"], fairness: [.text(legacy)])
-        let spec = try definition.source()
-        guard case .rendered = spec else {
-            Issue.record("Expected the existing legacy layout")
-            return
-        }
-        #expect(spec.text.utf8.elementsEqual(
-            ("Spec ==\n  /\\ Init\n  /\\ [][Next]_counter\n  /\\ " + legacy).utf8))
+        #expect(applied.text == "Next ==\n  \\/ Poll\n  \\/ Commit(1)")
     }
 }

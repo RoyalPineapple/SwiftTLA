@@ -164,10 +164,24 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    public var description: String { _tlaForm().description }
+    /// The TLA+ spelling, or for a value TLA+ cannot spell (a model value whose name is not
+    /// a TLA+ name, a record with repeated fields) a readable approximation of one.
+    public var description: String { (try? _tlaForm().description) ?? displayText }
+
+    private var displayText: String {
+        switch self {
+        case .int, .bool, .string: (try? _tlaForm().description) ?? ""
+        case .constant(let name): name
+        case .set(let values): "{\(values.map(\.description).sorted().joined(separator: ", "))}"
+        case .tuple(let values): "<<\(values.map(\.description).joined(separator: ", "))>>"
+        case .record(let record): "[\(record.fields.map { "\($0.name) |-> \($0.value)" }.joined(separator: ", "))]"
+        case .function(let mapping):
+            "(\(mapping.sorted { $0.key < $1.key }.map { "\($0.key) :> \($0.value)" }.joined(separator: " @@ ")))"
+        }
+    }
 
     /// Literal syntax using the value's names as supplied. The caller resolves model-value symbols before rendering.
-    package var expressionSyntax: TLAPlusSyntax.ExprSyntax? { _tlaForm().expression }
+    package var expressionSyntax: TLAPlusSyntax.ExprSyntax? { try? _tlaForm().expression }
 
     package var isTLCConfigurationLiteral: Bool {
         switch self {
@@ -181,41 +195,36 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    package func _tlaForm(_ depth: Int = 0) -> TLAExpressionSource {
+    package func _tlaForm(_ depth: Int = 0) throws -> TLAExpressionSource {
         switch self {
         case .int(let n): return .syntax(Self.integerSyntax(n))
         case .bool(let b): return .syntax(.boolean(b))
         case .string(let value): return .syntax(Self.stringSyntax(value))
         case .set(let values):
-            return .orderedSet(values.map { $0._tlaForm(depth) })
-        case .tuple(let values): return .tuple(values.map { $0._tlaForm(depth) })
-        case .record(let record): return Self._recordForm(record, depth: depth)
-        case .function(let mapping): return Self._functionForm(mapping, depth: depth)
-        case .constant(let name): return .reference(name)
+            return try .orderedSet(values.map { try $0._tlaForm(depth) })
+        case .tuple(let values): return try .tuple(values.map { try $0._tlaForm(depth) })
+        case .record(let record): return try Self._recordForm(record, depth: depth)
+        case .function(let mapping): return try Self._functionForm(mapping, depth: depth)
+        case .constant(let name): return try .reference(name)
         }
     }
 
-    private static func _recordForm(_ record: TLARecord, depth: Int) -> TLAExpressionSource {
+    private static func _recordForm(_ record: TLARecord, depth: Int) throws -> TLAExpressionSource {
         let names = record.fields.map(\.name)
-        let fields = record.fields.map { (name: $0.name, form: $0.value._tlaForm(depth)) }
-        if Set(names).count == names.count {
-            let values = fields.compactMap { $0.form.expression }
-            if values.count == fields.count, let literal = TLAExpressionSource.record(.literal, names: names, values: values) {
-                return .syntax(literal)
-            }
-            if values.count == fields.count || !TLAExpressionSource.supportsRecord(.literal, names: names) {
-                let entries = record.fields.map { (Self.string($0.name), $0.value) }
-                return _functionForm(Dictionary(uniqueKeysWithValues: entries), depth: depth)
-            }
+        let values = try record.fields.map { try $0.value._tlaForm(depth).expression }
+        if let literal = TLAExpressionSource.record(.literal, names: names, values: values) {
+            return .syntax(literal)
         }
-        // Preserve duplicate-key payloads and opaque child expressions.
-        let rendered = fields.map { "\($0.name) |-> \($0.form.description)" }
-        return .text("[\(rendered.joined(separator: ", "))]")
+        guard Set(names).count == names.count else {
+            throw TLASyntaxAssemblyError(spelling: "[\(names.joined(separator: ", "))]")
+        }
+        let entries = record.fields.map { (Self.string($0.name), $0.value) }
+        return try _functionForm(Dictionary(uniqueKeysWithValues: entries), depth: depth)
     }
 
-    private static func _functionForm(_ mapping: [Self: Self], depth: Int) -> TLAExpressionSource {
-        let entries = mapping.sorted { $0.key < $1.key }.map {
-            (key: $0.key._tlaForm(depth + 1), value: $0.value._tlaForm(depth + 1))
+    private static func _functionForm(_ mapping: [Self: Self], depth: Int) throws -> TLAExpressionSource {
+        let entries = try mapping.sorted { $0.key < $1.key }.map {
+            (key: try $0.key._tlaForm(depth + 1), value: try $0.value._tlaForm(depth + 1))
         }
         var name = "__tla_fn_\(depth)"
         while entries.contains(where: { $0.key.containsBinderSpelling(name) || $0.value.containsBinderSpelling(name) }) { name += "_" }
@@ -237,7 +246,7 @@ public enum TLAValue: Hashable, Sendable, CustomStringConvertible {
             }
         }
         template.append("]")
-        return .assembled(template)
+        return try .assembled(template)
     }
 
     package static func integerSyntax(_ value: Int) -> ExprSyntax {

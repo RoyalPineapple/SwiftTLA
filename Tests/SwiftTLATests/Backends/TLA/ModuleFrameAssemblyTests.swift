@@ -84,7 +84,7 @@ struct ModuleFrameAssemblyTests {
     @Test("the frame writes the header, both declarations, EXTENDS, the body and appended definitions before one terminator")
     func frameWritesEveryPiece() throws {
         let encoded = "\"\(FormalStringEncoding.prefix)41\""
-        let source = TLAModuleSource(name: "Framed", headerComments: [ConfiguredInt64.declaration, "\\* model header"],
+        let source = try TLAModuleSource(name: "Framed", headerComments: [ConfiguredInt64.declaration, "\\* model header"],
             extends: ["Integers", "TLC"], body: ["", "X == \(encoded)"]).appending(["Y == X", ""])
         let frame = Parser.parse(source: source.text)
         #expect(!frame.hasError)
@@ -114,7 +114,7 @@ struct ModuleFrameAssemblyTests {
         let header = "\\* e\u{301}"
         let comment = "(* legacy\r\n====\n*)"
         let instance = try TLAModuleSource.Section.instance("Copy", of: "Target", bindings: [])
-        let mixed = TLAModuleSource(name: "Mixed", headerComments: [header], extends: ["TLC", "WF_Legacy"],
+        let mixed = try TLAModuleSource(name: "Mixed", headerComments: [header], extends: ["TLC", "WF_Legacy"],
             sections: [.rendered(comment), instance, .rendered("")]).appending(["After == TRUE"])
         let expected = "---- MODULE Mixed ----\n\(header)\nEXTENDS TLC, WF_Legacy\n\(comment)\n"
             + "Copy == INSTANCE Target\n\nAfter == TRUE\n====\n"

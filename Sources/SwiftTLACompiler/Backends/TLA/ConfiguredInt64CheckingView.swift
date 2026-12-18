@@ -44,7 +44,10 @@ extension ConfiguredInt64 {
             return (wire, start..<end)
         }
         guard helpers.count == 1, let (wire, range) = helpers.first else { throw invalidCheckingView() }
-        return (wire, try wire.decode(Syntax(file), bytes: bytes, removing: range))
+        // The view defines the Swift Int checks where the helpers were, under names the module does not use.
+        let names = Set(file.tokens(viewMode: .sourceAccurate).map(\.text))
+        return (wire, try wire.decode(Syntax(file), bytes: bytes, removing: range,
+            arithmetic: SwiftArithmeticOperators(reserving: names)))
     }
 
     /// The text overload is for an existing source boundary. Compiled operands
@@ -65,16 +68,19 @@ extension ConfiguredInt64 {
 
     /// The parser supplies argument boundaries, including commas nested in binders.
     /// Collapse each call after its operands and copy every untouched byte verbatim.
-    private func decode(_ root: Syntax, bytes: [UInt8], removing helpers: Range<AbsolutePosition>? = nil) throws -> String {
+    private func decode(
+        _ root: Syntax, bytes: [UInt8], removing helpers: Range<AbsolutePosition>? = nil,
+        arithmetic: SwiftArithmeticOperators = SwiftArithmeticOperators(reserving: [])
+    ) throws -> String {
         var operators = [add: "+", less: "<", lessEqual: "<=", greater: ">", greaterEqual: ">="]
-        var guards = [canAdd: "+"]
+        var guards: [String: SwiftArithmeticOperators.Check] = [canAdd: .add]
         if extendedArithmetic.contains(.subtract) {
             operators[subtract] = "-"
-            guards[canSubtract] = "-"
+            guards[canSubtract] = .subtract
         }
         if extendedArithmetic.contains(.multiply) {
             operators[multiply] = "*"
-            guards[canMultiply] = "*"
+            guards[canMultiply] = .multiply
         }
         let names = Set(operators.keys).union(guards.keys).union([inRange])
         let internalNames: Set<String> = [subtract, canSubtract, multiply, canMultiply, multiplyOutcome]
@@ -146,14 +152,17 @@ extension ConfiguredInt64 {
                     replacement = InitialIntFailureObservation.initialIntStatePredicate(named: operands[0])
                 } else if let op = operators[name] {
                     replacement = "(\(operands[0]) \(op) \(operands[1]))"
-                } else if let operation = guards[name] {
-                    replacement = Self.mathematicalArithmeticGuard(operation, operands[0], operands[1])
+                } else if let check = guards[name] {
+                    replacement = try arithmetic.check(check, operands.map(TLAExpressionSource.parsed)).description
                 } else {
                     throw Self.invalidCheckingView()
                 }
                 edits.removeSubrange(index...)
                 edits.append(SourceEdit(range: call.trimmedRange, replacement: replacement))
             }
+        }
+        if let helpers, let index = edits.firstIndex(where: { $0.range == helpers }) {
+            edits[index] = SourceEdit(range: helpers, replacement: arithmetic.definitions.joined(separator: "\n"))
         }
         return render(root.range, edits[...])
     }
@@ -216,23 +225,6 @@ extension ConfiguredInt64 {
         let bits = UInt64(UInt16(bitPattern: high)) << 48 | UInt64(first) << 32
             | UInt64(second) << 16 | UInt64(low)
         return Int(exactly: Int64(bitPattern: bits))
-    }
-
-    private static func mathematicalArithmeticGuard(_ operation: String, _ lhs: String, _ rhs: String) -> String {
-        let low = InitialIntFailureObservation.checkedIntegerLiteral(.min)
-        let high = InitialIntFailureObservation.checkedIntegerLiteral(.max)
-        let limit = operation == "*" ? 40_000 : 1_000_000_000
-        let small = "(\(lhs) >= -\(limit) /\\ \(lhs) <= \(limit) /\\ \(rhs) >= -\(limit) /\\ \(rhs) <= \(limit))"
-        let exact: String
-        switch operation {
-        case "+":
-            exact = "(IF \(rhs) > 0 THEN \(lhs) <= \(high) - (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) >= \(low) - (\(rhs)) ELSE TRUE)"
-        case "-":
-            exact = "(IF \(rhs) > 0 THEN \(lhs) >= \(low) + (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) <= \(high) + (\(rhs)) ELSE TRUE)"
-        default:
-            exact = "(\(lhs) * \(rhs) >= \(low) /\\ \(lhs) * \(rhs) <= \(high))"
-        }
-        return "(IF \(small) THEN TRUE ELSE \(exact))"
     }
 
     static func invalidCheckingView() -> CompilationDiagnostic {

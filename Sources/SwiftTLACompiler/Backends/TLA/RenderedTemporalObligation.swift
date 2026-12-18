@@ -9,19 +9,15 @@ public struct _RenderedTemporalObligation: Sendable, Equatable {
     package var initialCondition: String { conditionSource.description }
     package var property: String { propertySource.description }
 
-    public init(initialCondition: String, property: String) {
-        self.init(conditionSource: .text(initialCondition), propertySource: .text(property))
-    }
-
     init(conditionSource: TLAExpressionSource, propertySource: TLAExpressionSource) {
         self.conditionSource = conditionSource
         self.propertySource = propertySource
     }
 
     func binding(_ name: String, to value: TLAValue) throws -> Self {
-        let argument = TLAExpressionSource.literal(value)
+        let argument = try TLAExpressionSource.literal(value)
         func bind(_ body: TLAExpressionSource) throws -> TLAExpressionSource {
-            .assembled("LET \(name) == \(argument) IN \(body)")
+            try .assembled("LET \(name) == \(argument) IN \(body)")
         }
         return try Self(conditionSource: bind(conditionSource), propertySource: bind(propertySource))
     }
@@ -46,12 +42,12 @@ extension TLAEmitter {
             case .all(let children) where !children.isEmpty:
                 return try children.flatMap { try visit($0, path: path) }
             default:
-                var initial = TLAExpressionSource.literal(.bool(true))
-                let excluded = TLAExpressionSource.literal(.bool(false))
+                var initial = try TLAExpressionSource.literal(.bool(true))
+                let excluded = try TLAExpressionSource.literal(.bool(false))
                 for (predicate, selected) in path.reversed() {
                     initial = selected
-                        ? predicate.ifThen(initial, otherwise: excluded)
-                        : predicate.ifThen(excluded, otherwise: initial)
+                        ? try predicate.ifThen(initial, otherwise: excluded)
+                        : try predicate.ifThen(excluded, otherwise: initial)
                 }
                 return [.init(conditionSource: initial, propertySource: try temporalSource(condition))]
             }

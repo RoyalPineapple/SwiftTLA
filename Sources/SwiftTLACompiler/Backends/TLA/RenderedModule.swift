@@ -94,7 +94,7 @@ struct DirectModuleOutput {
 }
 
 struct DirectModuleAction: Sendable {
-    let guardDefinitions: [String]
+    let guardDefinitions: [TLASpelling]
     let compiled: CompiledAction
     var sourceName: String { compiled.declaration.name }
     var renderedName: String { compiled.renderedName }

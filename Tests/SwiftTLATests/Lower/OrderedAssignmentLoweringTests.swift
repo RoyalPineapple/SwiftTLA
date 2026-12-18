@@ -93,8 +93,8 @@ struct OrderedAssignmentLoweringTests {
             Issue.record("Expected the dependent Int initializer")
             return
         }
-        #expect(InitialIntFailureObservation.initialIntPredicate(
-            .value(secondExpression), named: "second", layout: compiled.layout) != nil)
+        #expect(InitialIntFailureObservation.observesInitialInt(
+            .value(secondExpression), named: "second", layout: compiled.layout))
         _ = try compiled.productExport()
 
         let domainSpec = {

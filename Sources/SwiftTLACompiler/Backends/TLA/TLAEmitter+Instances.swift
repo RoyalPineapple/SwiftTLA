@@ -30,6 +30,17 @@ extension TLAModuleSource.Section {
         return .syntax([declaration])
     }
 
+    /// One declaration built around the spelling's expression trees.
+    static func assembled(_ spelling: TLASpelling) throws -> Self {
+        guard let declaration = DeclSyntax.assembled(spelling) else { throw TLASyntaxAssemblyError(spelling: spelling.text) }
+        return .syntax([declaration])
+    }
+
+    /// One declaration read from short generated text.
+    static func parsed(_ text: String) throws -> Self {
+        try .assembled(TLASpelling(text: text))
+    }
+
     /// The alias of a typed `INSTANCE` declaration.
     var instanceAlias: String? {
         guard case .syntax(let nodes) = self, let instance = nodes.first?.as(ModuleDefinitionDeclSyntax.self) else { return nil }
@@ -66,11 +77,6 @@ extension TLAModuleSource.Section {
     }
 
     static func substitutionExpression(_ operand: TLAExpressionSource) throws -> ExprSyntax? {
-        switch operand {
-        case .syntax(let expression): expression
-        // Some expression families still arrive as spelling. Keep the whole
-        // instance at that boundary when the parser cannot represent the operand.
-        case .text(let source): ExprSyntax.parsed(source)
-        }
+        operand.expression
     }
 }

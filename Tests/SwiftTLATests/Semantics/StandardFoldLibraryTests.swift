@@ -113,24 +113,16 @@ struct StandardFoldLibraryTests {
         #expect(code[1] == "\(iterate)(\(remaining), \(base)) == \(iterateBody)")
 
         // The export spells the signed bounds using decimal limbs that fit in individual TLC integer tokens.
-        let minimum = "((-9 * 1000000000 - 223372036) * 1000000000 - 854775808)"
         let maximum = "((9 * 1000000000 + 223372036) * 1000000000 + 854775807)"
+        // Each Swift Int check is one shared operator of the module.
         func checked(_ op: String, _ left: String, _ right: String, site: Int) -> String {
             let lhs = left + ".value", rhs = right + ".value"
-            let limit = op == "*" ? "40000" : "1000000000"
-            let small = "(\(lhs) >= -\(limit) /\\ \(lhs) <= \(limit) /\\ \(rhs) >= -\(limit) /\\ \(rhs) <= \(limit))"
-            let guarded: String
-            switch op {
-            case "*":
-                guarded = "(\(lhs) * \(rhs) >= \(minimum) /\\ \(lhs) * \(rhs) <= \(maximum))"
-            case "-":
-                guarded = "(IF \(rhs) > 0 THEN \(lhs) >= \(minimum) + (\(rhs)) "
-                    + "ELSE IF \(rhs) < 0 THEN \(lhs) <= \(maximum) + (\(rhs)) ELSE TRUE)"
-            default:
-                guarded = "(IF \(rhs) > 0 THEN \(lhs) <= \(maximum) - (\(rhs)) "
-                    + "ELSE IF \(rhs) < 0 THEN \(lhs) >= \(minimum) - (\(rhs)) ELSE TRUE)"
+            let check = switch op {
+            case "*": "SwiftMultiplyOK"
+            case "-": "SwiftSubtractOK"
+            default: "SwiftAddOK"
             }
-            return "(IF (IF \(small) THEN TRUE ELSE \(guarded)) THEN \(cell("(\(lhs) \(op) \(rhs))")) "
+            return "(IF \(check)(\(lhs), \(rhs)) THEN \(cell("(\(lhs) \(op) \(rhs))")) "
                 + "ELSE [site |-> \(site), operands |-> <<\(lhs), \(rhs)>>])"
         }
 
