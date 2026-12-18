@@ -10,8 +10,8 @@ Test references are checked against Swift source declarations.
 
 ## Summary
 
-- Rows: 121 (52 closed, 55 open, 14 retired)
-- Rows naming at least one test: 56
+- Rows: 121 (49 closed, 55 open, 17 retired)
+- Rows naming at least one test: 53
 - Closed rows naming no guarding test: 0
 - Problems found by this run: 0
 
@@ -34,9 +34,12 @@ These IDs are retained for historical reference.
 - `M0d` The complete initial-output reader and its corrupted zero-variable initial function control were removed in f183fef. Current assumption-only tests check state-free export.
 - `M0.3` The exact pilot-domain statement was part of LanguageProofPlan.md, removed in f183fef. The historical pilot is distinct from the current accepted-constructor inventory.
 - `M0.5` The complete-program theorem statement belonged to the proof corpus removed in f183fef.
+- `M1.2a` Its only guarding test, OrderedAssignmentLoweringTests/rootIntInitializerObservations, fed builder #spec closures with State.initially(in:) initializers to the closure route of OrderedIntSourceWitness; the test was deleted with the #spec builder. A struct model starts state through stored-property values or init.
 - `M1.2b` The TLAPS evaluator instance and its consuming initialization module were removed in f183fef. The historical plan records 368 obligations at hosted revision 3c3cd1ab with separate source and binding correspondence.
 - `L1a` This source-use result concerned a registered Algorithm using scope.sharedVar(initial:). The parser now rejects that spelling and shared model state is declared on State.
 - `L2` The independent literal outcome with empty read and failure effects belonged to the expression rules removed in f183fef.
+- `L3d` Its guarding tests fed builder spellings: SpecificationSourceAuthorityTests/initializerResultTypes read builder Var(...) initializers through parseSpecClosure, and OrderedAssignmentLoweringTests/rootIntInitializerObservations used builder State.initially(in:) closures. Both were deleted with the #spec builder.
+- `L3e` Its only guarding test, SpecificationSourceAuthorityTests/initializerResultTypes, read builder Var(...) initializers and builder initializer spellings (SetExpr.literal, Function.mapping, Pair.literal) through parseSpecClosure; it was deleted with the #spec builder.
 - `L4a` The independent Int initial-output reader was removed in f183fef. The historical check distinguished prefix and binary operators with the same token text. Current signed literal tests check emitted syntax and bindings.
 - `L4b` The independent scalar action reader was removed in f183fef. The historical check rejected a malformed operand with unchanged token text. Current signed division and action-write tests check execution.
 - `L5a` The literal evaluator and consuming TLAPS module were removed in f183fef. The historical plan records 277 obligations at pinned Linux revision b33d8979.
@@ -104,10 +107,10 @@ These IDs are retained for historical reference.
 | `M0.5` | Define the complete-program theorem statement before its component proofs. | retired | 0/0 |  | The row names no remaining obligation. |
 | `M1.1` | Complete all six links for E LIT. | open | 0/0 |  | Whole row is open: Complete all six links for E LIT. |
 | `M1.2` | Complete all six links for E READ. | open | 0/0 |  | Whole row is open: Complete all six links for E READ. |
-| `M1.2a` | Derive the available typed root-state read child for the unshadowed, parameter-free scoped initializer route. | closed | 1/1 | ledger-tests | Read rule for the one scoped route only; full E READ (M1.2) remains open. |
+| `M1.2a` | Derive the available typed root-state read child for the unshadowed, parameter-free scoped initializer route. | retired | 0/0 |  | Read rule for the one scoped route only; full E READ (M1.2) remains open. |
 | `M1.2b` | Check the concrete ready-read evaluator instance and its complete initialization parent. | retired | 0/0 |  | Other constructors and selected checks keep their own agreement premises; full M1.2 remains open. |
 | `M1.3` | Complete all six links for E ADD. | open | 0/0 |  | Whole row is open: Complete all six links for E ADD. |
-| `M1.3a` | Derive the call-free Int addition node case from its established child contracts. | closed | 3/3 | ledger-tests | This is a scoped manual code-case result with separate regression evidence; all six E ADD links, the full visitor mapping and complete TLA initial-event correspondence remain open. |
+| `M1.3a` | Derive the call-free Int addition node case from its established child contracts. | closed | 2/2 | ledger-tests | This is a scoped manual code-case result with separate regression evidence; all six E ADD links, the full visitor mapping and complete TLA initial-event correspondence remain open. |
 | `M1.4` | Derive `ExpressionPlan` from actual accepted input and actual compilation. | open | 0/0 |  | Whole row is open: Derive `ExpressionPlan` from actual accepted input and actual compilation. |
 | `M1.5` | Prove the existing output checks are sound for these routes. | open | 0/0 |  | Whole row is open: Prove the existing output checks are sound for these routes. |
 | `M1.6` | Instantiate both assignment and initializer composition with these results. | open | 0/0 |  | Whole row is open: Instantiate both assignment and initializer composition with these results. |
@@ -152,11 +155,11 @@ These IDs are retained for historical reference.
 | `L1a` | Connect the registered Algorithm's unannotated shared literal declaration to its compiled child and root. | retired | 0/0 |  | Other placements, overrides, binding and full L1 remain open. |
 | `L2` | State the independent literal outcome and its empty read/failure effects in the existing expression rules. | retired | 0/0 |  | Does not prove parsing, source binding or a complete observation contract. |
 | `L3` | Prove the actual source/compiled literal cases preserve `n`, Int type and empty children. | open | 0/0 |  | Whole row is open: Prove the actual source/compiled literal cases preserve `n`, Int type and empty children. |
-| `L3a` | Derive scalar literal extraction and recognized value-initializer acceptance from the actual code. | closed | 2/2 | ledger-tests | Full L3 and its source/type/call-coverage obligations remain open. |
+| `L3a` | Derive scalar literal extraction and recognized value-initializer acceptance from the actual code. | closed | 1/1 | ledger-tests | Full L3 and its source/type/call-coverage obligations remain open. |
 | `L3b` | Derive scalar constructor normalization and mandatory lowerer-check coverage from actual callers. | closed | 2/2 | ledger-tests | Resolved typing, later identity transport and full L3 remain open. |
 | `L3c` | Derive separation of live compiled expression occurrences and preservation of occurrence identity across copies. | closed | 1/1 | ledger-tests | Cache context completeness, payload/type transport and full L3 remain open. |
-| `L3d` | Derive typed literal transport through actual checking and resolution for the compiled pilot case. | closed | 2/2 | ledger-tests | Source typing, other scope routes and full L3 remain open. |
-| `L3e` | Supply the primitive input type for the unannotated scoped shared literal route. | closed | 1/1 | ledger-tests | Other annotations/placements and full L3 remain open. |
+| `L3d` | Derive typed literal transport through actual checking and resolution for the compiled pilot case. | retired | 0/0 |  | Source typing, other scope routes and full L3 remain open. |
+| `L3e` | Supply the primitive input type for the unannotated scoped shared literal route. | retired | 0/0 |  | Other annotations/placements and full L3 remain open. |
 | `L3f` | Derive the resolved initializer's target order and reached ID-prefix domain from the actual runtime. | closed | 1/1 | ledger-tests | General value typing, printed-name projections, emitted-language interpretation and complete event histories remain open. |
 | `L4` | Prove the accepted Swift literal tokens and TLA integer encoding denote that same `n`. | open | 0/0 |  | Whole row is open: Prove the accepted Swift literal tokens and TLA integer encoding denote that same `n`. |
 | `L4a` | Retain token text and operator classification in the complete Int initial-output check. | retired | 0/0 |  | Does not complete L4 or establish general parser-recovery soundness. |

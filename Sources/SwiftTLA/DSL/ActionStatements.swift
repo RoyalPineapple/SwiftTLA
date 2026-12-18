@@ -1,5 +1,3 @@
-import SwiftTLADirect
-
 // The model words are macros of SwiftTLAMacros: `try #when(c)`, `try #oneOf(s)`, `#anyOf(s)` and
 // `#choose(from: s) { test }`. Each expands to a call of one function below, so a check or a machine runs it when it
 // calls the author's compiled method. The compiler reads the words from the method's source for the model's formal
@@ -12,7 +10,7 @@ import SwiftTLADirect
 @inlinable
 @inline(__always)
 public func _when(_ condition: Bool) throws {
-    try SwiftTLADirect.require(condition)
+    if !condition { throw Refused() }
 }
 
 // The committed engine machines in Sources/SwiftTLA/Engine were generated before the model words became macros, and
@@ -45,7 +43,11 @@ public func _choose<Members: Sequence>(
 @_documentation(visibility: internal)
 @inlinable
 public func _oneOf<Elements: RandomAccessCollection>(_ elements: Elements) throws -> Elements.Element {
-    try SwiftTLADirect.oneOf(elements)
+    guard let script = ChoiceScript.current else {
+        preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
+    }
+    let index = try script.choose(among: elements.count)
+    return elements[elements.index(elements.startIndex, offsetBy: index)]
 }
 
 /// `try #oneOf(elements)` for elements without an order of their own, such as the members of a `Set`.
@@ -54,7 +56,7 @@ public func _oneOf<Elements: RandomAccessCollection>(_ elements: Elements) throw
 /// a seeded simulation's, gives the same member for every instance of the same set.
 @_documentation(visibility: internal)
 @inlinable
-public func _oneOf<Elements: Collection>(_ elements: Elements) throws -> Elements.Element {
+public func _oneOf<Elements: Collection>(_ elements: Elements) throws -> Elements.Element where Elements.Element: Sendable {
     guard let script = ChoiceScript.current else {
         preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
@@ -76,7 +78,10 @@ func formalValueOrder<Element>(of _: Element.Type) -> ((Element, Element) -> Boo
 @_documentation(visibility: internal)
 @inlinable
 public func _anyOf<Elements: Collection>(_ elements: Elements) -> Elements.Element {
-    SwiftTLADirect.startingValue(among: elements)
+    guard let script = ChoiceScript.current, let index = try? script.choose(among: elements.count) else {
+        preconditionFailure("#anyOf needs a value to start from, while a check or a machine builds the model.")
+    }
+    return elements[elements.index(elements.startIndex, offsetBy: index)]
 }
 
 /// `#anyOf(Array.all(of: alphabet))`: an initial sequence selected from `Seq(S)`. A supplied initial state can check

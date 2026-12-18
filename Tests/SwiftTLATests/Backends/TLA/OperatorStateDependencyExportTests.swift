@@ -5,34 +5,42 @@ import Testing
 struct OperatorStateDependencyExportTests {
     @Test("Formal checks preserve state dependency through helper calls and recursive parameter demand")
     func preservesStateDependency() throws {
-        let marked = Var<Bool>("marked")
-        let stateRead = FormalCall(as: Bool.self, "ReadRelay")
-        let demanded = FormalCall(as: Bool.self, "KeepSecond", true, marked)
-        let ignored = FormalCall(as: Bool.self, "KeepSecond", marked, true)
-        let recursive = FormalCall(as: Bool.self, "RecurRelay", true, marked)
+        func call(_ name: String, _ arguments: StateExpr...) -> StateExpr {
+            .operatorApplication(.reference(name, arity: arguments.count), arguments.map { .value($0) })
+        }
+        let marked: StateExpr = .variable("marked")
+        let stateRead = call("ReadRelay")
         let recursionParameters: [FormalParameter] = [
             .value("again", typeName: "Bool"), .value("subject", typeName: "Bool"),
         ]
         let again: StateExpr = .variable("again")
         let subject: StateExpr = .variable("subject")
-        let recurOnce = FormalCall(as: Bool.self, "RecurOnce", again, subject)
-        let finish = FormalCall(as: Bool.self, "RecurRelay", false, subject)
-        let spec = TLASpec("OperatorStateDependency") {
-            Variable(marked, true)
-            FormalDefinition("ReadMark", parameters: [], body: marked)
-            FormalDefinition("ReadRelay", parameters: [], body: FormalCall(as: Bool.self, "ReadMark"))
-            FormalDefinition("KeepSecond", parameters: [.value("ignored", typeName: "Bool"), .value("used", typeName: "Bool")],
-                body: StateExpr.variable("used"))
-            FormalDefinition("RecurRelay", parameters: recursionParameters, body: recurOnce)
-            FormalDefinition("RecurOnce", parameters: recursionParameters,
-                body: StateExpr.if(again, then: finish.stateExpr, else: subject))
-            SwiftTLA.Action("ClearMark") { marked.becomes(false) }
-            Invariant("ReadsThroughHelper") { stateRead }
-            Invariant("ReadsDemandedArgument") { demanded }
-            Invariant("IgnoresFirstArgument") { ignored }
-            Invariant("ReadsThroughRecursion") { recursive }
-            Always("AlwaysReadsMark", stateRead)
+        func invariant(_ name: String, _ body: StateExpr) -> NamedStatePredicate {
+            NamedStatePredicate(name: name, body: body, reference: .init(name: name))
         }
+        let spec = TLASpec(
+            name: "OperatorStateDependency",
+            variables: [NamedVar(name: "marked", initialization: .value(.bool(true)), generatedSwiftType: "Bool", origin: .source)],
+            actions: [NamedAction(name: "ClearMark", body: .assign(.named("marked"), .bool(false)))],
+            invariants: [
+                invariant("ReadsThroughHelper", stateRead),
+                invariant("ReadsDemandedArgument", call("KeepSecond", .bool(true), marked)),
+                invariant("IgnoresFirstArgument", call("KeepSecond", marked, .bool(true))),
+                invariant("ReadsThroughRecursion", call("RecurRelay", .bool(true), marked)),
+            ],
+            temporalProperties: [NamedTemporal(name: "AlwaysReadsMark", expr: .always(stateRead), bindings: [],
+                reference: .init(name: "AlwaysReadsMark"))],
+            formalOperatorDefinitions: [
+                FormalOperatorDefinition(name: "ReadMark", parameters: [], body: marked),
+                FormalOperatorDefinition(name: "ReadRelay", parameters: [], body: call("ReadMark")),
+                FormalOperatorDefinition(name: "KeepSecond",
+                    parameters: [.value("ignored", typeName: "Bool"), .value("used", typeName: "Bool")],
+                    body: .variable("used")),
+                FormalOperatorDefinition(name: "RecurRelay", parameters: recursionParameters, body: call("RecurOnce", again, subject)),
+                FormalOperatorDefinition(name: "RecurOnce", parameters: recursionParameters,
+                    body: .ifThenElse(again, call("RecurRelay", .bool(false), subject), subject)),
+            ]
+        )
 
         let bundle = try spec.compile().productExport().tlaBundle
         let lines = bundle.tla.split(separator: "\n")

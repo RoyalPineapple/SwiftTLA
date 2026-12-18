@@ -2,32 +2,30 @@ import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum QualifiedPropertyClaims {
-    @_FixtureState struct State {
-        var value: Int = 0
+/// One claim of each kind, each named by its Swift property.
+@TLAModel(named: "QualifiedPropertyClaims")
+struct QualifiedPropertyClaims {
+    private(set) var value: Int = 0
+
+    @Process("loop", label: "Loop")
+    private static func run() async throws {
+        try await stay()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case stay
-        case Terminating
+    // The step changes nothing: `value` stays 0, so every claim holds.
+    @Step private mutating func stay() throws {
+        try #when(true)
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "QualifiedPropertyClaims") { state in
-            Algorithm("loop", label: "Loop") {
-                Do(Action.stay) {
-                    Assign(state.value, to: state.value)
-                }
-                Invariant("safe") { state.value == 0 }
-                Reachable("reachable") { state.value == 0 }
-                Always("always", state.value == 0)
-                Eventually("eventually", state.value == 0)
-                AlwaysEventually("recurring", state.value == 0)
-                EventuallyAlways("stable", state.value == 0)
-                LeadsTo("response", state.value == 0, state.value == 0)
-            }
-            Validation("all", label: "All") {}
-        }
+    @Invariant var safe: Bool { value == 0 }
+    @Reachable var reachable: Bool { value == 0 }
+    @Temporal var always: TemporalProperty { .always(value == 0) }
+    @Temporal var eventually: TemporalProperty { .eventually(value == 0) }
+    @Temporal var recurring: TemporalProperty { .alwaysEventually(value == 0) }
+    @Temporal var stable: TemporalProperty { .eventuallyAlways(value == 0) }
+    @Temporal var response: TemporalProperty { .leadsTo(value == 0, value == 0) }
+
+    static func scenarios() -> [Machine.ValidationScenario] {
+        [.run("all", label: "All", checking: Set(Machine.Property.allCases))]
     }
 }

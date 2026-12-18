@@ -465,7 +465,7 @@ struct OrderedAssignmentLoweringTests {
         _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
     }
 
-    @Test("A control-free #spec loop preserves ordered source writes through both emitters")
+    @Test("A control-free process loop preserves ordered source writes through both emitters")
     func authoredLoopPreservesOrderedWrites() throws {
         let specification = try syntaxSource(OrderedAlgorithmCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let sourceStep = try #require(specification.sourceAlgorithms.first?.model.sequentialSteps.first)
@@ -491,7 +491,7 @@ struct OrderedAssignmentLoweringTests {
         #expect(successors.first?.state.second == 2)
     }
 
-    @Test("A sequential Do step preserves its complete control location in both outputs")
+    @Test("A sequential process step preserves its complete control location in both outputs")
     func sequentialStepPreservesControlLocation() throws {
         let specification = try syntaxSource(SequentialCopyProofModel.self, in: "OrderedStepFixtures.swift")
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
@@ -610,101 +610,5 @@ struct OrderedAssignmentLoweringTests {
         #expect(module.contains("\nNext == \(name)\n"))
         #expect(try renderedResult(String(declaration), roots: roots) == expected)
         #expect(throws: InvalidShape.self) { try renderedResult("TRUE", roots: roots) }
-    }
-
-    private func orderedSource(_ body: String, fields: [String] = ["first", "second"],
-                               actionCases: String = "case copy, finish") throws
-      -> (closure: ClosureExprSyntax, state: StructDeclSyntax, header: SpecTypeHeader, enums: [SourceEnum], parsed: TLASpec) {
-        let source = """
-        enum OrderedInt {
-            struct State {
-                \(fields.map { "var \($0): Int" }.joined(separator: "\n"))
-            }
-            enum Action: String, CaseIterable, Sendable { \(actionCases) }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) \(body)
-            }
-        }
-        """
-        let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(EnumDeclSyntax.self))
-        let members = declaration.memberBlock.members
-        let spec = try #require(try ModelSpecificationSyntax.find(in: members, defaultName: "OrderedInt"))
-        let header = try #require(spec.header)
-        let metadata = try SourceDeclarationTypes.metadata(in: members, actionNamespace: header.actions)
-        let state = try #require(metadata.structs["State"])
-        return (spec.closure, state, header, metadata.enums, try parsedAuthoredStateSpec(declaration))
-    }
-
-    private func initializerSource(_ first: String, _ second: String, third: String? = nil) -> String {
-        """
-        { (scope: SpecificationScope) in
-            let state = State.initially(in: scope, first: \(first), second: \(second)\(third.map { ", third: " + $0 } ?? ""))
-            let algorithm = Algorithm {
-                Do(Action.copy) {
-                    Assign(state.first, to: state.second + 1)
-                    Assign(state.second, to: state.first)
-                }
-            }
-            algorithm
-        }
-        """
-    }
-
-    private func verifyInitializerSource(_ body: String, fields: [String] = ["first", "second"],
-                                         against altered: String? = nil) throws -> IRProgram {
-        let input = try orderedSource(body, fields: fields)
-        let parsed = try altered.map { try orderedSource($0, fields: fields).parsed } ?? input.parsed
-        try #require(parsed.diagnostics.isEmpty)
-        try OrderedIntSourceWitness.verify(input.closure, parsed: parsed, enums: input.enums,
-                                               authoredState: input.state, header: input.header)
-        return try IRProgram(inputs: SourceTypeResolver().resolve(in: parsed.compile()))
-    }
-
-    @Test("Authored Int literals preserve their values across radices")
-    func authoredRadixInitializers() throws {
-        for value in [-2_000_000_000, -2_000_000_001, 1_000_000_000_000_000_000, 1_000_000_000_000_000_001,
-                      1_000_000_000_999_999_999, 1_000_000_001_000_000_000,
-                      -1_000_000_000_000_000_000, -1_000_000_000_000_000_001] {
-            let program = try verifyInitializerSource(initializerSource(".value(1)", ".value(State.initial(\\.first) + \(value))"))
-            _ = try program.renderModule()
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
-            _ = try emitter.machineMembers()
-        }
-        for spelling in ["0x1", "0b1", "0o1", "1_000", "-0x8000000000000000"] {
-            let second = #".value(State.initial(\.first) + 2)"#
-            let source = initializerSource(".value(\(spelling))", second)
-            _ = try verifyInitializerSource(source)
-            #expect(throws: CompilationDiagnostic.self) {
-                try verifyInitializerSource(source, against: initializerSource(".value(3)", second))
-            }
-        }
-    }
-
-    @Test("Root Int initializer sources verify, render and reject changed initializers")
-    func rootIntInitializerObservations() throws {
-        let fields = ["first", "second", "third"]
-        let cases = [
-            "7", "3 + 4", "+(-(-(3 + 4)))",
-            "Int.max", "Int.max + -1", "+Int.max",
-            "Expr(7)", "Expr(3 + 4)", "Expr(Int.max + -1)",
-            "Expr(1) + (Expr(2) + 4)", "Expr(Int.max) + 1",
-            "Expr(Int.max) + 1 + (Expr(Int.min) + -1)",
-        ]
-        for first in cases {
-            let second = #".value(State.initial(\.first))"#
-            let third = #".value(State.initial(\.second) + 1)"#
-            let source = initializerSource(".value(\(first))", second, third: third)
-            let program = try verifyInitializerSource(source, fields: fields)
-            _ = try program.renderModule()
-            var emitter = SwiftEmitter(model: try MacroCompilation(program: program, surface: GeneratedSurface(typeName: "OrderedInt")))
-            _ = try emitter.machineMembers()
-            for mutant in [
-                initializerSource(".value(8)", second, third: third),
-                initializerSource(".value(\(first))", #".value(State.initial(\.first) + 1)"#, third: third),
-                initializerSource(".value(\(first))", second, third: #".value(1 + State.initial(\.second))"#),
-            ] {
-                #expect(throws: CompilationDiagnostic.self) { try verifyInitializerSource(source, fields: fields, against: mutant) }
-            }
-        }
     }
 }

@@ -2,45 +2,28 @@ import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum SwiftHelperLocalsModel: Sendable {
-    @_FixtureState struct State {
-        var dividend: Int = 5
-        var divisor: Int = 0
-        var result: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case eager
-        case formal
-        case skipped
-        case success
-    }
+/// `select` divides before it decides, so calling it with a zero divisor fails even where its result is unused.
+/// `eager` reaches that failure; `skipped` guards the call; `success` divides by a nonzero value.
+@TLAModel
+struct SwiftHelperLocalsModel {
+    private(set) var dividend: Int = 5
+    private(set) var divisor: Int = 0
+    private(set) var result: Int = 0
 
     static func select(_ dividend: Int, by divisor: Int) -> Int {
         let quotient = dividend / divisor
         return dividend == 5 ? 7 : quotient
     }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            FormalDefinition("FormalSelect", parameters: [.value("lhs"), .value("rhs")],
-                body: StateExpr.letValue("quotient",
-                    StateExpr.variable("lhs") / StateExpr.variable("rhs"),
-                    StateExpr.if(StateExpr.variable("lhs") == 5, then: 7, else: StateExpr.variable("quotient"))))
-            Do(Action.eager) {
-                Assign(state.result, to: select(state.dividend, by: state.divisor))
-            }
-            Do(Action.formal) {
-                Assign(state.result, to: FormalCall(as: Int.self, "FormalSelect", state.dividend, state.divisor))
-            }
-            Do(Action.skipped) {
-                Assign(state.result, to: If(state.divisor == 0, then: 7,
-                    else: select(state.dividend, by: state.divisor)))
-            }
-            Do(Action.success) {
-                Assign(state.result, to: select(state.dividend, by: state.divisor + 1))
-            }
-        }
+    @Action mutating func eager() {
+        result = Self.select(dividend, by: divisor)
+    }
+
+    @Action mutating func skipped() {
+        result = divisor == 0 ? 7 : Self.select(dividend, by: divisor)
+    }
+
+    @Action mutating func success() {
+        result = Self.select(dividend, by: divisor + 1)
     }
 }

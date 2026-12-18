@@ -157,7 +157,6 @@ struct AuthoringRestrictionTests {
 
             mutating func start() async { await outer() }
 
-            @Procedure
             mutating func outer() async { await enter() }
 
             @Step mutating func enter() { n += 1 }

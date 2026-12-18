@@ -32,28 +32,4 @@ target, and dependency revisions for each client run. The fixture's declared
 macOS 14 and iOS 17 floors describe its manifest. The macOS run supplies evidence
 for its selected SDK and runtime. [Resolved dependencies](Package.resolved)
 
-For distribution qualification, use copies of this fixture with `SWIFTTLA_PACKAGE_REVISION` set to the full published commit. The same manifest then resolves SwiftTLA through HTTPS. See [the remote Release checks](../../../Documentation/RemoteClientRehearsal.md#qualify-a-release-build).
-
-## Migrate a payload delivery
-
-The prior MeterAndLog fixture passed the case constructor to `Deliver`. The
-legacy spelling is retained in the migration diagnostic controls.
-[Migration controls](../../SwiftTLATests/Semantics/PairedSpecificationTests.swift)
-
-```swift
-Deliver(meter.effects.reading, to: log, as: Log.Action.record)
-```
-
-The standalone client marks `Log.record(value:)` with `@Action`.
-That method supplies the generated `Log.Action` case and its typed delivery
-reference. [Client model](Sources/IsolationClient/MeterAndLog.swift)
-
-```swift
-Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
-```
-
-`try pair.send(.log(.record(value: 5)))` still sends a concrete action value.
-The paired test first sends `.meter(.tick)`, which delivers readings `11` and
-`12` in order. The receiver assigns `previous = last` before `last = value`.
-Both fields are `Int`, so the test checks the actual pair `(11, 12)` and then
-`(12, 5)` after the direct `send`. [Paired test](Tests/IsolationClientTests/MeterAndLogClientTests.swift)
+For distribution qualification, use copies of this fixture with `SWIFTTLA_PACKAGE_REVISION` set to the full published commit. The same manifest then resolves SwiftTLA through HTTPS.

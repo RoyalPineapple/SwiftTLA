@@ -131,7 +131,7 @@ struct SimulationCheckingTests {
 
     @Test("a sampled trace reports a temporal counterexample with a lasso")
     func sampledTemporalWitness() throws {
-        let scenario = try #require(SampledTemporalViolationModel.Machine.validationScenarios().first)
+        let scenario = try #require(SampledTemporalViolationModel.scenarios().first)
         var generator = FirstCandidateGenerator()
         let result = try scenario.simulate(using: &generator)
         guard case .temporalCounterexample(let property, let witness, let trace) = result else {
@@ -145,7 +145,7 @@ struct SimulationCheckingTests {
 
     @Test("a sampled trace without a temporal violation is inconclusive")
     func sampledTemporalNonproof() throws {
-        let scenario = try #require(SampledTemporalNonproofModel.Machine.validationScenarios().first)
+        let scenario = try #require(SampledTemporalNonproofModel.scenarios().first)
         var generator = FirstCandidateGenerator()
         let result = try scenario.simulate(using: &generator)
         guard case .inconclusive(let trace, let reason) = result else {
@@ -158,7 +158,7 @@ struct SimulationCheckingTests {
 
     @Test("constraints and sampling cannot treat an omitted fair action as disabled")
     func fairnessUsesRawEnablednessAcrossConstraintsAndSampling() throws {
-        let scenario = try #require(SampledFairTemporalModel.Machine.validationScenarios().first)
+        let scenario = try #require(SampledFairTemporalModel.scenarios().first)
         let initial = try scenario.initialMachines()
         var raw = try #require(initial.first)
         #expect(try raw.isEnabled(.advance))
@@ -193,7 +193,7 @@ struct SimulationCheckingTests {
 
     @Test("a sampled trace reports a fair counterexample when the fair action becomes disabled")
     func sampledFairTemporalWitness() throws {
-        let scenario = try #require(SampledFairTemporalViolationModel.Machine.validationScenarios().first)
+        let scenario = try #require(SampledFairTemporalViolationModel.scenarios().first)
         var generator = FirstCandidateGenerator()
         let result = try scenario.simulate(using: &generator)
         guard case .temporalCounterexample(let property, let witness, let trace) = result else {

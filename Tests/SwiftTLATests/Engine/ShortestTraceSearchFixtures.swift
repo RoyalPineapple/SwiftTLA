@@ -382,41 +382,33 @@ struct LevelKeepingTraceSearch {
 }
 
 /// A walk along a numbered graph given as compressed rows, as `ShortestTraceSearch` reads it: from state
-/// `node`, action `followEdge1` follows edge `offsets[node] + 1`, `followEdge2` the edge after it, and so on, up to
+/// `node`, action `followEdge1` follows the first edge of `node`, `followEdge2` the edge after it, and so on, up to
 /// four edges for each state. Explored by `ReachabilityGraph`, it gives a graph whose shortest traces
 /// `ReachabilityGraph.trace(to:)` computes.
-@TLAModel(.fixture)
-enum EdgeListWalk {
-    @_FixtureConfiguration struct Configuration: Sendable {
-        let stateCount: Int
-        let offsets: [Int]
-        let targets: [Int]
+@TLAModel
+struct EdgeListWalk {
+    let stateCount: Int
+    let offsets: [Int]
+    let targets: [Int]
+
+    private(set) var node: Int
+
+    init(stateCount: Int, offsets: [Int], targets: [Int]) {
+        self.stateCount = stateCount
+        self.offsets = offsets
+        self.targets = targets
+        node = #anyOf(1...stateCount)
     }
 
-    @_FixtureState struct State {
-        var node: Int
-    }
+    @Action mutating func followEdge1() throws { try follow(edge: 1) }
+    @Action mutating func followEdge2() throws { try follow(edge: 2) }
+    @Action mutating func followEdge3() throws { try follow(edge: 3) }
+    @Action mutating func followEdge4() throws { try follow(edge: 4) }
 
-    enum Action: String, CaseIterable, Sendable {
-        case followEdge1, followEdge2, followEdge3, followEdge4
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self,
-              named: "EdgeListWalk") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope, node: .oneOf(IntRange(1, through: config.stateCount)))
-            Do(Action.followEdge1, when: config.offsets[state.node + 1] - config.offsets[state.node] >= 1) {
-                state.node.set(config.targets[config.offsets[state.node] + 1])
-            }
-            Do(Action.followEdge2, when: config.offsets[state.node + 1] - config.offsets[state.node] >= 2) {
-                state.node.set(config.targets[config.offsets[state.node] + 2])
-            }
-            Do(Action.followEdge3, when: config.offsets[state.node + 1] - config.offsets[state.node] >= 3) {
-                state.node.set(config.targets[config.offsets[state.node] + 3])
-            }
-            Do(Action.followEdge4, when: config.offsets[state.node + 1] - config.offsets[state.node] >= 4) {
-                state.node.set(config.targets[config.offsets[state.node] + 4])
-            }
-        }
+    /// States are numbered from one and Swift arrays from zero: the edges of `node` are
+    /// `targets[offsets[node - 1]..<offsets[node]]`.
+    private mutating func follow(edge: Int) throws {
+        try #when(offsets[node] - offsets[node - 1] >= edge)
+        node = targets[offsets[node - 1] + edge - 1]
     }
 }

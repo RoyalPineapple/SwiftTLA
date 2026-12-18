@@ -61,24 +61,4 @@ struct DictionaryConfigurationTests {
         let machine = try ConfiguredDictionaryValues.Machine.makeMachine(configuration: configuration)
         #expect(try !machine.assumptionsHold())
     }
-
-    @Test("dictionary bindings reject duplicate keys, incompatible values, and parameter dependencies", arguments: [
-        "[\"small\": 3, \"small\": 5]", "[\"small\": true]", "capacity"
-    ])
-    func rejectsInvalidLiterals(_ value: String) throws {
-        let source = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
-        { scope in
-            let capacity = scope.parameter(as: [String: Int].self,
-                in: Functions(from: Set<String>(["small"]), to: Set<Int>([3, 5])))
-            let count = Var<Int>("count")
-            Variable(count, 0)
-            let invalid = Validation(label: "Invalid") { Bind(capacity, to: \(value)) }
-            invalid
-        }
-        """))
-        #expect(throws: (any Error).self) {
-            let compilation = try source.compile()
-            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
-        }
-    }
 }

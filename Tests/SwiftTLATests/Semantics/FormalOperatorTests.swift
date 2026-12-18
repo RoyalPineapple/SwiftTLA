@@ -1,41 +1,6 @@
-import CompilerFixtures
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
-import SwiftTLAMacros
 import Testing
-
-@TLAModel(.fixture)
-private enum GeneratedHigherOrderFormalModel {
-    @_FixtureState struct State {
-        var counter: Int = 0
-    }
-
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "GeneratedHigherOrderFormalModel") { state in
-            FormalDefinition(
-                "applyTwice",
-                parameters: [.operator("operation", arity: 1), .value("initial")],
-                body: StateExpr.operatorApplication(
-                    .reference("operation", arity: 1),
-                    [.value(StateExpr.operatorApplication(
-                        .reference("operation", arity: 1),
-                        [.value(StateExpr.variable("initial"))]
-                    ))]
-                )
-            )
-            Algorithm("generatedHigherOrderFormalModel", label: "GeneratedHigherOrderFormalModel") {
-                Do(Action.advance) {
-                    Assign(state.counter, to: state.counter.expr + 1)
-                }
-            }
-        }
-    }
-}
 
 @Suite("Formal operators")
 struct FormalOperatorTests {
@@ -71,14 +36,6 @@ struct FormalOperatorTests {
     )
 
     #expect(try spec.compile().productExport().tlaBundle.tla.contains("InitialState == 0"))
-  }
-
-  @Test("a #spec higher-order formal definition preserves parser and builder trees")
-  func generatedHigherOrderFormalDefinitionPreservesParserFidelity() throws {
-
-    var machine = try GeneratedHigherOrderFormalModel.Machine.makeMachine()
-    try machine.send(.advance)
-    #expect(machine.state.counter == 1)
   }
 
   @Test("a formal lambda is applied by the evaluator, not by Swift")

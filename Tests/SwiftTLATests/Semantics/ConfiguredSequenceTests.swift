@@ -1,13 +1,12 @@
 import Testing
-import SwiftSyntax
 @testable import SwiftTLA
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 
 struct ConfiguredSequenceTests {
-    @Test("Algorithm lexical aliases retain configured sequence expressions")
+    @Test("Lexical aliases in an action retain configured sequence expressions")
     func algorithmBindings() throws {
-        let scenarios = try ConfiguredAlgorithmBindingMachine.Machine.validationScenarios()
+        let scenarios = try ConfiguredAlgorithmBindingMachine.scenarios()
         #expect(scenarios.count == 2)
         for scenario in scenarios {
             let machine = try #require(scenario.initialMachines().first)
@@ -73,17 +72,5 @@ struct ConfiguredSequenceTests {
         #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
             try ConfiguredSequenceDomainMachine.Machine.initialMachines(configuration: invalid)
         }
-    }
-
-    @Test("sequence construction retains symbolic reads without capturing source variables")
-    func preservesSymbolicDomain() throws {
-        let source = StateExpr.variable("__sequenceLength")
-        let domain = Sequences(of: Expr<Set<Int>>(source), lengths: 2...2).stateExpr
-        #expect(domain.freeVariableNames == ["__sequenceLength"])
-        let parser = ParserSession()
-        let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "members",
-            to: source, shape: .set(.int))
-        let syntax: ExprSyntax = "Sequences(of: members, lengths: 2...2)"
-        #expect(parser.decodeTypedFacadeValue(syntax, scope: scope) == domain)
     }
 }

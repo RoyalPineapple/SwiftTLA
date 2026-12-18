@@ -1,54 +1,17 @@
-import CompilerFixtures
-@testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 import Testing
-import SwiftParser
-import SwiftSyntax
 @testable import SwiftTLA
 import SwiftTLAMacros
 
 @Suite(.serialized)
 struct SymmetryParserFidelityTests {
-    @Test("Symmetry parses a finite-domain set")
-    func parsesFiniteDomainSet() throws {
-        let closure = try #require(Parser.parse(source: """
-        {
-            let TxId = Symmetry(Set(Transaction.all))
-            TxId
-        }
-        """).statements.first?.item.as(ClosureExprSyntax.self))
-
-        let parsed = ModelParser.parseSpecClosure(named: "Parsed",
-            closure,
-            sourceTypes: .init(enums: [
-                .init(
-                    typeName: "Transaction",
-                    cases: [],
-                    finiteValues: [.string("t1"), .string("t2")]
-                )
-            ])
-        )
-
-        #expect(parsed.diagnostics.isEmpty)
-        #expect(parsed.symmetrySets == [
-            SymmetrySet(variableName: "TxId", values: [.string("t1"), .string("t2")])
-        ])
-    }
-
-    @Test("Symmetry participates in generated parser-builder fidelity")
-    func macroExpansionPreservesSymmetry() throws {
-        #expect(try syntaxSource(GeneratedSymmetryModel.self, in: "SymmetryParserFidelityTests.swift").symmetrySets == [
-            SymmetrySet(variableName: "TxId", values: [.string("t1"), .string("t2")])
-        ])
-    }
-
     @Test("Configured symmetry retains the parameter through native compilation and TLA export")
     func parameterBoundSymmetry() throws {
         let specification = try syntaxSource(GeneratedParameterSymmetryModel.self, in: "SymmetryParserFidelityTests.swift")
         let parameter = try #require(specification.parameters.first)
         #expect(specification.symmetrySets.map(\.domain) == [.parameter(parameter.reference)])
 
-        let scenarios = try GeneratedParameterSymmetryModel.Machine.validationScenarios()
+        let scenarios = try GeneratedParameterSymmetryModel.scenarios()
         #expect(scenarios.count == 2)
         let exported = try scenarios.map {
             try compiledFixture(GeneratedParameterSymmetryModel.self, in: "SymmetryParserFidelityTests.swift").render(configuration: $0.configuration).tlaBundle
@@ -62,100 +25,28 @@ struct SymmetryParserFidelityTests {
             let source = try compiledFixture(GeneratedParameterSymmetryModel.self, in: "SymmetryParserFidelityTests.swift")
             #expect(throws: CompilationDiagnostic.self) { try source.render(validation: scenario) }
             let unreduced = try source.render(configuration: scenario.configuration)
-            #expect(try unreduced.plusCalBundle().tla.contains("SymmmembersSymmetry == Permutations(members)"))
-        }
-    }
-
-    @Test("Symmetry requires a bound registration in #spec")
-    func rejectsUnboundSymmetry() throws {
-        let inline = try #require(Parser.parse(source: """
-        {
-            Symmetry(Set(Transaction.all))
-        }
-        """).statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = ModelParser.parseSpecClosure(named: "Parsed", inline,
-            sourceTypes: .init(enums: [
-                .init(typeName: "Transaction", cases: [],
-                    finiteValues: [.string("t1"), .string("t2")])
-            ]))
-        #expect(parsed.diagnostics.map(\.message) == [
-            "Symmetry requires a named let binding or an inline literal name."
-        ])
-
-        let mutable = try #require(Parser.parse(source: """
-        {
-            var TxId = Symmetry(Set(Transaction.all))
-            TxId
-        }
-        """).statements.first?.item.as(ClosureExprSyntax.self))
-        let mutableParsed = ModelParser.parseSpecClosure(named: "Parsed", mutable,
-            sourceTypes: .init(enums: [
-                .init(typeName: "Transaction", cases: [],
-                    finiteValues: [.string("t1"), .string("t2")])
-            ]))
-        #expect(mutableParsed.diagnostics.map(\.message).contains(
-            "Symmetry requires a unique immutable let binding."))
-    }
-
-    @Test("Scenario symmetry selection requires a registered local handle")
-    func rejectsForeignScenarioSymmetry() throws {
-        let closure = try #require(Parser.parse(source: """
-        {
-            let check = Validation {}.usingSymmetry(other)
-            check
-        }
-        """).statements.first?.item.as(ClosureExprSyntax.self))
-        let parsed = ModelParser.parseSpecClosure(named: "Parsed", closure)
-        #expect(parsed.diagnostics.map(\.message).contains(
-            "Symmetry selection requires a registered model-owned symmetry binding."))
-    }
-}
-
-@TLAModel(.fixture)
-private enum GeneratedSymmetryModel {
-    enum Transaction: String, FiniteTLAValueDomain {
-        case t1, t2
-
-        static var defaultValue: Self { .t1 }
-        static let finiteValues: [Self] = [.t1, .t2]
-    }
-
-    @_FixtureState struct State { var value = 0 }
-    static var spec: TLASpec {
-        #spec(State.self, named: "GeneratedSymmetry") { state in
-            let value = state.value
-            Symmetry("TxId", Set(Transaction.all))
-            Invariant("TypeOK") { value >= 0 }
+            #expect(unreduced.tlaBundle.tla.contains("SymmmembersSymmetry == Permutations(members)"))
         }
     }
 }
 
-@TLAModel(.fixture)
-private enum GeneratedParameterSymmetryModel {
-    @_FixtureConfiguration struct Configuration {
-        package let members: Set<Int>
-    }
+/// A symmetry over a configured set: the export names it, and a scenario may select it.
+@TLAModel(named: "GeneratedParameterSymmetry")
+struct GeneratedParameterSymmetryModel {
+    let members: Set<Int>
 
-    @_FixtureState struct State {
-        var value: Int = 0
-    }
+    private(set) var value: Int = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case stay
-        case Terminating
-    }
+    @Action mutating func stay() throws { try #when(true) }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "GeneratedParameterSymmetry") { state, config in
-            let membersSymmetry = Symmetry(config.members)
-            Algorithm("algorithm", label: "Stay") {
-                Do(Action.stay) { Assign(state.value, to: state.value) }
-            }
-            Invariant("TypeOK") { state.value >= 0 }
-            Validation("first") { Bind(config.members, to: Set<Int>([1, 2])) }
-                .usingSymmetry(membersSymmetry)
-            Validation("second") { Bind(config.members, to: Set<Int>([3, 4])) }
-                .usingSymmetry(membersSymmetry)
-        }
+    @Symmetry var membersSymmetry: Set<Int> { members }
+
+    @TLAName("TypeOK") @Invariant var typeOK: Bool { value >= 0 }
+
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("first", configuration: .init(members: [1, 2]), checking: [.TypeOK], symmetry: .membersSymmetry),
+            .run("second", configuration: .init(members: [3, 4]), checking: [.TypeOK], symmetry: .membersSymmetry)
+        ]
     }
 }

@@ -21,12 +21,4 @@ struct ConfiguredLocalFamilyTests {
             #expect(rendered.tlaBundle.tla.contains("DOMAIN value"))
         }
     }
-
-    @Test("local family and range views use ordinary typed dictionaries and sets")
-    func ordinaryCollections() {
-        let local = ProcessScope().localVar(_name: "value", initial: 0)
-        let family: Expr<[Int: Int]> = local.family(for: Int.self)
-        let _: Expr<Set<Int>> = Range(family)
-        #expect(family.raw == .processLocalFamily("value"))
-    }
 }

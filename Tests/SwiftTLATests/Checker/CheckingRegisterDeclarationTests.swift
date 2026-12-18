@@ -22,7 +22,7 @@ struct CheckingRegisterDeclarationTests {
 
     @Test("Register initializer types are checked before native generation")
     func rejectsWrongType() throws {
-        var spec = TLASpec("WrongRegisterType") {}
+        var spec = TLASpec(name: "WrongRegisterType", variables: [], actions: [], invariants: [])
         spec.checkingRegisters = [.init(reference: .init(name: "freeze"), swiftType: "Int", initial: .value(.bool(false)))]
         #expect(throws: CompilationDiagnostic.self) {
             try IRProgram(inputs: SourceTypeResolver().resolve(in: spec.compile()))

@@ -209,7 +209,7 @@ private struct Pass {
 
     // MARK: Rule 4: the process function, its steps and its procedures are private.
 
-    /// The `@Process` function, every `@Procedure`, and every method they await, directly or through an async method.
+    /// The `@Process` function and every method it awaits, directly or through an async method (a procedure).
     private func processMethods() -> [FunctionDeclSyntax] {
         let processes = functions.filter { marked($0.attributes, "Process") }
         guard !processes.isEmpty else { return [] }
@@ -217,12 +217,11 @@ private struct Pass {
         let byName = Dictionary(grouping: instance) { $0.name.sourceIdentifierName }
         var result: [FunctionDeclSyntax] = []
         var seen: Set<SyntaxIdentifier> = []
-        var work = processes + instance.filter { marked($0.attributes, "Procedure") }
+        var work = processes
         while let next = work.popLast() {
             guard seen.insert(next.id).inserted else { continue }
             result.append(next)
             let awaitsInside = next.signature.effectSpecifiers?.asyncSpecifier != nil || marked(next.attributes, "Process")
-                || marked(next.attributes, "Procedure")
             guard awaitsInside, let body = next.body else { continue }
             let awaited = AwaitedCalls(viewMode: .sourceAccurate)
             awaited.walk(body)
@@ -236,7 +235,7 @@ private struct Pass {
             let what: String
             if marked(function.attributes, "Process") {
                 what = "function"
-            } else if marked(function.attributes, "Procedure") || function.signature.effectSpecifiers?.asyncSpecifier != nil {
+            } else if function.signature.effectSpecifiers?.asyncSpecifier != nil {
                 what = "procedure"
             } else {
                 what = "@Step"

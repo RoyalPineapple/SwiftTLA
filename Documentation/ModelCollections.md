@@ -6,7 +6,7 @@ in a dictionary. The initializer gives each configured device phase zero.
 
 ```swift
 let devices: Set<DeviceID>
-var phase: [DeviceID: Int]
+private(set) var phase: [DeviceID: Int]
 
 init(devices: Set<DeviceID>) {
     self.devices = devices
@@ -17,8 +17,7 @@ init(devices: Set<DeviceID>) {
 The process runs one turn at a time for each configured device.
 
 ```swift
-@Process("advance")
-static func advanceDevices(@In(\Self.devices) device: DeviceID) async throws {
+@Process private static func advanceDevices(@In(\Self.devices) device: DeviceID) async throws {
     while true { try await advance(device) }
 }
 
@@ -37,7 +36,7 @@ let eastPhase = machine.state.phase[.east]  // 1
 let westPhase = machine.state.phase[.west]  // 0
 ```
 
-The same configuration selects the population for a validation. The external client
+The same configuration selects the population for a check. The external client
 also checks that an empty population is rejected and that the formal action carries
 the same device as the Swift call. [Compiling device example](../Tests/Fixtures/ExternalConsumerContracts/Sources/ConfiguredPopulationConsumer/ConfiguredPopulationConsumer.swift)
 
@@ -58,8 +57,5 @@ let request = machine.state.requestQueue.first
 ```
 
 The generated TLA action is `TryRead(2)`. It appends the record
-`[kind |-> "read", actor |-> 2]`. The upstream specification uses the pair
-`<<"read", 2>>`. For this port the comparison uses position one as `kind`
-and position two as `actor` on upstream graph input. Queue order and the
-action label carry through to the comparison. The application and generated
-TLA both use the named fields.
+`[kind |-> "read", actor |-> 2]`. The application and the generated TLA+ both
+use the named fields.

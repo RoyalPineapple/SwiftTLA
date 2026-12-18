@@ -1,15 +1,12 @@
-@testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 @testable import SwiftTLA
-import SwiftParser
-import SwiftSyntax
 import Testing
 
 @Suite(.serialized)
 struct SelectSeqContractsTests {
-    private func parseExpression(_ source: String) throws -> ExprSyntax {
-        try #require(Parser.parse(source: source).statements.first?.item.as(ExprSyntax.self))
-    }
+    /// The members of `<<3, 2, 2, 1>>` that are at least 2, in order.
+    private let selectedAtLeastTwo = StateExpr.sequenceSelect(
+        .tupleLiteral([.int(3), .int(2), .int(2), .int(1)]), "item", .greaterOrEqual(.variable("item"), .int(2)))
 
     private func compilation(for expression: StateExpr) throws -> LoweredModule {
         try TLASpec(
@@ -26,21 +23,10 @@ struct SelectSeqContractsTests {
 
     @Test("typed selection preserves empty order and duplicate occurrences")
     func typedSelectionPreservesSequenceOccurrences() throws {
-        let empty = Expr<TupleExpr<Int>>(.tupleLiteral([])).selecting { $0 == 1 }
-        let selected = TupleExpr<Int>.literal(3, 2, 2, 1).selecting { $0 >= 2 }
+        let empty = StateExpr.sequenceSelect(.tupleLiteral([]), "item", .equal(.variable("item"), .int(1)))
 
-        #expect(try compiledValue(empty.raw) == .tuple([]))
-        #expect(try compiledValue(selected.raw) == .tuple([.int(3), .int(2), .int(2)]))
-    }
-
-    @Test("parser and typed facade produce one selection meaning")
-    func parserAndFacadeHaveOneIdentity() throws {
-        let built = TupleExpr<Int>.literal(3, 2, 2, 1).selecting(where: { item in item >= 2 })
-        let parsed = try #require(ModelParser.decodeStateExpr(try parseExpression(
-            "TupleExpr<Int>.literal(3, 2, 2, 1).selecting(where: { item in item >= 2 })"
-        )))
-
-        #expect(try compilation(for: built.raw).identity == compilation(for: parsed).identity)
+        #expect(try compiledValue(empty) == .tuple([]))
+        #expect(try compiledValue(selectedAtLeastTwo) == .tuple([.int(3), .int(2), .int(2)]))
     }
 
     @Test("selection binding shadows outer names and avoids substitution capture")
@@ -77,7 +63,6 @@ struct SelectSeqContractsTests {
 
     @Test("selection rejects a non-sequence and renders direct standard syntax")
     func selectionRejectsInvalidShapesAndRendersDirectly() throws {
-        let selected = TupleExpr<Int>.literal(3, 2, 2, 1).selecting { $0 >= 2 }
         let invalid = StateExpr.sequenceSelect(.int(1), "item", .bool(true))
 
         do {
@@ -87,7 +72,7 @@ struct SelectSeqContractsTests {
             #expect(error == .expected(.sequence, actual: [.integer(1)]))
         }
 
-        let rendered = try compilation(for: selected.raw).productExport().tlaBundle.tla
+        let rendered = try compilation(for: selectedAtLeastTwo).productExport().tlaBundle.tla
         #expect(rendered.contains("SelectSeq(<<3, 2, 2, 1>>, LAMBDA "))
         #expect(rendered.contains(" >= 2"))
     }

@@ -14,7 +14,6 @@ let package = Package(
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .library(name: "SwiftTLA", targets: ["SwiftTLA"]),
-        .library(name: "SwiftTLADirect", targets: ["SwiftTLADirect"]),
         .library(name: "SwiftTLAMacros", targets: ["SwiftTLAMacros"]),
         .library(name: "SwiftTLATesting", targets: ["SwiftTLATesting"]),
         .library(name: "SwiftTLADeclarations", targets: ["SwiftTLADeclarations"]),
@@ -30,22 +29,10 @@ let package = Package(
     ],
     targets: [
         .target(name: "SwiftTLA", dependencies: [
-            "SwiftTLADirect", crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
+            crypto, .product(name: "TLAPlusSyntax", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusParser", package: "TLAPlusSyntax"),
             .product(name: "TLAPlusSyntaxBuilder", package: "TLAPlusSyntax"),
         ], swiftSettings: settings),
-        // Checks a model by running its own compiled methods. Its only dependency in the package is its own macro.
-        .target(name: "SwiftTLADirect", dependencies: ["SwiftTLADirectPlugin"], swiftSettings: settings),
-        // Writes the conformance of a directly checked model. It reads syntax only.
-        .macro(name: "SwiftTLADirectPlugin", dependencies: [
-            .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-            .product(name: "SwiftSyntax", package: "swift-syntax"),
-            .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
-        ], swiftSettings: settings),
-        .testTarget(name: "SwiftTLADirectTests", dependencies: ["SwiftTLADirect"], swiftSettings: settings),
-        // Run in release: `swift run -c release direct-check-benchmark`.
-        .executableTarget(name: "direct-check-benchmark", dependencies: ["SwiftTLADirect"],
-            path: "Benchmarks/DirectCheck", swiftSettings: settings),
         .target(name: "SwiftTLAMacros", dependencies: [
             "SwiftTLA", "SwiftTLADeclarations", "SwiftTLAStandardLibraries", "SwiftTLAModelPlugin"
         ], swiftSettings: settings),

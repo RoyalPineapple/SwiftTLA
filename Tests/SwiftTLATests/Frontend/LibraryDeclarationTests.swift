@@ -133,17 +133,11 @@ struct LibraryDeclarationTests {
     private static let first = FirstLibraryNamespace.CounterLibrary.self
     private static let second = SecondLibraryNamespace.CounterLibrary.self
 
-    private static func source(write: String = "state.count.set(CounterLibrary.advance(state.count))", setup: String = "") -> String {
+    private static func source(write: String = "count = CounterLibrary.advance(count)") -> String {
         """
-            @TLAModel enum LibraryCounter {
-                struct State { var count: Int = 0 }
-                enum Action: String, CaseIterable, Sendable { case advance }
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Action.self) { state in
-                        \(setup)
-                        Do(Action.advance) { \(write) }
-                    }
-                }
+            @TLAModel struct LibraryCounter {
+                private(set) var count: Int = 0
+                @Action mutating func advance() throws { \(write) }
             }
             """
     }
@@ -162,7 +156,7 @@ struct LibraryDeclarationTests {
             _ = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter")
             Issue.record("Expected an unlinked library call to fail")
         } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.source.contains("CounterLibrary.advance(state.count)"))
+            #expect(diagnostic.source.contains("CounterLibrary.advance(count)"))
         }
     }
 
@@ -237,14 +231,14 @@ struct LibraryDeclarationTests {
     @Test("A reached linked source must parse completely, including text after its namespace")
     func rejectsRecoveredLinkedLibrarySource() throws {
         let linked = TLAStandardLibrary.linked + [RecoveredLinkedLibrary.self]
-        _ = try CompiledModel(fixtureSource: Self.source(write: "state.count.set(1)"), declarationNamed: "LibraryCounter", linked: linked)
+        _ = try CompiledModel(fixtureSource: Self.source(write: "count = 1"), declarationNamed: "LibraryCounter", linked: linked)
         do {
             _ = try CompiledModel(fixtureSource: Self.source(), declarationNamed: "LibraryCounter", linked: linked)
             Issue.record("A linked library parsed from a partial file")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message.contains("CounterLibrary"))
             #expect(diagnostic.message.contains("malformed Swift source"))
-            #expect(diagnostic.source == "CounterLibrary.advance(state.count)")
+            #expect(diagnostic.source == "CounterLibrary.advance(count)")
         }
     }
 
@@ -257,64 +251,9 @@ struct LibraryDeclarationTests {
                 Issue.record("The compiler chose a library by link order")
             } catch let diagnostic as SourceParseDiagnostic {
                 #expect(diagnostic.message == "Ambiguous linked Swift library 'CounterLibrary'.")
-                #expect(diagnostic.source == "CounterLibrary.advance(state.count)")
+                #expect(diagnostic.source == "CounterLibrary.advance(count)")
                 #expect(diagnostic.actual.contains("FirstLibraryNamespace.CounterLibrary"))
                 #expect(diagnostic.actual.contains("SecondLibraryNamespace.CounterLibrary"))
-            }
-        }
-    }
-
-    private enum FirstFormalNamespace {
-        enum Policy: TLALinked {
-            static var tlaSwiftName: String { "Policy" }
-            static var tlaLinkage: TLALinkage { .formalModule(module) }
-            static let module = LibraryDeclarationTests.policy(limit: 1)
-        }
-    }
-
-    private enum SecondFormalNamespace {
-        enum Policy: TLALinked {
-            static var tlaSwiftName: String { "Policy" }
-            static var tlaLinkage: TLALinkage { .formalModule(module) }
-            static let module = LibraryDeclarationTests.policy(limit: 7)
-        }
-    }
-
-    private static func policy(limit: Int) -> TLASpec {
-        TLASpec(name: "Policy", variables: [], actions: [], invariants: [], formalOperatorDefinitions: [
-            .init(name: "Limit", parameters: [], body: .int(limit))
-        ])
-    }
-
-    @Test("a reached formal import cannot silently choose between two declarations with the same name")
-    func rejectsAmbiguousFormalModuleImports() throws {
-        let first = FirstFormalNamespace.Policy.self
-        let second = SecondFormalNamespace.Policy.self
-        let source = Self.source(write: "state.count.set(1)", setup: "Import(Policy.module)")
-        func model(_ linked: [any TLALinked.Type], source: String) throws -> CompiledModel {
-            try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: linked)
-        }
-
-        let singlyLinked = try model([first], source: source)
-        let repeatedLink = try model([first, first], source: source)
-        let distinctlyLinked = try model([second], source: source)
-        #expect(singlyLinked.parsedSpecification.imports.first?.formalOperatorDefinitions.first?.body == .int(1))
-        #expect(repeatedLink.parsedSpecification.imports.first?.formalOperatorDefinitions.first?.body == .int(1))
-        #expect(distinctlyLinked.parsedSpecification.imports.first?.formalOperatorDefinitions.first?.body == .int(7))
-
-        let unused = try model([first, second], source: Self.source(write: "state.count.set(1)"))
-        #expect(unused.parsedSpecification.imports.isEmpty)
-
-        let orders: [[any TLALinked.Type]] = [[first, second], [second, first]]
-        for linked in orders {
-            do {
-                let selected = try model(linked, source: source).parsedSpecification.imports
-                Issue.record("Ambiguous formal import selected \(String(describing: selected.first?.formalOperatorDefinitions.first?.body))")
-            } catch let diagnostic as SourceParseDiagnostic {
-                #expect(diagnostic.message == "Ambiguous linked formal module 'Policy'.")
-                #expect(diagnostic.source == "Policy.module")
-                #expect(diagnostic.actual.contains("FirstFormalNamespace.Policy"))
-                #expect(diagnostic.actual.contains("SecondFormalNamespace.Policy"))
             }
         }
     }
@@ -339,9 +278,8 @@ struct LibraryDeclarationTests {
     @Test("unused or locally shadowed links do not affect compiled output")
     func unusedOrShadowedLibraryLinks() throws {
         let cases = [
-            Self.source(write: "state.count.set(state.count + 1)"),
-            Self.source(write: "Guard(CounterLibrary.contains(state.count)); state.count.set(1)",
-                setup: "let CounterLibrary = SetExpr<Int>.literal(0)")
+            Self.source(write: "count = count + 1"),
+            Self.source(write: "let CounterLibrary: Set<Int> = [0]; try #when(CounterLibrary.contains(count)); count = 1")
         ]
         for source in cases {
             let plain = try CompiledModel(fixtureSource: source, declarationNamed: "LibraryCounter", linked: [])

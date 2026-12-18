@@ -153,18 +153,11 @@
     {
       "id": "I5e",
       "title": "Forward closed constant assignments through generated-refinement instances and root configurations.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Backends/Swift/GeneratedRefinementBehaviorTests.swift",
-          "suite": "GeneratedRefinementBehaviorTests",
-          "test": "retainsAbstractFiniteConstants"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
-      "open": "Module-operator replacements and general formal-import configuration retain separate open obligations."
+      "state": "retired",
+      "tests": [],
+      "layers": [],
+      "open": "Module-operator replacements and general formal-import configuration retain separate open obligations.",
+      "note": "retainsAbstractFiniteConstants was removed with the #spec builder: its target declared closed constants with the builder's Constant, which struct models do not spell. No current test forwards closed constants through a generated-refinement instance."
     },
     {
       "id": "I5f",
@@ -217,11 +210,6 @@
           "file": "Tests/SwiftTLATests/Backends/TLA/ConfigurationValueExportTests.swift",
           "suite": "ConfigurationValueExportTests",
           "test": "substitutesCompositeValues"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Backends/Swift/GeneratedRefinementBehaviorTests.swift",
-          "suite": "GeneratedRefinementBehaviorTests",
-          "test": "retainsAbstractFiniteConstants"
         }
       ],
       "layers": [
@@ -937,19 +925,11 @@
     {
       "id": "M1.2a",
       "title": "Derive the available typed root-state read child for the unshadowed, parameter-free scoped initializer route.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Lower/OrderedAssignmentLoweringTests.swift",
-          "suite": "OrderedAssignmentLoweringTests",
-          "test": "rootIntInitializerObservations"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "Read rule for the one scoped route only; full E READ (M1.2) remains open.",
-      "note": "Rejects changed initializer reads in the scoped State.initial route and checks accepted source through rendering and native generation. The linked test supports the code-case argument without proving its universal read rule."
+      "note": "Its only guarding test, OrderedAssignmentLoweringTests/rootIntInitializerObservations, fed builder #spec closures with State.initially(in:) initializers to the closure route of OrderedIntSourceWitness; the test was deleted with the #spec builder. A struct model starts state through stored-property values or init."
     },
     {
       "id": "M1.2b",
@@ -977,11 +957,6 @@
           "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
           "suite": "AlgorithmBuilderParsingTests",
           "test": "parsedInitializersRetainCheckedArithmetic"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Lower/OrderedAssignmentLoweringTests.swift",
-          "suite": "OrderedAssignmentLoweringTests",
-          "test": "rootIntInitializerObservations"
         },
         {
           "file": "Tests/SwiftTLATests/Semantics/InitialBranchFailureTests.swift",
@@ -1459,11 +1434,6 @@
           "file": "Tests/SwiftTLATests/Frontend/AlgorithmBuilderParsingTests.swift",
           "suite": "AlgorithmBuilderParsingTests",
           "test": "parsedAndBuiltLiteralInitializersShareIdentity"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Lower/OrderedAssignmentLoweringTests.swift",
-          "suite": "OrderedAssignmentLoweringTests",
-          "test": "authoredRadixInitializers"
         }
       ],
       "layers": [
@@ -1514,41 +1484,20 @@
     {
       "id": "L3d",
       "title": "Derive typed literal transport through actual checking and resolution for the compiled pilot case.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Frontend/SpecificationSourceAuthorityTests.swift",
-          "suite": "SpecificationSourceAuthorityTests",
-          "test": "initializerResultTypes"
-        },
-        {
-          "file": "Tests/SwiftTLATests/Lower/OrderedAssignmentLoweringTests.swift",
-          "suite": "OrderedAssignmentLoweringTests",
-          "test": "rootIntInitializerObservations"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "Source typing, other scope routes and full L3 remain open.",
-      "note": "Checks resolved primitive types and detects scoped source-value drift. First-visit versus cache-hit transport of the same occurrence remains untested."
+      "note": "Its guarding tests fed builder spellings: SpecificationSourceAuthorityTests/initializerResultTypes read builder Var(...) initializers through parseSpecClosure, and OrderedAssignmentLoweringTests/rootIntInitializerObservations used builder State.initially(in:) closures. Both were deleted with the #spec builder."
     },
     {
       "id": "L3e",
       "title": "Supply the primitive input type for the unannotated scoped shared literal route.",
-      "state": "closed",
-      "tests": [
-        {
-          "file": "Tests/SwiftTLATests/Frontend/SpecificationSourceAuthorityTests.swift",
-          "suite": "SpecificationSourceAuthorityTests",
-          "test": "initializerResultTypes"
-        }
-      ],
-      "layers": [
-        "ledger-tests"
-      ],
+      "state": "retired",
+      "tests": [],
+      "layers": [],
       "open": "Other annotations/placements and full L3 remain open.",
-      "note": "Checks inferred initializer types after actual resolution with bare and parenthesized literals and model types named Int, Bool and String. It does not cover every scoped declaration placement."
+      "note": "Its only guarding test, SpecificationSourceAuthorityTests/initializerResultTypes, read builder Var(...) initializers and builder initializer spellings (SetExpr.literal, Function.mapping, Pair.literal) through parseSpecClosure; it was deleted with the #spec builder."
     },
     {
       "id": "L3f",

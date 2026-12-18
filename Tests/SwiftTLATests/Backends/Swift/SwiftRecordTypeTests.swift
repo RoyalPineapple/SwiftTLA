@@ -8,28 +8,6 @@ import Testing
 @testable import SwiftTLACompiler
 
 struct SwiftRecordTypeTests {
-    @Test("explicit imported records validate their shape and preserve nominal identity", arguments: [
-        "FormalCall(as: Packet.self, \"read\", input, 1)",
-        "ModuleCall(as: Packet.self, \"CC\", \"read\", input, 1)"
-    ])
-    func projectsImportedRecords(_ source: String) throws {
-        let metadata = try swiftRecordMetadata("struct Packet { let value: Int }")
-        let parser = ParserSession(sourceTypes: metadata)
-        let syntax = try #require(Parser.parse(source: source).statements.first?.item.as(ExprSyntax.self))
-        let scope = ParserSession.TypedFacadeScope.empty.extending(
-            binding: "input", to: .variable("__importedRecord"), shape: .int)
-        let parsed = try #require(parser.decodeTypedFacadeValue(syntax, scope: scope))
-        guard case .letValue(let name, .assertView(let call, let shape), .recordLiteral(let record)) = parsed else {
-            Issue.record("Expected a checked, single-evaluation record projection")
-            return
-        }
-        #expect(name != "__importedRecord")
-        #expect(call.freeVariableNames == ["__importedRecord"])
-        #expect(shape == .record([.init(name: "value", shape: .integer)]))
-        #expect(record.nativeType == (try SourceTypeResolver(metadata: metadata).resolve("Packet")))
-        #expect(record.fields == [.init(name: "value", value: .recordAccess(.variable(name), "value"))])
-    }
-
     @Test("record union fields retain ordered Swift alternatives without anonymous value types")
     func preservesDeclaredUnionFields() throws {
         let resolver = SourceTypeResolver(metadata: try swiftRecordMetadata("""

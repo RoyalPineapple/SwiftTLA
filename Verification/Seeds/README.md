@@ -48,4 +48,5 @@ reported; this is red, except with a `reason` for a seed that cannot run on this
 platform).
 
 Use the seed table before deleting any check: a deletion must not turn a
-caught seed into a survivor. Never commit an applied seed.
+caught seed into a survivor. A seed that mutates code being deleted goes in the
+same change, and the pull request names it. Never commit an applied seed.

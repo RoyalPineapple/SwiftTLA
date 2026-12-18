@@ -1,5 +1,3 @@
-import SwiftTLADirect
-
 // What a generated machine calls to take a step with the author's own compiled method.
 
 /// Runs `body` on a copy of `model` once for each combination of its choices and gives each state it leaves to `visit`.
@@ -10,7 +8,7 @@ public func _forEachAuthoredSuccessor<Model>(
 ) throws {
     let scope = _AuthoredRunScope()
     try _AuthoredRunScope.$current.withValue(scope) {
-        try SwiftTLADirect.forEachSuccessor(of: model, { model in
+        try forEachSuccessor(of: model, { model in
             scope.startRun()
             try body(&model)
         }, visit)
@@ -23,7 +21,7 @@ public func _forEachAuthoredSuccessor<Model>(
 @_documentation(visibility: internal)
 @inlinable
 public func _buildAuthoredModel<Model>(_ load: () throws -> Model) rethrows -> Model {
-    try SwiftTLADirect.withFirstChoices(load)
+    try withFirstChoices(load)
 }
 
 /// The value of an action argument that the machine holds with its declaration.
@@ -93,7 +91,7 @@ func _forEachAuthoredSuccessor<Model>(
     let scope = _AuthoredRunScope()
     try _AuthoredRunScope.$current.withValue(scope) {
         try _AuthoredEffectLog.$current.withValue(log) {
-            try SwiftTLADirect.forEachSuccessor(of: model, { model in
+            try forEachSuccessor(of: model, { model in
                 // A refused run can leave requests behind. Each run starts with none.
                 _ = log.takeRequests()
                 scope.startRun()
@@ -114,7 +112,7 @@ public func _authoredRunCompletes<Model>(of model: Model, _ body: (inout Model) 
     var completes = false
     try _AuthoredRunScope.$current.withValue(scope) {
         try _AuthoredEffectLog.$current.withValue(_AuthoredEffectLog()) {
-            try SwiftTLADirect.forEachSuccessor(of: model, { model in
+            try forEachSuccessor(of: model, { model in
                 scope.startRun()
                 try body(&model)
             }, { _ in completes = true })

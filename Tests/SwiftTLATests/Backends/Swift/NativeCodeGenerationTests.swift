@@ -375,25 +375,6 @@ struct NativeCodeGenerationTests {
         #expect(throws: rejection) { try rejected.compile() }
     }
 
-    @Test("Local declaration scopes resolve directly to their typed executable body")
-    func resolvesLocalDeclarationScopes() throws {
-        let specification = TLASpec(name: "LocalScopes", variables: [], actions: [], invariants: [
-            .init(name: "Valid", body: .letIn([], .letIn([
-                LocalOperator("Valid", body: .value(.bool(true)))
-            ], .recursiveCall("Valid", []))))
-        ])
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: specification.compile()))
-        let predicate = try #require(program.behavior.invariants.first).predicate.expression
-        guard case .call = predicate.operation else {
-            Issue.record("Expected the resolved call without enclosing declaration scopes")
-            return
-        }
-        #expect(predicate.resultType == .bool)
-        #expect(program.functions.count == 1)
-        let function = try #require(program.functions.first)
-        #expect(function.body.operation == .value(.boolean(true)))
-    }
-
     @Test("Native emission plans each execution and temporal function once")
     func plansReachableFunctions() throws {
         func call(_ name: String, _ argument: StateExpr) -> StateExpr {

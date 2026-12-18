@@ -4,8 +4,8 @@ import Testing
 
 struct SymbolicConfigurationTests {
     @Test func stringDomainChecksMembershipWithoutEnumeratingStrings() throws {
-        #expect(try evaluateClosed(.in(.value(.string("new")), FormalString.all.stateExpr)) == .bool(true))
-        #expect(throws: EvalError.nonEnumerableStringDomain) { try evaluateClosed(FormalString.all.stateExpr) }
+        #expect(try evaluateClosed(.in(.value(.string("new")), .stringSet)) == .bool(true))
+        #expect(throws: EvalError.nonEnumerableStringDomain) { try evaluateClosed(.stringSet) }
         #expect(throws: NativeMachineEvaluationError.nonEnumerableStringDomain) {
             _ = try _NativeMachineOperations.stringSet() as Set<String>
         }

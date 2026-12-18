@@ -31,11 +31,12 @@ struct AuthoredInvariantWitnessTests {
         #expect(declaration.fileID == #fileID)
         #expect(!report.description.contains(#filePath))
         #expect(witness.invariantLocation(for: .Nonnegative) == nil)
-        #expect(try text(at: declaration, in: source) == #"Invariant("Safe", label: "Below two") { state.result < 2 }"#)
+        #expect(try text(at: declaration, in: source)
+            == #"@TLAName("Safe") @TLAName(label: "Below two") @Invariant var safe: Bool { result < 2 }"#)
         let arm = try #require(witness.branch(at: 1))
         #expect(arm.fileID == declaration.fileID)
         #expect(witness.branch(at: 0) == nil)
-        #expect(try text(at: arm, in: source) == "When(selection == 2)")
+        #expect(try text(at: arm, in: source) == "else")
     }
 
     @Test("Replay rejects the right action label with a different enabled argument")
@@ -176,26 +177,15 @@ struct AuthoredInvariantWitnessTests {
     }
 }
 
-@TLAModel(.fixture)
-private enum InvariantSourceModel {
-    @_FixtureState struct State {
-        var result: Int = 0
+/// Choosing 2 takes the `else` arm and breaks `Safe`; the witness locates both the claim and that arm.
+@TLAModel
+struct InvariantSourceModel {
+    private(set) var result: Int = 0
+
+    @Action mutating func choose(@In(1...2) selection: Int) {
+        if selection == 1 { result = 1 } else { result = 2 }
     }
 
-    enum Action: Hashable, Sendable {
-        case choose(selection: Int)
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self) { state in
-            Do(Action.Label.choose, over: Set<Int>([1, 2])) { selection in
-                Either {
-                    When(selection == 1) { state.result.set(1) }
-                    When(selection == 2) { state.result.set(2) }
-                }
-            }
-            Invariant("Safe", label: "Below two") { state.result < 2 }
-            Invariant("Nonnegative") { state.result >= 0 }
-        }
-    }
+    @TLAName("Safe") @TLAName(label: "Below two") @Invariant var safe: Bool { result < 2 }
+    @TLAName("Nonnegative") @Invariant var nonnegative: Bool { result >= 0 }
 }

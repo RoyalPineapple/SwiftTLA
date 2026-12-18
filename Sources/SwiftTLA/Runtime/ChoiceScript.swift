@@ -1,9 +1,9 @@
-/// The choices of one run of one action: the index each `oneOf` takes, in the order the action asks.
+/// The choices of one run of one action: the index each `#oneOf` takes, in the order the action asks.
 ///
 /// A run follows the script and takes index zero once the script ends. `next` then gives the script of the next
 /// run in odometer order, so repeated runs take every combination of choices exactly once.
 @usableFromInline
-package final class ChoiceScript: Sendable {
+final class ChoiceScript: Sendable {
     private struct Run: Sendable {
         var script: [Int] = []
         var taken: [Int] = []
@@ -13,20 +13,20 @@ package final class ChoiceScript: Sendable {
     }
 
     /// The values of one choice, as an array of the values' own type.
-    private struct Order: @unchecked Sendable {
-        let values: Any
+    private struct Order: Sendable {
+        let values: any Sendable
     }
 
     private let run = Locked(Run())
 
     /// The script of the action that the current task is running, if a check or a machine is running one.
-    @TaskLocal @usableFromInline package static var current: ChoiceScript?
+    @TaskLocal @usableFromInline static var current: ChoiceScript?
 
     @usableFromInline
-    package init() {}
+    init() {}
 
     @usableFromInline
-    package func start(_ script: [Int]) {
+    func start(_ script: [Int]) {
         run.withLock {
             $0.script = script
             // An order holds for as long as the choices before it stay the same: the same run then asks the same question.
@@ -38,7 +38,7 @@ package final class ChoiceScript: Sendable {
 
     /// The index of the next choice among `count` values. A choice among no values refuses the action.
     @usableFromInline
-    package func choose(among count: Int) throws -> Int {
+    func choose(among count: Int) throws -> Int {
         guard count > 0 else { throw Refused() }
         return run.withLock {
             let position = $0.taken.count
@@ -54,11 +54,12 @@ package final class ChoiceScript: Sendable {
     ///
     /// Two equal sets can list their members in different orders, and each run of a step builds its sets again. So the
     /// first run that asks keeps the order it saw, sorted by `areInIncreasingOrder` when the caller gives an order
-    /// that equal sets share, and the later runs of the step take their member from that order.
+    /// that equal sets share, and the later runs of the step take their member from that order. The script keeps the
+    /// order across the runs, so the values must be `Sendable`.
     @usableFromInline
-    package func choose<Values: Collection>(
+    func choose<Values: Collection>(
         from values: Values, by areInIncreasingOrder: ((Values.Element, Values.Element) -> Bool)? = nil
-    ) throws -> Values.Element {
+    ) throws -> Values.Element where Values.Element: Sendable {
         let count = values.count
         let index = try choose(among: count)
         let position = run.withLock { $0.taken.count - 1 }
@@ -78,13 +79,9 @@ package final class ChoiceScript: Sendable {
         return order[index]
     }
 
-    /// The choices the last run took, in order.
-    @usableFromInline
-    package var taken: [Int] { run.withLock { $0.taken } }
-
     /// The script after the last run in odometer order, or `nil` when every combination has run.
     @usableFromInline
-    package var next: [Int]? {
+    var next: [Int]? {
         run.withLock {
             var script = $0.taken
             while let last = script.last {
@@ -97,4 +94,12 @@ package final class ChoiceScript: Sendable {
             return nil
         }
     }
+}
+
+/// The step is not enabled in this state: `#when` found its condition false, or `#oneOf` had no value to give.
+/// The run stops and the state does not change.
+@usableFromInline
+struct Refused: Error, Sendable {
+    @inlinable
+    init() {}
 }

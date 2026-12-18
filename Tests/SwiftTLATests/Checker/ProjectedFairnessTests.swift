@@ -63,14 +63,6 @@ struct ProjectedFairnessTests {
 
     @Test("fairness arguments must name a resolved current-state projection")
     func parserArguments() throws {
-        let parser = ParserSession()
-        let scope = ParserSession.TypedFacadeScope.empty.extending(binding: "progress", to: .variable("progress"), shape: .int)
-        let valid: ExprSyntax = "WeakFairnessNext(on: progress)"
-        #expect(parser.decodeFairness(try #require(valid.as(FunctionCallExprSyntax.self)), scope: scope)
-            == .projected(.weakFairnessNext, .variable("progress")))
-        for source: ExprSyntax in ["WeakFairnessNext(progress)", "WeakFairnessNext(on: progress, on: progress)"] {
-            #expect(parser.decodeFairness(try #require(source.as(FunctionCallExprSyntax.self)), scope: scope) == nil)
-        }
         var local = try syntaxSource(ProjectedStuttering.self, in: "ProjectedFairnessFixtures.swift")
         local.fairness = [.projected(.weakFairnessNext, .letIn([
             LocalOperator("Selected", body: .variable("progress"))

@@ -43,8 +43,7 @@ snapshots, a sampled run covers the paths it took, and a reached cap leaves
 unfinished verdicts undetermined. Large or unbounded domains can prevent a
 finite exhaustive search. The checker executes the model's transitions. It
 does not exercise the application's external services or prove the compiler
-correct for arbitrary input. See [running a pilot](Adoption.md) for deciding
-what to include in a model.
+correct for arbitrary input.
 
 ## Validation tiers
 
@@ -281,8 +280,6 @@ and run ID, even when the artifact name contains the current run's SHA.
    affected candidate. Maintainers should record the regression and affected
    scope on the candidate release, preserve its tag and evidence, and qualify
    any replacement at a new revision.
-
-For incidents, use the [support report checklist](Adoption.md#migrate-and-troubleshoot).
 
 ## Scope
 

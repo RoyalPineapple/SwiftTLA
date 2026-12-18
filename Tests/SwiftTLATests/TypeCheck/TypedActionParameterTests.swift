@@ -47,12 +47,11 @@ struct TypedActionParameterTests {
         let fixture = testSourceFile("TypedActionParameterFixtures.swift")
         let syntax = Parser.parse(source: try String(contentsOf: fixture, encoding: .utf8))
         let declaration = try #require(syntax.statements.compactMap {
-            $0.item.as(EnumDeclSyntax.self)
+            $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "BoundOrderedAssignment" })
         let compiled = try ModelSourceCompiler.parseAndVerify(declaration)
         var emitter = SwiftEmitter(model: compiled)
-        let members = try emitter.machineMembers()
-        #expect(members.contains { $0.as(FunctionDeclSyntax.self)?.name.text == "_step0" })
+        _ = try emitter.machineMembers()
         let api = try #require(compiled.api.actions.first)
 
         let module = try program.renderModule().renderedModuleSource
@@ -144,23 +143,5 @@ extension TypedActionParameterTests {
                 #expect(projected.value(for: sequence) == .function([.int(0): .int(value), .int(1): .int(0)]))
             }
         }
-    }
-}
-
-// These calls exercise the public protocol boundary without expression wrappers.
-extension TypedActionParameterTests {
-    @Test("Collection inputs and callbacks preserve typed parameter expressions")
-    func collectionInputsAcceptTypedParameters() {
-        let value = ActionParameter("value", values: [1, 2])
-        let flag = ActionParameter("flag", values: [false, true])
-        let members = Var("members", SetExpr<Int>(1, 2))
-        let sequence = Var<TupleExpr<Int>>("sequence")
-        #expect(members.mapping(file: "test", line: 1, column: 1) { _ in value }.stateExpr == members.expr.mapping(file: "test", line: 1, column: 1) { _ in value.expr }.stateExpr)
-        #expect(members.union(members).stateExpr == members.expr.union(members.expr).stateExpr)
-        #expect(sequence.concatenating(sequence).stateExpr == sequence.expr.concatenating(sequence.expr).stateExpr)
-        #expect(SetExpr<Int>.literal(value, value + 1).stateExpr == .setLiteral([value.stateExpr, (value + 1).stateExpr]))
-        #expect(TupleExpr<Int>.literal(value, 3).stateExpr == .tupleLiteral([value.stateExpr, 3.stateExpr]))
-        #expect(Exists(in: members, file: "test", line: 1, column: 1) { _ in flag }.stateExpr ==
-            Exists(in: members.expr, file: "test", line: 1, column: 1) { _ in flag.expr }.stateExpr)
     }
 }

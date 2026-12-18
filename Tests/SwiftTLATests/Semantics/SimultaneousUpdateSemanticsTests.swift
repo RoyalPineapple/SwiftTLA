@@ -6,16 +6,12 @@ import Testing
 struct SimultaneousUpdateSemanticsTests {
     @Test("an undefined right-hand side blocks compilation")
     func undefinedRightHandSideBlocksCompilation() {
-        let left = Var<Int>("left")
-        let right = Var<Int>("right")
-        let spec = TLASpec("RejectedUpdate") {
-            Variable(left, 1)
-            Variable(right, 2)
-            Action("reject") {
-                left.becomes(left + 1)
-                ActionExpr.assign(.named(right.name), .variable("missing"))
-            }
-        }
+        let reject = NamedAction(name: "reject", body: .and(
+            .assign(.named("left"), .add(.variable("left"), .int(1))),
+            .assign(.named("right"), .variable("missing"))))
+        let spec = TLASpec(name: "RejectedUpdate",
+            variables: [.init(name: "left", initial: .int(1)), .init(name: "right", initial: .int(2))],
+            actions: [reject], invariants: [])
         do {
             _ = try spec.compile()
             Issue.record("Expected a binding diagnostic")

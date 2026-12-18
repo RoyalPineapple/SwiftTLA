@@ -1,11 +1,9 @@
 # Generated machines
 
-`@TLAModel` generates a typed Swift state machine from one resolved program.
-The machine owns its execution state and exposes the declared fields through
-the model’s `State` value. Sending a typed action updates the machine in place.
-
-See [What a check establishes](CheckingEvidence.md) for the difference between
-a property outcome, an expected outcome and the scope of a search.
+`@TLAModel` generates a typed Swift state machine. The machine owns its
+execution state and exposes the declared fields through the model’s `State`
+value. Sending a typed action runs your own method and updates the machine in
+place.
 
 ```swift
 var machine = try BoundedCounter.Machine.makeMachine()
@@ -13,15 +11,14 @@ try machine.send(.advance)
 let state = machine.state
 ```
 
-Application code uses the generated machine. Independent validation uses the
-formal bundles from the generated export API.
+Application code uses the generated machine. Tests check it with
+[`#check`](GettingStarted.md#check-a-model-in-a-test).
 
 ## Generate a machine
 
-Import `SwiftTLA` and `SwiftTLAMacros`. Write a `@TLAModel` struct. Its stored
-variables describe state. Each method marked `@Action` or awaited from a
-`@Process` gives the generated machine an action. The struct name becomes the
-formal module name unless you supply `@TLAModel(named:)`.
+Import `SwiftTLA` and `SwiftTLAMacros`. Write a `@TLAModel` struct. Its
+`private(set) var` properties describe state. Each method marked `@Action` or
+`@Step` gives the generated machine an action.
 
 **Example ID:** `generated-machine-bounded-model`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/BoundedCounter.swift`
@@ -57,7 +54,7 @@ after completion.
   starting at zero with `#when(value < 5)` can advance five times.
   See the [first counter](CounterAndClock.md#write-and-run-your-first-action).
 
-A method marked `@Process` is a `static async throws` function. Its body
+A method marked `@Process` is a `private static async throws` function. Its body
 awaits the modeled turns in order. The generated machine runs this function to
 learn which turn comes next. A direct call such as `try await BoundedCounter.count()`
 stops the program, because no machine is running it. Use the generated
@@ -74,10 +71,10 @@ A caller uses three value types.
 - `Action` contains declared actions and their typed parameters.
 
 The method name determines the generated action case. Readers–Writers marks
-`enqueueReadRequest` with `@Fair(.each) @TLAName("TryRead") @Action` to retain
-the published TLC label.
+`enqueueReadRequest` with `@Fair(.each) @TLAName("TryRead") @Action` to give
+it another TLA+ name.
 
-| Swift machine call | TLC trace |
+| Swift machine call | TLA+ action |
 | --- | --- |
 | `try machine.send(.enqueueReadRequest(actor: 1))` | `TryRead(1)` |
 
@@ -135,13 +132,10 @@ Validation explores every legal start in those domains. Without a default,
 | `Machine.makeMachine()` | The authored preferred start, or the unique legal start when there is no preference. |
 | `Machine.makeMachine(state)` | A legal complete start matching that typed state. An inadmissible state throws `invalidInitialState`; multiple matches throw `ambiguousInitialState`. |
 | `Machine.initialMachines()` | The complete permitted starts for the selected configuration. The preferred start does not remove other starts. |
-| `machine.checkReport(…)` | The current complete snapshot, including transitions already taken. |
-| `scenario.checkReport(…)` | The candidates supplied by that scenario. Read `startingSnapshots` and the report scope to see which starts the invocation used. |
+| `#check(Model.self)` | Every permitted start, as `initialMachines()` gives them. |
 
 The [typed external client](../Tests/Fixtures/ExternalConsumerContracts/Sources/GeneratedTypedSurface/GeneratedTypedSurface.swift)
-chooses value 2 by default, also accepts value 1, and rejects value 3. It checks
-from both configured starts and separately from a machine that has already
-sent two actions. The [DraftSave configuration test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
+chooses value 2 by default, also accepts value 1, and rejects value 3. The [DraftSave configuration test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
 starts both modes at the same public state, sends the same actions, and
 observes a different badge. Supply the intended configuration as well as a
 typed start when the model declares both.
@@ -161,7 +155,7 @@ See [authored collection types](ModelAuthoring.md#authored-collection-types) and
 modeled helper across files, follow the external [shared-library client](../Tests/Fixtures/SharedLibraryClient/README.md).
 It defines `AdmissionPolicy` in one library source and calls it from `PolicyGate`
 in the model source. The plugin links the library once. The client exercises
-all four Boolean inputs and inspects the named helper in the formal export.
+all four Boolean inputs.
 
 **Example ID:** `generated-machine-direct-action`
 **Fixture:** `Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DirectAction.swift`
@@ -215,15 +209,6 @@ reads the preceding write. When that check fails, the whole snapshot stays at
 its starting value. The [exercise tests](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/OrderedUpdateLessonTests.swift)
 send each action and compare the results.
 
-An independent action can write one field twice. Moving that body unchanged
-into one `@Process` turn yields `plusCalRepeatedAssignment` at the
-algorithm's validation scope. The diagnostic asks for a label between the
-writes. Put the writes in separately awaited methods when the two control points are
-intended. If the operation must stay atomic, compute the result before its
-single write and preserve the original checks and evaluation order. The
-[PlusCal control test](../Tests/SwiftTLATests/Backends/PlusCal/PlusCalTranslatorRuleTests.swift)
-checks the diagnostic and compiles the split form.
-
 ### Text in state
 
 A `String` field in authored state is stored in precomposed form (Unicode NFC).
@@ -232,27 +217,6 @@ as "e" plus a combining accent, are therefore one machine state and one value in
 the TLA+ export. Text read back from the machine is equal in Swift to the text
 that went in, but its bytes can differ.
 
-### Browse the Draft Save surface
-
-The [authored model](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSave.swift)
-defines the action and request payloads. The [external interface test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/DraftSaveTests.swift)
-uses the corresponding generated types, sends an effectful save through a
-connected session, and sends an edit through the generated actor.
-
-| To do this | Use this typed entry point |
-| --- | --- |
-| Choose acknowledgment semantics and start | `DraftSave.Configuration(acknowledgeEveryEdit:)` and `DraftSave.Machine.makeMachine(configuration:)` or `makeMachine(_:configuration:)` with a `DraftSave.State`. |
-| Read a committed result | `machine.state` for visible fields or `machine.snapshot` for complete execution state. |
-| Apply an editor event | `send(_:)` takes `DraftSave.Action`, including `.edit`, `.save`, `.acknowledged(request: Int)` and `.retire(request: Int)`. |
-| Deliver a save | `machine.connect` creates an actor-bound session. Its receiver accepts `DraftSaveRequest.write(request: Int, revision: Int)`. |
-| Check the badge | `machine.checkReport` takes the generated `.truthfulBadge` property. A safety witness can use `replay(from:)` to send its recorded actions. |
-| Share ownership across tasks | `DraftSave.Machine.Actor` serializes operations on its machine. Read `await actor.state` when you need the actor's current state. |
-
-Follow the [effect and acknowledgment](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/DraftSaveClient.swift)
-through the client, the [bounded native check](DraftSaveWalkthrough.md) through
-the walkthrough, and the same [view](../Examples/DraftSaveiOS/Sources/DraftSaveDemoApp.swift)
-through the standalone iOS rehearsal. The [collection table](#collection-lookups-and-ordering)
-covers the same generated `State` contract when models include collections.
 
 ## SwiftUI
 
@@ -319,51 +283,8 @@ writer's attempt ID. The machine selects whether to discard or keep the clip.
 The file URL stays in the camera adapter. The Bluetooth example uses the same
 pattern. [Apple example apps](../Examples/ApplePlatformExamples/README.md)
 
-### Send to a pair with a typed wire
-
-In `MeterAndLog`, a tick issues readings 11 and 12. The pair names
-`Log.Action.Delivery.record` as the receiving declaration for the meter's
-effect.
-
-```swift
-@PairBuilder
-static func pair(meter: MachineInPair<Meter>, log: MachineInPair<Log>, link: PairLink) -> [any PairComponent] {
-    Deliver(meter.effects.reading, to: log, as: Log.Action.Delivery.record)
-}
-```
-
-The reference uses the declared action and the formal name from
-`@Action`. In the identity control, `record(value:)` and `discard(value:)`
-both take an `Int` and describe themselves as `DiscardReading(value: 0)`.
-The wire still selects `record`, whose formal name is `StoreReading`. Choosing
-`Log.Action.Delivery.discard` selects a different action with the same
-payload signature. [Identity control](../Tests/SwiftTLATests/Semantics/PairedSpecificationTests.swift)
-
-Application code sends concrete actions to the generated pair.
-
-```swift
-var pair = try MeterAndLog.Machine.makeMachine()
-try pair.send(.meter(.tick))              // previous = 11, last = 12
-try pair.send(.log(.record(value: 5)))    // previous = 12, last = 5
-```
-
-A successful paired `Machine.send` settles both wired queues before returning.
-`isEnabled(_:)` only tests the participant's first step. A later delivery can
-still refuse the transaction. If that happens, the complete pair snapshot is
-unchanged. A connected session releases unwired
-requests to the application receivers only after all deliveries succeed.
-Checking and replay via `Interleaving` can observe each queued delivery as a
-separate step. [Paired dispatch tests](../Tests/SwiftTLATests/Checker/PairedMachineCheckingTests.swift)
-
-The wire checks payload types in their declared order. The receiver writes
-`previous = last` before `last = value`. The client checks both fields
-after a wire delivery and after sending an action directly. The readings
-differ, so reversing those writes would fail the assertions. [Standalone model](../Tests/Fixtures/IsolationClients/Sources/IsolationClient/MeterAndLog.swift) · [Client assertions](../Tests/Fixtures/IsolationClients/Tests/IsolationClientTests/MeterAndLogClientTests.swift)
-
-For an existing wire with a payload, change `as: Log.Action.record` to
-`as: Log.Action.Delivery.record`. A `String`-backed action with no payload
-uses `as: .name`. Application sends continue to use action values such
-as `.log(.record(value: 5))`.
+To deliver one model's outputs to another model's actions, hold both as members
+of one model and wire them: see [Checking machines together](CheckingMachinesTogether.md).
 
 ### A session stays on its actor
 
@@ -450,275 +371,11 @@ func runGeneratedMachineTesting() throws {
 }
 ```
 
-## Native exploration
+## Check the model
 
-Generated models conform to `StateMachine`. `successors()` enumerates every
-action and successor using the same functions that `send(_:)` calls.
-`MachineValidator.run(initialMachines:maximumStates:checking:stopOnViolation:emit:)`
-checks those successors without retaining a complete graph. Its typed events
-let a caller consume states, labeled edges, and decisive failures as they occur.
-Only an `exhausted` summary establishes complete exploration; an early
-counterexample has a valid verdict but only a partial graph. This checker needs
-neither TLC nor the parity harness.
-
-`scenario.simulate(maximumDepth:using:)` samples one configured generated-machine
-behavior with a caller-supplied random generator. `maximumDepth` counts transitions
-after the initial state, matching TLC's `-depth`. It
-checks selected invariants on every generated successor of the sampled action,
-even when a complete state repeats. It checks selected temporal properties on
-the sampled trace graph, evaluating fairness enabledness from generated
-transitions rather than only the sampled edges. A violation includes a typed
-witness. Reaching the depth limit or an unchecked dead end without a violation
-is inconclusive, never proof of a property or graph completion. The simulator
-rejects checks it cannot establish.
-
-`ReachabilityGraph(initialMachines: Model.initialMachines(), maximumStates: limit)`
-explores those native successors with `MachineValidator`, the one exhaustive
-search, and keeps the graph its events describe. It does not compile or interpret
-expressions and does not invoke TLC. Supply initial machines from one finite configuration.
-
-The graph retains all initial snapshots and labeled transitions. Snapshot identity
-includes control state: two equal public `State` values can still have different
-successors. Exploration throws on exhaustion of the state limit or cancellation;
-it never returns a truncated graph as complete. Exploration evaluates generated
-assumptions and invariant predicates. It retains invariant and deadlock failures in `safetyViolations` while completing the graph;
-Deadlock reporting is enabled by default; normal algorithm termination is
-not a deadlock. `trace(to:)` finds a
-shortest native execution by breadth-first search in discovery order, so it ends with the
-edge that first discovered the target. False assumptions and
-evaluation errors throw. Temporal checking and independent equivalence validation
-remain separate; empty safety results do not establish liveness or equivalence.
-
-For a worked example, see [diagnose a midnight rollover](#diagnose-a-midnight-rollover).
-Use the generated `Machine.Expect` to name an interaction and supply its action,
-starting state, and expected result. The clock declares
-`ClockModel.Machine.Expect("midnightRollover", sending: .tick, from: startingState, toProduce: midnightState)`.
-Use `toFailWith: .noMatchingSuccessor` to expect a rejection. Pass the
-interaction in the `expectations:` array of `Machine.ValidationScenario.run`.
-Each selected expectation initializes its own machine with the scenario
-configuration and calls public `send` once. An invalid start is reported
-separately. Rejection compares the complete execution snapshot, including
-control. Read `report.publicActions` beside the exploration outcome, or call
-`scenario.checkPublicActions()` to exercise only the interactions.
-
-For a successful send or `.noMatchingSuccessor`, `compiledModel.render(validation: scenario).publicActionChecks` exposes a companion TLA+ module and CFG per selected expectation. Each checks the configured model’s initial state and named action in a one-step run. The ordinary exploration keeps its own check selections. Export reports unsupported evaluation errors, ambiguous-action expectations, and initializers with formal failure predicates. Full-width Swift overflow needs an integer representation the pinned TLC can evaluate. Use `checkPublicActions()` for the native result in those cases.
-
-### Check the exact result of a send
-
-`Machine.Expect` can check the amount of a withdrawal. From a balance of 20,
-a request to withdraw 10 should produce a balance of 10. An implementation that
-subtracts 9 can satisfy a `nonNegativeBalance` invariant and still fail that
-interaction. The example uses the same typed call and expected state with
-both implementations. `checkPublicActions()` checks the named start and
-argument. The selected exploration reports the balance invariant separately.
-An action constraint filters the checker’s admitted transitions. Public send
-uses the generated action behavior before that filtering.
-[Withdrawal model](../Tests/SwiftTLATests/Semantics/WithdrawalActionExpectationFixtures.swift) ·
-[Native and configured TLC tests](../Tests/SwiftTLATests/Semantics/WithdrawalActionExpectationTests.swift)
-
-### Understand a failure
-
-Print `machine.checkReport(properties:checkDeadlock:maximumStates:)` to inspect one
-search. Use `report.coverage` for programmatic checks. Its `stopReason` explains
-why the search ended. Read each property's `observed` and `expected` values
-separately. An expected violation can produce `.metWithinScope` while the property
-itself was violated. Check `searchIdentity` before interpreting an exhausted
-VIEW search. The report previews three starts and retains all typed candidates
-in `startingSnapshots`.
-
-On a safety counterexample, step zero is the initial snapshot. Each subsequent
-step carries the actual action, including its arguments, and the complete
-destination snapshot. The report numbers the snapshots that appear in its paths.
-Two identical public field descriptions can have different numbers if control
-state differs. A return to the same snapshot reuses its number.
-
-Use `witness.transitions` to inspect each recorded move. Each element gives
-you the complete `before` and `after` snapshots, the optional action and any
-recorded branch evidence. Its `id` is the arrival index in this witness,
-starting at 1. An initial violation has no transitions. Read its snapshot from
-`witness.transitions.initialSnapshot`. A checking path can include a move that
-public dispatch cannot replay.
-
-Use `witness.invariantLocation(for:)` to locate the violated invariant and
-`witness.branch(at:)` to locate the recorded authored branch when available. These
-are build-time source ranges with UTF-8 byte columns. Shared reports display
-the portable `fileID`. A local tool can use the separate `file` property to
-open the source revision that produced the machine. Moving a declaration can
-change its coordinates without changing the formal model.
-
-A selected `Reachable` goal reports a path, including a match at a constraint boundary, or reports unreachable after exhaustion. An early stop can leave a goal undetermined. Use `scenario.checkReport(maximumStates:)` for configured temporal properties. On exhaustion the report lists the effective fairness scopes. A temporal counterexample shows the prefix and repeating cycle, including implicit stuttering.
-
-Use `machine.check(properties:checkDeadlock:maximumStates:)` to explore from the
-machine's current snapshot, including its control state. To explore from several
-starts together, pass them to `ReachabilityGraph.check(initialMachines:maximumStates:checking:)`.
-If the model already declares
-a safety scenario, `scenario.check(maximumStates:)` uses that scenario's
-initial machines, selected checks and VIEW. With a VIEW, states with the same view
-value are one state; the graph keeps the first complete state found for each.
-
-`start.replay(witness)` returns the generated machine at the last recorded
-snapshot. Step zero checks the starting snapshot and configuration. Each later
-step selects the successor matching the recorded action and complete destination.
-A mismatch throws `ExplorationError.replayMismatch(step:)` with the first
-differing index. Errors evaluating an action propagate. This establishes that
-the generated machine can follow the recorded path. The original check supplies
-the property verdict.
-
-For a generated `Machine` with actions, start at the recorded configuration
-and complete initial snapshot. `try witness.replay(from: start)` calls the
-machine's public `send` for each action and checks the configuration and
-complete snapshot after each step. A matching result reports
-`dispatch == .publicSend`. If dispatch finds distinct successors, replay
-reports the first ambiguous step even when a graph path exists.
-
-`replay(from:sending:)` runs a supplied callback and reports
-`dispatch == .callerSupplied` when the snapshots and configuration match.
-For a pair, public replay on `Interleaving` sends the recorded delivery actions
-individually. The application's paired `Machine.send` settles deliveries as
-part of its own call.
-
-Search-dependent checks can use information from outside the reported path.
-For example, global freeze restricts future moves on every branch once the
-search first finds a solution for a selected component. Replaying a path can
-confirm its generated moves. Checking that a candidate path obeys global freeze
-requires reproducing the configured search, including discoveries on other
-branches. [Global-freeze replay test](../Tests/SwiftTLAParityTests/DieHardestCorpusCheckingTests.swift)
-
-The replay result's `yields(at:)` describes what the checker observed. Equal
-destinations can have distinct authored origins even though public dispatch
-commits once. Consult `hasCompleteYieldEvidence(at:)` before counting them.
-A check can stop at the first violating candidate before all arms have run.
-
-| What happened? | What can the caller conclude? |
-|---|---|
-| Sending an action found zero successors | The action was disabled at this snapshot. The machine kept its previous state. |
-| Sending an action found several distinct successors | Public send could not choose a destination. Use the complete destination from the witness for recorded-path replay. |
-| Evaluating an action threw a model error | Report the operation and its available error detail. A partial assignment inside the action is not a committed transition. |
-| A selected invariant failed | The witness includes a reached snapshot that violates that property. An initial violation can have zero actions. |
-| The search exhausted its frontier | The safety check covered the reachable graph for its supplied starts, configuration, constraints and selection. |
-| Exploration threw `stateLimitExceeded` | The state budget stopped the search. A passing verdict for the unexplored states is unavailable. |
-| Simulation ended without a violation | Report the sampled scope and the stop reason. Other choices may lead to other outcomes. |
-
-When presenting a result, keep the start, selected checks, bounds and
-completion reason alongside it. Keep any captured failure history in order.
-A first-error report or an early witness cannot tell you how many later
-branches would fail.
-
-The [Draft Save walkthrough](DraftSaveWalkthrough.md) shows a delayed
-callback discovered by native checking and reproduced through public send.
-It uses `coverage.oneLineSummary` for the observation and stopping reason.
-The [adoption guide](Adoption.md) covers a shadow pilot and support records.
-
-For independent validation, `machine.formalProjection(of: snapshot)` converts the
-complete native snapshot to a validated `TLAStateProjection`. The macro emits
-this conversion from resolved types, including compiler-owned control state.
-Collection members use the machine's configured correspondence to formal IDs;
-unknown members and malformed formal values throw. Use one finite configuration
-for the entire graph. This explicit serialization boundary does not invoke TLC.
-
-### Diagnose a midnight rollover
-
-The `midnight` validation in `BrokenMidnightReport` starts at 23:59:59, checks
-`validTime` and `midnightRollover`, and leaves deadlock checking off. The tick
-resets minutes and seconds and leaves the hour at 23. With a three-state limit,
-full-snapshot exploration exhausts after two states and one transition.
-`validTime` is satisfied, the expectation fails, and the selection summary is
-`.failed`. With a one-state limit the range verdict is undetermined and the
-same interaction still fails. Read these outcomes separately in `report.coverage`.
-[Broken clock fixture](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/NativeReportFixtures.swift) ·
-[External report test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/NativeCoverageClientTests.swift)
-
-To reproduce the bug in the app's `ClockModel`, change the midnight assignment
-from `hour = hour == 23 ? 0 : hour + 1` to `hour = hour == 23 ? 23 : hour + 1`. Use the same public send as the
-SwiftUI Tick button. `checkPublicActions()` runs only the named interaction
-from its declared 23:59:59 start. The separate report below selects `validTime`
-from one current snapshot, with deadlock checking off and a ten-state limit.
-[Clock model](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockModel.swift) ·
-[Clock view](../Tests/Fixtures/GeneratedMachineDocumentation/Sources/GeneratedMachineDocumentation/READMEClockView.swift)
-
-```swift
-let start = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
-var clock = start
-try clock.send(.tick)
-print(clock.state)
-for result in try ClockChecks.clockCorrectness.checkPublicActions() {
-    print(result.name, result.verdict)
-}
-
-let report = try start.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
-print(report)
-if case .counterexample(let witness) = report.outcome {
-    let replay = try witness.replay(from: start)
-    print(replay.machine.state)
-}
-```
-
-With the hour left at 23, the send produces 23:00:00 and
-`midnightRollover` fails. Changing the assignment to `hour += 1`
-produces 24:00:00. That variant yields a one-tick safety counterexample.
-Use `witness.invariantLocation(for: .validTime)` to locate the failed
-declaration. The external
-hour-range test exercises a one-tick violation and checks the invariant source
-location, exact start and complete replayed snapshot.
-[External counterexample and replay test](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/GeneratedMachineDocumentationTests.swift)
-
-Restore `hour = hour == 23 ? 0 : hour + 1` and repeat from 23:59:59. The send produces 00:00:00
-and `midnightRollover` passes. Both the 23:00:00 and 00:00:00 versions keep
-ticking, so their ten-state reports leave the range verdict undetermined for
-this start. The standalone Swift
-regression pins that start, sends one tick and checks the complete midnight
-snapshot and the invariant on arrival.
-[Midnight rollover regression](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/ClockRolloverRegressionTests.swift)
-
-## Export formal artifacts
-
-In a verification tool, pass the model’s Swift source file to the compiler.
-
-```swift
-import SwiftTLACompiler
-
-let counter = try CompiledModel(contentsOf: sourceURL, declarationNamed: "BoundedCounter")
-let bundle = try counter.render().tlaBundle
-```
-
-The macro and the compiler client share the declaration parser and type resolver.
-Pass a generated configuration to `counter.render(configuration:)` to bind parameters.
-Pass a validation scenario to `counter.render(validation:)` to export its selected checks
-and public-action expectations. For a generated refinement, supply the referenced
-model declarations in `linking:`.
-
-Generated machines execute native Swift initialization, guards, updates, and property checks.
-Construction and transitions do not compile the specification or interpret formal values.
-Unsupported export operations produce a diagnostic rather than an interpreter fallback.
-The formal-core compilation API remains for explicit compiler and imported-module boundaries,
-not as the application export route.
-
-The model's struct declaration supplies the state, configuration, actions or
-process turns, and checking properties. Unsupported native operations produce
-build-time diagnostics.
-
-`violatedInvariants(atLevel:)` returns typed `Property` values for false invariants in the current state.
-The behavior length is 1 at the initial state and increases by one per transition.
-`assumptionsHold()` evaluates the declared assumptions. These checks do not remove
-invariant violations from the transition relation.
-
-State constraints select states for exploration. They do not disable application
-transitions or resolve an ambiguous action. Exploration retains invariant witnesses
-outside the constraint, even though those states are absent from its transition graph.
-
-## Evaluate a module without states
-
-A model with only configuration inputs and `@Assumption` predicates has no
-machine graph. A typed `ValidationScenario` supplies the configuration. Call
-`evaluateAssumptions()` to run it, or use the source compiler for its formal artifact.
-
-`evaluateAssumptions()` returns an `AssumptionEvaluation`. Its `satisfied` value
-reports the assumption result. Its `evaluatedValues` array contains each value
-recorded by `printValue(_:)` in evaluation order. A reached call records its
-operand and returns true for the predicate. The Stones model uses it in both
-a solution branch and a fallback branch. Its typed recursive helper computes
-candidate partitions for the configured puzzle.
-[Stones model and configurations](../Ports/Sources/UpstreamPorts/Stones/Stones.swift)
+Check a model in a test with `let report = try await #check(Model.self)` and
+assert on the report. The check runs the same generated machine and calls the
+same methods as `send(_:)`. [Getting started](GettingStarted.md#check-a-model-in-a-test)
 
 ## API reference
 
@@ -735,6 +392,4 @@ candidate partitions for the configured puzzle.
 | Generated `isEnabled(_:)` | Tests whether one typed action is currently permitted. |
 | Generated `Actor` | Serializes access to one generated machine. |
 | Generated `enabledActions()` | Lists the typed actions enabled by the current state. |
-| Generated `Machine.ValidationScenario.run` | Builds a named validation from its typed configuration and check selections. |
-| Scenario `evaluateAssumptions()` | Returns the verdict and evaluated `PrintT` values for a state-free module. |
-| Compiler `render(validation:)` | Exports TLA+ and configuration from the same model. |
+| `#check(Model.self)` | Checks every claim of the model in a child process and returns a `CheckReport`. |

@@ -14,7 +14,7 @@ When changing a representation, migrate every consumer and remove redundant deci
 
 ## Ordered writes
 
-An atomic turn evaluates writes in source order. The final state records the last value for each field. A failure records the ordered writes that preceded it.
+An atomic step evaluates writes in source order. The final state records the last value for each field.
 
 ```swift
 x = 1
@@ -23,15 +23,15 @@ y = x
 x = y + delta
 ```
 
-With x and y initially zero, the read on line 3 must select line 2. With delta equal to 1, the result is x = 2 and y = 1. With delta equal to Int.max, the addition fails with operands 1 and Int.max. The preceding writes are x = 1, x = 1, y = 1. The failed branch produces no successor.
+With x and y initially zero, the read on line 3 must select line 2. With delta equal to 1, the result is x = 2 and y = 1. With delta equal to Int.max, the addition overflows: Swift traps, and the check reports the step and the state it started from.
 
-A dictionary keyed by destination loses the first write. To detect a stale read separately, change only line 1 to assign 8. Both backends could share the same binding error, so derive the expected result directly from the source order. Retire supplementary write metadata only when the scheduled definitions retain this information through both outputs.
+A dictionary keyed by destination loses the first write. To detect a stale read separately, change only line 1 to assign 8. Derive the expected result directly from the source order.
 
 [Ordered write tests](../../Tests/SwiftTLATests/Semantics/OrderedWriteOutcomeTests.swift)
 
 ## Program publication
 
-Type checking can finish before the concrete instances of a generic function are known. The [pipeline](Driver/Pipeline.swift) separates checked input, specialized storage and the sealed program accepted by emitters. Final validation covers references, declarations, binder scopes, initialization, domains and postconditions.
+Type checking can finish before the concrete instances of a generic function are known. The [pipeline](Driver/Pipeline.swift) separates checked input, specialized storage and the sealed program accepted by emitters. Final validation covers references, declarations, binder scopes, initialization and domains.
 
 An in-range slot establishes that a declaration exists. Establishing ownership also requires its originating scope or a validated import mapping. Exercise the same ordinal in two scopes, a missing declaration, a foreign control destination and a valid polymorphic call. A lookup can be removed once every construction and rewrite path preserves the stronger reference.
 
@@ -51,42 +51,14 @@ A function can read state through a helper or domain guard. It can also ignore a
 
 [Operator dependency tests](../../Tests/SwiftTLATests/Backends/TLA/OperatorStateDependencyExportTests.swift)
 
-## Generated Swift assumptions
-
-Swift type-checks generated witness bodies in the author’s scope without executing them. A mismatched field type must fail compilation. Two Int fields can still be exchanged without a type error. Check the actual emitted projection against the authored declaration and use distinct values in the behavioral control. Retire a witness when its replacement rejects the same mismatch.
-
-[Field identity tests](../../Tests/SwiftTLATests/TypeCheck/ExecutableFieldIdentityTests.swift)
-
 ## Initial state coverage
 
-A preferred start can be one of several legal starts. Hidden control, procedure frames and semantic queues can distinguish snapshots with identical public fields. Verify the complete population requested by the caller, including initializer failures. Exchange two same-typed reads and omit a hidden slot in separate controls. For non-enumerable domains, distinguish membership from bulk enumeration.
+A preferred start can be one of several legal starts. Hidden control and queues can distinguish snapshots with identical public fields. Verify the complete population requested by the caller. Exchange two same-typed reads and omit a hidden slot in separate controls. For non-enumerable domains, distinguish membership from bulk enumeration.
 
 [Initializer identity tests](../../Tests/SwiftTLATests/TypeCheck/InitializerFieldIdentityTests.swift)
 
 ## Branch outcomes
 
-Two successful branches that yield the same complete snapshot retain two occurrences and permit one public commit. A difference in hidden control can produce distinct targets. A later evaluation failure can change public dispatch after a successful yield. Preserve branch observations through outcome selection and apply graph deduplication only at the graph boundary. Check that publication leaves untouched fields unchanged.
+Two successful branches that yield the same complete snapshot retain two occurrences and permit one public commit. A difference in hidden control can produce distinct targets. Preserve branch observations through outcome selection and apply graph deduplication only at the graph boundary. Check that publication leaves untouched fields unchanged.
 
 [Choice and failure tests](../../Tests/SwiftTLATests/Semantics/ChoiceEvaluationFailureTests.swift)
-
-## Atomic publication
-
-Prepare synchronized participants and validate delivery before publishing either update. If the second participant refuses, both snapshots must remain unchanged and no callback may fire. A receiver that reads the system during the first callback must see both updates. Single-use delivery prevents reuse but cannot establish receiver isolation or successful delivery.
-
-[Paired machine tests](../../Tests/SwiftTLATests/Checker/PairedMachineCheckingTests.swift) · [Effect delivery tests](../../Tests/SwiftTLATests/Semantics/EffectCommitCapabilityTests.swift)
-
-## Search coverage
-
-Exact full-state completion depends on equality, all required starts, the retained population, traversal completion and the requested observations. In a chain 0 → 1 → 2 with constant hashes and distinct identities, exact search must reach 2. A projected search can exhaust its representatives while omitting a violating snapshot. Preserve the observed verdict separately from whether the expectation was met.
-
-[Checking evidence](../../Documentation/CheckingEvidence.md) · [Report tests](../../Tests/SwiftTLATests/Checker/CheckReportTests.swift)
-
-## Concrete replay
-
-A₀ → B₁ → terminal A₂ projects to A → B → A. The final concrete state cannot repeat the first transition. Before reporting a repeatable public execution, validate the prefix, actions, full snapshots, closing edge and selected fairness conditions. Retain projected findings with their original scope when concrete replay is unavailable.
-
-[Projected witness tests](../../Tests/SwiftTLATests/Checker/ViewWitnessReplayTests.swift)
-
-## Cache identity
-
-Two increments from Int.max − 1 overflow. The same action bytes applied twice from zero succeed. Bind reuse to the model, configuration, selected checks, starting population, comparison policy, dependencies, toolchain and schema. Change the initializer while keeping action text identical. Reject mismatched or damaged evidence and compare the fresh and reused outcomes on matching inputs.

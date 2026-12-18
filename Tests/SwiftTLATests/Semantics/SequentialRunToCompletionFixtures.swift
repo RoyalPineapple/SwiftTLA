@@ -90,32 +90,23 @@ struct SequentialDoubling {
 }
 
 /// The second step has two arms, and both can run.
-@TLAModel(.fixture)
-enum SequentialTwoArmStep {
-    @_FixtureState struct State {
-        var value: Int = 0
+@TLAModel
+struct SequentialTwoArmStep {
+    private(set) var value = 0
+
+    @Process("algorithm", label: "SequentialTwoArmStep")
+    private static func run() async throws {
+        try await prepare()
+        try await fork()
     }
 
-    enum Action: String, CaseIterable, Sendable {
-        case prepare
-        case fork
-        case Terminating
-    }
+    @Step private mutating func prepare() { value = 1 }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SequentialTwoArmStep") { state in
-            Algorithm("algorithm", label: "SequentialTwoArmStep") {
-                Do(Action.prepare) {
-                    Assign(state.value, to: 1)
-                }
-                Do(Action.fork) {
-                    Either {
-                        Assign(state.value, to: 2)
-                    } or: {
-                        Assign(state.value, to: 3)
-                    }
-                }
-            }
+    @Step private mutating func fork() throws {
+        if try #oneOf([true, false]) {
+            value = 2
+        } else {
+            value = 3
         }
     }
 }

@@ -6,20 +6,6 @@ import Foundation
 // the top and gives each `await` its result at once, until one `await` has no result left: that turn is the position
 // the results lead to. Nothing waits, so one plain call runs the function as far as that turn.
 
-/// A value behind a lock. The values here hold `Any`, which `Locked` in SwiftTLADirect does not take.
-private final class Guarded<Value>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value: Value
-
-    init(_ value: Value) { self.value = value }
-
-    func withLock<Output>(_ body: (inout Value) throws -> Output) rethrows -> Output {
-        lock.lock()
-        defer { lock.unlock() }
-        return try body(&value)
-    }
-}
-
 /// Runs each job where it is enqueued. A function whose every `await` answers at once then ends inside the call that starts it.
 @available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *)
 private final class InPlaceExecutor: TaskExecutor {
@@ -33,18 +19,18 @@ private final class InPlaceExecutor: TaskExecutor {
 public final class _AuthoredProcessRun: Sendable {
     @TaskLocal static var current: _AuthoredProcessRun?
 
-    private struct Progress {
-        var remaining: ArraySlice<Any>
+    private struct Progress: Sendable {
+        var remaining: ArraySlice<any Sendable>
         var reached: Int?
     }
-    private let progress: Guarded<Progress>
+    private let progress: Locked<Progress>
 
-    init(feeding results: [Any]) { progress = Guarded(Progress(remaining: results[...], reached: nil)) }
+    init(feeding results: [any Sendable]) { progress = Locked(Progress(remaining: results[...], reached: nil)) }
 
     var reached: Int? { progress.withLock { $0.reached } }
 
     /// The next result, or nil after recording that the run stops at `turn`.
-    func result(ofTurn turn: Int) -> Any? {
+    func result(ofTurn turn: Int) -> (any Sendable)? {
         progress.withLock { progress in
             if let result = progress.remaining.popFirst() { return result }
             progress.reached = turn
@@ -98,46 +84,51 @@ public final class _AuthoredProcessControl: Sendable {
     /// The position after the function returned.
     public static let finished = -1
 
-    private struct Key: Hashable {
+    /// One way out of a turn. A turn returns one kind of result, so `branch` tells its ways apart: nil for a turn that
+    /// returns nothing or for a `Bool?` that is nil, otherwise the `Bool`, or for a handed value whether it holds one.
+    private struct Key: Hashable, Sendable {
         let turn: Int
-        let result: AnyHashable
+        let branch: Bool?
     }
-    private struct Table {
+    private struct Table: Sendable {
         /// Results that lead from the top of the function to each known turn.
-        var paths: [Int: [Any]] = [:]
+        var paths: [Int: [any Sendable]] = [:]
         var next: [Key: Int] = [:]
     }
-    private let table = Guarded(Table())
+    private let table = Locked(Table())
     /// What each turn returns, by the number of its twin.
     private let turns: [_TurnResult]
 
     public init(turns: [_TurnResult] = []) { self.turns = turns }
 
     /// The turn after `turn` returned `result`.
-    public func next<Result: Hashable>(
-        after turn: Int, result: Result, running function: @escaping @Sendable () async throws -> Void
-    ) throws -> Int {
-        try next(Key(turn: turn, result: AnyHashable(result)), feeding: result, running: function)
+    public func next(after turn: Int, result: Bool, running function: @escaping @Sendable () async throws -> Void) throws -> Int {
+        try next(Key(turn: turn, branch: result), feeding: result, running: function)
+    }
+
+    /// The turn after `turn` returned `result`, a `Bool?` that the function unwraps and tests at once.
+    public func next(after turn: Int, result: Bool?, running function: @escaping @Sendable () async throws -> Void) throws -> Int {
+        try next(Key(turn: turn, branch: result), feeding: result, running: function)
     }
 
     /// The turn after `turn`, which returns nothing.
     public func next(after turn: Int, running function: @escaping @Sendable () async throws -> Void) throws -> Int {
-        try next(Key(turn: turn, result: AnyHashable(0)), feeding: (), running: function)
+        try next(Key(turn: turn, branch: nil), feeding: (), running: function)
     }
 
     /// The turn after `turn` returned a value for the next turn. `holdsValue` is false only for an optional that is nil.
     /// The function branches on nothing else, so one row serves every value.
     public func next(after turn: Int, handing holdsValue: Bool, running function: @escaping @Sendable () async throws -> Void)
         throws -> Int {
-        try next(Key(turn: turn, result: AnyHashable(holdsValue)), feeding: Self.token(holdsValue), running: function)
+        try next(Key(turn: turn, branch: holdsValue), feeding: Self.token(holdsValue), running: function)
     }
 
     /// What the twin of a turn that hands a value returns: `_Handed`, or `_Handed?` for an optional.
-    private static func token(_ holdsValue: Bool) -> Any {
-        holdsValue ? _Handed() as Any : _Handed?.none as Any
+    private static func token(_ holdsValue: Bool) -> any Sendable {
+        holdsValue ? _Handed() as any Sendable : _Handed?.none as any Sendable
     }
 
-    private func next(_ key: Key, feeding result: Any, running function: @escaping @Sendable () async throws -> Void) throws -> Int {
+    private func next(_ key: Key, feeding result: any Sendable, running function: @escaping @Sendable () async throws -> Void) throws -> Int {
         if let known = table.withLock({ $0.next[key] }) { return known }
         guard let path = try self.path(to: key.turn, running: function) else {
             preconditionFailure("The process function does not reach turn \(key.turn).")
@@ -154,11 +145,11 @@ public final class _AuthoredProcessControl: Sendable {
     ///
     /// A state can stand at any turn, for example when a model starts from every state that satisfies an invariant.
     /// So the search starts at the first turn and tries each way the function can branch, nearest turns first.
-    private func path(to turn: Int, running function: @escaping @Sendable () async throws -> Void) throws -> [Any]? {
+    private func path(to turn: Int, running function: @escaping @Sendable () async throws -> Void) throws -> [any Sendable]? {
         if let known = table.withLock({ $0.paths[turn] }) { return known }
         let first = try Self.reach(feeding: [], running: function)
         table.withLock { $0.paths[first] = $0.paths[first] ?? [] }
-        var queue: [(turn: Int, path: [Any])] = [(first, [])]
+        var queue: [(turn: Int, path: [any Sendable])] = [(first, [])]
         var seen: Set<Int> = [first]
         var index = 0
         while index < queue.count {
@@ -179,28 +170,28 @@ public final class _AuthoredProcessControl: Sendable {
     }
 
     /// Each result that `turn` can return, as the steps key and feed it: one for each way the function can branch.
-    private static func results(of kind: _TurnResult, turn: Int) -> [(Key, Any)] {
+    private static func results(of kind: _TurnResult, turn: Int) -> [(Key, any Sendable)] {
         switch kind {
         case .nothing:
-            [(Key(turn: turn, result: AnyHashable(0)), () as Any)]
+            [(Key(turn: turn, branch: nil), () as any Sendable)]
         case .boolean:
-            [true, false].map { (result: Bool) -> (Key, Any) in (Key(turn: turn, result: AnyHashable(result)), result as Any) }
+            [true, false].map { (result: Bool) -> (Key, any Sendable) in (Key(turn: turn, branch: result), result) }
         case .optionalBoolean:
-            [nil, true, false].map { (result: Bool?) -> (Key, Any) in (Key(turn: turn, result: AnyHashable(result)), result as Any) }
+            [nil, true, false].map { (result: Bool?) -> (Key, any Sendable) in (Key(turn: turn, branch: result), result) }
         case .handed:
-            [(Key(turn: turn, result: AnyHashable(true)), token(true))]
+            [(Key(turn: turn, branch: true), token(true))]
         case .optionalHanded:
-            [true, false].map { (holdsValue: Bool) -> (Key, Any) in (Key(turn: turn, result: AnyHashable(holdsValue)), token(holdsValue)) }
+            [true, false].map { (holdsValue: Bool) -> (Key, any Sendable) in (Key(turn: turn, branch: holdsValue), token(holdsValue)) }
         }
     }
 
-    private static func reach(feeding results: [Any], running function: @escaping @Sendable () async throws -> Void) throws -> Int {
+    private static func reach(feeding results: [any Sendable], running function: @escaping @Sendable () async throws -> Void) throws -> Int {
         guard #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) else {
             // shortcut: mark the generated Machine of a process model with this availability, then drop this guard.
             preconditionFailure("A model with a process needs macOS 15, iOS 18 or later.")
         }
         let run = _AuthoredProcessRun(feeding: results)
-        let outcome = Guarded<Result<Void, any Error>?>(nil)
+        let outcome = Locked<Result<Void, any Error>?>(nil)
         // The function runs on a thread of its own. A job that runs in place leaves the thread it ran on without a
         // current task, so the caller would lose its task-local values: the choices of the step that asked, and the
         // test that runs the check.

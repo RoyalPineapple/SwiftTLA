@@ -27,18 +27,12 @@ struct SequenceFoldExportTests {
         import SwiftTLAMacros
 
         @TLAModel
-        enum SequenceFoldModel {
-            struct State {
-                var values: [Bool] = [true, false, true]
-                var total: Bool = false
-            }
-            enum Action: String, CaseIterable, Sendable { case fold }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) { state in
-                    Do(Action.fold) {
-                        Assign(state.total, to: Fold(state.values.expr, startingWith: false) { item, total in item == total })
-                    }
-                }
+        struct SequenceFoldModel {
+            private(set) var values: [Bool] = [true, false, true]
+            private(set) var total: Bool = false
+
+            @Action mutating func fold() {
+                total = values.foldRight(false) { item, total in item == total }
             }
         }
         """
@@ -70,8 +64,9 @@ struct SequenceFoldExportTests {
     @Test("the FoldRight definition takes names that the module does not declare")
     func definitionAvoidsDeclaredNames() throws {
         let source = Self.model
-            .replacingOccurrences(of: "var values: [Bool] = [true, false, true]", with: "var seq: [Bool] = [true, false, true]\n        var op: Int = 0")
-            .replacingOccurrences(of: "state.values.expr", with: "state.seq.expr")
+            .replacingOccurrences(of: "var values: [Bool] = [true, false, true]",
+                with: "var seq: [Bool] = [true, false, true]\n    private(set) var op: Int = 0")
+            .replacingOccurrences(of: "values.foldRight", with: "seq.foldRight")
         let tla = try CompiledModel(fixtureSource: source, declarationNamed: "SequenceFoldModel").render().tlaBundle.tla
         #expect(tla.contains("VARIABLES seq, op, total\n"))
         #expect(tla.contains("LOCAL FoldRight(op_(_, _), seq_, base) ==\n"))
@@ -110,29 +105,26 @@ struct SequenceFoldExportTests {
         import SwiftTLAMacros
 
         @TLAModel
-        enum TotalTarget {
-            struct State { var value: Int = 0 }
-            enum Action: String, CaseIterable, Sendable { case advance }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self, named: "TotalTarget") { state in
-                    Do(Action.advance, when: state.value == 0) { Assign(state.value, to: 3) }
-                }
+        struct TotalTarget {
+            private(set) var value: Int = 0
+
+            @Action mutating func advance() throws {
+                try #when(value == 0)
+                value = 3
             }
         }
 
         @TLAModel
-        enum ListSource {
-            struct State { var values: [Int] }
-            enum Action: String, CaseIterable, Sendable { case advance }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self, named: "ListSource") { (scope: SpecificationScope) in
-                    let state = State.initially(in: scope, values: .value([]))
-                    Do(Action.advance, when: state.values.count == 0) { Assign(state.values, to: [1, 2]) }
-                    let abstract = Instance(of: TotalTarget.Machine.self) {}
-                    let Total = Refinement(instance: abstract) {
-                        Map(\\.value, from: Fold(state.values.expr, startingWith: 0) { item, total in item + total })
-                    }
-                }
+        struct ListSource {
+            private(set) var values: [Int] = []
+
+            @Action mutating func advance() throws {
+                try #when(values.count == 0)
+                values = [1, 2]
+            }
+
+            @TLAName("Total") @Refinement var abstract: TotalTarget.State {
+                .init(value: values.foldRight(0) { item, total in item + total })
             }
         }
         """
@@ -142,7 +134,9 @@ struct SequenceFoldExportTests {
         let target = try CompiledModel(fixtureSource: Self.refinement, declarationNamed: "TotalTarget")
         let source = try CompiledModel(fixtureSource: Self.refinement, declarationNamed: "ListSource")
         let tla = try source.render(linking: [target]).tlaBundle.tla
-        #expect(tla.contains("abstract == INSTANCE TotalTarget WITH value <- (FoldRight(LAMBDA item, total : (item + total), values, 0))\n"))
+        // Each struct refinement owns the instance `RefinementTarget_<property>`.
+        #expect(tla.contains(
+            "RefinementTarget_abstract == INSTANCE TotalTarget WITH value <- (FoldRight(LAMBDA item, total : (item + total), values, 0))\n"))
         #expect(Self.occurrences(of: "LOCAL FoldRight(op(_, _), seq, base) ==\n", in: tla) == 1)
     }
 }

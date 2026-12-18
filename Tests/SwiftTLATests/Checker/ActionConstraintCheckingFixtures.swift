@@ -2,28 +2,25 @@ import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ActionConstrainedCounter {
-    @_FixtureState struct State {
-        var count: Int = 0
-    }
+/// The process counts to 3; the action constraint lets the checker follow only steps that end at 1 or below.
+@TLAModel(named: "ActionConstrainedCounter")
+struct ActionConstrainedCounter {
+    private(set) var count: Int = 0
 
-    enum Action: String, CaseIterable, Sendable {
-        case advance
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "ActionConstrainedCounter") { state in
-            Algorithm("counter", label: "ActionConstrainedCounter") {
-                While(Action.advance, true) {
-                    Guard(state.count < 3)
-                    Assign(state.count, to: state.count + 1)
-                }
-                ActionConstraint(on: state.count) { before, after in after <= 1 }
-                Invariant("BelowTwo") { state.count < 2 }
-            }
+    @Process("counter", label: "ActionConstrainedCounter")
+    private static func run() async throws {
+        while true {
+            try await advance()
         }
     }
+
+    @Step private mutating func advance() throws {
+        try #when(count < 3)
+        count += 1
+    }
+
+    @TLAName("ActionConstraint") @ActionConstraint func allowed(next: Self) -> Bool { next.count <= 1 }
+    @TLAName("BelowTwo") @Invariant var belowTwo: Bool { count < 2 }
 }
 
 @TLAModel(.fixture)

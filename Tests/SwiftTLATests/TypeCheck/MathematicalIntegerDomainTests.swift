@@ -69,15 +69,16 @@ struct MathematicalIntegerDomainTests {
     @Test("Integer membership and subsets do not enumerate Int")
     func membershipAndEnumeration() throws {
         for value in [Int.min, -1, 0, 1, Int.max] {
-            #expect(try evaluateClosed(Int.all.contains(value).stateExpr) == .bool(true))
+            #expect(try evaluateClosed(.in(.int(value), .integerSet)) == .bool(true))
         }
-        let values = Set<Int>([Int.min, 0, Int.max])
-        #expect(try evaluateClosed(Subsets(of: Int.all).contains(values).stateExpr) == .bool(true))
-        let sets = Subsets(of: Int.all).assuming(Set<Set<Int>>.self)
-        #expect(try evaluateClosed(Subsets(of: sets).contains(Set([values])).stateExpr) == .bool(true))
-        #expect(throws: EvalError.nonEnumerableIntegerDomain) { try evaluateClosed(sets.stateExpr) }
-        #expect(try evaluateClosed(values.isSubset(of: Int.all).stateExpr) == .bool(true))
-        #expect(try evaluateClosed(Sequences(of: Int.all).contains(values.sorted()).stateExpr) == .bool(true))
-        #expect(throws: EvalError.nonEnumerableIntegerDomain) { try evaluateClosed(Int.all.stateExpr) }
+        let values: TLAValue = .set([.int(Int.min), .int(0), .int(Int.max)])
+        #expect(try evaluateClosed(.in(.value(values), .powerSet(.integerSet))) == .bool(true))
+        let sets = StateExpr.powerSet(.integerSet)
+        #expect(try evaluateClosed(.in(.value(.set([values])), .powerSet(sets))) == .bool(true))
+        #expect(throws: EvalError.nonEnumerableIntegerDomain) { try evaluateClosed(sets) }
+        #expect(try evaluateClosed(.subset(.value(values), .integerSet)) == .bool(true))
+        let sorted: TLAValue = .tuple([.int(Int.min), .int(0), .int(Int.max)])
+        #expect(try evaluateClosed(.in(.value(sorted), .sequenceSet(.integerSet))) == .bool(true))
+        #expect(throws: EvalError.nonEnumerableIntegerDomain) { try evaluateClosed(.integerSet) }
     }
 }

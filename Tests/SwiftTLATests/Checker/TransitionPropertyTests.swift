@@ -38,15 +38,13 @@ struct TransitionPropertyTests {
         }
     }
 
-    @Test("Typed step constructors retain a structured successor read")
+    @Test("A step predicate retains a structured successor read")
     func retainsStructuredExpression() throws {
-        let value = Var<Int>("value")
-        let condition: TemporalCondition<Expr<Bool>> = .alwaysStep(on: value) { before, after in after > before }
-        #expect(condition.map(\.stateExpr) == .always(.stutteringStep(
+        let condition: TemporalCondition<StateExpr> = .always(.stutteringStep(
             .variable("value"),
-            .greaterThan(.nextState(.variable("value")), .variable("value")))))
+            .greaterThan(.nextState(.variable("value")), .variable("value"))))
         let compilation = try canonicalTestSpec(variables: [("value", .value(.int(0)))],
-            temporal: [("increases", condition.map(\.stateExpr))]).compile()
+            temporal: [("increases", condition)]).compile()
         let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
         guard case .always(let query) = program.behavior.temporalProperties[0].expression else {
             Issue.record("Expected an always predicate")
@@ -119,18 +117,15 @@ struct TransitionPropertyTests {
         ".alwaysStep(value) { before, after in after > before }"
     ])
     func rejectsMalformedSyntax(_ condition: String) throws {
-        let spec = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
-        { scope in
-            let value = Var<Int>("value")
-            Variable(value, 0)
-            Temporal("claim", \(condition))
-            let check = Validation(label: "Check") {}
-            check
-        }
-        """))
         #expect(throws: (any Error).self) {
-            let compilation = try spec.compile()
-            _ = try IRProgram(inputs: SourceTypeResolver().resolve(in: compilation))
+            _ = try CompiledModel(source: """
+                @TLAModel
+                struct Invalid {
+                    private(set) var value = 0
+                    @Action mutating func tick() { value += 1 }
+                    @Temporal var claim: TemporalProperty { \(condition) }
+                }
+                """, declarationNamed: "Invalid")
         }
     }
 }

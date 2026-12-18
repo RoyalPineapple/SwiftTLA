@@ -16,13 +16,9 @@ struct SpecificationSourceAuthorityTests {
         let model = try declaration("""
         \(keyDeclaration)
         typealias Links = [Key: Key]
-        struct State {
-            var values: [Key: Int] = [.first: 1, .second: 2]
-            var links: Links = [.first: .second, .second: .first]
-        }
-        static var spec: TLASpec {
-            #spec(State.self, named: "DictionaryKeyIdentity") { _ in }
-        }
+        private(set) var values: [Key: Int] = [.first: 1, .second: 2]
+        private(set) var links: Links = [.first: .second, .second: .first]
+        @Action mutating func stay() throws { try #when(true) }
         """)
         let verified = try ModelSourceCompiler.parseAndVerify(model)
         let variable = try #require(verified.program.layout.variables.first { $0.declaration.name == "values" })
@@ -56,73 +52,18 @@ struct SpecificationSourceAuthorityTests {
 
     @Test("conditional branches retain the declared union instead of narrowing to one alternative", arguments: [false, true])
     func conditionalUnionContext(_ reverse: Bool) throws {
-        let branches = reverse ? "then: value.expr, else: Value.first(1)" : "then: Value.first(1), else: value.expr"
+        let branches = reverse ? "true ? value : Value.first(1)" : "true ? Value.first(1) : value"
         let model = try declaration("""
         typealias Value = OneOf<Int, Bool>
-        struct State { var value: Value = Value.second(false) }
-        enum Step: String, CaseIterable, Sendable { case update, Terminating }
-        static var spec: TLASpec {
-            #spec(State.self, actions: Step.self, named: "ConditionalUnion") { state in
-                let value = state.value
-                Algorithm("conditionalUnion", label: "ConditionalUnion") {
-                    Do(Step.update) {
-                        let selected = If(true, \(branches))
-                        Assign(value, to: selected)
-                    }
-                }
-            }
+        private(set) var value: Value = Value.second(false)
+        @Action mutating func update() {
+            let selected = \(branches)
+            value = selected
         }
         """)
         let verified = try ModelSourceCompiler.parseAndVerify(model)
         let variable = try #require(verified.program.layout.variables.first { $0.declaration.name == "value" })
         #expect(verified.program.variableTypes[variable.id] == .oneOf(.int, .bool))
-    }
-
-    @Test("Initializers retain their declared type through parentheses", arguments: [
-        ("SetExpr<Entry>.literal()", "SetExpr<Entry>"),
-        ("Function<Key, Entry>.literal()", "Function<Key, Entry>"),
-        ("Function<Key, Bool>.mapping { _ in true }", "Function<Key, Bool>"),
-        ("Pair<Int, String>.literal(1, \"one\")", "Pair<Int, String>"),
-        ("ZeroBasedSequence<Int>.filled(with: 0, count: 2)", "ZeroBasedSequence<Int>"),
-        ("SetExpr<Int>()", "SetExpr<Int>"),
-        ("SetExpr<Int>(1, 2)", "SetExpr<Int>"),
-        ("SwiftTLA.SetExpr<Mode>(Mode.idle)", "SwiftTLA.SetExpr<Mode>"),
-        ("Mode.idle", "Mode"),
-        ("OneOf<Int, String>.first(1)", "OneOf<Int, String>"),
-        ("1", "Int"),
-        ("true", "Bool"),
-        ("\"literal\"", "String")
-    ])
-    func initializerResultTypes(_ source: String, _ expected: String) throws {
-        let scalar: (CompiledValueType, CompiledValue)? = switch expected {
-        case "Int": (.int, .integer(1))
-        case "Bool": (.bool, .boolean(true))
-        case "String": (.string, .string("literal"))
-        default: nil
-        }
-        for shadowsPrimitiveNames in [false, true] {
-            let names = shadowsPrimitiveNames ? ["Int", "Bool", "String"] : []
-            let metadata = SourceTypeMetadata(enums: [
-                .init(typeName: "Mode", cases: [(name: "idle", value: .string("idle"))])
-            ] + names.map { .init(typeName: $0, cases: [(name: "other", value: .string("other"))]) })
-            let parser = ParserSession(sourceTypes: metadata)
-            for depth in [0, 1, 8] {
-                let parenthesized = String(repeating: "(", count: depth) + source + String(repeating: ")", count: depth)
-                let expression = try #require(Parser.parse(source: parenthesized).statements.first?.item.as(ExprSyntax.self))
-                guard let scalar else {
-                    #expect(parser.initialValueTypeName(from: expression) == expected)
-                    continue
-                }
-                let specification = ModelParser.parseSpecClosure(named: "InitializerResultTypes",
-                    try parseSpecTestClosure("{ let value = Var(\"value\", \(parenthesized)) }"),
-                    sourceTypes: metadata)
-                try #require(specification.diagnostics.isEmpty)
-                let compilation = try specification.compile()
-                let program = try IRProgram(inputs: SourceTypeResolver(metadata: metadata).resolve(in: compilation))
-                let variable = try #require(program.layout.variables.first { $0.declaration.name == "value" })
-                #expect(program.variableTypes[variable.id] == scalar.0)
-            }
-        }
     }
 
     @Test("Subscript operations follow lexical types through renaming and shadowing")
@@ -181,20 +122,19 @@ struct SpecificationSourceAuthorityTests {
 
     @Test("Initial domains retain lexical bindings, declared types, and formal variable names", arguments: [false, true])
     func initialDomainsUseDeclarationContext(_ inAlgorithm: Bool) throws {
-        let step = "Do(Label.stay) { state.selected.set(state.selected) }"
-        let body = inAlgorithm
-            ? "let scopedDomain = Algorithm(label: \"ScopedDomain\") { \(step) }; scopedDomain"
-            : step
+        let step = inAlgorithm
+            ? """
+              @Process("scopedDomain") private static func run() async throws { try await stay() }
+              @Step private mutating func stay() throws { try #when(true) }
+              """
+            : "@Action mutating func stay() throws { try #when(true) }"
         let model = try declaration("""
-        struct State { @TLAName("stored") var selected: Int }
-        enum Label: String, CaseIterable, Sendable { case stay, Terminating }
-        static var spec: TLASpec {
-            #spec(State.self, actions: Label.self, named: "ScopedDomain") { (scope: SpecificationScope) in
-                let options = SetExpr<Int>.literal(1, 2)
-                let state = State.initially(in: scope, selected: .oneOf(options))
-                \(body)
-            }
+        @TLAName("stored") private(set) var selected: Int
+        init() {
+            let options: Set<Int> = [1, 2]
+            selected = #anyOf(options)
         }
+        \(step)
         """)
         let program = try ModelSourceCompiler.parseAndVerify(model).program
         let variable = try #require(program.layout.variables.first { $0.declaration.name == "selected" })
@@ -210,21 +150,23 @@ struct SpecificationSourceAuthorityTests {
     @Test("Tuple shape survives source bindings, state initialization, and invariant locals")
     func invariantLocalsPreserveTypes() throws {
         let model = try declaration(#"""
-        static var spec: TLASpec {
-            #spec("ScopedTuple") { scope in
-                let initial = TupleExpr<Int>.literal(1, 2)
-                let items = Var<TupleExpr<Int>>("stored", initial)
-                Invariant("Length") {
-                    let sequence = items.expr
-                    sequence.count == 2
-                }
-                SwiftTLA.Action("stay") { items.stays }
-            }
+        @TLAName("stored") private(set) var items: [Int] = [1, 2]
+        @TLAName("Length") @Invariant var length: Bool {
+            let sequence = items
+            return sequence.count == 2
         }
+        @Action mutating func stay() throws { try #when(true) }
         """#)
         let program = try ModelSourceCompiler.parseAndVerify(model).program
         let invariant = try #require(program.behavior.invariants.first)
-        #expect(invariant.predicate.expression.children.first?.operation == .tupleLength)
+        // The local keeps the array's shape, so its count is a sequence length wherever the local binding puts it.
+        var pending = [invariant.predicate.expression]
+        var lengths = 0
+        while let expression = pending.popLast() {
+            if expression.operation == .tupleLength { lengths += 1 }
+            pending += expression.children
+        }
+        #expect(lengths == 1)
     }
 
     @Test("Contextual enum cases cannot resolve through another enum", arguments: [false, true])
@@ -334,60 +276,6 @@ struct SpecificationSourceAuthorityTests {
         }
     }
 
-    @Test("Direct specification getters retain their inline declaration")
-    func directGettersAreAdmitted() throws {
-        let getters = [
-            "#spec(\"Authority\") {}",
-            "return #spec(\"Authority\") {}",
-            "get { #spec(\"Authority\") {} }",
-            "get { return #spec(\"Authority\") {} }",
-            "#spec(\"Authority\", scoped: { scope in })"
-        ]
-        for getter in getters {
-            let declaration = try declaration("static var spec: TLASpec { \(getter) }")
-            let source = try #require(try ModelSourceCompiler.findSpec(
-                in: declaration.memberBlock.members, defaultName: declaration.name.text))
-            #expect(source.name == "Authority")
-        }
-    }
-
-    @Test("Runtime getter statements cannot change the compiled declaration")
-    func executableGettersAreRejected() throws {
-        let getters = [
-            "recordAccess(); return #spec(\"Authority\") {}",
-            "if dynamicFlag { return otherSpec }; return #spec(\"Authority\") {}",
-            "return #spec(\"Authority\") {}; recordAccess()",
-            "defer { recordAccess() }; return #spec(\"Authority\") {}",
-            "let ignored = makeValue(); #spec(\"Authority\") {}",
-            "get { recordAccess(); return #spec(\"Authority\") {} }",
-            "get { #spec(\"Authority\") {} } set { recordAccess() }",
-            "get async { #spec(\"Authority\") {} }",
-            "dynamicFlag ? otherSpec : #spec(\"Authority\") {}",
-            "#spec(\"Authority\", makeBuilder())",
-            "#spec(\"Authority\", ignored: makeValue()) {}",
-            "#spec(\"Authority\") {} ignored: {}"
-        ]
-        for getter in getters {
-            try expectRejection("static var spec: TLASpec { \(getter) }")
-        }
-    }
-
-    @Test("A model getter rejects the superseded TLASpec builder form")
-    func builderGetterIsRejected() throws {
-        try expectRejection("static var spec: TLASpec { TLASpec(\"Authority\") {} }")
-    }
-
-    @Test("Specification identity requires one immutable static definition")
-    func alternateStorageIsRejected() throws {
-        for members in [
-            "var spec: TLASpec { #spec(\"Authority\") {} }",
-            "static var spec = #spec(\"Authority\") {}",
-            "static var spec: TLASpec { #spec(\"Authority\") {} }; static var spec: TLASpec { #spec(\"Other\") {} }"
-        ] {
-            try expectRejection(members)
-        }
-    }
-
     @Test("Finite domains preserve every admitted case and empty domain")
     func literalEnumDomainsArePreserved() throws {
         for (initializer, count) in [("[.second, Self.first]", 2), ("[]", 0), ("allCases", 2)] {
@@ -396,13 +284,9 @@ struct SpecificationSourceAuthorityTests {
                 case first = "e\u{301}", second = "é"
                 static let finiteValues: [Self] = \(initializer)
             }
-            static var spec: TLASpec {
-                #spec("AliasDomain") { scope in
-                    let phase = Var<Phase>("phase")
-                    Variable(phase, Phase.first)
-                    Invariant("Allowed") { phase.assuming(Phase.self) == Phase.first }
-                }
-            }
+            private(set) var phase: Phase = Phase.first
+            @Action mutating func stay() throws { try #when(true) }
+            @TLAName("Allowed") @Invariant var allowed: Bool { phase == Phase.first }
             """)
             let enums = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
             let domain = try #require(enums.first?.finiteValues)
@@ -561,14 +445,6 @@ struct SpecificationSourceAuthorityTests {
         """)
         #expect(throws: ModelMacroError.unsupportedEnumEncoding(typeName: "Datum")) {
             _ = try SourceDeclarationTypes.collectEnumVariables(from: declaration.memberBlock.members)
-        }
-    }
-
-    private func expectRejection(_ members: String) throws {
-        let declaration = try declaration(members)
-        #expect(throws: ModelMacroError.nonLiteralSpecification) {
-            _ = try ModelSourceCompiler.findSpec(
-                in: declaration.memberBlock.members, defaultName: declaration.name.text)
         }
     }
 

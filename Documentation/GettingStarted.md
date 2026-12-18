@@ -8,7 +8,7 @@ In this walkthrough you'll give SwiftTLA a small editor and one rule. If the edi
 
 ## Try it in Swift
 
-Use a macOS or Linux Swift package with a Swift Testing target. The native checker runs entirely in Swift. You can follow this guide without camera hardware or a TLA+ installation.
+Use a macOS or Linux Swift package with a Swift Testing target. The checker runs entirely in Swift. You can follow this guide without a TLA+ installation.
 
 <details>
 <summary><strong>Set up the two package products</strong></summary>
@@ -23,14 +23,15 @@ For Swift Package Manager, add this entry to your package's `dependencies` array
 .package(name: "SwiftTLA", path: "../SwiftTLA")
 ```
 
-Add both products to the dependencies of the target containing the model.
+Add both products to the dependencies of the target containing the model, and `SwiftTLATesting` to the test target.
 
 ```swift
 .product(name: "SwiftTLA", package: "SwiftTLA"),
 .product(name: "SwiftTLAMacros", package: "SwiftTLA"),
+.product(name: "SwiftTLATesting", package: "SwiftTLA"),
 ```
 
-Use a Swift 6.2 or newer toolchain for current development revisions. The package declares macOS 14 and iOS 17 deployment targets. A model with a `@Process` runs on macOS 15, iOS 18 or later. The project also exercises the portable package on Ubuntu 24.04. See the [installation rehearsal](RemoteClientRehearsal.md) for compiler and language mode details and [production readiness](ProductionReadiness.md) for release qualification.
+Use a Swift 6.2 or newer toolchain for current development revisions. The package declares macOS 14 and iOS 17 deployment targets. A model with a `@Process` runs on macOS 15, iOS 18 or later. The project also exercises the portable package on Ubuntu 24.04.
 
 </details>
 
@@ -173,21 +174,22 @@ Run this test after fixing the completion handler. The regression protects the i
 
 ## Check a model in a test
 
-`#check` runs the whole check of a model from one line of a Swift Testing test and returns a report. Add the `SwiftTLATesting` product to your test target.
+`#check` runs the whole check of a model from one line of a Swift Testing test and returns a report. `CyclingCounter` counts to 2 and resets to 0.
 
 ```swift
 import SwiftTLATesting
 import Testing
 
 @Test func holds() async throws {
-    let report = try await #check(TicketOffice.self)
-    #expect(report.distinctStates == 5)
+    let report = try await #check(CyclingCounter.self)
+    #expect(report.outcome == .held)
+    #expect(report.distinctStates == 3)
 }
 ```
 
-The report holds the outcome (`.held`, `.violated` with the claim's name, `.deadlocked`, `.stateLimitReached` or `.undetermined`), the counts of the search (`distinctStates`, `transitions` and `depth`, the deepest level reached), the claims that held, the constraints that limited the search and the fairness it assumed. Assert on it with `#expect` like any other value. A count in a test catches a change that quietly adds or loses states. A test that only needs the check to pass can write `try await #check(TicketOffice.self)` and ignore the report.
+The report holds the outcome (`.held`, `.violated` with the claim's name, `.deadlocked`, `.stateLimitReached` or `.undetermined`), the counts of the search (`distinctStates`, `transitions` and `depth`, the deepest level reached), the claims that held, the constraints that limited the search and the fairness it assumed. Assert on it with `#expect` like any other value. A count in a test catches a change that quietly adds or loses states. A test that only needs the check to pass can write `try await #check(CyclingCounter.self)` and ignore the report.
 
-The check starts from every initial state of the model. It checks every property the model declares and uses the model's own deadlock setting. Pass `configuration:` for a model with inputs and `maximumStates:` to change the limit of one million states. The configuration is copied into the check's code as written. It can use types and literals but not the test's local values.
+The check starts from every initial state of the model. It checks every claim the model declares. A reached state with no enabled step is a deadlock, reported as `.deadlocked`. Pass `configuration:` for a model with inputs and `maximumStates:` to change the limit of one million states. The configuration is copied into the check's code as written. It can use types and literals but not the test's local values.
 
 The checker runs the model's own methods. An overflow, a missing dictionary key or a failed `precondition` in an action stops the process that runs it. For this reason `#check` runs the check in a child process. A broken property or a search that does not finish fails the test with the check's report, and `#check` still returns the report. A stop in an action fails the test with the action, its arguments, the state it started from and the trace to that state. That search did not finish, so there is no report: `#check` throws `CheckReportUnavailable` after it records the failure. `#check` runs on macOS and Linux test targets. On other platforms it records an issue, checks nothing and throws.
 
@@ -195,7 +197,7 @@ The checker runs the model's own methods. An overflow, a missing dictionary key 
 
 Add the two products to your feature target and move `SaveBadge` there. Keep `import Testing` and both tests in the test target. Use `@testable import` with your feature module’s name and import SwiftTLA in the test file. Give the editor one owner for its machine. A SwiftUI view can read `editor.state.clean` to draw the badge.
 
-When the user taps Save, call `try editor.send(.save)` and capture the revision and document contents before starting the write. When the write succeeds, send `.finished` back to that same owner. The generated machine runs the transition code the checker explored. Your app handles the actual file write.
+When the user taps Save, call `try editor.send(.save)` and capture the revision and document contents before starting the write. When the write succeeds, send `.finished` back to that same owner. The generated machine runs your own `finished()` method, the one the checker explored. Your app handles the actual file write.
 
 This example deliberately stops after two edits. Before using it in a real editor, decide how to handle failures, cancellation, retries and late replies. If two writes can overlap, carry a request ID in each completion. This model assumes one outstanding write and a single successful callback for it.
 
@@ -203,21 +205,21 @@ This example deliberately stops after two edits. Before using it in a real edito
 
 ## What did the check establish?
 
-In the editor test, the checker starts from **one empty editor**. It checks **one invariant**. It considers every enabled step from each reachable snapshot until it finds a violation, finishes, or hits the limit. Deadlock checking is off because an idle editor with no remaining edits is allowed.
+A check covers the starts, the configuration and the state limit it was given, and nothing else. Read the report's outcome before you read its counts.
 
-| Result | What you can say |
+| Outcome | What you can say |
 |---|---|
-| Counterexample | “These steps break the rule.” Check whether public dispatch can reproduce them. |
-| Exhausted, selected rule satisfied | “The rule held throughout this search, with these starts and assumptions.” |
-| State limit reached | “The search stopped with work left.” |
-| No failure in a simulation | “The sampled runs didn't expose a failure.” |
-| Expected violation found | “The test passed because the property failed as expected.” |
+| `.violated(claim)` | "These steps break the claim." The issue at the `#check` shows the trace. |
+| `.deadlocked` | "A reached state has no enabled step." |
+| `.held` | "Every claim held in every state this search could reach, from these starts and with this configuration." |
+| `.stateLimitReached` | "The search stopped with work left." Nothing is established. |
+| `.undetermined(claim)` | "The search finished, but the checker could not decide this claim." |
 
-For larger models, a `VIEW` can group different snapshots under one search key. A result over those representatives can miss a difference that matters to your rule. And if an action has several distinct possible outcomes, the checker can explore them while public `send` refuses to choose. The [checking and replay guide](GeneratedMachines.md#understand-a-failure) explains both cases.
+A `@Reachable` claim holds when the search reached it; it is then listed in `claimsHeld`. A `@StateView` merges snapshots it treats as the same, so a result over those representatives can miss a difference that matters to your rule. Constraints and fairness limit what was explored: the report lists both.
 
 ## Next steps
 
 - [Read the camera workflow](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift#L104-L114) to see how an app distinguishes successive recording attempts and their callbacks.
 - [Explore generated machines](GeneratedMachines.md) for action arguments, SwiftUI, actors and effects.
 - [Compare independent steps and algorithms](ModelAuthoring.md#independent-atomic-steps) to choose when order belongs in the model.
-- [Export a TLA+ module](GeneratedMachines.md#export-formal-artifacts) to explore the same rules with TLC.
+- [Check several models together](CheckingMachinesTogether.md) when one model's outputs are another's inputs.

@@ -212,11 +212,9 @@ struct PublishedPortCompilerTests {
 
     /// A model that imports the bundled Util module and assigns the value to its one variable.
     private func utilUser(_ value: StateExpr) -> TLASpec {
-      TLASpec("UtilUser") {
-        Import(KeyValueStoreUtil.module)
-        Var("total", 0)
-        Action("reduce") { ActionExpr.assign(.named("total"), value) }
-      }
+      canonicalTestSpec(variables: [("total", .value(.int(0)))],
+        actions: [("reduce", .assign(.named("total"), value), [])],
+        imports: [KeyValueStoreUtil.module])
     }
 
     @Test("the bundled KeyValueStore Util module preserves its upstream imports")

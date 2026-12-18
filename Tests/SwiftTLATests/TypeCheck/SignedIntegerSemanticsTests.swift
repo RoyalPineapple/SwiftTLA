@@ -46,9 +46,9 @@ import Testing
         }
         for (value, expected) in radixBoundaries {
             #expect(TLAValue.int(value).description == expected)
-            let specification = TLASpec("MinimumIntegerLiteral") {
-                Variable(Var<Int>("minimum"), value)
-            }
+            let specification = TLASpec(name: "MinimumIntegerLiteral", variables: [NamedVar(
+                name: "minimum", initialization: .value(.int(value)), generatedSwiftType: "Int", origin: .source)],
+                actions: [], invariants: [])
             let compilation = try specification.compile()
             let field = try #require(compilation.layout.testVariableID(named: "minimum"))
             do {

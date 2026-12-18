@@ -1,5 +1,3 @@
-import CompilerFixtures
-import SwiftTLAMacros
 import SwiftTLACompilerSupport
 import Testing
 import SwiftParser
@@ -8,25 +6,7 @@ import SwiftSyntax
 @testable import SwiftTLAModelExpansion
 @testable import SwiftTLACompiler
 
-@_TLAState
-@_FixtureState private struct SetDomainFixtureState {
-    var value: Int
-}
-
 struct SetConfigurationTests {
-    @Test("An authored field accepts an empty, singleton, or multiple-value initial domain")
-    func acceptsFieldDomains() throws {
-        for values: Set<Int> in [[], [1], [1, 2]] {
-            let scope = SpecificationScope()
-            _ = SetDomainFixtureState.initially(in: scope, value: .oneOf(values))
-            let declarations = scope.declarations
-            try #require(declarations.count == 1)
-            let declaration = declarations[0]
-            #expect(declaration.name == "value")
-            #expect(declaration.initialization == .memberOf(values.stateExpr))
-        }
-    }
-
     @Test("Swift set parameters preserve generated types across scenario populations")
     func variesPopulation() throws {
         let scenarios = try SetConfiguredMachine.scenarios()
@@ -75,21 +55,7 @@ struct SetConfigurationTests {
         #expect(Set<Int>(formalValue: .tuple([.int(1)])) == nil)
         let collision: Set<CollidingSetMember> = [.init(id: 1), .init(id: 2)]
         #expect(collision.sourceIssue != nil)
-        guard case .sourceIssue = collision.stateExpr else {
-            Issue.record("Lossy set projection must fail before lowering")
-            return
-        }
         #expect(Set<CollidingSetMember>(formalValue: .set([.int(1)])) == nil)
-        let parameter = ModelParameter<Set<CollidingSetMember>>(reference: .init(name: "members"))
-        let binding = Bind(parameter, to: collision)
-        #expect(binding.value == collision.stateExpr)
-        let scope = SpecificationScope()
-        let variable = scope._registerField("members", tlaName: nil, label: nil, fixedValue: collision)
-        guard case .expression(.sourceIssue) = scope.declarations[0].initialization else {
-            Issue.record("A variable initializer discarded the invalid set diagnostic")
-            return
-        }
-        #expect(variable.becomes(collision) == .assign(.named("members"), collision.stateExpr))
     }
 
     @Test("set types and parameter identities survive lowering")

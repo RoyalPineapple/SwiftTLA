@@ -93,14 +93,7 @@ Try a regular authoring mistake. Change `booked.count` to
 should flag the unrecognized field at the invariant. Restore `booked` and run
 again.
 
-## Inspect the formal inputs
-
-Open `TicketOfficeExports/without-reservation` and
-`TicketOfficeExports/with-reservation` under the client directory. Each contains
-the compiler's emitted module, any emitted dependencies and its selected CFG.
-Compare the `reserveFirst` binding and the selection of `oneSeat`. You can give
-each module and its matching configuration to TLC independently. The command
-above runs the Swift checker and exports the formal inputs.
+## Next
 
 Open the [macOS Ticket Office app](../Examples/ApplePlatformExamples/README.md#ticket-office)
 to drive the same actor through the UI. For different models, try

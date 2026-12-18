@@ -28,30 +28,4 @@ struct ScopedInvariantTests {
         #expect(!cfg.contains("INVARIANT unvisited"))
         #expect(try syntaxSpecification(ScopedInvariantMachine.self, in: "ScopedInvariantFixtures.swift").identity == syntaxSpecification(ScopedInvariantMachine.self, in: "ScopedInvariantFixtures.swift").identity)
     }
-
-    @Test("missing, duplicate, and bare forward definitions are rejected", arguments: 0..<3)
-    func rejectsInvalidRegistration(variant: Int) throws {
-        let registration = ["", "let safe = Invariant { true }\nsafe\nsafe", "let safe = Invariant()"][variant]
-        let parsed = ModelParser.parseSpecClosure(named: "Invalid", try parseSpecTestClosure("""
-        {
-            \(registration)
-            let check = Validation(label: "Check") {}.checking(only: [safe])
-            check
-        }
-        """))
-        #expect(throws: (any Error).self) { try parsed.compile() }
-    }
-
-    @Test("a handle names its declaration and survives direct builder registration")
-    func registersSameReference() throws {
-        let handle = Invariant("safe") { true }
-        #expect(handle.name == "safe")
-        let spec = TLASpec("Direct") {
-            handle
-            Validation("Check") {}.checking(only: [handle])
-        }
-        let compiled = try spec.compile()
-        let program = try IRProgram(inputs: SourceTypeResolver().resolve(in: compiled))
-        #expect(program.behavior.validationScenarios.count == 1)
-    }
 }

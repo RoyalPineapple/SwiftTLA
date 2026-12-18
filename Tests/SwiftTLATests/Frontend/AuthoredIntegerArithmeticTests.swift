@@ -35,28 +35,12 @@ import Testing
         #expect(client.output == "[-4, -10, -21, -2, -1, 7]\n[-4, -10, -21, -2, -1, 7]\n-7 3\n")
     }
 
-    @Test("The Swift remainder operator rejects a formal Boolean operand")
-    func rejectsNonIntegerRemainderOperand() throws {
-        let client = try runExternalGeneratedConsumer("""
-        import SwiftTLA
-        @main struct Client {
-            static func main() {
-                _ = Expr<Int>(7) % Expr<Bool>(true)
-            }
-        }
-        """)
-        try #require(client.status != 0)
-        #expect(client.output.split(separator: "\n").contains {
-            $0.contains("GeneratedConsumer.swift:4:") && $0.contains(": error:")
-        }, "\(client.output)")
-    }
-
     @Test("Swift division has the same result in raw, typed, state-dependent, and helper expressions")
     func divisionAcrossPlacements() throws {
         let dividend = 5
         let divisor = -2
         let expected = dividend / divisor
-        for action: SignedDivisionOutputModel.Action in [.divide, .formalDivide, .formalLocal, .rawLocal, .stateDivide, .helperDivide] {
+        for action: SignedDivisionOutputModel.Action in [.divide, .rawLocal, .stateDivide, .helperDivide] {
             var machine = try SignedDivisionOutputModel.Machine.makeMachine()
             try machine.send(action)
             #expect(machine.state.quotient == expected, "\(action)")
@@ -79,24 +63,25 @@ import Testing
         }
     }
 
-    @Test("Int.min remainder by minus one fails before committing an update")
-    func remainderOverflow() throws {
-        var machine = try SignedModuloOutputModel.Machine.makeMachine()
-        let before = machine.snapshot
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.remainder, operands: [Int.min, -1])) {
-            try machine.send(.overflowRemainder)
+    #if os(macOS) || os(Linux)
+    @Test("Int.min remainder by minus one in the author's action stops the process")
+    func remainderOverflow() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            var machine = try? SignedModuloOutputModel.Machine.makeMachine()
+            try? machine?.send(.overflowRemainder)
         }
-        #expect(machine.snapshot == before)
     }
+    #endif
 
     @Test("Checked Swift quotient and remainder agree with plain Swift across signs and integer limits")
     func signedMachineIntegers() throws {
         let inputs = [Int.min, -7, -1, 0, 1, 7, Int.max]
         for dividend in inputs {
             for divisor in inputs where divisor != 0 && (dividend != .min || divisor != -1) {
-                let lhs = Expr<Int>(dividend)
-                #expect(try compiledValue((lhs / divisor).raw) == .int(dividend / divisor))
-                #expect(try compiledValue((lhs % divisor).raw) == .int(dividend % divisor))
+                let lhs = StateExpr.int(dividend)
+                #expect(try compiledValue(.swiftQuotient(lhs, .int(divisor))) == .int(dividend / divisor))
+                #expect(try compiledValue(.swiftRemainder(lhs, .int(divisor))) == .int(dividend % divisor))
             }
         }
     }

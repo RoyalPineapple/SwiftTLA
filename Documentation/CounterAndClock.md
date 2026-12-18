@@ -2,7 +2,7 @@
 
 To use SwiftTLA, add the `SwiftTLA` and `SwiftTLAMacros` library products to
 your SwiftPM target. The [external example package](../Tests/Fixtures/GeneratedMachineDocumentation/Package.swift)
-shows the dependencies for an app and for a tool that exports TLA+.
+shows the dependencies for an app and its tests.
 
 ## Write and run your first action
 
@@ -126,11 +126,10 @@ public enum ClockChecks {
 }
 ```
 
-Three declarations describe the clock.
+Two declarations describe the clock.
 
 - **Where can it start?** The three `#anyOf` expressions admit every combination of the ranges. `ClockModel.initial` picks midnight for a call to `makeMachine()` with no arguments.
 - **What must stay true?** `validTime` checks the reached state after each tick as well as the initial state. If the midnight branch writes hour 24, the invariant catches it.
-- **What should a caller see?** `midnightRollover` sends one public `.tick` from 23:59:59 and expects 00:00:00. `ClockChecks.clockCorrectness.checkPublicActions()` runs that interaction.
 
 ## Run the generated machine
 
@@ -145,27 +144,22 @@ print(clock.state)
 // State(hour: 16, minute: 20, second: 0)
 ```
 
-## Check and replay a midnight tick
+## Check the clock
 
-Start the clock at 23:59:59 and select its `validTime` invariant. This check
-explores up to ten states from that one start. A counterexample contains the
-initial snapshot and the action and snapshot for each step that follows.
-Replay follows those steps and returns a clock at the failure. The starting clock stays at 23:59:59.
+Check every start of the clock in a Swift Testing test. The test target needs
+the `SwiftTLATesting` product.
 
 ```swift
-let start = try ClockModel.Machine.makeMachine(.init(hour: 23, minute: 59, second: 59))
-let report = try start.checkReport(properties: [.validTime], checkDeadlock: false, maximumStates: 10)
-print(report)
-if case .counterexample(let witness) = report.outcome {
-    let failedClock = try start.replay(witness)
-    print(failedClock.state)
+@Test func clockKeepsValidTime() async throws {
+    let report = try await #check(ClockModel.self)
+    #expect(report.outcome == .held)
 }
 ```
 
 To see a failure, replace `hour = hour == 23 ? 0 : hour + 1` with
-`hour += 1`. One `.tick` now takes the clock to hour 24,
-minute 0, second 0. Restore the reset and the same tick reaches 00:00:00.
-The fixed clock continues ticking, so the ten-state check reaches its limit.
+`hour += 1`. One `.tick` from 23:59:59 now takes the clock to hour 24,
+minute 0, second 0, and the check fails at `validTime` with the trace to that
+state. Restore the reset and the check holds again.
 
 ## Use the machine in SwiftUI
 
@@ -222,25 +216,3 @@ machine when pressed and stores it after a successful send. A failed action thro
 leaves the machine state unchanged, and gives the view a diagnostic to display.
 Use the generated actor for shared asynchronous state. It stores the same
 generated machine behind actor isolation.
-
-## Check the exported model with TLC
-
-In a verification tool that depends on `SwiftTLACompiler`, pass the
-clock’s source file and the same typed validation selection to the compiler.
-
-```swift
-import SwiftTLACompiler
-
-let compiled = try CompiledModel(contentsOf: clockSourceURL, declarationNamed: "ClockModel")
-let bundle = try compiled.render(validation: ClockChecks.clockSafety).tlaBundle
-```
-
-Here `clockSourceURL` points to the file containing `ClockModel`. The module
-defines the clock’s transitions, and its CFG selects `validTime`. The app can
-keep using `clock.send(.tick)` without loading either file.
-[Formal export guide](GeneratedMachines.md#export-formal-artifacts)
-
-For finite corpus cases, the validation pipeline compares initial states and
-labeled transitions from the native machine and TLC. Each result applies to
-the configuration and properties checked.
-[Graph comparisons](FiniteGraphComparison.md)

@@ -15,6 +15,11 @@ struct ProcedureLoweringTests {
         )
     }
 
+    /// A module whose only content is the source algorithm `model`, as the process reader produces it.
+    private func algorithmSpecification(_ model: AlgorithmModel) -> TLASpec {
+        TLASpec(name: model.name, variables: [], actions: [], invariants: [], sourceAlgorithms: [Algorithm(model: model)])
+    }
+
     @Test("compiled Algorithm identity alpha-normalizes local statement binders")
     func compiledAlgorithmIdentityAlphaNormalizesScopedBinders() throws {
         func model(letName: String, withName: String, chooseName: String) -> AlgorithmModel {
@@ -35,29 +40,23 @@ struct ProcedureLoweringTests {
             )
         }
 
-        let parsed = try TLASpec("ScopedFidelity") {
-            Algorithm(model: model(letName: "first", withName: "second", chooseName: "third"))
-        }.compile()
-        let built = try TLASpec("ScopedFidelity") {
-            Algorithm(model: model(letName: "x", withName: "y", chooseName: "z"))
-        }.compile()
+        let parsed = try algorithmSpecification(model(letName: "first", withName: "second", chooseName: "third")).compile()
+        let built = try algorithmSpecification(model(letName: "x", withName: "y", chooseName: "z")).compile()
         #expect(parsed.identity == built.identity)
     }
 
     @Test("Different assigned values have different compiled identities")
     func differentAlgorithmsHaveDifferentCompiledIdentities() throws {
         func compilation(assigning value: Int) throws -> LoweredModule {
-            try TLASpec("FidelityDifference") {
-                Algorithm(model: AlgorithmModel(
-                    name: "FidelityDifference",
-                    components: [
-                        .shared(.init(root: "output", initialization: .value(.int(0)))),
-                        .step(.init(label: .init(name: "start"), statements: [
-                            .set(target: .root("output"), value: .int(value))
-                        ]))
-                    ]
-                ))
-            }.compile()
+            try algorithmSpecification(AlgorithmModel(
+                name: "FidelityDifference",
+                components: [
+                    .shared(.init(root: "output", initialization: .value(.int(0)))),
+                    .step(.init(label: .init(name: "start"), statements: [
+                        .set(target: .root("output"), value: .int(value))
+                    ]))
+                ]
+            )).compile()
         }
         #expect(try compilation(assigning: 1).identity != compilation(assigning: 2).identity)
     }
@@ -87,7 +86,7 @@ struct ProcedureLoweringTests {
         )
 
         #expect(AlgorithmValidator.validate(model).isEmpty)
-        let spec = TLASpec(model.name) { Algorithm(model: model) }
+        let spec = algorithmSpecification(model)
         let compilation = try spec.compile()
         let rendered = try compilation.productExport().tlaBundle.root.tla
         #expect(rendered.contains("pc' = \"enter\""))

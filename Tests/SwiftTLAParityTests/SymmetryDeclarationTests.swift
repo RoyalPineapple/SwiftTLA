@@ -5,12 +5,16 @@ import Testing
 struct SymmetryDeclarationTests {
   @Test("Ordinary integers cannot be selected as TLC model values")
   func symmetryTLAOutput() throws {
-    let spec = TLASpec("SymOut") {
-      let x = Var<Int>("x")
-      Variable(x, in: Set([1, 2, 3]))
-      Invariant("TypeOK") { x >= 1 }
-      Symmetry("x", [1, 2, 3] as Set<Int>)
-    }
+    let spec = TLASpec(
+      name: "SymOut",
+      variables: [NamedVar(
+        name: "x", initialization: .memberOf(.setLiteral([.value(1), .value(2), .value(3)])),
+        generatedSwiftType: "Int", origin: .source
+      )],
+      actions: [],
+      invariants: [NamedStatePredicate(name: "TypeOK", body: .greaterOrEqual(.variable("x"), .value(1)))],
+      symmetrySets: [SymmetrySet(variableName: "x", values: [.int(1), .int(2), .int(3)])]
+    )
     let rendered = try spec.compile().productExport()
     let tla = rendered.tlaBundle.tla
     #expect(tla.contains("EXTENDS Integers, FiniteSets, Sequences, TLC"))
@@ -24,12 +28,8 @@ struct SymmetryDeclarationTests {
 
   @Test("Direct symmetry names and domains are validated during compilation")
   func invalidDirectSymmetryFailsCompilation() {
-    let invalidName = TLASpec("InvalidSymmetryName") {
-      Symmetry("not-a-name", [1] as Set<Int>)
-    }
-    let emptyDomain = TLASpec("EmptySymmetryDomain") {
-      Symmetry("empty", Set<Int>())
-    }
+    let invalidName = symmetryOnly("InvalidSymmetryName", [SymmetrySet(variableName: "not-a-name", values: [.int(1)])])
+    let emptyDomain = symmetryOnly("EmptySymmetryDomain", [SymmetrySet(variableName: "empty", values: [])])
 
     assertInvalidSymmetry(invalidName, path: "symmetrySets[0].name")
     assertInvalidSymmetry(emptyDomain, path: "symmetrySets[0].values")
@@ -37,20 +37,21 @@ struct SymmetryDeclarationTests {
 
   @Test("Direct symmetry rendered names cannot collide with declarations")
   func directSymmetryRenderedNameCollisionFailsCompilation() {
-    let collision = TLASpec("SymmetryCollision") {
-      FormalDefinition("Symmowner", parameters: [], body: .value(.bool(true)))
-      Symmetry("owner", [1, 2] as Set<Int>)
-    }
+    let collision = TLASpec(
+      name: "SymmetryCollision", variables: [], actions: [], invariants: [],
+      formalOperatorDefinitions: [FormalOperatorDefinition(name: "Symmowner", parameters: [], body: .value(.bool(true)))],
+      symmetrySets: [SymmetrySet(variableName: "owner", values: [.int(1), .int(2)])]
+    )
 
     assertInvalidSymmetry(collision, path: "symmetrySets[0].renderedName")
   }
 
   @Test("Direct symmetry domains must be disjoint")
   func overlappingDirectSymmetryFailsCompilation() {
-    let overlap = TLASpec("OverlappingSymmetry") {
-      Symmetry("left", [1, 2] as Set<Int>)
-      Symmetry("right", [2, 3] as Set<Int>)
-    }
+    let overlap = symmetryOnly("OverlappingSymmetry", [
+      SymmetrySet(variableName: "left", values: [.int(1), .int(2)]),
+      SymmetrySet(variableName: "right", values: [.int(2), .int(3)])
+    ])
 
     assertInvalidSymmetry(overlap, path: "symmetrySets[1].values")
   }
@@ -79,6 +80,10 @@ struct SymmetryDeclarationTests {
     ).compile()
     let rendered = try compilation.productExport().tlaBundle.tla
     #expect(rendered.contains("Symmvalue == Permutations({1, 2})"))
+  }
+
+  private func symmetryOnly(_ name: String, _ symmetrySets: [SymmetrySet]) -> TLASpec {
+    TLASpec(name: name, variables: [], actions: [], invariants: [], symmetrySets: symmetrySets)
   }
 
   private func assertInvalidSymmetry(_ spec: TLASpec, path: String) {

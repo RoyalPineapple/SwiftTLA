@@ -1,39 +1,19 @@
-import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum SignedModuloOutputModel: Sendable {
-    @_FixtureState struct State {
-        var dividend: Int = -5
-        var remainder: Int = 0
-    }
+/// Swift remainder with negative dividends and divisors. `minimum % minusOne` overflows and stops the program.
+@TLAModel
+struct SignedModuloOutputModel {
+    private(set) var dividend: Int = -5
+    private(set) var remainder: Int = 0
+    private(set) var minimum: Int = Int.min
+    private(set) var minusOne: Int = -1
 
-    enum Action: String, CaseIterable, Sendable {
-        case modulo
-        case literalModulo
-        case negativeModulo
-        case zeroModulo
-        case overflowRemainder
-    }
+    @Action mutating func modulo() { remainder = dividend % 2 }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, named: "SignedModuloOutputModel") { state in
-            Do(Action.modulo) {
-                Assign(state.remainder, to: state.dividend % 2)
-            }
-            Do(Action.literalModulo) {
-                Assign(state.remainder, to: Expr<Int>(-5) % 2)
-            }
-            Do(Action.negativeModulo) {
-                Assign(state.remainder, to: Expr<Int>(3) % -2)
-            }
-            Do(Action.overflowRemainder) {
-                Assign(state.remainder, to: Expr<Int>(Int.min) % -1)
-            }
-            Do(Action.zeroModulo) {
-                Assign(state.remainder, to: Expr<Int>(3) % 0)
-            }
-        }
-    }
+    @Action mutating func literalModulo() { remainder = -5 % 2 }
+
+    @Action mutating func negativeModulo() { remainder = 3 % -2 }
+
+    @Action mutating func overflowRemainder() { remainder = minimum % minusOne }
 }

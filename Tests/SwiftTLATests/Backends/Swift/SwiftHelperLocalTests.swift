@@ -2,9 +2,9 @@ import SwiftTLA
 import Testing
 
 struct SwiftHelperLocalTests {
-    @Test("Formal LET and skipped helper calls stay lazy, and a valid Swift local succeeds")
-    func preservesFormalAndSkippedLocalEvaluation() throws {
-        for action: SwiftHelperLocalsModel.Action in [.formal, .skipped, .success] {
+    @Test("A skipped helper call stays lazy, and a valid Swift local succeeds")
+    func preservesSkippedLocalEvaluation() throws {
+        for action: SwiftHelperLocalsModel.Action in [.skipped, .success] {
             var machine = try SwiftHelperLocalsModel.Machine.makeMachine()
             try machine.send(action)
             #expect(machine.state.result == 7)

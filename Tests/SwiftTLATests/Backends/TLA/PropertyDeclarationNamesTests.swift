@@ -6,21 +6,6 @@ import UpstreamParity
 @testable import SwiftTLACompiler
 
 struct PropertyDeclarationNamesTests {
-    @Test("unbound property handles explain binding and registration")
-    func rejectsAnonymousPropertyHandle() throws {
-        for source in [
-            "{ Invariant() }",
-            "{ Reachable() }",
-            "{ let counter = Algorithm { Eventually() }; counter }"
-        ] {
-            let spec = ModelParser.parseSpecClosure(named: "AnonymousProperty", try parseSpecTestClosure(source))
-            let diagnostic = try #require(spec.diagnostics.first)
-            #expect(diagnostic.message.contains("Supply the property condition in its declaration."))
-            #expect(diagnostic.sourceSpan.location != .unavailable)
-            #expect(throws: SourceParseDiagnostic.self) { try spec.compile() }
-        }
-    }
-
     @Test("refinement binding names supply distinct identities despite equal labels",
         arguments: ["firstClaim", "Len", "Spec", "WF_claim", "SF_claim", "_1", "TRUE", "FALSE", "BOOLEAN", "STRING"])
     func derivesRefinementNames(name: String) throws {
@@ -39,15 +24,6 @@ struct PropertyDeclarationNamesTests {
         let module = try program.renderModule()
         #expect(module.configuration.refinements == program.refinements.map(\.name))
         #expect(!module.renderedModuleSource.contains("Shared label"))
-    }
-
-    @Test("invalid refinement display labels fail at their declaration", arguments: [
-        "label: 1", "label: \"\"", "label: \"text \\(1)\"", "label: \"one\", label: \"two\""
-    ])
-    func rejectsInvalidRefinementLabels(arguments: String) throws {
-        let spec = try labelledRefinements(arguments)
-        #expect(spec.diagnostics.contains { $0.message == "A property label requires one nonempty string literal without interpolation." })
-        #expect(throws: (any Error).self) { try spec.compile() }
     }
 
     private func labelledRefinements(_ arguments: String, firstName: String = "firstClaim") throws -> TLASpec {
@@ -122,29 +98,22 @@ struct PropertyDeclarationNamesTests {
         #expect(QualifiedPropertyClaims.Machine.propertyDisplayNames == QualifiedPropertyClaims.Machine.formalPropertyNames)
     }
 
-    @Test("invalid display labels fail at their declaration", arguments: [
-        "label: 1", "label: \"\"", "label: \"text \\(1)\"", "label: \"one\", label: \"two\""
-    ])
-    func rejectsInvalidLabels(arguments: String) throws {
-        let spec = ModelParser.parseSpecClosure(named: "InvalidLabel", try parseSpecTestClosure("""
-        {
-            let safe = Invariant(\(arguments)) { true }
-        }
-        """))
-        #expect(throws: (any Error).self) { try spec.compile() }
-    }
-
     @Test("property binding names preserve selections independently of labels",
         arguments: ["safe", "Len", "Spec"], ["Invariant", "Reachable", "Always"])
     func excludesLabelsFromIdentity(name: String, kind: String) throws {
         func compiled(_ label: String) throws -> LoweredModule {
-            try ModelParser.parseSpecClosure(named: "LabelIdentity", parseSpecTestClosure("""
-            { scope in
-                let count = Var<Int>("count")
-                Variable(count, 0)
-                let \(name) = \(kind)(label: "\(label)"\(kind == "Always" ? ", count == 0)" : ") { count == 0 }")
+            // The model needs an action to hold state; `stay` changes nothing.
+            let claim = kind == "Always"
+                ? "@Temporal var \(name): TemporalProperty { .always(count == 0) }"
+                : "@\(kind) var \(name): Bool { count == 0 }"
+            return try CompiledModel(fixtureSource: """
+            @TLAModel
+            struct LabelIdentity {
+                private(set) var count = 0
+                @Action mutating func stay() throws { try #when(true) }
+                @TLAName(label: "\(label)") \(claim)
             }
-            """)).compile()
+            """, declarationNamed: "LabelIdentity").specification
         }
         let first = try compiled("First label")
         #expect(first.identity == (try compiled("Second label")).identity)
@@ -169,7 +138,7 @@ struct PropertyDeclarationNamesTests {
 
     @Test("qualified property constructors share Swift names across built and generated models")
     func preservesQualifiedBindingNames() throws {
-        let scenario = try #require(try QualifiedPropertyClaims.Machine.validationScenarios().first)
+        let scenario = try #require(QualifiedPropertyClaims.scenarios().first)
         #expect(scenario.checking.properties == [.safe, .reachable, .always, .eventually, .recurring, .stable, .response])
         let run = try NativeScenarioRun(scenario, rendered: compiledFixture(QualifiedPropertyClaims.self, in: "PropertyDeclarationNamesFixtures.swift").render(validation: scenario), maximumStates: 4)
         try run.validateExpectations()

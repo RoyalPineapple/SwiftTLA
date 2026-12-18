@@ -1,7 +1,4 @@
 import Foundation
-import SwiftBasicFormat
-import SwiftParser
-import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompiler
 import Testing
@@ -9,55 +6,29 @@ import UpstreamParity
 
 struct AuthoredReadIdentityTests {
     private static let model = "DistinctWriteReadModel"
-    private static let declarations = """
-        struct State {
-            var x = 0
-            var y = 0
-            var z = 0
-        }
-        enum Action: Hashable, Sendable { case copy(other: Int) }
-        """
 
     private struct Capture {
         let name: String
         let value: String
     }
 
+    /// `z` reads `x` after the step writes 1 to it; `y` holds the argument, so a read of `y` in place of `x` gives a
+    /// different `z` only when the argument is 2.
     private func compile() throws -> CompiledModel {
-        try CompiledModel(fixtureSource: """
-            enum \(Self.model) {
-                \(Self.declarations)
-                static var spec: TLASpec {
-                    #spec(State.self, actions: Action.self) { state in
-                        Do(Action.Label.copy, over: IntRange(1, through: 2)) { other in
-                            Assign(state.x, to: 1)
-                            Assign(state.y, to: other)
-                            Assign(state.z, to: state.x)
-                        }
-                    }
+        try CompiledModel(source: """
+            @TLAModel
+            struct \(Self.model) {
+                private(set) var x = 0
+                private(set) var y = 0
+                private(set) var z = 0
+
+                @Action mutating func copy(@In(1...2) other: Int) {
+                    x = 1
+                    y = other
+                    z = x
                 }
             }
             """, declarationNamed: Self.model)
-    }
-
-    private func swiftCaptures(_ source: String) throws -> [Capture] {
-        let parsed = Parser.parse(source: source)
-        try #require(!parsed.hasError)
-        let machine = try #require(parsed.statements.compactMap { $0.item.as(StructDeclSyntax.self) }
-            .first { $0.name.text == "Machine" })
-        let step = try #require(machine.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-            .first { $0.name.text == "_step0" })
-        let evaluate = try #require(step.body?.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }
-            .first { $0.name.text == "evaluate" })
-        let captures: [Capture] = try #require(evaluate.body).statements.compactMap { item in
-            guard let binding = item.item.as(VariableDeclSyntax.self)?.bindings.first,
-                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                  name.hasPrefix("___atomic_"), let initializer = binding.initializer else { return nil }
-            return Capture(name: name, value: initializer.value.trimmedDescription)
-        }
-        try #require(captures.count == 3)
-        try #require(Set(captures.map(\.name)).count == 3)
-        return captures
     }
 
     private func tlaCaptures(_ source: String, action: String) throws -> [Capture] {
@@ -88,51 +59,6 @@ struct AuthoredReadIdentityTests {
         #expect(changed[2].value != changed[0].name)
         #expect(changed[2].value == changed[1].name)
         return mutated
-    }
-
-    @Test func equalValuesCannotSubstituteForTheAuthoredWriteDeclaration() throws {
-        let compiled = try compile()
-        let original = try compiled.nativeMembers().map { $0.formatted().description }.joined(separator: "\n")
-        let captures = try swiftCaptures(original)
-        #expect(captures[0].value == "1")
-        #expect(captures[2].value == captures[0].name)
-        let mutated = try replaceRead(in: original,
-            from: "let \(captures[2].name) = \(captures[0].name)",
-            to: "let \(captures[2].name) = \(captures[1].name)")
-        let changed = try swiftCaptures(mutated)
-        #expect(changed[2].value != changed[0].name)
-        #expect(changed[2].value == changed[1].name)
-        _ = try checkTLARead(compiled.render())
-
-        let wrong = "WrongWriteReadModel"
-        let external = """
-            import SwiftTLA
-            import SwiftTLAMacros
-            enum \(Self.model) {
-                @_TLAState
-                \(Self.declarations)
-                \(original)
-            }
-            enum \(wrong) {
-                @_TLAState
-                \(Self.declarations)
-                \(mutated.replacingOccurrences(of: Self.model, with: wrong))
-            }
-            @main struct Client {
-                static func main() throws {
-                    for other in [1, 2] {
-                        var original = try \(Self.model).Machine.makeMachine()
-                        var changed = try \(wrong).Machine.makeMachine()
-                        try original.send(.copy(other: other))
-                        try changed.send(.copy(other: other))
-                        print(original.state.x, original.state.y, original.state.z, changed.state.x, changed.state.y, changed.state.z)
-                    }
-                }
-            }
-            """
-        let client = try runExternalGeneratedConsumer(external)
-        try #require(client.status == 0, "\(client.output)")
-        #expect(client.output.split(separator: "\n") == ["1 1 1 1 1 1", "1 2 1 1 2 2"])
     }
 
     @Test(.enabled(if: pinnedTLCIsInstalled))

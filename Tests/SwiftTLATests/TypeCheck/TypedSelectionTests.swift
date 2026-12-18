@@ -213,8 +213,8 @@ struct TypedSelectionTests {
 
     @Test("An empty matching domain fails when the choice is evaluated")
     func missingSelectionFailsDuringEvaluation() throws {
-        let choice = Select(from: SetExpr<Int>.literal(1)) { _ in false }
-        #expect(throws: EvalError.noSatisfyingChoice) { try evaluateClosed(choice.stateExpr) }
+        let choice = StateExpr.choose(.setLiteral([.int(1)]), "member", .bool(false))
+        #expect(throws: EvalError.noSatisfyingChoice) { try evaluateClosed(choice) }
     }
 
     @Test("A missing String selection is an evaluation failure in TLA+")

@@ -2,70 +2,52 @@ import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ConfiguredFunctionDomainModel {
-    @_FixtureConfiguration struct Configuration {
-        package let size: Int
+/// Starts from every total function from the configured keys `0..<size` to {0, 1}; with no keys, the one empty
+/// function.
+@TLAModel(named: "ConfiguredFunctionDomainModel")
+struct ConfiguredFunctionDomainModel {
+    let size: Int
+
+    private(set) var values: [Int: Int]
+
+    init(size: Int) {
+        self.size = size
+        values = #anyOf(Dictionary.all(from: 0..<size, to: Set([0, 1])))
     }
 
-    @_FixtureState struct State {
-        var values: [Int: Int]
-    }
+    @Action mutating func keep() throws { try #when(true) }
 
-    enum Action: String, CaseIterable, Sendable {
-        case keep
-        case Terminating
-    }
+    @Invariant var total: Bool { Dictionary.all(from: 0..<size, to: Set([0, 1])).contains(values) }
 
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredFunctionDomainModel") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                values: .oneOf(Functions(
-                    from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1]))))
-
-            Algorithm("worker", label: "Worker") {
-                Do(Action.keep) { Assign(state.values, to: state.values) }
-                Invariant("total") { Functions(from: IntRange(0, through: config.size - 1), to: Set<Int>([0, 1])).contains(state.values) }
-            }
-            Validation("empty", label: "Empty") { Bind(config.size, to: 0) }
-            Validation("twoKeys", label: "Two keys") { Bind(config.size, to: 2) }
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("empty", label: "Empty", configuration: .init(size: 0), checking: [.total]),
+            .run("twoKeys", label: "Two keys", configuration: .init(size: 2), checking: [.total])
+        ]
     }
 }
 
-@TLAModel(.fixture)
-enum ConfiguredFunctionMappingModel {
-    @_FixtureConfiguration struct Configuration {
-        package let size: Int
+/// Starts from functions built over the configured keys: one reads its key, the other ignores it.
+@TLAModel(named: "ConfiguredFunctionMappingModel")
+struct ConfiguredFunctionMappingModel {
+    let size: Int
+
+    private(set) var values: [Int: Int]
+    private(set) var constants: [Int: Int]
+
+    init(size: Int) {
+        self.size = size
+        values = Dictionary(uniqueKeysWithValues: (0..<size).map { key in (key, key + size) })
+        constants = Dictionary(uniqueKeysWithValues: (0..<size).map { key in (key, -1) })
     }
 
-    @_FixtureState struct State {
-        var values: [Int: Int]
-        var constants: [Int: Int]
-    }
+    @Action mutating func keep() throws { try #when(true) }
 
-    enum Action: String, CaseIterable, Sendable {
-        case keep
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredFunctionMappingModel") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                values: .value(Dictionary<Int, Int>.mapping(
-                    over: IntRange(0, through: config.size - 1)) { key in key + config.size }),
-                constants: .value(Dictionary<Int, Int>.mapping(
-                    over: IntRange(0, through: config.size - 1)) { _ in -1 }))
-
-            Algorithm("worker", label: "Worker") {
-                Do(Action.keep) {
-                    Assign(state.values, to: state.values)
-                    Assign(state.constants, to: state.constants)
-                }
-            }
-            Validation("empty", label: "Empty") { Bind(config.size, to: 0) }
-            Validation("twoKeys", label: "Two keys") { Bind(config.size, to: 2) }
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("empty", label: "Empty", configuration: .init(size: 0), checking: []),
+            .run("twoKeys", label: "Two keys", configuration: .init(size: 2), checking: [])
+        ]
     }
 }
 

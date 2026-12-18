@@ -1,6 +1,6 @@
 # Upstream ports
 
-Each model under `Sources/UpstreamPorts` keeps the published action labels. The model declares its inputs and behavior. Its peer checks select the configuration and the properties for each run. KVsnap’s formal imports live beside it in `KeyValueStore/Modules`. The pinned upstream TLA and CFG inputs live in `Verification/FiniteGraph/fixtures`. A few fixtures are local harnesses or edited copies (for example `kvsnap/MCKVsnap.cfg`); each says so in a README or comment beside it. Seven cases (the Dining Philosophers, Readers–Writers, Bosco, and EWD840 animation ports) store a variable in a different shape from upstream, and the upstream comparison rewrites upstream states to match; see [what a match does not mean](../Documentation/FiniteGraphComparison.md#what-a-match-does-not-mean).
+Each model under `Sources/UpstreamPorts` keeps the published action labels. The model declares its inputs, behavior and claims. KVsnap’s formal imports live beside it in `KeyValueStore/Modules`. The pinned upstream TLA and CFG inputs live in `Verification/FiniteGraph/fixtures`. A few fixtures are local harnesses or edited copies (for example `kvsnap/MCKVsnap.cfg`); each says so in a README or comment beside it. Seven cases (the Dining Philosophers, Readers–Writers, Bosco, and EWD840 animation ports) store a variable in a different shape from upstream, and the upstream comparison rewrites upstream states to match.
 
 ## Where to start
 
@@ -20,7 +20,7 @@ This directory is a Swift package. It depends on SwiftTLA’s library, macros, a
 
 ## Writing a port
 
-Start with the [model authoring guide](../Documentation/ModelAuthoring.md) and the [port conventions](Sources/UpstreamPorts/AGENTS.md). In a `@TLAModel` struct, use stored variables for state and uninitialized stored constants for configuration inputs. Keep property selection in the peer scenario so several runs can share one model.
+Start with the [model authoring guide](../Documentation/ModelAuthoring.md) and the [port conventions](Sources/UpstreamPorts/AGENTS.md). In a `@TLAModel` struct, use `private(set) var` properties for state and `let` properties without a value for configuration inputs. Check each configuration with `let report = try await #check(Model.self, configuration: …)` in a test.
 
 - Use `@TLAName("Label")` on an independent `@Action` or on a process turn to preserve the reference label. In Readers–Writers, `.enqueueReadRequest(actor: 2)` appears as `TryRead` in TLA+.
 - Use `@Fair(.each) @TLAName("TryRead") @Action` to require weak fairness for each actor's `TryRead` action. The action's `@In` parameter declares that domain.
@@ -28,9 +28,9 @@ Start with the [model authoring guide](../Documentation/ModelAuthoring.md) and t
 - Express a single update at its target. For example, [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) inserts a vote with `votes[a]!.insert(Pair(first: b, second: v))`.
 - Name the steps you write. SwiftTLA supplies the terminal stuttering step when the algorithm can finish. Keep an explicit name when the reference assigns it a different label.
 
-Read the scenario as part of the example. In [Dining Philosophers](Sources/UpstreamPorts/DiningPhilosophers/DiningPhilosophers.swift), `fiveSeats` checks that nobody starves under weak fairness. The safety run uses the same table with `.initialAndNext` and omits that temporal claim. Passing one tells you nothing about starvation in the other.
-
 ## Matching a reference
+
+This section and the next belong to the TLC comparison tool, whose home the owner has not decided yet.
 
 Use the [pinned inventory](Verification/UpstreamExamples/inventory.json) to find the original module and CFG. The [case manifest](Verification/FiniteGraph/cases.json) ties each comparison to its files, imports and Swift scenario. The [coverage ledger](Verification/UpstreamExamples/coverage.json) also includes configurations without a port. A registered scenario alone establishes no graph match.
 

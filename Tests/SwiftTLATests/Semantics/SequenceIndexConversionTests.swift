@@ -34,18 +34,11 @@ struct SequenceIndexConversionTests {
         #expect(machine.state.one == [3, 1, 3])
     }
 
-    @Test("generated rotation checks overflow before storing a replacement")
-    func typedRotationRetainsCheckedOverflow() throws {
+    @Test("a rotation by a negative shift wraps around the start")
+    func typedRotationByNegativeShift() throws {
         var machine = try AuthoredSequenceStorageModel.Machine.makeMachine()
         try machine.send(.reverse)
         #expect((0..<3).map { machine.state.zero.element(at: $0) } == [3, 3, 1])
-        let before = machine.snapshot
-        // Indices 1 and 2 both overflow; which one is reached first follows the domain's hash order.
-        let error = #expect(throws: NativeMachineEvaluationError.self) {
-            try machine.send(.overflowingRotation)
-        }
-        #expect([1, 2].contains { error == .integerOverflow(.addition, operands: [$0, Int.max]) }, "\(String(describing: error))")
-        #expect(machine.snapshot == before)
     }
 
     @Test("a preferred zero-based sequence alias preserves all legal starts")
@@ -72,7 +65,7 @@ struct SequenceIndexConversionTests {
     func zeroBasedSequenceFieldKeepsStorageForm() throws {
         let path = testSourceFile("SequenceIndexConversionFixtures.swift")
         let fixture = Parser.parse(source: try String(contentsOf: path, encoding: .utf8))
-        let declaration = try #require(fixture.statements.compactMap { $0.item.as(EnumDeclSyntax.self) }.first)
+        let declaration = try #require(fixture.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
         let compilation = try ModelSourceCompiler.parseAndVerify(declaration)
         _ = try SwiftBackend.members(for: compilation)
         let layout = compilation.program.layout
@@ -83,3 +76,17 @@ struct SequenceIndexConversionTests {
         #expect(storage.first { $0.field == "zero" }?.form == .zeroBasedSequence(.int))
     }
 }
+
+// An overflow in the author's method stops the program, as it does in the app.
+// Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
+#if os(macOS) || os(Linux)
+extension SequenceIndexConversionTests {
+    @Test("a rotation whose index sum overflows stops the process")
+    func overflowingRotationStops() async {
+        await #expect(processExitsWith: .failure) {
+            var machine = try? AuthoredSequenceStorageModel.Machine.makeMachine()
+            _ = try? machine?.send(.overflowingRotation)
+        }
+    }
+}
+#endif

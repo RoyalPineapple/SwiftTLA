@@ -5,7 +5,7 @@ import Testing
 struct FunctionSpaceMembershipTests {
     @Test("parameter-bound function domains retain every total assignment")
     func configuredDomains() throws {
-        let scenarios = try ConfiguredFunctionDomainModel.Machine.validationScenarios()
+        let scenarios = try ConfiguredFunctionDomainModel.scenarios()
         let expected: [Set<[Int: Int]>] = [[[:]], [[0: 0, 1: 0], [0: 0, 1: 1], [0: 1, 1: 0], [0: 1, 1: 1]]]
         #expect(scenarios.count == expected.count)
         for (scenario, assignments) in zip(scenarios, expected) {
@@ -22,7 +22,7 @@ struct FunctionSpaceMembershipTests {
 
     @Test("function mappings retain configured domains and lexical keys")
     func configuredMappings() throws {
-        let scenarios = try ConfiguredFunctionMappingModel.Machine.validationScenarios()
+        let scenarios = try ConfiguredFunctionMappingModel.scenarios()
         let expected: [[Int: Int]] = [[:], [0: 2, 1: 3]]
         #expect(scenarios.count == expected.count)
         for (scenario, values) in zip(scenarios, expected) {

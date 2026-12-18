@@ -122,25 +122,6 @@ struct ScopedSubstitutionTests {
         #expect(lowered == .subtract(.variable("second"), .value(.int(7))))
     }
 
-    @Test("Statement macro arguments cannot rewrite earlier caller arguments")
-    func macroArgumentsPreserveCallerBindings() {
-        let compare = Macro { (first: MacroParameter<Int>, second: MacroParameter<Int>) in
-            Assert(first != second)
-        }
-        let argument = Expr<Int>(.variable("__pcal_macro_parameter_1"))
-        enum Label: String, CaseIterable, Sendable { case check }
-        let algorithm = Algorithm("ArgumentScope") {
-            Do(Label.check) { compare(argument, Expr<Int>(7)) }
-        }
-        guard case .step(let step) = algorithm.model.components.first else {
-            Issue.record("Expected the expanded atomic step")
-            return
-        }
-        #expect(step.statements == [
-            .assert(.notEqual(.variable("__pcal_macro_parameter_1"), .value(.int(7))))
-        ])
-    }
-
   @Test("Action parameters do not replace a shadowing existential")
   func actionParameterRespectsExistentialScope() {
     let action: ActionExpr = .existsAction(
@@ -249,20 +230,5 @@ struct ScopedSubstitutionTests {
       [LocalOperator("keep", parameters: ["item_1"], body: .variable("item"))],
       .recursiveCall("keep", [.value(.int(0))])
     ))
-  }
-
-  @Test("two-value quantifiers lower to independently scoped binders")
-  func evaluatesMultiBindingQuantifiers() throws {
-    let values = SetExpr<Int>.literal(1, 2)
-    let exists = Exists(in: values, and: values) { left, right in
-      left.expr + right.expr == 3
-    }
-    let all = ForAll(in: values, and: values) { left, right in
-      left.expr <= 2 && right.expr <= 2
-    }
-
-
-    #expect(try compiledValue(exists.raw) == .bool(true))
-    #expect(try compiledValue(all.raw) == .bool(true))
   }
 }

@@ -99,8 +99,6 @@ struct AuthoredSourceParsingTests {
                 #expect(diagnostic.expected == "a @TLAModel struct")
             }
         }
-        #expect(try CompiledModel(fixtureSource: source, declarationNamed: "Retired").render()
-            .actions.contains { $0.sourceName == "tick" })
     }
 
     @Test("A state named spec is allowed, but a legacy builder inside a struct or pair is rejected")
@@ -147,9 +145,6 @@ struct AuthoredSourceParsingTests {
             }
         }
         """
-        #expect(try CompiledModel(fixtureSource: source, declarationNamed: "Retired").render()
-            .actions.contains { $0.sourceName == "tick" })
-
         let declaration = try #require(Parser.parse(source: source).statements.first?.item.as(StructDeclSyntax.self))
         let attribute = try #require(declaration.attributes.first?.as(AttributeSyntax.self))
         let state = try #require(declaration.memberBlock.members.first?.decl.as(StructDeclSyntax.self))
@@ -226,18 +221,14 @@ struct AuthoredSourceParsingTests {
     @Test("An attached declaration recovered by SwiftParser cannot reach lowering")
     func rejectsRecoveredDeclaration() throws {
         var parser = Parser("""
-        enum Recovered {
-            struct State { var value = 0 }
-            enum Action: String, CaseIterable { case advance }
-            static var spec: TLASpec {
-                #spec(State.self, actions: Action.self) { state in
-                    Do(Action.advance) { state.value.set(8 }
-                }
-            }
+        @TLAModel
+        struct Recovered {
+            private(set) var value = 0
+            @Action mutating func advance() { value = (8 }
         }
         """, maximumNestingLevel: 256)
         let file = SourceFileSyntax.parse(from: &parser)
-        let declaration = try #require(file.statements.first?.item.as(EnumDeclSyntax.self))
+        let declaration = try #require(file.statements.first?.item.as(StructDeclSyntax.self))
         try #require(declaration.hasError)
         do {
             _ = try CompiledModel(declaration: declaration)

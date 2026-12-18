@@ -2,43 +2,27 @@ import CompilerFixtures
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(.fixture)
-enum ConfiguredAlgorithmBindingMachine {
-    @_FixtureConfiguration struct Configuration {
-        package let limit: Int
+/// An action names its configured sequence domain through local aliases; the choice still reads the configured limit.
+@TLAModel(named: "ConfiguredAlgorithmBindingMachine")
+struct ConfiguredAlgorithmBindingMachine {
+    let limit: Int
+
+    private(set) var row: [Int] = []
+
+    @Action mutating func adopt() throws {
+        let lengths = 1...limit
+        let domain = Array.all(of: Set([7]), counts: lengths)
+        let rows = domain
+        row = try #oneOf(rows)
     }
 
-    @_FixtureState struct State {
-        var row: [Int]
-    }
+    @TLAName("Bounded") @Invariant var bounded: Bool { row.count <= limit }
 
-    enum Action: String, CaseIterable, Sendable {
-        case adopt
-        case Terminating
-    }
-
-    static var spec: TLASpec {
-        #spec(State.self, actions: Action.self, configuration: Configuration.self, named: "ConfiguredAlgorithmBindingMachine") { (initialScope: SpecificationScope, config: Configuration.Fields) in
-            let state = State.initially(in: initialScope,
-                row: .value(Array<Int>([])))
-
-            Algorithm("bindings", label: "Bindings") {
-                let lengths = IntRange(1, through: config.limit)
-                let domain = Sequences(of: Set<Int>([7]), lengths: lengths)
-                let rows = domain
-
-                Do(Action.adopt) {
-                    With(rows) { selected in Assign(state.row, to: selected) }
-                }
-                Invariant("Bounded") { state.row.count <= config.limit }
-            }
-            Validation("one", label: "One") {
-                Bind(config.limit, to: 1)
-            }
-            Validation("two", label: "Two") {
-                Bind(config.limit, to: 2)
-            }
-        }
+    static func scenarios() throws -> [Machine.ValidationScenario] {
+        [
+            .run("one", label: "One", configuration: .init(limit: 1), checking: [.Bounded]),
+            .run("two", label: "Two", configuration: .init(limit: 2), checking: [.Bounded])
+        ]
     }
 }
 
