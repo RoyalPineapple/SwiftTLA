@@ -67,7 +67,7 @@ public struct PairedDelivery: PairComponent {
 /// A generated receiver action and the ordered types of its delivered payload.
 /// Author a wire with the receiver's generated `Action.Delivery` member.
 public struct DeliveryAction<Action: Hashable & Sendable, each Value>: Sendable {
-    fileprivate let formalLabel: String
+    package let formalLabel: String
 
     /// Implementation entry point for generated delivery members. The generated declaration provides the case's
     /// label and constructor together. Calling this initializer directly does not establish that correspondence.

@@ -2,7 +2,7 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 
-/// The Swift names the generated members of a pair or a system need from its models.
+/// The Swift names the generated members of a pair need from its models.
 package struct PairedModelSurface: Sendable {
     /// The name of the generated machine that the checker walks: every step of every model and every delivery.
     static let interleavingName = "Interleaving"
@@ -24,9 +24,6 @@ package struct PairedModelSurface: Sendable {
         let step: String
         /// The action's arguments in order. A label is `_` for an unlabeled argument.
         let payload: [(label: String, isString: Bool)]
-        /// Whether the outside world may send the action. A system's action with a wire into it is no input:
-        /// its step never runs on its own, and a delivery runs the author's method instead.
-        let isInput: Bool
     }
 
     /// One queue of the combined model.
@@ -49,7 +46,7 @@ package struct PairedModelSurface: Sendable {
         let steps: [Step]
         /// The model's own struct, when the machine can build it and call its `@Action` methods.
         let authored: GeneratedSurface.AuthoredStruct?
-        /// The queues that this model's wired requests join: one in a pair, one for each wire from it in a system.
+        /// The queue that this model's wired requests join.
         let outgoing: [Queue]
     }
 
@@ -67,8 +64,6 @@ package struct PairedModelSurface: Sendable {
     }
 
     let members: [Member]
-    /// A system has no application machine yet: it is checked, not run.
-    let isSystem: Bool
     let capacity: Int
     /// Each wire, as the combining pass routes it, in the order of its steps.
     let deliveries: [Delivery]
@@ -101,27 +96,23 @@ extension PairedModelSource.Reading {
             return queue.id
         }
         let queues = machines.queues
-        let members = try self.members.enumerated().map { index, member in
-            // A pair has a queue for each member, a system one for each wire; each queue has one sender.
-            let outgoing = try queues.filter { queue in
-                machines.shape == .pair ? queue.name == PairedMachines.queueName(from: member.handle)
-                    : routes.contains { $0.senderIndex == index && $0.queue == queue }
-            }.map { queue in
+        let members = try self.members.map { member in
+            // A pair has a queue for each member.
+            let outgoing = try queues.filter { $0.name == PairedMachines.queueName(from: member.handle) }.map { queue in
                 PairedModelSurface.Queue(id: try queueID(queue.name), label: queue.label,
                     signatures: Set(routes.filter { $0.queue == queue }.map(\.signature)).sorted())
             }
-            return try Self.member(member, index: index, machines: machines, outgoing: outgoing)
+            return try Self.member(member, outgoing: outgoing)
         }
         let deliveries = try routes.map { route in
             PairedModelSurface.Delivery(deliveryStep: route.deliveryStep, discardStep: route.discardStep,
                 queue: try queueID(route.queue.name), signature: route.signature,
                 receiverStep: PairedMachines.stepName(role: members[route.receiverIndex].role, label: route.receiverStep))
         }
-        return PairedModelSurface(members: members, isSystem: machines.shape == .system, capacity: machines.capacity,
-            deliveries: deliveries)
+        return PairedModelSurface(members: members, capacity: machines.capacity, deliveries: deliveries)
     }
 
-    private static func member(_ member: PairedModelSource.Member, index: Int, machines: PairedMachines,
+    private static func member(_ member: PairedModelSource.Member,
                                outgoing: [PairedModelSurface.Queue]) throws -> PairedModelSurface.Member {
         let model = member.model
         guard let header = model.source.header, let state = header.state, let actions = header.actions,
@@ -153,8 +144,7 @@ extension PairedModelSource.Reading {
                     source: model.source.closure)
             }
             return .init(caseName: caseName, step: PairedMachines.stepName(role: member.handle, label: label),
-                payload: zip(labels, step.bindings).map { ($0, $1.generatedSwiftType == "String") },
-                isInput: machines.isInput(member: index, step: label))
+                payload: zip(labels, step.bindings).map { ($0, $1.generatedSwiftType == "String") })
         }
         return .init(role: member.handle, typeName: member.typeName, stateType: state,
             hasEffects: model.source.effects != nil,

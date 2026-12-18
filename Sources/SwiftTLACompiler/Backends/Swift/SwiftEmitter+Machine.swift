@@ -191,9 +191,36 @@ extension SwiftEmitter {
                 """)
             }
             declarations += try valueTypeDeclarations()
+            if model.isSystemMember { declarations += try systemMemberDeclarations() }
         }
         declarations += try sharedHelperDeclarations()
         return declarations
+    }
+
+    /// What a system needs to run this machine as a member: its step without the requests it made, which the system
+    /// routes, and the author's struct at its state, which the system's claims read.
+    private func systemMemberDeclarations() throws -> [DeclSyntax] {
+        let step: String
+        if let slot = program.layout.variables.first(where: { stateMemberNames[$0.id] == nil }) {
+            guard model.effectsType != nil else { throw unsupported("requests of a system member without effects") }
+            step = "(Self(execution: Snapshot(state: _execution.state, \(variable(slot.id)): [])), "
+                + "try Self._effectObservations(in: _execution))"
+        } else {
+            step = "(self, [])"
+        }
+        let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
+        return try nativeDeclarations("""
+        public typealias SystemModel = \(model.typeName)
+        public typealias SystemEffects = \(effects)
+        @_documentation(visibility: internal)
+        public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
+            \(step)
+        }
+        @_documentation(visibility: internal)
+        public func _systemModel() throws -> \(model.typeName) {
+            try Self._authoredModel(_execution)
+        }
+        """)
     }
 
     private mutating func machineBody(nested: Bool) throws -> [DeclSyntax] {
@@ -1787,8 +1814,6 @@ extension SwiftEmitter {
             return label.map { "\($0): \(value)" } ?? value
         }.joined(separator: ", ")
         if let paired = pairedStep(of: action.id) {
-            // A system's action with a wire into it is no input: only a delivery runs the author's method.
-            guard paired.step.isInput else { return "return []" }
             return try pairedAuthoredStepBody(action, member: paired.member,
                 call: "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))")
         }

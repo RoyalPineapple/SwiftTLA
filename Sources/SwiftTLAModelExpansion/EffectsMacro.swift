@@ -73,6 +73,7 @@ extension EffectsExpansion {
             modifiers.contains { ["private", "fileprivate"].contains($0.name.text) } ? "fileprivate " : ""
         var builders: [String] = [], cases: [String] = [], decoders: [String] = [], deliveries: [String] = []
         var modelMethods: [String] = []
+        var payloadTypes: [(name: String, types: [String])] = []
         var signatures: Set<String> = []
         for (methodName, parameters) in operations {
             var inputs: [String] = [], payload: [String] = [], operands: [String] = []
@@ -93,6 +94,9 @@ extension EffectsExpansion {
                 calls.append("\(label): arg\(i)")
                 bindings.append("\(label): let arg\(i)")
             }
+            payloadTypes.append((methodName, parameters.map { parameter in
+                parameter.type.hasPrefix("Swift.") ? parameter.type : "Swift." + parameter.type
+            }))
             let signature = "\(methodName)(" + labels.map { $0 + ":" }.joined() + ")"
             guard signatures.insert(signature).inserted else { throw InvalidRequirement("duplicate effect \(signature)") }
             let caseName = "`\(methodName)`"
@@ -123,6 +127,11 @@ extension EffectsExpansion {
         // reports the wire that names it as ambiguous.
         var wireNames: [String] = []
         for (methodName, _) in operations where !wireNames.contains(methodName) { wireNames.append(methodName) }
+        // The types an effect carries, as a function that a system's generated wire passes beside the receiving action,
+        // so that Swift checks that the two take the same values. An ambiguous base name has none, and its wire fails.
+        let payloads = payloadTypes.filter { entry in payloadTypes.filter { $0.name == entry.name }.count == 1 }.map { entry in
+            "\(access)static func `\(entry.name)`(\(entry.types.map { "_: " + $0 }.joined(separator: ", "))) {}"
+        }
         let receiver = isProtocol ? "any \(name)" : "(\(name)) -> Void"
         let receiverParameter = isProtocol ? "Receiver" : "@escaping Receiver"
         let requestType = isProtocol ? "Request" : name
@@ -144,6 +153,10 @@ extension EffectsExpansion {
             \(access)struct Effect: Swift.Sendable {
                 private init() {}
                 \(wireNames.map { "\(access)static var `\($0)`: Effect { Effect() }" }.joined(separator: "\n"))
+            }
+            /// The values each effect carries, in order, for the wires of a system.
+            \(access)enum _Payload {
+                \(payloads.joined(separator: "\n"))
             }
             \(access)typealias Declaration = \(isProtocol ? "any " : "")\(name)
             \(access)typealias Receiver = \(receiver)

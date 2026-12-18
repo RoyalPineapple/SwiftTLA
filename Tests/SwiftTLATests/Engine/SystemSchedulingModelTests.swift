@@ -1,0 +1,295 @@
+import Foundation
+import SwiftTLA
+@testable import SwiftTLAEngineModels
+import SwiftTLACompiler
+import Testing
+
+/// The decisions of a system of wired models: only an enabled inside step is picked, the system is quiet exactly when
+/// no inside step is enabled, a queue keeps its order and its capacity, a message leaves only when its receiver takes
+/// it or a discarding wire drops it, and an inside step that stays enabled runs. Every action is taken and every
+/// outcome is reached, so the claims are not vacuous. With no wire and only process steps, the model is the fair
+/// scheduler alone.
+struct SystemSchedulingModelTests {
+    private typealias Machine = SystemScheduling.Machine
+    private typealias Configuration = SystemScheduling.Configuration
+
+    /// Two boxes and two wires between them, one each way.
+    private static func twoWires(discarding: Set<Int> = [], failing: Set<Int> = [], capacity: Int = 2,
+                                 processes: Int = 0, oldestFirst: Bool = false) -> Configuration {
+        .init(boxes: 2, senders: [1, 2], receivers: [2, 1], processes: processes, discarding: discarding,
+              failing: failing, capacity: capacity, oldestFirst: oldestFirst)
+    }
+
+    /// One box with `count` process steps and no wire: the fair scheduler alone.
+    private static func processesOnly(_ count: Int, oldestFirst: Bool) -> Configuration {
+        .init(boxes: 1, senders: [], receivers: [], processes: count, discarding: [], failing: [], capacity: 1,
+              oldestFirst: oldestFirst)
+    }
+
+    private static func scenario(_ name: String, _ configuration: Configuration) -> Machine.ValidationScenario {
+        .run(name, configuration: configuration, checking: Set(Machine.Property.allCases), deadlock: nil)
+    }
+
+    private static func exhausted(_ scenario: Machine.ValidationScenario) throws -> ReachabilityGraph<Machine>? {
+        let report = try scenario.checkReport(maximumStates: 200_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("exploration did not finish without a finding:\n\(report)")
+            return nil
+        }
+        #expect(graph.temporalResults[.enabledStepRuns]?.status == .satisfied)
+        return graph
+    }
+
+    /// The kind of each action taken somewhere in `graph`.
+    private static func actionKinds(_ graph: ReachabilityGraph<Machine>) -> Set<String> {
+        Set(graph.transitions.values.flatMap { edges in
+            edges.map { edge -> String in
+                switch edge.action {
+                case .input: "input"
+                case .accept: "accept"
+                case .refuse: "refuse"
+                case .answer: "answer"
+                case .enable: "enable"
+                case .disable: "disable"
+                case .pick: "pick"
+                }
+            }
+        })
+    }
+
+    /// The discarding and failing wires of each instance; every other wire waits.
+    private static let policies: [(discarding: Set<Int>, failing: Set<Int>)] = [([], []), ([1], []), ([], [1]), ([2], [1])]
+
+    @Test("With wires, every reachable state keeps the claims and every decision is taken", arguments: policies)
+    func wiresKeepTheClaims(discarding: Set<Int>, failing: Set<Int>) throws {
+        let configuration = Self.twoWires(discarding: discarding, failing: failing)
+        guard let graph = try Self.exhausted(Self.scenario("Wires", configuration)) else { return }
+        let states = graph.transitions.keys.map(\.state)
+        #expect(Self.actionKinds(graph) == ["input", "accept", "refuse", "answer", "pick"])
+        // A queue fills to the capacity, a message is delivered, and a discarding wire drops one.
+        #expect(states.contains { $0.length.contains(configuration.capacity) })
+        #expect(states.contains { $0.outcome == .delivered })
+        #expect(states.contains { $0.outcome == .discarded } == !discarding.isEmpty)
+        // The system is quiet with a message waiting: a receiver refuses it and its wire does not drop it.
+        #expect(states.contains { state in Self.next(state, configuration) == 0 && state.length.contains { $0 > 0 } })
+        // A receiver takes the message, but its reply would overfill a queue that holds a message: the delivery waits.
+        #expect(states.contains { state in
+            (1...2).contains { wire in
+                let reply = state.replies[wire - 1]
+                return state.length[wire - 1] > 0 && state.accepting.contains(wire) && reply != 0
+                    && state.length[reply - 1] == configuration.capacity
+                    && !Self.enabled(state, configuration).contains(wire)
+            }
+        })
+        print("SystemScheduling: two wires, discarding \(discarding.sorted()), failing \(failing.sorted()), "
+            + "\(graph.transitions.count) states")
+    }
+
+    private static func enabled(_ state: SystemScheduling.State, _ configuration: Configuration) -> [Int] {
+        SystemScheduling.enabledSteps(length: state.length, accepting: state.accepting, replies: state.replies,
+                                      discarding: configuration.discarding, ready: state.ready,
+                                      processes: configuration.processes, capacity: configuration.capacity)
+    }
+
+    private static func next(_ state: SystemScheduling.State, _ configuration: Configuration) -> Int {
+        SystemScheduling.nextToRun(order: state.order, enabled: enabled(state, configuration),
+                                   oldestFirst: configuration.oldestFirst)
+    }
+
+    @Test("Wires and a process step share one scheduler, under either rule", arguments: [false, true])
+    func wiresAndAProcessShareTheScheduler(oldestFirst: Bool) throws {
+        let configuration = Configuration(boxes: 2, senders: [1], receivers: [2], processes: 1, discarding: [],
+                                          failing: [], capacity: 2, oldestFirst: oldestFirst)
+        guard let graph = try Self.exhausted(Self.scenario("WireAndProcess", configuration)) else { return }
+        let states = graph.transitions.keys.map(\.state)
+        // The receiver sends on no wire, so its answer never changes.
+        #expect(Self.actionKinds(graph) == ["input", "accept", "refuse", "enable", "disable", "pick"])
+        #expect(states.contains { $0.outcome == .processTurn })
+        #expect(states.contains { $0.outcome == .delivered })
+        // Both steps are enabled at once somewhere: the scheduler chooses between a delivery and a process.
+        #expect(states.contains { Self.enabled($0, configuration) == [1, 2] })
+    }
+
+    @Test("A step that sends more than the capacity on an empty queue overfills it, and the claim reports it")
+    func overfillingAnEmptyQueueIsReported() throws {
+        let report = try Machine.makeMachine(configuration: Self.twoWires(capacity: 1))
+            .checkReport(properties: [.queueWithinCapacity], checkDeadlock: false, maximumStates: 200_000)
+        guard case .counterexample = report.outcome else {
+            Issue.record("no queue held more than its capacity:\n\(report)")
+            return
+        }
+        #expect(report.description.contains("queueWithinCapacity"))
+    }
+
+    @Test("A step that would overfill a queue holding a message is not a step")
+    func overfillingAQueueThatHoldsAMessageIsRefused() throws {
+        var machine = try Machine.makeMachine(configuration: Self.twoWires())
+        try machine.send(.input(box: 1, first: 1, second: 0))
+        #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 1)))
+        try machine.send(.input(box: 1, first: 1, second: 0))
+        #expect(machine.state.length == [2, 0])
+        #expect(try !machine.isEnabled(.input(box: 1, first: 1, second: 0)))
+        // The first message goes first: the queue's window starts at the oldest.
+        try machine.send(.accept(wire: 1))
+        try machine.send(.pick)
+        #expect(machine.state.ran == 1)
+        #expect(machine.state.removed == [1, 0])
+        #expect(machine.state.sent == [2, 0])
+    }
+
+    // MARK: The decisions, written out by hand
+
+    @Test("A delivery waits on an empty queue, delivers what its receiver takes, and drops a refused message only on a discarding wire")
+    func deliveryIsTheRule() {
+        for queued in 0...2 {
+            for accepted in [false, true] {
+                for discards in [false, true] {
+                    let expected: SystemScheduling.Delivery = switch (queued > 0, accepted, discards) {
+                    case (false, _, _): .wait
+                    case (true, true, _): .deliver
+                    case (true, false, true): .discard
+                    case (true, false, false): .wait
+                    }
+                    #expect(SystemScheduling.delivery(queued: queued, accepted: accepted, discards: discards) == expected)
+                }
+                #expect(SystemScheduling.isUnaccepted(queued: queued, accepted: accepted, fails: true)
+                    == (queued > 0 && !accepted))
+                #expect(!SystemScheduling.isUnaccepted(queued: queued, accepted: accepted, fails: false))
+            }
+        }
+    }
+
+    @Test("A step is refused exactly when a queue that held a message gets one more than the capacity")
+    func admissionIsTheRule() {
+        let capacity = 2
+        for before in 0...3 {
+            for added in 0...3 {
+                let after = before + added
+                let refused = before > 0 && added > 0 && after > capacity
+                #expect(SystemScheduling.admits(before: [before, 0], after: [after, 0], capacity: capacity) == !refused)
+                #expect(SystemScheduling.withinCapacity([after, 0], capacity: capacity) == (after <= capacity))
+            }
+        }
+    }
+
+    // MARK: The scheduler alone
+
+    @Test("With process steps only, every reachable state keeps the claims, and a step that stays enabled runs",
+          arguments: [1, 2, 3], [false, true])
+    func schedulerKeepsTheClaims(count: Int, oldestFirst: Bool) throws {
+        guard let graph = try Self.exhausted(Self.scenario("Processes\(count)",
+            Self.processesOnly(count, oldestFirst: oldestFirst))) else { return }
+        let states = graph.transitions.keys.map(\.state)
+        #expect(Self.actionKinds(graph).isSuperset(of: ["enable", "disable", "pick"]))
+        #expect(Set(states.map(\.ready)).count == 1 << count)
+        // Oldest first passes a step over at most count - 1 times, and that bound is reached. Round robin keeps no count.
+        let overtaken = Set(states.map { $0.overtaken.max() ?? 0 })
+        #expect(overtaken == (oldestFirst ? Set(0..<count) : [0]))
+        print("SystemScheduling: \(count) processes, \(oldestFirst ? "oldest first" : "round robin"), "
+            + "\(graph.transitions.count) states")
+    }
+
+    /// Sends the steps to a fresh machine for three process steps.
+    private func replay(_ steps: [Machine.Action], oldestFirst: Bool) throws -> [SystemScheduling.State] {
+        var machine = try Machine.makeMachine(configuration: Self.processesOnly(3, oldestFirst: oldestFirst))
+        var states: [SystemScheduling.State] = []
+        for step in steps {
+            try machine.send(step)
+            states.append(machine.state)
+        }
+        return states
+    }
+
+    @Test("Round robin lets the environment pass a step over again and again; oldest first does not")
+    func roundRobinIsNotStronglyFair() throws {
+        // Step 1 is enabled at every pick that runs 3 and disabled at every pick that runs 2.
+        let start: [Machine.Action] = [.enable(step: 2), .pick, .enable(step: 1), .enable(step: 3)]
+        let round: [Machine.Action] = [.pick, .disable(step: 1), .pick, .enable(step: 1)]
+        let robin = try replay(start + round + round + round, oldestFirst: false)
+        // Step 1 was enabled at three picks and never ran.
+        #expect(robin.last?.ran == 2)
+        #expect(!robin.contains { $0.ran == 1 })
+        // Oldest first runs step 1 at the first pick at which it is enabled: it has never run.
+        let oldest = try replay(start + [.pick], oldestFirst: true)
+        #expect(oldest.last?.ran == 1)
+        #expect(oldest.last?.overtaken[0] == 0)
+    }
+
+    @Test("Nothing is picked while no inside step is enabled")
+    func nothingIsPickedWhileQuiet() throws {
+        #expect(throws: (any Error).self) { _ = try replay([.pick], oldestFirst: true) }
+        #expect(throws: (any Error).self) {
+            _ = try replay([.enable(step: 1), .disable(step: 1), .pick], oldestFirst: false)
+        }
+        var machine = try Machine.makeMachine(configuration: Self.twoWires(failing: [1]))
+        try machine.send(.input(box: 1, first: 1, second: 0))
+        #expect(try !machine.isEnabled(.pick))
+    }
+
+    /// Every ordering of `1...count`.
+    private static func permutations(_ count: Int) -> [[Int]] {
+        guard count > 0 else { return [[]] }
+        return permutations(count - 1).flatMap { shorter in
+            (0...shorter.count).map { place in
+                var longer = shorter
+                longer.insert(count, at: place)
+                return longer
+            }
+        }
+    }
+
+    @Test("The choice is the rule written out by hand, for every order and enabled set of up to four steps",
+          arguments: 1...4)
+    func choiceIsTheRule(count: Int) {
+        let subsets = (0..<(1 << count)).map { bits in (1...count).filter { bits & (1 << ($0 - 1)) != 0 } }
+        for order in Self.permutations(count) {
+            for enabled in subsets {
+                // Oldest first: the enabled step earliest in the order.
+                let oldest = order.first { enabled.contains($0) } ?? 0
+                #expect(SystemScheduling.nextToRun(order: order, enabled: enabled, oldestFirst: true) == oldest)
+                // Round robin: the smallest enabled number above the last to run, else the smallest enabled number.
+                let last = order[count - 1]
+                let robin = enabled.filter { $0 > last }.min() ?? enabled.min() ?? 0
+                #expect(SystemScheduling.nextToRun(order: order, enabled: enabled, oldestFirst: false) == robin)
+            }
+        }
+        #expect(SystemScheduling.nextToRun(order: [], enabled: [], oldestFirst: false) == 0)
+    }
+
+    // MARK: Export and TLC
+
+    private static func rendered(_ scenario: Machine.ValidationScenario) throws -> RenderedSpecification {
+        let source = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels/SystemScheduling.swift")
+        return try CompiledModel(contentsOf: source, declarationNamed: "SystemScheduling").render(validation: scenario)
+    }
+
+    @Test("The model renders to TLA+ with every claim")
+    func modelRendersToTLA() throws {
+        let rendered = try Self.rendered(Self.scenario("Wires", Self.twoWires(discarding: [1])))
+        let bundle = try rendered.tlaBundle(checking: rendered.checkNames, checkDeadlock: false)
+        for claim in ["enabledStepRuns", "onlyAnEnabledStepIsPicked", "quietExactlyWhenNothingIsEnabled",
+                      "firstInFirstOut", "removedOnlyByAcceptanceOrDiscard", "queueWithinCapacity"] {
+            #expect(bundle.root.tla.contains(claim))
+        }
+    }
+
+    /// Runs only where the pinned tools are installed: set FINITE_GRAPH_TOOL_ROOT.
+    @Test("TLC checks every claim of the exported model and finds the states our checker finds",
+          .enabled(if: pinnedTLCIsInstalled),
+          arguments: ["wait", "discard", "fail", "processes", "oldestFirst"])
+    func tlcChecksTheClaims(instance: String) throws {
+        let configuration: Configuration = switch instance {
+        case "discard": Self.twoWires(discarding: [1])
+        case "fail": Self.twoWires(failing: [1])
+        case "processes": Self.processesOnly(3, oldestFirst: false)
+        case "oldestFirst": Self.processesOnly(3, oldestFirst: true)
+        default: Self.twoWires()
+        }
+        let scenario = Self.scenario(instance, configuration)
+        let graph = try scenario.explore(maximumStates: 200_000)
+        #expect(graph.safetyViolations.isEmpty)
+        let (distinct, stdout) = try pinnedTLCDistinctStates(try Self.rendered(scenario),
+                                                             id: "system-scheduling-\(instance)")
+        #expect(distinct == graph.transitions.count, "TLC and the native checker disagree on the state count\n\(stdout)")
+    }
+}

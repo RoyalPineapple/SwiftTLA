@@ -4,14 +4,16 @@ import SwiftTLA
 
 /// Reads the members, the wires and the claims of a system: a `@TLAModel` struct with one `@Wiring` property.
 ///
-/// A system has no state and no actions of its own. Its stored properties are models declared inside it, because a
-/// macro reads only the declaration it is attached to. Its claims read the members' state.
+/// A system has no state and no actions of its own. Its stored properties are its members: models declared anywhere,
+/// named by their types. The reader reads only the system's own syntax. What a member declares (its effects, its
+/// actions, their arguments) reaches the system through the member's generated types, and Swift checks each wire
+/// against them. Its claims read the members' state.
 package enum WiredSystemSyntax {
     package struct System {
         package struct Member {
             /// The stored property: the member's role.
             package let handle: String
-            /// The nested model's Swift name.
+            /// The member's model type, as the system spells it: `Phone` or `Devices.Phone`.
             package let typeName: String
             package let site: Syntax
         }
@@ -64,6 +66,12 @@ package enum WiredSystemSyntax {
         return nil
     }
 
+    /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
+    private static let generatedNames: Set<String> = ["Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem"]
+
+    /// The names of the checks every system with wires has.
+    package static let builtInCheckNames: Set<String> = [PairedMachines.overfillCheckName, PairedMachines.unacceptedCheckName]
+
     private static let shapeMessage = "A system declares only its member models as `private(set) var name = Model()`, "
         + "one @Wiring property, and @Invariant, @Reachable and @Temporal claims that read the members."
 
@@ -102,8 +110,14 @@ package enum WiredSystemSyntax {
             }
             members.append(try member(variable, binding: binding, name: name, in: system))
         }
-        guard let wiring = wirings.first else {
+        guard let wiring = wirings.first, !members.isEmpty else {
             throw SourceParseDiagnostic(message: shapeMessage, source: system.name)
+        }
+        // The system's own claims and its built-in checks share one property type. Swift keeps a claim's name apart
+        // from the roles: both are properties of the system.
+        for claim in claims where builtInCheckNames.contains(claim.name) {
+            throw SourceParseDiagnostic(message: "Give the claim '\(claim.name)' a name that is not a built-in check "
+                + "(\(builtInCheckNames.sorted().joined(separator: ", "))).", source: claim.declaration)
         }
         guard wirings.count == 1 else {
             throw SourceParseDiagnostic(message: "Declare one @Wiring property in a system.", source: wirings[1])
@@ -115,6 +129,16 @@ package enum WiredSystemSyntax {
         let handles = Set(members.map(\.handle))
         let qualifiers: Set<String> = ["Self", system.name.sourceIdentifierName]
         let wires = try statements.map { try wire($0, handles: handles, qualifiers: qualifiers) }
+        if let wire = wires.first(where: { $0.actionOwner.map { generatedNames.contains($0.model) } == true }),
+           let owner = wire.actionOwner {
+            throw SourceParseDiagnostic(message: "Rename the model '\(owner.model)': a system declares its own '\(owner.model)'.",
+                source: wire.actionExpression)
+        }
+        var wired: Set<String> = []
+        for wire in wires where !wired.insert(wire.senderHandle + "." + wire.effect).inserted {
+            throw SourceParseDiagnostic(message: "An effect has at most one wire: '\(wire.senderHandle).\(wire.effect)' "
+                + "is already wired.", source: wire.call)
+        }
         return System(members: members, wires: wires, claims: claims, source: Syntax(wiring))
     }
 
@@ -137,11 +161,11 @@ package enum WiredSystemSyntax {
         return nil
     }
 
-    /// A stored property that holds one nested model.
+    /// A stored property that holds one member model: `private(set) var phone = Phone()`.
     private static func member(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String,
                                in system: StructDeclSyntax) throws -> System.Member {
         let notState = "'\(name)' is not a member model. A system has no state of its own; "
-            + "its stored properties are models declared inside it."
+            + "its stored properties are its member models."
         guard !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
               binding.accessorBlock == nil else {
             throw SourceParseDiagnostic(message: notState + " " + shapeMessage, source: variable)
@@ -154,26 +178,18 @@ package enum WiredSystemSyntax {
         if let value = binding.initializer?.value, value.is(DictionaryExprSyntax.self) || value.is(ArrayExprSyntax.self) {
             throw SourceParseDiagnostic(message: many, source: variable)
         }
-        var typeName = binding.typeAnnotation?.type.as(IdentifierTypeSyntax.self)
-            .flatMap { $0.genericArgumentClause == nil ? $0.name.sourceIdentifierName : nil }
-        if let call = binding.initializer?.value.as(FunctionCallExprSyntax.self), call.arguments.isEmpty,
-           call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-           let called = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName {
-            guard typeName == nil || typeName == called else {
-                throw SourceParseDiagnostic(message: "Give the member '\(name)' one model type.", source: variable)
-            }
-            typeName = called
-        } else if binding.initializer != nil {
-            throw SourceParseDiagnostic(message: notState, source: variable)
+        // The member's type is the type its initial value is built with. Swift checks that the type is a model.
+        guard let call = binding.initializer?.value.as(FunctionCallExprSyntax.self), call.arguments.isEmpty,
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
+              let typeName = typeSpelling(call.calledExpression) else {
+            throw SourceParseDiagnostic(message: notState + " " + shapeMessage, source: variable)
         }
-        guard let typeName, let model = system.memberBlock.members.lazy.compactMap({ $0.decl.as(StructDeclSyntax.self) })
-            .first(where: { $0.name.sourceIdentifierName == typeName }) else {
-            if let typeName, binding.initializer != nil {
-                throw SourceParseDiagnostic(message: "Declare the model '\(typeName)' inside '\(system.name.text)'. "
-                    + "A macro reads only the declaration it is attached to, so a system's models are nested in it.",
-                    source: variable)
-            }
-            throw SourceParseDiagnostic(message: notState, source: variable)
+        if let root = typeName.split(separator: ".").first, generatedNames.contains(String(root)) {
+            throw SourceParseDiagnostic(message: "Rename the model '\(typeName)': a system declares its own '\(root)'.",
+                source: variable)
+        }
+        if let annotation = binding.typeAnnotation?.type, annotation.trimmedDescription != typeName {
+            throw SourceParseDiagnostic(message: "Give the member '\(name)' one model type.", source: variable)
         }
         guard variable.bindingSpecifier.tokenKind == .keyword(.var), variable.modifiers.contains(where: {
             ["private", "fileprivate"].contains($0.name.text) && $0.detail?.detail.text == "set"
@@ -181,19 +197,34 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "Declare the member as `private(set) var \(name) = \(typeName)()`: "
                 + "only the system's checked steps change a member.", source: variable)
         }
-        if recognizes(model) {
-            throw SourceParseDiagnostic(message: "A system as a member of a system is not supported yet.", source: variable)
-        }
-        let hasProcess = model.memberBlock.members.contains { item in
-            item.decl.as(FunctionDeclSyntax.self).map {
-                StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil
-            } == true
-        }
-        if hasProcess {
-            throw SourceParseDiagnostic(message: "A member with a @Process is not supported in a system yet. "
-                + "A member of a system takes independent @Action steps.", source: variable)
+        // A model declared inside the system is visible here. Swift rejects the same members declared elsewhere,
+        // because their machines are not `SystemMemberMachine`s.
+        if let model = system.memberBlock.members.lazy.compactMap({ $0.decl.as(StructDeclSyntax.self) })
+            .first(where: { $0.name.sourceIdentifierName == typeName }) {
+            if recognizes(model) {
+                throw SourceParseDiagnostic(message: "A system as a member of a system is not supported yet.", source: variable)
+            }
+            let hasProcess = model.memberBlock.members.contains { item in
+                item.decl.as(FunctionDeclSyntax.self).map {
+                    StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil
+                } == true
+            }
+            if hasProcess {
+                throw SourceParseDiagnostic(message: "A member with a @Process is not supported in a system yet. "
+                    + "A member of a system takes independent @Action steps.", source: variable)
+            }
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable))
+    }
+
+    /// `Phone` or `Devices.Phone`: a type named by identifiers, without generic arguments.
+    private static func typeSpelling(_ expression: ExprSyntax) -> String? {
+        if let name = expression.as(DeclReferenceExprSyntax.self), name.argumentNames == nil {
+            return name.baseName.text
+        }
+        guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+              let base = member.base, let prefix = typeSpelling(base) else { return nil }
+        return prefix + "." + member.declName.baseName.text
     }
 
     private static func keyPathMember(_ expression: ExprSyntax, qualifiers: Set<String>) -> String? {

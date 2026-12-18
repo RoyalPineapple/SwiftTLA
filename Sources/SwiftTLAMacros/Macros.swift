@@ -122,7 +122,7 @@ public macro Symmetry() = #externalMacro(module: "SwiftTLAModelPlugin", type: "F
 @attached(peer)
 public macro Temporal() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Marks the wires of a system: a `@TLAModel` struct whose stored properties are nested models.
+/// Marks the wires of a system: a `@TLAModel` struct whose stored properties are other models, declared anywhere.
 /// `@Wiring var wires: Wires<Self> { Wire(\.phone, .pairRequest, to: \.device, .pairRequested) }`.
 /// Each wire takes one effect of a member to one `@Action` of a member, through a queue of its own.
 @attached(peer)

@@ -300,6 +300,15 @@ extension ModelExpansion {
             }
             return members
         }
+        // A system names its members through their types: its members are the members' generated machines.
+        if WiredSystemSyntax.recognizes(declaration) {
+            do {
+                return try SwiftBackend.systemMembers(of: declaration)
+            } catch let diagnostic as SourceParseDiagnostic {
+                context.diagnose(parserDiagnostic(diagnostic, in: declaration))
+                return []
+            }
+        }
         if let binding = ModelSourceCompiler.storedInstanceBinding(in: declaration) {
             context.diagnose(Diagnostic(node: Syntax(binding.pattern),
                 message: ModelDiagnostic("model-instance-stored-state", message: ModelSourceCompiler.storedInstanceMessage)))

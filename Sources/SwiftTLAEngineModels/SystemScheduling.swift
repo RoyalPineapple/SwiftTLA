@@ -1,0 +1,368 @@
+import SwiftTLA
+import SwiftTLAMacros
+
+/// Every decision of a system of wired models (`SystemMachine`): which inside step may run, what a delivery does to
+/// the queues, which requests the capacity admits, and which enabled inside step runs next when the system runs.
+///
+/// The model knows numbers only. Boxes (the members of a system) are `1...boxes` and wires are `1...wires`, where
+/// `wires` is `senders.count`. `SystemMachine` keeps each box's state and the messages on each wire, and asks this
+/// model, through the generated copy of its functions, what to do with them. A customer's state graph therefore holds
+/// the boxes and the queues and nothing of this model.
+///
+/// Inside steps are the steps no outside input causes. They are numbered `1...wires + processes`. Step `w`, for `w` in
+/// `1...wires`, delivers on wire `w`. Steps `wires + 1 ... wires + processes` are process steps, one for each box with
+/// a process. `SystemMachine` takes no process step yet: when it does, a process step is enabled when its box says
+/// that its process can take a turn (here the environment sets `ready`), and taking it runs the box's turn and appends
+/// the turn's requests to their wires, as a delivery does. The scheduler already counts them.
+///
+/// The environment is everything a box answers: whether the receiver of a wire takes the message at the front of the
+/// wire's queue (`accepting`), which wire its step then sends on (`replies`), whether a process can take a turn
+/// (`ready`), and the outside inputs (`input`) with the wires their steps send on. The environment changes any answer
+/// at any time, so the claims hold whatever the boxes do. One reply sends at most one message; an outside input sends
+/// up to two, which is enough to show both sides of the capacity rule.
+///
+/// The decisions, each a function that `SystemMachine` calls:
+///
+/// - `delivery(queued:accepted:discards:)`: a delivery on a wire with an empty queue waits. Otherwise the receiver
+///   takes the front message when it accepts it. When it refuses, a `.discard` wire drops the message and every other
+///   wire keeps it waiting. A refused message on a `.fail` wire is a failure of the system's built-in claim
+///   `NoUnacceptedMessage` (`isUnaccepted(queued:accepted:fails:)`).
+/// - `admits(before:after:capacity:)`: a step that appends to a queue is refused (it is not a step) when that queue
+///   held a message before the step and holds more than `capacity` after it. A step may fill an empty queue past the
+///   capacity; the built-in claim `NoQueueOverfill` (`withinCapacity(_:capacity:)`) then reports it.
+/// - `nextToRun(order:enabled:oldestFirst:)` and `afterRunning(_:in:)`: the scheduler of a running system, below.
+///
+/// Checking and running. A check takes every enabled outside input and every enabled inside step from every state:
+/// it explores every order. A running system takes an outside input, then the inside step `pick` takes, again and
+/// again, until no inside step is enabled. `pick` runs only an enabled inside step (`onlyAnEnabledStepIsPicked`), so
+/// every run is one of the checked orders, and the system is quiet exactly when no inside step is enabled
+/// (`quietExactlyWhenNothingIsEnabled`).
+///
+/// The scheduler. `order` holds every inside step once, the one that ran longest ago first. One function chooses
+/// under one of two rules:
+///
+/// - Round robin (`oldestFirst == false`), for weak fairness: the first enabled step after the one that ran last, in
+///   cyclic order of number. Every wire is weakly fair, so a running system uses this rule.
+/// - Oldest first (`oldestFirst == true`), for strong fairness: the enabled step that ran longest ago.
+///
+/// With weak fairness of `pick` (a running system never stops while an inside step is enabled, which discharges it):
+///
+/// - Both rules: a step that stays enabled runs (`enabledStepRuns`). Each pick that passes it over chooses a step
+///   between the last one to run and it, cyclically for round robin and in the order for oldest first, so it runs
+///   within `wires + processes` picks. That is TLA+ weak fairness of each wire and process.
+/// - Oldest first: a step that is enabled at a pick and passed over moves one place nearer the front of the order,
+///   and no pick moves it back until it runs. So it is passed over at most `wires + processes - 1` times between two
+///   of its runs (`boundedOvertaking`). That is TLA+ strong fairness of each step only when every state in which a
+///   step is enabled is followed by a pick, not by an environment step: a running system meets it, because it runs
+///   inside steps until none is enabled before it takes the next outside input.
+/// - Round robin does not bound overtaking from three steps on: the environment can disable a step exactly at the
+///   picks that would reach it. So round robin gives weak fairness, not strong.
+///
+/// A queue is a window of sequence numbers counted modulo `capacity + 1`: the messages sent and not yet removed. A push
+/// gives the next number `sent`, a pop takes the oldest number `removed`. `firstInFirstOut` says the window is the
+/// queue. `ran`, `outcome`, `ranAccepted` and `overtaken` exist for the claims; a running system keeps only `order`.
+@TLAModel
+struct SystemScheduling {
+    /// What a delivery on a wire does now.
+    enum Delivery: String, CaseIterable, Sendable {
+        /// The receiver takes the message at the front.
+        case deliver
+        /// The message at the front leaves the queue and no box changes.
+        case discard
+        /// Nothing: the queue is empty, or the receiver refuses and the wire keeps the message waiting.
+        case wait
+    }
+
+    /// What the last pick did.
+    enum Outcome: String, CaseIterable, Sendable { case nothing, delivered, discarded, processTurn }
+
+    /// The number of boxes. A check instance binds small values; `SystemMachine` binds the system's.
+    let boxes: Int
+    /// For each wire, the box whose requests it carries.
+    let senders: [Int]
+    /// For each wire, the box whose action takes its messages.
+    let receivers: [Int]
+    /// The number of process steps, numbered after the wires.
+    let processes: Int
+    /// The wires that drop a message their receiver refuses (`unaccepted: .discard`).
+    let discarding: Set<Int>
+    /// The wires on which a refused message is a failure (`unaccepted: .fail`). Every other wire waits.
+    let failing: Set<Int>
+    /// The number of messages one queue holds.
+    let capacity: Int
+    /// The scheduler's rule: oldest first (strong fairness) when true, round robin (weak fairness) when false.
+    let oldestFirst: Bool
+
+    var boxNumbers: ClosedRange<Int> { 1...boxes }
+    var wireNumbers: Set<Int> { Set((1..<senders.count + 1).map { wire in wire }) }
+    /// A wire, or zero for no wire.
+    var wireOrNothing: ClosedRange<Int> { 0...senders.count }
+    var insideSteps: ClosedRange<Int> { 1...(senders.count + processes) }
+
+    /// The number of messages waiting on each wire.
+    private(set) var length: [Int]
+    /// For each wire, the messages sent on it, modulo `capacity + 1`: the number the next message gets.
+    private(set) var sent: [Int]
+    /// For each wire, the messages removed from it, modulo `capacity + 1`: the number of the oldest waiting message.
+    private(set) var removed: [Int]
+    /// The wires whose receiver takes the message at the front now.
+    private(set) var accepting: Set<Int> = []
+    /// For each wire, the wire on which the receiver's step sends when it takes the front message, or zero.
+    private(set) var replies: [Int]
+    /// The process steps whose box can take a turn now.
+    private(set) var ready: Set<Int> = []
+    /// Every inside step once: the one that ran longest ago first, the one that ran last at the end. It starts in
+    /// order of number, so round robin starts at step 1.
+    private(set) var order: [Int]
+    /// The step the last pick ran, or zero before the first pick.
+    private(set) var ran: Int = 0
+    /// What the last pick did.
+    private(set) var outcome: Outcome = .nothing
+    /// Whether the receiver accepted the front message of the wire the last pick ran.
+    private(set) var ranAccepted: Bool = false
+    /// For each step, with oldest first, the picks since it last ran at which it was enabled and another step ran,
+    /// counted up to the number of steps.
+    private(set) var overtaken: [Int]
+
+    init(boxes: Int, senders: [Int], receivers: [Int], processes: Int, discarding: Set<Int>, failing: Set<Int>,
+         capacity: Int, oldestFirst: Bool) {
+        self.boxes = boxes
+        self.senders = senders
+        self.receivers = receivers
+        self.processes = processes
+        self.discarding = discarding
+        self.failing = failing
+        self.capacity = capacity
+        self.oldestFirst = oldestFirst
+        length = Array(repeating: 0, count: senders.count)
+        sent = Array(repeating: 0, count: senders.count)
+        removed = Array(repeating: 0, count: senders.count)
+        replies = Array(repeating: 0, count: senders.count)
+        order = (1..<senders.count + processes + 1).map { step in step }
+        overtaken = Array(repeating: 0, count: senders.count + processes)
+    }
+
+    // MARK: The decisions `SystemMachine` calls
+
+    /// What a delivery does to a queue holding `queued` messages, when the receiver accepts the front message or not.
+    static func delivery(queued: Int, accepted: Bool, discards: Bool) -> Delivery {
+        queued == 0 ? Delivery.wait : (accepted ? Delivery.deliver : (discards ? Delivery.discard : Delivery.wait))
+    }
+
+    /// Whether a step that leaves the queue lengths `after`, from `before`, is a step. A queue that held a message
+    /// before the step may not hold more than `capacity` after it.
+    static func admits(before: [Int], after: [Int], capacity: Int) -> Bool {
+        (0..<before.count).allSatisfy { wire in
+            after[wire] <= before[wire] || before[wire] == 0 || after[wire] <= capacity
+        }
+    }
+
+    /// Whether a `.fail` wire's receiver refuses the message at the front: the built-in claim `NoUnacceptedMessage`
+    /// fails.
+    static func isUnaccepted(queued: Int, accepted: Bool, fails: Bool) -> Bool {
+        fails && queued > 0 && !accepted
+    }
+
+    /// Whether every queue holds at most `capacity` messages: the built-in claim `NoQueueOverfill`.
+    static func withinCapacity(_ length: [Int], capacity: Int) -> Bool {
+        length.allSatisfy { queued in queued <= capacity }
+    }
+
+    /// The scheduler's first order of `count` inside steps: in order of number.
+    static func firstOrder(count: Int) -> [Int] {
+        (1..<count + 1).map { step in step }
+    }
+
+    /// The inside step that runs next, or zero when none of `enabled` is: the system is quiet. `order` holds each
+    /// inside step once.
+    ///
+    /// Oldest first takes the first enabled step of `order`. Round robin takes the first enabled step of the numbers
+    /// after the last one to run, `order[order.count - 1]`, taken cyclically.
+    static func nextToRun(order: [Int], enabled: [Int], oldestFirst: Bool) -> Int {
+        let queue = oldestFirst ? order
+            : (1..<order.count + 1).map { offset in (order[order.count - 1] + offset - 1) % order.count + 1 }
+        let candidates = queue.filter { step in enabled.contains(step) }
+        return candidates.isEmpty ? 0 : candidates[0]
+    }
+
+    /// `order` after `step` ran: it moves to the end, and the others keep their order.
+    static func afterRunning(_ step: Int, in order: [Int]) -> [Int] {
+        order.filter { other in other != step } + [step]
+    }
+
+    // MARK: The model's own arithmetic on queue lengths
+
+    /// One message on `wire` and none on another, for `count` wires. No message at all for wire zero.
+    static func one(on wire: Int, wires count: Int) -> [Int] {
+        (1..<count + 1).map { other in other == wire ? 1 : 0 }
+    }
+
+    static func plus(_ left: [Int], _ right: [Int]) -> [Int] {
+        (0..<left.count).map { wire in left[wire] + right[wire] }
+    }
+
+    static func minus(_ left: [Int], _ right: [Int]) -> [Int] {
+        (0..<left.count).map { wire in left[wire] - right[wire] }
+    }
+
+    /// Each counter advanced by `change`, modulo `modulus`.
+    static func counted(_ counters: [Int], _ change: [Int], modulus: Int) -> [Int] {
+        (0..<counters.count).map { wire in (counters[wire] + change[wire]) % modulus }
+    }
+
+    /// Whether the delivery on `wire` is a step: it drops the front message, or the receiver takes it and the reply
+    /// on wire `reply` (zero: none) is admitted after the front message left.
+    static func deliveryRuns(_ wire: Int, length: [Int], accepted: Bool, reply: Int, discards: Bool,
+                             capacity: Int) -> Bool {
+        let decision = delivery(queued: length[wire - 1], accepted: accepted, discards: discards)
+        let rest = minus(length, one(on: wire, wires: length.count))
+        return decision == Delivery.discard
+            || (decision == Delivery.deliver
+                && admits(before: rest, after: plus(rest, one(on: reply, wires: length.count)), capacity: capacity))
+    }
+
+    /// The inside steps that are enabled, in order of number.
+    static func enabledSteps(length: [Int], accepting: Set<Int>, replies: [Int], discarding: Set<Int>,
+                             ready: Set<Int>, processes: Int, capacity: Int) -> [Int] {
+        (1..<length.count + processes + 1).map { step in step }.filter { step in
+            step > length.count ? ready.contains(step)
+                : deliveryRuns(step, length: length, accepted: accepting.contains(step), reply: replies[step - 1],
+                               discards: discarding.contains(step), capacity: capacity)
+        }
+    }
+
+    /// The inside steps enabled now.
+    var enabledNow: [Int] {
+        Self.enabledSteps(length: length, accepting: accepting, replies: replies, discarding: discarding,
+                          ready: ready, processes: processes, capacity: capacity)
+    }
+
+    /// The step a running system takes next, or zero when it is quiet.
+    var nextStep: Int { Self.nextToRun(order: order, enabled: enabledNow, oldestFirst: oldestFirst) }
+
+    @Assumption var wellFormed: Bool {
+        boxes > 0 && capacity > 0 && processes >= 0 && senders.count + processes > 0
+            && receivers.count == senders.count
+            && senders.allSatisfy { box in box >= 1 && box <= boxes }
+            && receivers.allSatisfy { box in box >= 1 && box <= boxes }
+            && discarding.allSatisfy { wire in wireNumbers.contains(wire) && !failing.contains(wire) }
+            && failing.allSatisfy { wire in wireNumbers.contains(wire) }
+    }
+
+    // MARK: The environment: what the boxes answer
+
+    /// An outside input of `box`. Its step requests a message on wire `first`, then on wire `second` (zero: none).
+    @Action mutating func input(@In(\Self.boxNumbers) box: Int, @In(\Self.wireOrNothing) first: Int,
+                                @In(\Self.wireOrNothing) second: Int) throws {
+        try require(first == 0 || senders[first - 1] == box)
+        try require(second == 0 || senders[second - 1] == box)
+        let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
+        try require(Self.admits(before: length, after: Self.plus(length, added), capacity: capacity))
+        length = Self.plus(length, added)
+        sent = Self.counted(sent, added, modulus: capacity + 1)
+    }
+
+    @Action mutating func accept(@In(\Self.wireNumbers) wire: Int) throws {
+        try require(!accepting.contains(wire))
+        accepting.insert(wire)
+    }
+
+    @Action mutating func refuse(@In(\Self.wireNumbers) wire: Int) throws {
+        try require(accepting.contains(wire))
+        accepting.remove(wire)
+    }
+
+    /// The receiver of `wire`, taking its front message, sends on wire `sending` (zero: on none).
+    @Action mutating func answer(@In(\Self.wireNumbers) wire: Int, @In(\Self.wireOrNothing) sending: Int) throws {
+        try require(replies[wire - 1] != sending)
+        try require(sending == 0 || senders[sending - 1] == receivers[wire - 1])
+        replies[wire - 1] = sending
+    }
+
+    @Action mutating func enable(@In(\Self.insideSteps) step: Int) throws {
+        try require(step > senders.count)
+        try require(!ready.contains(step))
+        ready.insert(step)
+    }
+
+    @Action mutating func disable(@In(\Self.insideSteps) step: Int) throws {
+        try require(step > senders.count)
+        try require(ready.contains(step))
+        ready.remove(step)
+    }
+
+    // MARK: The running system's step
+
+    /// The inside step a running system takes: the one `nextToRun` chooses, carried out as `delivery` decides.
+    @Fair @Action mutating func pick() throws {
+        let enabled = enabledNow
+        let chosen = nextStep
+        try require(chosen != 0)
+        let wires = senders.count
+        let decision = chosen > wires ? Delivery.wait
+            : Self.delivery(queued: length[chosen - 1], accepted: accepting.contains(chosen),
+                            discards: discarding.contains(chosen))
+        let taken = Self.one(on: decision == Delivery.wait ? 0 : chosen, wires: wires)
+        let added = Self.one(on: decision == Delivery.deliver ? replies[chosen - 1] : 0, wires: wires)
+        length = Self.plus(Self.minus(length, taken), added)
+        sent = Self.counted(sent, added, modulus: capacity + 1)
+        removed = Self.counted(removed, taken, modulus: capacity + 1)
+        overtaken = oldestFirst
+            ? (1..<wires + processes + 1).map { step in
+                step == chosen ? 0
+                    : (enabled.contains(step) && overtaken[step - 1] < wires + processes
+                        ? overtaken[step - 1] + 1 : overtaken[step - 1])
+            }
+            : overtaken
+        order = Self.afterRunning(chosen, in: order)
+        ran = chosen
+        ranAccepted = accepting.contains(chosen)
+        outcome = chosen > wires ? Outcome.processTurn
+            : (decision == Delivery.deliver ? Outcome.delivered : Outcome.discarded)
+    }
+
+    // MARK: Claims
+
+    @Invariant var orderIsPermutation: Bool {
+        order.count == senders.count + processes && insideSteps.allSatisfy { step in order.contains(step) }
+    }
+
+    // `pick` runs the step `nextStep` names in the same state, so this holds of every pick: every run of the system
+    // is one of the orders a check explores.
+    @Invariant var onlyAnEnabledStepIsPicked: Bool {
+        nextStep == 0 || enabledNow.contains(nextStep)
+    }
+
+    @Invariant var quietExactlyWhenNothingIsEnabled: Bool {
+        (nextStep == 0) == enabledNow.isEmpty
+    }
+
+    @Invariant var lastToRunEndsTheOrder: Bool {
+        ran == 0 || order[order.count - 1] == ran
+    }
+
+    @Invariant var boundedOvertaking: Bool {
+        !oldestFirst || overtaken.allSatisfy { times in times < senders.count + processes }
+    }
+
+    // Holds while no single step sends more than `capacity` messages on one wire; an outside input here sends two.
+    @Invariant var queueWithinCapacity: Bool {
+        Self.withinCapacity(length, capacity: capacity)
+    }
+
+    // The messages waiting on a wire are those sent and not removed, and a pop takes the oldest.
+    @Invariant var firstInFirstOut: Bool {
+        (0..<senders.count).allSatisfy { wire in (removed[wire] + length[wire]) % (capacity + 1) == sent[wire] }
+    }
+
+    // A message leaves its queue only when its receiver takes it, or when its receiver refuses it on a discarding wire.
+    @Invariant var removedOnlyByAcceptanceOrDiscard: Bool {
+        (outcome != Outcome.delivered || ranAccepted)
+            && (outcome != Outcome.discarded || (!ranAccepted && discarding.contains(ran)))
+    }
+
+    // Weak fairness of each wire and process: a step that stays enabled runs. Needs weak fairness of `pick`.
+    @Temporal func enabledStepRuns(@In(\Self.insideSteps) step: Int) -> TemporalProperty {
+        .leadsTo(enabledNow.contains(step), ran == step || !enabledNow.contains(step))
+    }
+}

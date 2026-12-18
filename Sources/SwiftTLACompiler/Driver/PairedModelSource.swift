@@ -8,8 +8,8 @@ import SwiftTLACompilerSupport
 ///
 /// The result is the input of the combining pass, `PairedMachines.combined()`.
 package enum PairedModelSource {
-    /// A pair or a system as its declaration states it: the input of the combining pass, and each member's own
-    /// declarations, in the order of `machines.members`.
+    /// A pair as its declaration states it: the input of the combining pass, and each member's own declarations,
+    /// in the order of `machines.members`.
     struct Reading {
         let machines: PairedMachines
         let members: [Member]
@@ -37,9 +37,6 @@ package enum PairedModelSource {
 
     static func read(in declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
                      invariantLocation: ((Syntax) -> String?)? = nil) throws -> Reading? {
-        if let system = try WiredSystemSyntax.read(declaration) {
-            return try readSystem(system, in: declaration, linked: linked, invariantLocation: invariantLocation)
-        }
         let members = declaration.memberBlock.members
         guard let specification = try PairedSpecificationSyntax.find(in: members) else { return nil }
         guard let pairDeclaration = declaration.as(StructDeclSyntax.self) else {
@@ -154,60 +151,6 @@ package enum PairedModelSource {
         return label
     }
 
-    // MARK: Systems
-
-    /// A system: its nested models, its wires and its claims. Each wire is checked alone, so that a problem is
-    /// reported at the wire that has it.
-    private static func readSystem(_ system: WiredSystemSyntax.System, in declaration: some DeclGroupSyntax,
-                                   linked: LinkedDeclarations, invariantLocation: ((Syntax) -> String?)?) throws -> Reading {
-        guard let systemDeclaration = declaration.as(StructDeclSyntax.self) else {
-            throw SourceParseDiagnostic(message: "Declare a system as a struct holding its models.", source: system.source)
-        }
-        let name = systemDeclaration.name.text
-        let declarations = systemDeclaration.memberBlock.members
-        let members = try system.members.map {
-            try member($0.typeName, handle: $0.handle, in: declarations, pair: name, site: $0.site, linked: linked,
-                invariantLocation: invariantLocation)
-        }
-        let index = Dictionary(uniqueKeysWithValues: members.enumerated().map { ($0.element.handle, $0.offset) })
-        let qualified = SourceTypeResolver.qualifiedName(of: systemDeclaration).split(separator: ".").map(String.init)
-        let qualifiers: Set<[String]> = [[], ["Self"], [name], qualified]
-        var wires: [PairedMachines.Wire] = [], seen: Set<String> = []
-        for wire in system.wires {
-            guard let sender = index[wire.senderHandle], let receiver = index[wire.receiverHandle] else {
-                throw SourceParseDiagnostic(message: "Wire two members of '\(name)'.", source: wire.call)
-            }
-            let key = wire.senderHandle + "." + wire.effect
-            guard seen.insert(key).inserted else {
-                throw SourceParseDiagnostic(message: "An effect has at most one wire: '\(key)' is already wired.",
-                    source: wire.call)
-            }
-            let label = try receiverStep(wire.action, owner: wire.actionOwner, expression: wire.actionExpression,
-                from: members[sender], to: members[receiver], localNames: [], qualifiers: qualifiers, at: wire.call)
-            wires.append(.init(from: sender, effect: wire.effect, to: receiver, action: label, unaccepted: wire.unaccepted))
-        }
-        let unwired = PairedMachines(name: name, shape: .system,
-            members: members.map { .init(role: $0.handle, model: $0.specification) }, wires: [])
-        // A member the system cannot combine is reported before its wires.
-        _ = try unwired.combined()
-        let wired = PairedMachines(name: name, shape: .system, members: unwired.members, wires: wires)
-        for (position, wire) in system.wires.enumerated() {
-            do {
-                try wired.checkWire(at: position)
-            } catch let failure as CompilationDiagnostic {
-                throw SourceParseDiagnostic(message: "This wire cannot be delivered: \(failure.actual). "
-                    + "Expected \(failure.expected). \(failure.nextSafeAction)", source: wire.call,
-                    expected: failure.expected, actual: failure.actual, nextSafeAction: failure.nextSafeAction)
-            }
-        }
-        let claims = try SystemClaims(system: system, members: members, quiet: wired.isQuiet, linked: linked,
-            invariantLocation: invariantLocation)
-        return Reading(machines: wired.with(invariants: claims.invariants,
-            reachabilityProperties: claims.reachabilityProperties, temporalProperties: claims.temporalProperties,
-            ruleLibraryInstances: claims.libraryInstances),
-            members: members, ownInvariantLocations: claims.invariantLocations)
-    }
-
     // MARK: Rules over both machines
 
     /// The name a rule's expression uses, after rewriting, for `machine.state.field` or `link.isQuiet`.
@@ -228,8 +171,7 @@ package enum PairedModelSource {
 
         init(specification: PairedSpecificationSyntax.Specification, members: [Member], quiet: StateExpr,
              linked: LinkedDeclarations, invariantLocation: ((Syntax) -> String?)?) throws {
-            let reader = ClaimReader(members: members, link: specification.linkHandle, quiet: quiet,
-                readsThroughState: true, linked: linked)
+            let reader = ClaimReader(members: members, link: specification.linkHandle, quiet: quiet, linked: linked)
             let parser = reader.parser
             var scope = reader.scope
             let rewriter = reader.rewriter
@@ -295,9 +237,9 @@ package enum PairedModelSource {
         }
     }
 
-    /// What reads a claim of a pair or a system: the parser, and the names bound to the members' state fields.
+    /// What reads a rule of a pair: the parser, and the names bound to the members' state fields.
     ///
-    /// A claim reads `machine.state.field` in a pair and `member.field` in a system, and `link.isQuiet` in a pair.
+    /// A rule reads `machine.state.field` and `link.isQuiet`.
     /// Each is rewritten to one name and bound to the combined model's variable, so that the expression decoder for a
     /// single model reads the claim unchanged.
     private struct ClaimReader {
@@ -306,7 +248,7 @@ package enum PairedModelSource {
         let rewriter: HandleRewriter
         private let known: Set<String>
 
-        init(members: [Member], link: String?, quiet: StateExpr, readsThroughState: Bool, linked: LinkedDeclarations) {
+        init(members: [Member], link: String?, quiet: StateExpr, linked: LinkedDeclarations) {
             // The members may each declare a type with the same name, so a claim names a type through its model.
             let handles = members.map(\.handle) + (link.map { [$0] } ?? [])
             parser = ParserSession(sourceTypes: SourceTypeMetadata(enums: members.flatMap(\.enums)),
@@ -334,7 +276,7 @@ package enum PairedModelSource {
             }
             self.scope = scope
             self.known = known
-            rewriter = HandleRewriter(machines: Set(members.map(\.handle)), link: link, readsThroughState: readsThroughState)
+            rewriter = HandleRewriter(machines: Set(members.map(\.handle)), link: link)
         }
 
         /// The value of a rewritten expression. It may read the members' state only.
@@ -363,65 +305,22 @@ package enum PairedModelSource {
         }
     }
 
-    /// The claims of a system: `@Invariant`, `@Reachable` and `@Temporal` properties that read `member.field`.
-    private struct SystemClaims {
-        var invariants: [NamedStatePredicate] = []
-        var invariantLocations: [String: String] = [:]
-        var reachabilityProperties: [NamedStatePredicate] = []
-        var temporalProperties: [NamedTemporal] = []
-        var libraryInstances: [FormalModuleInstance] = []
-
-        init(system: WiredSystemSyntax.System, members: [Member], quiet: StateExpr, linked: LinkedDeclarations,
-             invariantLocation: ((Syntax) -> String?)?) throws {
-            let reader = ClaimReader(members: members, link: nil, quiet: quiet, readsThroughState: false, linked: linked)
-            for claim in system.claims {
-                let body = reader.rewriter.rewrite(claim.body).as(ExprSyntax.self) ?? claim.body
-                switch claim.kind {
-                case .invariant:
-                    invariants.append(.init(name: claim.name, body: try reader.value(body, scope: reader.scope, at: claim.declaration),
-                        reference: .init(name: claim.name)))
-                    if let location = invariantLocation?(Syntax(claim.declaration)) {
-                        invariantLocations[claim.name] = location
-                    }
-                case .reachable:
-                    reachabilityProperties.append(.init(name: claim.name,
-                        body: try reader.value(body, scope: reader.scope, at: claim.declaration), reference: .init(name: claim.name)))
-                case .temporal:
-                    guard let condition = reader.parser.decodeTemporalCondition(body, scope: reader.scope) else {
-                        if let diagnostic = reader.parser.unorderedFirstDiagnostic ?? reader.parser.linkedLibraryDiagnostic { throw diagnostic }
-                        throw SourceParseDiagnostic(message: reader.parser.algorithmParseFailure
-                            ?? "Write one temporal formula over the members, such as `.leadsTo(a, b)`.", source: claim.declaration)
-                    }
-                    try reader.requireKnown(Set(condition.predicates.flatMap(\.freeVariableNames)), at: claim.declaration)
-                    temporalProperties.append(NamedTemporal(name: claim.name, expr: condition, bindings: [],
-                        reference: .init(name: claim.name)))
-                }
-            }
-            libraryInstances = try reader.parser.linkedLibraryInstances()
-        }
-    }
-
-    /// Replaces `machine.state.field` (or `member.field` in a system) and `link.isQuiet` with one name each.
+    /// Replaces `machine.state.field` and `link.isQuiet` with one name each.
     private final class HandleRewriter: SyntaxRewriter {
         private let machines: Set<String>
         private let link: String?
-        private let readsThroughState: Bool
 
-        init(machines: Set<String>, link: String?, readsThroughState: Bool) {
+        init(machines: Set<String>, link: String?) {
             self.machines = machines
             self.link = link
-            self.readsThroughState = readsThroughState
             super.init()
         }
 
         override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
             let member = node.declName.baseName.sourceIdentifierName
             var handle: String?
-            if readsThroughState, let state = node.base?.as(MemberAccessExprSyntax.self), state.declName.baseName.text == "state",
+            if let state = node.base?.as(MemberAccessExprSyntax.self), state.declName.baseName.text == "state",
                let machine = state.base?.as(DeclReferenceExprSyntax.self)?.baseName.text, machines.contains(machine) {
-                handle = machine
-            } else if !readsThroughState, let machine = node.base?.as(DeclReferenceExprSyntax.self)?.baseName.text,
-                      machines.contains(machine) {
                 handle = machine
             } else if let link, member == "isQuiet", node.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == link {
                 handle = link

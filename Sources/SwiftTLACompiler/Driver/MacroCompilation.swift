@@ -176,6 +176,17 @@ package final class MacroCompilation: Sendable {
     let stepsThroughAuthoredMethods: Bool
     /// Whether the machine loads each state into the author's struct through its loading initializer.
     package var loadsAuthoredState: Bool { stepsThroughAuthoredMethods && !isPair && surface.authoredStruct != nil }
+    /// Whether the machine can run as a member of a system: a struct model of independent `@Action` methods with no
+    /// Configuration and no process, whose snapshot holds nothing outside State but the requests of its last step.
+    var isSystemMember: Bool {
+        guard loadsAuthoredState, namespace, !api.actions.isEmpty, program.layout.parameters.isEmpty,
+              surface.authoredStruct?.process == nil, !isParameterlessRefinementTarget else { return false }
+        let state = Set(api.variables.map(\.id))
+        return program.layout.variables.allSatisfy { variable in
+            state.contains(variable.id)
+                || (variable.declaration.origin == .compiler && variable.declaration.name == TransitionEffectOperand.root)
+        }
+    }
     let fieldIdentityPlans: [ActionID: NativeFieldIdentityPlan]
     package let fieldIdentityProjections: [FieldIdentityProjection]
     let api: GeneratedMachineAPI
@@ -586,8 +597,9 @@ package enum SwiftBackend {
             declarations.append("public typealias Effects = \(raw: effects).Declaration")
             aliases.append("public typealias Effects = \(raw: owner).Effects")
         }
-        let conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, \(machineConformance)" :
+        var conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, \(machineConformance)" :
             (compilation.program.layout.parameters.isEmpty ? machineConformance : "SwiftTLA.ConfiguredGeneratedModel, \(machineConformance)")
+        if compilation.isSystemMember { conformance += ", SwiftTLA.SystemMemberMachine" }
         let machine = try StructDeclSyntax("public struct Machine: \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }

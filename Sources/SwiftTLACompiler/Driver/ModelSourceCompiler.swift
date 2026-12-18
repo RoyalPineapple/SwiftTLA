@@ -289,7 +289,7 @@ package enum ModelSourceCompiler {
         }
     }
 
-    /// A pair or a system is one ordinary model built from its models and their wires. Kept apart from `verifiedModel`,
+    /// A pair is one ordinary model built from its two models and their wires. Kept apart from `verifiedModel`,
     /// whose frame is on the stack while the parser recurses.
     private static func pairedModel<Evidence>(
         _ pair: PairedModelSource.Reading, compile: (TLASpec) throws -> (LoweredModule, Evidence)
@@ -302,8 +302,7 @@ package enum ModelSourceCompiler {
         var generated = GeneratedSurface(typeName: pair.machines.name)
         generated.namespace = true
         generated.payloadLabels = surface.payloadLabels
-        // A system is not run yet, so its unwired effects have no receiver type.
-        generated.effectsType = surface.hasEffects && !surface.isSystem ? PairedModelSurface.requestsName : nil
+        generated.effectsType = surface.hasEffects ? PairedModelSurface.requestsName : nil
         generated.pair = surface
         generated.invariantLocations = pair.invariantLocations
         return (try MacroCompilation(program: try Pipeline.typedIR(compilation, types: resolver),
@@ -322,6 +321,13 @@ package enum ModelSourceCompiler {
                 armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },
                 invariantLocation: invariantLocation.map { locate in { locate(throwing.original(of: $0)) } },
                 compile: compile)
+        }
+        // A system's members are named through their types, which only Swift resolves. `@TLAModel` composes the members'
+        // generated machines at run time; no pass combines a system into one formal model.
+        if try WiredSystemSyntax.read(declaration) != nil, let system = declaration.as(StructDeclSyntax.self) {
+            throw SourceParseDiagnostic(message: "A system is checked through its generated machine "
+                + "`\(system.name.text).Interleaving`. Compiling a system to one formal model, such as its TLA+ export, "
+                + "is not supported yet.", source: system.name)
         }
         if let pair = try PairedModelSource.read(in: declaration, linked: linked, invariantLocation: invariantLocation) {
             try validateActionNamePlacement(in: declaration.memberBlock.members, registeredAction: nil)

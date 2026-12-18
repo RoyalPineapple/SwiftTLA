@@ -244,17 +244,6 @@ extension SwiftEmitter {
 
     func pairedMembers(_ pair: PairedModelSurface) throws -> [DeclSyntax] {
         let checked = PairedModelSurface.interleavingName
-        // A system is checked, not run: it has no application machine yet, so no `send` that drains its queues.
-        if pair.isSystem {
-            return try nativeDeclarations("""
-            /// How a system is checked: every order of its inputs and of the deliveries on its wires.
-            /// The checked machine is `\(checked)`. A system has no application machine yet.
-            public enum Machine {
-                public typealias Property = \(checked).Property
-                public typealias ValidationScenario = \(checked).ValidationScenario
-            }
-            """)
-        }
         let owner = model.typeName
         let requests = PairedModelSurface.requestsName
         let actions = Dictionary(uniqueKeysWithValues: model.api.actions.map { action in

@@ -1,0 +1,289 @@
+// The checker's view of a system: its initial states, its successors (the steps of SystemMachine.swift), its claims,
+// its fairness and its reports. Built-in claims ask `SystemScheduling` too.
+
+extension SystemMachine {
+    // MARK: Starting
+
+    /// Every combination of the boxes' initial states, with every queue empty.
+    public static func initialMachines() throws -> [Self] {
+        var states: [[SystemMemberState]] = [[]]
+        for member in Spec.members {
+            let starts = try member.initial()
+            states = states.flatMap { prefix in starts.map { prefix + [$0] } }
+        }
+        let queues = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)
+        return states.map { Self(members: $0, queues: queues) }
+    }
+
+    public static func makeMachine() throws -> Self {
+        let machines = try initialMachines()
+        guard let first = machines.first else { throw GeneratedMachineError.noInitialState }
+        guard machines.count == 1 else { throw GeneratedMachineError.ambiguousInitialState }
+        return first
+    }
+
+    /// Takes the step `action`. It must have exactly one outcome.
+    public mutating func send(_ action: Action) throws {
+        var context = CheckingContext(registers: CheckingRegisters())
+        _ = try take(steps(checking: &context).filter { $0.action == action })
+    }
+
+    public func isEnabled(_ action: Action) throws -> Bool {
+        var context = CheckingContext(registers: CheckingRegisters())
+        return try steps(checking: &context).contains { $0.action == action }
+    }
+
+    // MARK: Successors
+
+    private struct Transition: Hashable {
+        let action: Action
+        let snapshot: SystemSnapshot
+    }
+
+    /// Visits each distinct transition once, of every action or of the selected ones. False from `visit` stops.
+    private func visitSteps(selecting selected: (Action) -> Bool,
+                            checking context: inout CheckingContext<CheckingRegisters>,
+                            _ visit: (Step) throws -> Bool) throws -> Bool {
+        var seen: Set<Transition> = [], found = false
+        for step in try steps(checking: &context) where selected(step.action) {
+            guard seen.insert(Transition(action: step.action, snapshot: step.machine.snapshot)).inserted else { continue }
+            found = true
+            if try !visit(step) { return true }
+        }
+        return found
+    }
+
+    public func initialCheckingRegisters() throws -> CheckingRegisters { CheckingRegisters() }
+
+    public func visitSuccessors(checking context: inout CheckingContext<CheckingRegisters>,
+                                _ visit: (Action, Self) throws -> Bool) throws -> Bool {
+        try visitSteps(selecting: { _ in true }, checking: &context) { try visit($0.action, $0.machine) }
+    }
+
+    public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
+                                _ visit: (Self) throws -> Bool) throws -> Bool {
+        try visitSteps(selecting: { $0 == action }, checking: &context) { try visit($0.machine) }
+    }
+
+    public func successors() throws -> [(action: Action, machine: Self)] {
+        var context = CheckingContext(registers: CheckingRegisters())
+        return try successors(checking: &context)
+    }
+
+    /// Each box's actions that no wire delivers to, then each delivery and discard.
+    public func actionCandidates() throws -> [Action] {
+        let wires = Spec.wires
+        var result: [Action] = []
+        for (index, member) in Spec.members.enumerated() {
+            result += try member.candidates(snapshot.members[index], wires.filter { $0.receiver == index })
+        }
+        for wire in wires {
+            result.append(wire.delivery)
+            if let discard = wire.discard { result.append(discard) }
+        }
+        return result
+    }
+
+    public func formalCall(for action: Action) throws -> FormalActionCall {
+        let members = Spec.members
+        for wire in Spec.wires {
+            let sender = members[wire.sender].role
+            if action == wire.delivery {
+                return FormalActionCall(name: PairedMachines.deliveryStepName(from: sender, effect: wire.effect))
+            }
+            if action == wire.discard {
+                return FormalActionCall(name: PairedMachines.discardStepName(from: sender, effect: wire.effect))
+            }
+        }
+        for (index, member) in members.enumerated() {
+            if let call = try member.formalCall(snapshot.members[index], action) { return call }
+        }
+        throw GeneratedMachineError.noMatchingSuccessor
+    }
+
+    // MARK: Claims
+
+    public static var invariantProperties: [Property] {
+        var properties: [Property] = []
+        for claim in Spec.claims {
+            if case .invariant = claim.kind { properties.append(claim.property) }
+        }
+        properties += Spec.members.flatMap(\.invariantProperties)
+        if let overfill = Spec.queueOverfill { properties.append(overfill) }
+        if let unaccepted = Spec.unacceptedMessage { properties.append(unaccepted) }
+        return properties
+    }
+
+    public static var reachabilityProperties: [Property] {
+        var properties: [Property] = []
+        for claim in Spec.claims {
+            if case .reachable = claim.kind { properties.append(claim.property) }
+        }
+        return properties + Spec.members.flatMap(\.reachabilityProperties)
+    }
+
+    public static var refinementProperties: [Property] { [] }
+
+    public static var formalPropertyNames: [Property: String] {
+        var names: [Property: String] = [:]
+        for claim in Spec.claims { names[claim.property] = claim.name }
+        for member in Spec.members { names.merge(member.formalPropertyNames) { first, _ in first } }
+        if let overfill = Spec.queueOverfill { names[overfill] = PairedMachines.overfillCheckName }
+        if let unaccepted = Spec.unacceptedMessage { names[unaccepted] = PairedMachines.unacceptedCheckName }
+        return names
+    }
+
+    /// A box's claim is shown as `role.name`.
+    public static var propertyDisplayNames: [Property: String] {
+        var names = formalPropertyNames
+        for member in Spec.members { names.merge(member.propertyDisplayNames) { _, display in display } }
+        return names
+    }
+
+    public static var checksDeadlock: Bool { Spec.members.allSatisfy(\.checksDeadlock) }
+
+    public static var pairQueueCapacity: Int? { Spec.wires.isEmpty ? nil : capacity }
+
+    private static func model(at snapshot: SystemSnapshot) throws -> Spec.Model {
+        try Spec.load(SystemModels(members: snapshot.members))
+    }
+
+    /// Whether the receiver of a `.fail` wire refuses the message at the front of its queue, as the model decides.
+    private func holdsUnacceptedMessage() throws -> Bool {
+        try Spec.wires.indices.contains { index in
+            let wire = Spec.wires[index], queue = snapshot.queues[index]
+            let taken = try wire.receiverSteps(snapshot.members, front: queue.first)
+            return SystemScheduling.isUnaccepted(queued: queue.count, accepted: !taken.isEmpty, fails: wire.fails)
+        }
+    }
+
+    public func violatedInvariants(checking: Set<Property>, atLevel level: Int) throws -> [Property] {
+        var violated: [Property] = []
+        var loaded: Spec.Model?
+        func model() throws -> Spec.Model {
+            if let loaded { return loaded }
+            let model = try Self.model(at: snapshot)
+            loaded = model
+            return model
+        }
+        for claim in Spec.claims where checking.contains(claim.property) {
+            if case .invariant(let holds) = claim.kind, try !holds(model()) { violated.append(claim.property) }
+        }
+        for (index, member) in Spec.members.enumerated() {
+            violated += try member.violated(snapshot.members[index], checking, level)
+        }
+        if let overfill = Spec.queueOverfill, checking.contains(overfill),
+           !SystemScheduling.withinCapacity(snapshot.queues.map(\.count), capacity: Self.capacity) {
+            violated.append(overfill)
+        }
+        if let unaccepted = Spec.unacceptedMessage, checking.contains(unaccepted), try holdsUnacceptedMessage() {
+            violated.append(unaccepted)
+        }
+        return violated
+    }
+
+    public func matchedReachabilityProperties(checking: Set<Property>) throws -> [Property] {
+        var matched: [Property] = []
+        var loaded: Spec.Model?
+        func model() throws -> Spec.Model {
+            if let loaded { return loaded }
+            let model = try Self.model(at: snapshot)
+            loaded = model
+            return model
+        }
+        for claim in Spec.claims where checking.contains(claim.property) {
+            if case .reachable(let holds) = claim.kind, try holds(model()) { matched.append(claim.property) }
+        }
+        for (index, member) in Spec.members.enumerated() {
+            matched += try member.reached(snapshot.members[index], checking)
+        }
+        return matched
+    }
+
+    /// A temporal claim of the system is read from the author's struct: its shape at this state, and its conditions at
+    /// each state the checker asks about.
+    public func temporalProperties(checking: Set<Property>)
+        throws -> [Property: TemporalCondition<@Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool>] {
+        typealias Predicate = @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool
+        var result: [Property: TemporalCondition<Predicate>] = [:]
+        for claim in Spec.claims where checking.contains(claim.property) {
+            guard case .temporal(let formula) = claim.kind else { continue }
+            let shape = try formula(Self.model(at: snapshot))
+            let count = shape.predicates.count
+            let name = claim.name
+            var position = 0
+            result[claim.property] = shape.map { _ -> Predicate in
+                let index = position
+                position += 1
+                return { current, _ in
+                    let predicates = try formula(Self.model(at: current)).predicates
+                    guard predicates.count == count else { throw SystemMachineError.temporalShapeChanged(name) }
+                    return predicates[index]
+                }
+            }
+        }
+        for (index, member) in Spec.members.enumerated() {
+            try result.merge(member.temporal(snapshot.members[index], checking, index)) { first, _ in first }
+        }
+        return result
+    }
+
+    /// Each wire is weakly fair: a message its receiver can take is delivered, or dropped when the wire discards.
+    /// Each box keeps its own fairness.
+    public func fairnessConditions() throws -> [MachineFairnessCondition<SystemSnapshot, Action>] {
+        let members = Spec.members
+        var conditions: [MachineFairnessCondition<SystemSnapshot, Action>] = Spec.wires.map { wire in
+            let delivery = wire.delivery, discard = wire.discard
+            let name = PairedMachines.deliveryStepName(from: members[wire.sender].role, effect: wire.effect)
+            return (name: name, isStrong: false, matches: { $0 == delivery || $0 == discard }, changes: nil)
+        }
+        for (index, member) in members.enumerated() {
+            conditions += try member.fairness(snapshot.members[index], index)
+        }
+        return conditions
+    }
+
+    public func refinementFailures(in graph: inout ReachabilityGraph<Self>, checking: Set<Property>)
+        throws -> [Property: RefinementFailure<SystemSnapshot, Action>] { [:] }
+
+    public func assumptionsHold() throws -> Bool { true }
+
+    /// A state of the system is admitted when every box admits its own state.
+    public func satisfiesStateConstraint() throws -> Bool {
+        for (index, member) in Spec.members.enumerated() {
+            if try !member.holdsConstraints(snapshot.members[index]) { return false }
+        }
+        return true
+    }
+
+    public func hasSameConfiguration(as other: Self) -> Bool { true }
+
+    // MARK: Reports
+
+    /// Each box's fields under its role, and each queue as `_queue_role_effect`.
+    public func formalProjection(of snapshot: SystemSnapshot) throws -> TLAStateProjection {
+        let members = Spec.members
+        var entries: [TLAStateProjection.Entry] = []
+        for (index, member) in members.enumerated() {
+            entries += try member.projection(snapshot.members[index])
+        }
+        for (position, wire) in Spec.wires.enumerated() {
+            let name = "_queue_" + members[wire.sender].role + "_" + wire.effect
+            guard let token = TLAStateProjection.Token(validating: name) else {
+                throw TLAStateProjectionDiagnostic.invalidKey(path: name)
+            }
+            entries.append(TLAStateProjection.Entry(token: token, value: .tuple(snapshot.queues[position].map(\.formalValue))))
+        }
+        return try TLAStateProjection(validating: entries)
+    }
+
+    public func describeForReport(_ snapshot: SystemSnapshot) throws -> String {
+        let members = Spec.members
+        var parts = try members.indices.map { try members[$0].describe(snapshot.members[$0]) }
+        for (position, wire) in Spec.wires.enumerated() where !snapshot.queues[position].isEmpty {
+            parts.append(members[wire.sender].role + "." + wire.effect + " waits: "
+                + snapshot.queues[position].map(\.signature).joined(separator: ", "))
+        }
+        return parts.joined(separator: " · ")
+    }
+}

@@ -1,0 +1,455 @@
+// The plumbing that lets one `SystemMachine` hold members of different types: each member's generated machine behind
+// an existential, the wires between them, the system's claims, and what `@TLAModel` writes for a system. Nothing here
+// decides a step of the system; `SystemMachine.swift` takes the steps as the engine model `SystemScheduling` decides.
+//
+// See Documentation/Proposals/CheckingMachinesTogether.md.
+
+/// A generated machine that a system can run as one of its members: a model of independent `@Action` steps with no
+/// Configuration and no process. `@TLAModel` gives the conformance to every such model.
+public protocol SystemMemberMachine: StateMachine {
+    /// The author's model struct.
+    associatedtype SystemModel
+    /// The model's effect family, as `@Effects` writes it, or `NoWiredEffects`. A wire names its effects here.
+    associatedtype SystemEffects: WiredEffects
+    static func initialMachines() throws -> [Self]
+    /// The machine after a step without the requests the step made, and those requests, in order.
+    @_documentation(visibility: internal)
+    func _systemStep() throws -> (member: Self, requests: [TransitionEffectObservation])
+    /// The author's struct at this state, for the claims of a system.
+    @_documentation(visibility: internal)
+    func _systemModel() throws -> SystemModel
+}
+
+/// What `@TLAModel` writes for a system: its members, its wires and its claims, in the order written.
+public protocol SystemSpecification: Sendable {
+    /// The author's system struct.
+    associatedtype Model
+    associatedtype Action: Hashable & Sendable
+    associatedtype Property: Hashable & CaseIterable & Sendable
+    static var name: String { get }
+    static var members: [SystemMember<Self>] { get }
+    static var wires: [SystemWire<Self>] { get }
+    static var claims: [SystemClaim<Self>] { get }
+    /// The built-in check that no queue holds more than its capacity, when the system has a wire.
+    static var queueOverfill: Property? { get }
+    /// The built-in check that a `.fail` wire's receiver takes its message, when the system has such a wire.
+    static var unacceptedMessage: Property? { get }
+    /// The author's struct with each member at its state.
+    static func load(_ members: SystemModels) throws -> Model
+}
+
+extension SystemSpecification {
+    /// Every claim of every member, under its role. A member without claims adds none.
+    public static var memberProperties: [Property] { members.flatMap(\.properties) }
+
+    /// The steps of the member at `box` that no wire delivers to: the outside inputs of the system.
+    static func inputs(of box: Int, at state: SystemMemberState) throws
+        -> [(action: Action, step: SystemMemberStep)] {
+        try members[box].inputs(state, wires.filter { $0.receiver == box })
+    }
+
+    /// `queues` with each of `requests`, made by a step of the member at `box`, at the end of its wire's queue, and
+    /// the requests no wire carries, marked with the member's role.
+    static func route(_ requests: [TransitionEffectObservation], from box: Int,
+                      onto queues: [[TransitionEffectObservation]])
+        -> (queues: [[TransitionEffectObservation]], outputs: [TransitionEffectObservation]) {
+        var queues = queues, outputs: [TransitionEffectObservation] = []
+        for request in requests {
+            if let wire = wires.firstIndex(where: { $0.sender == box && $0.effect == request.baseName }) {
+                queues[wire].append(request)
+            } else {
+                outputs.append(TransitionEffectObservation(
+                    signature: PairedMachines.unwiredSignature(role: members[box].role, signature: request.signature),
+                    arguments: request.arguments))
+            }
+        }
+        return (queues, outputs)
+    }
+}
+
+public enum SystemMachineError: Error, Equatable, Sendable {
+    /// A member's state is not of the member's model. A system always stores each member's own machine.
+    case memberMismatch
+    /// The temporal claim's formula has another shape at another state: only its conditions may depend on the state.
+    case temporalShapeChanged(String)
+}
+
+/// One member's machine at one state of a system.
+public struct SystemMemberState: Hashable, Sendable {
+    let base: any SystemMemberMachine
+
+    init(_ base: any SystemMemberMachine) {
+        self.base = base
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        sameMemberSnapshot(lhs.base, rhs.base)
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hashMemberSnapshot(base, into: &hasher)
+    }
+
+    func machine<Machine: SystemMemberMachine>(as _: Machine.Type) throws -> Machine {
+        guard let machine = base as? Machine else { throw SystemMachineError.memberMismatch }
+        return machine
+    }
+}
+
+private func sameMemberSnapshot<Machine: SystemMemberMachine>(_ lhs: Machine, _ rhs: any SystemMemberMachine) -> Bool {
+    guard let rhs = rhs as? Machine else { return false }
+    return lhs.snapshot == rhs.snapshot
+}
+
+private func hashMemberSnapshot<Machine: SystemMemberMachine>(_ machine: Machine, into hasher: inout Hasher) {
+    hasher.combine(machine.snapshot)
+}
+
+/// The members' models at one state of a system, for building the author's system struct.
+public struct SystemModels: Sendable {
+    let members: [SystemMemberState]
+
+    /// The author's struct of the member at `index`.
+    public func model<Model: ModelDefinition>(_ index: Int, as _: Model.Type) throws -> Model
+    where Model.Machine: SystemMemberMachine, Model.Machine.SystemModel == Model {
+        guard members.indices.contains(index) else { throw SystemMachineError.memberMismatch }
+        return try members[index].machine(as: Model.Machine.self)._systemModel()
+    }
+}
+
+/// A member after one of its steps: its machine without the step's requests, and the requests.
+struct SystemMemberStep: Sendable {
+    let member: SystemMemberState
+    let requests: [TransitionEffectObservation]
+}
+
+/// The steps of `machine` for `action`, each through the member's own generated step.
+private func memberSteps<Machine: SystemMemberMachine>(of machine: Machine, for action: Machine.Action) throws
+    -> [SystemMemberStep] {
+    var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+    var steps: [SystemMemberStep] = []
+    _ = try machine.visitSuccessors(for: action, checking: &context) { next in
+        let step = try next._systemStep()
+        steps.append(SystemMemberStep(member: SystemMemberState(step.member), requests: step.requests))
+        return true
+    }
+    return steps
+}
+
+private extension TransitionEffectObservation.Argument {
+    /// The value an action of the receiver takes the argument as.
+    var formalValue: TLAValue {
+        switch self {
+        case .integer(let value): .int(value)
+        case .string(let value): .string(value)
+        case .boolean(let value): .bool(value)
+        }
+    }
+
+    /// The argument's lanes, as the requests of a formal model hold them.
+    var formalLanes: TLAValue {
+        switch self {
+        case .integer(let value): .tuple([.int(0), .int(value), .string(""), .bool(false)])
+        case .string(let value): .tuple([.int(1), .int(0), .string(value), .bool(false)])
+        case .boolean(let value): .tuple([.int(2), .int(0), .string(""), .bool(value)])
+        }
+    }
+}
+
+extension TransitionEffectObservation {
+    var formalValue: TLAValue { .tuple([.string(signature), .tuple(arguments.map(\.formalLanes))]) }
+
+    /// The effect's name without its argument labels: a wire names an effect by it.
+    var baseName: Substring { signature.prefix { $0 != "(" } }
+}
+
+/// One member of a system: its role and what the system asks of its generated machine.
+public struct SystemMember<Spec: SystemSpecification>: Sendable {
+    typealias TemporalPredicate = @Sendable (SystemSnapshot, SystemSnapshot) throws -> Bool
+
+    let role: String
+    let checksDeadlock: Bool
+    /// The member's claims, as the system names them.
+    let properties: [Spec.Property]
+    let invariantProperties: [Spec.Property]
+    let reachabilityProperties: [Spec.Property]
+    let formalPropertyNames: [Spec.Property: String]
+    let propertyDisplayNames: [Spec.Property: String]
+    let initial: @Sendable () throws -> [SystemMemberState]
+    /// The member's own steps, except the actions a wire delivers to.
+    let inputs: @Sendable (SystemMemberState, [SystemWire<Spec>]) throws
+        -> [(action: Spec.Action, step: SystemMemberStep)]
+    let candidates: @Sendable (SystemMemberState, [SystemWire<Spec>]) throws -> [Spec.Action]
+    let formalCall: @Sendable (SystemMemberState, Spec.Action) throws -> FormalActionCall?
+    let violated: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws -> [Spec.Property]
+    let reached: @Sendable (SystemMemberState, Set<Spec.Property>) throws -> [Spec.Property]
+    let holdsConstraints: @Sendable (SystemMemberState) throws -> Bool
+    let temporal: @Sendable (SystemMemberState, Set<Spec.Property>, Int) throws
+        -> [Spec.Property: TemporalCondition<TemporalPredicate>]
+    let fairness: @Sendable (SystemMemberState, Int) throws -> [MachineFairnessCondition<SystemSnapshot, Spec.Action>]
+    let projection: @Sendable (SystemMemberState) throws -> [TLAStateProjection.Entry]
+    let describe: @Sendable (SystemMemberState) throws -> String
+
+    /// The member `role` of type `Model`. `action` and `memberAction` name the member's actions in the system and take
+    /// them back; `property` names the member's claims in the system (the case of the system's `Property`).
+    public init<Model: ModelDefinition>(
+        _: Model.Type, role: String,
+        action: @escaping @Sendable (Model.Action) -> Spec.Action,
+        memberAction: @escaping @Sendable (Spec.Action) -> Model.Action?,
+        property: @escaping @Sendable (Model.Machine.Property) -> Spec.Property
+    ) where Model.Machine: SystemMemberMachine {
+        typealias Machine = Model.Machine
+        self.role = role
+        checksDeadlock = Machine.checksDeadlock
+        properties = Machine.Property.allCases.map(property)
+        invariantProperties = Machine.invariantProperties.map(property)
+        reachabilityProperties = Machine.reachabilityProperties.map(property)
+        var formalNames: [Spec.Property: String] = [:], displayNames: [Spec.Property: String] = [:]
+        var claims: [Spec.Property: Machine.Property] = [:]
+        for claim in Machine.Property.allCases {
+            let formal = Machine.formalPropertyNames[claim] ?? String(describing: claim)
+            formalNames[property(claim)] = PairedMachines.stepName(role: role, label: formal)
+            displayNames[property(claim)] = role + "." + (Machine.propertyDisplayNames[claim] ?? formal)
+            claims[property(claim)] = claim
+        }
+        formalPropertyNames = formalNames
+        propertyDisplayNames = displayNames
+        let memberClaims = claims
+        @Sendable func own(_ checking: Set<Spec.Property>) -> Set<Machine.Property> {
+            Set(checking.compactMap { memberClaims[$0] })
+        }
+        initial = {
+            try Machine.initialMachines().map { SystemMemberState(try $0._systemStep().member) }
+        }
+        inputs = { state, incoming in
+            let machine = try state.machine(as: Machine.self)
+            var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+            var result: [(action: Spec.Action, step: SystemMemberStep)] = []
+            _ = try machine.visitSuccessors(checking: &context) { candidate, next in
+                if try !incoming.contains(where: { try $0.receives(state, candidate) }) {
+                    let step = try next._systemStep()
+                    result.append((action: action(candidate),
+                        step: SystemMemberStep(member: SystemMemberState(step.member), requests: step.requests)))
+                }
+                return true
+            }
+            return result
+        }
+        candidates = { state, incoming in
+            let machine = try state.machine(as: Machine.self)
+            var result: [Spec.Action] = []
+            for candidate in try machine.actionCandidates() {
+                guard try !incoming.contains(where: { try $0.receives(state, candidate) }) else { continue }
+                result.append(action(candidate))
+            }
+            return result
+        }
+        formalCall = { state, selected in
+            guard let candidate = memberAction(selected) else { return nil }
+            let call = try state.machine(as: Machine.self).formalCall(for: candidate)
+            return FormalActionCall(name: PairedMachines.stepName(role: role, label: call.name), arguments: call.arguments)
+        }
+        violated = { state, checking, level in
+            let selected = own(checking)
+            guard !selected.isEmpty else { return [] }
+            return try state.machine(as: Machine.self).violatedInvariants(checking: selected, atLevel: level).map(property)
+        }
+        reached = { state, checking in
+            let selected = own(checking)
+            guard !selected.isEmpty else { return [] }
+            return try state.machine(as: Machine.self).matchedReachabilityProperties(checking: selected).map(property)
+        }
+        holdsConstraints = { state in
+            let machine = try state.machine(as: Machine.self)
+            return try machine.assumptionsHold() && machine.satisfiesStateConstraint()
+        }
+        temporal = { state, checking, index in
+            let selected = own(checking)
+            guard !selected.isEmpty else { return [:] }
+            var result: [Spec.Property: TemporalCondition<TemporalPredicate>] = [:]
+            for (claim, condition) in try state.machine(as: Machine.self).temporalProperties(checking: selected) {
+                result[property(claim)] = condition.map { predicate -> TemporalPredicate in
+                    { current, next in
+                        try predicate(current.members[index].machine(as: Machine.self).snapshot,
+                            next.members[index].machine(as: Machine.self).snapshot)
+                    }
+                }
+            }
+            return result
+        }
+        fairness = { state, index in
+            typealias Condition = MachineFairnessCondition<SystemSnapshot, Spec.Action>
+            return try state.machine(as: Machine.self).fairnessConditions().map { condition -> Condition in
+                let matches = condition.matches
+                let changes: TemporalPredicate
+                if let memberChanges = condition.changes {
+                    changes = { current, next in
+                        try memberChanges(current.members[index].machine(as: Machine.self).snapshot,
+                            next.members[index].machine(as: Machine.self).snapshot)
+                    }
+                } else {
+                    changes = { current, next in current.members[index] != next.members[index] }
+                }
+                return (name: role + "." + condition.name, isStrong: condition.isStrong,
+                    matches: { memberAction($0).map(matches) ?? false }, changes: changes)
+            }
+        }
+        projection = { state in
+            let machine = try state.machine(as: Machine.self)
+            return try machine.formalProjection(of: machine.snapshot).entries.map { entry in
+                let name = PairedMachines.variableName(role: role, field: entry.token.description)
+                guard let token = TLAStateProjection.Token(validating: name) else {
+                    throw TLAStateProjectionDiagnostic.invalidKey(path: name)
+                }
+                return TLAStateProjection.Entry(token: token, value: entry.value)
+            }
+        }
+        describe = { state in
+            let machine = try state.machine(as: Machine.self)
+            return role + ": " + (try machine.describeForReport(machine.snapshot))
+        }
+    }
+}
+
+/// One wire of a system: an effect of one member arrives as an action of a member.
+public struct SystemWire<Spec: SystemSpecification>: Sendable {
+    let sender: Int
+    let effect: String
+    let receiver: Int
+    /// Whether a message the receiver refuses leaves the queue (`.discard`).
+    let discards: Bool
+    /// Whether a message the receiver refuses fails the built-in claim `NoUnacceptedMessage` (`.fail`).
+    let fails: Bool
+    let delivery: Spec.Action
+    /// The step that drops a refused message, for a wire that `discards`.
+    let discard: Spec.Action?
+    /// Whether the receiver's action is the one this wire delivers to. It is then no input of the system.
+    let receives: @Sendable (SystemMemberState, any Hashable & Sendable) throws -> Bool
+    /// The receiver's steps that take `message`. None when the receiver does not accept it.
+    let deliver: @Sendable (SystemMemberState, TransitionEffectObservation) throws -> [SystemMemberStep]
+
+    /// The action of the step that drops a refused message. `SystemScheduling` answers `.discard` only for a wire
+    /// that `discards`, and `@TLAModel` gives every such wire its `discard` action; the delivery stands in for the others.
+    var dropped: Spec.Action { discard ?? delivery }
+
+    /// The receiver's steps that take the message at the front of the queue, `front`. None when the queue is empty or
+    /// the receiver refuses the message.
+    func receiverSteps(_ members: [SystemMemberState], front: TransitionEffectObservation?) throws
+        -> [SystemMemberStep] {
+        guard let front else { return [] }
+        return try deliver(members[receiver], front)
+    }
+
+    /// A wire to an action without arguments. `payload` is the effect's `_Payload` function: it carries no values.
+    public init<Sender: ModelDefinition, Receiver: ModelDefinition>(
+        from sender: Int, _: Sender.Type, effect: String, payload _: () -> Void,
+        to receiver: Int, _: Receiver.Type, action: Receiver.Action,
+        unaccepted: UnacceptedDelivery, delivery: Spec.Action, discard: Spec.Action?
+    ) where Sender.Machine: SystemMemberMachine, Receiver.Machine: SystemMemberMachine {
+        self.sender = sender
+        self.effect = effect
+        self.receiver = receiver
+        discards = unaccepted == .discard
+        fails = unaccepted == .fail
+        self.delivery = delivery
+        self.discard = discard
+        receives = { _, candidate in (candidate as? Receiver.Action) == action }
+        deliver = { state, message in
+            guard message.arguments.isEmpty else { return [] }
+            return try memberSteps(of: state.machine(as: Receiver.Machine.self), for: action)
+        }
+    }
+
+    /// A wire whose effect carries values to an action with the same arguments in the same order. `payload` is the
+    /// effect's `_Payload` function: Swift checks that it takes the values `action` takes.
+    public init<Sender: ModelDefinition, Receiver: ModelDefinition, each Value>(
+        from sender: Int, _: Sender.Type, effect: String, payload _: (repeat each Value) -> Void,
+        to receiver: Int, _: Receiver.Type, action: DeliveryAction<Receiver.Action, repeat each Value>,
+        unaccepted: UnacceptedDelivery, delivery: Spec.Action, discard: Spec.Action?
+    ) where Sender.Machine: SystemMemberMachine, Receiver.Machine: SystemMemberMachine {
+        self.sender = sender
+        self.effect = effect
+        self.receiver = receiver
+        discards = unaccepted == .discard
+        fails = unaccepted == .fail
+        self.delivery = delivery
+        self.discard = discard
+        let label = action.formalLabel
+        receives = { state, candidate in
+            guard let candidate = candidate as? Receiver.Action else { return false }
+            return try state.machine(as: Receiver.Machine.self).formalCall(for: candidate).name == label
+        }
+        deliver = { state, message in
+            let machine = try state.machine(as: Receiver.Machine.self)
+            let call = FormalActionCall(name: label, arguments: message.arguments.map(\.formalValue))
+            var steps: [SystemMemberStep] = []
+            for candidate in try machine.actionCandidates() {
+                guard try machine.formalCall(for: candidate) == call else { continue }
+                steps += try memberSteps(of: machine, for: candidate)
+            }
+            return steps
+        }
+    }
+}
+
+/// A claim of a system: an `@Invariant`, `@Reachable` or `@Temporal` property of the author's system struct.
+public struct SystemClaim<Spec: SystemSpecification>: Sendable {
+    enum Kind: Sendable {
+        case invariant(@Sendable (Spec.Model) throws -> Bool)
+        case reachable(@Sendable (Spec.Model) throws -> Bool)
+        case temporal(@Sendable (Spec.Model) throws -> TemporalProperty)
+    }
+
+    let property: Spec.Property
+    let name: String
+    let kind: Kind
+
+    public static func invariant(_ property: Spec.Property, name: String,
+                                 _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self {
+        Self(property: property, name: name, kind: .invariant(holds))
+    }
+
+    public static func reachable(_ property: Spec.Property, name: String,
+                                 _ holds: @escaping @Sendable (Spec.Model) throws -> Bool) -> Self {
+        Self(property: property, name: name, kind: .reachable(holds))
+    }
+
+    /// The formula's shape must be the same at every state; its conditions read the state.
+    public static func temporal(_ property: Spec.Property, name: String,
+                                _ formula: @escaping @Sendable (Spec.Model) throws -> TemporalProperty) -> Self {
+        Self(property: property, name: name, kind: .temporal(formula))
+    }
+}
+
+/// A check of a system: the claims it selects, with what each is expected to do.
+public struct SystemValidationScenario<Spec: SystemSpecification>: ModelValidationScenario {
+    public typealias Machine = SystemMachine<Spec>
+    public typealias Property = Spec.Property
+
+    public let name: String
+    public let displayName: String
+    public let checkingMode: ValidationCheckingMode
+    public let behavior: ModelBehavior
+    public let expectations: [Property: ValidationExpectation]
+    public let deadlockExpectation: ValidationExpectation?
+
+    public static var modelDeclarationName: String { Spec.name }
+    public var compilationIdentity: String { "system " + Spec.name }
+
+    public var checking: ModelChecks<Property> {
+        .init(properties: Set(expectations.keys), checkDeadlock: deadlockExpectation != nil)
+    }
+
+    public var formalPropertyNames: [Property: String] { Machine.formalPropertyNames }
+
+    public func initialMachines() throws -> [Machine] { try Machine.initialMachines() }
+
+    public static func run(_ name: String, label: String? = nil, checking: Set<Property>,
+                           expectingViolations: Set<Property> = [], deadlock: ValidationExpectation? = .satisfied,
+                           checkingMode: ValidationCheckingMode = .exhaustive,
+                           behavior: ModelBehavior = .specification) -> Self {
+        Self(name: name, displayName: label ?? name, checkingMode: checkingMode, behavior: behavior,
+            expectations: _nativeValidationExpectations(checking: checking, expectingViolations: expectingViolations),
+            deadlockExpectation: deadlock)
+    }
+}

@@ -1,8 +1,8 @@
 /// Wired models: the input of `PairedMachines.combined()`.
 ///
-/// A wire says "this effect of one member arrives as this action of a member". Two shapes share this pass:
-/// a pair (two models, one queue for each sender, every action also an outside input) and a system (any number of
-/// models, one queue for each wire, an action with a wire into it is no outside input).
+/// A wire says "this effect of one member arrives as this action of the other member". A pair has two models and one
+/// queue for each sender, and every action is also an outside input. A system is not combined here: `SystemMachine`
+/// composes the generated machines of its members.
 /// See Documentation/Proposals/CheckingMachinesTogether.md.
 package struct PairedMachines: Sendable {
     package struct Member: Sendable {
@@ -20,14 +20,6 @@ package struct PairedMachines: Sendable {
     /// A member of a pair.
     package enum Sender: Sendable, Hashable {
         case first, second
-    }
-
-    /// How the members are put together.
-    package enum Shape: Sendable, Hashable {
-        /// Two members, one queue for each sender. The outside world may send every action, also a wired one.
-        case pair
-        /// Any number of members, one queue for each wire. An action with a wire into it is no input of the system.
-        case system
     }
 
     /// What happens when the receiver cannot take the message at the front of a queue.
@@ -71,7 +63,6 @@ package struct PairedMachines: Sendable {
     package static let overfillCheckName = "NoQueueOverfill"
 
     package let name: String
-    package let shape: Shape
     package let members: [Member]
     package let wires: [Wire]
     /// The number of messages one queue holds. A step that would add more waits for a delivery.
@@ -87,16 +78,15 @@ package struct PairedMachines: Sendable {
     package init(name: String, first: Member, second: Member, wires: [Wire], capacity: Int = PairedMachines.defaultCapacity,
                  invariants: [NamedStatePredicate] = [], reachabilityProperties: [NamedStatePredicate] = [],
                  temporalProperties: [NamedTemporal] = [], ruleLibraryInstances: [FormalModuleInstance] = []) {
-        self.init(name: name, shape: .pair, members: [first, second], wires: wires, capacity: capacity,
+        self.init(name: name, members: [first, second], wires: wires, capacity: capacity,
             invariants: invariants, reachabilityProperties: reachabilityProperties,
             temporalProperties: temporalProperties, ruleLibraryInstances: ruleLibraryInstances)
     }
 
-    package init(name: String, shape: Shape, members: [Member], wires: [Wire], capacity: Int = PairedMachines.defaultCapacity,
-                 invariants: [NamedStatePredicate] = [], reachabilityProperties: [NamedStatePredicate] = [],
-                 temporalProperties: [NamedTemporal] = [], ruleLibraryInstances: [FormalModuleInstance] = []) {
+    private init(name: String, members: [Member], wires: [Wire], capacity: Int,
+                 invariants: [NamedStatePredicate], reachabilityProperties: [NamedStatePredicate],
+                 temporalProperties: [NamedTemporal], ruleLibraryInstances: [FormalModuleInstance]) {
         self.name = name
-        self.shape = shape
         self.members = members
         self.wires = wires
         self.capacity = capacity
@@ -114,7 +104,7 @@ package struct PairedMachines: Sendable {
     /// The same composition with other properties of its own.
     package func with(invariants: [NamedStatePredicate], reachabilityProperties: [NamedStatePredicate],
                       temporalProperties: [NamedTemporal], ruleLibraryInstances: [FormalModuleInstance]) -> PairedMachines {
-        PairedMachines(name: name, shape: shape, members: members, wires: wires, capacity: capacity, invariants: invariants,
+        PairedMachines(name: name, members: members, wires: wires, capacity: capacity, invariants: invariants,
             reachabilityProperties: reachabilityProperties, temporalProperties: temporalProperties,
             ruleLibraryInstances: ruleLibraryInstances)
     }
@@ -137,11 +127,6 @@ package struct PairedMachines: Sendable {
         "$swiftTLA.queue." + sender
     }
 
-    /// The hidden variable that holds the messages waiting on one wire of a system.
-    package static func queueName(from sender: String, effect: String) -> String {
-        "$swiftTLA.queue." + sender + "." + effect
-    }
-
     package static func deliveryStepName(from sender: String, effect: String) -> String {
         "deliver_" + sender + "_" + effect
     }
@@ -160,18 +145,13 @@ package struct PairedMachines: Sendable {
         /// The hidden variable.
         package let name: String
         package let tlaName: String
-        /// How a report names the queue: the sender's role in a pair, `role.effect` in a system.
+        /// How a report names the queue: the sender's role.
         package let label: String
     }
 
-    /// The queues in the order of their variables: one for each member of a pair, one for each wire of a system.
+    /// The queues in the order of their variables: one for each member.
     package var queues: [Queue] {
-        switch shape {
-        case .pair:
-            return members.map { Queue(name: Self.queueName(from: $0.role), tlaName: $0.role + "Outbox", label: $0.role) }
-        case .system:
-            return orderedWires.map(queue)
-        }
+        members.map { Queue(name: Self.queueName(from: $0.role), tlaName: $0.role + "Outbox", label: $0.role) }
     }
 
     /// The wires grouped by sender, in the order of `members`, each group in the order written.
@@ -183,20 +163,7 @@ package struct PairedMachines: Sendable {
     /// The queue that holds the messages of `wire`.
     private func queue(of wire: Wire) -> Queue {
         let sender = members[wire.sender].role
-        switch shape {
-        case .pair:
-            return Queue(name: Self.queueName(from: sender), tlaName: sender + "Outbox", label: sender)
-        case .system:
-            let effect = Self.baseName(wire.effect)
-            return Queue(name: Self.queueName(from: sender, effect: effect), tlaName: sender + "_" + effect + "Queue",
-                label: sender + "." + effect)
-        }
-    }
-
-    /// Whether the outside world may send `step` of member `member`: every step of a pair, and every step of a system
-    /// that no wire delivers to.
-    package func isInput(member: Int, step: String) -> Bool {
-        shape == .pair || !wires.contains { $0.receiver == member && $0.action == step }
+        return Queue(name: Self.queueName(from: sender), tlaName: sender + "Outbox", label: sender)
     }
 
     /// True when no message waits in any queue.
@@ -222,9 +189,6 @@ extension PairedMachines {
     /// The result has every member's variables, every step of each member, one queue variable for each queue
     /// and one delivery step for each wire. It is a parsed model like any other: lowering adds and resets
     /// `$swiftTLA.effects`, which now holds the unwired requests only.
-    ///
-    /// A step of a system member that a wire delivers to is no input: its own step keeps the action's arguments, so
-    /// that the generated machine can read their domains, and can never be taken.
     ///
     /// The function is pure. The same input gives the same output.
     package func combined() throws -> TLASpec {
@@ -314,11 +278,8 @@ extension PairedMachines {
         var ownSteps: [AtomicStep] = []
         for (index, side) in sides.enumerated() {
             for step in routed[index] {
-                // A step that only a wire delivers keeps its arguments and never runs on its own.
-                let statements = isInput(member: index, step: step.label)
-                    ? waiting(step.statements) : [AlgorithmStatementModel.when(.bool(false))]
                 ownSteps.append(AtomicStep(model: .init(label: .init(name: Self.stepName(role: side.role, label: step.label)),
-                    statements: statements), bindings: step.bindings))
+                    statements: waiting(step.statements)), bindings: step.bindings))
             }
         }
         let steps = ownSteps + deliverySteps
@@ -376,7 +337,7 @@ extension PairedMachines {
             }
         }
         let roles = members.map(\.role)
-        guard roles.allSatisfy(isIdentifier), Set(roles).count == roles.count, shape == .system || roles.count == 2 else {
+        guard roles.allSatisfy(isIdentifier), Set(roles).count == roles.count, roles.count == 2 else {
             throw Self.failure("roles", expected: "a different identifier for each machine",
                 actual: roles.map { "'\($0)'" }.joined(separator: " and "), next: "Name the machines differently.")
         }
@@ -401,11 +362,7 @@ extension PairedMachines {
     /// Each member with its names changed to the combined names, in the order of `members`.
     private func sides() throws -> [Side] {
         try members.enumerated().map { index, member in
-            let path = switch shape {
-            case .pair: index == 0 ? "first" : "second"
-            case .system: "members"
-            }
-            return try Side(member, path: path, qualifiesClaims: shape == .system)
+            try Side(member, path: index == 0 ? "first" : "second")
         }
     }
 
@@ -421,7 +378,7 @@ extension PairedMachines {
         let temporalProperties: [NamedTemporal]
         let fairness: [FairnessCondition]
 
-        init(_ member: Member, path: String, qualifiesClaims: Bool) throws {
+        init(_ member: Member, path: String) throws {
             let model = member.model
             if let diagnostic = model.diagnostics.first { throw diagnostic }
             let unsupported: [(String, Bool)] = [
@@ -473,22 +430,17 @@ extension PairedMachines {
                     ActionBinding(name: $0.name, domain: expression($0.domain), generatedSwiftType: $0.generatedSwiftType)
                 })
             }
-            // A member's claim keeps its own name under the member's role. A system reports it as `role.name`.
-            func reference(_ value: PropertyReference?, name: String) -> PropertyReference? {
-                guard qualifiesClaims else { return value }
-                return PropertyReference(name: PairedMachines.stepName(role: member.role, label: name),
-                    displayLabel: member.role + "." + (value?.displayLabel ?? name))
-            }
+            // A member's claim keeps its own name under the member's role.
             func property(_ value: NamedStatePredicate) -> NamedStatePredicate {
                 .init(name: PairedMachines.stepName(role: member.role, label: value.name), body: expression(value.body),
-                    reference: reference(value.reference, name: value.name))
+                    reference: value.reference)
             }
             invariants = model.invariants.map(property)
             reachabilityProperties = model.reachabilityProperties.map(property)
             temporalProperties = model.temporalProperties.map { value in
                 let substituted = value.substitutingVariables(replacements)
                 return NamedTemporal(name: PairedMachines.stepName(role: member.role, label: value.name),
-                    expr: substituted.expr, bindings: substituted.bindings, reference: reference(value.reference, name: value.name))
+                    expr: substituted.expr, bindings: substituted.bindings, reference: value.reference)
             }
             func step(_ label: String) -> String { PairedMachines.stepName(role: member.role, label: label) }
             func condition(_ value: FairnessCondition) -> FairnessCondition {
@@ -604,16 +556,6 @@ extension PairedMachines {
                 effectName: Self.baseName(signature), signature: signature, argumentKinds: kinds,
                 receiverStep: wire.action, unaccepted: wire.unaccepted, queue: queue(of: wire))
         }
-    }
-
-    /// Throws the first problem of the wire at `index` alone: its effect, its action, their payloads, and the
-    /// receiver's guards. A source reader asks it to report the problem at the wire.
-    package func checkWire(at index: Int) throws {
-        try validateShape()
-        let sides = try self.sides()
-        guard let wire = try resolve([wires[index]], sides: sides).first,
-              let step = sides[wire.receiver].steps.first(where: { $0.model.label.name == wire.receiverStep }) else { return }
-        _ = try Self.leadingGuards(step.model.statements, path: "wires.\(wire.effectName)")
     }
 
     /// One wire as the combined model routes it. A generated machine reads it to run the receiver's own method
