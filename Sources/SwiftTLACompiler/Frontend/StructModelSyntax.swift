@@ -102,7 +102,7 @@ package struct StructModelSyntax {
         // `Checking.level` is the level of the state in the checker's search. Only the generated step can answer it: it reads
         // the level from the checking context, which the author's struct does not have. A model that reads it in an action
         // keeps the generated step.
-        let plain = (actions + procedures.flatMap(\.turns)).compactMap(\.function.body).allSatisfy { body in
+        let plain = !importsFormalModule && (actions + procedures.flatMap(\.turns)).compactMap(\.function.body).allSatisfy { body in
             !body.tokens(viewMode: .sourceAccurate).contains { $0.text == "Checking" }
         }
         return .init(inputs: inputs, state: stateFields.compactMap(name), actions: Dictionary(methods) { first, _ in first },
@@ -113,12 +113,20 @@ package struct StructModelSyntax {
     /// The Swift name of each `@Invariant` or `@Reachable` property, by its formal name: the machine reads the property itself.
     /// Only the machine can answer `Checking.level` and `isEnabled(.next)`, and the author's struct traps on both. A model
     /// that writes either anywhere keeps all its claims in generated code, because a helper the claim calls may read it.
+    /// Whether the model has a `@TLAInstance`. The operators of an imported formal module have no Swift body: only the
+    /// generated step and the generated claims can evaluate them, so such a model keeps both.
+    private var importsFormalModule: Bool {
+        model.memberBlock.members.contains { member in
+            member.decl.as(VariableDeclSyntax.self).map { Self.attribute(named: "TLAInstance", in: $0.attributes) != nil } ?? false
+        }
+    }
+
     private func claimProperties(_ role: CheckingProperty.Role) -> [String: String] {
         let tokens = model.memberBlock.tokens(viewMode: .sourceAccurate).map(\.text)
         let asksNext = tokens.indices.contains { index in
             tokens[index] == "isEnabled" && Array(tokens[(index + 1)...].prefix(3)) == ["(", ".", "next"]
         }
-        guard !asksNext, !tokens.contains("Checking") else { return [:] }
+        guard !asksNext, !tokens.contains("Checking"), !importsFormalModule else { return [:] }
         let names = properties.filter { $0.role == role }.compactMap { property -> (String, String)? in
             guard let variable = property.declaration.as(VariableDeclSyntax.self),
                   let token = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return nil }
