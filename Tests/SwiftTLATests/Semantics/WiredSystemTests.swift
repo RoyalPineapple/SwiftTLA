@@ -215,22 +215,25 @@ struct WiredSystemTests {
         #expect(result.output.contains("error:"), "\(result.output)")
     }
 
-    @Test("Checked by Swift: a member declared elsewhere with a @Process is not a system member")
-    func outsideMemberWithProcess() throws {
+    @Test("Checked by Swift: a member declared elsewhere with a Configuration is not a system member")
+    func outsideMemberWithConfiguration() throws {
         let result = try typeCheck(WiredSystemSourceFixture.source(outside: [Self.worker],
             stored: WiredSystemSourceFixture.stored + "\nprivate(set) var worker = Worker()",
             wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.worker, .finish)"))
+        // The member cannot be made without its Configuration, and Swift says so first.
         #expect(result.status != 0, "\(result.output)")
-        #expect(result.output.contains("SystemMemberModel"), "\(result.output)")
+        #expect(result.output.contains("missing argument for parameter 'limit'"), "\(result.output)")
     }
 
+    /// A model with a Configuration: `limit` is a `let` without a value.
     private static let worker = """
         @TLAModel
         struct Worker {
-            fileprivate(set) var done = false
-            @Action mutating func finish() { done = true }
-            @Process("worker") static func run() async throws {
-                await finish()
+            let limit: Int
+            fileprivate(set) var done = 0
+            @Action mutating func finish() throws {
+                try require(done < limit)
+                done += 1
             }
         }
         """
@@ -389,13 +392,13 @@ struct WiredSystemTests {
             """), "Lossy wires are not supported yet")
     }
 
-    @Test("A member with a @Process declared inside the system is reported at the member")
-    func memberWithProcess() {
+    @Test("A member with a Configuration declared inside the system is reported at the member")
+    func memberWithConfiguration() {
         expectDiagnostic(WiredSystemSourceFixture.source(
             models: [WiredSystemSourceFixture.phone, WiredSystemSourceFixture.device, Self.worker],
             stored: WiredSystemSourceFixture.stored + "\nprivate(set) var worker = Worker()",
             wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.worker, .finish)"),
-            "A member with a @Process is not supported in a system yet")
+            "A member with a Configuration is not supported in a system yet")
     }
 
     @Test("A claim is not named after a built-in check")

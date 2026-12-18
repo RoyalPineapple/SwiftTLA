@@ -14,7 +14,9 @@ import SwiftTLACompilerSupport
 ///
 /// A model's own state and `@Action` methods are one more box, the first, with the role `self`: its machine is the
 /// `OwnMachine` that the plain pipeline generates from the struct without its members (`ownPart`). Its actions and the
-/// effects it requests that no wire carries are passthroughs of that box under their own names.
+/// effects it requests that no wire carries are passthroughs of that box under their own names. A step of an own action
+/// runs the author's method on the whole struct, which may read and call the members: the specification's `requesting`,
+/// `perform` and `store` mark, run and store it back.
 extension SwiftBackend {
     /// The name of the system's checked machine.
     static let systemMachineName = "Interleaving"
@@ -28,9 +30,10 @@ extension SwiftBackend {
     package static func systemMembers(_ system: WiredSystemSyntax.System, typeName: String, own: MacroCompilation?) throws
         -> [DeclSyntax] {
         guard let own else { return try nativeDeclarations(systemSource(system, typeName: typeName)) }
-        guard own.isSystemMember else {
+        guard own.isSystemMember, own.surface.authoredStruct?.process == nil else {
             throw SourceParseDiagnostic(message: "The own part of a model with members takes independent @Action steps: "
-                + "no Configuration, no @Process, and no read of `Checking.level`.", source: system.source)
+                + "no Configuration, no @Process, and no read of `Checking.level`. A member may have a @Process.",
+                source: system.source)
         }
         return try members(for: own.ownPart()) + nativeDeclarations(systemSource(system, typeName: typeName))
     }
@@ -169,6 +172,25 @@ extension SwiftBackend {
             public typealias OwnAction = \(typeName).\(ownMachineName).Action
             public typealias OwnEffect = \(typeName).\(ownMachineName).SystemEffects.Effect
             """
+        // A step of an own action runs the author's method on the whole struct, with each box's requests marked with
+        // the box's number plus one, and stores each box back from the struct it leaves.
+        let marks = boxes.enumerated().map { position, member in
+            member.handle == ownRole ? "_system = \(member.machine)._systemRequesting(_system, as: \(position + 1))"
+                : "_system.\(name(member.handle)) = \(member.machine)._systemRequesting(_system.\(name(member.handle)), "
+                    + "as: \(position + 1))"
+        }
+        let stores = boxes.enumerated().map { position, member in
+            "try _models.stored(\(position), as: \(member.machine).self, _model"
+                + (member.handle == ownRole ? ")" : ".\(name(member.handle)))")
+        }
+        let performs = zip(system.own?.actions ?? [], system.own?.actionLabels ?? []).map { action, labels in
+            let values = labels.indices.map { "_\($0)" }
+            let pattern = values.isEmpty ? "" : "(" + values.map { "let " + $0 }.joined(separator: ", ") + ")"
+            let arguments = zip(labels, values).map { label, value in label.map { "\($0): \(value)" } ?? value }
+            return "case .\(name(action))\(pattern): try SwiftTLA._authoredStep(_model.\(name(action))("
+                + arguments.joined(separator: ", ") + "))"
+        }
+        let ownAction = system.own == nil ? "Swift.Never" : "OwnAction"
 
         return """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
@@ -262,6 +284,21 @@ extension SwiftBackend {
                     \(loads.joined(separator: "\n"))
                     return _system
                 }
+            }
+
+            public static func requesting(_ _model: \(typeName)) -> \(typeName) {
+                var _system = _model
+                \(marks.joined(separator: "\n"))
+                return _system
+            }
+
+            public static func perform(_ _action: \(ownAction), on _model: inout \(typeName)) throws {
+                \(performs.isEmpty ? "" : "switch _action {\n" + performs.joined(separator: "\n") + "\n}")
+            }
+
+            public static func store(_ _model: \(typeName), into _models: SwiftTLA.SystemModels) throws
+                -> [SwiftTLA.SystemMemberState] {
+                [\(stores.joined(separator: ",\n"))]
             }
         }
         """

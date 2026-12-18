@@ -205,13 +205,13 @@ A member whose action and effect have the same name cannot pass either through: 
 
 ### The rest, as before
 
-- **Members are models, declared anywhere** (`private(set) var device = Device()`, with `Device` at file scope, in another file, or nested): a model of `@Action` steps or a wired model (see "Nesting"). Everything a member declares reaches the system through the member's types: `Device.Machine.Action`, `Device.Machine.SystemEffects` and `Device.Machine`.
-- **The system runs its members' own generated machines.** `@TLAModel` gives every parameterless, process-free model of `@Action` steps, and every wired model, a `SystemMemberModel` conformance, whose `Machine` is a `SystemMemberMachine`. The system's generated `Interleaving` is `SwiftTLA.SystemMachine<_SwiftTLASystem>`: a member's step is a step of the member's generated machine, the same body the member runs alone. No pass combines a system into one formal model, so the TLA+ export of a system reports "not supported yet".
+- **Members are models, declared anywhere** (`private(set) var device = Device()`, with `Device` at file scope, in another file, or nested): a model of `@Action` steps, a model with a `@Process` (see "A member with a process"), or a wired model (see "Nesting"). Everything a member declares reaches the system through the member's types: `Device.Machine.Action`, `Device.Machine.SystemEffects` and `Device.Machine`.
+- **The system runs its members' own generated machines.** `@TLAModel` gives every model without a Configuration (of `@Action` steps, with a `@Process`, or both), and every wired model, a `SystemMemberModel` conformance, whose `Machine` is a `SystemMemberMachine`. The system's generated `Interleaving` is `SwiftTLA.SystemMachine<_SwiftTLASystem>`: a member's step is a step of the member's generated machine, the same body the member runs alone. No pass combines a system into one formal model, so the TLA+ export of a system reports "not supported yet".
 - **A wire with a payload** passes the effect's generated `_Payload()` function beside the receiver's `DeliveryAction` (`Log.Action.Delivery.record`), so Swift checks that both take the same values. `_Payload` gives `SystemNoPayload` for any other name, so that a wired model can write a payload line for each `Passthrough` without knowing whether it names an effect.
 - **One queue per wire**, FIFO, at most two messages, delivered in its own weakly fair step. A refused message waits; `unaccepted: .discard` drops it instead.
 - **Every decision of the system is the engine model `SystemScheduling`** (`Sources/SwiftTLAEngineModels/SystemScheduling.swift`), checked alone with boxes and wires as numbers. `SystemMachine` keeps only the members' states and the queues, and carries out the model's answers. `run(_:)` takes an outside input and then the deliveries the model picks until it answers that the system is quiet.
 - **Member claims** are checked in the system and reported as `device.neverBoundTwice`, and a claim two walls in as `home.device.neverBoundTwice`. A system's own claims are the author's properties, read from the system struct built from the members' structs.
-- **Not built:** a payload `Wire` into a wired model (it has no `Action.Delivery`), the TLA+ export of a system, members in a collection, lossy wires, members with a `@Process` or a Configuration, an own action that reads or calls a member (see "Own state and actions"), and running a system in an app beyond `Interleaving.run(_:)`.
+- **Not built:** a payload `Wire` into a wired model (it has no `Action.Delivery`), the TLA+ export of a system, members in a collection, lossy wires, members with a Configuration, an own `@Process` next to members, effects requested by a process (see "A member with a process"), calling a passed-through action of a wired member from an own action, and running a system in an app beyond `Interleaving.run(_:)`.
 
 ### Nesting
 
@@ -238,18 +238,62 @@ struct House {
 }
 ```
 
-A member is three things: its **inputs** (its actions), its **effects** (its requests), and its **inside steps**, the steps it takes with no outside input. A model of `@Action` steps has no inside step. A wired model's inputs are its passed-through actions, its effects its passed-through effects, and its inside steps the deliveries and discards on its wires, then the inside steps of its own members. A member's `@Process` turns will be inside steps too (`SystemMemberMachine._systemInsideSteps`).
+A member is three things: its **inputs** (its actions), its **effects** (its requests), and its **inside steps**, the steps it takes with no outside input. A model of `@Action` steps has no inside step. A model with a `@Process` has one inside step for each turn of its process. A wired model's inputs are its passed-through actions, its effects its passed-through effects, and its inside steps the deliveries and discards on its wires, then the inside steps of its own members (`SystemMemberMachine._systemInsideSteps`).
 
 - **One wait.** A message crosses any number of walls in the step that made it, waits exactly once on the one `Wire`, then crosses any number of walls in the step that delivers it. In `House`, `tap` takes the button's step and queues `pressed` on the house's wire; the delivery takes the room's `switchOn`, which is the bulb's. Wiring the button to the bulb directly (`FlatHouse`) gives the same states and steps (`NestedWiredModelTests`).
-- **Inside steps are numbered** for `SystemScheduling`: first the system's own wires, `1...wires`, then each member's inside steps, member by member. A member's inside steps are, to the model, process steps (`wires + 1 ... wires + processes`): `processes` is the number of the members' inside steps. A running system therefore schedules each wire at every depth round robin, as one step of the top model.
+- **Inside steps are numbered** for `SystemScheduling`: first the system's own wires, `1...wires`, then each member's inside steps, member by member. A member's inside steps are, to the model, process steps (`wires + 1 ... wires + processes`): `processes` is the number of the members' inside steps. A running system therefore schedules each wire and each process turn at every depth round robin, as one step of the top model.
 - **Generated names.** The system's `Machine` is its `Interleaving`. The system's `Action` has a case `_inside_role(Member.Machine.Action)` for the inside steps of each member, named in a formal call `role_deliver_...`, and a case `_input_x(Member.Machine.Action)` for each passthrough. A trace shows a passed-through action by its public name and the member's arguments: `.keep(value: 2)`. Its `SystemEffects` declare an `Effect` member for each passed-through effect: `_systemOutput` has one overload for a name that is no action and others for an action, so only an effect is an `Effect` that a model holding it can name.
-- **Fairness.** Every delivery is weakly fair at every depth: an inner wire's condition is `role.deliver_sender_effect`.
+- **Fairness.** Every delivery is weakly fair at every depth: an inner wire's condition is `role.deliver_sender_effect`. A member's process keeps its own marks: `@Fair` on it or on a turn is a condition of the system under the member's path (`desk.worker.…`), weak or strong as written. A process without a mark is not fair.
 - **Reports.** A state is shown as `remote.button: ... · room.bulb: ... · remote.pressed waits: pressed()`; a field of a member of a member is projected as `remoteButtonPresses`, an inner queue as `home_queue_phone_pairRequest`.
 
 - **Every passed-through effect of a wired member is named.** A wired model's macro sees `Passthrough(\.device, .lowBattery)` and cannot tell an effect from an action. Its `_EveryEffect` has an associated type for every passthrough, whose default Swift infers from the line's probe: an action has a default that satisfies the protocol, an effect has none (see "How Swift checks what the macro cannot see"). A model holding it that forgets the effect does not compile, and the error names it (`NestedWiredModelTests`).
 - **A passed-through action keeps its arguments.** `Passthrough(\.meter, .record)` with `record(@In(0...2) value: Int)` gives the outer model the action `.record(value:)`, sent as `try home.send(.record(value: 2))`, as the member's own action is, at any depth and under an `as:` name. The checker explores it at each of the member's own candidates of `record`: the member machine's `actionCandidates()` gives them.
 
-**Needed in `SystemScheduling`.** The model's process steps do not send: `pick` adds a reply only for a delivery. An inner inside step can send on an outer wire (an inner delivery whose receiver's effect is passed out to an outer `Wire`). The model needs, for each process step, the wire its turn sends on (zero: none), set by the environment like `replies` (with `answer` extended to process steps whose box is the wire's sender), and `enabledSteps` and `pick` to apply `admits` and append that reply for a process step as for a delivery. `SystemMachine` already applies `admits` to every inside step's requests.
+**An inside step sends like an input.** An inner inside step can send on an outer wire: an inner delivery whose receiver's effect is passed out to an outer `Wire` (`EchoLamp`), or a process turn. In `SystemScheduling`, `replies` has one entry for every inside step: for a delivery, the wire the receiver's step sends on; for a process step, the wire the box's step sends on. The environment sets it with `answer(step:sending:)`. A process step may send on any wire, because the model does not know its box. `enabledSteps` enables a ready process step only when `admits` takes its message (`processRuns`), and `pick` appends it. The claim `insideSendsAreAdmitted` says that a pick sends only for a delivery its receiver takes or for a process step, and only within the capacity. `SystemMachine` needed no change: it already routes the requests of every inside step through the wiring and `admits`.
+
+### A member with a process
+
+```swift
+@TLAModel
+struct Worker {
+    fileprivate(set) var jobs = 0
+    fileprivate(set) var done = 0
+
+    @Action mutating func assign() { jobs += 1 }      // an input: a wire delivers to it
+
+    @Fair @Process private static func run() async throws {
+        try await start()                             // inside steps: only the system takes them
+        try await finish()
+    }
+    private mutating func start() throws { try require(jobs > 0); jobs -= 1 }
+    private mutating func finish() { done += 1 }
+}
+
+@TLAModel
+struct Office {
+    private(set) var dispatcher = Dispatcher()
+    private(set) var worker = Worker()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.dispatcher, .job, to: \.worker, .assign)
+        Passthrough(\.dispatcher, .post)
+    }
+
+    @Invariant var finishedOnlyWhenDone: Bool { worker.position != .finished || worker.done == 1 }
+}
+```
+
+- **Turns are inside steps.** The worker's generated machine declares one inside step for each turn, in the order of the turns. `Office` numbers them after its wire: step 1 delivers the job, steps 2 and 3 are `start` and `finish`. The system's action for a turn is `_inside_worker(...)`. Its formal call is `worker_start`.
+- **Turns are not inputs.** The member's `SystemActions` leave the turns out, so a `Passthrough` cannot name one.
+- **The same states as one model.** `Office` reaches the same 12 states by the same 16 steps as `FlatOffice`, the office written by hand as one model with the queue as a counter (`ProcessMemberModelTests`). One wall further in (`NestedOffice` holds `WorkDesk`, which holds the worker), the count is the same.
+- **Run.** `run(.post)` takes the input, then the delivery, `start` and `finish`, round robin, until nothing is enabled. A process that never finishes keeps `run` from returning.
+- **Claims read `position`** like any other state of the member: `worker.position`, or `desk.worker.position` two walls out.
+- **Not built.**
+  - A process cannot request effects. A model with a `@Process` and an `@Effects` family is refused before it reaches a system ("Effects require independent @Action methods."). An action clears the request list and then appends to it. A process turn that did the same would assign one variable twice in one PlusCal step, and PlusCal forbids that. A turn that requests an effect needs another encoding of the request list first.
+  - `run` always drains round robin. A member's `@Fair(.strong)` reaches the checker as strong fairness, but the running system does not change to oldest first.
+  - A `Wire` to a turn compiles: the wire takes the member's `Action`, which holds the turns. It should be refused.
+  - The own part of a model with members takes no `@Process` yet.
+  - A member with a Configuration is refused: "A member with a Configuration is not supported in a system yet".
 
 ### Own state and actions next to the members
 
@@ -289,9 +333,42 @@ struct AlarmHome {
 - **Own actions are inputs** of the model, under their own names, with no `Passthrough` line: they are its own face. **Own effects that no `Wire` carries leave the model** under their own names. Both are, inside, passthroughs of the box `self`, so the model's `Action`, `SystemEffects`, `SystemActions` and `_EveryEffect` list them next to the passed-through ones, and a model holding it wires, passes through or ignores them like any other (`AlarmEstate` holds `AlarmKeeper`). An own action or effect and a passthrough cannot share a public name, and an own action and an own effect cannot share one either.
 - **Every effect of the own family is wired or requested.** The macro finds the own outputs in the own part's `effects.name(...)` requests. Swift checks that the wires and the requests together name every effect of the family: an effect that the model declares and neither requests nor wires is reported as a missing associated type of `_EveryEffect`.
 - **`Wire` with an own end** is queued like every wire. `Wire(\.sensor, .lowBattery, to: .batteryWarning)` and `Wire(.alarm, to: \.siren, .ring)` find the own `Action` and the own effect family through the model's `Machine` (`OwnAction`, `OwnEffect` of its specification). A payload wire to an own action names `Model.Action.Delivery.name`, as to a member.
-- **The authored step of an own action runs the author's method on the real struct.** The loading initializer sets the own state and leaves the members at their declared starts, which an own action does not read. A claim reads the whole struct: `load` starts from the own part's struct and sets each member, so a claim reads the own state and the members' state by one route.
+- **A step of an own action runs the author's method on the whole struct.** `load` builds the struct: the own state, and each member at its state. A claim reads the same struct, so a claim and an own action read the own state and the members' state by one route.
 - **State and reports.** The state is the own state, then each member's, then the queues: `self: level: 1 · sensor: ... · siren: ... · self.alarm waits: alarm()`. A field of the own part is projected as `selfLevel`, its wire's queue as `_queue_self_alarm`, its delivery as `deliver_self_alarm`. Held by another model, the own part is `keeper.self`.
-- **Phase A: an own action uses its own state only.** An own action or helper that names a member (`phone`, `self.phone`, `\.phone`) is a macro error: "an action of this model cannot use its member 'phone' yet; wire to it or pass its action through".
 
-**Phase B (not built): an own action that reads or calls a member.** `try right.mute()` inside an own action makes one step of two boxes: the own box and the member, both changed at once, and the member's requests routed like the step's own. It needs: the loading initializer to load the members the action reads (from their machines' states, not their defaults); a step of the own box whose successor carries the members it changed, so the system step writes several boxes (`SystemMemberStep` holds one); a rule for what a member's action does when it is not enabled inside an own action (the step is not enabled, as with `require`); and a rule for a member's requests made inside an own action (routed as if the member made them, in the same step). The engine model `SystemScheduling` is unaffected: such a step is still one outside input or one delivery.
+### An own action that reads or calls a member
+
+An own action may read a member and call a member's action:
+
+```swift
+@TLAModel
+struct Stereo {
+    private(set) var quiet = false
+    private(set) var left = Speaker()
+    private(set) var right = Speaker()
+
+    @Action mutating func muteRight() throws {
+        try right.mute()
+        if left.isMuted { quiet = true }
+    }
+
+    @Wiring var wires: Wires<Self> {
+        Passthrough(\.left, .mute)
+        Ignored(\.left, .muted, .beeped)
+        Ignored(\.right, .muted, .beeped)
+    }
+}
+```
+
+- **One step.** `muteRight` is one step of the model. The own state and the right speaker change together. The step is reported as the own action: `muteRight`, also in a trace.
+- **The members are real.** The step runs the author's method on the whole struct: the own state, and each member at its state. After the method, each box is stored back from the struct, all at once (`SystemSpecification.ownSteps`).
+- **A refusal refuses the whole step.** When `right.mute()` fails its `require`, `muteRight` is not enabled.
+- **A choice is a choice of the step.** A `oneOf` inside the member's action gives one step for each value, like any choice in the method.
+- **A request is the member's.** A request that the member makes inside the call is routed as if the member took the action alone: a wired one waits on its wire, a passed-through one leaves the model in the same step under its public name, an ignored one is dropped. A step that would overfill a queue is not a step, by the same `SystemScheduling.admits` as every step.
+- **How a request knows its member.** Each model with effects has a hidden mark, `_swiftTLARequester`, which its `effects` member passes with each request. A step of an own action marks the own part and each member with its box (`_systemRequesting`). A model's own machine never sets it.
+- **What Swift checks.** Own code that names a member (`left`, `self.left`, `\.left`), itself or through another helper, is left out of the own part's model: its helpers are blanked, and its actions keep their signatures and lose their bodies. Swift checks that code. Own stored state and initializers cannot use a member.
+- **An own action calls no own action.** `try mute()` in an own action is still an error ("action-calls-action"). `try right.mute()` is not: it is the member's step inside this one.
+- **Every own action takes this step**, also one that uses only its own state. The own part's machine still gives the own actions, their arguments and their names.
+- **The engine model `SystemScheduling` is unchanged.** The step is still one outside input or one delivery.
+- **Not built.** A member that is a wired model has no method for an action it passes through, so `try room.switchOn()` does not compile. An own action of a wired member may be called; its state is stored back, but a request made inside the wired member stops the check with `SystemMachineError.requestInsideWiredMember`. A member's action called with an argument outside its `@In` domain is not refused.
 

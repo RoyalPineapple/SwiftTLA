@@ -198,17 +198,47 @@ extension SwiftEmitter {
     }
 
     /// What a system needs to run this machine as a member: its step without the requests it made, which the system
-    /// routes, and the author's struct at its state, which the system's claims read.
+    /// routes, its process turns, which are its inside steps, and the author's struct at its state, which the system's
+    /// claims read.
     private func systemMemberDeclarations() throws -> [DeclSyntax] {
         let step: String
-        if let slot = program.layout.variables.first(where: { stateMemberNames[$0.id] == nil }) {
+        let hidden = program.layout.variables.filter { stateMemberNames[$0.id] == nil }
+        let slot = hidden.first { $0.declaration.origin == .compiler && $0.declaration.name == TransitionEffectOperand.root }
+        // Every other field outside State, such as where the process stands, stays as it is.
+        let noRequests = hidden.map { ", \(variable($0.id)): " + ($0.id == slot?.id ? "[]" : "_execution.\(variable($0.id))") }
+            .joined()
+        if slot != nil {
             guard model.effectsType != nil else { throw unsupported("requests of a system member without effects") }
-            step = "(Self(execution: Snapshot(state: _execution.state, \(variable(slot.id)): [])), "
+            step = "(Self(execution: Snapshot(state: _execution.state\(noRequests))), "
                 + "try Self._effectObservations(in: _execution))"
         } else {
             step = "(self, [])"
         }
         let effects = model.effectsType ?? "SwiftTLA.NoWiredEffects"
+        // A step of an own action of a model holding this one runs on this model's struct and stores it back. A model
+        // with effects marks its requests with `_swiftTLARequester`, which its `effects` member passes on.
+        let fields = model.api.variables.map { "\($0.argumentLabel): _model.\($0.swiftIdentifier)" }.joined(separator: ", ")
+        let marking = model.effectsType == nil ? "" : "var _model = _model\n_model._swiftTLARequester = _requester\n"
+        // One inside step for each turn of the process, in the order of its turns: each candidate of the turn's action.
+        let turns = processTurnActions
+        if let process = model.surface.authoredStruct?.process, turns.count != process.turns.count {
+            throw unsupported("a process turn of a system member without its action")
+        }
+        let insideCases = turns.enumerated().map { index, action in
+            "case \(index + 1): return try _systemTurnSteps { if case .\(action.swiftIdentifier) = $0 { true } else { false } }"
+        }
+        let inside = turns.isEmpty ? "" : """
+            @_documentation(visibility: internal)
+            public static var _systemInsideStepCount: Swift.Int { \(turns.count) }
+            @_documentation(visibility: internal)
+            public func _systemInsideSteps(_ number: Swift.Int) throws
+                -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
+                switch number {
+                \(insideCases.joined(separator: "\n"))
+                default: return []
+                }
+            }
+            """
         return try nativeDeclarations("""
         public typealias SystemModel = \(model.typeName)
         public typealias SystemEffects = \(effects)
@@ -217,9 +247,18 @@ extension SwiftEmitter {
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
             \(step)
         }
+        \(inside)
         @_documentation(visibility: internal)
         public func _systemModel() throws -> \(model.typeName) {
             try Self._authoredModel(_execution)
+        }
+        @_documentation(visibility: internal)
+        public func _systemStored(_ _model: \(model.typeName)) throws -> Self {
+            Self(execution: Snapshot(state: State(\(fields))\(noRequests)))
+        }
+        @_documentation(visibility: internal)
+        public static func _systemRequesting(_ _model: \(model.typeName), as _requester: Swift.Int) -> \(model.typeName) {
+            \(marking)return _model
         }
         """)
     }
@@ -230,7 +269,9 @@ extension SwiftEmitter {
     /// `Passthrough` line finds.
     private func systemActionsSource() throws -> String {
         var entries: [String] = [], names: [String] = [], calls: [String] = []
-        for api in model.api.actions {
+        // A turn of the process is no input: only the system takes it, as an inside step of the member.
+        let turns = Set(processTurnActions.map(\.compiledAction))
+        for api in model.api.actions where !turns.contains(api.compiledAction) {
             let name = api.swiftIdentifier
             let bindings = api.bindings.filter(\.isPublic)
             guard !bindings.isEmpty else {
@@ -275,6 +316,18 @@ extension SwiftEmitter {
         }
         \(calls.joined(separator: "\n"))
         """
+    }
+
+    /// The actions of the turns of the process, in the order of its turns: the inside steps of a member of a system.
+    /// None for a model without a process.
+    private var processTurnActions: [GeneratedMachineAPI.Action] {
+        guard let process = model.surface.authoredStruct?.process else { return [] }
+        return process.turns.compactMap { turn in
+            model.api.actions.first { action in
+                program[action.compiledAction].declaration.name == turn.action
+                    || action.swiftIdentifier.replacingOccurrences(of: "`", with: "") == turn.name
+            }
+        }
     }
 
     private mutating func machineBody(nested: Bool) throws -> [DeclSyntax] {

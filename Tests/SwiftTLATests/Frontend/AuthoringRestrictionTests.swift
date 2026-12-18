@@ -200,6 +200,23 @@ struct AuthoringRestrictionTests {
         #expect(try rules(accepted).isEmpty)
     }
 
+    @Test("An own action may call a member's action, but not an action of the model itself")
+    func ownActionCallsMemberAction() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var n = 0
+                private(set) var right = Speaker()
+                @TLAName("A") @Action mutating func a() throws { try right.mute(); try self.right.mute() }
+                @TLAName("B") @Action mutating func b() throws { try a() }
+                @Wiring var wires: Wires<Self> { Ignored(\\.right, .muted, .beeped) }
+            }
+            """
+        let found = try diagnostics(source)
+        #expect(found.map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue ?? $0.message }
+            == ["action-calls-action"])
+        #expect(found.first?.message.contains("`b` calls the @Action `a`") == true, "\(found)")
+    }
+
     @Test("Unsafe pointers and unchecked references are rejected", arguments: [
         "private(set) var raw: UnsafeMutablePointer<Int>? = nil",
         "private(set) var handle: Unmanaged<AnyObject>? = nil",

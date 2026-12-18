@@ -10,16 +10,19 @@ import SwiftTLAMacros
 /// the boxes and the queues and nothing of this model.
 ///
 /// Inside steps are the steps no outside input causes. They are numbered `1...wires + processes`. Step `w`, for `w` in
-/// `1...wires`, delivers on wire `w`. Steps `wires + 1 ... wires + processes` are process steps, one for each box with
-/// a process. `SystemMachine` takes no process step yet: when it does, a process step is enabled when its box says
-/// that its process can take a turn (here the environment sets `ready`), and taking it runs the box's turn and appends
-/// the turn's requests to their wires, as a delivery does. The scheduler already counts them.
+/// `1...wires`, delivers on wire `w`. Steps `wires + 1 ... wires + processes` are process steps: the inside steps of the
+/// boxes, box by box. A box's inside step is a turn of its `@Process`, or a delivery on a wire inside a box that is
+/// itself a wired model. A process step is enabled when its box can take it (here the environment sets `ready`) and
+/// the capacity admits the message it sends. Taking it runs the box's step and appends the step's requests to their
+/// wires, as a delivery does.
 ///
 /// The environment is everything a box answers: whether the receiver of a wire takes the message at the front of the
-/// wire's queue (`accepting`), which wire its step then sends on (`replies`), whether a process can take a turn
-/// (`ready`), and the outside inputs (`input`) with the wires their steps send on. The environment changes any answer
-/// at any time, so the claims hold whatever the boxes do. One reply sends at most one message; an outside input sends
-/// up to two, which is enough to show both sides of the capacity rule.
+/// wire's queue (`accepting`), whether a process step can run (`ready`), which wire each inside step then sends on
+/// (`replies`: the receiver's step for a delivery, the box's step for a process step), and the outside inputs (`input`)
+/// with the wires their steps send on. The environment changes any answer at any time, so the claims hold whatever the
+/// boxes do. A delivery's receiver sends only on its own wires. The model does not know which box takes a process step,
+/// so a process step may send on any wire: that covers every box. One inside step sends at most one message; an outside
+/// input sends up to two, which is enough to show both sides of the capacity rule.
 ///
 /// The decisions, each a function that `SystemMachine` calls:
 ///
@@ -29,7 +32,8 @@ import SwiftTLAMacros
 ///   `NoUnacceptedMessage` (`isUnaccepted(queued:accepted:fails:)`).
 /// - `admits(before:after:capacity:)`: a step that appends to a queue is refused (it is not a step) when that queue
 ///   held a message before the step and holds more than `capacity` after it. A step may fill an empty queue past the
-///   capacity; the built-in claim `NoQueueOverfill` (`withinCapacity(_:capacity:)`) then reports it.
+///   capacity; the built-in claim `NoQueueOverfill` (`withinCapacity(_:capacity:)`) then reports it. The rule is the
+///   same for every step that sends: an outside input, a delivery whose receiver answers, and a process step.
 /// - `nextToRun(order:enabled:oldestFirst:)` and `afterRunning(_:in:)`: the scheduler of a running system, below.
 ///
 /// Checking and running. A check takes every enabled outside input and every enabled inside step from every state:
@@ -60,7 +64,8 @@ import SwiftTLAMacros
 ///
 /// A queue is a window of sequence numbers counted modulo `capacity + 1`: the messages sent and not yet removed. A push
 /// gives the next number `sent`, a pop takes the oldest number `removed`. `firstInFirstOut` says the window is the
-/// queue. `ran`, `outcome`, `ranAccepted` and `overtaken` exist for the claims; a running system keeps only `order`.
+/// queue. `ran`, `outcome`, `ranAccepted`, `ranSent` and `overtaken` exist for the claims; a running system keeps only
+/// `order`.
 @TLAModel
 struct SystemScheduling {
     /// What a delivery on a wire does now.
@@ -107,7 +112,8 @@ struct SystemScheduling {
     private(set) var removed: [Int]
     /// The wires whose receiver takes the message at the front now.
     private(set) var accepting: Set<Int> = []
-    /// For each wire, the wire on which the receiver's step sends when it takes the front message, or zero.
+    /// For each inside step, the wire on which it sends, or zero: for a delivery, the receiver's step when it takes the
+    /// front message; for a process step, the box's step.
     private(set) var replies: [Int]
     /// The process steps whose box can take a turn now.
     private(set) var ready: Set<Int> = []
@@ -120,6 +126,8 @@ struct SystemScheduling {
     private(set) var outcome: Outcome = .nothing
     /// Whether the receiver accepted the front message of the wire the last pick ran.
     private(set) var ranAccepted: Bool = false
+    /// The wire on which the last pick sent, or zero.
+    private(set) var ranSent: Int = 0
     /// For each step, with oldest first, the picks since it last ran at which it was enabled and another step ran,
     /// counted up to the number of steps.
     private(set) var overtaken: [Int]
@@ -137,7 +145,7 @@ struct SystemScheduling {
         length = Array(repeating: 0, count: senders.count)
         sent = Array(repeating: 0, count: senders.count)
         removed = Array(repeating: 0, count: senders.count)
-        replies = Array(repeating: 0, count: senders.count)
+        replies = Array(repeating: 0, count: senders.count + processes)
         order = (1..<senders.count + processes + 1).map { step in step }
         overtaken = Array(repeating: 0, count: senders.count + processes)
     }
@@ -221,11 +229,17 @@ struct SystemScheduling {
                 && admits(before: rest, after: plus(rest, one(on: reply, wires: length.count)), capacity: capacity))
     }
 
-    /// The inside steps that are enabled, in order of number.
+    /// Whether a process step that can run is a step: the message it sends on wire `reply` (zero: none) is admitted.
+    static func processRuns(length: [Int], reply: Int, capacity: Int) -> Bool {
+        admits(before: length, after: plus(length, one(on: reply, wires: length.count)), capacity: capacity)
+    }
+
+    /// The inside steps that are enabled, in order of number. `replies` holds the wire each inside step sends on.
     static func enabledSteps(length: [Int], accepting: Set<Int>, replies: [Int], discarding: Set<Int>,
                              ready: Set<Int>, processes: Int, capacity: Int) -> [Int] {
         (1..<length.count + processes + 1).map { step in step }.filter { step in
-            step > length.count ? ready.contains(step)
+            step > length.count
+                ? ready.contains(step) && processRuns(length: length, reply: replies[step - 1], capacity: capacity)
                 : deliveryRuns(step, length: length, accepted: accepting.contains(step), reply: replies[step - 1],
                                discards: discarding.contains(step), capacity: capacity)
         }
@@ -272,11 +286,12 @@ struct SystemScheduling {
         accepting.remove(wire)
     }
 
-    /// The receiver of `wire`, taking its front message, sends on wire `sending` (zero: on none).
-    @Action mutating func answer(@In(\Self.wireNumbers) wire: Int, @In(\Self.wireOrNothing) sending: Int) throws {
-        try require(replies[wire - 1] != sending)
-        try require(sending == 0 || senders[sending - 1] == receivers[wire - 1])
-        replies[wire - 1] = sending
+    /// Inside step `step` sends on wire `sending` (zero: on none). For a delivery, that is the receiver's step when it
+    /// takes the front message, and it sends only on a wire of the receiver. A process step may send on any wire.
+    @Action mutating func answer(@In(\Self.insideSteps) step: Int, @In(\Self.wireOrNothing) sending: Int) throws {
+        try require(replies[step - 1] != sending)
+        try require(sending == 0 || step > senders.count || senders[sending - 1] == receivers[step - 1])
+        replies[step - 1] = sending
     }
 
     @Action mutating func enable(@In(\Self.insideSteps) step: Int) throws {
@@ -303,7 +318,9 @@ struct SystemScheduling {
             : Self.delivery(queued: length[chosen - 1], accepted: accepting.contains(chosen),
                             discards: discarding.contains(chosen))
         let taken = Self.one(on: decision == Delivery.wait ? 0 : chosen, wires: wires)
-        let added = Self.one(on: decision == Delivery.deliver ? replies[chosen - 1] : 0, wires: wires)
+        // A delivery the receiver takes and a process step send what the step answers; a discard sends nothing.
+        let sending = (chosen > wires || decision == Delivery.deliver) ? replies[chosen - 1] : 0
+        let added = Self.one(on: sending, wires: wires)
         length = Self.plus(Self.minus(length, taken), added)
         sent = Self.counted(sent, added, modulus: capacity + 1)
         removed = Self.counted(removed, taken, modulus: capacity + 1)
@@ -317,6 +334,7 @@ struct SystemScheduling {
         order = Self.afterRunning(chosen, in: order)
         ran = chosen
         ranAccepted = accepting.contains(chosen)
+        ranSent = sending
         outcome = chosen > wires ? Outcome.processTurn
             : (decision == Delivery.deliver ? Outcome.delivered : Outcome.discarded)
     }
@@ -359,6 +377,14 @@ struct SystemScheduling {
     @Invariant var removedOnlyByAcceptanceOrDiscard: Bool {
         (outcome != Outcome.delivered || ranAccepted)
             && (outcome != Outcome.discarded || (!ranAccepted && discarding.contains(ran)))
+    }
+
+    // An inside step sends only when its receiver takes the message or it is a process step, and only what the
+    // capacity admits: a delivery's reply and a process step's message obey the rule an outside input obeys. Like
+    // `queueWithinCapacity`, it holds while no outside input sends more than `capacity` messages on one wire.
+    @Invariant var insideSendsAreAdmitted: Bool {
+        ranSent == 0
+            || ((outcome == Outcome.delivered || outcome == Outcome.processTurn) && length[ranSent - 1] <= capacity)
     }
 
     // Weak fairness of each wire and process: a step that stays enabled runs. Needs weak fairness of `pick`.

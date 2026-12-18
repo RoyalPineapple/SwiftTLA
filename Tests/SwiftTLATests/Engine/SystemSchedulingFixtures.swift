@@ -53,3 +53,31 @@ struct SplitAndEcho {
         Passthrough(\.splitter, .bothBack)
     }
 }
+
+// An inside step that sends on an outer wire: a press waits on the inner wire of `ButtonEcho`; its delivery makes the
+// echo answer, and the answer leaves `ButtonEcho` in that step, onto the outer wire of `EchoLamp`.
+
+/// A button wired to an echo; the echo's answer leaves the model.
+@TLAModel
+struct ButtonEcho {
+    private(set) var button = Button()
+    private(set) var echo = Echo()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.button, .pressed, to: \.echo, .hear)
+        Passthrough(\.button, .tap)
+        Passthrough(\.echo, .back)
+    }
+}
+
+/// The echo's answer, two walls in, lights the bulb: the inner delivery is inside step 2 and sends on wire 1.
+@TLAModel
+struct EchoLamp {
+    private(set) var pair = ButtonEcho()
+    private(set) var bulb = Bulb()
+
+    @Wiring var wires: Wires<Self> {
+        Wire(\.pair, .back, to: \.bulb, .switchOn)
+        Passthrough(\.pair, .tap)
+    }
+}

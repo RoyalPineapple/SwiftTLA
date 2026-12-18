@@ -40,31 +40,41 @@ public func _authoredArgument<Origin: _NativeFieldOrigin>(_ argument: _NativeFie
 @inline(__always)
 public func _authoredStep(_ step: Void) throws {}
 
+/// One request the author's code made through `effects`, with the model that made it: the `requester` mark of the
+/// struct whose `effects` it called. A model's own machine leaves every mark at 0. A step of a model's own action marks
+/// the model's own part and each member with its box (`SystemMemberMachine._systemRequesting`), so that a request a
+/// member makes inside the own action is the member's.
+struct _AuthoredRequest: Sendable {
+    let requester: Int
+    let row: TransitionEffectObservation
+}
+
 /// The requests the author's method made through `effects` during one run, in order.
 @_documentation(visibility: internal)
 public final class _AuthoredEffectLog: Sendable {
     @TaskLocal static var current: _AuthoredEffectLog?
-    private let rows = Locked<[TransitionEffectObservation]>([])
+    private let rows = Locked<[_AuthoredRequest]>([])
 
     init() {}
 
-    func takeRows() -> [TransitionEffectObservation] {
+    func takeRequests() -> [_AuthoredRequest] {
         rows.withLock { rows in
             defer { rows.removeAll(keepingCapacity: true) }
             return rows
         }
     }
 
-    func append(_ row: TransitionEffectObservation) { rows.withLock { $0.append(row) } }
+    func append(_ request: _AuthoredRequest) { rows.withLock { $0.append(request) } }
 }
 
-/// Records one request. The `effects` member of a model calls it from inside an action.
+/// Records one request of the model marked `requester`. The `effects` member of a model calls it from inside an action.
 @_documentation(visibility: internal)
-public func _recordAuthoredEffect(_ signature: String, _ arguments: [TransitionEffectObservation.Argument]) {
+public func _recordAuthoredEffect(_ signature: String, _ arguments: [TransitionEffectObservation.Argument],
+                                  requester: Int = 0) {
     guard let log = _AuthoredEffectLog.current else {
         preconditionFailure("An action asks for an effect only while its machine runs it. Send the action to the machine.")
     }
-    log.append(.init(signature: signature, arguments: arguments))
+    log.append(_AuthoredRequest(requester: requester, row: .init(signature: signature, arguments: arguments)))
 }
 
 /// `_forEachAuthoredSuccessor` for a model with effects: `visit` also gets the requests of the run that left the state.
@@ -72,16 +82,23 @@ public func _recordAuthoredEffect(_ signature: String, _ arguments: [TransitionE
 public func _forEachAuthoredSuccessor<Model>(
     of model: Model, _ body: (inout Model) throws -> Void, effects visit: (Model, [TransitionEffectObservation]) throws -> Void
 ) throws {
+    try _forEachAuthoredSuccessor(of: model, body, requests: { try visit($0, $1.map(\.row)) })
+}
+
+/// `_forEachAuthoredSuccessor` that gives `visit` each request of the run with the model that made it.
+func _forEachAuthoredSuccessor<Model>(
+    of model: Model, _ body: (inout Model) throws -> Void, requests visit: (Model, [_AuthoredRequest]) throws -> Void
+) throws {
     let log = _AuthoredEffectLog()
     let scope = _AuthoredRunScope()
     try _AuthoredRunScope.$current.withValue(scope) {
         try _AuthoredEffectLog.$current.withValue(log) {
             try SwiftTLADirect.forEachSuccessor(of: model, { model in
                 // A refused run can leave requests behind. Each run starts with none.
-                _ = log.takeRows()
+                _ = log.takeRequests()
                 scope.startRun()
                 try body(&model)
-            }, { try visit($0, log.takeRows()) })
+            }, { try visit($0, log.takeRequests()) })
         }
     }
 }

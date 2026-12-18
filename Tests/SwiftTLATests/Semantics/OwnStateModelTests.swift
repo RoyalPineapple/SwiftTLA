@@ -123,6 +123,74 @@ struct OwnStateModelTests {
             "\(parts)")
     }
 
+    // MARK: - Own actions that read and call members
+
+    @Test("An own action that calls a member's action and reads a member is one step of the whole model")
+    func ownActionCallsMember() throws {
+        // The hand count. A state is (left muted, right muted, quiet, right's level); the left speaker's level stays 0,
+        // since its `turn` is no input. `quiet` becomes true only when `muteRight` runs after the left one is muted, so
+        // (left, right, quiet) is one of five: neither muted, only the left, only the right, both with the right first
+        // (not quiet), both with the left first (quiet). The level is 0, 1 or 2 in each, independently: 5 * 3 = 15.
+        // Transitions: `mute` (the left's, passed through) in the 2 of the five where the left is not muted, 2 * 3 = 6;
+        // `muteRight` in the 2 where the right is not muted (the right speaker's `require` refuses it otherwise),
+        // 2 * 3 = 6; `turnRight` where the level is 0, once for each of the knob's two choices, 5 * 2 = 10. 22 in all.
+        guard let stereo = try graph(Stereo.Interleaving.makeMachine()),
+              let flat = try graph(FlatStereo.Machine.makeMachine()) else { return }
+        #expect(stereo.transitions.count == 15)
+        #expect(edges(stereo) == 22)
+        #expect(flat.transitions.count == 15)
+        #expect(edges(flat) == 22)
+        let stereoStates = try states(stereo, ["selfQuiet", "leftIsMuted", "rightIsMuted", "rightLevel"])
+        let flatStates = try states(flat, ["quiet", "leftIsMuted", "rightIsMuted", "rightLevel"])
+        #expect(stereoStates == flatStates)
+
+        // The own action changes the own state and the member at once, and reads the other member as it is.
+        var run = try Stereo.Interleaving.makeMachine()
+        try run.send(.mute)
+        try run.send(.muteRight)
+        let model = try run._systemModel()
+        #expect(model.quiet && model.left.isMuted && model.right.isMuted)
+        // The right speaker refuses a second `mute`, so the own action that calls it is not enabled.
+        #expect(try !run.isEnabled(.muteRight))
+        // The member's choice is the step's choice: two steps, one for each level.
+        #expect(try run.successors().filter { $0.action == .turnRight }.count == 2)
+        // The step is reported as the own action.
+        #expect(try run.formalCall(for: .turnRight).name == "turnRight")
+
+        let report = try Stereo.Interleaving.makeMachine().checkReport(properties: [.quietOnlyWhenBothMuted],
+            checkDeadlock: false, maximumStates: 1_000)
+        guard case .exhausted = report.outcome else {
+            Issue.record("the claim over the own state and both members did not hold:\n\(report)")
+            return
+        }
+    }
+
+    @Test("A member's request inside an own action is routed as the member's: a wired one waits, a passed one leaves")
+    func memberRequestsInsideOwnAction() throws {
+        var porch = try Porch.Interleaving.makeMachine()
+        try porch.send(.ring)
+        #expect(porch.snapshot.queues.map(\.count) == [1])
+        let waiting = try porch.describeForReport(porch.snapshot)
+        #expect(waiting.contains("speaker.beeped waits: beeped()"), "\(waiting)")
+        try porch.send(.ring)
+        #expect(porch.snapshot.queues.map(\.count) == [2])
+        // A third beep would overfill the queue. The model refuses the step, as it refuses the speaker's own `beep`.
+        #expect(try !porch.isEnabled(.ring))
+        try porch.send(.deliver_speaker_beeped)
+        #expect(try porch.isEnabled(.ring))
+
+        // The speaker's `muted` passes through: it leaves the porch in the own action's step. `run` then delivers the
+        // beep that still waits.
+        #expect(try porch.run(.hush).map(\.signature) == ["muted()"])
+        #expect(porch.snapshot.queues.map(\.count) == [0])
+        let model = try porch._systemModel()
+        #expect(model.rings == 2 && model.speaker.isMuted && model.log.notes == 2)
+        // The speaker refuses a second `mute`, so `hush` is not enabled.
+        #expect(try !porch.isEnabled(.hush))
+        let report = try porch.describeForReport(porch.snapshot)
+        #expect(report.hasPrefix("self: ") && report.contains("speaker: ") && report.contains("log: "), "\(report)")
+    }
+
     // MARK: - Diagnostics
 
     private func expectDiagnostic(_ source: String, _ expected: String, sourceLocation: SourceLocation = #_sourceLocation) {
@@ -148,11 +216,11 @@ struct OwnStateModelTests {
             extra: "@Action mutating func tapPair() { count = 0 }"), "is an action or effect of 'Linked' itself")
     }
 
-    @Test("An own action does not use a member yet: it is wired to or passed through")
-    func ownActionUsesMember() {
-        expectDiagnostic(WiredSystemSourceFixture.source(stored: Self.ownState,
+    @Test("Own stored state does not start from a member: only own methods and computed properties use one")
+    func ownStateStartsFromMember() {
+        expectDiagnostic(WiredSystemSourceFixture.source(stored: Self.ownState + "\nprivate(set) var seen = phone.waiting",
             extra: "@Action mutating func reset() { if phone.waiting { count = 0 } }"),
-            "cannot use its member 'phone' yet; wire to it or pass its action through")
+            "its stored state and its initializers start without the members")
     }
 
     @Test("A wire to an own action names an @Action method of the model")

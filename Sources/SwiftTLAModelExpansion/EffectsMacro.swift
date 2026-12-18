@@ -118,7 +118,8 @@ extension EffectsExpansion {
             """)
             modelMethods.append("""
             @discardableResult \(access)func \(caseName)(\(payload.joined(separator: ", "))) -> _Request {
-                SwiftTLA._recordAuthoredEffect(\(String(reflecting: signature)), [\(recorded.joined(separator: ", "))])
+                SwiftTLA._recordAuthoredEffect(\(String(reflecting: signature)), [\(recorded.joined(separator: ", "))],
+                    requester: _requester)
                 return _Request()
             }
             """)
@@ -170,8 +171,11 @@ extension EffectsExpansion {
             }
             \(access)typealias Declaration = \(isProtocol ? "any " : "")\(name)
             \(access)typealias Receiver = \(receiver)
+            /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
+            /// action of the model holding it calls requests as itself.
             \(access)struct _ModelBinding {
-                \(access)init() {}
+                private let _requester: Swift.Int
+                \(access)init(_requester: Swift.Int = 0) { self._requester = _requester }
                 \(access)struct _Request {
                     fileprivate init() {}
                     \(access)var wasOnlyRequest: Swift.Bool {

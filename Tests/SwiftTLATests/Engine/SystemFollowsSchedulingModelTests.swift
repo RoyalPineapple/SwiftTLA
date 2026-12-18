@@ -3,12 +3,13 @@
 import Testing
 
 /// `SystemMachine` takes the steps the engine model `SystemScheduling` decides, step for step. A check enables exactly
-/// the deliveries the model enables, in every reachable state of real systems; a running system picks the step the
+/// the inside steps the model enables, in every reachable state of real systems; a running system picks the step the
 /// model's `pick` picks, and leaves the queues the model's lengths say, on the same script.
 ///
 /// The model is the copy in SwiftTLAEngineModels, run as a machine; the system calls the generated copy in SwiftTLA.
 /// The test tells the model what the real boxes answer: whether each receiver takes the message at the front of its
-/// queue, and on which wire its step then sends.
+/// queue, whether each member's inside step (a process turn, or a delivery inside a wired member) can run, and on
+/// which wire each inside step then sends.
 struct SystemFollowsSchedulingModelTests {
     private typealias Model = SwiftTLAEngineModels.SystemScheduling
 
@@ -16,24 +17,43 @@ struct SystemFollowsSchedulingModelTests {
     private static func configuration<Spec: SystemSpecification>(_: Spec.Type) -> Model.Configuration {
         let wires = Spec.wires
         return .init(boxes: Spec.members.count, senders: wires.map { $0.sender + 1 },
-                     receivers: wires.map { $0.receiver + 1 }, processes: 0,
+                     receivers: wires.map { $0.receiver + 1 },
+                     processes: SystemMachine<Spec>._systemInsideStepCount - wires.count,
                      discarding: Set(wires.indices.filter { wires[$0].discards }.map { $0 + 1 }),
                      failing: Set(wires.indices.filter { wires[$0].fails }.map { $0 + 1 }),
                      capacity: SystemMachine<Spec>.capacity, oldestFirst: false)
     }
 
-    /// What the receiver of each wire answers in `system`: whether it takes the message at the front, and the wire
-    /// its step then sends on (zero: none).
+    /// The box that takes the system's inside step `number`, and its steps, before the system admits the messages they
+    /// send: the receiver's steps for the message at the front of a wire, or a member's own inside steps.
+    private static func insideSteps<Spec: SystemSpecification>(_ system: SystemMachine<Spec>, _ number: Int) throws
+        -> [SystemBoxStep] {
+        if number <= Spec.wires.count {
+            let wire = Spec.wires[number - 1]
+            return try wire.receiverSteps(system.snapshot.members, front: system.snapshot.queues[number - 1].first)
+        }
+        var rest = number - Spec.wires.count
+        for (box, member) in Spec.members.enumerated() {
+            if rest <= member.insideStepCount {
+                return try member.inside(system.snapshot.members[box], rest).map { SystemBoxStep(box: box, $0.step) }
+            }
+            rest -= member.insideStepCount
+        }
+        return []
+    }
+
+    /// What the boxes answer in `system` for each inside step: for a wire, whether its receiver takes the message at
+    /// the front; for a member's inside step, whether the member can take it; and the wire the step then sends on
+    /// (zero: none).
     private static func answers<Spec: SystemSpecification>(_ system: SystemMachine<Spec>) throws
-        -> [(accepted: Bool, reply: Int)] {
+        -> [(taken: Bool, reply: Int)] {
         let empty = Array(repeating: [TransitionEffectObservation](), count: Spec.wires.count)
-        return try Spec.wires.indices.map { index in
-            let wire = Spec.wires[index]
-            let taken = try wire.receiverSteps(system.snapshot.members, front: system.snapshot.queues[index].first)
-            try #require(taken.count <= 1, "a fixture's receiver takes a message in one way")
-            let sent = Spec.route(taken.first?.requests ?? [], from: wire.receiver, onto: empty).queues.map(\.count)
-            try #require(sent.reduce(0, +) <= 1, "a fixture's receiver sends at most one message")
-            return (accepted: !taken.isEmpty, reply: (sent.firstIndex(of: 1) ?? -1) + 1)
+        return try (1..<SystemMachine<Spec>._systemInsideStepCount + 1).map { number in
+            let taken = try insideSteps(system, number)
+            try #require(taken.count <= 1, "a fixture's inside step runs in one way")
+            let sent = Spec.route(taken.first?.requests ?? [], onto: empty).queues.map(\.count)
+            try #require(sent.reduce(0, +) <= 1, "a fixture's inside step sends at most one message")
+            return (taken: !taken.isEmpty, reply: (sent.firstIndex(of: 1) ?? -1) + 1)
         }
     }
 
@@ -41,19 +61,22 @@ struct SystemFollowsSchedulingModelTests {
     private static func tell<Spec: SystemSpecification>(_ model: inout Model.Machine, about system: SystemMachine<Spec>)
         throws {
         for (index, answer) in try answers(system).enumerated() {
-            let wire = index + 1
-            if answer.accepted != model.state.accepting.contains(wire) {
-                try model.send(answer.accepted ? .accept(wire: wire) : .refuse(wire: wire))
+            let step = index + 1
+            if step <= Spec.wires.count, answer.taken != model.state.accepting.contains(step) {
+                try model.send(answer.taken ? .accept(wire: step) : .refuse(wire: step))
+            }
+            if step > Spec.wires.count, answer.taken != model.state.ready.contains(step) {
+                try model.send(answer.taken ? .enable(step: step) : .disable(step: step))
             }
             if answer.reply != model.state.replies[index] {
-                try model.send(.answer(wire: wire, sending: answer.reply))
+                try model.send(.answer(step: step, sending: answer.reply))
             }
         }
     }
 
     // MARK: Checking
 
-    /// In every reachable state of `Spec`'s checked graph, the deliveries the system enables are the model's.
+    /// In every reachable state of `Spec`'s checked graph, the inside steps the system enables are the model's.
     private func expectChecksTakeTheModelsSteps<Spec: SystemSpecification>(_: Spec.Type) throws {
         let report = try SystemMachine<Spec>.makeMachine()
             .checkReport(properties: [], checkDeadlock: false, maximumStates: 10_000)
@@ -65,23 +88,31 @@ struct SystemFollowsSchedulingModelTests {
         for snapshot in graph.transitions.keys {
             let system = SystemMachine<Spec>(members: snapshot.members, queues: snapshot.queues)
             var context = CheckingContext(registers: SystemMachine<Spec>.CheckingRegisters())
-            let taken = try Spec.wires.indices.map { try system.delivery(on: $0, checking: &context) }
+            let count = SystemMachine<Spec>._systemInsideStepCount
+            let taken = try (1..<count + 1).map { try system.insideStep($0, checking: &context) }
             let answers = try Self.answers(system)
-            let enabled = Model.enabledSteps(length: snapshot.queues.map(\.count),
-                                             accepting: Set(answers.indices.filter { answers[$0].accepted }.map { $0 + 1 }),
+            let wires = Spec.wires.count
+            let accepting = Set(answers.indices.filter { $0 < wires && answers[$0].taken }.map { $0 + 1 })
+            let ready = Set(answers.indices.filter { $0 >= wires && answers[$0].taken }.map { $0 + 1 })
+            let enabled = Model.enabledSteps(length: snapshot.queues.map(\.count), accepting: accepting,
                                              replies: answers.map(\.reply), discarding: configuration.discarding,
-                                             ready: [], processes: 0, capacity: configuration.capacity)
+                                             ready: ready, processes: configuration.processes,
+                                             capacity: configuration.capacity)
             let state = try system.describeForReport(snapshot)
             #expect(SystemMachine<Spec>.numbers(of: taken) == enabled, "\(state)")
         }
     }
 
-    @Test("A check takes exactly the deliveries the model enables, in every reachable state")
+    @Test("A check takes exactly the inside steps the model enables, in every reachable state")
     func checksTakeTheModelsSteps() throws {
         try expectChecksTakeTheModelsSteps(SplitAndEcho._SwiftTLASystem.self)
         try expectChecksTakeTheModelsSteps(Pairing._SwiftTLASystem.self)
         try expectChecksTakeTheModelsSteps(BellAndLamp._SwiftTLASystem.self)
         try expectChecksTakeTheModelsSteps(MeteredLog._SwiftTLASystem.self)
+        // An inner delivery that sends on an outer wire, and a member's process turns.
+        try expectChecksTakeTheModelsSteps(EchoLamp._SwiftTLASystem.self)
+        try expectChecksTakeTheModelsSteps(Office._SwiftTLASystem.self)
+        try expectChecksTakeTheModelsSteps(NestedOffice._SwiftTLASystem.self)
     }
 
     // MARK: Running
@@ -93,7 +124,7 @@ struct SystemFollowsSchedulingModelTests {
         throws -> (outputs: [[TransitionEffectObservation]], picks: [[Int]]) {
         var system = try SystemMachine<Spec>.makeMachine()
         var model = try Model.Machine.makeMachine(configuration: Self.configuration(Spec.self))
-        var order = Model.firstOrder(count: Spec.wires.count)
+        var order = Model.firstOrder(count: SystemMachine<Spec>._systemInsideStepCount)
         var outputs: [[TransitionEffectObservation]] = [], picks: [[Int]] = []
         for input in script {
             let before = system.snapshot.queues.map(\.count)
@@ -142,6 +173,16 @@ struct SystemFollowsSchedulingModelTests {
         let bell = try runSideBySide(BellAndLamp._SwiftTLASystem.self, [(0, .press), (0, .press)])
         // The lamp takes the first ring and refuses the second, which the wire drops.
         #expect(bell.picks == [[1], [1]])
+
+        // The tap waits on the inner wire. Its delivery, inside step 2, is an inside step that sends on the outer
+        // wire 1, under the same capacity rule as an input; then the outer wire delivers.
+        let echo = try runSideBySide(EchoLamp._SwiftTLASystem.self, [(0, .tap), (0, .tap)])
+        #expect(echo.picks == [[2, 1], [2, 1]])
+
+        // The job waits on the wire, then the worker's two process turns run, inside steps 2 and 3. The second job is
+        // delivered and nothing more runs: the process has finished.
+        let office = try runSideBySide(Office._SwiftTLASystem.self, [(0, .post), (0, .post)])
+        #expect(office.picks == [[1, 2, 3], [1]])
     }
 
     @Test("run(_:) takes the input and then the picked steps until the system is quiet")

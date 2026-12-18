@@ -187,16 +187,18 @@ package final class MacroCompilation: Sendable {
     let stepsThroughAuthoredMethods: Bool
     /// Whether the machine loads each state into the author's struct through its loading initializer.
     package var loadsAuthoredState: Bool { stepsThroughAuthoredMethods && !isPair && surface.authoredStruct != nil }
-    /// Whether the machine can run as a member of a system: a struct model of independent `@Action` methods with no
-    /// Configuration and no process, whose snapshot holds nothing outside State but the requests of its last step.
-    /// A system has no search level to give a member, so a model that reads `Checking.level` is none.
+    /// Whether the machine can run as a member of a system: a struct model of `@Action` methods, a `@Process`, or both,
+    /// with no Configuration. Its snapshot holds nothing outside State but the requests of its last step and, for a
+    /// model with a process, where the process stands and its `@Control` fields: the system keeps those as they are.
+    /// The process's turns are the member's inside steps. A system has no search level to give a member, so a model
+    /// that reads `Checking.level` is none.
     package var isSystemMember: Bool {
         guard loadsAuthoredState, namespace, !api.actions.isEmpty, program.layout.parameters.isEmpty,
-              surface.authoredStruct?.process == nil, surface.authoredStruct?.readsCheckingLevel == false,
-              !isParameterlessRefinementTarget else { return false }
+              surface.authoredStruct?.readsCheckingLevel == false, !isParameterlessRefinementTarget else { return false }
         let state = Set(api.variables.map(\.id))
+        let hasProcess = surface.authoredStruct?.process != nil
         return program.layout.variables.allSatisfy { variable in
-            state.contains(variable.id)
+            state.contains(variable.id) || hasProcess
                 || (variable.declaration.origin == .compiler && variable.declaration.name == TransitionEffectOperand.root)
         }
     }

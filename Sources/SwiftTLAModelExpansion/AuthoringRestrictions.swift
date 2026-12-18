@@ -238,6 +238,9 @@ private struct Pass {
     }
 
     // MARK: Rule 5: an action, a step or a procedure does not call an action.
+    //
+    // Only an action of the model itself counts: `mute()` or `self.mute()`. An action of a member the model holds,
+    // `right.mute()`, is the member's step taken inside this one, and the checked model takes it the same way.
 
     private mutating func checkActionCalls(_ steps: [FunctionDeclSyntax]) {
         let actions = actionNames
@@ -480,7 +483,8 @@ private final class TypeParts: SyntaxVisitor {
     }
 }
 
-/// The name of a call on the model itself: `name(...)` or `self.name(...)`.
+/// The name of a call on the model itself: `name(...)` or `self.name(...)`. A call on a member, `right.mute()` or
+/// `self.right.mute()`, has none.
 private func ownCallName(_ call: FunctionCallExprSyntax) -> String? {
     if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) { return reference.baseName.sourceIdentifierName }
     guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),

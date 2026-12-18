@@ -329,6 +329,15 @@ extension SystemMachine: SystemMemberMachine {
         try Self.model(at: snapshot)
     }
 
+    /// Each box stored back from the struct; the queues stay. An own action of a model holding this one may change
+    /// this model's state by calling one of this model's own actions.
+    public func _systemStored(_ model: Spec.Model) throws -> Self {
+        Self(members: try Spec.store(model, into: SystemModels(members: snapshot.members)), queues: snapshot.queues)
+    }
+
+    /// The marks inside a wired model stay 0: a request made inside it is no request of a box of the model holding it.
+    public static func _systemRequesting(_ model: Spec.Model, as _: Int) -> Spec.Model { model }
+
     public func _systemDescription(at path: String) throws -> [String] {
         try Self.describe(snapshot, prefix: path + ".")
     }

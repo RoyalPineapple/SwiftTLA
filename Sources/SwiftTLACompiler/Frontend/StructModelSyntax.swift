@@ -528,12 +528,15 @@ package struct StructModelSyntax {
         if !actions.isEmpty { source += Self.enablednessDeclarations }
         if let effectDeclaration {
             let requests = effectDeclaration + "Requests"
+            // `_swiftTLARequester` marks which model makes a request. It is 0 except while a model holding this one
+            // takes one of its own actions, which may call this model's actions (`_systemRequesting`).
             source += """
 
             private var effects: \(requests)._ModelBinding {
                 let _: \(requests).Declaration.Type = \(effectDeclaration).self
-                return .init()
+                return .init(_requester: _swiftTLARequester)
             }
+            var _swiftTLARequester: Swift.Int = 0
             """
         }
         if let process {

@@ -3,12 +3,15 @@
 // Every decision is the engine model `SystemScheduling`'s (Sources/SwiftTLAEngineModels/SystemScheduling.swift),
 // which our checker and TLC check alone, with boxes and wires as numbers. This file carries out what the model
 // answers and nothing else: it calls a box's own generated step, pushes a request onto the end of its wire's queue,
-// pops the front of a queue. A check takes every step from every state; a running system takes an outside input, then
-// the inside steps the model picks until it answers that the system is quiet. Both take the same steps.
+// pops the front of a queue. A step of the model's own action is a step of the whole model: it may change the own
+// part and the members it calls at once, and each request goes where the box that made it is wired. A check takes
+// every step from every state; a running system takes an outside input, then the inside steps the model picks until
+// it answers that the system is quiet. Both take the same steps.
 //
 // A system is a member of other systems, to any depth. Its inside steps are numbered: first one for each wire, then
-// each member's own inside steps, member by member. A member's inside step is a step of the system too: the requests
-// it makes cross the member's wall in the same step, and are queued or passed through like any step's requests.
+// each member's own inside steps, member by member: the turns of its process, or the deliveries inside a wired member.
+// A member's inside step is a step of the system too: the requests it makes cross the member's wall in the same step,
+// and are queued (as the model's capacity admits), passed through or dropped like the requests of an outside input.
 //
 // SystemMembers.swift holds the plumbing that lets one machine hold boxes of different types;
 // SystemMachine+Checking.swift gives the checker its view (claims, fairness, reports).
@@ -54,7 +57,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
     func steps(checking context: inout CheckingContext<CheckingRegisters>) throws -> [Step] {
         var steps: [Step] = []
         for input in try Spec.inputs(at: snapshot.members) {
-            steps += sending(input.step, of: input.box, onto: snapshot.queues, as: input.action, checking: &context)
+            steps += sending(input.step, onto: snapshot.queues, as: input.action, checking: &context)
         }
         for number in 1..<Self._systemInsideStepCount + 1 {
             steps += try insideStep(number, checking: &context)
@@ -74,7 +77,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         for (box, member) in Spec.members.enumerated() {
             guard rest > member.insideStepCount else {
                 return try member.inside(snapshot.members[box], rest).flatMap { inside in
-                    sending(inside.step, of: box, onto: snapshot.queues, as: inside.action, checking: &context)
+                    sending(SystemBoxStep(box: box, inside.step), onto: snapshot.queues, as: inside.action, checking: &context)
                 }
             }
             rest -= member.insideStepCount
@@ -91,7 +94,7 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         rest[index] = Array(queue.dropFirst())
         switch SystemScheduling.delivery(queued: queue.count, accepted: !taken.isEmpty, discards: wire.discards) {
         case .deliver:
-            return taken.flatMap { sending($0, of: wire.receiver, onto: rest, as: wire.delivery, checking: &context) }
+            return taken.flatMap { sending($0, onto: rest, as: wire.delivery, checking: &context) }
         case .discard:
             return [Step(action: wire.dropped, machine: SystemMachine(members: snapshot.members, queues: rest), outputs: [])]
         case .wait:
@@ -99,19 +102,19 @@ public struct SystemMachine<Spec: SystemSpecification>: StateMachine {
         }
     }
 
-    /// The system after `step` of the box at `box`, from `queues`: each request at the end of its wire's queue, out of
-    /// the system when it is passed through, or dropped when it is ignored. No step when the model does not admit the
-    /// queues it would leave.
-    func sending(_ step: SystemMemberStep, of box: Int, onto queues: [[TransitionEffectObservation]], as action: Action,
+    /// The system after `step`, from `queues`: each box it changed, and each request at the end of its wire's queue,
+    /// out of the system when it is passed through, or dropped when it is ignored. No step when the model does not
+    /// admit the queues it would leave.
+    func sending(_ step: SystemBoxStep, onto queues: [[TransitionEffectObservation]], as action: Action,
                  checking context: inout CheckingContext<CheckingRegisters>) -> [Step] {
-        let routed = Spec.route(step.requests, from: box, onto: queues)
+        let routed = Spec.route(step.requests, onto: queues)
         guard SystemScheduling.admits(before: queues.map(\.count), after: routed.queues.map(\.count),
                                       capacity: Self.capacity) else {
             context._recordQueueCapacityRejection()
             return []
         }
         var members = snapshot.members
-        members[box] = step.member
+        for box in step.members { members[box.box] = box.member }
         return [Step(action: action, machine: SystemMachine(members: members, queues: routed.queues),
                      outputs: routed.outputs)]
     }

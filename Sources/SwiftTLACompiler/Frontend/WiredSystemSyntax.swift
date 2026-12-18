@@ -8,7 +8,9 @@ import SwiftTLA
 /// Its members are the stored properties that the wiring names by key path: models declared anywhere, named by their
 /// types. Everything else the struct declares (stored state, `@Action` methods, helpers, the effects in
 /// `@TLAModel(effects:)`) is its own part, one more box of the model, with the role `self`. The own part is compiled
-/// as a model of its own, from the struct with the members, the wiring and the claims blanked out (`Own.view`).
+/// as a model of its own, from the struct with the members, the wiring and the claims blanked out (`Own.view`). Own
+/// code that reads or calls a member is left out of that model too; Swift checks it, and the model's step of an own
+/// action runs the author's method on the whole struct.
 ///
 /// The wiring has three words: `Wire`, `Passthrough` and `Ignored`. A `Wire` may start at an effect of the model's
 /// own (`Wire(.alarm, to: \.phone, .ring)`) or end at an action of its own (`Wire(\.device, .low, to: .warn)`). The
@@ -42,6 +44,8 @@ package enum WiredSystemSyntax {
             package let view: StructDeclSyntax
             /// The `@Action` methods, by Swift name, in the order written. Each is an input of the model.
             package let actions: [String]
+            /// The argument label of each parameter of each action in `actions`, `nil` for `_`.
+            package let actionLabels: [[String?]]
             /// The effects the own part requests (`effects.name(...)`) that no `Wire` carries, in the order first
             /// written. Each leaves the model under its own name.
             package let outputs: [String]
@@ -305,17 +309,19 @@ package enum WiredSystemSyntax {
                 + "only the system's checked steps change a member.", source: variable)
         }
         // A model declared inside the system is visible here. Swift rejects the same members declared elsewhere,
-        // because they are not `SystemMemberModel`s. A wired model is a member like any other.
+        // because they are not `SystemMemberModel`s. A wired model is a member like any other, and so is a model with a
+        // @Process: its turns are inside steps of the system.
         if let model = system.memberBlock.members.lazy.compactMap({ $0.decl.as(StructDeclSyntax.self) })
             .first(where: { $0.name.sourceIdentifierName == typeName }), !recognizes(model) {
-            let hasProcess = model.memberBlock.members.contains { item in
-                item.decl.as(FunctionDeclSyntax.self).map {
-                    StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil
-                } == true
+            // A Configuration is a stored `let` without a value. A system gives its members none.
+            let configured = model.memberBlock.members.contains { item in
+                guard let field = item.decl.as(VariableDeclSyntax.self), field.bindingSpecifier.tokenKind == .keyword(.let),
+                      !field.modifiers.contains(where: { $0.name.text == "static" }) else { return false }
+                return field.bindings.contains { $0.initializer == nil && $0.accessorBlock == nil }
             }
-            if hasProcess {
-                throw SourceParseDiagnostic(message: "A member with a @Process is not supported in a system yet. "
-                    + "A member of a system takes independent @Action steps.", source: variable)
+            if configured {
+                throw SourceParseDiagnostic(message: "A member with a Configuration is not supported in a system yet. "
+                    + "Give each of its `let` properties a value.", source: variable)
             }
         }
         return .init(handle: name, typeName: typeName, site: Syntax(variable))
@@ -499,16 +505,7 @@ package enum WiredSystemSyntax {
             }
             return nil
         }
-        // Phase A: the own part reads and changes its own state only. A member is reached through the wiring.
-        let use = MemberUse(handles: Set(members.map(\.handle)))
-        for item in kept where !(item.decl.is(StructDeclSyntax.self) || item.decl.is(EnumDeclSyntax.self)
-            || item.decl.is(ClassDeclSyntax.self) || item.decl.is(ActorDeclSyntax.self)) {
-            use.walk(item)
-            if let found = use.found {
-                throw SourceParseDiagnostic(message: "An action of this model cannot use its member '\(found.handle)' yet; "
-                    + "wire to it or pass its action through.", source: found.site)
-            }
-        }
+        let users = try memberUsers(in: kept, handles: Set(members.map(\.handle)))
         let requests = EffectRequests()
         for item in kept where item.decl.is(FunctionDeclSyntax.self) || item.decl.is(VariableDeclSyntax.self)
             || item.decl.is(InitializerDeclSyntax.self) {
@@ -520,8 +517,54 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "'\(both)' names both an action and an effect of '\(system.name.text)'. "
                 + "Rename one.", source: system.name)
         }
-        return System.Own(view: try blanked(system, removing: removed), actions: names,
-            outputs: requests.found.filter { !wired.contains($0) })
+        let labels = actions.map { action in
+            action.signature.parameterClause.parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }
+        }
+        return System.Own(view: try blanked(system, removing: removed.union(users.helpers), emptying: users.actions),
+            actions: names, actionLabels: labels, outputs: requests.found.filter { !wired.contains($0) })
+    }
+
+    /// The own code that reads or calls a member, `phone`, `self.phone` or `\.phone`, itself or through another such
+    /// helper: the helpers and computed properties, which the own part's model leaves out, and the actions, whose
+    /// bodies it leaves empty. Swift checks that code; the model's step of an own action runs it on the whole struct.
+    /// Stored state and initializers start without the members.
+    private static func memberUsers(in kept: [MemberBlockItemSyntax], handles: Set<String>) throws
+        -> (helpers: Set<SyntaxIdentifier>, actions: Set<SyntaxIdentifier>) {
+        let code = kept.filter {
+            !($0.decl.is(StructDeclSyntax.self) || $0.decl.is(EnumDeclSyntax.self)
+                || $0.decl.is(ClassDeclSyntax.self) || $0.decl.is(ActorDeclSyntax.self))
+        }
+        var names = handles, users: Set<SyntaxIdentifier> = [], growing = true
+        while growing {
+            growing = false
+            for item in code where !users.contains(item.decl.id) {
+                let use = MemberUse(handles: names)
+                use.walk(item)
+                guard let found = use.found else { continue }
+                guard let name = helperName(item.decl) else {
+                    throw SourceParseDiagnostic(message: "Only the model's own methods and computed properties use its "
+                        + "member '\(found.handle)': its stored state and its initializers start without the members.",
+                        source: found.site)
+                }
+                users.insert(item.decl.id)
+                names.insert(name)
+                growing = true
+            }
+        }
+        let actions = Set(code.compactMap { item -> SyntaxIdentifier? in
+            guard users.contains(item.decl.id), let function = item.decl.as(FunctionDeclSyntax.self),
+                  StructModelSyntax.attribute(named: "Action", in: function.attributes) != nil else { return nil }
+            return item.decl.id
+        })
+        return (users.subtracting(actions), actions)
+    }
+
+    /// The name of a method or a computed property, which other own code calls or reads by it.
+    private static func helperName(_ declaration: DeclSyntax) -> String? {
+        if let function = declaration.as(FunctionDeclSyntax.self) { return function.name.sourceIdentifierName }
+        guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
+              let binding = variable.bindings.first, binding.accessorBlock != nil else { return nil }
+        return binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
     }
 
     /// The own actions and outputs, as passthroughs of the box `self` under their own names.
@@ -551,12 +594,15 @@ package enum WiredSystemSyntax {
             && variable.bindings.contains { $0.accessorBlock == nil }
     }
 
-    /// `declaration` with the members `removed` replaced by blank space of the same bytes and lines.
-    private static func blanked(_ declaration: StructDeclSyntax, removing removed: Set<SyntaxIdentifier>) throws
-        -> StructDeclSyntax {
+    /// `declaration` with the members `removed`, and the bodies of the methods `emptied`, replaced by blank space of
+    /// the same bytes and lines.
+    private static func blanked(_ declaration: StructDeclSyntax, removing removed: Set<SyntaxIdentifier>,
+                                emptying emptied: Set<SyntaxIdentifier> = []) throws -> StructDeclSyntax {
         // The rewriter reads a copy of the tree, so it finds the members by where they start.
-        let starts = Set(declaration.memberBlock.members.compactMap { removed.contains($0.decl.id) ? $0.position : nil })
-        let root = Blanking(removed: starts).rewrite(declaration.root)
+        func starts(_ members: Set<SyntaxIdentifier>) -> Set<AbsolutePosition> {
+            Set(declaration.memberBlock.members.compactMap { members.contains($0.decl.id) ? $0.position : nil })
+        }
+        let root = Blanking(removed: starts(removed), emptied: starts(emptied)).rewrite(declaration.root)
         let start = declaration.positionAfterSkippingLeadingTrivia
         var node = root.token(at: start).map(Syntax.init)
         while let current = node {
@@ -568,14 +614,18 @@ package enum WiredSystemSyntax {
 
     private final class Blanking: SyntaxRewriter {
         private let removed: Set<AbsolutePosition>
+        private let emptied: Set<AbsolutePosition>
 
-        init(removed: Set<AbsolutePosition>) {
+        init(removed: Set<AbsolutePosition>, emptied: Set<AbsolutePosition>) {
             self.removed = removed
+            self.emptied = emptied
             super.init(viewMode: .sourceAccurate)
         }
 
         override func visit(_ node: MemberBlockSyntax) -> MemberBlockSyntax {
-            guard node.members.contains(where: { removed.contains($0.position) }) else { return super.visit(node) }
+            guard node.members.contains(where: { removed.contains($0.position) || emptied.contains($0.position) }) else {
+                return super.visit(node)
+            }
             var pending = Trivia(), items: [MemberBlockItemSyntax] = []
             for item in node.members {
                 if removed.contains(item.position) {
@@ -583,6 +633,13 @@ package enum WiredSystemSyntax {
                     continue
                 }
                 var kept = item
+                if emptied.contains(item.position), var function = item.decl.as(FunctionDeclSyntax.self),
+                   var body = function.body {
+                    body.rightBrace.leadingTrivia = Self.blank(body.statements.description) + body.rightBrace.leadingTrivia
+                    body.statements = []
+                    function.body = body
+                    kept.decl = DeclSyntax(function)
+                }
                 kept.leadingTrivia = pending + kept.leadingTrivia
                 pending = Trivia()
                 items.append(kept)
@@ -604,7 +661,8 @@ package enum WiredSystemSyntax {
         }
     }
 
-    /// The first reference to a member in the code it walks: `phone`, `self.phone` or `\.phone`.
+    /// The first reference in the code it walks to one of `handles`, a member or own code that uses one: `phone`,
+    /// `self.phone` or `\.phone`.
     private final class MemberUse: SyntaxVisitor {
         private let handles: Set<String>
         private(set) var found: (handle: String, site: Syntax)?
