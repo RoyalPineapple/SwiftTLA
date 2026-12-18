@@ -306,7 +306,7 @@ flowchart TD
 The defective result can satisfy the ordering invariant. The test checks a second invariant for missing values after completion. A temporal property asks whether the loop ever finishes. [Tail-dropping test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L160-L173)
 
 ```swift
-@Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+@Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
 ```
 
 The bounded test requires an exhausted search and satisfied termination for all 400 pairs of sorted lists of length zero through three over `{0, 1, 2}`, including repeats. [Exhaustive merge test](../Examples/ApplePlatformExamples/Tests/ApplePlatformExamplesTests/SortedMergeCorrectnessTests.swift#L126-L139)
@@ -320,7 +320,7 @@ The compiler derives the control location from the `@Process` method. `pick` ret
 
 ```swift
 @Invariant("finishedMergeHoldsEveryInputValue") var finishedMergeHoldsEveryInputValue: Bool {
-    !isFinished || (left.allSatisfy { value in merged.contains(value) }
+    position != .finished || (left.allSatisfy { value in merged.contains(value) }
         && right.allSatisfy { value in merged.contains(value) })
 }
 
@@ -339,13 +339,13 @@ The execution tests compare the generated result with `Set(left).union(right).so
 
 **At most one process may be in the critical section.** A lock that never lets anyone in satisfies that rule.
 
-In Dijkstra’s mutual exclusion model, each process follows the same code. The checker can switch between processes at each modeled step. `position(of:)` reads the control location derived from the process’s awaited turns. [Dijkstra model](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L166)
+In Dijkstra’s mutual exclusion model, each process follows the same code. The checker can switch between processes at each modeled step. `position[process]` reads the control location derived from the process’s awaited turns. [Dijkstra model](../Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L166)
 
 ```swift
 @Invariant("MutualExclusion") var mutualExclusion: Bool {
     processes.allSatisfy { first in
         processes.allSatisfy { second in
-            first == second || !(position(of: first) == .critical && position(of: second) == .critical)
+            first == second || !(position[first] == .critical && position[second] == .critical)
         }
     }
 }
@@ -355,8 +355,8 @@ When a process is trying to enter, `DeadlockFreedom` requires that *some* proces
 
 ```swift
 @Temporal("DeadlockFreedom") func deadlockFreedom(@In(\Self.processes) process: Process) -> TemporalProperty {
-    .leadsTo(position(of: process) != .releaseClaim && position(of: process) != .withdrawIntent
-        && position(of: process) != .nonCritical, anyoneCritical)
+    .leadsTo(position[process] != .releaseClaim && position[process] != .withdrawIntent
+        && position[process] != .nonCritical, anyoneCritical)
 }
 ```
 

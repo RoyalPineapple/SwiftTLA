@@ -422,36 +422,13 @@ struct BipartiteMatching {
         }
     }
 
-    enum Action: Swift.String, CaseIterable, Sendable, SwiftTLA.FairnessAction {
+    enum Action: Swift.String, CaseIterable, Sendable {
         case nextLeft = "nextLeft"
         case finish = "finish"
         case scan = "scan"
         case descend = "descend"
         case augment = "augment"
         case Terminating = "Terminating"
-        struct FairnessTarget: Swift.Sendable {
-            static var next: Self {
-                Self()
-            }
-            static var `nextLeft`: Self {
-                Self()
-            }
-            static var `finish`: Self {
-                Self()
-            }
-            static var `scan`: Self {
-                Self()
-            }
-            static var `descend`: Self {
-                Self()
-            }
-            static var `augment`: Self {
-                Self()
-            }
-            static var `Terminating`: Self {
-                Self()
-            }
-        }
     }
 
     private enum _EnabledStep: Swift.Sendable {
@@ -555,13 +532,13 @@ struct BipartiteMatching {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 196, column: 5, endLine: 220, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 225, column: 5, endLine: 237, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .leftVerticesBeforeTheRootAreMatched: .init(file: "BipartiteMatching.swift", line: 241, column: 5, endLine: 247, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .searchFollowsAlternatingPaths: .init(file: "BipartiteMatching.swift", line: 252, column: 5, endLine: 264, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .augmentationWalksBackToTheRoot: .init(file: "BipartiteMatching.swift", line: 268, column: 5, endLine: 274, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .failureIsAHallViolation: .init(file: "BipartiteMatching.swift", line: 280, column: 5, endLine: 297, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
-                .finishedRunMatchesEveryLeftVertex: .init(file: "BipartiteMatching.swift", line: 300, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
+            [.cursorsStayInRange: .init(file: "BipartiteMatching.swift", line: 195, column: 5, endLine: 219, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .matchingIsAPartialInjectionOfCandidates: .init(file: "BipartiteMatching.swift", line: 224, column: 5, endLine: 236, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .leftVerticesBeforeTheRootAreMatched: .init(file: "BipartiteMatching.swift", line: 240, column: 5, endLine: 246, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .searchFollowsAlternatingPaths: .init(file: "BipartiteMatching.swift", line: 251, column: 5, endLine: 263, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .augmentationWalksBackToTheRoot: .init(file: "BipartiteMatching.swift", line: 267, column: 5, endLine: 273, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .failureIsAHallViolation: .init(file: "BipartiteMatching.swift", line: 279, column: 5, endLine: 296, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift"),
+                .finishedRunMatchesEveryLeftVertex: .init(file: "BipartiteMatching.swift", line: 299, column: 5, endLine: 304, endColumn: 6, fileID: "SwiftTLA/BipartiteMatching.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = BipartiteMatching.Machine
@@ -1071,20 +1048,21 @@ struct BipartiteMatching {
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`partner` = state.state.`partner`
-            _model.`owner` = state.state.`owner`
-            _model.`seen` = state.state.`seen`
-            _model.`from` = state.state.`from`
-            _model.`via` = state.state.`via`
-            _model.`cursor` = state.state.`cursor`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`walker` = state.state.`walker`
-            _model.`gift` = state.state.`gift`
-            _model.`failed` = state.state.`failed`
-            _model.`pc` = state.state.`pc`
+            _model.partner = state.state.partner
+            _model.owner = state.state.owner
+            _model.seen = state.state.seen
+            _model.from = state.state.from
+            _model.via = state.state.via
+            _model.cursor = state.state.cursor
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.walker = state.state.walker
+            _model.gift = state.state.gift
+            _model.failed = state.state.failed
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1093,31 +1071,34 @@ struct BipartiteMatching {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`nextLeft`())
                 }) { _next in
-                let candidate = Snapshot(state: State(partner: _next.`partner`, owner: _next.`owner`, seen: _next.`seen`, from: _next.`from`, via: _next.`via`, cursor: _next.`cursor`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, walker: _next.`walker`, gift: _next.`gift`, failed: _next.`failed`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`partner` = state.state.`partner`
-            _model.`owner` = state.state.`owner`
-            _model.`seen` = state.state.`seen`
-            _model.`from` = state.state.`from`
-            _model.`via` = state.state.`via`
-            _model.`cursor` = state.state.`cursor`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`walker` = state.state.`walker`
-            _model.`gift` = state.state.`gift`
-            _model.`failed` = state.state.`failed`
-            _model.`pc` = state.state.`pc`
+            _model.partner = state.state.partner
+            _model.owner = state.state.owner
+            _model.seen = state.state.seen
+            _model.from = state.state.from
+            _model.via = state.state.via
+            _model.cursor = state.state.cursor
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.walker = state.state.walker
+            _model.gift = state.state.gift
+            _model.failed = state.state.failed
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1126,31 +1107,34 @@ struct BipartiteMatching {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-                let candidate = Snapshot(state: State(partner: _next.`partner`, owner: _next.`owner`, seen: _next.`seen`, from: _next.`from`, via: _next.`via`, cursor: _next.`cursor`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, walker: _next.`walker`, gift: _next.`gift`, failed: _next.`failed`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`partner` = state.state.`partner`
-            _model.`owner` = state.state.`owner`
-            _model.`seen` = state.state.`seen`
-            _model.`from` = state.state.`from`
-            _model.`via` = state.state.`via`
-            _model.`cursor` = state.state.`cursor`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`walker` = state.state.`walker`
-            _model.`gift` = state.state.`gift`
-            _model.`failed` = state.state.`failed`
-            _model.`pc` = state.state.`pc`
+            _model.partner = state.state.partner
+            _model.owner = state.state.owner
+            _model.seen = state.state.seen
+            _model.from = state.state.from
+            _model.via = state.state.via
+            _model.cursor = state.state.cursor
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.walker = state.state.walker
+            _model.gift = state.state.gift
+            _model.failed = state.state.failed
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1159,31 +1143,34 @@ struct BipartiteMatching {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
-                let candidate = Snapshot(state: State(partner: _next.`partner`, owner: _next.`owner`, seen: _next.`seen`, from: _next.`from`, via: _next.`via`, cursor: _next.`cursor`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, walker: _next.`walker`, gift: _next.`gift`, failed: _next.`failed`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`partner` = state.state.`partner`
-            _model.`owner` = state.state.`owner`
-            _model.`seen` = state.state.`seen`
-            _model.`from` = state.state.`from`
-            _model.`via` = state.state.`via`
-            _model.`cursor` = state.state.`cursor`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`walker` = state.state.`walker`
-            _model.`gift` = state.state.`gift`
-            _model.`failed` = state.state.`failed`
-            _model.`pc` = state.state.`pc`
+            _model.partner = state.state.partner
+            _model.owner = state.state.owner
+            _model.seen = state.state.seen
+            _model.from = state.state.from
+            _model.via = state.state.via
+            _model.cursor = state.state.cursor
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.walker = state.state.walker
+            _model.gift = state.state.gift
+            _model.failed = state.state.failed
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1192,31 +1179,34 @@ struct BipartiteMatching {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`descend`())
                 }) { _next in
-                let candidate = Snapshot(state: State(partner: _next.`partner`, owner: _next.`owner`, seen: _next.`seen`, from: _next.`from`, via: _next.`via`, cursor: _next.`cursor`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, walker: _next.`walker`, gift: _next.`gift`, failed: _next.`failed`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`partner` = state.state.`partner`
-            _model.`owner` = state.state.`owner`
-            _model.`seen` = state.state.`seen`
-            _model.`from` = state.state.`from`
-            _model.`via` = state.state.`via`
-            _model.`cursor` = state.state.`cursor`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`walker` = state.state.`walker`
-            _model.`gift` = state.state.`gift`
-            _model.`failed` = state.state.`failed`
-            _model.`pc` = state.state.`pc`
+            _model.partner = state.state.partner
+            _model.owner = state.state.owner
+            _model.seen = state.state.seen
+            _model.from = state.state.from
+            _model.via = state.state.via
+            _model.cursor = state.state.cursor
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.walker = state.state.walker
+            _model.gift = state.state.gift
+            _model.failed = state.state.failed
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1225,31 +1215,34 @@ struct BipartiteMatching {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`augment`())
                 }) { _next in
-                let candidate = Snapshot(state: State(partner: _next.`partner`, owner: _next.`owner`, seen: _next.`seen`, from: _next.`from`, via: _next.`via`, cursor: _next.`cursor`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, walker: _next.`walker`, gift: _next.`gift`, failed: _next.`failed`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`partner` = state.state.`partner`
-            _model.`owner` = state.state.`owner`
-            _model.`seen` = state.state.`seen`
-            _model.`from` = state.state.`from`
-            _model.`via` = state.state.`via`
-            _model.`cursor` = state.state.`cursor`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`walker` = state.state.`walker`
-            _model.`gift` = state.state.`gift`
-            _model.`failed` = state.state.`failed`
-            _model.`pc` = state.state.`pc`
+            _model.partner = state.state.partner
+            _model.owner = state.state.owner
+            _model.seen = state.state.seen
+            _model.from = state.state.from
+            _model.via = state.state.via
+            _model.cursor = state.state.cursor
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.walker = state.state.walker
+            _model.gift = state.state.gift
+            _model.failed = state.state.failed
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1258,12 +1251,14 @@ struct BipartiteMatching {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-                let candidate = Snapshot(state: State(partner: _next.`partner`, owner: _next.`owner`, seen: _next.`seen`, from: _next.`from`, via: _next.`via`, cursor: _next.`cursor`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, walker: _next.`walker`, gift: _next.`gift`, failed: _next.`failed`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(partner: _next.partner, owner: _next.owner, seen: _next.seen, from: _next.from, via: _next.via, cursor: _next.cursor, root: _next.root, current: _next.current, candidate: _next.candidate, walker: _next.walker, gift: _next.gift, failed: _next.failed, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }

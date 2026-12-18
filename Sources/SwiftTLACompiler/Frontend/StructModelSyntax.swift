@@ -99,11 +99,11 @@ package struct StructModelSyntax {
             (action.function.name.text, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }))
         }
-        // shortcut: these words still trap when the author's method runs. Give each a real answer, then drop this scan.
-        // `Checking` is `Checking.level`, which only the generated step can answer: it reads the level from the checking context.
-        let machineWords: Set<String> = ["isEnabled", "position", "isFinished", "Checking"]
+        // `Checking.level` is the level of the state in the checker's search. Only the generated step can answer it: it reads
+        // the level from the checking context, which the author's struct does not have. A model that reads it in an action
+        // keeps the generated step.
         let plain = actions.compactMap(\.function.body).allSatisfy { body in
-            !body.tokens(viewMode: .sourceAccurate).contains { machineWords.contains($0.text) }
+            !body.tokens(viewMode: .sourceAccurate).contains { $0.text == "Checking" }
         }
         return .init(inputs: inputs, state: stateFields.compactMap(name), actions: Dictionary(methods) { first, _ in first },
             readsOnlyItsState: plain, process: processFacts)
@@ -210,7 +210,8 @@ package struct StructModelSyntax {
                             source: attribute)
                     }
                     actions.append(try actionMethod(function, attribute: attribute))
-                } else if let process, process.names.contains(function.name.sourceIdentifierName) {
+                } else if let process, process.names.contains(function.name.sourceIdentifierName),
+                          !procedures.contains(where: { $0.swiftName == function.name.sourceIdentifierName }) {
                     actions.append(try process.turn(function, primitives: primitives))
                 }
                 continue
@@ -270,6 +271,10 @@ package struct StructModelSyntax {
             if let property = properties.first(where: { $0.role != .assumption }) {
                 throw SourceParseDiagnostic(message: "A model without actions can only check @Assumption properties.", source: property.declaration)
             }
+        }
+        if let query = actions.lazy.compactMap({ NextEnablednessQuery.first(in: $0.function) }).first {
+            throw SourceParseDiagnostic(message: "An action asks about one action: `isEnabled(.action(.name))`. "
+                + "Ask `isEnabled(.next)` in a claim.", source: query)
         }
         let initializers = members.compactMap { $0.decl.as(InitializerDeclSyntax.self) }
         if initializers.count > 1 {
@@ -423,11 +428,8 @@ package struct StructModelSyntax {
             """
         }
         if let process {
-            let turns = actions.filter(\.isProcessTurn)
-            let asyncMethods = turns.map(\.function).filter { $0.signature.effectSpecifiers?.asyncSpecifier != nil }
-                + procedures.filter(\.isAsync).map(\.function)
-            source += process.declarations(turns, procedureTurns: procedures.filter(\.isAsync).flatMap(\.turns),
-                asyncMethods: asyncMethods, throwing: throwingMethods)
+            source += process.declarations(actions.filter(\.isProcessTurn), procedureTurns: procedures.flatMap(\.turns),
+                procedures: procedures.map(\.function), throwing: throwingMethods)
         }
         return Parser.parse(source: source).statements.compactMap { $0.item.as(DeclSyntax.self) }
     }
@@ -524,7 +526,7 @@ package struct StructModelSyntax {
             guard !member.decl.is(FunctionDeclSyntax.self) else { return nil }
             return member.decl.asProtocol(WithAttributesSyntax.self)?.attributes
         }
-        let methodMarkers: Set<String> = ["Action", "Process", "Procedure"]
+        let methodMarkers: Set<String> = ["Action", "Process"]
         for attributes in [model.attributes] + nonMethods {
             for entry in attributes {
                 guard let attribute = entry.as(AttributeSyntax.self), let name = SourceDeclarationTypes.attributeName(attribute),
@@ -690,5 +692,28 @@ extension AccessorBlockSyntax {
     var isObserverOnly: Bool {
         guard case .accessors(let list) = accessors else { return false }
         return list.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
+    }
+}
+
+/// Finds `isEnabled(.next)` in an action. The author's struct answers `isEnabled` about one action; the whole next step
+/// is a question for a claim, which the generated machine evaluates.
+private final class NextEnablednessQuery: SyntaxVisitor {
+    private var found: FunctionCallExprSyntax?
+
+    static func first(in function: FunctionDeclSyntax) -> FunctionCallExprSyntax? {
+        guard let body = function.body else { return nil }
+        let finder = NextEnablednessQuery(viewMode: .sourceAccurate)
+        finder.walk(body)
+        return finder.found
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        guard found == nil else { return .skipChildren }
+        if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "isEnabled", node.arguments.count == 1,
+           let member = node.arguments.first?.expression.as(MemberAccessExprSyntax.self), member.base == nil,
+           member.declName.baseName.text == "next" {
+            found = node
+        }
+        return .visitChildren
     }
 }

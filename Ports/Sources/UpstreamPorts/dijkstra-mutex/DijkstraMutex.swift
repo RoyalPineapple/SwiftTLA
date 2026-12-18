@@ -143,23 +143,23 @@ package struct DijkstraMutexModel {
     @Invariant("MutualExclusion") var mutualExclusion: Bool {
         processes.allSatisfy { first in
             processes.allSatisfy { second in
-                first == second || !(position(of: first) == .critical && position(of: second) == .critical)
+                first == second || !(position[first] == .critical && position[second] == .critical)
             }
         }
     }
 
-    var anyoneCritical: Bool { processes.contains { process in position(of: process) == .critical } }
+    var anyoneCritical: Bool { processes.contains { process in position[process] == .critical } }
 
     @Temporal("DeadlockFree") func deadlockFree(@In(\Self.processes) process: Process) -> TemporalProperty {
-        .leadsTo(position(of: process) == .announceIntent, anyoneCritical)
+        .leadsTo(position[process] == .announceIntent, anyoneCritical)
     }
 
     @Temporal("StarvationFree") func starvationFree(@In(\Self.processes) process: Process) -> TemporalProperty {
-        .leadsTo(position(of: process) == .announceIntent, position(of: process) == .critical)
+        .leadsTo(position[process] == .announceIntent, position[process] == .critical)
     }
 
     @Temporal("DeadlockFreedom") func deadlockFreedom(@In(\Self.processes) process: Process) -> TemporalProperty {
-        .leadsTo(position(of: process) != .releaseClaim && position(of: process) != .withdrawIntent
-            && position(of: process) != .nonCritical, anyoneCritical)
+        .leadsTo(position[process] != .releaseClaim && position[process] != .withdrawIntent
+            && position[process] != .nonCritical, anyoneCritical)
     }
 }

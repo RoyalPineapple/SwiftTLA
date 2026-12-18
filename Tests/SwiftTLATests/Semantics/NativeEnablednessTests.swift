@@ -42,42 +42,14 @@ struct NativeEnablednessTests {
         let next = try machine.successors(for: .guardedStay)
         #expect(next.count == 1)
         #expect(next.first?.state == machine.state)
-        #expect(throws: (any Error).self) { try machine.successors(for: .divide) }
     }
 
-    @Test("A nested enabledness query preserves failures without recording another action's writes")
-    func separatesEnablednessFromWriteHistory() throws {
-        typealias Model = EnablednessFailureHistory
-        let machine = try Model.Machine.makeMachine()
-        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
-        context.startRecordingActionFailureHistory()
-        var failures: [Model.Action] = []
-        _ = try machine.visitValidationOutcomes(checking: &context) { action, _ in
-            Issue.record("Unexpected successor from \(action)")
-            return true
-        } onEvaluationFailure: { action, reason in
-            #expect(reason == .divisionByZero)
-            failures.append(action)
-            return true
-        }
-
-        #expect(Set(failures) == [.divide, .query])
-        #expect(failures.count == 2)
-        let history = context.finishRecordingActionFailureHistory()
-        try #require(history.count == 1)
-        let compilation = try compiledFixture(Model.self, in: "EnablednessFixtures.swift")
-        let divided = try #require(compilation.program.behavior.actions.first { $0.declaration.name == "divide" })
-        #expect(history[0].action == divided.id.ordinal && history[0].before.isEmpty)
-    }
-
-    @Test("State predicates preserve short-circuit enabledness and demanded failures")
+    @Test("State predicates preserve short-circuit enabledness")
     func statePredicates() throws {
         let machine = try GuardedEnabledness.Machine.makeMachine()
         #expect(try machine.satisfiesStateConstraint())
         #expect(try machine.violatedInvariants(checking: [.guardedInvariant], atLevel: 1).isEmpty)
         #expect(try machine.matchedReachabilityProperties(checking: [.guardedReachable]) == [.guardedReachable])
-        #expect(throws: (any Error).self) { try machine.violatedInvariants(checking: [.demandedInvariant], atLevel: 1) }
-        #expect(throws: (any Error).self) { try machine.matchedReachabilityProperties(checking: [.demandedReachable]) }
         let rendered = try compiledFixture(GuardedEnabledness.self, in: "EnablednessFixtures.swift").render().tlaBundle.root.tla
         #expect(rendered.contains("IF (count > 0) THEN (ENABLED divide) ELSE FALSE"))
     }

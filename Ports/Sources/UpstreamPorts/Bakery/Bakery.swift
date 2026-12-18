@@ -144,7 +144,7 @@ package struct BakeryModel {
     @Invariant("MutualExclusion") var mutualExclusion: Bool {
         processes.allSatisfy { first in
             processes.allSatisfy { second in
-                first == second || !(position(of: first) == .criticalSection && position(of: second) == .criticalSection)
+                first == second || !(position[first] == .criticalSection && position[second] == .criticalSection)
             }
         }
     }
@@ -156,11 +156,11 @@ package struct BakeryModel {
             && Dictionary.all(from: processes, to: tickets).contains(maxima)
             && Dictionary.all(from: processes, to: processes).contains(nextMembers)
             && processes.allSatisfy { id in
-                position(of: id) == .outside || position(of: id) == .beginChoosing
-                    || position(of: id) == .findMaximum || position(of: id) == .chooseTicket
-                    || position(of: id) == .finishChoosing || position(of: id) == .selectPeer
-                    || position(of: id) == .waitForTicket || position(of: id) == .criticalSection
-                    || position(of: id) == .releaseTicket
+                position[id] == .outside || position[id] == .beginChoosing
+                    || position[id] == .findMaximum || position[id] == .chooseTicket
+                    || position[id] == .finishChoosing || position[id] == .selectPeer
+                    || position[id] == .waitForTicket || position[id] == .criticalSection
+                    || position[id] == .releaseTicket
             }
     }
 
@@ -169,29 +169,29 @@ package struct BakeryModel {
     @SwiftTLAMacros.Initial
     @Invariant("Inv") var inductiveInvariant: Bool {
         validState && processes.allSatisfy { id in
-            let waiting = position(of: id) == .selectPeer || position(of: id) == .waitForTicket
-            let critical = position(of: id) == .criticalSection
-            let activeTicket = !(position(of: id) == .finishChoosing || waiting || critical) || numbers[id]! != 0
-            let choosingFlag = !(position(of: id) == .findMaximum || position(of: id) == .chooseTicket) || choosing[id]!
+            let waiting = position[id] == .selectPeer || position[id] == .waitForTicket
+            let critical = position[id] == .criticalSection
+            let activeTicket = !(position[id] == .finishChoosing || waiting || critical) || numbers[id]! != 0
+            let choosingFlag = !(position[id] == .findMaximum || position[id] == .chooseTicket) || choosing[id]!
             let next = nextMembers[id]!
-            let distinctNext = position(of: id) != .waitForTicket || next != id
+            let distinctNext = position[id] != .waitForTicket || next != id
             let excludesSelf = !waiting || !unchecked[id]!.contains(id)
-            let peerObserved = (position(of: next) == .findMaximum && !unchecked[next]!.contains(id))
-                || position(of: next) == .chooseTicket
-            let observedMaximum = !(position(of: id) == .waitForTicket && peerObserved) || maxima[next]! >= numbers[id]!
+            let peerObserved = (position[next] == .findMaximum && !unchecked[next]!.contains(id))
+                || position[next] == .chooseTicket
+            let observedMaximum = !(position[id] == .waitForTicket && peerObserved) || maxima[next]! >= numbers[id]!
             return activeTicket && choosingFlag && distinctNext && excludesSelf && observedMaximum
                 && processes.allSatisfy { other in
                     let passed = waiting && !unchecked[id]!.contains(other)
                     let mine = numbers[id]!
                     let theirs = numbers[other]!
-                    let idle = position(of: other) == .outside || position(of: other) == .beginChoosing
-                        || position(of: other) == .releaseTicket
-                    let scanning = position(of: other) == .findMaximum
+                    let idle = position[other] == .outside || position[other] == .beginChoosing
+                        || position[other] == .releaseTicket
+                    let scanning = position[other] == .findMaximum
                         && (unchecked[other]!.contains(id) || maxima[other]! >= mine)
-                    let selecting = position(of: other) == .chooseTicket && maxima[other]! >= mine
-                    let peerWaiting = position(of: other) == .selectPeer || position(of: other) == .waitForTicket
+                    let selecting = position[other] == .chooseTicket && maxima[other]! >= mine
+                    let peerWaiting = position[other] == .selectPeer || position[other] == .waitForTicket
                     let laterTicket = mine < theirs || (mine == theirs && id < other)
-                    let competing = (position(of: other) == .finishChoosing || peerWaiting) && laterTicket
+                    let competing = (position[other] == .finishChoosing || peerWaiting) && laterTicket
                         && (!peerWaiting || unchecked[other]!.contains(id))
                     let before = mine > 0 && (idle || scanning || selecting || competing)
                     return !(other != id && (critical || passed)) || before

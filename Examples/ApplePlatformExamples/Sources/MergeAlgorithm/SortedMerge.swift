@@ -79,11 +79,11 @@ public struct SortedMerge {
     }
 
     @Invariant("finishedMergeHoldsEveryInputValue") var finishedMergeHoldsEveryInputValue: Bool {
-        !isFinished || (left.allSatisfy { value in merged.contains(value) }
+        position != .finished || (left.allSatisfy { value in merged.contains(value) }
             && right.allSatisfy { value in merged.contains(value) })
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension SortedMerge.Configuration {

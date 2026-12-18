@@ -11,7 +11,7 @@ package struct TeachingSimpleModel {
     @TLAName("y") package var observations: [Int: Int]
 
     var processes: Range<Int> { 0..<processCount }
-    var everyoneFinished: Bool { processes.allSatisfy { process in isFinished(of: process) } }
+    var everyoneFinished: Bool { processes.allSatisfy { process in position[process] == .finished } }
     var someoneSawFlag: Bool { processes.contains { process in observations[process]! == 1 } }
 
     init(processCount: Int) {
@@ -47,9 +47,9 @@ package struct TeachingSimpleModel {
         Set(flags.keys) == Set(processes) && Set(observations.keys) == Set(processes)
             && positionDomain == Set(processes)
             && processes.allSatisfy { process in
-                (position(of: process) == .raiseFlag
-                    || position(of: process) == .readPredecessor
-                    || isFinished(of: process))
+                (position[process] == .raiseFlag
+                    || position[process] == .readPredecessor
+                    || position[process] == .finished)
                     && (0...1).contains(flags[process]!) && (0...1).contains(observations[process]!)
             }
     }
@@ -57,7 +57,7 @@ package struct TeachingSimpleModel {
     @Invariant("TypeOK") var typeOK: Bool { wellTyped }
 
     @Invariant("Inv") var invariant: Bool {
-        wellTyped && processes.allSatisfy { process in position(of: process) == .raiseFlag || flags[process]! == 1 }
+        wellTyped && processes.allSatisfy { process in position[process] == .raiseFlag || flags[process]! == 1 }
             && correctOutcome
     }
 }

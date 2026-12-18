@@ -9,19 +9,23 @@ package struct OrderedCallModel {
     @Process("OrderedCall")
     static func run() async throws {
         try await start()
-        try await finished()
+        try await copy(7)
+        try await finish()
     }
 
     mutating func start() {
         input = 7
-        copy(input)
     }
 
-    @Procedure
-    @TLAName("enter")
-    mutating func copy(_ value: Int) { output = value }
+    mutating func copy(_ value: Int) async {
+        await write(value)
+    }
 
-    func finished() {}
+    @TLAName("enter")
+    mutating func write(_ value: Int) { output = value }
+
+    // `finished` names the position after the process function returns, so the step keeps that name only formally.
+    @TLAName("finished") func finish() {}
 }
 
 package enum OrderedCallChecks {

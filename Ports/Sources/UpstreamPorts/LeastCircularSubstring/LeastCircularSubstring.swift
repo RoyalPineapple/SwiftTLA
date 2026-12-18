@@ -101,7 +101,7 @@ package struct LeastCircularSubstringModel {
         // The configured corpus supplies the contiguous zero-based domain.
         let sequence = ZeroBasedSequence<Int>(uniqueKeysWithValues: input.keys.map { index in (index, input[index]!) })
         let candidate = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: bestStart)
-        return !isFinished || input.keys.allSatisfy { shift in
+        return position != .finished || input.keys.allSatisfy { shift in
             let other = ZeroBasedSequenceOperators.rotation(of: sequence, leftBy: shift)
             return ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(candidate, other)
                 && (candidate != other || bestStart <= shift)

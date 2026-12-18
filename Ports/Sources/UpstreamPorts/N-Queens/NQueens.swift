@@ -69,7 +69,7 @@ package struct NQueensModel {
     }
 
     @Invariant("NoSolutions") var noSolutions: Bool { solutions.isEmpty }
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
+    @Temporal("Termination") var termination: TemporalProperty { .eventually(position == .finished) }
 }
 
 package enum NQueensChecks {

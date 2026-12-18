@@ -14,34 +14,34 @@ extension ParserSession {
         return (fairness.strong ? .strong : .weak, unfair.map { AlgorithmLabelModel(name: $0.formalName) })
     }
 
-    func decodeProcessFinished(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope) -> StateExpr? {
-        guard let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
-              reference.baseName.text == "isFinished", reference.argumentNames == nil,
-              !scope.containsBinding(named: "isFinished"),
-              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-              call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "of",
-              let family = structActions.first(where: { $0.isProcessTurn && !$0.parameters.isEmpty }),
-              let idType = family.parameters.first?.type, let type = try? sourceTypeResolver.resolve(idType),
-              typedFacadeValueType(argument.expression, scope: scope) == type,
-              let id = decodeTypedFacadeValue(argument.expression, scope: scope) else { return nil }
-        return .equal(.functionApply(.programCounter, id), .controlLocation(.done))
-    }
-
+    /// `position == .step` for a single process and `position[member] == .step` for a family, or `!=`. `.finished` is the
+    /// location after the process function returns.
     func decodeProcessPositionComparison(
         _ operation: String, _ left: ExprSyntax, _ right: ExprSyntax, scope: TypedFacadeScope
     ) -> StateExpr? {
-        guard operation == "==" || operation == "!=" else { return nil }
+        guard operation == "==" || operation == "!=", !scope.containsBinding(named: "position") else { return nil }
+        func standing(_ position: ExprSyntax) -> StateExpr? {
+            func isPosition(_ expression: ExprSyntax) -> Bool {
+                guard let reference = expression.as(DeclReferenceExprSyntax.self) else { return false }
+                return reference.baseName.text == "position" && reference.argumentNames == nil
+            }
+            // A step of a family takes the member as its parameter; a step of a single process takes none.
+            guard let step = structActions.first(where: \.isProcessTurn) else { return nil }
+            if step.parameters.isEmpty { return isPosition(position) ? .programCounter : nil }
+            guard let subscripted = position.as(SubscriptCallExprSyntax.self), isPosition(subscripted.calledExpression),
+                  subscripted.trailingClosure == nil, subscripted.additionalTrailingClosures.isEmpty,
+                  subscripted.arguments.count == 1, let argument = subscripted.arguments.first, argument.label == nil,
+                  let member = decodeTypedFacadeValue(argument.expression, scope: scope) else { return nil }
+            return .functionApply(.programCounter, member)
+        }
         func at(_ position: ExprSyntax, _ label: ExprSyntax) -> StateExpr? {
-            guard let call = position.as(FunctionCallExprSyntax.self),
-                  let reference = call.calledExpression.as(DeclReferenceExprSyntax.self),
-                  reference.baseName.text == "position", reference.argumentNames == nil,
-                  call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty,
-                  call.arguments.count == 1, let argument = call.arguments.first, argument.label?.text == "of",
-                  let member = label.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
+            guard let member = label.as(MemberAccessExprSyntax.self), member.declName.argumentNames == nil,
                   member.base == nil || member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Position",
-                  let turn = structActions.first(where: { $0.isProcessTurn && $0.swiftName == member.declName.baseName.sourceIdentifierName }),
-                  let process = decodeTypedFacadeValue(argument.expression, scope: scope) else { return nil }
-            return .equal(.functionApply(.programCounter, process), .controlLocation(.init(turn.formalName)))
+                  let counter = standing(position) else { return nil }
+            let name = member.declName.baseName.sourceIdentifierName
+            if name == "finished" { return .equal(counter, .controlLocation(.done)) }
+            guard let turn = structActions.first(where: { $0.isProcessTurn && $0.swiftName == name }) else { return nil }
+            return .equal(counter, .controlLocation(.init(turn.formalName)))
         }
         guard let comparison = at(left, right) ?? at(right, left) else { return nil }
         return operation == "==" ? comparison : .not(comparison)

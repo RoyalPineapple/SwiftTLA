@@ -108,8 +108,9 @@ struct GuardedStepExecutionTests {
         let booleanSource = declaration.description
             .replacingOccurrences(of: "var bodyReady: Int = anyOf(0...1)", with: "var bodyReady = true")
             .replacingOccurrences(of: "_ divisor: Int", with: "_ divisor: Bool")
+            .replacingOccurrences(of: "choose(1)", with: "choose(true)")
+            .replacingOccurrences(of: "bodyReady == 1", with: "bodyReady")
             .replacingOccurrences(of: "divisor > 0", with: "divisor")
-            .replacingOccurrences(of: "divisor && value == 1", with: "bodyReady && divisor && value == 1")
             .replacingOccurrences(of: "1 / divisor", with: "1")
         let parsed = Parser.parse(source: booleanSource)
         let variant = try #require(parsed.statements.first?.item.as(StructDeclSyntax.self))

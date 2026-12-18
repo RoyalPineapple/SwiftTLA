@@ -166,8 +166,8 @@ import SwiftSyntax
         #expect(result.trace.count == 1)
     }
 
-    @Test("Procedure arguments capture earlier writes in the caller")
-    func callReadsUpdatedValue() throws {
+    @Test("A procedure call sets its parameter in a frame, and return restores the caller's frame")
+    func callSetsParameterFrame() throws {
         let scenario = OrderedCallChecks.complete
         var machine = try #require(try scenario.initialMachines().first)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
@@ -184,7 +184,7 @@ import SwiftSyntax
         #expect(entered.value(for: stack) == .tuple([.record([
             "procedure": .string("copy"), "pc": .string("finished"), "parameter0": .int(0)
         ])]))
-        #expect(try !machine.isEnabled(.finished))
+        #expect(try !machine.isEnabled(.finish))
         let actions = try machine.enabledActions()
         #expect(actions.count == 1)
         let enter = try #require(actions.first)
@@ -195,8 +195,8 @@ import SwiftSyntax
         #expect(returned.value(for: parameter) == .int(0))
         #expect(returned.value(for: stack) == .tuple([]))
         #expect(returned.value(for: pc) == .string("finished"))
-        #expect(try machine.enabledActions() == [.finished])
-        try machine.send(.finished)
+        #expect(try machine.enabledActions() == [.finish])
+        try machine.send(.finish)
         let stopped = try machine.formalProjection(of: machine.snapshot)
         #expect(stopped.value(for: pc) == .string("Done"))
 
@@ -218,20 +218,6 @@ import SwiftSyntax
         _ = try rendered.plusCalBundle()
     }
 
-    @Test("An authored procedure call cannot move a subsequent write into the transfer")
-    func procedureCallEndsTheCaller() throws {
-        let path = testSourceFile("../../Sources/UpstreamParity/ValidationModels/OrderedCallModel.swift")
-        let source = try String(contentsOf: path, encoding: .utf8)
-        let changed = source.replacingOccurrences(of: "copy(input)", with: "copy(input)\n        input = 8")
-        try #require(changed != source)
-        do {
-            _ = try CompiledModel(source: changed, declarationNamed: "OrderedCallModel")
-            Issue.record("Accepted a statement after the procedure transfer")
-        } catch {
-            #expect(String(describing: error).contains("A @Procedure call ends its caller's labeled turn."))
-        }
-    }
-
     @Test("A procedure call cannot use a different continuation from the next physical turn")
     func rejectsNonAdjacentProcedureContinuation() throws {
         let source = """
@@ -241,23 +227,25 @@ import SwiftSyntax
             @Process static func run() async throws {
                 if try await choose() {
                     try await start()
+                    try await copy(7)
                 } else {
                     try await skip()
                 }
-                try await finished()
+                try await finish()
             }
             func choose() -> Bool { value == 0 }
-            mutating func start() { copy(7) }
-            @Procedure mutating func copy(_ input: Int) { value = input }
+            func start() {}
+            mutating func copy(_ input: Int) async { await write(input) }
+            mutating func write(_ input: Int) { value = input }
             func skip() {}
-            func finished() {}
+            func finish() {}
         }
         """
         do {
             _ = try CompiledModel(source: source, declarationNamed: "BranchingCall")
             Issue.record("Accepted a procedure call that would return to the other branch")
         } catch {
-            #expect(String(describing: error).contains("A @Procedure must return to the next labeled process turn."))
+            #expect(String(describing: error).contains("A procedure call must return to the next awaited step in source order."))
         }
     }
 

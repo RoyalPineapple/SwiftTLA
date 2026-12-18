@@ -884,7 +884,6 @@ package final class ParserSession {
         scope: TypedFacadeScope = .empty
     ) -> StateExpr? {
         guard let call = expression.as(FunctionCallExprSyntax.self) else { return nil }
-        if let finished = decodeProcessFinished(call, scope: scope) { return finished }
         guard call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "Finished"
         else { return nil }
 

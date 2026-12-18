@@ -14,7 +14,7 @@ struct ElementWriteBeforeBranch {
     let limit: Int
 
     var counts: [Int]
-    var position: Int = 0
+    var cursor: Int = 0
     /// How many values were seen for the first time.
     var firsts: Int = 0
     /// How many values were seen again.
@@ -41,15 +41,15 @@ struct ElementWriteBeforeBranch {
 
     // Swift indexes from 0 and the values start at 1, so the value `v` counts at `counts[v - 1]`.
     mutating func tally() throws -> Bool {
-        if position < input.count {
-            position += 1
-            counts[input[position - 1] - 1] += 1
-            try require(counts[input[position - 1] - 1] <= limit)
-            if counts[input[position - 1] - 1] == 1 {
+        if cursor < input.count {
+            cursor += 1
+            counts[input[cursor - 1] - 1] += 1
+            try require(counts[input[cursor - 1] - 1] <= limit)
+            if counts[input[cursor - 1] - 1] == 1 {
                 firsts += 1
             } else {
                 repeats += 1
-                last = 12 / (3 - counts[input[position - 1] - 1])
+                last = 12 / (3 - counts[input[cursor - 1] - 1])
             }
             return true
         } else {

@@ -104,6 +104,65 @@ public func _authoredRunCompletes<Model>(of model: Model, _ body: (inout Model) 
     return completes
 }
 
+/// What the author's struct reads to answer `isEnabled(.action(...))` while the machine runs one of its steps.
+enum _AuthoredEnabledness {
+    @TaskLocal static var current: (@Sendable (Any) throws -> Bool)?
+}
+
+/// Runs `body`, one step of the author's method, with `answer` as the answer to `isEnabled(.action(...))`.
+/// The machine's answer reads the state the step started in, as `ENABLED` in a TLA+ action does.
+@_documentation(visibility: internal)
+public func _withAuthoredEnabledness<Action, Result>(
+    _ answer: @escaping @Sendable (Action) throws -> Bool, _ body: () throws -> Result
+) rethrows -> Result {
+    try _AuthoredEnabledness.$current.withValue({ action in
+        guard let action = action as? Action else {
+            preconditionFailure("isEnabled(_:) asked about a value that is no action of this model.")
+        }
+        return try answer(action)
+    }, operation: body)
+}
+
+/// `isEnabled(.action(...))` in the author's struct: whether the action could run from the state the step started in.
+/// A failure stops the program, as it does in a step: an answer of false would hide it.
+@_documentation(visibility: internal)
+public func _authoredIsEnabled<Action>(_ action: Action) -> Bool {
+    guard let answer = _AuthoredEnabledness.current else {
+        preconditionFailure("isEnabled(_:) has an answer while the generated machine runs a step of this model.")
+    }
+    do {
+        return try answer(action)
+    } catch {
+        preconditionFailure("isEnabled(_:) failed: \(error)")
+    }
+}
+
+/// Where each member of a process family stands, from the machine's stored program counter.
+/// The machine stores the counter as a function from member to location; `position` names one location.
+@_documentation(visibility: internal)
+@inlinable
+public func _authoredPositions<Locations: Sequence, Member: Hashable, Location, Position>(
+    _ locations: Locations, _ position: (Location) -> Position
+) -> [Member: Position] where Locations.Element == (key: Member, value: Location) {
+    var positions: [Member: Position] = [:]
+    for (member, location) in locations { positions[member] = position(location) }
+    return positions
+}
+
+/// `_authoredPositions` for a family whose members are an enum that the machine stores by raw value.
+@_documentation(visibility: internal)
+@inlinable
+public func _authoredPositions<Locations: Sequence, Member: Hashable & RawRepresentable, Location, Position>(
+    _ locations: Locations, _ position: (Location) -> Position
+) -> [Member: Position] where Locations.Element == (key: Member.RawValue, value: Location) {
+    var positions: [Member: Position] = [:]
+    for (raw, location) in locations {
+        guard let member = Member(rawValue: raw) else { preconditionFailure("The process family has no member \(raw).") }
+        positions[member] = position(location)
+    }
+    return positions
+}
+
 /// What `randomElement(from:)` and `printValue` remember across the runs of one step.
 ///
 /// A step runs the author's method again from the start for each combination of its `oneOf` choices. The runs of one

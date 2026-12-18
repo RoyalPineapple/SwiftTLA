@@ -67,7 +67,7 @@ extension StructModelSyntax {
                 return Self.attribute(named: name, in: function.attributes) != nil
             }
             let awaited = function.map { process?.names.contains($0.name.sourceIdentifierName) == true } ?? false
-            let isStep = awaited && !marked("Action") && !marked("Process") && !marked("Procedure")
+            let isStep = awaited && !marked("Action") && !marked("Process") && !(function.map(isProcedure) ?? false)
             if let fair = attribute(named: "Fair", in: attributes) {
                 // A fair step inside a fair process (PlusCal `l:+`) is not supported yet.
                 if isStep {

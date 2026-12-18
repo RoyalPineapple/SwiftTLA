@@ -50,11 +50,11 @@ package struct FindHighestModel {
     }
 
     @Invariant("DoneIndexValue") var finishedIndex: Bool {
-        !isFinished || nextIndex == values.count + 1
+        position != .finished || nextIndex == values.count + 1
     }
 
     @Invariant("Correctness") var correctness: Bool {
-        !isFinished || !values.contains { value in value > highest }
+        position != .finished || !values.contains { value in value > highest }
     }
 }
 

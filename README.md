@@ -61,7 +61,7 @@ mutating func accumulate() -> Progress<Void> {
     }
 }
 
-@Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
+@Temporal("Termination") var termination: TemporalProperty { .eventually(position == .finished) }
 ```
 
 `@TLAName("a")` keeps the published TLA+ action label. The model struct is marked `@Fair` (weak fairness of the whole next step). This mark supplies the scheduling assumption for the termination check.
@@ -76,13 +76,13 @@ A camera can enter the discarding phase and still ask to save the clip. The `can
 
 ### Check every pair of concurrent processes
 
-Dijkstra’s mutual exclusion model uses `position(of:)` to read each process’s location. Its invariant asks whether two different processes can reach the critical section together. [Dijkstra model](Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L150)
+Dijkstra’s mutual exclusion model reads each process’s location as `position[process]`. Its invariant asks whether two different processes can reach the critical section together. [Dijkstra model](Ports/Sources/UpstreamPorts/dijkstra-mutex/DijkstraMutex.swift#L144-L150)
 
 ```swift
 @Invariant("MutualExclusion") var mutualExclusion: Bool {
     processes.allSatisfy { first in
         processes.allSatisfy { second in
-            first == second || !(position(of: first) == .critical && position(of: second) == .critical)
+            first == second || !(position[first] == .critical && position[second] == .critical)
         }
     }
 }

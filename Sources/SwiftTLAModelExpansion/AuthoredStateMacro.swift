@@ -103,12 +103,6 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @Process on an async method of a @TLAModel struct.", source: node)
             }
             return []
-        case "Procedure":
-            guard let method = declaration.as(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first),
-                  Self.throwsPlainlyOrNot(method) else {
-                throw SourceParseDiagnostic(message: "Put @Procedure on a method of a @TLAModel struct.", source: node)
-            }
-            return []
         case "Action":
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @Action on a mutating method of a @TLAModel struct.", source: node.trimmedDescription)

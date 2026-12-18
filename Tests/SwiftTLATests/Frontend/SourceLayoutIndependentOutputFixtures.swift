@@ -5,7 +5,7 @@ import SwiftTLAMacros
 /// a choice, an immutable step value and a predicate all retain their lexical scope.
 @TLAModel
 struct SourceLayoutModel {
-    var position = 0
+    var cursor = 0
     var total = 0
 
     @Assumption var validSequence: Bool { [1, 2].map { $0 * 2 } == [2, 4] }
@@ -19,7 +19,7 @@ struct SourceLayoutModel {
         let selected = try oneOf(1...2)
         let doubled = selected + selected
         let allowed = try oneOf([1, 2, 3, 4].filter { $0 <= doubled })
-        position = allowed
+        cursor = allowed
     }
 
     @TLAName("adjust") mutating func adjust() throws {

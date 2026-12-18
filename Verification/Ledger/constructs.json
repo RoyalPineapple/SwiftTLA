@@ -3168,12 +3168,12 @@
       {
         "id": "P10",
         "family": "Process",
-        "placement": "@Procedure synchronous and asynchronous calls",
+        "placement": "Async procedure methods awaited by a process or a procedure",
         "entryDisposition": "supported",
-        "entryRule": "Procedure parameters and continuation are framed. A call has exact labels and ends the calling turn. Async procedures have awaited owned turns; a returned action resumes its original continuation.",
+        "entryRule": "An async instance method that awaits turns is a procedure, with no mark. It is awaited at one place, right after a turn, with exact labels; the call ends that turn. Its parameters and continuation are framed, and return resumes at the next awaited turn.",
         "sources": [
           "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessProcedure.swift#procedureMethods",
-          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessProcedure.swift#processProcedureCall"
+          "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#call"
         ],
         "relatedConstructs": [
           "I5k",

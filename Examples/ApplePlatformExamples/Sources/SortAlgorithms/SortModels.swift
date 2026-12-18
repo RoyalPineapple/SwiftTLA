@@ -67,10 +67,10 @@ public struct BubbleSort {
     }
 
     @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
-        !isFinished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
+        position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 /// Insertion sort. The value at `next` slides left until it reaches its position.
@@ -132,10 +132,10 @@ public struct InsertionSort {
     }
 
     @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
-        !isFinished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
+        position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 /// Selection sort. Each pass finds the smallest value from `start` and places it there.
@@ -201,10 +201,10 @@ public struct SelectionSort {
     }
 
     @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
-        !isFinished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
+        position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 /// Bottom-up merge sort. Merge two neighbouring runs, copy the output back, then double the run width after each pass.
@@ -334,10 +334,10 @@ public struct MergeSort {
     }
 
     @Invariant("finishedItemsAreSorted") var finishedItemsAreSorted: Bool {
-        !isFinished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
+        position != .finished || (0..<items.count).allSatisfy { index in index + 1 == items.count || items[index] <= items[index + 1] }
     }
 
-    @Temporal("terminates") var terminates: TemporalProperty { .eventually(isFinished) }
+    @Temporal("terminates") var terminates: TemporalProperty { .eventually(position == .finished) }
 }
 
 extension BubbleSort.Configuration {

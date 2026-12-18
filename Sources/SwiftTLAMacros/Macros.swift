@@ -174,6 +174,7 @@ public macro Refinement(_ name: StaticString? = nil, behavior: ModelBehavior = .
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// Each awaited method owns one atomic turn. Give a process family an `@In` parameter.
+/// A procedure needs no mark: an async instance method that awaits steps is one. Await it after a step.
 /// An explicit algorithm name preserves the spelling in an existing PlusCal specification.
 @attached(peer)
 public macro Process(_ name: StaticString? = nil, label: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
@@ -182,8 +183,3 @@ public macro Process(_ name: StaticString? = nil, label: StaticString? = nil) = 
 /// `@Unfair func outside(_ id: ID) {}`. The family's fairness does not promise that this step is taken.
 @attached(peer)
 public macro Unfair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-
-/// A framed procedure called at the end of a process turn. A synchronous method supplies one turn.
-/// An asynchronous method awaits its labeled turns. `@TLAName` preserves a turn's formal label.
-@attached(peer)
-public macro Procedure(_ name: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

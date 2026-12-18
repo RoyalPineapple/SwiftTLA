@@ -105,8 +105,8 @@ The generated machine takes a step by calling the author's own method on a
 copy of the model. Swift compiles that method, so the step the checker
 explores is the method the app runs. Some models still step through code that
 the compiler generates from its reading of the method: a model with a
-`@Procedure`, a process whose turns hand values to later turns, and a model
-whose actions read `isEnabled`, `position`, `isFinished` or `Checking.level`.
+procedure, a process whose turns hand values to later turns, and a model
+whose actions read `Checking.level`.
 The checks below cover that generated step.
 
 Types alone cannot distinguish two `Int` fields. For example, in
@@ -213,9 +213,13 @@ static func clock() async throws {
 }
 ```
 
-An awaited turn normally has a synchronous body. An async turn can end by
-awaiting a declared async procedure; an ordinary async call inside a turn is
-rejected at the call. A successful turn publishes its writes and next position
+An awaited turn is a synchronous method. A procedure is an `async` instance
+method that awaits turns, like a small process function. It has no mark. The
+`@Process` function is the entry procedure. A process or procedure awaits a
+procedure right after a turn, and the call ends that turn. Each procedure is
+awaited at one place. It takes the process ID, a parameter of its caller or a
+literal. A synchronous method that no process or procedure awaits is a plain
+helper. A successful turn publishes its writes and next position
 together. Other processes can run between turns. A process function is
 `static` and is not `mutating`. Each turn is an instance `mutating` method.
 The machine runs the process function itself to learn which turn follows a
@@ -247,8 +251,8 @@ machine. `oneOf` called outside a machine or a check also stops the program.
   intentionally different from constructing `1...0` as a Swift `ClosedRange`.
 * [Simple](../Ports/Sources/UpstreamPorts/TeachingConcurrency/TeachingConcurrency_Simple.swift)
   checks that `positionDomain == Set(processes)`. The domain includes finished
-  members. Use `position(of: process) == .raiseFlag` to test a specific turn
-  and `isFinished(of: process)` to test completion. The generated machine owns
+  members. Use `position[process] == .raiseFlag` to test a specific turn
+  and `position[process] == .finished` to test completion. The generated machine owns
   this map, so a model cannot advance another process by assigning its position.
 * A false `require` publishes no successor for that branch. Application
   execution and native checking call the same step.
@@ -314,8 +318,7 @@ and constants. To choose against current state, use `let buyer = try oneOf(waiti
 inside the method. An empty choice contributes no successor. A set's choice
 order is not a source-order guarantee.
 
-Put `@Action`, `@Process` and `@Procedure` on their respective model instance
-methods. A marker on a stored property is a diagnostic at the marker. Keep
+Put `@Action` and `@Process` on their respective model methods. A marker on a stored property is a diagnostic at the marker. Keep
 the property as state and move the marker to the method that defines its
 behavior.
 
@@ -365,7 +368,7 @@ receiver's generated `Action.Delivery` member.
 | Assignment | Sequential write in the reached turn |
 | `let value = try oneOf(domain)` | Choice of a member for the rest of the block |
 | Swift conditionals | A predicate selects one continuation |
-| `@Procedure` and its synchronous turns | A formal call and return with the procedure frame |
+| An `async` method that awaits turns, and its turns | A formal procedure; awaiting it is a call and return with the procedure frame |
 | `Progress.pending` and `.completed` | Stay at the current turn or advance along the authored continuation |
 
 Comma-separated conditions run from left to right. In

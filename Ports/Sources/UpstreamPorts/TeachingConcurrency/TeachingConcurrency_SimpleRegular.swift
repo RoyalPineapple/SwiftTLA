@@ -11,7 +11,7 @@ package struct TeachingSimpleRegularModel {
     @TLAName("y") package var observations: [Int: Int]
 
     var processes: Range<Int> { 0..<processCount }
-    var everyoneFinished: Bool { processes.allSatisfy { process in isFinished(of: process) } }
+    var everyoneFinished: Bool { processes.allSatisfy { process in position[process] == .finished } }
     var someoneSawFlag: Bool { processes.contains { process in observations[process]! == 1 } }
 
     init(processCount: Int) {
@@ -54,10 +54,10 @@ package struct TeachingSimpleRegularModel {
         Set(flags.keys) == Set(processes) && Set(observations.keys) == Set(processes)
             && positionDomain == Set(processes)
             && processes.allSatisfy { process in
-                (position(of: process) == .beginWrite
-                    || position(of: process) == .finishWrite
-                    || position(of: process) == .readPredecessor
-                    || isFinished(of: process))
+                (position[process] == .beginWrite
+                    || position[process] == .finishWrite
+                    || position[process] == .readPredecessor
+                    || position[process] == .finished)
                     && !flags[process]!.isEmpty && flags[process]!.isSubset(of: Set([0, 1]))
                     && (0...1).contains(observations[process]!)
             }
@@ -67,7 +67,7 @@ package struct TeachingSimpleRegularModel {
 
     @Invariant("Inv") var invariant: Bool {
         wellTyped && processes.allSatisfy { process in
-            (position(of: process) != .readPredecessor && !isFinished(of: process)) || flags[process]! == Set([1])
+            (position[process] != .readPredecessor && position[process] != .finished) || flags[process]! == Set([1])
         } && correctOutcome
     }
 }

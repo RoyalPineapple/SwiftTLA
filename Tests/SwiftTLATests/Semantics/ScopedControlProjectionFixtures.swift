@@ -6,25 +6,29 @@ struct ScopedControlProjectionMachine {
     @Process("algorithm")
     static func run() async throws {
         try await start()
+        try await outer()
         try await finish()
     }
 
-    mutating func start() async { await outer() }
+    func start() {}
 
-    @Procedure
     mutating func outer() async {
         await outerEnter()
+        await inner()
         await resume()
     }
 
     @TLAName("enter")
-    mutating func outerEnter() { inner() }
+    func outerEnter() {}
 
     func resume() {}
 
-    @Procedure
+    mutating func inner() async {
+        await innerEnter()
+    }
+
     @TLAName("enter")
-    func inner() {}
+    func innerEnter() {}
 
     func finish() {}
 }

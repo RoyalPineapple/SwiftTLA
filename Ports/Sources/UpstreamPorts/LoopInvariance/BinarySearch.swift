@@ -71,16 +71,16 @@ package struct BinarySearchModel {
 
     @Invariant("Inv") var invariant: Bool {
         wellTyped && (result == 0 || (sortedValues.count > 0 && sortedValues[result - 1] == searchValue))
-            && (isFinished || (containsValue ? (low...high).contains { index in sortedValues[index - 1] == searchValue }
+            && (position == .finished || (containsValue ? (low...high).contains { index in sortedValues[index - 1] == searchValue }
                 : result == 0))
-            && (!isFinished || result != 0 || !containsValue)
+            && (position != .finished || result != 0 || !containsValue)
     }
 
     @Invariant("resultCorrect") var resultCorrect: Bool {
-        !isFinished || (containsValue ? sortedValues[result - 1] == searchValue : result == 0)
+        position != .finished || (containsValue ? sortedValues[result - 1] == searchValue : result == 0)
     }
 
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
+    @Temporal("Termination") var termination: TemporalProperty { .eventually(position == .finished) }
 }
 
 package enum BinarySearchChecks {

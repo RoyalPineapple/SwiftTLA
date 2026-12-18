@@ -108,15 +108,9 @@ extension ParserSession {
         }
         registerTypedInstances(model.typedInstanceProperties, into: &components)
         registerAuthoredFields(into: &components)
-        if let process = model.process {
-            if let parameter = process.parameter {
-                // The family validator reports an invalid parameter type at its declaration.
-                if let element = try? sourceTypeResolver.resolve(parameter.type) {
-                    sourceScope = sourceScope.extending(binding: "positionDomain", to: .domain(.programCounter), shape: .set(element))
-                }
-            } else {
-                sourceScope = sourceScope.extending(binding: "isFinished", to: .equal(.programCounter, .controlLocation(.done)), shape: .bool)
-            }
+        // The family validator reports an invalid parameter type at its declaration.
+        if let parameter = model.process?.parameter, let element = try? sourceTypeResolver.resolve(parameter.type) {
+            sourceScope = sourceScope.extending(binding: "positionDomain", to: .domain(.programCounter), shape: .set(element))
         }
         for (name, body) in model.derived {
             guard body.count == 1, let item = body.first?.item,
@@ -137,7 +131,7 @@ extension ParserSession {
                 method.modifiers.contains { $0.name.text == "mutating" }
                     && StructModelSyntax.attribute(named: "Action", in: method.attributes) == nil
                     && StructModelSyntax.attribute(named: "Process", in: method.attributes) == nil
-                    && StructModelSyntax.attribute(named: "Procedure", in: method.attributes) == nil
+                    && !StructModelSyntax.isProcedure(method)
                     && model.process?.names.contains(method.name.sourceIdentifierName) != true
                     && !procedureTurnNames.contains(method.name.sourceIdentifierName)
             }

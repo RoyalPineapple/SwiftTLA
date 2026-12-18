@@ -21,11 +21,16 @@ extension StructModelSyntax {
         func turn(_ method: FunctionDeclSyntax, primitives: ModelPrimitiveBindings) throws -> ActionMethod {
             let parameters = try StructModelSyntax.parameters(of: method)
             guard method.signature.effectSpecifiers?.throwsClause == nil, method.genericParameterClause == nil,
-                  method.signature.effectSpecifiers?.asyncSpecifier == nil || method.signature.returnClause == nil,
+                  method.signature.effectSpecifiers?.asyncSpecifier == nil,
                   method.genericWhereClause == nil, method.body != nil, parameters.allSatisfy({ $0.domain == nil }),
                   !method.modifiers.contains(where: { ["static", "class"].contains($0.name.text) }) else {
-                throw SourceParseDiagnostic(message: "An awaited step must be a nonthrowing instance method. "
+                throw SourceParseDiagnostic(message: "An awaited step must be a synchronous instance method. "
                     + "Give its inputs at the call site.", source: method.signature)
+            }
+            // `Position.finished` is where the process stands after its function returns.
+            guard method.name.sourceIdentifierName != "finished" else {
+                throw SourceParseDiagnostic(message: "Give this step another name: `position == .finished` means the process "
+                    + "function has returned. `@TLAName(\"finished\")` keeps a formal label.", source: method.name)
             }
             if let parameter, parameter.type.trimmedDescription != parameters.first?.type.trimmedDescription {
                 throw SourceParseDiagnostic(message: "The first step parameter must be the process identifier.", source: method.signature)
@@ -38,26 +43,26 @@ extension StructModelSyntax {
 
         // Swift type-checks the process as ordinary async calls. Only the generated machine schedules turns.
         func declarations(
-            _ turns: [ActionMethod], procedureTurns: [ActionMethod], asyncMethods: [FunctionDeclSyntax], throwing: Set<String>
+            _ turns: [ActionMethod], procedureTurns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>
         ) -> String {
             var source = "\n"
-            // A model with procedures still steps through the generated step. Its procedure bodies are instance methods
-            // that await turns, and its static process function calls async instance methods. Both need a declaration
-            // that type-checks: an async instance overload per turn, and a static one per async method.
-            if !asyncMethods.isEmpty {
-                for turn in turns + procedureTurns where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {
+            // A model with procedures still steps through the generated step. A procedure is an instance method that
+            // awaits steps, and the static process function awaits procedures. Both need a declaration that
+            // type-checks: an async instance overload per step, and a static one per procedure.
+            if !procedures.isEmpty {
+                for turn in turns + procedureTurns {
                     let function = turn.function
                     let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
                     let effects = throwing.contains(function.name.text) ? " async throws" : " async"
                     let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
                     source += """
-                    private mutating func \(head)\(effects)\(result) {
+                    private func \(head)\(effects)\(result) {
                         Swift.preconditionFailure("Execute the process through its generated Machine.")
                     }
 
                     """
                 }
-                for function in asyncMethods {
+                for function in procedures {
                     let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
                     let result = function.signature.returnClause?.trimmedDescription ?? ""
                     source += """
@@ -74,7 +79,7 @@ extension StructModelSyntax {
             // process function only passes it on, so it gets a `SwiftTLA._Handed` token in its place, and every parameter
             // after the process identifier takes whatever the function passes. The reader checks the real types.
             let immediate = function.body.map { ProcessFlow.immediateBooleanResultSteps(in: $0.statements) } ?? []
-            for (index, turn) in turns.enumerated() where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {
+            for (index, turn) in turns.enumerated() {
                 let function = turn.function
                 let returned: String? = switch turn.resultKind {
                 case .value, .progressValue: "SwiftTLA._Handed"
@@ -98,7 +103,7 @@ extension StructModelSyntax {
 
                 """
             }
-            for turn in procedureTurns where turn.function.signature.effectSpecifiers?.asyncSpecifier == nil {
+            for turn in procedureTurns {
                 let function = turn.function
                 let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
                 let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
@@ -114,30 +119,30 @@ extension StructModelSyntax {
             let positions = turns.sorted { first, second in
                 (order.firstIndex(of: first.swiftName) ?? order.count) < (order.firstIndex(of: second.swiftName) ?? order.count)
             }
-            let cases = positions.map { "case " + $0.function.name.trimmedDescription }.joined(separator: "\n")
+            // `finished` is the last case: the process function has returned.
+            let cases = (positions.map { "case " + $0.function.name.trimmedDescription } + ["case finished"]).joined(separator: "\n")
             source += """
             enum Position: Swift.Hashable, Swift.Sendable, Swift.CaseIterable {
                 \(cases)
             }
 
             """
+            // The machine stores where the process stands in `_swiftTLAPosition` before it runs a step, so `position` reads
+            // the state the step starts from. `position` has only a getter: a step cannot move a process.
             if let parameter {
+                let member = parameter.type.trimmedDescription
                 source += """
-                private var positionDomain: Swift.Set<\(parameter.type.trimmedDescription)> {
-                    Swift.preconditionFailure("Read process positions through the generated machine.")
-                }
-                func position(of id: \(parameter.type.trimmedDescription)) -> Position {
-                    Swift.preconditionFailure("Read process positions through the generated machine.")
-                }
-                private func isFinished(of id: \(parameter.type.trimmedDescription)) -> Swift.Bool {
-                    Swift.preconditionFailure("Read process completion through the generated machine.")
-                }
+                var _swiftTLAPosition: [\(member): Position] = [:]
+                /// Where each member of the process family stands: the step it awaits next, or `.finished`.
+                var position: [\(member): Position] { _swiftTLAPosition }
+                private var positionDomain: Swift.Set<\(member)> { Swift.Set(_swiftTLAPosition.keys) }
                 """
             } else {
+                let start = positions.first.map { $0.function.name.trimmedDescription } ?? "finished"
                 source += """
-                private var isFinished: Swift.Bool {
-                    Swift.preconditionFailure("Read termination through the generated machine.")
-                }
+                var _swiftTLAPosition: Position = .\(start)
+                /// Where the process stands: the step it awaits next, or `.finished`.
+                var position: Position { _swiftTLAPosition }
                 """
             }
             return source

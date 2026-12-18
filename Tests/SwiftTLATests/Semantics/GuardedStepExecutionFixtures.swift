@@ -34,26 +34,25 @@ struct GuardedProcesses {
     @Process("guardedProcesses")
     static func run(@In(\Self.nodes) node: Node) async throws {
         try await enter(node)
+        try await choose(1)
         try await finish(node)
     }
 
-    mutating func enter(_ node: Node) async throws {
+    mutating func enter(_ node: Node) throws {
         try require(entryReady == 1)
         let quotient = 1 / entryReady
         let choice = try oneOf(0...1)
         value = quotient * choice
         try require(value == 1)
-        try await choose(bodyReady)
     }
 
-    @Procedure
     mutating func choose(_ divisor: Int) async throws {
         while await prepare(divisor) {}
         try await body(divisor)
     }
 
     mutating func prepare(_ divisor: Int) -> Bool {
-        if divisor > 0 && value == 1 {
+        if divisor > 0 && bodyReady == 1 && value == 1 {
             assert(divisor > 0 && value == 1)
             value = 3
             return true
@@ -63,7 +62,7 @@ struct GuardedProcesses {
     }
 
     mutating func body(_ divisor: Int) throws {
-        try require(divisor > 0)
+        try require(divisor > 0 && bodyReady == 1)
         let quotient = 1 / divisor
         let choice = try oneOf(0...2)
         value = quotient * choice

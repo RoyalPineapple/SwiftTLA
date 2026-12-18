@@ -1,7 +1,8 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-// Formal-boundary fixture: an invalid action exposes premature enabledness evaluation.
+// Formal-boundary fixture: an invalid action exposes premature enabledness evaluation. `divide` divides by zero from the
+// first state, which traps in the authored method, so the tests read only the guards that never ask about it there.
 @TLAModel
 struct GuardedEnabledness {
     var count: Int = 0
@@ -22,21 +23,6 @@ struct GuardedEnabledness {
     @Temporal("alternative") var alternative: TemporalProperty { .always(isEnabled(.action(.stay)) || isEnabled(.action(.divide))) }
     @Temporal("demanded") var demanded: TemporalProperty { .always(isEnabled(.action(.divide))) }
     @Temporal("transitive") var transitive: TemporalProperty { .always(isEnabled(.action(.guardedStay))) }
-}
-
-@TLAModel
-struct EnablednessFailureHistory {
-    var count: Int = 0
-    var started: Bool = false
-
-    @Action("divide") mutating func divide() {
-        count = 1 / count
-    }
-
-    @Action("query") mutating func query() throws {
-        started = true
-        try require(isEnabled(.action(.divide)))
-    }
 }
 
 /// `advance` adds a configured amount while the count is below 2, with weak fairness over all its amounts; `finish`

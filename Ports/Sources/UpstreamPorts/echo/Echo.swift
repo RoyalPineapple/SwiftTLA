@@ -157,7 +157,7 @@ package struct EchoModel {
     }
 
     @Invariant("AncestorProperties") var ancestorProperties: Bool {
-        !nodes.allSatisfy { node in isFinished(of: node) } || nodes.allSatisfy { node in
+        !nodes.allSatisfy { node in position[node] == .finished } || nodes.allSatisfy { node in
             (node == initiator || Self.isAncestor(initiator, of: node, in: parent, nodes: nodes, remaining: nodes.count))
                 && !Self.isAncestor(node, of: node, in: parent, nodes: nodes, remaining: nodes.count)
         }

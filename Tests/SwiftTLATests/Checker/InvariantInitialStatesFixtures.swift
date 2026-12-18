@@ -24,5 +24,5 @@ struct InvariantInitialStatesModel {
         try require(true)
     }
 
-    @Initial @Invariant("AllowedInitial") var allowedInitial: Bool { value == 1 && position(of: 1) == .active }
+    @Initial @Invariant("AllowedInitial") var allowedInitial: Bool { value == 1 && position[1] == .active }
 }

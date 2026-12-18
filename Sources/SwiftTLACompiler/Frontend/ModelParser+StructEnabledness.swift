@@ -3,15 +3,23 @@ import SwiftTLA
 import SwiftTLACompilerSupport
 
 extension StructModelSyntax {
-    /// The compiler reads these queries from source like `oneOf`. The nested type makes
-    /// Swift check selected cases against this model's generated Action, even for an action named next.
+    /// `isEnabled(_:)` as the author's struct answers it. The nested type makes Swift check selected cases against this
+    /// model's generated Action, even for an action named next.
+    ///
+    /// While the machine runs a step, `isEnabled(.action(...))` asks the machine whether that action could run from the
+    /// state the step started in: whether the argument is in the action's domain and some run of the action's own method
+    /// completes there, as an `ENABLED` in a TLA+ action reads the state before the step. `isEnabled(.next)` is read only in
+    /// a claim, which the generated machine evaluates: the reader rejects it in an action.
     static let enablednessDeclarations = """
     private enum _EnabledStep: Swift.Sendable {
         case next
         case action(Action)
     }
     private func isEnabled(_ step: _EnabledStep) -> Swift.Bool {
-        Swift.preconditionFailure("Evaluate isEnabled(_:) through the generated machine.")
+        guard case .action(let action) = step else {
+            Swift.preconditionFailure("isEnabled(.next) is read only in a claim, through the generated machine.")
+        }
+        return SwiftTLA._authoredIsEnabled(action)
     }
     """
 }

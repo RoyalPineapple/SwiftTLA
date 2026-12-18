@@ -241,7 +241,7 @@ struct GeneratedProcessLocalInvariant {
     }
 
     @Invariant("ControlLocation") var controlLocation: Bool {
-        Node.allCases.allSatisfy { node in position(of: node) == .receive || isFinished(of: node) }
+        Node.allCases.allSatisfy { node in position[node] == .receive || position[node] == .finished }
     }
 }
 

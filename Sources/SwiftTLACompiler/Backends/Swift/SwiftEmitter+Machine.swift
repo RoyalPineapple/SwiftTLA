@@ -1507,12 +1507,26 @@ extension SwiftEmitter {
             case .optionalValue: ".optionalHanded"
             }
         }.joined(separator: ", ")
+        // The author's `Position` for each location the process can stand at: the location of a step, or `.finished`.
+        var positions = try process.turns.map { turn in
+            (try turnLocation(named: turn.name), ".`\(turn.name)`")
+        }
+        if let done { positions.append((done.id, ".finished")) }
+        var arms = positions.map { "case .location\($0.0.ordinal): return \($0.1)" }
+        if Set(positions.map(\.0)).count < program.layout.controlLocations.count {
+            arms.append(#"default: Swift.preconditionFailure("The process stands at a location that is no step of its function.")"#)
+        }
         return """
         private static let _processControl = SwiftTLA._AuthoredProcessControl(turns: [\(results)])
         private static func _turnLocation(_ turn: Swift.Int) throws -> _ControlLocation {
             switch turn {
             \(cases)
             default: \(finished)
+            }
+        }
+        private static func _authoredPosition(_ location: _ControlLocation) -> \(model.surface.typeName).Position {
+            switch location {
+            \(arms.joined(separator: "\n"))
             }
         }
         """
@@ -1641,6 +1655,9 @@ extension SwiftEmitter {
         if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
            let process = model.surface.authoredStruct?.process {
             let slot = "state." + variable(counter.id)
+            // `position` in the author's struct reads where the process stands in the state the step starts from.
+            takes.append("_model._swiftTLAPosition = " + (process.hasParameter
+                ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition)" : "Self._authoredPosition(\(slot))"))
             if let index = process.turns.firstIndex(where: { $0.name == name }) {
                 let here = "_ControlLocation.location\(try turnLocation(named: name).ordinal)"
                 let member = process.hasParameter ? action.bindings.first.map { binder($0.binder) } : nil
@@ -1703,6 +1720,10 @@ extension SwiftEmitter {
         let successor = "Snapshot(state: State(\(fields))\(hidden))"
         let visitor = effects == nil ? ") { _next in" : ", effects: { _next, _effects in"
         let configuration = configurationArguments.drop { $0 == "," || $0 == " " }
+        // A method that asks `isEnabled(.action(...))` gets the machine's answer for the state the step starts from.
+        let asks = program.behavior.enabledActionDependencies[action.id]?.isEmpty == false
+        let asking = asks ? "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
+            + "try Self(execution: state\(configurationArguments)).isEnabled(_action) }) {" : ""
         return """
         \(entry)
         var _model = Self._authoredModel(\(configuration))
@@ -1710,6 +1731,7 @@ extension SwiftEmitter {
         var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
+        \(asking)
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, { \(call) }\(visitor)
             \(rows)
             \(destination)
@@ -1718,6 +1740,7 @@ extension SwiftEmitter {
             SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
             if retained { try visit(candidate) }
         }\(effects == nil ? "" : ")")
+        \(asks ? "}" : "")
         return []
         """
     }

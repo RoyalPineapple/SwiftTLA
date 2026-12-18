@@ -113,7 +113,7 @@ process migration and its parity checks visible.
 | `SUBSET S` | `Set.all(subsetsOf: values)` |
 | Finite `Seq(S)` | `Array.all(of: values, counts: 0...limit)` when the published domain is bounded |
 | Sequence index and length | Swift's zero-based subscript and `sequence.count` |
-| Control location queries | `position(of: id) == .turnName` for a process family, or compare the explicit `@Control` location |
+| Control location queries | `position[id] == .turnName` for a process family, `position == .finished` for one process, or compare the explicit `@Control` location |
 | Inductive starts | `@SwiftTLAMacros.Initial` on the selected `@Invariant`, with domains for every initial field |
 | Fairness per action argument | `@Fair(.each) @Action("Label")` or `@Fair(.strong, .each) @Action("Label")` |
 | Fairness for a disjunction of actions | `@Fairness` with `.weak(anyOf: [.take, .release])` or `.strong(anyOf: ...)` |

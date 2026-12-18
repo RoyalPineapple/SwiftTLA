@@ -146,7 +146,7 @@ package struct KVsnapModel {
     }
 
     @Temporal("Termination") var termination: TemporalProperty {
-        .eventually(Self.transactionIDs.allSatisfy { id in isFinished(of: id) })
+        .eventually(Self.transactionIDs.allSatisfy { id in position[id] == .finished })
     }
 }
 

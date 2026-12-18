@@ -48,9 +48,9 @@ package struct SumSequenceModel {
     @Invariant("TypeOK") var typeOK: Bool { wellTyped }
 
     @Invariant("Inv") var invariant: Bool {
-        wellTyped && sum == Self.sequenceSum(seq.prefix(length: n - 1)) && (!isFinished || n == seq.count + 1)
+        wellTyped && sum == Self.sequenceSum(seq.prefix(length: n - 1)) && (position != .finished || n == seq.count + 1)
     }
 
-    @Invariant("PCorrect") var correctness: Bool { !isFinished || sum == Self.sequenceSum(seq) }
-    @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
+    @Invariant("PCorrect") var correctness: Bool { position != .finished || sum == Self.sequenceSum(seq) }
+    @Temporal("Termination") var termination: TemporalProperty { .eventually(position == .finished) }
 }

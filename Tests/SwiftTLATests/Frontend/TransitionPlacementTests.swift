@@ -56,18 +56,14 @@ struct TransitionPlacementTests {
         #expect(rejected.output.contains("@Action(\"misplaced\") var value"))
     }
 
-    @Test("The external macro accepts qualified process and procedure methods and diagnoses either marker on a stored property")
-    func externalProcessAndProcedurePlacement() throws {
+    @Test("The external macro accepts a qualified process with a procedure and diagnoses the marker on a stored property")
+    func externalProcessPlacement() throws {
         let accepted = try runExternalGeneratedConsumer(files: externalFiles(model: processModel()))
         try #require(accepted.status == 0, "\(accepted.output)")
         #expect(accepted.output.split(whereSeparator: \.isNewline).last == "Enter → Bump → Finish → Terminating")
 
-        for marker in ProcessMarker.allCases {
-            try requireExternalDiagnostic(in: processModel(misplaced: marker), marker: "\(marker.attribute) var value",
-                message: marker == .process
-                    ? "Put @Process on an async method of a @TLAModel struct."
-                    : "Put @Procedure on a method of a @TLAModel struct.")
-        }
+        try requireExternalDiagnostic(in: processModel(misplaced: true), marker: "\(Self.processMarker) var value",
+            message: "Put @Process on an async method of a @TLAModel struct.")
     }
 
     @Test("The model macro diagnoses a foreign qualified checking role at its authored attribute")
@@ -81,20 +77,11 @@ struct TransitionPlacementTests {
             message: "Use @Invariant or @SwiftTLAMacros.Invariant.", additionalFiles: foreign)
     }
 
-    private enum ProcessMarker: String, CaseIterable {
-        case process = "Process"
-        case procedure = "Procedure"
+    private static let processMarker = "@SwiftTLAMacros.Process(\"Count\")"
 
-        var attribute: String {
-            let name = self == .process ? "Count" : "Record"
-            return "@SwiftTLAMacros.\(rawValue)(\"\(name)\")"
-        }
-    }
-
-    private func processModel(misplaced: ProcessMarker? = nil, invariant: String = "@SwiftTLAMacros.Invariant(\"Safe\")") -> String {
-        let fieldAttribute = misplaced.map { $0.attribute + " " } ?? ""
-        let process = misplaced == .process ? "" : ProcessMarker.process.attribute + " "
-        let procedure = misplaced == .procedure ? "" : ProcessMarker.procedure.attribute + " "
+    private func processModel(misplaced: Bool = false, invariant: String = "@SwiftTLAMacros.Invariant(\"Safe\")") -> String {
+        let fieldAttribute = misplaced ? Self.processMarker + " " : ""
+        let process = misplaced ? "" : Self.processMarker + " "
         return """
             import SwiftTLA
             import SwiftTLAMacros
@@ -105,13 +92,15 @@ struct TransitionPlacementTests {
 
                 \(process)mutating func run() async {
                     await enter()
+                    await addOne()
                     await finish()
                 }
 
                 @SwiftTLAMacros.TLAName("Enter")
-                mutating func enter() async { await addOne() }
+                func enter() {}
 
-                \(procedure)mutating func addOne() async { await increment() }
+                @SwiftTLAMacros.TLAName("Record")
+                mutating func addOne() async { await increment() }
 
                 @SwiftTLAMacros.TLAName("Bump")
                 mutating func increment() { value += 1 }

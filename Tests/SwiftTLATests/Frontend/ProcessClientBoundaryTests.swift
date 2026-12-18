@@ -3,9 +3,9 @@ import Testing
 struct ProcessClientBoundaryTests {
     private func processSource(asyncTurn: Bool, alreadyUnavailable: Bool = false) -> String {
         let turn = asyncTurn ? """
-            mutating func advance() async { await addOne() }
+            mutating func advance() {}
 
-            @Procedure mutating func addOne() async {
+            mutating func addOne() async {
                 await increment()
             }
 
@@ -24,7 +24,7 @@ struct ProcessClientBoundaryTests {
             public init() {}
 
             \(availability)\(process)("Count") public mutating func run() async {
-                await advance()
+                await advance()\(asyncTurn ? "\n        await addOne()" : "")
                 await finish()
             }
 

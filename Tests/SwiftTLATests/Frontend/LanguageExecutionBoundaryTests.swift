@@ -29,7 +29,7 @@ struct LanguageExecutionBoundaryTests {
         #expect(found.state.value == 8)
     }
 
-    @Test("An ordinary async call cannot suspend an atomic process turn")
+    @Test("A procedure cannot await an ordinary async method")
     func rejectsSuspension() throws {
         let source = """
             @TLAModel struct SuspendedTurn {
@@ -44,7 +44,7 @@ struct LanguageExecutionBoundaryTests {
             _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("Compiled an arbitrary async call inside a turn")
         } catch let diagnostic as SourceParseDiagnostic {
-            #expect(diagnostic.message == "Only a call to a declared @Procedure may be awaited inside a turn.")
+            #expect(diagnostic.message == "A procedure awaits only the model's synchronous steps and other procedures.")
             #expect(diagnostic.source.contains("await wait()"))
         }
     }

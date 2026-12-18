@@ -476,7 +476,7 @@ package struct StronglyConnectedComponents {
         }
     }
 
-    package enum Action: Swift.String, CaseIterable, Sendable, SwiftTLA.FairnessAction {
+    package enum Action: Swift.String, CaseIterable, Sendable {
         case nextRoot = "nextRoot"
         case finish = "finish"
         case discover = "discover"
@@ -484,32 +484,6 @@ package struct StronglyConnectedComponents {
         case pop = "pop"
         case leave = "leave"
         case Terminating = "Terminating"
-        package struct FairnessTarget: Swift.Sendable {
-            package static var next: Self {
-                Self()
-            }
-            package static var `nextRoot`: Self {
-                Self()
-            }
-            package static var `finish`: Self {
-                Self()
-            }
-            package static var `discover`: Self {
-                Self()
-            }
-            package static var `scan`: Self {
-                Self()
-            }
-            package static var `pop`: Self {
-                Self()
-            }
-            package static var `leave`: Self {
-                Self()
-            }
-            package static var `Terminating`: Self {
-                Self()
-            }
-        }
     }
 
     private enum _EnabledStep: Swift.Sendable {
@@ -626,17 +600,17 @@ package struct StronglyConnectedComponents {
                 .terminates: "terminates"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 210, column: 5, endLine: 224, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 227, column: 5, endLine: 237, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .statesBeforeTheRootAreDiscovered: .init(file: "StronglyConnectedComponents.swift", line: 240, column: 5, endLine: 242, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .stackHoldsExactlyTheOpenStates: .init(file: "StronglyConnectedComponents.swift", line: 245, column: 5, endLine: 256, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .lowlinkNamesAStateOfTheSameComponent: .init(file: "StronglyConnectedComponents.swift", line: 261, column: 5, endLine: 274, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .searchPathFollowsReadEdges: .init(file: "StronglyConnectedComponents.swift", line: 278, column: 5, endLine: 288, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .readEdgesBoundTheLowlink: .init(file: "StronglyConnectedComponents.swift", line: 293, column: 5, endLine: 305, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .componentNumbersAreDense: .init(file: "StronglyConnectedComponents.swift", line: 309, column: 5, endLine: 317, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .edgesLeaveAFinishedComponentOnlyForEarlierOnes: .init(file: "StronglyConnectedComponents.swift", line: 322, column: 5, endLine: 330, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .finishedComponentsAreStronglyConnected: .init(file: "StronglyConnectedComponents.swift", line: 335, column: 5, endLine: 351, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
-                .finishedRunPutsEveryStateInAComponent: .init(file: "StronglyConnectedComponents.swift", line: 354, column: 5, endLine: 359, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
+            [.cursorsStayInRange: .init(file: "StronglyConnectedComponents.swift", line: 209, column: 5, endLine: 223, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .indicesNumberTheDiscoveredStates: .init(file: "StronglyConnectedComponents.swift", line: 226, column: 5, endLine: 236, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .statesBeforeTheRootAreDiscovered: .init(file: "StronglyConnectedComponents.swift", line: 239, column: 5, endLine: 241, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .stackHoldsExactlyTheOpenStates: .init(file: "StronglyConnectedComponents.swift", line: 244, column: 5, endLine: 255, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .lowlinkNamesAStateOfTheSameComponent: .init(file: "StronglyConnectedComponents.swift", line: 260, column: 5, endLine: 273, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .searchPathFollowsReadEdges: .init(file: "StronglyConnectedComponents.swift", line: 277, column: 5, endLine: 287, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .readEdgesBoundTheLowlink: .init(file: "StronglyConnectedComponents.swift", line: 292, column: 5, endLine: 304, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .componentNumbersAreDense: .init(file: "StronglyConnectedComponents.swift", line: 308, column: 5, endLine: 316, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .edgesLeaveAFinishedComponentOnlyForEarlierOnes: .init(file: "StronglyConnectedComponents.swift", line: 321, column: 5, endLine: 329, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .finishedComponentsAreStronglyConnected: .init(file: "StronglyConnectedComponents.swift", line: 334, column: 5, endLine: 350, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift"),
+                .finishedRunPutsEveryStateInAComponent: .init(file: "StronglyConnectedComponents.swift", line: 353, column: 5, endLine: 358, endColumn: 6, fileID: "SwiftTLA/StronglyConnectedComponents.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = StronglyConnectedComponents.Machine
@@ -1146,20 +1120,21 @@ package struct StronglyConnectedComponents {
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`index` = state.state.`index`
-            _model.`lowlink` = state.state.`lowlink`
-            _model.`component` = state.state.`component`
-            _model.`parent` = state.state.`parent`
-            _model.`cursor` = state.state.`cursor`
-            _model.`stack` = state.state.`stack`
-            _model.`top` = state.state.`top`
-            _model.`discovered` = state.state.`discovered`
-            _model.`components` = state.state.`components`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`pc` = state.state.`pc`
+            _model.index = state.state.index
+            _model.lowlink = state.state.lowlink
+            _model.component = state.state.component
+            _model.parent = state.state.parent
+            _model.cursor = state.state.cursor
+            _model.stack = state.state.stack
+            _model.top = state.state.top
+            _model.discovered = state.state.discovered
+            _model.components = state.state.components
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1168,31 +1143,34 @@ package struct StronglyConnectedComponents {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`nextRoot`())
                 }) { _next in
-                let candidate = Snapshot(state: State(index: _next.`index`, lowlink: _next.`lowlink`, component: _next.`component`, parent: _next.`parent`, cursor: _next.`cursor`, stack: _next.`stack`, top: _next.`top`, discovered: _next.`discovered`, components: _next.`components`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`index` = state.state.`index`
-            _model.`lowlink` = state.state.`lowlink`
-            _model.`component` = state.state.`component`
-            _model.`parent` = state.state.`parent`
-            _model.`cursor` = state.state.`cursor`
-            _model.`stack` = state.state.`stack`
-            _model.`top` = state.state.`top`
-            _model.`discovered` = state.state.`discovered`
-            _model.`components` = state.state.`components`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`pc` = state.state.`pc`
+            _model.index = state.state.index
+            _model.lowlink = state.state.lowlink
+            _model.component = state.state.component
+            _model.parent = state.state.parent
+            _model.cursor = state.state.cursor
+            _model.stack = state.state.stack
+            _model.top = state.state.top
+            _model.discovered = state.state.discovered
+            _model.components = state.state.components
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1201,31 +1179,34 @@ package struct StronglyConnectedComponents {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-                let candidate = Snapshot(state: State(index: _next.`index`, lowlink: _next.`lowlink`, component: _next.`component`, parent: _next.`parent`, cursor: _next.`cursor`, stack: _next.`stack`, top: _next.`top`, discovered: _next.`discovered`, components: _next.`components`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`index` = state.state.`index`
-            _model.`lowlink` = state.state.`lowlink`
-            _model.`component` = state.state.`component`
-            _model.`parent` = state.state.`parent`
-            _model.`cursor` = state.state.`cursor`
-            _model.`stack` = state.state.`stack`
-            _model.`top` = state.state.`top`
-            _model.`discovered` = state.state.`discovered`
-            _model.`components` = state.state.`components`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`pc` = state.state.`pc`
+            _model.index = state.state.index
+            _model.lowlink = state.state.lowlink
+            _model.component = state.state.component
+            _model.parent = state.state.parent
+            _model.cursor = state.state.cursor
+            _model.stack = state.state.stack
+            _model.top = state.state.top
+            _model.discovered = state.state.discovered
+            _model.components = state.state.components
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1234,31 +1215,34 @@ package struct StronglyConnectedComponents {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`discover`())
                 }) { _next in
-                let candidate = Snapshot(state: State(index: _next.`index`, lowlink: _next.`lowlink`, component: _next.`component`, parent: _next.`parent`, cursor: _next.`cursor`, stack: _next.`stack`, top: _next.`top`, discovered: _next.`discovered`, components: _next.`components`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`index` = state.state.`index`
-            _model.`lowlink` = state.state.`lowlink`
-            _model.`component` = state.state.`component`
-            _model.`parent` = state.state.`parent`
-            _model.`cursor` = state.state.`cursor`
-            _model.`stack` = state.state.`stack`
-            _model.`top` = state.state.`top`
-            _model.`discovered` = state.state.`discovered`
-            _model.`components` = state.state.`components`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`pc` = state.state.`pc`
+            _model.index = state.state.index
+            _model.lowlink = state.state.lowlink
+            _model.component = state.state.component
+            _model.parent = state.state.parent
+            _model.cursor = state.state.cursor
+            _model.stack = state.state.stack
+            _model.top = state.state.top
+            _model.discovered = state.state.discovered
+            _model.components = state.state.components
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1267,31 +1251,34 @@ package struct StronglyConnectedComponents {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
-                let candidate = Snapshot(state: State(index: _next.`index`, lowlink: _next.`lowlink`, component: _next.`component`, parent: _next.`parent`, cursor: _next.`cursor`, stack: _next.`stack`, top: _next.`top`, discovered: _next.`discovered`, components: _next.`components`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`index` = state.state.`index`
-            _model.`lowlink` = state.state.`lowlink`
-            _model.`component` = state.state.`component`
-            _model.`parent` = state.state.`parent`
-            _model.`cursor` = state.state.`cursor`
-            _model.`stack` = state.state.`stack`
-            _model.`top` = state.state.`top`
-            _model.`discovered` = state.state.`discovered`
-            _model.`components` = state.state.`components`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`pc` = state.state.`pc`
+            _model.index = state.state.index
+            _model.lowlink = state.state.lowlink
+            _model.component = state.state.component
+            _model.parent = state.state.parent
+            _model.cursor = state.state.cursor
+            _model.stack = state.state.stack
+            _model.top = state.state.top
+            _model.discovered = state.state.discovered
+            _model.components = state.state.components
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1300,31 +1287,34 @@ package struct StronglyConnectedComponents {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`pop`())
                 }) { _next in
-                let candidate = Snapshot(state: State(index: _next.`index`, lowlink: _next.`lowlink`, component: _next.`component`, parent: _next.`parent`, cursor: _next.`cursor`, stack: _next.`stack`, top: _next.`top`, discovered: _next.`discovered`, components: _next.`components`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`index` = state.state.`index`
-            _model.`lowlink` = state.state.`lowlink`
-            _model.`component` = state.state.`component`
-            _model.`parent` = state.state.`parent`
-            _model.`cursor` = state.state.`cursor`
-            _model.`stack` = state.state.`stack`
-            _model.`top` = state.state.`top`
-            _model.`discovered` = state.state.`discovered`
-            _model.`components` = state.state.`components`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`pc` = state.state.`pc`
+            _model.index = state.state.index
+            _model.lowlink = state.state.lowlink
+            _model.component = state.state.component
+            _model.parent = state.state.parent
+            _model.cursor = state.state.cursor
+            _model.stack = state.state.stack
+            _model.top = state.state.top
+            _model.discovered = state.state.discovered
+            _model.components = state.state.components
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1333,31 +1323,34 @@ package struct StronglyConnectedComponents {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`leave`())
                 }) { _next in
-                let candidate = Snapshot(state: State(index: _next.`index`, lowlink: _next.`lowlink`, component: _next.`component`, parent: _next.`parent`, cursor: _next.`cursor`, stack: _next.`stack`, top: _next.`top`, discovered: _next.`discovered`, components: _next.`components`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`index` = state.state.`index`
-            _model.`lowlink` = state.state.`lowlink`
-            _model.`component` = state.state.`component`
-            _model.`parent` = state.state.`parent`
-            _model.`cursor` = state.state.`cursor`
-            _model.`stack` = state.state.`stack`
-            _model.`top` = state.state.`top`
-            _model.`discovered` = state.state.`discovered`
-            _model.`components` = state.state.`components`
-            _model.`root` = state.state.`root`
-            _model.`current` = state.state.`current`
-            _model.`candidate` = state.state.`candidate`
-            _model.`pc` = state.state.`pc`
+            _model.index = state.state.index
+            _model.lowlink = state.state.lowlink
+            _model.component = state.state.component
+            _model.parent = state.state.parent
+            _model.cursor = state.state.cursor
+            _model.stack = state.state.stack
+            _model.top = state.state.top
+            _model.discovered = state.state.discovered
+            _model.components = state.state.components
+            _model.root = state.state.root
+            _model.current = state.state.current
+            _model.candidate = state.state.candidate
+            _model.pc = state.state.pc
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1366,12 +1359,14 @@ package struct StronglyConnectedComponents {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`Terminating`())
                 }) { _next in
-                let candidate = Snapshot(state: State(index: _next.`index`, lowlink: _next.`lowlink`, component: _next.`component`, parent: _next.`parent`, cursor: _next.`cursor`, stack: _next.`stack`, top: _next.`top`, discovered: _next.`discovered`, components: _next.`components`, root: _next.`root`, current: _next.`current`, candidate: _next.`candidate`, pc: _next.`pc`))
+
+
+                let candidate = Snapshot(state: State(index: _next.index, lowlink: _next.lowlink, component: _next.component, parent: _next.parent, cursor: _next.cursor, stack: _next.stack, top: _next.top, discovered: _next.discovered, components: _next.components, root: _next.root, current: _next.current, candidate: _next.candidate, pc: _next.pc))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }

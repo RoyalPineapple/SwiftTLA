@@ -821,15 +821,16 @@ struct EffectDelivery {
         }
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`phase` = state.state.`phase`
-            _model.`outcome` = state.state.`outcome`
-            _model.`issued` = state.state.`issued`
-            _model.`delivered` = state.state.`delivered`
-            _model.`lastIssued` = state.state.`lastIssued`
-            _model.`lastDelivered` = state.state.`lastDelivered`
-            _model.`outerIssued` = state.state.`outerIssued`
-            _model.`outerDelivered` = state.state.`outerDelivered`
+            _model.phase = state.state.phase
+            _model.outcome = state.state.outcome
+            _model.issued = state.state.issued
+            _model.delivered = state.state.delivered
+            _model.lastIssued = state.state.lastIssued
+            _model.lastDelivered = state.state.lastDelivered
+            _model.outerIssued = state.state.outerIssued
+            _model.outerDelivered = state.state.outerDelivered
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -838,26 +839,29 @@ struct EffectDelivery {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`begin`())
                 }) { _next in
-                let candidate = Snapshot(state: State(phase: _next.`phase`, outcome: _next.`outcome`, issued: _next.`issued`, delivered: _next.`delivered`, lastIssued: _next.`lastIssued`, lastDelivered: _next.`lastDelivered`, outerIssued: _next.`outerIssued`, outerDelivered: _next.`outerDelivered`))
+
+
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, issued: _next.issued, delivered: _next.delivered, lastIssued: _next.lastIssued, lastDelivered: _next.lastDelivered, outerIssued: _next.outerIssued, outerDelivered: _next.outerDelivered))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`phase` = state.state.`phase`
-            _model.`outcome` = state.state.`outcome`
-            _model.`issued` = state.state.`issued`
-            _model.`delivered` = state.state.`delivered`
-            _model.`lastIssued` = state.state.`lastIssued`
-            _model.`lastDelivered` = state.state.`lastDelivered`
-            _model.`outerIssued` = state.state.`outerIssued`
-            _model.`outerDelivered` = state.state.`outerDelivered`
+            _model.phase = state.state.phase
+            _model.outcome = state.state.outcome
+            _model.issued = state.state.issued
+            _model.delivered = state.state.delivered
+            _model.lastIssued = state.state.lastIssued
+            _model.lastDelivered = state.state.lastDelivered
+            _model.outerIssued = state.state.outerIssued
+            _model.outerDelivered = state.state.outerDelivered
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -866,26 +870,29 @@ struct EffectDelivery {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`issue`())
                 }) { _next in
-                let candidate = Snapshot(state: State(phase: _next.`phase`, outcome: _next.`outcome`, issued: _next.`issued`, delivered: _next.`delivered`, lastIssued: _next.`lastIssued`, lastDelivered: _next.`lastDelivered`, outerIssued: _next.`outerIssued`, outerDelivered: _next.`outerDelivered`))
+
+
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, issued: _next.issued, delivered: _next.delivered, lastIssued: _next.lastIssued, lastDelivered: _next.lastDelivered, outerIssued: _next.outerIssued, outerDelivered: _next.outerDelivered))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`phase` = state.state.`phase`
-            _model.`outcome` = state.state.`outcome`
-            _model.`issued` = state.state.`issued`
-            _model.`delivered` = state.state.`delivered`
-            _model.`lastIssued` = state.state.`lastIssued`
-            _model.`lastDelivered` = state.state.`lastDelivered`
-            _model.`outerIssued` = state.state.`outerIssued`
-            _model.`outerDelivered` = state.state.`outerDelivered`
+            _model.phase = state.state.phase
+            _model.outcome = state.state.outcome
+            _model.issued = state.state.issued
+            _model.delivered = state.state.delivered
+            _model.lastIssued = state.state.lastIssued
+            _model.lastDelivered = state.state.lastDelivered
+            _model.outerIssued = state.state.outerIssued
+            _model.outerDelivered = state.state.outerDelivered
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -894,26 +901,29 @@ struct EffectDelivery {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`rejectStep`())
                 }) { _next in
-                let candidate = Snapshot(state: State(phase: _next.`phase`, outcome: _next.`outcome`, issued: _next.`issued`, delivered: _next.`delivered`, lastIssued: _next.`lastIssued`, lastDelivered: _next.`lastDelivered`, outerIssued: _next.`outerIssued`, outerDelivered: _next.`outerDelivered`))
+
+
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, issued: _next.issued, delivered: _next.delivered, lastIssued: _next.lastIssued, lastDelivered: _next.lastDelivered, outerIssued: _next.outerIssued, outerDelivered: _next.outerDelivered))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`phase` = state.state.`phase`
-            _model.`outcome` = state.state.`outcome`
-            _model.`issued` = state.state.`issued`
-            _model.`delivered` = state.state.`delivered`
-            _model.`lastIssued` = state.state.`lastIssued`
-            _model.`lastDelivered` = state.state.`lastDelivered`
-            _model.`outerIssued` = state.state.`outerIssued`
-            _model.`outerDelivered` = state.state.`outerDelivered`
+            _model.phase = state.state.phase
+            _model.outcome = state.state.outcome
+            _model.issued = state.state.issued
+            _model.delivered = state.state.delivered
+            _model.lastIssued = state.state.lastIssued
+            _model.lastDelivered = state.state.lastDelivered
+            _model.outerIssued = state.state.outerIssued
+            _model.outerDelivered = state.state.outerDelivered
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -922,26 +932,29 @@ struct EffectDelivery {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`commit`())
                 }) { _next in
-                let candidate = Snapshot(state: State(phase: _next.`phase`, outcome: _next.`outcome`, issued: _next.`issued`, delivered: _next.`delivered`, lastIssued: _next.`lastIssued`, lastDelivered: _next.`lastDelivered`, outerIssued: _next.`outerIssued`, outerDelivered: _next.`outerDelivered`))
+
+
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, issued: _next.issued, delivered: _next.delivered, lastIssued: _next.lastIssued, lastDelivered: _next.lastDelivered, outerIssued: _next.outerIssued, outerDelivered: _next.outerDelivered))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`phase` = state.state.`phase`
-            _model.`outcome` = state.state.`outcome`
-            _model.`issued` = state.state.`issued`
-            _model.`delivered` = state.state.`delivered`
-            _model.`lastIssued` = state.state.`lastIssued`
-            _model.`lastDelivered` = state.state.`lastDelivered`
-            _model.`outerIssued` = state.state.`outerIssued`
-            _model.`outerDelivered` = state.state.`outerDelivered`
+            _model.phase = state.state.phase
+            _model.outcome = state.state.outcome
+            _model.issued = state.state.issued
+            _model.delivered = state.state.delivered
+            _model.lastIssued = state.state.lastIssued
+            _model.lastDelivered = state.state.lastDelivered
+            _model.outerIssued = state.state.outerIssued
+            _model.outerDelivered = state.state.outerDelivered
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -950,26 +963,29 @@ struct EffectDelivery {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`deliver`())
                 }) { _next in
-                let candidate = Snapshot(state: State(phase: _next.`phase`, outcome: _next.`outcome`, issued: _next.`issued`, delivered: _next.`delivered`, lastIssued: _next.`lastIssued`, lastDelivered: _next.`lastDelivered`, outerIssued: _next.`outerIssued`, outerDelivered: _next.`outerDelivered`))
+
+
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, issued: _next.issued, delivered: _next.delivered, lastIssued: _next.lastIssued, lastDelivered: _next.lastDelivered, outerIssued: _next.outerIssued, outerDelivered: _next.outerDelivered))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`phase` = state.state.`phase`
-            _model.`outcome` = state.state.`outcome`
-            _model.`issued` = state.state.`issued`
-            _model.`delivered` = state.state.`delivered`
-            _model.`lastIssued` = state.state.`lastIssued`
-            _model.`lastDelivered` = state.state.`lastDelivered`
-            _model.`outerIssued` = state.state.`outerIssued`
-            _model.`outerDelivered` = state.state.`outerDelivered`
+            _model.phase = state.state.phase
+            _model.outcome = state.state.outcome
+            _model.issued = state.state.issued
+            _model.delivered = state.state.delivered
+            _model.lastIssued = state.state.lastIssued
+            _model.lastDelivered = state.state.lastDelivered
+            _model.outerIssued = state.state.outerIssued
+            _model.outerDelivered = state.state.outerDelivered
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -978,26 +994,29 @@ struct EffectDelivery {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
-                let candidate = Snapshot(state: State(phase: _next.`phase`, outcome: _next.`outcome`, issued: _next.`issued`, delivered: _next.`delivered`, lastIssued: _next.`lastIssued`, lastDelivered: _next.`lastDelivered`, outerIssued: _next.`outerIssued`, outerDelivered: _next.`outerDelivered`))
+
+
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, issued: _next.issued, delivered: _next.delivered, lastIssued: _next.lastIssued, lastDelivered: _next.lastDelivered, outerIssued: _next.outerIssued, outerDelivered: _next.outerDelivered))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`phase` = state.state.`phase`
-            _model.`outcome` = state.state.`outcome`
-            _model.`issued` = state.state.`issued`
-            _model.`delivered` = state.state.`delivered`
-            _model.`lastIssued` = state.state.`lastIssued`
-            _model.`lastDelivered` = state.state.`lastDelivered`
-            _model.`outerIssued` = state.state.`outerIssued`
-            _model.`outerDelivered` = state.state.`outerDelivered`
+            _model.phase = state.state.phase
+            _model.outcome = state.state.outcome
+            _model.issued = state.state.issued
+            _model.delivered = state.state.delivered
+            _model.lastIssued = state.state.lastIssued
+            _model.lastDelivered = state.state.lastDelivered
+            _model.outerIssued = state.state.outerIssued
+            _model.outerDelivered = state.state.outerDelivered
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1006,26 +1025,29 @@ struct EffectDelivery {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`refuse`())
                 }) { _next in
-                let candidate = Snapshot(state: State(phase: _next.`phase`, outcome: _next.`outcome`, issued: _next.`issued`, delivered: _next.`delivered`, lastIssued: _next.`lastIssued`, lastDelivered: _next.`lastDelivered`, outerIssued: _next.`outerIssued`, outerDelivered: _next.`outerDelivered`))
+
+
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, issued: _next.issued, delivered: _next.delivered, lastIssued: _next.lastIssued, lastDelivered: _next.lastDelivered, outerIssued: _next.outerIssued, outerDelivered: _next.outerDelivered))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }
         private static func _visitSuccessors7(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
+
             var _model = Self._authoredModel(configuration: configuration)
-            _model.`phase` = state.state.`phase`
-            _model.`outcome` = state.state.`outcome`
-            _model.`issued` = state.state.`issued`
-            _model.`delivered` = state.state.`delivered`
-            _model.`lastIssued` = state.state.`lastIssued`
-            _model.`lastDelivered` = state.state.`lastDelivered`
-            _model.`outerIssued` = state.state.`outerIssued`
-            _model.`outerDelivered` = state.state.`outerDelivered`
+            _model.phase = state.state.phase
+            _model.outcome = state.state.outcome
+            _model.issued = state.state.issued
+            _model.delivered = state.state.delivered
+            _model.lastIssued = state.state.lastIssued
+            _model.lastDelivered = state.state.lastDelivered
+            _model.outerIssued = state.state.outerIssued
+            _model.outerDelivered = state.state.outerDelivered
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
@@ -1034,12 +1056,14 @@ struct EffectDelivery {
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`release`())
                 }) { _next in
-                let candidate = Snapshot(state: State(phase: _next.`phase`, outcome: _next.`outcome`, issued: _next.`issued`, delivered: _next.`delivered`, lastIssued: _next.`lastIssued`, lastDelivered: _next.`lastDelivered`, outerIssued: _next.`outerIssued`, outerDelivered: _next.`outerDelivered`))
+
+
+                let candidate = Snapshot(state: State(phase: _next.phase, outcome: _next.outcome, issued: _next.issued, delivered: _next.delivered, lastIssued: _next.lastIssued, lastDelivered: _next.lastDelivered, outerIssued: _next.outerIssued, outerDelivered: _next.outerDelivered))
                 let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
                 SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
                 if retained {
-                try visit(candidate)
-            }
+                    try visit(candidate)
+                }
             }
             return []
         }

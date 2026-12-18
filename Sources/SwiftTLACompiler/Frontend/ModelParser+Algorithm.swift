@@ -1515,7 +1515,6 @@ extension ParserSession {
         scope: TypedFacadeScope,
         helpers: StructActionHelpers? = nil,
         processReturn: ((ExprSyntax, TypedFacadeScope) -> [AlgorithmStatementModel]?)? = nil,
-        processProcedures: [String: AuthoredProcessProcedure] = [:],
         observeCopy: DirectCopyParserSyntax.CopyObserver? = nil
     ) -> [AlgorithmStatementModel]? {
         var block = AlgorithmParseBlock(statements, scope: scope)
@@ -1631,20 +1630,8 @@ extension ParserSession {
                 block.parsed.append(update)
                 continue
             }
-            if let callee = Self.instanceMethodName(call.calledExpression), let procedure = processProcedures[callee] {
-                guard parents.isEmpty, block.isAtEnd else {
-                    rejectActionStatement(call, "A @Procedure call ends its caller's labeled turn.")
-                    return fail(block)
-                }
-                guard let transfer = processProcedureCall(call, awaited: awaited != nil, procedure: procedure, scope: block.scope) else {
-                    rejectActionStatement(call, "Use the declared @Procedure signature and await it when it is asynchronous.")
-                    return fail(block)
-                }
-                block.parsed.append(transfer)
-                continue
-            }
             if let awaited {
-                rejectActionStatement(awaited, "Only a call to a declared @Procedure may be awaited inside a turn.")
+                rejectActionStatement(awaited, "A step runs at once. Await steps and procedures only in a process or a procedure.")
                 return fail(block)
             }
             if let effect = parseEffectCall(call, scope: block.scope) {

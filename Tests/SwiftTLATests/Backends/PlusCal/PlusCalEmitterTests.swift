@@ -444,8 +444,8 @@ struct PlusCalEmitterTests {
 
                 mutating func increment() { value += 1 }
 
-                @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
-                @Temporal("CompletionAlias") var completion: TemporalProperty { .eventually(isFinished) }
+                @Temporal("Termination") var termination: TemporalProperty { .eventually(position == .finished) }
+                @Temporal("CompletionAlias") var completion: TemporalProperty { .eventually(position == .finished) }
             }
             """
         let model = try CompiledModel(source: source, declarationNamed: "TerminatingCounter")
@@ -457,7 +457,7 @@ struct PlusCalEmitterTests {
         #expect(bundle.cfg.contains("PROPERTY Termination\n"))
         #expect(bundle.cfg.contains("PROPERTY CompletionAlias\n"))
 
-        let custom = source.replacingOccurrences(of: "var termination: TemporalProperty { .eventually(isFinished) }",
+        let custom = source.replacingOccurrences(of: "var termination: TemporalProperty { .eventually(position == .finished) }",
             with: "var termination: TemporalProperty { .eventually(value == 2) }")
         try #require(custom != source)
         let changed = try CompiledModel(source: custom, declarationNamed: "TerminatingCounter").render()

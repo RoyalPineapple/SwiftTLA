@@ -82,7 +82,6 @@ package enum MacroExpansionHost {
         "Control": MacroSpec(type: FormalNameMacro.self),
         "TLATag": MacroSpec(type: FormalNameMacro.self),
         "Process": MacroSpec(type: FormalNameMacro.self),
-        "Procedure": MacroSpec(type: FormalNameMacro.self),
         "Postcondition": MacroSpec(type: FormalNameMacro.self),
         "StateView": MacroSpec(type: FormalNameMacro.self),
         "Action": MacroSpec(type: FormalNameMacro.self),
@@ -140,6 +139,20 @@ extension MacroExpansionHost {
         return source
     }
 
+    /// The `@TLAModel` attribute of an engine model. A `@Fair` mark may stand beside it and no other attribute.
+    private static func modelAttribute(of declaration: any DeclGroupSyntax) -> AttributeSyntax? {
+        var model: AttributeSyntax?
+        for element in declaration.attributes {
+            guard case .attribute(let attribute) = element else { return nil }
+            switch attribute.attributeName.as(IdentifierTypeSyntax.self)?.name.text {
+            case "TLAModel" where model == nil: model = attribute
+            case "Fair": continue
+            default: return nil
+            }
+        }
+        return model
+    }
+
     /// Generates the engine model layout: imports, one top-level `@TLAModel` declaration, and optional extensions.
     package static func expandEngineModel(_ file: SourceFileSyntax, in context: BasicMacroExpansionContext) throws -> String {
         try AuthoredSwiftSource.requireComplete(file)
@@ -147,8 +160,7 @@ extension MacroExpansionHost {
         let declarations = file.statements.dropFirst(imports.count)
         guard let original = declarations.first?.item.asProtocol(DeclGroupSyntax.self),
               original.is(StructDeclSyntax.self) || original.is(EnumDeclSyntax.self),
-              original.attributes.count == 1, case .attribute(let attribute)? = original.attributes.first,
-              attribute.attributeName.as(IdentifierTypeSyntax.self)?.name.text == "TLAModel",
+              let attribute = Self.modelAttribute(of: original),
               declarations.dropFirst().allSatisfy({ $0.item.as(ExtensionDeclSyntax.self)?.attributes.isEmpty == true }) else {
             throw EngineExpansionError.unsupportedLayout
         }

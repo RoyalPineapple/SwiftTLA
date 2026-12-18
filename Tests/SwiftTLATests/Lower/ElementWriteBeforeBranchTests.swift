@@ -4,7 +4,7 @@ import SwiftTLA
 /// The state of `ElementWriteBeforeBranch` computed in plain Swift, one value at a time.
 private struct PlainTally: Equatable {
     var counts: [Int]
-    var position = 0
+    var cursor = 0
     var firsts = 0
     var repeats = 0
     var last = 0
@@ -13,7 +13,7 @@ private struct PlainTally: Equatable {
 
     init(_ state: ElementWriteBeforeBranch.State) {
         counts = state.counts
-        position = state.position
+        cursor = state.cursor
         firsts = state.firsts
         repeats = state.repeats
         last = state.last
@@ -22,7 +22,7 @@ private struct PlainTally: Equatable {
     /// The next state, or nil when the guard disables the step. The inputs never divide by zero.
     func tally(_ value: Int, limit: Int) -> Self? {
         var next = self
-        next.position += 1
+        next.cursor += 1
         next.counts[value - 1] += 1
         let count = next.counts[value - 1]
         guard count <= limit else { return nil }

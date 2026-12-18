@@ -38,6 +38,14 @@ enum ProcessFlow {
         let lower: (FunctionCallExprSyntax, [StateExpr], Continuations) throws -> [AlgorithmStatementModel]
     }
 
+    /// A procedure that a process or another procedure awaits. The call ends the step awaited just before it.
+    struct Callee {
+        /// The formal name the `call` statement uses.
+        let name: String
+        let parameterLabels: [String?]
+        let parameterTypes: [CompiledValueType]
+    }
+
     static func stepNames(in statements: CodeBlockItemListSyntax) -> Set<String> {
         let collector = AwaitedNames(viewMode: .sourceAccurate)
         collector.walk(statements)
@@ -77,18 +85,52 @@ enum ProcessFlow {
         _ statements: CodeBlockItemListSyntax,
         processParameter: String?,
         steps: [String: Step],
+        procedures: [String: Callee] = [:],
         procedureParameters: [String: Value] = [:],
         returnsFromProcedure: Bool = false
     ) throws -> [AlgorithmStepModel] {
         let block = try parse(statements)
+        // The machine starts a process or a procedure at its first step, so a call cannot come first.
+        var first = block.first
+        while case .infiniteLoop(let body)? = first { first = body.first }
+        if case .call(let invocation, _)? = first, procedures[invocation.name] != nil {
+            throw SourceParseDiagnostic(message: "Await a step before the first procedure call.", source: invocation.call)
+        }
         let exit: Endpoint = returnsFromProcedure ? .returning : .done
-        var lowerer = Lowerer(steps: steps, processParameter: processParameter,
+        var lowerer = Lowerer(steps: steps, processParameter: processParameter, procedures: procedures,
             procedureParameters: procedureParameters, exit: exit)
         let result = try lowerer.lower(block, continuingTo: exit, breakingTo: nil, bindings: .init())
         guard !result.isEmpty else {
             throw SourceParseDiagnostic(message: "A @Process body needs an awaited step.", source: statements)
         }
+        // A call returns to the step listed right after the step that makes it, or to the end after the last step.
+        // So the step the source awaits after the call must come next in that list.
+        for (index, step) in result.enumerated() {
+            for target in calledProcedures(in: step.statements) {
+                guard let call = lowerer.calls[target] else { continue }
+                let resumes = switch call.then {
+                case .step(let label): result.indices.contains(index + 1) && result[index + 1].label == label
+                case .done: index + 1 == result.count
+                case .returning, .call: false
+                }
+                guard resumes else {
+                    throw SourceParseDiagnostic(message: "A procedure call must return to the next awaited step in source order.",
+                        source: call.source)
+                }
+            }
+        }
         return result
+    }
+
+    private static func calledProcedures(in statements: [AlgorithmStatementModel]) -> [String] {
+        statements.flatMap { statement -> [String] in
+            switch statement {
+            case .call(let target, _): [target]
+            case .letBinding(_, _, let body), .with(_, _, let body), .choose(_, _, let body): calledProcedures(in: body)
+            case .ifElse(_, let yes, let no), .either(let yes, let no): calledProcedures(in: yes) + calledProcedures(in: no)
+            default: []
+            }
+        }
     }
 
     private struct Invocation {
@@ -119,8 +161,16 @@ enum ProcessFlow {
         }
     }
 
+    /// How many times the statements await each method.
+    static func awaitCounts(in statements: CodeBlockItemListSyntax) -> [String: Int] {
+        let collector = AwaitedNames(viewMode: .sourceAccurate)
+        collector.walk(statements)
+        return collector.counts
+    }
+
     private final class AwaitedNames: SyntaxVisitor {
         var names: Set<String> = []
+        var counts: [String: Int] = [:]
         var order: [String] = []
         var boundResults: Set<String> = []
         var immediateBooleanSteps: Set<String> = []
@@ -141,7 +191,10 @@ enum ProcessFlow {
 
         override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
             foundAwait = true
-            if let invocation = Invocation(ExprSyntax(node)), names.insert(invocation.name).inserted { order.append(invocation.name) }
+            if let invocation = Invocation(ExprSyntax(node)) {
+                counts[invocation.name, default: 0] += 1
+                if names.insert(invocation.name).inserted { order.append(invocation.name) }
+            }
             return .visitChildren
         }
     }
@@ -150,12 +203,15 @@ enum ProcessFlow {
         case step(AlgorithmLabelModel)
         case done
         case returning
+        /// A procedure call. The machine resumes at the step that follows the calling step.
+        case call(target: String, arguments: [StateExpr])
 
         var statements: [AlgorithmStatementModel] {
             switch self {
             case .step(let label): [.goto(label)]
             case .done: [.stop]
             case .returning: [.return]
+            case .call(let target, let arguments): [.call(target: target, arguments: arguments)]
             }
         }
     }
@@ -360,13 +416,20 @@ enum ProcessFlow {
     private struct Lowerer {
         let steps: [String: Step]
         let processParameter: String?
+        let procedures: [String: Callee]
         let procedureParameters: [String: Value]
         let exit: Endpoint
         private var usedLabels: Set<AlgorithmLabelModel> = []
+        /// Where each awaited procedure, by formal name, returns to, and the call that awaits it.
+        private(set) var calls: [String: (then: Endpoint, source: FunctionCallExprSyntax)] = [:]
 
-        init(steps: [String: Step], processParameter: String?, procedureParameters: [String: Value], exit: Endpoint) {
+        init(
+            steps: [String: Step], processParameter: String?, procedures: [String: Callee], procedureParameters: [String: Value],
+            exit: Endpoint
+        ) {
             self.steps = steps
             self.processParameter = processParameter
+            self.procedures = procedures
             self.procedureParameters = procedureParameters
             self.exit = exit
         }
@@ -380,8 +443,11 @@ enum ProcessFlow {
             var bindings = initialBindings
             var result: [AlgorithmStepModel] = []
             for index in block.indices {
-                let next = try endpoint(of: block.dropFirst(index + 1).first, fallingThroughTo: exit, breakingTo: loopExit)
+                let next = try endpoint(of: block[(index + 1)...], fallingThroughTo: exit, breakingTo: loopExit)
                 switch block[index] {
+                case .call(let invocation, _) where procedures[invocation.name] != nil:
+                    // The step before ends with the call. A value stored for the next step may not wait across it.
+                    bindings.available.removeAll()
                 case .call(let invocation, let binding):
                     let step = try step(for: invocation)
                     let value = try resultBinding(binding, of: invocation, step: step)
@@ -391,8 +457,8 @@ enum ProcessFlow {
                     if let value { bindings.receive(value.value, as: value.name) }
                 case .branch(let invocation, let then, let otherwise):
                     let step = try conditionalStep(for: invocation, binding: nil)
-                    let whenTrue = try endpoint(of: then.first, fallingThroughTo: next, breakingTo: loopExit)
-                    let whenFalse = try endpoint(of: otherwise.first, fallingThroughTo: next, breakingTo: loopExit)
+                    let whenTrue = try endpoint(of: then[...], fallingThroughTo: next, breakingTo: loopExit)
+                    let whenFalse = try endpoint(of: otherwise[...], fallingThroughTo: next, breakingTo: loopExit)
                     result.append(try lower(invocation, step: step, bindings: bindings,
                         continuations: continuations(for: step, completed: whenTrue, otherwise: whenFalse)))
                     bindings.available.removeAll()
@@ -403,7 +469,7 @@ enum ProcessFlow {
                     bindings.available.removeAll()
                     let step = try conditionalStep(for: invocation, binding: binding)
                     let entry = Endpoint.step(step.label)
-                    let whenTrue = try endpoint(of: body.first, fallingThroughTo: entry, breakingTo: next)
+                    let whenTrue = try endpoint(of: body[...], fallingThroughTo: entry, breakingTo: next)
                     var loopBindings = bindings
                     if let binding {
                         let value = try forwardedValue(of: invocation, step: step, binding: binding)
@@ -418,7 +484,7 @@ enum ProcessFlow {
                     result += try lowerImmediateBoolean(invocation, loop: loop, continuingTo: next, bindings: bindings)
                 case .infiniteLoop(let body):
                     bindings.available.removeAll()
-                    let entry = try endpoint(of: body.first, fallingThroughTo: .done, breakingTo: next)
+                    let entry = try endpoint(of: body[...], fallingThroughTo: .done, breakingTo: next)
                     result += try lower(body, continuingTo: entry, breakingTo: next,
                         bindings: bindings)
                 case .loopBreak(let syntax):
@@ -447,9 +513,9 @@ enum ProcessFlow {
                 throw SourceParseDiagnostic(message: "Use a step returning `Bool?` for an immediate process result test.", source: invocation.call)
             }
             let entry = Endpoint.step(step.label)
-            let afterTest = try endpoint(of: loop.tail.first, fallingThroughTo: entry, breakingTo: exit)
-            let whenTrue = try endpoint(of: loop.whenTrue.first, fallingThroughTo: afterTest, breakingTo: exit)
-            let whenFalse = try endpoint(of: loop.whenFalse.first, fallingThroughTo: afterTest, breakingTo: exit)
+            let afterTest = try endpoint(of: loop.tail[...], fallingThroughTo: entry, breakingTo: exit)
+            let whenTrue = try endpoint(of: loop.whenTrue[...], fallingThroughTo: afterTest, breakingTo: exit)
+            let whenFalse = try endpoint(of: loop.whenFalse[...], fallingThroughTo: afterTest, breakingTo: exit)
             let paths = continuations(for: step, completed: whenTrue, otherwise: whenFalse, onNil: exit)
             let producer = try lower(invocation, step: step, bindings: bindings, continuations: paths)
             var local = bindings
@@ -460,11 +526,63 @@ enum ProcessFlow {
             return [producer] + trueSteps + falseSteps + tailSteps
         }
 
-        private func endpoint(of flow: Flow?, fallingThroughTo next: Endpoint, breakingTo loopExit: Endpoint?) throws -> Endpoint {
-            guard let flow else { return next }
+        private mutating func endpoint(
+            of flows: ArraySlice<Flow>, fallingThroughTo next: Endpoint, breakingTo loopExit: Endpoint?
+        ) throws -> Endpoint {
+            guard let flow = flows.first else { return next }
             if case .loopBreak(let syntax) = flow { return try breakTarget(loopExit, source: syntax) }
+            if case .call(let invocation, let binding) = flow, let callee = procedures[invocation.name] {
+                let then = try endpoint(of: flows.dropFirst(), fallingThroughTo: next, breakingTo: loopExit)
+                return try call(invocation, binding: binding, callee: callee, then: then)
+            }
             guard let invocation = flow.firstInvocation else { return exit }
             return .step(try step(for: invocation).label)
+        }
+
+        private mutating func call(_ invocation: Invocation, binding: TokenSyntax?, callee: Callee, then: Endpoint) throws -> Endpoint {
+            guard binding == nil else {
+                throw SourceParseDiagnostic(message: "A procedure returns nothing. Await it without `let`.", source: invocation.call)
+            }
+            switch then {
+            case .call:
+                throw SourceParseDiagnostic(message: "Await a step between two procedure calls.", source: invocation.call)
+            case .returning:
+                throw SourceParseDiagnostic(message: "Await a step after the last procedure call of a procedure.", source: invocation.call)
+            case .step, .done:
+                break
+            }
+            if let earlier = calls[callee.name], earlier.source.id != invocation.call.id {
+                throw SourceParseDiagnostic(message: "Await each procedure at one place.", source: invocation.call)
+            }
+            let arguments = invocation.call.arguments
+            guard arguments.map({ $0.label?.sourceIdentifierName }) == callee.parameterLabels,
+                  arguments.count == callee.parameterTypes.count else {
+                throw SourceParseDiagnostic(message: "Await '\(invocation.name)' with its declared argument labels.", source: invocation.call)
+            }
+            let values = try zip(arguments, callee.parameterTypes).map { argument, type in
+                try procedureArgument(argument, type: type)
+            }
+            calls[callee.name] = (then, invocation.call)
+            return .call(target: callee.name, arguments: values)
+        }
+
+        /// What a call passes: the process identifier, a parameter of the calling procedure, or a literal.
+        /// The process function does not read the state, so these are all the values it has.
+        private func procedureArgument(_ argument: LabeledExprSyntax, type: CompiledValueType) throws -> StateExpr {
+            let expression = argument.expression
+            if let name = ProcessFlow.referenceName(in: expression) {
+                if name == processParameter { return .currentProcess }
+                if let parameter = procedureParameters[name], parameter.type == type { return parameter.expression }
+            } else if type == .int, let literal = expression.as(IntegerLiteralExprSyntax.self),
+                      let value = Int(literal.literal.text.replacingOccurrences(of: "_", with: "")) {
+                return .value(.int(value))
+            } else if type == .bool, let literal = expression.as(BooleanLiteralExprSyntax.self) {
+                return .value(.bool(literal.literal.tokenKind == .keyword(.true)))
+            } else if type == .string, let literal = expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue {
+                return .value(.string(literal))
+            }
+            throw SourceParseDiagnostic(message: "Pass the process identifier, a procedure parameter or a literal to a procedure.",
+                source: argument)
         }
 
         private func breakTarget(_ target: Endpoint?, source: BreakStmtSyntax) throws -> Endpoint {

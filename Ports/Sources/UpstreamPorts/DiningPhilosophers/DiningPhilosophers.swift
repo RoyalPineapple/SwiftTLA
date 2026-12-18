@@ -86,14 +86,14 @@ package struct DiningPhilosophersModel {
         Set(forks.keys) == Set(seats) && seats.allSatisfy { seat in seats.contains(forks[seat]!.holder) }
             && Set(philosopher.keys) == Set(seats)
             && seats.allSatisfy { seat in
-                position(of: seat) == .takeTurn || position(of: seat) == .think || position(of: seat) == .eat
+                position[seat] == .takeTurn || position[seat] == .think || position[seat] == .eat
             }
     }
 
     @Invariant("ExclusiveAccess") var exclusiveAccess: Bool {
         seats.allSatisfy { seat in
             let right = seat == tableSize ? 1 : seat + 1
-            return seat == right || !(position(of: seat) == .eat && position(of: right) == .eat)
+            return seat == right || !(position[seat] == .eat && position[right] == .eat)
         }
     }
 

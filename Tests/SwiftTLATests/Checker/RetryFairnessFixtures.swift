@@ -33,7 +33,7 @@ struct RetryFairnessFamily {
 
     @Temporal("RightPulses") var rightPulses: TemporalProperty { .eventually(pulsing.contains(2)) }
     @Temporal("AllFinish") var allFinish: TemporalProperty {
-        .eventually(workers.allSatisfy { worker in isFinished(of: worker) })
+        .eventually(workers.allSatisfy { worker in position[worker] == .finished })
     }
 }
 
@@ -71,5 +71,5 @@ struct IntermittentRetryFairness {
     }
 
     @Fairness var retryScheduling: FairnessRule<Action> { .weak(.retry) }
-    @Temporal("Finishes") var finishes: TemporalProperty { .eventually(isFinished) }
+    @Temporal("Finishes") var finishes: TemporalProperty { .eventually(position == .finished) }
 }

@@ -53,12 +53,13 @@ population with one `@In` parameter and passes its member ID as the first
 argument to each turn. Write process control with supported awaited conditions
 and loops. Put state updates inside the turns.
 
-Use a result-free `@Procedure` when a turn needs to call framed code and resume
-at its continuation. A synchronous procedure supplies one turn. An `async`
-procedure awaits its own labeled turns. Call the procedure at the end of the
-calling turn and use `await` for an `async` procedure. Supported procedure
-parameters are `Int`, `Bool`, and `String`. The compiler owns the procedure
-frame and process position. Use `@TLAName` to preserve a turn's formal label
+A procedure is a result-free `async` instance method that awaits turns. It
+needs no mark: the `@Process` function is the entry procedure. Await a
+procedure right after a turn. The call ends that turn, and the procedure
+returns to the next awaited turn. Await each procedure at one place. Pass it
+the process ID, a parameter of the calling procedure or a literal. Supported
+procedure parameters are `Int`, `Bool`, and `String`. The compiler owns the
+procedure frame and process position. Use `@TLAName` to preserve a turn's formal label
 and `@TLAModel(named:)` to preserve the formal module name.
 
 ## Compiler outcomes
@@ -78,4 +79,3 @@ properties covered by that run.
 - ``TLAModel(refinementTarget:named:effects:)``
 - ``Action(_:)``
 - ``Process(_:label:)``
-- ``Procedure(_:)``
