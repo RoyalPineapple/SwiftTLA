@@ -34,11 +34,11 @@ struct StutteringRefinementSource {
 
     @TLAName("Full") @Refinement
     var full: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
-        get throws { (configuration: try .init(N: 1), state: .init(value: value)) }
+        get throws { (configuration: .init(N: 1), state: .init(value: value)) }
     }
 
     @TLAName("Safety") @Refinement(behavior: .initialAndNext)
     var safety: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
-        get throws { (configuration: try .init(N: 1), state: .init(value: value)) }
+        get throws { (configuration: .init(N: 1), state: .init(value: value)) }
     }
 }

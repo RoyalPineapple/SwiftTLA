@@ -100,14 +100,14 @@ struct ProcessMemberModelTests {
         #expect(outputs.isEmpty)
 
         // `send(_:)` takes the same steps.
-        var run = try Office.Interleaving.makeMachine()
-        #expect(try run.send(.post).isEmpty)
-        #expect(run.snapshot == office.snapshot)
-        #expect(try run._systemModel().worker.position == .finished)
+        var sent = try Office.Interleaving.makeMachine()
+        #expect(try sent.send(.post).isEmpty)
+        #expect(sent.snapshot == office.snapshot)
+        #expect(try sent._systemModel().worker.position == .finished)
         // The second job is delivered and held: the process has finished.
-        #expect(try run.send(.post).isEmpty)
-        #expect(try run._systemModel().worker.jobs == 1)
-        #expect(run.snapshot.queues.map(\.count) == [0])
+        #expect(try sent.send(.post).isEmpty)
+        #expect(try sent._systemModel().worker.jobs == 1)
+        #expect(sent.snapshot.queues.map(\.count) == [0])
 
         // One wall further in, the run is the same.
         var nested = try NestedOffice.Interleaving.makeMachine()

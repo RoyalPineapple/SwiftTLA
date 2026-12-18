@@ -7,7 +7,7 @@ import Testing
 @Suite struct ParameterDeclarationNamesTests {
     @Test("exact upstream names survive configuration, execution and formal export")
     func exactNamesAcrossGeneratedMachine() throws {
-        let configuration = try UpstreamDeclarationNames.Configuration(writers: [1, 2])
+        let configuration = UpstreamDeclarationNames.Configuration(writers: [1, 2])
         let scenario = try #require(UpstreamDeclarationNames.scenarios().first)
         #expect(scenario.configuration == configuration)
         var machine = try UpstreamDeclarationNames.Machine.makeMachine(configuration: configuration)

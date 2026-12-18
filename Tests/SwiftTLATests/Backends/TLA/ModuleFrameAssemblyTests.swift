@@ -11,7 +11,7 @@ import UpstreamParity
 struct ModuleFrameAssemblyTests {
     @Test("a linked generated refinement is a definition block the module frame writes before its terminator")
     func frameWritesLinkedRefinement() throws {
-        let configuration = try FairRefinementTarget.Configuration(N: 1)
+        let configuration = FairRefinementTarget.Configuration(N: 1)
         let concreteField = try #require(ConfiguredCounter.State.fieldIdentities[\ConfiguredCounter.State.value]?.formalName)
         let renderedTarget = try compiledFixture(FairRefinementTarget.self, in: "GeneratedRefinementBehaviorFixtures.swift")
             .render(configuration: configuration)

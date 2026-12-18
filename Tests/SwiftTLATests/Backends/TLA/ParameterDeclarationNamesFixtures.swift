@@ -20,7 +20,7 @@ struct LabeledParametersModel {
     }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("oneVisit", label: "One visit", configuration: try .init(limit: 1, enabled: true), checking: [])]
+        [.run("oneVisit", label: "One visit", configuration: .init(limit: 1, enabled: true), checking: [])]
     }
 }
 
@@ -40,7 +40,7 @@ struct UpstreamDeclarationNames {
     @TLAName("Unpublished") @Invariant var unpublished: Bool { nextSequence == 0 }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("TwoWriters", configuration: try .init(writers: [1, 2]), checking: Set(Machine.Property.allCases))]
+        [.run("TwoWriters", configuration: .init(writers: [1, 2]), checking: Set(Machine.Property.allCases))]
     }
 }
 
@@ -68,8 +68,8 @@ struct ParameterAndModelValueNames {
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [
-            .run("Same", configuration: try .init(leader: .leader), checking: Set(Machine.Property.allCases)),
-            .run("Different", configuration: try .init(leader: .other), checking: Set(Machine.Property.allCases))
+            .run("Same", configuration: .init(leader: .leader), checking: Set(Machine.Property.allCases)),
+            .run("Different", configuration: .init(leader: .other), checking: Set(Machine.Property.allCases))
         ]
     }
 }

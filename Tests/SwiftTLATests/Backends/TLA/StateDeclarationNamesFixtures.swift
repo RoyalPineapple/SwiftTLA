@@ -4,7 +4,7 @@ import SwiftTLAMacros
 /// `Init` occupies a formal behavior name, so its formal name is renamed while its Swift name stays.
 @TLAName("BoundStateNames") @TLAModel
 struct BoundStateNamesModel {
-    @TLAName(label: "Current text") private(set) var text = "payload"
+    @TLAName(label: "Current text") private(set) var text: String = "payload"
     @TLAName(label: "Current text") private(set) var Init: Int = #anyOf(0...1)
     @TLAName(label: "Visited?") private(set) var seen = false
 
@@ -21,7 +21,7 @@ struct BoundStateNamesModel {
 struct EscapedStateNamesModel {
     let `switch`: Int
 
-    private(set) var `repeat` = "payload"
+    private(set) var `repeat`: String = "payload"
     private(set) var `default`: Int
     private(set) var `case` = false
 

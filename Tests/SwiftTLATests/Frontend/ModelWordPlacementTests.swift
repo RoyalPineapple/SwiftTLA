@@ -64,7 +64,7 @@ struct ModelWordPlacementTests {
             + "or in the model's `init`."),
         ("func pick() -> Int { #choose(from: [1, 2], { $0 > 1 }) }",
          "Write the test as a trailing closure: `#choose(from: members) { $0 > 1 }`.")
-    ])
+    ] as [(String, String)])
     func refusedPlacement(member: String, message: String) {
         let (_, messages) = expand("""
             struct M {

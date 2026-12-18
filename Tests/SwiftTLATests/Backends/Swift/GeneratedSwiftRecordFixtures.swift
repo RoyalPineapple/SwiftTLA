@@ -19,7 +19,7 @@ struct GeneratedSwiftRecord {
     typealias Swift = GeneratedSwiftRecordUnusedHelper
     typealias Array = GeneratedSwiftRecordUnusedHelper
 
-    private(set) var packet = Packet(count: 0, ready: false)
+    private(set) var packet: Packet = Packet(count: 0, ready: false)
     private(set) var previousCount = -1
     private(set) var history: [Packet] = [Packet(count: 0, ready: false)]
     private(set) var archive: FormalSet<Packet> = [Packet(count: 0, ready: false), Packet(count: 1, ready: false)]

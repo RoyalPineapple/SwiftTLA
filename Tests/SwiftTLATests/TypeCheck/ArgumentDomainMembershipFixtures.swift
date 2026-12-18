@@ -159,7 +159,7 @@ struct UnorderedArgumentDomains {
 
     let sizes: Set<Int>
     private(set) var last = 0
-    private(set) var light = Light.red
+    private(set) var light: Light = Light.red
 
     var largeSizes: Set<Int> { sizes.filter { size in size > 1 } }
 

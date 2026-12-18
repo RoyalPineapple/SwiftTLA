@@ -203,7 +203,7 @@ struct ConditionalChoiceConditionFailure {
     }
 
     @Step private mutating func select() {
-        if #choose(from: Set<Bool>([true])) { _ in false } {
+        if (#choose(from: Set<Bool>([true])) { _ in false }) {
             selected = 1
         } else {
             selected = 2

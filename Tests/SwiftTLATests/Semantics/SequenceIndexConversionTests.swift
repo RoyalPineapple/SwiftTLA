@@ -54,8 +54,8 @@ struct SequenceIndexConversionTests {
         }
 
         let preferred = try Model.Machine.makeMachine()
-        #expect(preferred.state == Model.State.initial)
-        var other = Model.State.initial
+        #expect(preferred.state == Model.initial)
+        var other = Model.initial
         other.marked = true
         let selected = try Model.Machine.makeMachine(other)
         #expect(selected.state == other)
