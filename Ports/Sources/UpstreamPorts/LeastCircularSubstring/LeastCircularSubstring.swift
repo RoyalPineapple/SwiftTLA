@@ -51,40 +51,40 @@ package struct LeastCircularSubstringModel {
     private var candidateCharacter: Int { input[(bestStart + matched + 1) % length]! }
 
     @TLAName("L3")
-    private func checkCursor() -> Bool { cursor < length * 2 }
+    @Step private func checkCursor() -> Bool { cursor < length * 2 }
 
     @TLAName("L5")
-    private mutating func readFailureLink() { matched = failureLinks[cursor - bestStart - 1]! }
+    @Step private mutating func readFailureLink() { matched = failureLinks[cursor - bestStart - 1]! }
 
     @TLAName("L6")
-    private func compareAfterMatch() -> Bool { currentCharacter != candidateCharacter && matched != -1 }
+    @Step private func compareAfterMatch() -> Bool { currentCharacter != candidateCharacter && matched != -1 }
 
     @TLAName("L7")
-    private func compareRotations() -> Bool { currentCharacter < candidateCharacter }
+    @Step private func compareRotations() -> Bool { currentCharacter < candidateCharacter }
 
     @TLAName("L8")
-    private mutating func shiftCandidate() { bestStart = cursor - matched - 1 }
+    @Step private mutating func shiftCandidate() { bestStart = cursor - matched - 1 }
 
     @TLAName("L9")
-    private mutating func followFailureLink() { matched = failureLinks[matched]! }
+    @Step private mutating func followFailureLink() { matched = failureLinks[matched]! }
 
     @TLAName("L10")
-    private func compareFirstCharacter() -> Bool { currentCharacter != candidateCharacter && matched == -1 }
+    @Step private func compareFirstCharacter() -> Bool { currentCharacter != candidateCharacter && matched == -1 }
 
     @TLAName("L11")
-    private func compareStarts() -> Bool { currentCharacter < candidateCharacter }
+    @Step private func compareStarts() -> Bool { currentCharacter < candidateCharacter }
 
     @TLAName("L12")
-    private mutating func replaceCandidate() { bestStart = cursor }
+    @Step private mutating func replaceCandidate() { bestStart = cursor }
 
     @TLAName("L13")
-    private mutating func clearFailureLink() { failureLinks[cursor - bestStart] = -1 }
+    @Step private mutating func clearFailureLink() { failureLinks[cursor - bestStart] = -1 }
 
     @TLAName("L14")
-    private mutating func extendMatch() { failureLinks[cursor - bestStart] = matched + 1 }
+    @Step private mutating func extendMatch() { failureLinks[cursor - bestStart] = matched + 1 }
 
     @TLAName("LVR")
-    private mutating func advanceCursor() { cursor += 1 }
+    @Step private mutating func advanceCursor() { cursor += 1 }
 
     @TLAName("TypeInvariant") @Invariant var validState: Bool {
         let positions = 0...(length * 2)

@@ -10,5 +10,5 @@ struct InvalidMutableProcessPopulationModel {
         try await advance(device)
     }
 
-    private mutating func advance(_ device: String) {}
+    @Step private mutating func advance(_ device: String) {}
 }

@@ -28,7 +28,7 @@ struct OrderedAssignmentLoweringTests {
                     try await step()
                 }
 
-                mutating func step() { first = second }
+                @Step mutating func step() { first = second }
             }
             """, declarationNamed: "OtherIntInitializer")
         let program = model.program
@@ -134,7 +134,7 @@ struct OrderedAssignmentLoweringTests {
                 try await finish()
             }
 
-            @TLAName("Read") mutating func readNext() -> Progress<Bool> {
+            @TLAName("Read") @Step mutating func readNext() -> Progress<Bool> {
                 if limit > 1 {
                     cursor = limit - 1
                     limit -= 1
@@ -144,7 +144,7 @@ struct OrderedAssignmentLoweringTests {
                 }
             }
 
-            @TLAName("Exchange") mutating func exchange() {
+            @TLAName("Exchange") @Step mutating func exchange() {
                 let left = items[cursor - 1]
                 let right = items[cursor]
                 items.swapAt(cursor - 1, cursor)
@@ -152,7 +152,7 @@ struct OrderedAssignmentLoweringTests {
                 result = right * 2
             }
 
-            func finish() {}
+            @Step func finish() {}
         }
         """
         let parsed = try CompiledModel(source: authored, declarationNamed: "ProcessOrderControl").parsedSpecification
@@ -535,7 +535,7 @@ struct OrderedAssignmentLoweringTests {
                     try await step()
                 }
 
-                mutating func step() { value += 1 }
+                @Step mutating func step() { value += 1 }
 
                 @Invariant var selected: Bool { true }
                 @Invariant var omitted: Bool { false }

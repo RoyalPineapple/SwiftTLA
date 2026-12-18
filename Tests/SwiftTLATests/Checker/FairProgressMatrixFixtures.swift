@@ -5,9 +5,9 @@ import SwiftTLAMacros
 struct FairProgressMatrix {
     private(set) var position: Int = 0
 
-    @TLADomain(IntRange(0, through: 2)) let rule: Int
-    @TLADomain(IntRange(2, through: 3)) let stateLimit: Int
-    @TLADomain(IntRange(2, through: 3)) let edgeLimit: Int
+    let rule: Int
+    let stateLimit: Int
+    let edgeLimit: Int
 
     @Action mutating func freeStep() throws {
         try require(rule == 0 && position < 3)

@@ -30,7 +30,7 @@ struct AuthoredClaimProcess {
         while try await tick() {}
     }
 
-    private mutating func tick() -> Bool {
+    @Step private mutating func tick() -> Bool {
         let more = count < 2
         if more { count += 1 }
         return more

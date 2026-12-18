@@ -10,8 +10,8 @@ struct DependentRecordSetTests {
     func generatedDomains() throws {
         typealias Run = DependentRecordSetModel.Machine.ValidationScenario
         let scenarios = [
-            Run.run("zero", label: "Zero", configuration: try .init(maximum: 0), checking: []),
-            Run.run("four", label: "Four", configuration: try .init(maximum: 4), checking: []),
+            Run.run("zero", label: "Zero", configuration: .init(maximum: 0), checking: []),
+            Run.run("four", label: "Four", configuration: .init(maximum: 4), checking: []),
         ]
         #expect(scenarios.count == 2)
         for (scenario, maximum) in zip(scenarios, [0, 4]) {

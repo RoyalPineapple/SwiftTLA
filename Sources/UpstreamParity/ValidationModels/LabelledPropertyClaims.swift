@@ -9,7 +9,7 @@ package struct LabelledPropertyClaims {
         while true { try await stay() }
     }
 
-    @TLAName("stay") private func stay() {}
+    @TLAName("stay") @Step private func stay() {}
 
     @Invariant @TLAName(label: "Safety / progress") var safe: Bool { value == 1 }
     @Reachable @TLAName(label: "Safety / progress") var reachable: Bool { value == 0 }

@@ -25,10 +25,10 @@ package struct InternalMemoryModel {
     }
     package typealias Request = OneOf<Read, Write>
     package typealias Message = OneOf<Request, Atom>
-    @TLAName("Proc") @TLADomain(Subsets(of: Set<Atom>([Atom.p1, Atom.p2]))) package let processes: Set<Atom>
-    @TLAName("Adr") @TLADomain(Subsets(of: Set<Atom>([Atom.a1, Atom.a2, Atom.a3]))) package let addresses: Set<Atom>
-    @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
-    @TLAName("NoVal_1") @TLADomain(Set<Atom>([Atom.noVal])) package let noValue: Atom
+    @TLAName("Proc") package let processes: Set<Atom>
+    @TLAName("Adr") package let addresses: Set<Atom>
+    @TLAName("Val") package let values: Set<Atom>
+    @TLAName("NoVal_1") package let noValue: Atom
 
     @TLAName("mem") private(set) package var memory: [Atom: Atom]
     @TLAName("ctl") private(set) package var requestPhase: [Atom: String]
@@ -127,7 +127,7 @@ package enum InternalMemoryChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                      configuration: .init(processes: [.p1, .p2], addresses: [.a1, .a2, .a3], values: [.v1, .v2], noValue: .noVal),
                      checking: [.TypeInvariant],
                      fairness: .ISpec)
@@ -136,7 +136,7 @@ package enum InternalMemoryChecks {
 
     package static var live: Run {
         get throws {
-            try .run("Live",
+            .run("Live",
                      configuration: .init(processes: [.p1, .p2], addresses: [.a1, .a2, .a3], values: [.v1, .v2], noValue: .noVal),
                      checking: [.LivenessProperty, .Liveness])
         }

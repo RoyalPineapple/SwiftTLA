@@ -13,7 +13,8 @@ struct Knob {
     @Action mutating func turn() throws {
         try require(level < 2)
         level += 1
-        effects.turned(level: level, loud: level == 2)
+        let loud = level == 2
+        effects.turned(level: level, loud: loud)
     }
 }
 
@@ -23,9 +24,9 @@ struct Dial {
     fileprivate(set) var shown = 0
     fileprivate(set) var loud = false
 
-    @Action mutating func show(@In(0...2) level: Int, loud: Bool) {
+    @Action mutating func show(@In(0...2) level: Int, loud isLoud: Bool) {
         shown = level
-        self.loud = loud
+        loud = isLoud
     }
 }
 

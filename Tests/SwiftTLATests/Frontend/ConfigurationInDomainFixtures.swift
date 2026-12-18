@@ -15,10 +15,10 @@ struct InRouteCounter {
     @Invariant var withinRoute: Bool { value <= route }
 }
 
-/// `InRouteCounter` with the same values written as a formal set.
+/// `InRouteCounter` with no `@In`: the value is only given.
 @TLAModel
-struct FormalDomainRouteCounter {
-    @TLADomain(Set<Int>([0, 1, 2])) let route: Int
+struct PlainRouteCounter {
+    let route: Int
     private(set) var value = 0
 
     @Action mutating func advance() throws {

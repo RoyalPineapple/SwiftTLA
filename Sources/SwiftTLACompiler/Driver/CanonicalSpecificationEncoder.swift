@@ -44,7 +44,9 @@ struct CanonicalSpecificationEncoder {
         }
         if !spec.parameters.isEmpty {
             let parameters = spec.parameters.map {
-                node("parameter", [$0.reference.name, $0.swiftType, canonicalExpression($0.domain)] + ($0.reference.tlaName.map { [$0] } ?? []))
+                // A parameter with no domain encodes `given`: its value is always supplied.
+                let domain = $0.domain.map { canonicalExpression($0) } ?? node("given", [])
+                return node("parameter", [$0.reference.name, $0.swiftType, domain] + ($0.reference.tlaName.map { [$0] } ?? []))
             }
             list("parameters", parameters) { $0 }
         }

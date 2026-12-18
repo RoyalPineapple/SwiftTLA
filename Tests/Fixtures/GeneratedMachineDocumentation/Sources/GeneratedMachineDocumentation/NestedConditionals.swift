@@ -8,7 +8,7 @@ struct NestedConditionals {
 
     @Process("nested") private static func nested() async throws { try await advance() }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         if depth >= 1 {
             if depth >= 2 {
                 if depth >= 3 {

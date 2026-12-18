@@ -61,7 +61,7 @@ struct DirectCopyWrites {
         try await copy()
     }
 
-    private mutating func copy() {
+    @Step private mutating func copy() {
         x = second
         y = x
         first = y

@@ -8,7 +8,7 @@ struct DependentRecordSetModel {
         let second: Int
     }
 
-    @TLADomain(IntRange(0, through: 4)) package let maximum: Int
+    package let maximum: Int
 
     private(set) var pair: Pair
 

@@ -11,7 +11,7 @@ struct NativePropertyIdentityModel {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         count = 1
     }
 
@@ -29,7 +29,7 @@ struct NativePropertylessModel {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         count = 1
     }
 }

@@ -43,7 +43,7 @@ struct StructuredCarModel {
         try await open(process)
     }
 
-    private mutating func open(_ car: Car) throws {
+    @Step private mutating func open(_ car: Car) throws {
         try require(cars[car]!.door == Door.closed)
         cars[car]!.door = Door.open
     }

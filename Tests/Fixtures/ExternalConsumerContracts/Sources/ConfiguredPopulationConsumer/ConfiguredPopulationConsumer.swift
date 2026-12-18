@@ -11,8 +11,7 @@ struct DeviceContract {
         static let finiteValues = allCases
     }
 
-    @TLADomain(NonEmptySubsets(of: Set<DeviceID>([.east, .west]).assuming(Set<DeviceID>.self)))
-    let devices: Set<DeviceID>
+    @In(Set<Set<DeviceID>>([[.east], [.west], [.east, .west]])) let devices: Set<DeviceID>
     private(set) var phase: [DeviceID: Int]
 
     init(devices: Set<DeviceID>) {
@@ -25,7 +24,7 @@ struct DeviceContract {
         while true { try await advance(device) }
     }
 
-    @TLAName("advance") private mutating func advance(_ device: DeviceID) {
+    @TLAName("advance") @Step private mutating func advance(_ device: DeviceID) {
         phase[device] = phase[device]! + 1
     }
 

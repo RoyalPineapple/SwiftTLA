@@ -4,7 +4,7 @@ import SwiftTLAMacros
 /// Each member of `nodes` visits again and again; `visited` is each member's own flag.
 @TLAModel
 struct ScopedInvariantMachine {
-    @TLADomain(Set<Set<Int>>([Set<Int>([1, 2])])) let nodes: Set<Int>
+    let nodes: Set<Int>
 
     private(set) var value: Int = 0
     @Control private(set) var visited: [Int: Bool]
@@ -19,7 +19,7 @@ struct ScopedInvariantMachine {
         while true { try await visit(member) }
     }
 
-    @TLAName("visit") private mutating func visit(_ member: Int) {
+    @TLAName("visit") @Step private mutating func visit(_ member: Int) {
         visited[member] = true
     }
 
@@ -29,9 +29,9 @@ struct ScopedInvariantMachine {
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
         [
-            .run("all", label: "All", configuration: try .init(nodes: [1, 2]), checking: [.stable, .top],
+            .run("all", label: "All", configuration: .init(nodes: [1, 2]), checking: [.stable, .top],
                  expectingViolations: [.unvisited]),
-            .run("selected", label: "Selected", configuration: try .init(nodes: [1, 2]), checking: [.stable, .top])
+            .run("selected", label: "Selected", configuration: .init(nodes: [1, 2]), checking: [.stable, .top])
         ]
     }
 }

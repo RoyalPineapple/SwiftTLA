@@ -13,7 +13,7 @@ package struct DijkstraScholtenModel {
     }
     @TLAName("Procs") package let processes: Set<Node>
     @TLAName("Leader") package let leader: Node
-    @TLAName("Edges") @TLADomain(Subsets(of: Sequences(of: Node.all, lengths: IntRange(2, through: 2)).assuming(Set<[Node]>.self)))
+    @TLAName("Edges")
     package let edges: Set<[Node]>
     @TLAName("MaxCounter") package let counterLimit: Int
 
@@ -160,7 +160,7 @@ package enum DijkstraScholtenChecks {
 
     package static var counters: Run {
         get throws {
-            try .run("Counters",
+            .run("Counters",
                      configuration: .init(processes: [.leader, .p1, .p2, .p3], leader: .leader, edges: [[.leader, .p1], [.p1, .p2], [.p2, .p1], [.p2, .p3]], counterLimit: 3),
                      checking: [.TypeOK, .CountersConsistent, .TreeWithRoot, .DT1Inv, .DT2],
                      deadlock: nil)
@@ -169,7 +169,7 @@ package enum DijkstraScholtenChecks {
 
     package static var twoProcesses: Run {
         get throws {
-            try .run("TwoProcesses",
+            .run("TwoProcesses",
                      configuration: .init(processes: [.leader, .p3], leader: .leader, edges: [[.leader, .p3]], counterLimit: 4),
                      checking: [.TypeOK, .CountersConsistent, .TreeWithRoot, .DT1Inv, .DT2],
                      deadlock: nil)
@@ -183,7 +183,7 @@ package enum DijkstraScholtenChecks {
     // forever violates DT2.
     package static var unfairTwoProcesses: Run {
         get throws {
-            try .run("UnfairTwoProcesses",
+            .run("UnfairTwoProcesses",
                      configuration: .init(processes: [.leader, .p3], leader: .leader, edges: [[.leader, .p3]], counterLimit: 4),
                      checking: [.TypeOK, .CountersConsistent, .TreeWithRoot, .DT1Inv],
                      expectingViolations: [.DT2],

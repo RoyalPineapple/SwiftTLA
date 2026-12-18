@@ -10,7 +10,7 @@ struct GuardedEndlessLoop {
         while true { try await advance() }
     }
 
-    private mutating func advance() throws {
+    @Step private mutating func advance() throws {
         try require(value < 1)
         value += 1
     }
@@ -25,7 +25,7 @@ struct FinishingLoop {
         while try await advance() {}
     }
 
-    private mutating func advance() -> Bool {
+    @Step private mutating func advance() -> Bool {
         if value < 1 {
             value += 1
             return true

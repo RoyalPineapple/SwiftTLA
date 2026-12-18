@@ -5,7 +5,7 @@ import SwiftTLAMacros
 package struct NonEmptySubsetSelectionModel: Sendable {
     enum Location: String, CaseIterable { case keep; case done = "Done" }
 
-    @TLADomain(Set<Set<Int>>([Set<Int>([1, 2]), Set<Int>([1, 2, 3])])) package let members: Set<Int>
+    package let members: Set<Int>
     private(set) package var selectedKeys: Set<Int>
     @Control private(set) var pc: Location = .keep
 
@@ -24,7 +24,7 @@ package struct NonEmptySubsetSelectionModel: Sendable {
     }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
-        try [
+        [
             .run("twoMembers", configuration: .init(members: [1, 2]), checking: []),
             .run("threeMembers", configuration: .init(members: [1, 2, 3]), checking: [])
         ]

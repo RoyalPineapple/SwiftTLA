@@ -269,8 +269,8 @@ struct Worker {
         try await start()                             // inside steps: only the system takes them
         try await finish()
     }
-    private mutating func start() throws { try require(jobs > 0); jobs -= 1 }
-    private mutating func finish() { done += 1 }
+    @Step private mutating func start() throws { try require(jobs > 0); jobs -= 1 }
+    @Step private mutating func finish() { done += 1 }
 }
 
 @TLAModel

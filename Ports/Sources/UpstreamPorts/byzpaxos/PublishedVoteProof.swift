@@ -17,10 +17,8 @@ package struct PublishedVoteProofModel {
 
     @TLAName("Value") package let value: Set<Proposal>
     @TLAName("Acceptor") package let acceptor: Set<Voter>
-    @TLAName("Ballot") @TLADomain(Set<Set<Int>>([Set([0, 1, 2])])) package let ballot: Set<Int>
-    @TLAName("Quorum") @TLADomain(Set<Set<Set<Voter>>>([
-            Set<Set<Voter>>([[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]])
-        ])) package let quorum: Set<Set<Voter>>
+    @TLAName("Ballot") package let ballot: Set<Int>
+    @TLAName("Quorum") package let quorum: Set<Set<Voter>>
 
     private(set) package var votes: [Voter: Set<Pair<Int, Proposal>>]
     private(set) package var maxBal: [Voter: Int]
@@ -155,7 +153,7 @@ package enum PublishedVoteProofChecks {
 
     package static var published: Run {
         get throws {
-            try .run("published",
+            .run("published",
                      configuration: .init(value: [.one, .two], acceptor: [.a1, .a2, .a3], ballot: [0, 1, 2], quorum: [[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]]),
                      checking: [.TypeOK, .VInv1, .VInv2, .VInv3, .VInv4, .Refines],
                      deadlock: nil)

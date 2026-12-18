@@ -36,7 +36,7 @@ struct ProgressAliasBindingModel {
         try await finish()
     }
 
-    private mutating func advance() -> Retry {
+    @Step private mutating func advance() -> Retry {
         if value == 0 {
             value = 1
             return .pending
@@ -45,6 +45,6 @@ struct ProgressAliasBindingModel {
         }
     }
 
-    private mutating func finish() { value = 2 }
+    @Step private mutating func finish() { value = 2 }
 }
 

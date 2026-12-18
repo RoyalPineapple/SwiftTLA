@@ -36,11 +36,11 @@ package struct InnerSerialModel {
         package let source: Origin
     }
     package typealias QueueEntry = OneOf<Operation, ReadOperation>
-    @TLAName("Proc") @TLADomain(Subsets(of: Set<Atom>([Atom.p1, Atom.p2]))) package let processes: Set<Atom>
-    @TLAName("Reg") @TLADomain(Subsets(of: Set<Atom>([Atom.r1]))) package let registers: Set<Atom>
-    @TLAName("Adr") @TLADomain(Subsets(of: Set<Atom>([Atom.a1]))) package let addresses: Set<Atom>
-    @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
-    @TLAName("InitWr_1") @TLADomain(Set<Atom>([Atom.initWr])) package let initialWrite: Atom
+    @TLAName("Proc") package let processes: Set<Atom>
+    @TLAName("Reg") package let registers: Set<Atom>
+    @TLAName("Adr") package let addresses: Set<Atom>
+    @TLAName("Val") package let values: Set<Atom>
+    @TLAName("InitWr_1") package let initialWrite: Atom
     @TLAName("MaxQLen") package let maxQueueLength: Int
 
     @TLAName("regFile") private(set) package var registerFile: [Atom: [Atom: RegisterValue]]
@@ -243,7 +243,7 @@ package enum InnerSerialChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                      configuration: .init(processes: [.p1, .p2], registers: [.r1], addresses: [.a1], values: [.v1, .v2], initialWrite: .initWr, maxQueueLength: 1),
                      checking: [.DataInvariant, .AlwaysResponds])
         }

@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct DieHardestModel {
-    @TLAName("Capacities") @TLADomain(Set<[[String: Int]]>([[["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]]])) package let capacities: [[String: Int]]
+    @TLAName("Capacities") package let capacities: [[String: Int]]
     @TLAName("Goal") package let goal: Int
     static let copies = 1...2
     /// 0 fills a jug, 1 empties it, 2 pours it into another.
@@ -81,7 +81,7 @@ package enum DieHardestChecks {
 
     package static var mcDieHardest: Run {
         get throws {
-            try .run("MCDieHardest",
+            .run("MCDieHardest",
                      configuration: .init(capacities: [["j1": 5, "j2": 3], ["j1": 5, "j2": 3, "j3": 3]], goal: 4),
                      checking: [],
                      expectingViolations: [.NotSolved],

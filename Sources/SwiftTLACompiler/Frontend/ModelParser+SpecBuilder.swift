@@ -202,47 +202,28 @@ extension ParserSession {
         for field in configurationFields {
             let reference = ParameterReference(name: field.name, tlaName: field.tlaName, displayLabel: field.displayLabel,
                 sourceOffset: field.identifier.positionAfterSkippingLeadingTrivia.utf8Offset, sourceLength: field.identifier.trimmedLength.utf8Length)
+            guard let shape = try? field.resolvedType(using: sourceTypeResolver) else {
+                components.diagnostics.append(.init(message: "Invalid Configuration input type.", source: field.identifier))
+                continue
+            }
             var domainScope = sourceScope
-            if case .expression(let index, let binder) = field.domainDependency {
-                guard let earlier = configurationParameters[configurationFields[index].name] else {
+            if let dependency = field.domainDependency {
+                guard let earlier = configurationParameters[configurationFields[dependency.input].name] else {
                     components.diagnostics.append(.init(message: "The domain input must be an earlier Configuration field.", source: field.identifier))
                     continue
                 }
-                domainScope = domainScope.extending(binding: binder, to: .parameter(earlier.reference), shape: earlier.type)
+                domainScope = domainScope.extending(binding: dependency.binder, to: .parameter(earlier.reference), shape: earlier.type)
             }
-            let domainExpression: StateExpr?
-            if let syntax = field.configurationDomain, field.domainIsCollection {
+            // A field without `@In` has no domain: its value is always given.
+            var domain: StateExpr?
+            if let syntax = field.configurationDomain {
                 // `@In(values)` means what it means on a parameter: a finite collection of the field's type.
-                let choice = choiceDomain(syntax, scope: domainScope)
-                guard let choice, choice.element == (try? field.resolvedType(using: sourceTypeResolver)) else {
+                guard let choice = choiceDomain(syntax, scope: domainScope), choice.element == shape else {
                     components.diagnostics.append(.init(
                         message: "The values in `@In` on '\(field.name)' are a finite collection of the field's type.", source: syntax))
                     continue
                 }
-                domainExpression = choice.domain
-            } else if let syntax = field.configurationDomain {
-                domainExpression = decodeTypedFacadeValue(syntax, scope: domainScope)
-            } else {
-                domainExpression = field.implicitDomain?.expression(using: sourceTypeResolver) { name in
-                    guard let info = enumDefinition(named: name), info.isFiniteDomain else { return nil }
-                    return info.finiteValues
-                }
-            }
-            guard var domain = domainExpression,
-                  let shape = try? field.resolvedType(using: sourceTypeResolver) else {
-                components.diagnostics.append(.init(message: "Invalid Configuration input domain.", source: field.identifier))
-                continue
-            }
-            if case .named(let name) = shape, enumDefinition(named: name)?.isFiniteDomain != true {
-                components.diagnostics.append(.init(message: "A named Configuration input requires a finite enum domain.", source: field.identifier))
-                continue
-            }
-            if case .keys(let index) = field.domainDependency {
-                guard let (input, _) = configurationParameters[configurationFields[index].name] else {
-                    components.diagnostics.append(.init(message: "The dictionary keys must be an earlier Configuration input.", source: field.identifier))
-                    continue
-                }
-                domain = .functionSet(.parameter(input), domain)
+                domain = choice.domain
             }
             components.parameters.append(.init(reference: reference, swiftType: field.type, domain: domain))
             configurationParameters[field.name] = (reference, shape)
@@ -362,13 +343,10 @@ extension ParserSession {
                     continue
                 }
                 let typeName = base.trimmedDescription
-                let domain: StateExpr?
-                if let argument = call.arguments.first(where: { $0.label?.text == "in" }) {
-                    domain = decodeTypedFacadeValue(argument.expression, scope: sourceScope)
-                } else if typeName == "Bool" || typeName == "Swift.Bool" {
-                    domain = .setLiteral([.value(.bool(false)), .value(.bool(true))])
-                } else { domain = nil }
-                guard let domain else {
+                // A parameter without `in:` has no domain: its value is always given.
+                let written = call.arguments.first(where: { $0.label?.text == "in" })
+                let domain = written.flatMap { decodeTypedFacadeValue($0.expression, scope: sourceScope) }
+                if written != nil, domain == nil {
                     components.diagnostics.append(.init(message: "A parameter requires a supported typed legal domain.", source: binding))
                     continue
                 }

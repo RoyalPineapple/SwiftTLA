@@ -2009,13 +2009,12 @@
       {
         "id": "S08",
         "family": "Initialization",
-        "placement": "@TLADomain finite input, key path, mapping domain overload; @In on a configuration let",
+        "placement": "@In on a configuration let: a finite collection or a key path to an earlier field; a plain configuration let has no domain",
         "entryDisposition": "supported",
-        "entryRule": "Each declared overload describes input membership, not selection of one reachable state. The map form derives keys from configuration and checks their value domains.",
+        "entryRule": "@In describes input membership, not selection of one reachable state: Configuration.init refuses a value outside it and the export writes ASSUME x \\in D. A field without @In takes the given value, with no init check and no ASSUME.",
         "sources": [
-          "Sources/SwiftTLAMacros/Macros.swift#public macro TLADomain",
           "Sources/SwiftTLAMacros/Macros.swift#public macro In",
-          "Sources/SwiftTLACompiler/Frontend/AuthoredStateSyntax.swift#TLADomain",
+          "Sources/SwiftTLACompiler/Frontend/AuthoredStateSyntax.swift#DomainDependency",
           "Sources/SwiftTLACompiler/Frontend/ModelParser+StructModel.swift#parameterDomain"
         ],
         "relatedConstructs": [
@@ -2023,11 +2022,10 @@
           "M7.4"
         ],
         "testLeads": [
-          "Tests/SwiftTLATests/Lower/ConfigurationDomainLoweringTests.swift",
           "Tests/SwiftTLATests/Frontend/ConfigurationInDomainTests.swift",
           "Tests/SwiftTLATests/TypeCheck/ArgumentDomainMembershipTests.swift"
         ],
-        "remaining": "The three overloads need separate external fixtures with valid/invalid members and exact configuration exports. Identify current limit for unbounded inputs instead of generalizing finite coverage."
+        "remaining": "Both @In forms need external fixtures with valid/invalid members and exact configuration exports; the ASSUME text for @In and its absence for a plain field are UNVERIFIED against TLC."
       },
       {
         "id": "S09",
@@ -2977,11 +2975,13 @@
       {
         "id": "P03",
         "family": "Process",
-        "placement": "await turn() for a synchronous unit turn",
+        "placement": "await turn() for a synchronous unit turn marked @Step",
         "entryDisposition": "supported",
-        "entryRule": "A supported call binds the declared method and labels; one reached call site defines the label. Fallthrough moves to the next existing position.",
+        "entryRule": "A supported call binds the declared method and labels; one reached call site defines the label. Fallthrough moves to the next existing position. The awaited method carries @Step, is private, and only the process and its procedures await it.",
         "sources": [
           "Sources/SwiftTLACompiler/Frontend/StructModelSyntax+Process.swift#func turn",
+          "Sources/SwiftTLAModelExpansion/AuthoringRestrictions.swift#checkStepMarks",
+          "Sources/SwiftTLAModelExpansion/AuthoringRestrictions.swift#checkStepCalls",
           "Sources/SwiftTLACompiler/Frontend/ModelParser+ProcessFlow.swift#awaited at only one source site"
         ],
         "relatedConstructs": [
@@ -2999,6 +2999,8 @@
         "testLeads": [
           "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#rejectsAmbiguousContinuation",
           "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#rejectsWrongInput",
+          "Tests/SwiftTLATests/Frontend/AuthoringRestrictionTests.swift#unmarkedStep",
+          "Tests/SwiftTLATests/Frontend/AuthoringRestrictionTests.swift#stepCalledOutsideTheProcess",
           "Tests/SwiftTLATests/Semantics/TypedProcessTransitionTests.swift"
         ],
         "remaining": "Test normal turn, conflicting same-name overloads, wrong labels, empty main body and an awaited independent action.",
@@ -3861,33 +3863,6 @@
         "signature": "public macro TLAInstance() = #externalMacro(module: \"SwiftTLAModelPlugin\", type: \"FormalNameMacro\")",
         "cases": [
           "L03"
-        ]
-      },
-      {
-        "file": "Sources/SwiftTLAMacros/Macros.swift",
-        "line": 106,
-        "signature": "public macro TLADomain<Domain: FormalSetValue, Expression: TypedExpression<Domain>>(_ domain: Expression) =",
-        "cases": [
-          "S08",
-          "S09"
-        ]
-      },
-      {
-        "file": "Sources/SwiftTLAMacros/Macros.swift",
-        "line": 111,
-        "signature": "public macro TLADomain<Root, Input: TLAValueType, Domain: FormalSetValue, Expression: TypedExpression<Domain>>(",
-        "cases": [
-          "S08",
-          "S09"
-        ]
-      },
-      {
-        "file": "Sources/SwiftTLAMacros/Macros.swift",
-        "line": 117,
-        "signature": "public macro TLADomain<Root, Keys: FormalSetValue, Values: FormalSetValue, Expression: TypedExpression<Values>>(",
-        "cases": [
-          "S08",
-          "S09"
         ]
       },
       {

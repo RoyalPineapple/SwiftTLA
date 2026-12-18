@@ -127,7 +127,7 @@ struct NativeSampledValidationTests {
 
         let caseID = "sampled-stream-mutations"
         func scenario(_ rejectedValue: Int) throws -> Model.Machine.ValidationScenario {
-            try .run(caseID, configuration: .init(rejectedValue: rejectedValue), checking: [], expectingViolations: [.Allowed],
+            .run(caseID, configuration: .init(rejectedValue: rejectedValue), checking: [], expectingViolations: [.Allowed],
                 deadlock: nil, checkingMode: .simulation(traces: 12, maximumDepth: 1))
         }
         let allowed = try scenario(3)

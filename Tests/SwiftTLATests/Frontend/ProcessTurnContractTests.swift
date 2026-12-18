@@ -58,7 +58,7 @@ struct ProcessTurnContractTests {
         @TLAModel struct EarlyExit {
             var count = 0
             @Process("Count") static func countOnce() async throws { try await increment() }
-            mutating func increment() -> Progress<Void> {
+            @Step mutating func increment() -> Progress<Void> {
                 if count == 0 { return .pending }
                 count += 1
                 return .completed()

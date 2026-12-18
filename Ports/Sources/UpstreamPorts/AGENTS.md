@@ -84,9 +84,9 @@ identities, atomic labels, control locations, termination steps and fairness.
 
 Use `@Action` for independent steps. A single repeated step with no program
 counter maps directly to one action. Use an async `@Process` for supported
-control flow between labeled turns. Each `await` names a turn method and
+control flow between labeled turns. Each `await` names a `@Step` method and
 the compiler derives the control location and the continuation. Apply
-`@TLAName` to the turn method to preserve its formal action label. For a
+`@TLAName` to the step method to preserve its formal action label. For a
 process family, declare `@In(\Self.processes) id: Int` on the process and pass the ID
 as the turn's first argument.
 
@@ -117,7 +117,7 @@ process migration and its parity checks visible.
 | Inductive starts | `@SwiftTLAMacros.Initial` on the selected `@Invariant`, with domains for every initial field |
 | Fairness per action argument | `@Fair(.each) @Action` or `@Fair(.strong, .each) @Action` |
 | Fairness for a disjunction of actions | `@Fairness` with `.weak(anyOf: [.take, .release])` or `.strong(anyOf: ...)` |
-| Weak fairness per process | `@Fair @Process("Bakery")` for a process family; `@Unfair` on a turn where a member may stop forever |
+| Weak fairness per process | `@Fair @Process("Bakery")` for a process family; `@Unfair @Step` on a step where a member may stop forever |
 | TLA+ `ASSUME` / TLC `CONSTRAINT` | `@Assumption` / `@Constraint` Boolean properties |
 | Safety or liveness claim | `@Invariant` or `@Temporal`, named by the property; `@TLAName("Name")` for another formal name |
 

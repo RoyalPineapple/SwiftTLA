@@ -5,7 +5,7 @@ import SwiftTLAMacros
 /// `Family` holds until that member publishes.
 @TLAModel(named: "ConfiguredLocalFamily")
 struct ConfiguredLocalFamilyModel: Sendable {
-    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([7]), Set<Int>([2, 5])])) let members: Set<Int>
+    let members: Set<Int>
 
     @Control private(set) var value: [Int: Int]
 
@@ -19,7 +19,7 @@ struct ConfiguredLocalFamilyModel: Sendable {
         try await publish(member)
     }
 
-    private mutating func publish(_ member: Int) { value[member] = member + 11 }
+    @Step private mutating func publish(_ member: Int) { value[member] = member + 11 }
 
     @TLAName("Family") @Invariant var family: Bool {
         Set(value.keys) == members && members.allSatisfy { other in value[other]! == other + 10 }
@@ -28,9 +28,9 @@ struct ConfiguredLocalFamilyModel: Sendable {
     static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("empty", label: "Empty", configuration: try .init(members: []), checking: properties),
-            .run("one", label: "One", configuration: try .init(members: [7]), checking: properties),
-            .run("sparse", label: "Sparse", configuration: try .init(members: [2, 5]), checking: properties)
+            .run("empty", label: "Empty", configuration: .init(members: []), checking: properties),
+            .run("one", label: "One", configuration: .init(members: [7]), checking: properties),
+            .run("sparse", label: "Sparse", configuration: .init(members: [2, 5]), checking: properties)
         ]
     }
 }

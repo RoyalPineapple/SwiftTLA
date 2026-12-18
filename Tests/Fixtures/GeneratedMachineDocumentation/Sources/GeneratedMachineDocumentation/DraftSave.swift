@@ -9,7 +9,6 @@ public enum DraftSaveRequest: Hashable, Sendable {
 /// A bounded editor with at most two pending writes.
 @TLAModel(effects: DraftSaveRequest.self)
 public struct DraftSave {
-    @TLADomain(Set<Bool>([false, true]))
     public let acknowledgeEveryEdit: Bool
 
     private(set) public var revision: Int = 0

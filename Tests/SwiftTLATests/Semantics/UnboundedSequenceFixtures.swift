@@ -8,7 +8,7 @@ struct UnboundedSequenceModel: Sendable {
     @Process("unboundedSequence", label: "UnboundedSequence")
     private static func run() async throws { try await append() }
 
-    private mutating func append() { sequence.append(1) }
+    @Step private mutating func append() { sequence.append(1) }
 
     @TLAName("Elements") @Invariant
     var elements: Bool { Array<Int>.all(of: Set([1, 2])).contains(sequence) }

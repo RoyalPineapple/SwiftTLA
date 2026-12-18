@@ -45,7 +45,7 @@ struct DictionaryConfigurationTests {
             #expect(bundle.tla.contains(
                 #"hasCapacity == ((\E jug \in jugs : (\E amount \in {3, 5} : (contents[jug] = amount))) = (~(Cardinality(jugs) = 0)))"#))
         }
-        let configuration = try ConfiguredDictionaryValues.Configuration(
+        let configuration = ConfiguredDictionaryValues.Configuration(
             jugs: ["small", "big"], capacity: ["small": 3, "big": 5])
         var machine = try ConfiguredDictionaryValues.Machine.makeMachine(configuration: configuration)
         #expect(machine.state.contents == configuration.capacity)
@@ -53,13 +53,13 @@ struct DictionaryConfigurationTests {
         #expect(machine.state.contents == ["small": 3, "big": 5])
     }
 
-    @Test("dictionary configuration rejects missing keys, extra keys, and invalid values", arguments: [
+    @Test("the dictionary assumption rejects missing keys, extra keys, and invalid values", arguments: [
         ["small": 3], ["small": 3, "big": 5, "extra": 3], ["small": 3, "big": 4]
     ])
-    func rejectsInvalidFunctions(_ capacity: [String: Int]) {
-        #expect(throws: (any Error).self) {
-            try ConfiguredDictionaryValues.Configuration(jugs: ["small", "big"], capacity: capacity)
-        }
+    func rejectsInvalidFunctions(_ capacity: [String: Int]) throws {
+        let configuration = ConfiguredDictionaryValues.Configuration(jugs: ["small", "big"], capacity: capacity)
+        let machine = try ConfiguredDictionaryValues.Machine.makeMachine(configuration: configuration)
+        #expect(try !machine.assumptionsHold())
     }
 
     @Test("dictionary bindings reject duplicate keys, incompatible values, and parameter dependencies", arguments: [

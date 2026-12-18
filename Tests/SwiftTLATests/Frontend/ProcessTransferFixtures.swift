@@ -15,7 +15,7 @@ struct ProcessTransfer {
         try await settle()
     }
 
-    private mutating func prepare() -> Progress<Void> {
+    @Step private mutating func prepare() -> Progress<Void> {
         if prepared == 0 {
             prepared = 1
             return .pending
@@ -25,10 +25,10 @@ struct ProcessTransfer {
         }
     }
 
-    private mutating func transfer() {
+    @Step private mutating func transfer() {
         debit = 7
         credit += 1
     }
 
-    private mutating func settle() { settled = 1 }
+    @Step private mutating func settle() { settled = 1 }
 }

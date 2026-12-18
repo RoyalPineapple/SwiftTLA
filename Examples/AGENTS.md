@@ -3,7 +3,8 @@
 Examples follow the [language design rules](../Documentation/ModelAuthoring.md#language-design-rules).
 
 - Declare formal state and properties on a `@TLAModel` struct. Use `@Action`
-  for independent transitions and `@Process` for ordered turns. Let the compiler
+  for independent transitions and `@Process` for ordered turns. Mark each
+  method the process awaits `@Step`. Let the compiler
   track process positions. Use `@Procedure` for a framed call that returns to the
   calling turn's continuation.
 - Use a generated machine or generated `Actor` for executable state.

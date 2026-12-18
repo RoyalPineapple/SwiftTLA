@@ -166,11 +166,10 @@ Both were found by converting StronglyConnectedComponents and running `swifttla-
    "Helper function 'isGraph' uses an expression the model language does not support". The same
    function compiles when the model declares it. `composeLibrary` reads the types the library
    declares itself and does not add the linked `@TLAShared` types.
-2. **A record has no configuration domain.** `let graph: NumberedGraph` stops with "Invalid
-   Configuration input domain". `@TLADomain` can spell the set of all such records as a mapping over
-   `Int.all` and `Sequences(of: Int.all)`. The machine is then generated, but the export stops with
-   "The mathematical integer domain cannot be exhaustively enumerated". It needs the TLA+ record set
-   `[count: Int, offsets: Seq(Int), targets: Seq(Int)]`, which the language does not have.
+2. **A record had no configuration domain.** `let graph: NumberedGraph` stopped with "Invalid
+   Configuration input domain". A configuration field no longer needs a domain: the export declares
+   the record as a `CONSTANT` with its `.cfg` value and writes no `ASSUME`. This has not been rerun
+   on StronglyConnectedComponents.
 
 ## Questions this trial answers
 

@@ -7,11 +7,8 @@ import SwiftTLAMacros
 
 @PortModel(named: "GermanCMPWithMutex")
 package struct GermanCMPWithMutexModel {
-    @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
     package let nodes: Set<Node>
-    @TLADomain(Set<Node>([.noNode, .apNoNode]))
     package let noNode: Node
-    @TLADomain(Set<Node>([.other, .apOther]))
     package let other: Node
 
     private(set) package var cache: [Node: CacheState]
@@ -152,7 +149,7 @@ package enum GermanCMPWithMutexChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                 configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, other: .apOther),
                 checking: [.TypeOK, .Coherence, .Lemma_1])
         }
@@ -160,7 +157,7 @@ package enum GermanCMPWithMutexChecks {
 
     package static var mcGermanCMPWithMutex: Run {
         get throws {
-            try .run("MCGermanCMPWithMutex",
+            .run("MCGermanCMPWithMutex",
                 configuration: .init(nodes: [.n1, .n2], noNode: .noNode, other: .other),
                 checking: [.TypeOK, .Coherence, .Lemma_1],
                 symmetry: .nodeSymmetry)
@@ -169,7 +166,7 @@ package enum GermanCMPWithMutexChecks {
 
     package static var singleNode: Run {
         get throws {
-            try .run("SingleNode",
+            .run("SingleNode",
                 configuration: .init(nodes: [.n2], noNode: .noNode, other: .other),
                 checking: [.TypeOK, .Coherence, .Lemma_1], symmetry: .nodeSymmetry)
         }

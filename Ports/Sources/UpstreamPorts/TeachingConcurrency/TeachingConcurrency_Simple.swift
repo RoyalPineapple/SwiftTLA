@@ -29,12 +29,12 @@ package struct TeachingSimpleModel {
     }
 
     @TLAName("a")
-    private mutating func raiseFlag(_ process: Int) {
+    @Step private mutating func raiseFlag(_ process: Int) {
         flags[process] = 1
     }
 
     @TLAName("b")
-    private mutating func readPredecessor(_ process: Int) {
+    @Step private mutating func readPredecessor(_ process: Int) {
         let predecessor = process == 0 ? processCount - 1 : process - 1
         observations[process] = flags[predecessor]!
     }

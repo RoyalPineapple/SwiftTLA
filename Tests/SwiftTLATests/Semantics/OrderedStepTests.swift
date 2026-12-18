@@ -217,12 +217,12 @@ import SwiftSyntax
                 }
                 try await finish()
             }
-            func choose() -> Bool { value == 0 }
-            func start() {}
+            @Step func choose() -> Bool { value == 0 }
+            @Step func start() {}
             mutating func copy(_ input: Int) async { await write(input) }
-            mutating func write(_ input: Int) { value = input }
-            func skip() {}
-            func finish() {}
+            @Step mutating func write(_ input: Int) { value = input }
+            @Step func skip() {}
+            @Step func finish() {}
         }
         """
         do {

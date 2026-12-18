@@ -18,9 +18,9 @@ struct ProcessClientBoundaryTests {
                 try await finish()
             }
 
-            private mutating func advance() { count += 1 }
+            @Step private mutating func advance() { count += 1 }
 
-            private func finish() {}
+            @Step private func finish() {}
 
             public func label() async -> String { "counter" }
         }

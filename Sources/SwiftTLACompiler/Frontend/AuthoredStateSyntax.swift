@@ -48,129 +48,27 @@ package struct AuthoredStateField {
     package let initial: ExprSyntax?
     package let preferredInitial: ExprSyntax?
     package var fixedInitial: ExprSyntax? { preferredInitial ?? initial }
+    /// The values a configuration field may be given, written `@In(values)` on it: any finite Swift collection of the
+    /// field's type, read as a parameter's `@In` is. A field without `@In` has no domain: its value is always given.
     package let configurationDomain: ExprSyntax?
-    package enum DomainDependency {
-        case keys(Int)
-        case expression(input: Int, binder: String)
+    /// `@In(\Self.nodes)`: the domain is the value of an earlier configuration field, bound to `binder`.
+    package struct DomainDependency {
+        package let input: Int
+        package let binder: String
     }
     package let domainDependency: DomainDependency?
-    /// Whether the domain is written `@In(values)`: any finite Swift collection of the field's type, read as a parameter's
-    /// `@In` is. `@TLADomain(set)` is read as a formal set.
-    package let domainIsCollection: Bool
-    package let implicitDomain: ImplicitConfigurationDomain?
     package var hasExplicitDomain: Bool { configurationDomain != nil }
     package let identifier: TokenSyntax
 
-    package indirect enum ImplicitConfigurationDomain {
-        case integers, booleans, strings, swiftStrings, enumeration(String)
-        /// Every value of the model's type parameter with this name.
-        case keys(String)
-        case subsets(Self, storage: String?), sequences(Self)
-        /// A power set over a symbolic key domain, with the authored Swift storage type.
-        case keySubsets(Self, storage: String)
-        /// Every function from the first domain to the second: a dictionary input.
-        case functions(Self, Self)
-
-        package var swiftExpression: String {
-            switch self {
-            case .integers: "Int.all"
-            case .booleans: "Bool.all"
-            case .strings: "FormalString.all"
-            case .swiftStrings: "String.all"
-            case .enumeration(let name): name + ".all"
-            case .keys(let name): name + ".all(named: " + String(reflecting: name) + ")"
-            case .subsets(let member, let storage):
-                "Subsets(of: " + member.swiftExpression + (storage.map { ".assuming(" + $0 + ".self)" } ?? "") + ")"
-            case .keySubsets(let member, let storage):
-                "SwiftTLA._configurationSubsets(of: " + member.swiftExpression + ", as: " + storage + ".self)"
-            case .sequences(let member): "Sequences(of: " + member.swiftExpression + ")"
-            case .functions(let key, let value): "Functions(from: " + key.swiftExpression + ", to: " + value.swiftExpression + ")"
-            }
-        }
-
-        package func expression(using resolver: SourceTypeResolver, enumValues: (String) -> [TLAValue]?) -> StateExpr? {
-            switch self {
-            case .integers: return Int.all.stateExpr
-            case .booleans: return Bool.all.stateExpr
-            case .strings, .swiftStrings: return FormalString.all.stateExpr
-            case .enumeration(let name): return enumValues(name).map { .value(.set(Set($0))) }
-            case .keys(let name): return .typeParameterValues(name)
-            case .subsets(let member, let storage):
-                guard let domain = member.expression(using: resolver, enumValues: enumValues) else { return nil }
-                guard let storage else { return .powerSet(domain) }
-                guard let shape = try? resolver.formalShape(for: storage), shape.isSupported else { return nil }
-                return .powerSet(.assertView(domain, shape))
-            case .keySubsets(let member, _):
-                return member.expression(using: resolver, enumValues: enumValues).map(StateExpr.powerSet)
-            case .sequences(let member): return member.expression(using: resolver, enumValues: enumValues).map(StateExpr.sequenceSet)
-            case .functions(let key, let value):
-                guard let keys = key.expression(using: resolver, enumValues: enumValues),
-                      let values = value.expression(using: resolver, enumValues: enumValues) else { return nil }
-                return .functionSet(keys, values)
-            }
-        }
-    }
-
-    private static func defaultDomain(for type: CompiledValueType) -> ImplicitConfigurationDomain? {
-        switch type {
-        case .int: .integers
-        case .bool: .booleans
-        case .set(let element):
-            defaultDomain(for: element).map { .subsets($0, storage: [.int, .bool].contains(element) ? nil : type.swiftType) }
-        case .array(let element): defaultDomain(for: element).map(ImplicitConfigurationDomain.sequences)
-        default: nil
-        }
-    }
-
-    private static func configurationDomain(_ type: TypeSyntax, typeParameters: [String]) -> ImplicitConfigurationDomain? {
-        if let identifier = type.as(IdentifierTypeSyntax.self) {
-            if identifier.genericArgumentClause == nil, identifier.name.text == "String" { return .swiftStrings }
-            if identifier.name.text == "FormalString", identifier.genericArgumentClause == nil { return .strings }
-            if identifier.genericArgumentClause == nil, typeParameters.contains(identifier.name.text) {
-                return .keys(identifier.name.text)
-            }
-            if identifier.name.text == "Array", let element = identifier.genericArgumentClause?.arguments.first?.argument.as(TypeSyntax.self),
-               ModelTypeParameters.mentions(element, typeParameters),
-               let domain = configurationDomain(element, typeParameters: typeParameters) {
-                return .sequences(domain)
-            }
-            if ["Set", "FormalSet"].contains(identifier.name.text), let arguments = identifier.genericArgumentClause?.arguments,
-               arguments.count == 1, let element = arguments.first?.argument.as(TypeSyntax.self),
-               let domain = configurationDomain(element, typeParameters: typeParameters) {
-                let inferred = identifier.name.text == "Set"
-                    && (["Int", "Bool", "String", "FormalString"].contains(element.trimmedDescription)
-                        || typeParameters.contains(element.trimmedDescription))
-                if identifier.name.text == "Set", !inferred, ModelTypeParameters.mentions(element, typeParameters) {
-                    return .keySubsets(domain, storage: type.trimmedDescription)
-                }
-                return .subsets(domain, storage: inferred ? nil : type.trimmedDescription)
-            }
-        }
-        if let dictionary = type.as(DictionaryTypeSyntax.self), ModelTypeParameters.mentions(dictionary.key, typeParameters),
-           let key = configurationDomain(dictionary.key, typeParameters: typeParameters),
-           let value = configurationDomain(dictionary.value, typeParameters: typeParameters) {
-            return .functions(key, value)
-        }
-        if let array = type.as(ArrayTypeSyntax.self), ModelTypeParameters.mentions(array.element, typeParameters),
-           let domain = configurationDomain(array.element, typeParameters: typeParameters) {
-            return .sequences(domain)
-        }
-        if let resolved = try? SourceTypeResolver().resolve(type) { return defaultDomain(for: resolved) }
-        guard let nominal = type.as(IdentifierTypeSyntax.self), nominal.genericArgumentClause == nil else { return nil }
-        return .enumeration(nominal.name.trimmedDescription)
-    }
-
-    /// `typeParameters` are the model's key type parameters; a configuration input of a key type takes
-    /// every key as its implicit domain.
-    package static func read(_ state: StructDeclSyntax, configuration: Bool = false, typeParameters: [String] = []) throws -> [Self] {
+    package static func read(_ state: StructDeclSyntax, configuration: Bool = false) throws -> [Self] {
         try read(members: Array(state.memberBlock.members), ownerName: state.name.text, source: Syntax(state),
-            configuration: configuration, typeParameters: typeParameters)
+            configuration: configuration)
     }
 
     /// Reads stored fields from members of `ownerName`, in place, so each identifier keeps its source position.
     package static func read(
         members: [MemberBlockItemSyntax], ownerName: String, source: Syntax, configuration: Bool = false,
-        typeParameters: [String] = [], allowsControl: Bool = false, initialType: String = "Self"
+        allowsControl: Bool = false, initialType: String = "Self"
     ) throws -> [Self] {
         var earlierFields: [String: Int] = [:]
         var preferred: [String: ExprSyntax]?
@@ -212,7 +110,6 @@ package struct AuthoredStateField {
             var usesRefinementLabels = false
             var domain: ExprSyntax?
             var dependency: DomainDependency?
-            var domainIsCollection = false
             for entry in variable.attributes {
                 if let attribute = entry.as(AttributeSyntax.self), SourceDeclarationTypes.attributeName(attribute) == "Control" {
                     guard allowsControl, !configuration, !isControl else {
@@ -245,38 +142,7 @@ package struct AuthoredStateField {
                         throw SourceParseDiagnostic(message: "Use a nonempty literal display label.", source: attribute)
                     }
                     displayLabel = label
-                case "TLADomain" where configuration && domain == nil:
-                    if arguments.count == 1, argument.label == nil {
-                        domain = argument.expression
-                    } else if arguments.count == 2,
-                              let path = argument.expression.as(KeyPathExprSyntax.self),
-                              path.root?.trimmedDescription == ownerName || path.root?.trimmedDescription == "Self",
-                              path.components.count == 1,
-                              let property = path.components.first?.component.as(KeyPathPropertyComponentSyntax.self),
-                              let index = earlierFields[property.declName.baseName.sourceIdentifierName],
-                              let last = arguments.last {
-                        switch (argument.label?.text, last.label?.text) {
-                        case ("keys", "values"):
-                            dependency = .keys(index)
-                            domain = last.expression
-                        case ("from", nil):
-                            guard let closure = last.expression.as(ClosureExprSyntax.self),
-                                  ModelSpecificationSyntax.parameterNames(in: closure).count == 1,
-                                  let binder = ModelSpecificationSyntax.parameterNames(in: closure).first,
-                                  closure.statements.count == 1,
-                                  let expression = closure.statements.first?.item.as(ExprSyntax.self) else {
-                                throw SourceParseDiagnostic(message: "Give the domain one input and one expression.", source: last)
-                            }
-                            dependency = .expression(input: index, binder: binder)
-                            domain = expression
-                        default:
-                            throw SourceParseDiagnostic(message: "Invalid dependent configuration domain.", source: attribute)
-                        }
-                    } else {
-                        throw SourceParseDiagnostic(message: "Use a value domain or a key path to an earlier Configuration field and a value domain.", source: attribute)
-                    }
                 case "In" where configuration && domain == nil && arguments.count == 1 && argument.label == nil:
-                    domainIsCollection = true
                     guard let path = argument.expression.as(KeyPathExprSyntax.self) else {
                         domain = argument.expression
                         break
@@ -290,7 +156,7 @@ package struct AuthoredStateField {
                             + "configuration field: `@In(\\Self.nodes)`.", source: attribute)
                     }
                     let name = property.declName.baseName.sourceIdentifierName
-                    dependency = .expression(input: index, binder: name)
+                    dependency = DomainDependency(input: index, binder: name)
                     domain = ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(name)))
                 case "In" where !configuration:
                     throw SourceParseDiagnostic(message: "`@In` gives the values of a configuration `let` or a parameter. "
@@ -315,24 +181,16 @@ package struct AuthoredStateField {
             } else {
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding)
             }
-            var implicitDomain: ImplicitConfigurationDomain?
             if configuration {
-                guard initial == nil, let annotation = binding.typeAnnotation else {
+                guard initial == nil, binding.typeAnnotation != nil else {
                     throw SourceParseDiagnostic(message: "Declare a Configuration input with an explicit type and no initial value.", source: binding)
-                }
-                if domain == nil {
-                    implicitDomain = configurationDomain(annotation.type, typeParameters: typeParameters)
-                    guard implicitDomain != nil else {
-                        throw SourceParseDiagnostic(message: "Supply @TLADomain when the field type has no implicit configuration domain.", source: binding)
-                    }
                 }
             }
             earlierFields[identifier.sourceIdentifierName] = earlierFields.count
             return Self(name: identifier.sourceIdentifierName, tlaName: tlaName, displayLabel: displayLabel,
                         isControl: isControl, usesRefinementLabels: usesRefinementLabels, fieldType: type, initial: initial,
                         preferredInitial: preferred.flatMap { $0[identifier.identifier?.name ?? identifier.text] ?? initial },
-                        configurationDomain: domain, domainDependency: dependency, domainIsCollection: domainIsCollection,
-                        implicitDomain: implicitDomain, identifier: identifier)
+                        configurationDomain: domain, domainDependency: dependency, identifier: identifier)
         }
         if let preferred, !Set(preferred.keys).isSubset(of: Set(fields.map(\.name))) || fields.contains(where: { $0.preferredInitial == nil }) {
             throw SourceParseDiagnostic(message: "Initialize every required State field and use only its stored field names.", source: source)

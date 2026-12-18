@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel(named: "DieHardestParallel")
 package struct DieHardestParallelModel {
-    @TLAName("Capacities") @TLADomain(Set<[[String: Int]]>([[["j1": 9, "j2": 10], ["j1": 1, "j2": 3]]]))
+    @TLAName("Capacities")
     package let capacities: [[String: Int]]
     @TLAName("Goal") package let goal: Int
     @TLAName("Freeze") package let freeze: Bool
@@ -126,7 +126,7 @@ package enum DieHardestParallelChecks {
 
     package static var nextParallel: Run {
         get throws {
-            try .run("NextParallel",
+            .run("NextParallel",
                      configuration: .init(capacities: [["j1": 9, "j2": 10], ["j1": 1, "j2": 3]], goal: 2, freeze: false),
                      checking: [],
                      expectingViolations: [.NotSolved])
@@ -135,7 +135,7 @@ package enum DieHardestParallelChecks {
 
     package static var nextParallelFreeze: Run {
         get throws {
-            try .run("NextParallelFreeze",
+            .run("NextParallelFreeze",
                      configuration: .init(capacities: [["j1": 9, "j2": 10], ["j1": 1, "j2": 3]], goal: 2, freeze: true),
                      checking: [],
                      expectingViolations: [.NotSolved])

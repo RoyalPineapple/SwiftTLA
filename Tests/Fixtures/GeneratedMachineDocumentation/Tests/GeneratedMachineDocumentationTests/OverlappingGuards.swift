@@ -7,7 +7,7 @@ struct OverlappingGuards {
 
     @Process("choices") private static func choices() async throws { try await pick() }
 
-    private mutating func pick() throws {
+    @Step private mutating func pick() throws {
         let choice = try oneOf(3...5)
         if choice == 3 {
             try require(value == 0)

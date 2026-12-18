@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct ScopedTemporalClaims {
-    @TLADomain(Set<Set<Int>>([Set<Int>([0, 1])])) package let members: Set<Int>
+    package let members: Set<Int>
     private(set) package var value = 0
     @Control private(set) var visited: [Int: Bool]
 
@@ -17,7 +17,7 @@ package struct ScopedTemporalClaims {
         while true { try await toggle(member) }
     }
 
-    @TLAName("toggle") private mutating func toggle(_ member: Int) {
+    @TLAName("toggle") @Step private mutating func toggle(_ member: Int) {
         value = 1 - value
         visited[member] = true
     }
@@ -33,6 +33,6 @@ package struct ScopedTemporalClaims {
     @TLAName("Started") @Temporal var started: TemporalProperty { .eventually(value == 1) }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("All", configuration: try .init(members: [0, 1]), checking: Set(Machine.Property.allCases))]
+        [.run("All", configuration: .init(members: [0, 1]), checking: Set(Machine.Property.allCases))]
     }
 }

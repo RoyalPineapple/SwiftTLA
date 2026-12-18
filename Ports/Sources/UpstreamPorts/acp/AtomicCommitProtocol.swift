@@ -57,9 +57,6 @@ package struct AtomicCommitProtocolModel {
         package var faulty: Bool
     }
 
-    @TLADomain(Set<Set<Member>>([
-        [], [.p0], [.p1], [.p2], [.p0, .p1], [.p0, .p2], [.p1, .p2], [.p0, .p1, .p2], [.ap1, .ap2, .ap3]
-    ]))
     package let participants: Set<Member>
     package let stringTags: Bool
 
@@ -196,7 +193,7 @@ package enum AtomicCommitProtocolChecks {
 
     package static var simpleBroadcast: Run {
         get throws {
-            try .run("simpleBroadcast",
+            .run("simpleBroadcast",
                 configuration: .init(participants: [.p0, .p1, .p2], stringTags: false),
                 checking: [], deadlock: nil)
         }
@@ -204,7 +201,7 @@ package enum AtomicCommitProtocolChecks {
 
     package static var apSimpleBroadcast: Run {
         get throws {
-            try .run("APACP_SB",
+            .run("APACP_SB",
                 configuration: .init(participants: [.ap1, .ap2, .ap3], stringTags: true),
                 checking: [.TypeInv], deadlock: nil, behavior: .initialAndNext)
         }

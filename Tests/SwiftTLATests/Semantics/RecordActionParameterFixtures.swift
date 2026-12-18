@@ -48,7 +48,7 @@ struct BoundedPacketActionModel {
         let elements: [Symbol]
     }
 
-    @TLADomain(IntRange(1, through: 2)) package let limit: Int
+    package let limit: Int
     private(set) var size: Int = 0
 
     var lengths: ClosedRange<Int> { 1...limit }

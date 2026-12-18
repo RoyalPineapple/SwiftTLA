@@ -54,7 +54,7 @@ struct GeneratedAlgorithmCounter {
     }
 
     // One step of the loop: below 2 it increments and stays in the loop; otherwise it leaves the loop.
-    private mutating func increment(_ process: Node) throws -> Bool {
+    @Step private mutating func increment(_ process: Node) throws -> Bool {
         if count < 2 {
             try require(count < 2)
             assert(count >= 0)
@@ -92,7 +92,7 @@ struct GeneratedRestrictedProcessDomain {
         try await increment(process)
     }
 
-    private mutating func increment(_ process: Int) {
+    @Step private mutating func increment(_ process: Int) {
         count += 1
     }
 }
@@ -107,13 +107,13 @@ struct GeneratedSequentialCounter {
         try await finish()
     }
 
-    private mutating func increment() {
+    @Step private mutating func increment() {
         let nextCount = count + 1
         count = nextCount
     }
 
     // The last turn changes nothing; the process then finishes.
-    private mutating func finish() throws {
+    @Step private mutating func finish() throws {
         try require(true)
     }
 }
@@ -128,7 +128,7 @@ struct GeneratedSavedValueSwap {
         try await swap()
     }
 
-    private mutating func swap() {
+    @Step private mutating func swap() {
         let originalLeft = left
         left = right
         right = originalLeft
@@ -145,7 +145,7 @@ struct GeneratedPairPattern {
         try await choose()
     }
 
-    private mutating func choose() throws {
+    @Step private mutating func choose() throws {
         let pair = try oneOf(Set([Pair(first: 1, second: true), Pair(first: 2, second: false)]))
         assert(pair.first == 1 || !pair.second)
         selected = pair.first
@@ -162,7 +162,7 @@ struct GeneratedDuplicateSuccessor {
         try await choose()
     }
 
-    private mutating func choose() throws {
+    @Step private mutating func choose() throws {
         let choice = try oneOf(Set([1, 2]))
         try require(choice >= 1)
         selected = 1
@@ -185,7 +185,7 @@ struct GeneratedRangeInitializedAlgorithm {
         try await advance(process)
     }
 
-    private mutating func advance(_ process: Node) throws {
+    @Step private mutating func advance(_ process: Node) throws {
         try require(hour < 3)
         hour += 1
     }
@@ -207,7 +207,7 @@ struct GeneratedIntegerChoiceAlgorithm {
         try await choose(process)
     }
 
-    private mutating func choose(_ process: Node) throws {
+    @Step private mutating func choose(_ process: Node) throws {
         let value = try oneOf(1...3)
         selected = value
     }
@@ -232,7 +232,7 @@ struct GeneratedProcessLocalInvariant {
         try await receive(process)
     }
 
-    private mutating func receive(_ process: Node) throws {
+    @Step private mutating func receive(_ process: Node) throws {
         try require(true)
     }
 
@@ -278,7 +278,7 @@ struct GeneratedDependentInitialAlgorithm {
     }
 
     // The turn changes nothing; its process then finishes.
-    private mutating func stop(_ process: Node) throws {
+    @Step private mutating func stop(_ process: Node) throws {
         try require(true)
     }
 }
@@ -294,7 +294,7 @@ struct GeneratedAlgorithmMachine {
         try await tick()
     }
 
-    private mutating func tick() {
+    @Step private mutating func tick() {
         if pc < 12 {
             pc += 1
         } else {

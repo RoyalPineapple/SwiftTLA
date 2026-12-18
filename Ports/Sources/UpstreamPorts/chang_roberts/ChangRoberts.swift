@@ -44,14 +44,14 @@ package struct ChangRobertsModel {
         while true { try await processIncomingID(process) }
     }
 
-    @TLAName("n0") private mutating func sendIDIfInitiator(_ process: Int) {
+    @TLAName("n0") @Step private mutating func sendIDIfInitiator(_ process: Int) {
         if initiators[process]! {
             let successor = process == nodeCount ? 1 : process + 1
             messages[successor] = messages[successor]!.union([nodeIDs[process - 1]])
         }
     }
 
-    @TLAName("n1") private mutating func processIncomingID(_ process: Int) throws {
+    @TLAName("n1") @Step private mutating func processIncomingID(_ process: Int) throws {
         let candidate = try oneOf(messages[process]!)
         let ownID = nodeIDs[process - 1]
         let remaining = messages[process]!.subtracting(Set([candidate]))

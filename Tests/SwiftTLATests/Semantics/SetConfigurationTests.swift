@@ -55,13 +55,10 @@ struct SetConfigurationTests {
         }
     }
 
-    @Test("set membership and parameter-dependent domains reject invalid configurations")
+    @Test("set membership in @In rejects invalid configurations")
     func validatesDomains() throws {
         #expect(throws: GeneratedMachineStateDiagnostic.self) {
             try SetConfiguredMachine.Configuration(nodes: [2], quorum: 1)
-        }
-        #expect(throws: GeneratedMachineStateDiagnostic.self) {
-            try SetConfiguredMachine.Configuration(nodes: [1], quorum: 2)
         }
         #expect(throws: GeneratedMachineStateDiagnostic.self) {
             try SetConfiguredMachine.Configuration(nodes: [], quorum: 0)

@@ -14,13 +14,13 @@ struct FinishedPositionModel {
         try await close()
     }
 
-    private mutating func tick() -> Bool {
+    @Step private mutating func tick() -> Bool {
         let more = count < 2
         if more { count += 1 }
         return more
     }
 
-    private mutating func close() {
+    @Step private mutating func close() {
         closedAtClose = position == .close
     }
 

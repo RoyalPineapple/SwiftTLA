@@ -130,12 +130,24 @@ extension TLASpec {
           actual: "a duplicate declaration"
         )
       }
-      func members(of reference: ParameterReference) throws -> Set<TLAValue> {
+      let renderedSymbol = "Symm\(symmetry.variableName)"
+      guard renderedSymbols.insert(renderedSymbol).inserted else {
+        throw symmetryDiagnostic(
+          path: "\(path).renderedName",
+          expected: "an unclaimed rendered symbol",
+          actual: "'\(renderedSymbol)' is already declared"
+        )
+      }
+
+      /// Nil when the parameter has no domain: its members are given with the configuration, and the
+      /// formal export checks them there.
+      func members(of reference: ParameterReference) throws -> Set<TLAValue>? {
         guard let parameter = parameters.first(where: { $0.reference == reference }) else {
           throw symmetryDiagnostic(path: "\(path).values",
             expected: "a model-owned set parameter", actual: "a foreign parameter")
         }
-        guard let values = possibleSymmetryValues(in: parameter.domain) else {
+        guard let domain = parameter.domain else { return nil }
+        guard let values = possibleSymmetryValues(in: domain) else {
           throw symmetryDiagnostic(path: "\(path).values",
             expected: "a finite domain of nonempty atomic member sets",
             actual: "an unsupported parameter domain")
@@ -145,10 +157,11 @@ extension TLASpec {
       let possibleValues: Set<TLAValue>
       switch symmetry.domain {
       case .finite(let values): possibleValues = values
-      case .parameter(let reference): possibleValues = try members(of: reference)
+      case .parameter(let reference):
+        guard let values = try members(of: reference) else { continue }
+        possibleValues = values
       case .independentParameters(let first, let second):
-        let a = try members(of: first)
-        let b = try members(of: second)
+        guard let a = try members(of: first), let b = try members(of: second) else { continue }
         guard !a.isEmpty, !b.isEmpty, a.isDisjoint(with: b) else {
           throw symmetryDiagnostic(path: "\(path).values",
             expected: "two nonempty disjoint symmetry domains", actual: "empty or overlapping domains")
@@ -174,15 +187,6 @@ extension TLASpec {
             actual: "a composite symmetry member: \(value)"
           )
         }
-      }
-
-      let renderedSymbol = "Symm\(symmetry.variableName)"
-      guard renderedSymbols.insert(renderedSymbol).inserted else {
-        throw symmetryDiagnostic(
-          path: "\(path).renderedName",
-          expected: "an unclaimed rendered symbol",
-          actual: "'\(renderedSymbol)' is already declared"
-        )
       }
 
       if let overlap = possibleValues.sorted().first(where: domainOwner.keys.contains),
@@ -212,8 +216,9 @@ extension TLASpec {
       if let values = literalSymmetrySet(members) { return values }
       guard case .parameter(let reference) = members,
             !visited.contains(reference),
-            let parameter = parameters.first(where: { $0.reference == reference }) else { return nil }
-      return possibleSymmetryValues(in: parameter.domain, visited: visited.union([reference]))
+            let parameter = parameters.first(where: { $0.reference == reference }),
+            let domain = parameter.domain else { return nil }
+      return possibleSymmetryValues(in: domain, visited: visited.union([reference]))
     default: return nil
     }
     let candidates = alternatives.map(literalSymmetrySet)

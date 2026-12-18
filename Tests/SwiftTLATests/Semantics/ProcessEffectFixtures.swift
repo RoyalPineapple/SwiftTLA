@@ -24,12 +24,12 @@ struct JobWorker {
         }
     }
 
-    private mutating func take() throws {
+    @Step private mutating func take() throws {
         try require(!inbox.isEmpty)
         current = inbox.removeFirst()
     }
 
-    private mutating func finish() {
+    @Step private mutating func finish() {
         effects.done(job: current!)
         current = nil
     }
@@ -51,12 +51,12 @@ struct ShiftWorker {
         try await finish()
     }
 
-    private mutating func start() throws {
+    @Step private mutating func start() throws {
         try require(jobs > 0)
         jobs -= 1
     }
 
-    private mutating func finish() {
+    @Step private mutating func finish() {
         effects.finished()
     }
 }

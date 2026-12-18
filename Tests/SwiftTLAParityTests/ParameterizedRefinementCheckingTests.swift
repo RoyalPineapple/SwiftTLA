@@ -19,7 +19,7 @@ struct ParameterizedRefinementCheckingTests {
     @Test("native refinement checks each configured abstract limit")
     func checksMappedAbstractParameters() throws {
         for limit in 1...2 {
-            let configuration = try ParameterizedRefinementCounter.Configuration(limit: limit)
+            let configuration = ParameterizedRefinementCounter.Configuration(limit: limit)
             let machines = try ParameterizedRefinementCounter.Machine.initialMachines(configuration: configuration)
             let graph = try ReachabilityGraph(initialMachines: machines, maximumStates: 10)
             #expect(graph.initialStates.map(\.state.count) == [limit + 1])

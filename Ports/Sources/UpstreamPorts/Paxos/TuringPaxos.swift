@@ -37,13 +37,11 @@ package struct TuringPaxosModel {
     package typealias PhaseOne = OneOf<Prepare, Promise>
     package typealias PhaseTwo = OneOf<Propose, Accept>
     package typealias Message = OneOf<PhaseOne, PhaseTwo>
-    @TLAName("MaxBallot") @TLADomain(IntRange(1, through: 2)) package let maxBallot: Int
-    @TLADomain(Set<Set<Atom>>([Set<Atom>([.v1, .v2]), Set<Atom>([.v1])])) package let values: Set<Atom>
-    @TLADomain(Set<Set<Atom>>([Set<Atom>([.a1, .a2, .a3]), Set<Atom>([.a1])])) package let acceptors: Set<Atom>
-    @TLADomain(Set<Set<Set<Atom>>>([
-            Set<Set<Atom>>([[Atom.a1, Atom.a2], [Atom.a1, Atom.a3], [Atom.a2, Atom.a3]]), Set<Set<Atom>>([[Atom.a1]])
-        ])) package let quorums: Set<Set<Atom>>
-    @TLAName("None") @TLADomain(Set<Atom>([Atom.none])) package let none: Atom
+    @TLAName("MaxBallot") package let maxBallot: Int
+    package let values: Set<Atom>
+    package let acceptors: Set<Atom>
+    package let quorums: Set<Set<Atom>>
+    @TLAName("None") package let none: Atom
 
     private(set) package var maxBal: [Atom: Int]
     private(set) package var maxVBal: [Atom: Int]
@@ -224,7 +222,7 @@ package struct TuringPaxosModel {
     @TLAName("prop_1560336937635612000") @Refinement
     var votingSpec: (configuration: TuringVotingModel.Configuration, state: TuringVotingModel.State) {
         get throws {
-            (configuration: try .init(maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
+            (configuration: .init(maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
                                       values: SwiftTLA.formalProjection(values), quorums: SwiftTLA.formalProjection(quorums)),
              state: .init(votes: SwiftTLA.formalProjection(votes), maxBal: SwiftTLA.formalProjection(maxBal)))
         }
@@ -233,7 +231,7 @@ package struct TuringPaxosModel {
     @TLAName("VotingSpecBar") @Refinement(behavior: .initialAndNext)
     var votingSpecBar: (configuration: TuringVotingModel.Configuration, state: TuringVotingModel.State) {
         get throws {
-            (configuration: try .init(maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
+            (configuration: .init(maxBallot: maxBallot, acceptors: SwiftTLA.formalProjection(acceptors),
                                       values: SwiftTLA.formalProjection(values), quorums: SwiftTLA.formalProjection(quorums)),
              state: .init(votes: SwiftTLA.formalProjection(votes), maxBal: SwiftTLA.formalProjection(maxBal)))
         }
@@ -247,7 +245,7 @@ package enum TuringPaxosChecks {
 
     package static var mcPaxos: Run {
         get throws {
-            try .run("MCPaxos",
+            .run("MCPaxos",
                      configuration: .init(maxBallot: 1, values: [.v1], acceptors: [.a1], quorums: [[.a1]], none: .none),
                      checking: [.Inv1, .Inv2, .Inv3, .Inv4, .VotingSpecBar],
                      symmetry: .memberSymmetry)
@@ -256,7 +254,7 @@ package enum TuringPaxosChecks {
 
     package static var tiny: Run {
         get throws {
-            try .run("tiny",
+            .run("tiny",
                      configuration: .init(maxBallot: 1, values: [.v1, .v2], acceptors: [.a1, .a2, .a3], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]], none: .none),
                      checking: [.Inv, .prop_1560336937635612000])
         }
@@ -264,7 +262,7 @@ package enum TuringPaxosChecks {
 
     package static var small: Run {
         get throws {
-            try .run("small",
+            .run("small",
                      configuration: .init(maxBallot: 2, values: [.v1, .v2], acceptors: [.a1, .a2, .a3], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]], none: .none),
                      checking: [.Inv, .prop_1560336937635612000])
         }

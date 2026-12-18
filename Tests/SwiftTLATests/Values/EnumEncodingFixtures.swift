@@ -17,7 +17,7 @@ enum EncodedEnumDomain {
     }
 
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(SetExpr<Datum>.literal(Datum.first, Datum.second)) package let nominal: Datum
+        package let nominal: Datum
     }
 
     @_FixtureState struct State {

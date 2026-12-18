@@ -21,7 +21,7 @@ struct CheckReportTests {
     @Test("A state-limit report keeps the actual behavior and supplied starts")
     func incompleteScope() throws {
         let scenario = ReachabilityCounter.Machine.ValidationScenario.run("bounded",
-            configuration: try .init(target: 3, exploredThrough: 2), checking: [.Target], deadlock: nil, behavior: .initialAndNext)
+            configuration: .init(target: 3, exploredThrough: 2), checking: [.Target], deadlock: nil, behavior: .initialAndNext)
         let report = try scenario.checkReport(maximumStates: 1)
         guard case .incomplete = report.outcome else {
             Issue.record("\(report)")
@@ -67,7 +67,7 @@ struct CheckReportTests {
     @Test("A reached boundary match counts the evaluated state-constraint rejection")
     func reportsStateConstraintRejections() throws {
         let scenario = ReachabilityCounter.Machine.ValidationScenario.run("boundary",
-            configuration: try .init(target: 2, exploredThrough: 1), checking: [.Target], deadlock: nil)
+            configuration: .init(target: 2, exploredThrough: 1), checking: [.Target], deadlock: nil)
         let report = try scenario.checkReport(maximumStates: 2)
         #expect(report.context.hasStateConstraint == true)
         #expect(report.context.traversal?.exclusions.successorStateCandidates == 1)
@@ -107,7 +107,7 @@ struct CheckReportTests {
     @Test("An unreachable observation and an unmet reachability requirement have distinct summaries")
     func goalIntent() throws {
         typealias Machine = ReachabilityCounter.Machine
-        let configuration = try ReachabilityCounter.Configuration(target: 3, exploredThrough: 2)
+        let configuration = ReachabilityCounter.Configuration(target: 3, exploredThrough: 2)
         let standard = try Machine.makeMachine(configuration: configuration)
             .checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 10)
         let required = Machine.ValidationScenario.run("required", configuration: configuration,
@@ -183,7 +183,7 @@ struct CheckReportTests {
     @Test("An interrupted goal trace follows actual discoveries to the first matched arrival")
     func interruptedGoalDiscoveryPath() throws {
         typealias Machine = ReachabilityCounter.Machine
-        let configuration = try ReachabilityCounter.Configuration(target: 2, exploredThrough: 2)
+        let configuration = ReachabilityCounter.Configuration(target: 2, exploredThrough: 2)
         var machine = try Machine.makeMachine(configuration: configuration)
         let report = try machine.checkReport(properties: [.Target], checkDeadlock: false, maximumStates: 2)
         guard case .incomplete = report.outcome, case .reached(let path, nil)? = report.goals[.Target] else {
@@ -240,7 +240,7 @@ struct CheckReportTests {
     @Test("A selected expected deadlock is met by a decisive deadlock")
     func deadlockExpectation() throws {
         typealias Machine = RefinementScenarioCounter.Machine
-        let scenario = Machine.ValidationScenario.run("expectedDeadlock", configuration: try .init(stride: 1),
+        let scenario = Machine.ValidationScenario.run("expectedDeadlock", configuration: .init(stride: 1),
             checking: [], deadlock: .violated)
         let expected = try scenario.checkReport(maximumStates: 10)
         let initial = try #require(try scenario.initialMachines().first)

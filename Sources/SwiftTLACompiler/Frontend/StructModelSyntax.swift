@@ -630,7 +630,7 @@ package struct StructModelSyntax {
             guard !member.decl.is(FunctionDeclSyntax.self) else { return nil }
             return member.decl.asProtocol(WithAttributesSyntax.self)?.attributes
         }
-        let methodMarkers: Set<String> = ["Action", "Process"]
+        let methodMarkers: Set<String> = ["Action", "Process", "Step"]
         for attributes in [model.attributes] + nonMethods {
             for entry in attributes {
                 guard let attribute = entry.as(AttributeSyntax.self), let name = SourceDeclarationTypes.attributeName(attribute),

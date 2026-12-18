@@ -5,7 +5,7 @@ import SwiftTLAMacros
 @TLAModel(.fixture)
 enum LabeledParametersModel {
     @_FixtureConfiguration struct Configuration {
-        @TLAName(label: "Visit limit") @TLADomain(IntRange(0, through: 2)) package let limit: Int
+        @TLAName(label: "Visit limit") package let limit: Int
         let enabled: Bool
     }
 
@@ -36,7 +36,7 @@ enum LabeledParametersModel {
 @TLAModel(.fixture)
 enum UpstreamDeclarationNames {
     @_FixtureConfiguration struct Configuration {
-        @TLAName("Writers") @TLADomain(Set<Set<Int>>([[1, 2]])) let writers: Set<Int>
+        @TLAName("Writers") let writers: Set<Int>
     }
     @_FixtureState struct State {
         var published = -1
@@ -65,7 +65,7 @@ enum ParameterAndModelValueNames {
     }
 
     @_FixtureConfiguration struct Configuration {
-        @TLAName("Leader") let leader: Node
+        @TLAName("Leader") @In(Set<Node>([Node.leader, Node.other])) let leader: Node
     }
     @_FixtureState struct State {
         var fixed: Node = Node.leader

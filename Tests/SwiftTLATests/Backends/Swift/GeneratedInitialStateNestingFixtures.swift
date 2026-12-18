@@ -34,7 +34,7 @@ struct ManyVariableInitialStateModel {
         try await advance()
     }
 
-    private mutating func advance() throws {
+    @Step private mutating func advance() throws {
         try require(v0 < 1)
         v0 += 1
     }

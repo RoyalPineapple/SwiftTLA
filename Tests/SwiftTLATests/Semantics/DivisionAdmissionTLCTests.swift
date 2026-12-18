@@ -13,7 +13,7 @@ struct DivisionAdmissionTLCTests {
     @Test("Pinned TLC distinguishes generated evaluation failures from constraint admission",
           .enabled(if: pinnedTLCIsInstalled), arguments: Probe.allCases)
     func configuredBoundaryVariants(probe: Probe) throws {
-        let configuration = try DivisionAdmission.Configuration(stateLimit: probe == .beyondBoundary ? 2 : 4,
+        let configuration = DivisionAdmission.Configuration(stateLimit: probe == .beyondBoundary ? 2 : 4,
             limitActions: probe == .rejectedAction, guardDivision: probe == .shortCircuit)
         let source = try compiledFixture(DivisionAdmission.self, in: "ConstraintBoundaryEvaluationFixtures.swift")
         let rendered = try source.render(configuration: configuration)

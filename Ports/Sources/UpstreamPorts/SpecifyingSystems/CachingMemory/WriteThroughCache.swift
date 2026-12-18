@@ -26,10 +26,10 @@ package struct WriteThroughCacheModel {
     package typealias Request = OneOf<Read, Write>
     package typealias Message = OneOf<Request, Atom>
     @TLAName("QLen") package let queueLimit: Int
-    @TLAName("Proc") @TLADomain(Subsets(of: Set<Atom>([Atom.p1, Atom.p2]))) package let processes: Set<Atom>
-    @TLAName("Adr") @TLADomain(Subsets(of: Set<Atom>([Atom.a1, Atom.a2, Atom.a3]))) package let addresses: Set<Atom>
-    @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
-    @TLAName("NoVal_1") @TLADomain(Set<Atom>([Atom.noVal])) package let noValue: Atom
+    @TLAName("Proc") package let processes: Set<Atom>
+    @TLAName("Adr") package let addresses: Set<Atom>
+    @TLAName("Val") package let values: Set<Atom>
+    @TLAName("NoVal_1") package let noValue: Atom
 
     @TLAName("wmem") private(set) package var memory: [Atom: Atom]
     @TLAName("ctl") private(set) package var phase: [Atom: String]
@@ -197,7 +197,7 @@ package struct WriteThroughCacheModel {
     @TLAName("LM_Inner_ISpec") @Refinement(behavior: .initialAndNext)
     var inner: (configuration: InternalMemoryModel.Configuration, state: InternalMemoryModel.State) {
         get throws {
-            (configuration: try .init(processes: SwiftTLA.formalProjection(processes), addresses: SwiftTLA.formalProjection(addresses),
+            (configuration: .init(processes: SwiftTLA.formalProjection(processes), addresses: SwiftTLA.formalProjection(addresses),
                                       values: SwiftTLA.formalProjection(values), noValue: SwiftTLA.formalProjection(noValue)),
              state: .init(memory: SwiftTLA.formalProjection(omem), requestPhase: SwiftTLA.formalProjection(octl),
                           messageBuffer: SwiftTLA.formalProjection(buffer), memoryInterface: SwiftTLA.formalProjection(memoryInterface)))
@@ -210,7 +210,7 @@ package enum WriteThroughCacheChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                      configuration: .init(queueLimit: 1, processes: [.p1, .p2], addresses: [.a1], values: [.v1, .v2], noValue: .noVal),
                      checking: [.TypeInvariant, .Coherence, .LM_Inner_TypeInvariant, .LM_Inner_ISpec])
         }

@@ -5,9 +5,9 @@ import SwiftTLAMacros
 @TLAModel(.fixture)
 enum IntegerRangeDomainEqualityModel: Sendable {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>(), Set<Int>([1, 2]), Set<Int>([1, 3])])) package let members: Set<Int>
-        @TLADomain(IntRange(-1, through: 3)) package let lower: Int
-        @TLADomain(IntRange(0, through: 3)) package let upper: Int
+        package let members: Set<Int>
+        package let lower: Int
+        package let upper: Int
     }
 
     @_FixtureState struct State {

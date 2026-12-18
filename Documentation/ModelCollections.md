@@ -5,7 +5,6 @@ The struct takes the population as a configuration input and stores each phase
 in a dictionary. The initializer gives each configured device phase zero.
 
 ```swift
-@TLADomain(NonEmptySubsets(of: Set<DeviceID>([.east, .west]).assuming(Set<DeviceID>.self)))
 let devices: Set<DeviceID>
 var phase: [DeviceID: Int]
 
@@ -23,7 +22,7 @@ static func advanceDevices(@In(\Self.devices) device: DeviceID) async throws {
     while true { try await advance(device) }
 }
 
-@TLAName("advance") mutating func advance(_ device: DeviceID) {
+@TLAName("advance") @Step private mutating func advance(_ device: DeviceID) {
     phase[device] = phase[device]! + 1
 }
 ```

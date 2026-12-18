@@ -19,7 +19,7 @@ package struct CheckedAdditionPrefixInitialModel {
         try await stay()
     }
 
-    @TLAName("stay") private mutating func stay() {
+    @TLAName("stay") @Step private mutating func stay() {
         first = last
         second = last
         last = first

@@ -36,6 +36,13 @@ public macro TLATag(_ field: StaticString) = #externalMacro(module: "SwiftTLAMod
 @attached(peer)
 public macro Action() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
+/// Marks a step of the model's `@Process`: a private synchronous instance method that the process function, or an
+/// async procedure it awaits, awaits. Each await is one atomic turn. Only the process and its procedures may call a
+/// step: `@Step private mutating func take() throws { try require(!inbox.isEmpty); current = inbox.removeFirst() }`.
+/// `@TLAName("Name")` gives the step another TLA+ label, and `@Unfair @Step` leaves it out of a fair family's fairness.
+@attached(peer)
+public macro Step() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
 /// Makes the thing it marks fair. With no mark there is no fairness.
 ///
 /// - On an `@Action` method: `@Fair @Action mutating func receive()` is TLA+ `WF_vars(receive)`.
@@ -146,23 +153,6 @@ public macro In<Domain: Sequence>(_ domain: Domain) =
 public macro In<Root, Domain: Sequence>(_ domain: KeyPath<Root, Domain>) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ConfigurationDomainMacro")
 
-/// Restricts a Configuration field to an explicit formal set of allowed values.
-@attached(peer)
-public macro TLADomain<Domain: FormalSetValue, Expression: TypedExpression<Domain>>(_ domain: Expression) =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "ConfigurationDomainMacro")
-
-/// Computes a domain from the formal value of an earlier Configuration field.
-@attached(peer)
-public macro TLADomain<Root, Input: TLAValueType, Domain: FormalSetValue, Expression: TypedExpression<Domain>>(
-    from input: KeyPath<Root, Input>, _ domain: (ModelParameter<Input>) -> Expression
-) = #externalMacro(module: "SwiftTLAModelPlugin", type: "ConfigurationDomainMacro")
-
-/// A total dictionary whose keys are exactly the members of an earlier Configuration field.
-@attached(peer)
-public macro TLADomain<Root, Keys: FormalSetValue, Values: FormalSetValue, Expression: TypedExpression<Values>>(
-    keys: KeyPath<Root, Keys>, values: Expression
-) = #externalMacro(module: "SwiftTLAModelPlugin", type: "ConfigurationDomainMacro")
-
 @attached(memberAttribute)
 @attached(member, names: arbitrary)
 public macro _TLAActionPayloads(
@@ -192,13 +182,13 @@ public macro Effects() = #externalMacro(module: "SwiftTLAModelPlugin", type: "Ef
 public macro Refinement(behavior: ModelBehavior = .specification) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// Each awaited method owns one atomic turn. Give a process family an `@In` parameter.
+/// Each awaited `@Step` method owns one atomic turn. Give a process family an `@In` parameter.
 /// A procedure needs no mark: an async instance method that awaits steps is one. Await it after a step.
 /// An explicit algorithm name preserves the spelling in an existing PlusCal specification.
 @attached(peer)
 public macro Process(_ name: StaticString? = nil, label: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
 /// A step of a `@Fair` process family where a member may stop forever, like PlusCal's `ncs:-` label:
-/// `@Unfair func outside(_ id: ID) {}`. The family's fairness does not promise that this step is taken.
+/// `@Unfair @Step private func outside(_ id: ID) {}`. The family's fairness does not promise that this step is taken.
 @attached(peer)
 public macro Unfair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")

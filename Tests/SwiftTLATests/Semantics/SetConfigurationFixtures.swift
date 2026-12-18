@@ -4,8 +4,8 @@ import SwiftTLAMacros
 /// One process adopts the configured nodes once; afterwards it waits forever, so each scenario deadlocks.
 @TLAModel
 struct SetConfiguredMachine {
-    @TLADomain(Set<Set<Int>>([Set<Int>([1]), Set<Int>([1, 2, 3])])) let nodes: Set<Int>
-    @TLADomain(from: \Self.nodes, { nodes in IntRange(1, through: nodes.cardinality) }) let quorum: Int
+    @In(Set<Set<Int>>([Set<Int>([1]), Set<Int>([1, 2, 3])])) let nodes: Set<Int>
+    let quorum: Int
 
     private(set) var selected: Set<Int> = []
 
@@ -14,7 +14,7 @@ struct SetConfiguredMachine {
         while true { try await adopt() }
     }
 
-    private mutating func adopt() throws {
+    @Step private mutating func adopt() throws {
         try require(selected.isEmpty)
         selected = nodes
     }

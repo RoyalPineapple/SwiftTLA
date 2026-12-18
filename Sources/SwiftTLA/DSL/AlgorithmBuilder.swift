@@ -471,13 +471,13 @@ package final class SpecificationScope {
             sourceOffset: _sourceOffset, sourceLength: _sourceLength)
     }
 
-    public func parameter(tlaName: String? = nil, as: Bool.Type, label: String? = nil, _name: String = "",
-        _sourceOffset: Int? = nil, _sourceLength: Int = 0) -> ModelParameter<Bool> {
-        declareParameter(_name, tlaName: tlaName, label: label, domain: .setLiteral([.value(.bool(false)), .value(.bool(true))]),
-            sourceOffset: _sourceOffset, sourceLength: _sourceLength)
+    /// A parameter with no domain: its value is always given.
+    public func parameter<Value: TLAValueType>(tlaName: String? = nil, as: Value.Type, label: String? = nil,
+                                               _name: String = "", _sourceOffset: Int? = nil, _sourceLength: Int = 0) -> ModelParameter<Value> {
+        declareParameter(_name, tlaName: tlaName, label: label, domain: nil, sourceOffset: _sourceOffset, sourceLength: _sourceLength)
     }
 
-    private func declareParameter<Value: TLAValueType>(_ name: String, tlaName: String?, label: String?, domain: StateExpr,
+    private func declareParameter<Value: TLAValueType>(_ name: String, tlaName: String?, label: String?, domain: StateExpr?,
         sourceOffset: Int?, sourceLength: Int) -> ModelParameter<Value> {
         let reference = ParameterReference(name: name, tlaName: tlaName, displayLabel: label,
             sourceOffset: sourceOffset, sourceLength: sourceLength)

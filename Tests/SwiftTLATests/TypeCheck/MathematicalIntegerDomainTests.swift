@@ -39,7 +39,7 @@ struct MathematicalIntegerDomainTests {
                 try MathematicalIntegerDomainModel.Machine.initialMachines(configuration: configuration)
             }
             let bundle = try compiledFixture(MathematicalIntegerDomainModel.self, in: "MathematicalIntegerDomainFixtures.swift").render(configuration: configuration).tlaBundle
-            #expect(bundle.tla.contains("ASSUME Values \\in SUBSET (Int)"))
+            #expect(!bundle.tla.contains("ASSUME Values"))
             #expect(bundle.tla.contains("value \\in Int"))
             #expect(bundle.tla.contains("Seq(Values)"))
             #expect(bundle.tla.contains("Integers"))

@@ -38,7 +38,7 @@ enum ContinuationFamilyFixtures {
                         try await finish()
                     }
 
-                    mutating func collect() -> Progress<Int> {
+                    @Step mutating func collect() -> Progress<Int> {
                         if count < \(pendingTurns) {
                             count += 1
                             saved += count
@@ -48,11 +48,11 @@ enum ContinuationFamilyFixtures {
                         }
                     }
 
-                    mutating func accept(_ value: Int) {
+                    @Step mutating func accept(_ value: Int) {
                         receipt = \(receipt)
                     }
 
-                    mutating func finish() {
+                    @Step mutating func finish() {
                         finished = true
                     }
                 }

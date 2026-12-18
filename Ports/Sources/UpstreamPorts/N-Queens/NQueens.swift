@@ -33,7 +33,7 @@ package struct NQueensModel {
     }
 
     @TLAName("nxtQ")
-    private mutating func nextQueen() throws -> Progress<Void> {
+    @Step private mutating func nextQueen() throws -> Progress<Void> {
         if pending.isEmpty {
             return .completed()
         } else {

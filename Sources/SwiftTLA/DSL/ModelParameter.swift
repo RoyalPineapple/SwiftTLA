@@ -33,9 +33,10 @@ public struct ModelParameter<Value: TLAValueType>: TypedExpression, Sendable {
 package struct ModelParameterDeclaration: Sendable {
     package let reference: ParameterReference
     package let swiftType: String
-    package let domain: StateExpr
+    /// The values the parameter may be given, when the author states them. Nil when the value is only given.
+    package let domain: StateExpr?
 
-    package init(reference: ParameterReference, swiftType: String, domain: StateExpr) {
+    package init(reference: ParameterReference, swiftType: String, domain: StateExpr?) {
         self.reference = reference
         self.swiftType = swiftType
         self.domain = domain

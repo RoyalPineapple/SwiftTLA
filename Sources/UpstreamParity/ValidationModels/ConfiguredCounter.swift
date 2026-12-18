@@ -5,7 +5,7 @@ import SwiftTLAMacros
 package struct ConfiguredCounter {
     package enum Process: String, FiniteTLAValueDomain { case only }
 
-    @TLADomain(IntRange(1, through: 100)) package let limit: Int
+    @In(1...100) package let limit: Int
     package let stopAtLimit: Bool
 
     private(set) package var value = 0
@@ -18,7 +18,7 @@ package struct ConfiguredCounter {
     }
 
     @TLAName("advance")
-    private mutating func advance(_ id: Process) throws -> Progress<Void> {
+    @Step private mutating func advance(_ id: Process) throws -> Progress<Void> {
         try require(value < limit)
         let saved = value
         value += 1

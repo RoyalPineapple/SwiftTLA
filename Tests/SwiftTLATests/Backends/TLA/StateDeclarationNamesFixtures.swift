@@ -39,7 +39,7 @@ enum EscapedStateNamesModel {
         var `default`: Int
     }
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(IntRange(0, through: 1)) let `switch`: Int
+        let `switch`: Int
     }
     enum Action: Hashable, Sendable {
         case visit(process: Int)

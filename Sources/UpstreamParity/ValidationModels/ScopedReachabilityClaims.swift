@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct ScopedReachabilityClaims {
-    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([0, 1])])) package let members: Set<Int>
+    package let members: Set<Int>
     private(set) package var owner = 0
     @Control private(set) var visited: [Int: Bool]
 
@@ -17,7 +17,7 @@ package struct ScopedReachabilityClaims {
         while true { try await visit(member) }
     }
 
-    @TLAName("visit") private mutating func visit(_ member: Int) {
+    @TLAName("visit") @Step private mutating func visit(_ member: Int) {
         owner = member
         visited[member] = true
     }
@@ -30,9 +30,9 @@ package struct ScopedReachabilityClaims {
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("Exclusive", configuration: try .init(members: [0, 1]), checking: properties, expectingViolations: [.AllOwn]),
-            .run("Empty", configuration: try .init(members: []), checking: properties),
-            .run("Selected", configuration: try .init(members: [0, 1]), checking: [.AllVisited])
+            .run("Exclusive", configuration: .init(members: [0, 1]), checking: properties, expectingViolations: [.AllOwn]),
+            .run("Empty", configuration: .init(members: []), checking: properties),
+            .run("Selected", configuration: .init(members: [0, 1]), checking: [.AllVisited])
         ]
     }
 }

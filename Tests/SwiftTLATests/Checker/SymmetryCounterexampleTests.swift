@@ -20,7 +20,7 @@ struct IdentitySensitiveSymmetryModel {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         member = .b
     }
 

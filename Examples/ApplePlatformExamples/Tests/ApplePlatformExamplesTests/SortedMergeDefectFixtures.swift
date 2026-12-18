@@ -24,7 +24,7 @@ struct TailDroppingMerge {
         try await finish()
     }
 
-    private mutating func pick() -> Progress<Bool> {
+    @Step private mutating func pick() -> Progress<Bool> {
         if leftTaken == left.count || rightTaken == right.count {
             return .completed(false)
         } else {
@@ -51,11 +51,11 @@ struct TailDroppingMerge {
         }
     }
 
-    private mutating func append() {
+    @Step private mutating func append() {
         merged.append(candidate)
     }
 
-    private func finish() {}
+    @Step private func finish() {}
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
 

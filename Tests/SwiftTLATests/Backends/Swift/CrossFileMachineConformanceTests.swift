@@ -24,7 +24,7 @@ struct CrossFileMachineConformanceTests {
 
         @TLAModel
         struct CrossFileConfiguredChoice {
-            @TLADomain(IntRange(1, through: 3)) let limit: Int
+            let limit: Int
             var value = 0
 
             @Action mutating func choose(@In(Set([1, 2])) branch: Int) throws {

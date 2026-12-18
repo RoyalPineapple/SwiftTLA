@@ -57,7 +57,7 @@ struct StructFairnessTests {
             .strongFairnessEachActionGroup(["Take", "Drop"]),
             .weakFairnessActionGroup(["Take", "Drop"])
         ])
-        let configuration = try FairGroup.Configuration(seats: [1, 2])
+        let configuration = FairGroup.Configuration(seats: [1, 2])
         let machine = try FairGroup.Machine.makeMachine(configuration: configuration)
         let conditions = try machine.fairnessConditions()
         #expect(conditions.count == 3)
@@ -75,7 +75,7 @@ struct StructFairnessTests {
 
     @Test("Selecting an exclusion changes the per-seat group and keeps the global obligation")
     func selectedProfile() throws {
-        let config = try FairGroup.Configuration(seats: [1, 2])
+        let config = FairGroup.Configuration(seats: [1, 2])
         let machine = try FairGroup.Machine.makeMachine(configuration: config)
         let run = FairGroup.Machine.ValidationScenario.run("Reduced", configuration: config,
             checking: [], fairness: .onlyTake)
@@ -154,8 +154,8 @@ struct StructFairnessTests {
                 }
             }
 
-            \(restMark)func rest(_ member: Int) {}
-            mutating func work(_ member: Int) { value = member }
+            \(restMark)@Step func rest(_ member: Int) {}
+            @Step mutating func work(_ member: Int) { value = member }
             \(extra)
         }
         """
@@ -224,7 +224,7 @@ struct StructFairnessTests {
             static func count() async throws {
                 while true { try await step() }
             }
-            mutating func step() { value = 1 - value }
+            @Step mutating func step() { value = 1 - value }
         }
         """
         let reason = rejection(source, model: "FairSingle")

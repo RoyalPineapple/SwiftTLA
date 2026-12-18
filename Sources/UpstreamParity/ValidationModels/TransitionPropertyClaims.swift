@@ -6,7 +6,7 @@ import SwiftTLAMacros
 package struct TransitionPropertyClaims {
     package struct Value: Hashable, Sendable { package let count: Int; package let marker: Int }
 
-    @TLADomain(IntRange(2, through: 3)) package let limit: Int
+    package let limit: Int
     private(set) package var value: Value = anyOf(Set((0...1).map { count in Value(count: count, marker: 7) }))
 
     @Action mutating func advance() throws {
@@ -50,8 +50,8 @@ extension TransitionPropertyClaims {
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("Two", configuration: try .init(limit: 2), checking: properties, expectingViolations: [.preservesParity]),
-            .run("Three", configuration: try .init(limit: 3), checking: properties, expectingViolations: [.preservesParity])
+            .run("Two", configuration: .init(limit: 2), checking: properties, expectingViolations: [.preservesParity]),
+            .run("Three", configuration: .init(limit: 3), checking: properties, expectingViolations: [.preservesParity])
         ]
     }
 }

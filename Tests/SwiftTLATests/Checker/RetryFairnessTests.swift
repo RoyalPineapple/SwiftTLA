@@ -152,7 +152,7 @@ struct RetryFairnessTests {
         var weakWitness: FairLassoWitness<Toggle.Snapshot, Toggle.Action?>?
         var weakGraph: ReachabilityGraph<Toggle>?
         for strong in [0, 1] {
-            let configuration = try IntermittentRetryFairness.Configuration(strong: strong)
+            let configuration = IntermittentRetryFairness.Configuration(strong: strong)
             let run = Toggle.ValidationScenario.run("intermittentRetry", configuration: configuration,
                 checking: [.Finishes], deadlock: nil)
             let graph = try run.explore(maximumStates: 5, stateComparison: .exact)
@@ -255,7 +255,7 @@ struct RetryFairnessTests {
 
         let toggle = try compiledFixture(IntermittentRetryFairness.self, in: "RetryFairnessFixtures.swift")
         for strong in [0, 1] {
-            let configuration = try IntermittentRetryFairness.Configuration(strong: strong)
+            let configuration = IntermittentRetryFairness.Configuration(strong: strong)
             let run = Toggle.ValidationScenario.run("intermittentRetry", configuration: configuration,
                 checking: [.Finishes], deadlock: nil)
             let result = try pinnedTLCRun(bundle: toggle.render(validation: run).tlaBundle, id: "retry-toggle-\(strong)")

@@ -59,7 +59,7 @@ package struct NanoBlockchainModel {
     package typealias HashEntry = OneOf<Atom, Block>
     package typealias LedgerEntry = OneOf<Atom, SignedBlock>
     package typealias Ledger = [Atom: LedgerEntry]
-    @TLAName("Hash") @TLADomain(Subsets(of: Set<Atom>([.h1, .h2, .h3, .h4, .h5])))
+    @TLAName("Hash")
     package let hash: Set<Atom>
 
     private(set) package var hashFunction: [Atom: HashEntry]
@@ -366,7 +366,7 @@ package enum NanoBlockchainChecks {
     private static func run(_ name: String, _ configuration: NanoBlockchainModel.Machine.Configuration) -> Run {
         .run(name, configuration: configuration, checking: [.TypeInvariant, .SafetyInvariant], view: .ledgerAndMessages)
     }
-    package static var small: Run { get throws { try run("Small", .init(hash: [.h1, .h2, .h3])) } }
-    package static var medium: Run { get throws { try run("Medium", .init(hash: [.h1, .h2, .h3, .h4])) } }
-    package static var large: Run { get throws { try run("Large", .init(hash: [.h1, .h2, .h3, .h4, .h5])) } }
+    package static var small: Run { get throws { run("Small", .init(hash: [.h1, .h2, .h3])) } }
+    package static var medium: Run { get throws { run("Medium", .init(hash: [.h1, .h2, .h3, .h4])) } }
+    package static var large: Run { get throws { run("Large", .init(hash: [.h1, .h2, .h3, .h4, .h5])) } }
 }

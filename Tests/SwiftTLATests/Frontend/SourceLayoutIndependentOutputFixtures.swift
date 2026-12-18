@@ -15,14 +15,14 @@ struct SourceLayoutModel {
         try await adjust()
     }
 
-    @TLAName("advance") private mutating func advance() throws {
+    @TLAName("advance") @Step private mutating func advance() throws {
         let selected = try oneOf(1...2)
         let doubled = selected + selected
         let allowed = try oneOf([1, 2, 3, 4].filter { $0 <= doubled })
         cursor = allowed
     }
 
-    @TLAName("adjust") private mutating func adjust() throws {
+    @TLAName("adjust") @Step private mutating func adjust() throws {
         if try oneOf([true, false]) {
             try require(total < 3)
             total += 1

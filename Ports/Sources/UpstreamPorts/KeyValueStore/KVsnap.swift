@@ -89,7 +89,7 @@ package struct KVsnapModel {
     }
 
     @TLAName("START")
-    private mutating func start(_ id: Transaction) throws {
+    @Step private mutating func start(_ id: Transaction) throws {
         tx.insert(id)
         snapshotStore[id] = store
         let reads = try oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
@@ -99,13 +99,13 @@ package struct KVsnapModel {
     }
 
     @TLAName("READ")
-    private mutating func read(_ id: Transaction) {
+    @Step private mutating func read(_ id: Transaction) {
         let reads = Set(readKeys[id]!.map { key in cc.r(key, snapshotStore[id]![key]!) })
         ops[id]!.append(contentsOf: Self.sequence(of: reads))
     }
 
     @TLAName("UPDATE")
-    private mutating func update(_ id: Transaction) {
+    @Step private mutating func update(_ id: Transaction) {
         let writes = writeKeys[id]!
         let previous = snapshotStore[id]!
         let value = Self.transactionValue(id)
@@ -115,7 +115,7 @@ package struct KVsnapModel {
     }
 
     @TLAName("COMMIT")
-    private mutating func commit(_ id: Transaction) {
+    @Step private mutating func commit(_ id: Transaction) {
         let writes = writeKeys[id]!
         if missed[id]!.intersection(writes).isEmpty {
             let stillOpen = tx.subtracting(Set([id]))

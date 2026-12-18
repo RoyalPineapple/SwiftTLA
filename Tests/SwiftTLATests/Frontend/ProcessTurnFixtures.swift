@@ -14,7 +14,7 @@ struct PendingScan {
     }
 
     @TLAName("Scan")
-    private mutating func scan() -> Progress<Int> {
+    @Step private mutating func scan() -> Progress<Int> {
         if count < 2 {
             count += 1
             saved += count
@@ -25,7 +25,7 @@ struct PendingScan {
     }
 
     @TLAName("Record")
-    private mutating func record(_ value: Int) {
+    @Step private mutating func record(_ value: Int) {
         total = value
     }
 
@@ -46,13 +46,13 @@ struct InterleavedTurns {
         try await record(id, value: contribution)
     }
 
-    private mutating func reserve(_ id: Int) -> Progress<Int> {
+    @Step private mutating func reserve(_ id: Int) -> Progress<Int> {
         count += 1
         saved[id] = count
         return .completed(saved[id]!)
     }
 
-    private mutating func record(_ id: Int, value: Int) {
+    @Step private mutating func record(_ id: Int, value: Int) {
         total += value
     }
 }

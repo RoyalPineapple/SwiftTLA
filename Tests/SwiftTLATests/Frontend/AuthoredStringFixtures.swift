@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct AuthoredStringModel {
     typealias Text = Swift.String
 
-    @TLADomain(Set<String>(["é"])) let needle: Text
+    let needle: Text
 
     // The initial label is the decomposed spelling; the guard compares it with the composed one.
     private(set) var label: Text = "e\u{301}"

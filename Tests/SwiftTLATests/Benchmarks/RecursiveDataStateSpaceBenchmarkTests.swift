@@ -29,7 +29,7 @@ struct RecursiveDataStateSpaceBenchmarkTests {
     @Test("the explored trees match the count of search trees; print states and time for each size",
           .enabled(if: benchmarkRequested), arguments: Array(1...7))
     func statesAgainstKeys(keys: Int) throws {
-        let scenario = SearchTreeGrowth.Machine.ValidationScenario.run("growth", configuration: try .init(keys: keys),
+        let scenario = SearchTreeGrowth.Machine.ValidationScenario.run("growth", configuration: .init(keys: keys),
             checking: [])
         let start = ContinuousClock.now
         let graph = try scenario.explore(maximumStates: 1_000_000)

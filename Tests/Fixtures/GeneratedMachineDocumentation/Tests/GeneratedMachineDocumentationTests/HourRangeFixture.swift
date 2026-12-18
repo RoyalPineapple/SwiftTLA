@@ -9,7 +9,7 @@ struct HourRangeFixture {
         while true { try await tick() }
     }
 
-    private mutating func tick() { hour += 1 }
+    @Step private mutating func tick() { hour += 1 }
 
     @TLAName("ValidHour") @Invariant var validHour: Bool { (0...23).contains(hour) }
 }

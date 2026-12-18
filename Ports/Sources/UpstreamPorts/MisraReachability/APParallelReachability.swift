@@ -15,7 +15,7 @@ package struct APParallelReachabilityModel {
     @TLAName("Nodes") package let nodes: Set<String>
     @TLAName("Procs") package let workers: Set<String>
     @TLAName("Root") package let root: String
-    @TLAName("Succ") @TLADomain(keys: \Self.nodes, values: Subsets(of: String.all))
+    @TLAName("Succ")
     package let successors: [String: Set<String>]
 
     private(set) package var marked: Set<String> = []
@@ -38,7 +38,9 @@ package struct APParallelReachabilityModel {
     var allFinished: Bool { workers.allSatisfy { worker in locations[worker]! == .done } }
 
     @Assumption var validPopulation: Bool { nodes.contains(root) && !workers.isEmpty }
-    @Assumption var validSuccessors: Bool { nodes.allSatisfy { node in successors[node]!.isSubset(of: nodes) } }
+    @Assumption var validSuccessors: Bool {
+        Set(successors.keys) == nodes && nodes.allSatisfy { node in successors[node]!.isSubset(of: nodes) }
+    }
 
     @TLAName("a") @Action mutating func claimFrontierNode(@In(\Self.workers) process: String) throws {
         try require(locations[process]! == .claim)
@@ -107,7 +109,7 @@ package enum APParallelReachabilityChecks {
         get throws {
             let nodes: Set<String> = ["n1_OF_NODE", "n2_OF_NODE", "n3_OF_NODE"]
             let neighbors = Dictionary(uniqueKeysWithValues: nodes.map { ($0, nodes.subtracting([$0])) })
-            return try [
+            return [
                 check("APParReach", .init(nodes: nodes, workers: ["p1_OF_PROC", "p2_OF_PROC"], root: "n1_OF_NODE", successors: neighbors)),
                 check("DirectedPath", .init(nodes: ["start", "end"], workers: ["worker"], root: "start",
                                             successors: ["start": ["end"], "end": []]))

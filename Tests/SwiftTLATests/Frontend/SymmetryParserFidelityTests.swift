@@ -133,7 +133,7 @@ private enum GeneratedSymmetryModel {
 @TLAModel(.fixture)
 private enum GeneratedParameterSymmetryModel {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(NonEmptySubsets(of: Set<Int>([1, 2, 3, 4]))) package let members: Set<Int>
+        package let members: Set<Int>
     }
 
     @_FixtureState struct State {

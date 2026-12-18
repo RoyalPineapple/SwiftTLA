@@ -12,7 +12,7 @@ public struct TransferableCounter {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         count += 1
     }
 }
@@ -26,7 +26,7 @@ public struct ExplicitlyTransferableCounter: Sendable {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         count += 1
     }
 }

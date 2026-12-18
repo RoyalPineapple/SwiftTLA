@@ -36,7 +36,7 @@ struct Counter {
         try await advance(node)
     }
 
-    private mutating func advance(_ node: Node) throws {
+    @Step private mutating func advance(_ node: Node) throws {
         try require(value < 1)
         value += 1
         cars[CarID.one]!.floor = 2

@@ -52,7 +52,7 @@ struct ConfiguredSequenceTests {
         let rows: Set<[NominalSequenceMachine.Choice]> = Set(try scenario.initialMachines().map { $0.state.row })
         #expect(rows == [[], [.one], [.two], [.one, .one], [.one, .two], [.two, .one], [.two, .two]])
         for limit in 0...2 {
-            let configuration = try NominalSequenceMachine.Configuration(members: [.one, .two], limit: limit)
+            let configuration = NominalSequenceMachine.Configuration(members: [.one, .two], limit: limit)
             let initial = try NominalSequenceMachine.Machine.initialMachines(configuration: configuration)
             #expect(Set(initial.map { $0.state.row }) == rows.filter { $0.count <= limit })
             #expect(try compiledFixture(NominalSequenceMachine.self, in: "ConfiguredSequenceFixtures.swift").render(configuration: configuration).tlaBundle.tla

@@ -34,12 +34,12 @@ struct Worker {
         try await finish()
     }
 
-    private mutating func start() throws {
+    @Step private mutating func start() throws {
         try require(jobs > 0)
         jobs -= 1
     }
 
-    private mutating func finish() {
+    @Step private mutating func finish() {
         done += 1
     }
 }
@@ -87,12 +87,12 @@ struct FlatOffice {
         try await finish()
     }
 
-    private mutating func start() throws {
+    @Step private mutating func start() throws {
         try require(jobs > 0)
         jobs -= 1
     }
 
-    private mutating func finish() {
+    @Step private mutating func finish() {
         done += 1
     }
 }

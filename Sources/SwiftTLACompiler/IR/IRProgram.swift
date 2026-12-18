@@ -260,10 +260,9 @@ package struct IRProgram: Sendable {
             try requireImmutableDomain(initial,
                 path: "checkingRegisters.\(register.reference.name).initial at \(register.reference.sourceSpan)")
         }
+        // A parameter without a domain has no entry: its value is always given.
         for parameter in layout.parameters {
-            guard let domain = behavior.parameterDomains[parameter.binder] else {
-                throw Self.incompleteResolution("parameters.\(parameter.reference.name)", "missing resolved domain")
-            }
+            guard let domain = behavior.parameterDomains[parameter.binder] else { continue }
             try requireImmutableDomain(domain,
                 path: "parameters.\(parameter.reference.name).domain at \(parameter.reference.sourceSpan)")
         }

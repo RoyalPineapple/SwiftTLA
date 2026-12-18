@@ -10,7 +10,7 @@ struct ScopedControlProjectionMachine {
         try await finish()
     }
 
-    private func start() {}
+    @Step private func start() {}
 
     private mutating func outer() async {
         await outerEnter()
@@ -19,16 +19,16 @@ struct ScopedControlProjectionMachine {
     }
 
     @TLAName("enter")
-    private func outerEnter() {}
+    @Step private func outerEnter() {}
 
-    private func resume() {}
+    @Step private func resume() {}
 
     private mutating func inner() async {
         await innerEnter()
     }
 
     @TLAName("enter")
-    private func innerEnter() {}
+    @Step private func innerEnter() {}
 
-    private func finish() {}
+    @Step private func finish() {}
 }

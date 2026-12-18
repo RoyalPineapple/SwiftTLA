@@ -14,7 +14,8 @@ model supplies the formal export.
 
 Use `@Action` on a synchronous method for an independently enabled transition.
 Use `@Process` on a `static async throws` method to describe ordered turns.
-Each awaited turn is a `mutating` instance method and defines one atomic step.
+Mark each awaited turn `@Step`: a `private` synchronous instance method that
+defines one atomic step. Only the process and its procedures await a step.
 Execute the program through the generated machine. The machine calls your own
 methods.
 
@@ -27,11 +28,11 @@ struct Counter {
     var count = 0
 
     @Process("counter")
-    static func countOnce() async throws {
+    private static func countOnce() async throws {
         try await advance()
     }
 
-    mutating func advance() throws {
+    @Step private mutating func advance() throws {
         try require(count < 1)
         count += 1
     }
@@ -53,7 +54,7 @@ population with one `@In` parameter and passes its member ID as the first
 argument to each turn. Write process control with supported awaited conditions
 and loops. Put state updates inside the turns.
 
-A procedure is a result-free `async` instance method that awaits turns. It
+A procedure is a result-free `async` instance method that awaits steps. It
 needs no mark: the `@Process` function is the entry procedure. Await a
 procedure right after a turn. The call ends that turn, and the procedure
 returns to the next awaited turn. Await each procedure at one place. Pass it
@@ -79,3 +80,4 @@ properties covered by that run.
 - ``TLAModel(refinementTarget:named:effects:)``
 - ``Action(_:)``
 - ``Process(_:label:)``
+- ``Step()``

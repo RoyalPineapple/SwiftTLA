@@ -66,7 +66,7 @@ package struct QuicksortModel {
     }
 
     @TLAName("a")
-    private mutating func partitionOrRemoveSingleton() throws -> Progress<Void> {
+    @Step private mutating func partitionOrRemoveSingleton() throws -> Progress<Void> {
         if pendingRanges.isEmpty {
             return .completed()
         } else {

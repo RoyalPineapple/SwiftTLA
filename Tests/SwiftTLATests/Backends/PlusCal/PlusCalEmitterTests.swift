@@ -348,7 +348,7 @@ struct PlusCalEmitterTests {
                 @Process("TerminatingCounter")
                 static func count() async throws { try await increment() }
 
-                mutating func increment() { value += 1 }
+                @Step mutating func increment() { value += 1 }
 
                 @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(position == .finished) }
                 @TLAName("CompletionAlias") @Temporal var completion: TemporalProperty { .eventually(position == .finished) }

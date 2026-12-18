@@ -20,7 +20,7 @@ struct IntegerBoundComparisonTests {
                 while true { try await tick() }
             }
 
-            @TLAName("tick") mutating func tick() throws {
+            @TLAName("tick") @Step mutating func tick() throws {
                 if value <= Self.maximum && value < 5 {
                     value += 1
                 } else if value > Self.maximum {

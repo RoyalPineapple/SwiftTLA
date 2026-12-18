@@ -14,9 +14,9 @@ struct ProcessFairnessExemptionModel {
         }
     }
 
-    @Unfair private func ncs(_ member: Int) {}
+    @Unfair @Step private func ncs(_ member: Int) {}
 
-    private mutating func cs(_ member: Int) {
+    @Step private mutating func cs(_ member: Int) {
         entered = member == 0
     }
 
@@ -36,11 +36,11 @@ struct ProcessFairnessGroupModel {
         }
     }
 
-    private mutating func first(_ member: Int) {
+    @Step private mutating func first(_ member: Int) {
         count += 1
     }
 
-    private mutating func second(_ member: Int) {
+    @Step private mutating func second(_ member: Int) {
         count += 1
     }
 }
@@ -59,9 +59,9 @@ struct ScenarioFairnessSelectionModel {
         }
     }
 
-    private func ncs(_ member: Int) {}
+    @Step private func ncs(_ member: Int) {}
 
-    private mutating func cs(_ member: Int) {
+    @Step private mutating func cs(_ member: Int) {
         entered = true
     }
 
@@ -91,7 +91,7 @@ struct WaitingLockModel {
         }
     }
 
-    private mutating func grantBob(_ member: Int) throws {
+    @Step private mutating func grantBob(_ member: Int) throws {
         try require(!bobOwns)
         bobOwns = true
     }

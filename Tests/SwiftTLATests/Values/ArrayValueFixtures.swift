@@ -9,7 +9,7 @@ enum ArrayValueMachine {
     }
 
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<[Int]>([[Int](), [Int]([2, 1, 2])])) package let input: [Int]
+        package let input: [Int]
     }
 
     @_FixtureState struct State {
@@ -133,7 +133,7 @@ enum EmptySequenceReadMachine {
 @TLAModel(.fixture)
 enum ArrayPredicateSearchMachine {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(Sequences(of: IntRange(-1, through: 3))) package let input: [Int]
+        package let input: [Int]
     }
 
     @_FixtureState struct State {
@@ -238,7 +238,7 @@ enum FlagFoldMachine {
 @TLAModel(.fixture)
 enum CheckedSequenceFoldMachine {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(Sequences(of: IntRange(8, through: 11))) let input: [Int]
+        let input: [Int]
     }
 
     @_FixtureState struct State {

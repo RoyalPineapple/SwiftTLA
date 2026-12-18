@@ -9,7 +9,7 @@ struct StructCheckingClauseTests {
     @Test("A symmetry pair permutes its configured sets independently")
     func independentSymmetry() throws {
         let model = try compiledFixture(IndependentSymmetryCounter.self, in: fixture)
-        let configuration = try IndependentSymmetryCounter.Configuration(clients: [1, 2], keys: ["a", "b"])
+        let configuration = IndependentSymmetryCounter.Configuration(clients: [1, 2], keys: ["a", "b"])
         let bundle = try model.render(configuration: configuration).tlaBundle
         #expect(bundle.tla.contains("Symmindividual == Permutations(clients) \\union Permutations(keys)"))
         #expect(!bundle.cfg.contains("SYMMETRY"))

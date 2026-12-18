@@ -6,7 +6,7 @@ import Testing
 struct ElevatorBoardingTests {
     @Test("Boarding at one car leaves the other car free to close its doors")
     func independentDoors() throws {
-        let configuration = try MultiCarElevator.Configuration(
+        let configuration = MultiCarElevator.Configuration(
             people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2)
         let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
         var machine = try #require(initial.first { machine in
@@ -34,7 +34,7 @@ struct ElevatorBoardingTests {
 
     @Test("One EnterElevator action boards everyone waiting at the floor in that direction")
     func boardsBothRiders() throws {
-        let configuration = try MultiCarElevator.Configuration(
+        let configuration = MultiCarElevator.Configuration(
             people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2)
         let initial = try MultiCarElevator.Machine.initialMachines(configuration: configuration)
         #expect(initial.count == 64)

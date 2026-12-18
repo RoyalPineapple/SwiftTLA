@@ -522,12 +522,9 @@ struct TLAEmitter {
     }
 
     func assumptions(_ behavior: CompiledBehavior) throws -> [String] {
-        var result = try layout.parameters.map { parameter in
-            guard let domain = behavior.parameterDomains[parameter.binder] else {
-                throw CompilationDiagnostic(code: .unknownReference, stage: .rendering,
-                    path: "parameters.\(parameter.reference.name).domain", expected: "a resolved domain", actual: "missing domain",
-                    nextSafeAction: "Resolve the parameter domain before export.")
-            }
+        // A parameter without a domain is a CONSTANT with its configured value and no ASSUME.
+        var result = try layout.parameters.compactMap { parameter -> String? in
+            guard let domain = behavior.parameterDomains[parameter.binder] else { return nil }
             let name = try binderName(parameter.binder)
             if let integers = configuredInt64, domain.operation == .integerRange {
                 let lower = try state(domain.children[0])

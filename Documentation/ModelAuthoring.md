@@ -207,27 +207,42 @@ static func clock() async throws {
     }
 }
 
-@TLAName("HCnxt") mutating func tick() {
+@TLAName("HCnxt") @Step private mutating func tick() {
     hr = hr == 12 ? 1 : hr + 1
 }
 ```
 
-An awaited turn is a synchronous method. A procedure is an `async` instance
-method that awaits turns, like a small process function. It has no mark. The
+A model has three kinds of method:
+
+| Kind | Mark | Access | Who calls it |
+| --- | --- | --- | --- |
+| Input | `@Action` | not private | The application sends it. The checker tries it in every state. |
+| Step | `@Step` | `private` | Only the `@Process` function and its procedures, with `await`. Each await is one atomic turn. |
+| Helper | none | `private` when it is `mutating` | Any method or claim. It runs inside the caller's step. |
+
+A step is a synchronous instance method marked `@Step`. The compiler reports
+an error when the process awaits a synchronous method without `@Step`, and
+its Fix-It adds the mark. It also reports an error when anything else calls a
+step: an `@Action`, another step, a helper or a claim. To share code between
+them, move it into a plain `func`. A `@Step` that no process awaits, a `@Step`
+on an `async` or `static` method or on an `@Action`, and a `@Step` in a model
+without `@Process` are errors too.
+
+A procedure is an `async` instance method that awaits steps, like a small
+process function. It has no mark. The
 `@Process` function is the entry procedure. A process or procedure awaits a
 procedure right after a turn, and the call ends that turn. Each procedure is
 awaited at one place. It takes the process ID, a parameter of its caller or a
-literal. A synchronous method that no process or procedure awaits is a plain
-helper. A successful turn publishes its writes and next position
+literal. A successful turn publishes its writes and next position
 together. Other processes can run between turns. A process function is
-`static` and is not `mutating`. Each turn is an instance `mutating` method.
+`static` and is not `mutating`. Each step is a `private` instance method.
 The machine runs the process function itself to learn which turn follows a
 turn. It hands each `await` the result the machine holds for it, until it
 reaches the turn that has no result yet. A process model runs on macOS 15,
 iOS 18 or later, and on Linux.
 
 Use the generated machine's actions to advance a process. A process function
-called outside its machine stops the program. Calling a turn or a helper
+called outside its machine stops the program. Calling a helper
 directly runs its ordinary Swift body and does not advance the generated
 machine. `oneOf` called outside a machine or a check also stops the program.
 
@@ -351,7 +366,7 @@ recurse. A value helper computes an expression without writing model state.
 Declare effects as an `@Effects` enum: each case is one output. `@Effects` on
 anything else, such as a protocol, is an error. Register effects with
 `@TLAModel(effects: CameraEffects.self)`. The methods on `effects` take the declared payload types and observe the values at the request
-site. An `@Action` or a step of the `@Process` (a synchronous method the process awaits) requests outputs. The
+site. An `@Action` or a `@Step` of the `@Process` requests outputs. The
 requests of a step belong to that step and are delivered after it. A request in the process function or in an `async`
 procedure, between steps, is an error: "Request an output inside a step. Code between steps is only order." A connected session delivers requests in issue order after a successful
 commit, each to the one handler the application gave it, which receives the
@@ -366,14 +381,14 @@ receiver's generated `Action.Delivery` member.
 | Swift authoring | Formal role |
 | --- | --- |
 | `@Process` method | Sequential algorithm body, or a process family when its parameter has a domain |
-| `@Fair @Process(...)` or `@Fair(.strong) @Process(...)` on a family | `fair process` or `fair+ process`; each turn marked `@Unfair` gets a `:-` label |
-| Await of a synchronous turn | One labeled atomic step |
+| `@Fair @Process(...)` or `@Fair(.strong) @Process(...)` on a family | `fair process` or `fair+ process`; each step marked `@Unfair @Step` gets a `:-` label |
+| Await of a `@Step` method | One labeled atomic step |
 | `try require(predicate)` | An enabling guard at the point where it appears |
 | Assignment | Sequential write in the reached turn |
 | `let value = try oneOf(domain)` | Choice of a member for the rest of the block |
 | `let value = choose(from: domain) { test }` | One fixed member that passes the test, the same in every run: TLA+ `CHOOSE` |
 | Swift conditionals | A predicate selects one continuation |
-| An `async` method that awaits turns, and its turns | A formal procedure; awaiting it is a call and return with the procedure frame |
+| An `async` method that awaits steps, and its steps | A formal procedure; awaiting it is a call and return with the procedure frame |
 | `Progress.pending` and `.completed` | Stay at the current turn or advance along the authored continuation |
 | `effects.name(...)` in a turn | Each request is bound where it is made; the turn assigns its whole list of requests once, on each path, before its control transfer |
 
@@ -504,7 +519,7 @@ actions. Strong fairness concerns actions enabled infinitely often.
   action with parameters.
 - One process family: `@Fair @Process("Bakery")` or `@Fair(.strong) @Process("Bakery")`
   gives each member one obligation over its turns, like a PlusCal
-  `fair process`. `@Unfair` on a turn leaves out a turn where a member
+  `fair process`. `@Unfair @Step` on a step leaves out a step where a member
   may stop forever, like PlusCal's `ncs:-` label. A single process that is not
   a family cannot be fair by itself. Put `@Fair` on the model struct instead.
 - Anything else is a typed `@Fairness` property: a group of actions taken
@@ -538,12 +553,15 @@ invariant marked `@Initial` can constrain those starts. A preferred start
 selects a default for execution while the checker can still explore every legal
 start. The complete snapshot includes `@Control` fields and generated control.
 
-The generated `Configuration` keeps the input types. Write `@In(values)` on an
-input to validate a finite input domain, as on a parameter:
-`@In(0...3) let limit: Int`, or an earlier input by key path,
-`@In(\Self.nodes) let leader: Int`. `@TLADomain` still states a formal set
-until the ports move to `@In`. A model without configuration has one empty
-configuration. An assumption-only model can validate its inputs without a
+The generated `Configuration` keeps the input types. A plain input, such as
+`let capacities: [Jug: Int]`, has no domain: its value is given when the run is
+made. The initializer takes any value, and the export declares a `CONSTANT`
+and binds it in the `.cfg` with no `ASSUME`. State a rule about a plain input
+as an `@Assumption`. Write `@In(values)` on an input to give it a finite
+domain, as on a parameter: `@In(0...3) let limit: Int`, or an earlier input by
+key path, `@In(\Self.nodes) let leader: Int`. Then the initializer refuses a
+value outside the domain and the export writes `ASSUME limit \in 0..3`. A
+model without configuration has one empty configuration. An assumption-only model can validate its inputs without a
 generated state machine.
 
 Choose the inputs, properties, deadlock expectation and optional view in a

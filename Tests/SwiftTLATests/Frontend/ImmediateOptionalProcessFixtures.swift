@@ -18,7 +18,7 @@ struct ImmediateOptionalProcess {
         try await finish()
     }
 
-    private mutating func choose() -> Bool? {
+    @Step private mutating func choose() -> Bool? {
         choices += 1
         if choices == 1 {
             return .some(choices > 0)
@@ -29,7 +29,7 @@ struct ImmediateOptionalProcess {
         }
     }
 
-    private mutating func takeLeft() { total += 1 }
-    private mutating func takeRight() { total += 2 }
-    private func finish() {}
+    @Step private mutating func takeLeft() { total += 1 }
+    @Step private mutating func takeRight() { total += 2 }
+    @Step private func finish() {}
 }

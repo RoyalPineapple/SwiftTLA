@@ -19,7 +19,7 @@ package struct MixedStepComposition {
         while true { try await advance(process) }
     }
 
-    @TLAName("advance") private mutating func advance(_ process: Process) throws {
+    @TLAName("advance") @Step private mutating func advance(_ process: Process) throws {
         try require(value < 2)
         if advanced[process]! {
             value = 2

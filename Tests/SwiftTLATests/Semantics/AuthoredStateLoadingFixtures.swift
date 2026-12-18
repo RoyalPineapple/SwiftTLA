@@ -38,9 +38,9 @@ struct DividingStartProcessModel {
         try await depart()
     }
 
-    private mutating func arrive() { visits += 1 }
+    @Step private mutating func arrive() { visits += 1 }
 
-    private mutating func depart() { visits += 1 }
+    @Step private mutating func depart() { visits += 1 }
 
     @Invariant var quotientIsOne: Bool { quotient == 1 }
 

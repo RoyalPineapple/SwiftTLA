@@ -364,11 +364,12 @@ package struct TypeChecker: Sendable {
         }
         var parameterDomains: [BinderID: IRExpr] = [:]
         for parameter in inputs.layout.parameters {
-            guard let type = bindings[parameter.binder], type.resolved,
-                  let domain = inputs.semantics.behavior.parameterDomains[parameter.binder] else {
+            guard let type = bindings[parameter.binder], type.resolved else {
                 throw CompiledValueType.unresolvedDiagnostic(bindings[parameter.binder] ?? .unknown,
                     at: "parameters.\(parameter.reference.name)")
             }
+            // A parameter without a domain has no entry: its value is always given.
+            guard let domain = inputs.semantics.behavior.parameterDomains[parameter.binder] else { continue }
             do {
                 parameterDomains[parameter.binder] = try checkOperand(domain, expected: .set(type))
             } catch let diagnostic as CompilationDiagnostic {

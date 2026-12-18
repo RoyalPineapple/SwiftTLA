@@ -12,14 +12,14 @@ struct GuardedAlgorithm {
         try await finish()
     }
 
-    private mutating func choose() throws {
+    @Step private mutating func choose() throws {
         try require(ready == 1)
         let quotient = 1 / ready
         let choice = try oneOf(1...2)
         value = quotient * choice
     }
 
-    private func finish() {}
+    @Step private func finish() {}
 }
 
 @TLAModel
@@ -38,7 +38,7 @@ struct GuardedProcesses {
         try await finish(node)
     }
 
-    private mutating func enter(_ node: Node) throws {
+    @Step private mutating func enter(_ node: Node) throws {
         try require(entryReady == 1)
         let quotient = 1 / entryReady
         let choice = try oneOf(0...1)
@@ -51,7 +51,7 @@ struct GuardedProcesses {
         try await body(divisor)
     }
 
-    private mutating func prepare(_ divisor: Int) -> Bool {
+    @Step private mutating func prepare(_ divisor: Int) -> Bool {
         if divisor > 0 && bodyReady == 1 && value == 1 {
             assert(divisor > 0 && value == 1)
             value = 3
@@ -61,7 +61,7 @@ struct GuardedProcesses {
         }
     }
 
-    private mutating func body(_ divisor: Int) throws {
+    @Step private mutating func body(_ divisor: Int) throws {
         try require(divisor > 0 && bodyReady == 1)
         let quotient = 1 / divisor
         let choice = try oneOf(0...2)
@@ -69,7 +69,7 @@ struct GuardedProcesses {
         try require(value > 0)
     }
 
-    private func finish(_ node: Node) {}
+    @Step private func finish(_ node: Node) {}
 }
 
 @TLAModel
@@ -79,7 +79,7 @@ struct CheckedGuardOverflow {
     @Process("algorithm")
     private static func run() async throws { try await advance() }
 
-    private mutating func advance() throws {
+    @Step private mutating func advance() throws {
         try require(count + 1 > 0)
         count = 0
     }

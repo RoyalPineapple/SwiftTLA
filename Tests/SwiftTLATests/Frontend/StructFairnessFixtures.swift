@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct FairGroup {
-    @TLADomain(Set<Set<Int>>([Set<Int>([1, 2])])) let seats: Set<Int>
+    let seats: Set<Int>
     private(set) var value = 0
 
     @TLAName("Take") @Action

@@ -164,7 +164,7 @@ struct DictionaryKeyIdentityModel {
     }
 
     // The cases are qualified because `Key` and `Label` both have `first` and `second`.
-    private mutating func update() {
+    @Step private mutating func update() {
         values[Key.first] = values[links[Key.first]!]!
         labels[Label.first] = links[Key.first]!
     }

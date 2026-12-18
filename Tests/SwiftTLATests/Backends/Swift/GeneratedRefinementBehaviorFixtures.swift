@@ -5,7 +5,7 @@ import SwiftTLAMacros
 @TLAModel(.fixture)
 enum FairRefinementTarget {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Int>([1])) package let N: Int
+        package let N: Int
     }
 
     @_FixtureState struct State {
@@ -39,7 +39,7 @@ enum FairRefinementTarget {
 @TLAModel(.fixture)
 enum StutteringRefinementSource {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Bool>([false, true])) package let flag: Bool
+        package let flag: Bool
     }
 
     @_FixtureState struct State {

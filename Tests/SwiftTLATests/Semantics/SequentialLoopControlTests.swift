@@ -54,7 +54,7 @@ struct SequentialLoopControlTests {
 
                     @Process("loop") static func run() async throws { try await advance() }
 
-                    mutating func advance() -> Progress<Void> {
+                    @Step mutating func advance() -> Progress<Void> {
                         if value < 2 {
                             unread = 7
                             \(first)

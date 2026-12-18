@@ -7,11 +7,8 @@ import SwiftTLAMacros
 
 @PortModel(named: "GermanControl")
 package struct APGermanControlModel {
-    @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
     package let nodes: Set<Node>
-    @TLADomain(Set<Node>([.noNode, .apNoNode]))
     package let noNode: Node
-    @TLADomain(Set<Node>([.other, .apOther]))
     package let other: Node
 
     private(set) package var cache: [Node: CacheState]
@@ -113,7 +110,7 @@ package struct APGermanControlModel {
     @TLAName("Refinement") @Refinement(behavior: .initialAndNext)
     var abstract: (configuration: GermanCMPWithMutexModel.Configuration, state: GermanCMPWithMutexModel.State) {
         get throws {
-            (configuration: try .init(nodes: nodes, noNode: noNode, other: other),
+            (configuration: .init(nodes: nodes, noNode: noNode, other: other),
              state: .init(cache: cache, requestChannel: requestChannel,
                           responseChannel: responseChannel, acknowledgementChannel: acknowledgementChannel,
                           awaitingInvalidation: awaitingInvalidation, sharers: sharers, exclusiveGranted: exclusiveGranted,
@@ -129,7 +126,7 @@ package enum APGermanControlChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                 configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, other: .apOther),
                 checking: [.TypeOK, .Coherence])
         }
@@ -137,7 +134,7 @@ package enum APGermanControlChecks {
 
     package static var mcGermanControl: Run {
         get throws {
-            try .run("MCGermanControl",
+            .run("MCGermanControl",
                 configuration: .init(nodes: [.n1, .n2], noNode: .noNode, other: .other),
                 checking: [.TypeOK, .Coherence, .Refinement],
                 symmetry: .nodeSymmetry)
@@ -146,7 +143,7 @@ package enum APGermanControlChecks {
 
     package static var singleNode: Run {
         get throws {
-            try .run("SingleNode",
+            .run("SingleNode",
                 configuration: .init(nodes: [.n2], noNode: .noNode, other: .other),
                 checking: [.TypeOK, .Coherence, .Refinement], deadlock: .violated, symmetry: .nodeSymmetry)
         }

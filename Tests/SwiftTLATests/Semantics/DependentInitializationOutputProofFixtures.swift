@@ -18,5 +18,5 @@ struct DependentInitializationOutputProofModel {
     }
 
     // The process ends after one turn that changes no variable.
-    private func finish() {}
+    @Step private func finish() {}
 }

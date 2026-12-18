@@ -81,7 +81,7 @@ struct AuthoredBranchWitnessTests {
                 }
             }
 
-            mutating func advance() throws -> SwiftTLA.Progress<Bool> {
+            @Step mutating func advance() throws -> SwiftTLA.Progress<Bool> {
                 try require(value < 2)
                 let arm = try oneOf(1...2)
                 if arm == 1 { // first
@@ -94,7 +94,7 @@ struct AuthoredBranchWitnessTests {
                 }
             }
 
-            func alternate() {}
+            @Step func alternate() {}
 
             @TLAName("Safe") @Invariant var safe: Bool { value < 2 }
         }

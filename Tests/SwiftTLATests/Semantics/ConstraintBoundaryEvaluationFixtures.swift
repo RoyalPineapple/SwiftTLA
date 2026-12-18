@@ -15,7 +15,7 @@ struct BoundaryDivision {
 
 @TLAModel
 struct DivisionAdmission {
-    @TLADomain(Set<Int>([2, 3, 4])) let stateLimit: Int
+    let stateLimit: Int
     let limitActions: Bool
     let guardDivision: Bool
 

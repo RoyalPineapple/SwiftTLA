@@ -28,7 +28,7 @@ package struct FindHighestModel {
     }
 
     @TLAName("lb")
-    private mutating func scanNextValue() -> Bool {
+    @Step private mutating func scanNextValue() -> Bool {
         if nextIndex <= values.count {
             let current = values[nextIndex - 1]
             highest = highest >= current ? highest : current

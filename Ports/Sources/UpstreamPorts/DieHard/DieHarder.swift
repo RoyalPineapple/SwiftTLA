@@ -8,7 +8,7 @@ import SwiftTLAMacros
 @TLAModel(named: "DieHarder")
 package struct DieHarderModel {
     @TLAName("Jug") package let jugs: Set<String>
-    @TLAName("Capacity") @TLADomain(keys: \Self.jugs, values: Int.all)
+    @TLAName("Capacity")
     package let capacities: [String: Int]
     @TLAName("Goal") package let goal: Int
 
@@ -58,7 +58,7 @@ package enum DieHarderChecks {
 
     package static var mcDieHarder: Run {
         get throws {
-            try .run("MCDieHarder",
+            .run("MCDieHarder",
                      configuration: .init(jugs: ["j1", "j2"], capacities: ["j1": 3, "j2": 5], goal: 4),
                      checking: [.TypeOK],
                      expectingViolations: [.NotSolved])
@@ -67,7 +67,7 @@ package enum DieHarderChecks {
 
     package static var apDieHarder: Run {
         get throws {
-            try .run("APDieHarder",
+            .run("APDieHarder",
                      configuration: .init(jugs: ["small_OF_JUG", "big_OF_JUG"], capacities: ["small_OF_JUG": 3, "big_OF_JUG": 5], goal: 4),
                      checking: [.TypeOK])
         }
@@ -75,7 +75,7 @@ package enum DieHarderChecks {
 
     package static var threeJugs: Run {
         get throws {
-            try .run("ThreeJugs", configuration: .init(jugs: ["cup", "flask", "pot"],
+            .run("ThreeJugs", configuration: .init(jugs: ["cup", "flask", "pot"],
                      capacities: ["cup": 1, "flask": 2, "pot": 3], goal: 1), checking: [.TypeOK])
         }
     }

@@ -25,7 +25,7 @@ enum AssignmentFamilyFixtures {
             @Process("assignmentTurn")
             mutating func run() async { await overflow() }
 
-            mutating func overflow() {
+            @Step mutating func overflow() {
                 z = 9
                 x = 9_223_372_036_854_775_807
                 y = (x + 1) + 0
@@ -59,7 +59,7 @@ enum AssignmentFamilyFixtures {
     static let initialization = imports + "\n" + """
         @TLAModel
         struct AssignmentFamilyInitialization {
-            @TLADomain(IntRange(0, through: 1)) let overflow: Int
+            let overflow: Int
             private static let maximum = 9_223_372_036_854_775_807
 
             var x: Int

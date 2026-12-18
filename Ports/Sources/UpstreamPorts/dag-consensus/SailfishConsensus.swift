@@ -13,7 +13,7 @@ package struct SailfishConsensus {
     package typealias Vertex = [Coordinate]
     package typealias Edge = Pair<Vertex, Vertex>
 
-    @TLADomain(Sequences(of: Set<Member>([.n1, .n2, .n3, .n4]))) package let schedule: [Member]
+    package let schedule: [Member]
 
     private(set) package var vs: Set<Vertex>
     private(set) package var es: Set<Edge>
@@ -187,7 +187,7 @@ package enum SailfishConsensusChecks {
 
     package static var threeNodes: Run {
         get throws {
-            try .run("ThreeNodes",
+            .run("ThreeNodes",
                      configuration: .init(schedule: [.n1, .n2, .n3]),
                      checking: [.TypeOK, .Agreement, .Liveness])
         }
@@ -195,7 +195,7 @@ package enum SailfishConsensusChecks {
 
     package static var fourNodes: Run {
         get throws {
-            try .run("FourNodes",
+            .run("FourNodes",
                      configuration: .init(schedule: [.n1, .n2, .n3, .n4]),
                      checking: [.TypeOK, .Agreement, .Liveness])
         }

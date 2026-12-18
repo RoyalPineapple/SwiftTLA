@@ -58,7 +58,7 @@ struct CollectionDomainTests {
             static func transaction(@In(\Self.transactions) id: Transaction) async throws {
                 try await start(id)
             }
-            mutating func start(_ id: Transaction) throws {
+            @Step mutating func start(_ id: Transaction) throws {
                 tx.insert(id)
                 let reads = try oneOf(Set.all(subsetsOf: Self.keys)\#(filter))
                 readKeys[id] = reads

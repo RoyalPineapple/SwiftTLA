@@ -44,7 +44,7 @@ struct SequentialCounter {
         try await advance()
     }
 
-    private mutating func advance() throws {
+    @Step private mutating func advance() throws {
         try require(value < 5)
         value += 1
     }
@@ -92,7 +92,7 @@ public struct ClockModel {
         while true { try await tick() }
     }
 
-    private mutating func tick() {
+    @Step private mutating func tick() {
         if second < 59 {
             second += 1
         } else {

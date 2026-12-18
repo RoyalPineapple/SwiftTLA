@@ -5,7 +5,7 @@ import SwiftTLAMacros
 @TLAModel(.fixture)
 enum ConfiguredFunctionDomainModel {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(IntRange(0, through: 2)) package let size: Int
+        package let size: Int
     }
 
     @_FixtureState struct State {
@@ -36,7 +36,7 @@ enum ConfiguredFunctionDomainModel {
 @TLAModel(.fixture)
 enum ConfiguredFunctionMappingModel {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(IntRange(0, through: 2)) package let size: Int
+        package let size: Int
     }
 
     @_FixtureState struct State {

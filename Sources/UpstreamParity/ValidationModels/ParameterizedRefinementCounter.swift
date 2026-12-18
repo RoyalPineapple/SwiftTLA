@@ -19,7 +19,7 @@ package struct ParameterizedAbstractCounter {
 
 @TLAModel
 package struct ParameterizedRefinementCounter {
-    @TLADomain(IntRange(1, through: 2)) package let limit: Int
+    package let limit: Int
     private(set) package var count: Int
 
     init(limit: Int) {
@@ -42,8 +42,8 @@ package struct ParameterizedRefinementCounter {
 extension ParameterizedRefinementCounter {
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         [
-            .run("limitOne", label: "Limit one", configuration: try .init(limit: 1), checking: [.Refines], deadlock: .violated),
-            .run("limitTwo", label: "Limit two", configuration: try .init(limit: 2), checking: [.Refines], deadlock: .violated)
+            .run("limitOne", label: "Limit one", configuration: .init(limit: 1), checking: [.Refines], deadlock: .violated),
+            .run("limitTwo", label: "Limit two", configuration: .init(limit: 2), checking: [.Refines], deadlock: .violated)
         ]
     }
 }

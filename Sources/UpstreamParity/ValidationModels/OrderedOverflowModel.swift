@@ -11,7 +11,7 @@ package struct OrderedOverflowModel {
         try await advance()
     }
 
-    @TLAName("advance") private mutating func advance() {
+    @TLAName("advance") @Step private mutating func advance() {
         next = count + 1
         count = next + 1
     }

@@ -10,7 +10,7 @@ package struct ConstantStateClaims {
         while true { try await stay() }
     }
 
-    @TLAName("stay") private func stay() {}
+    @TLAName("stay") @Step private func stay() {}
 
     @Invariant var trueInvariant: Bool { true }
     @Invariant var falseInvariant: Bool { false }

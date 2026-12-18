@@ -11,9 +11,9 @@ struct BranchingControl {
         try await choose()
     }
 
-    @TLAName("enter") private mutating func enter() {}
+    @TLAName("enter") @Step private mutating func enter() {}
 
-    @TLAName("choose") private mutating func choose() throws {
+    @TLAName("choose") @Step private mutating func choose() throws {
         let selection = try oneOf(1...2)
         value = selection
     }
@@ -30,7 +30,7 @@ struct BlockedControl {
         try await wait()
     }
 
-    @TLAName("wait") private mutating func wait() throws {
+    @TLAName("wait") @Step private mutating func wait() throws {
         try require(value == 1)
         value = 2
     }
@@ -45,7 +45,7 @@ struct InvalidAssumption {
         try await advance()
     }
 
-    @TLAName("advance") private mutating func advance() {
+    @TLAName("advance") @Step private mutating func advance() {
         value = 1
     }
 

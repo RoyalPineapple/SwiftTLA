@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct NativeReportOutcomeModel {
-    @TLADomain(Set<Bool>([false, true])) package let allowsRun: Bool
-    @TLADomain(IntRange(0, through: 1)) package let safeThrough: Int
+    package let allowsRun: Bool
+    package let safeThrough: Int
 
     private(set) var value: Int = 0
 

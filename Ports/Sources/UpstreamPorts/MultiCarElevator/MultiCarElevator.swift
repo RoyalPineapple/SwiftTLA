@@ -42,7 +42,7 @@ package struct MultiCarElevator {
 
     @TLAName("Person") package let people: Set<PersonID>
     @TLAName("Elevator") package let carIDs: Set<CarID>
-    @TLAName("FloorCount") @TLADomain(IntRange(1, through: 5)) package let floorCount: Int
+    @TLAName("FloorCount") package let floorCount: Int
 
     @TLAName("PersonState") private(set) package var riders: [PersonID: Rider]
     @TLAName("ActiveElevatorCalls") private(set) package var calls: Set<Call> = []
@@ -248,7 +248,7 @@ package enum MultiCarElevatorChecks {
 
     package static var elevatorLivenessLarge: Run {
         get throws {
-            try .run("ElevatorLivenessLarge",
+            .run("ElevatorLivenessLarge",
                      configuration: .init(people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 3),
                      checking: [.TypeInvariant, .SafetyInvariant, .TemporalInvariant])
         }
@@ -256,7 +256,7 @@ package enum MultiCarElevatorChecks {
 
     package static var elevatorLivenessMedium: Run {
         get throws {
-            try .run("ElevatorLivenessMedium",
+            .run("ElevatorLivenessMedium",
                      configuration: .init(people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2),
                      checking: [.TypeInvariant, .SafetyInvariant, .TemporalInvariant])
         }
@@ -264,7 +264,7 @@ package enum MultiCarElevatorChecks {
 
     package static var elevatorSafetyLarge: Run {
         get throws {
-            try .run("ElevatorSafetyLarge",
+            .run("ElevatorSafetyLarge",
                      configuration: .init(people: [.p1, .p2, .p3], carIDs: [.e1, .e2], floorCount: 5),
                      checking: [.TypeInvariant, .SafetyInvariant])
         }
@@ -272,7 +272,7 @@ package enum MultiCarElevatorChecks {
 
     package static var elevatorSafetyMedium: Run {
         get throws {
-            try .run("ElevatorSafetyMedium",
+            .run("ElevatorSafetyMedium",
                      configuration: .init(people: [.p1, .p2, .p3], carIDs: [.e1, .e2, .e3], floorCount: 3),
                      checking: [.TypeInvariant, .SafetyInvariant])
         }
@@ -280,7 +280,7 @@ package enum MultiCarElevatorChecks {
 
     package static var elevatorSafetySmall: Run {
         get throws {
-            try .run("ElevatorSafetySmall",
+            .run("ElevatorSafetySmall",
                      configuration: .init(people: [.p1, .p2], carIDs: [.e1, .e2], floorCount: 2),
                      checking: [.TypeInvariant, .SafetyInvariant])
         }

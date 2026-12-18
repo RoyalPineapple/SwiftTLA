@@ -89,7 +89,7 @@ enum RecursiveDataProbeSource {
 /// key. Its states are the binary search trees over the subsets of the keys, `sum over k of C(keys, k) * Catalan(k)`.
 @TLAModel
 struct SearchTreeGrowth {
-    @TLADomain(IntRange(1, through: 7)) package let keys: Int
+    package let keys: Int
 
     indirect enum Tree: Hashable, Sendable {
         case leaf

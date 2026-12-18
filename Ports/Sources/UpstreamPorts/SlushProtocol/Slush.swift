@@ -60,17 +60,13 @@ package struct SlushModel {
     @TLAName("SlushIterationCount") package let slushIterationCount: Int
     @TLAName("SampleSetSize") package let sampleSetSize: Int
     @TLAName("PickFlipThreshold") package let pickFlipThreshold: Int
-    @TLAName("Node") @TLADomain(Subsets(of: Set<ID>([.n1, .n2, .n3, .n4]))) package let node: Set<ID>
-    @TLAName("SlushLoopProcess") @TLADomain(Subsets(of: Set<ID>([.l1, .l2, .l3, .l4]))) package let slushLoopProcess: Set<ID>
-    @TLAName("SlushQueryProcess") @TLADomain(Subsets(of: Set<ID>([.q1, .q2, .q3, .q4]))) package let slushQueryProcess: Set<ID>
+    @TLAName("Node") package let node: Set<ID>
+    @TLAName("SlushLoopProcess") package let slushLoopProcess: Set<ID>
+    @TLAName("SlushQueryProcess") package let slushQueryProcess: Set<ID>
     @TLAName("HostMapping")
-    @TLADomain(Set<Set<Set<ID>>>([
-        Set<Set<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3]]),
-        Set<Set<ID>>([[ID.n1, ID.l1, ID.q1], [ID.n2, ID.l2, ID.q2], [ID.n3, ID.l3, ID.q3], [ID.n4, ID.l4, ID.q4]])
-    ]))
     package let hostMapping: Set<Set<ID>>
-    @TLAName("NoColor") @TLADomain(Set<Color>([.none])) package let noColor: Color
-    @TLAName("NoMessage") @TLADomain(Set<MissingMessage>([.none])) package let noMessage: MissingMessage
+    @TLAName("NoColor") package let noColor: Color
+    @TLAName("NoMessage") package let noMessage: MissingMessage
 
     private(set) package var pick: [ID: Color]
     private(set) package var message: Set<Message> = Set<Message>()
@@ -222,7 +218,7 @@ package enum SlushChecks {
     package typealias Run = SlushModel.Machine.ValidationScenario
 
     private static func threeNodes(_ name: String, iterations: Int, sampleSize: Int, threshold: Int) throws -> Run {
-        try .run(name,
+        .run(name,
             configuration: .init(slushIterationCount: iterations, sampleSetSize: sampleSize, pickFlipThreshold: threshold,
                 node: [.n1, .n2, .n3],
                 slushLoopProcess: [.l1, .l2, .l3],
@@ -242,7 +238,7 @@ package enum SlushChecks {
 
     package static var slushLarge: Run {
         get throws {
-            try .run("SlushLarge",
+            .run("SlushLarge",
                      configuration: .init(slushIterationCount: 1, sampleSetSize: 2, pickFlipThreshold: 2,
                          node: [.n1, .n2, .n3, .n4],
                          slushLoopProcess: [.l1, .l2, .l3, .l4],

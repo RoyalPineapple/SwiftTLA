@@ -45,7 +45,7 @@ package struct DiningPhilosophersModel {
     }
 
     @TLAName("Loop")
-    private mutating func takeTurn(_ process: Int) -> Progress<Bool> {
+    @Step private mutating func takeTurn(_ process: Int) -> Progress<Bool> {
         let left = process == 1 ? tableSize : process - 1
         let right = process == tableSize ? 1 : process + 1
         let leftFork = forks[process]!
@@ -69,12 +69,12 @@ package struct DiningPhilosophersModel {
     }
 
     @TLAName("Think")
-    private mutating func think(_ process: Int) {
+    @Step private mutating func think(_ process: Int) {
         philosopher[process] = PhilosopherState(hungry: true)
     }
 
     @TLAName("Eat")
-    private mutating func eat(_ process: Int) {
+    @Step private mutating func eat(_ process: Int) {
         let right = process == tableSize ? 1 : process + 1
         philosopher[process] = PhilosopherState(hungry: false)
         forks = Dictionary(uniqueKeysWithValues: seats.map { seat in

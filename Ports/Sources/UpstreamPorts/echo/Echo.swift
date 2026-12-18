@@ -27,14 +27,8 @@ package struct EchoModel {
     typealias Parent = OneOf<NodeID, NoNode>
 
     @TLAName("Node") package let nodes: Set<NodeID>
-    @TLADomain(from: \Self.nodes, { nodes in nodes })
     package let initiator: NodeID
     @TLAName("R")
-    @TLADomain(from: \Self.nodes, { nodes in
-        Subsets(of: nodes.flatMapping { (from: WithValue<NodeID>) in
-            nodes.mapping { (to: WithValue<NodeID>) in Pair<NodeID, NodeID>.literal(from, to) }
-        }.assuming(Set<Pair<NodeID, NodeID>>.self))
-    })
     package let edges: Set<Pair<NodeID, NodeID>>
 
     private(set) package var inbox: [NodeID: Set<Message>]
@@ -92,7 +86,7 @@ package struct EchoModel {
     }
 
     @TLAName("n0")
-    private mutating func startBroadcast(_ id: NodeID) {
+    @Step private mutating func startBroadcast(_ id: NodeID) {
         if id == initiator {
             let message = Message(kind: MessageKind.message, sndr: id)
             inbox = Self.multicast(message, to: neighbors[id]!, in: inbox)
@@ -100,7 +94,7 @@ package struct EchoModel {
     }
 
     @TLAName("n1")
-    private mutating func receiveUntilAllNeighborsReply(_ id: NodeID) throws -> Progress<Void> {
+    @Step private mutating func receiveUntilAllNeighborsReply(_ id: NodeID) throws -> Progress<Void> {
         if received[id]! < neighbors[id]!.count {
             let message = try oneOf(inbox[id]!)
             let networkAfterReceive = Dictionary(uniqueKeysWithValues: inbox.keys.map { node in
@@ -126,7 +120,7 @@ package struct EchoModel {
     }
 
     @TLAName("n2")
-    private mutating func acknowledgeParent(_ id: NodeID) {
+    @Step private mutating func acknowledgeParent(_ id: NodeID) {
         if id != initiator {
             assert(parent[id]! != Parent.second(NoNode.value) && neighbors[id]!.contains(parent[id]!.firstValue!))
             let destination = parent[id]!.firstValue!
@@ -178,7 +172,7 @@ package enum EchoChecks {
 
     package static var mcEcho: Run {
         get throws {
-            try .run("MCEcho", configuration: .init(nodes: [.a, .b, .c], initiator: .a, edges: [
+            .run("MCEcho", configuration: .init(nodes: [.a, .b, .c], initiator: .a, edges: [
                 .init(first: .a, second: .b), .init(first: .b, second: .a),
                 .init(first: .a, second: .c), .init(first: .c, second: .a),
                 .init(first: .b, second: .c), .init(first: .c, second: .b)

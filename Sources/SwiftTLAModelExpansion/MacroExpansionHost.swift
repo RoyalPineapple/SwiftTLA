@@ -86,6 +86,7 @@ package enum MacroExpansionHost {
         "Process": MacroSpec(type: FormalNameMacro.self),
         "StateView": MacroSpec(type: FormalNameMacro.self),
         "Action": MacroSpec(type: FormalNameMacro.self),
+        "Step": MacroSpec(type: FormalNameMacro.self),
         "Invariant": MacroSpec(type: FormalNameMacro.self),
         "Initial": MacroSpec(type: FormalNameMacro.self),
         "Refinement": MacroSpec(type: FormalNameMacro.self),
@@ -99,7 +100,6 @@ package enum MacroExpansionHost {
         "Fairness": MacroSpec(type: FormalNameMacro.self),
         "Fair": MacroSpec(type: FormalNameMacro.self),
         "Unfair": MacroSpec(type: FormalNameMacro.self),
-        "TLADomain": MacroSpec(type: ConfigurationDomainMacro.self),
         "In": MacroSpec(type: ConfigurationDomainMacro.self),
         "Effects": MacroSpec(type: EffectsMacro.self),
         "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: [

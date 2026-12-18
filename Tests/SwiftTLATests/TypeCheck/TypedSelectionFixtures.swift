@@ -14,7 +14,7 @@ struct IncreasingSelection {
         }
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         cursor = choose(from: Set<Int>([1, 2, 3])) { $0 > cursor }
     }
 }
@@ -29,7 +29,7 @@ struct ClosedMissingSelection {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         cursor = choose(from: Set<Int>([1])) { _ in false }
     }
 }
@@ -43,7 +43,7 @@ struct MissingStringSelection {
         try await select()
     }
 
-    private mutating func select() {
+    @Step private mutating func select() {
         selected = choose(from: Set<FormalString>(["alpha"])) { _ in false }
     }
 }
@@ -57,7 +57,7 @@ struct NestedMissingSelection {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         cursor = choose(from: Set<Int>([1])) { _ in false } + 1
     }
 }
@@ -81,7 +81,7 @@ struct NestedOverflowSelection {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         cursor = choose(from: Set<Int>([9_223_372_036_854_775_807])) { _ in true } + 1
     }
 }
@@ -95,7 +95,7 @@ struct BooleanSelection {
         try await select()
     }
 
-    private mutating func select() {
+    @Step private mutating func select() {
         flag = choose(from: Set<Bool>([true, false])) { _ in true }
     }
 }
@@ -115,7 +115,7 @@ struct EnumSelection {
         try await select()
     }
 
-    private mutating func select() {
+    @Step private mutating func select() {
         selected = choose(from: Set<Mode>([Mode.zed, Mode.alpha])) { _ in true }
     }
 }
@@ -129,7 +129,7 @@ struct StringSelection {
         try await select()
     }
 
-    private mutating func select() {
+    @Step private mutating func select() {
         selected = choose(from: Set<FormalString>(["zed", "alpha"])) { _ in true }
     }
 }
@@ -143,7 +143,7 @@ struct CanonicalUnicodeStringSelection {
         try await select()
     }
 
-    private mutating func select() {
+    @Step private mutating func select() {
         selected = choose(from: Set<FormalString>(["é", "z"])) { _ in true }
     }
 }
@@ -167,7 +167,7 @@ struct SequenceSelection {
         try await select()
     }
 
-    private mutating func select() {
+    @Step private mutating func select() {
         selected = choose(from: Set<[Int]>([[2], [1, 0], [1]])) { _ in true }
     }
 }
@@ -183,7 +183,7 @@ struct ConditionalSelectionFailure {
         try await select()
     }
 
-    private mutating func select() {
+    @Step private mutating func select() {
         if attempt {
             selected = choose(from: Set<Int>([1])) { _ in false }
         } else {
@@ -202,7 +202,7 @@ struct ConditionalChoiceConditionFailure {
         try await select()
     }
 
-    private mutating func select() {
+    @Step private mutating func select() {
         if choose(from: Set<Bool>([true]), where: { _ in false }) {
             selected = 1
         } else {
@@ -221,7 +221,7 @@ struct DynamicSequenceSelection {
         try await select()
     }
 
-    private mutating func select() {
+    @Step private mutating func select() {
         selected = choose(from: candidates) { _ in true }
     }
 }
@@ -236,7 +236,7 @@ struct DynamicBooleanSequenceSelection {
         try await select()
     }
 
-    private mutating func select() {
+    @Step private mutating func select() {
         selected = choose(from: candidates) { _ in true }
     }
 }

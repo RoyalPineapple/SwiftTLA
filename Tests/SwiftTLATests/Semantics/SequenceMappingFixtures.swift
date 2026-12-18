@@ -31,7 +31,7 @@ struct ConfiguredSequenceMapping {
         try await measure()
     }
 
-    private mutating func measure() {
+    @Step private mutating func measure() {
         total = scaled.count
     }
 }

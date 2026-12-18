@@ -30,17 +30,17 @@ package struct TeachingSimpleRegularModel {
     }
 
     @TLAName("a1")
-    private mutating func beginWrite(_ process: Int) {
+    @Step private mutating func beginWrite(_ process: Int) {
         flags[process] = Set([0, 1])
     }
 
     @TLAName("a2")
-    private mutating func finishWrite(_ process: Int) {
+    @Step private mutating func finishWrite(_ process: Int) {
         flags[process] = Set([1])
     }
 
     @TLAName("b")
-    private mutating func readPredecessor(_ process: Int) throws {
+    @Step private mutating func readPredecessor(_ process: Int) throws {
         let predecessor = process == 0 ? processCount - 1 : process - 1
         let observed = try oneOf(flags[predecessor]!)
         observations[process] = observed

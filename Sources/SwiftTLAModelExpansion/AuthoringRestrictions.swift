@@ -49,6 +49,10 @@ package enum AuthoringRestrictions {
         case unsafeConstruct = "unsafe-construct"
         case hiddenInput = "hidden-input"
         case unorderedIteration = "unordered-iteration"
+        case unmarkedStep = "unmarked-step"
+        case stepPlacement = "step-placement"
+        case unawaitedStep = "unawaited-step"
+        case stepCall = "step-call"
     }
 
     package struct Message: DiagnosticMessage {
@@ -85,7 +89,10 @@ private struct Pass {
     }
 
     mutating func run() {
-        let steps = processMethods()
+        let awaited = processMethods()
+        // A well-placed `@Step` keeps the rules of a step even when nothing awaits it.
+        let awaitedIDs = Set(awaited.map(\.id))
+        let steps = awaited + functions.filter { isWellPlacedStep($0) && !awaitedIDs.contains($0.id) }
         checkMethods(skipping: Set(steps.map(\.id)))
         checkStoredState()
         checkReferenceTypes()
@@ -94,6 +101,8 @@ private struct Pass {
         checkUnsafe()
         checkHiddenInputs()
         checkUnorderedIteration(steps)
+        checkStepMarks(awaited)
+        checkStepCalls(awaited)
     }
 
     private mutating func report(
@@ -228,12 +237,73 @@ private struct Pass {
             } else if marked(function.attributes, "Procedure") || function.signature.effectSpecifiers?.asyncSpecifier != nil {
                 what = "procedure"
             } else {
-                what = "step"
+                what = "@Step"
             }
+            let owner = what == "@Step" ? "The" : "The process"
             report(.processAccess, at: function.name,
-                "The process \(what) `\(function.name.text)` is not private, so code outside the model can run it out "
+                "\(owner) \(what) `\(function.name.text)` is not private, so code outside the model can run it out "
                     + "of turn. Mark it `private`.",
                 fixIt: makePrivate(function.modifiers, before: function.funcKeyword))
+        }
+    }
+
+    // MARK: Rule 4b: a step carries `@Step`, and only the process awaits it.
+
+    /// A `@Step` on a synchronous instance method that is not an `@Action`.
+    private func isWellPlacedStep(_ function: FunctionDeclSyntax) -> Bool {
+        marked(function.attributes, "Step") && !marked(function.attributes, "Action") && !has(function.modifiers, "static")
+            && !has(function.modifiers, "class") && function.signature.effectSpecifiers?.asyncSpecifier == nil
+    }
+
+    /// Every synchronous method the process awaits carries `@Step`, and every `@Step` is a synchronous instance method
+    /// that the process awaits.
+    private mutating func checkStepMarks(_ processMethods: [FunctionDeclSyntax]) {
+        let awaitedSteps = processMethods.filter { !marked($0.attributes, "Process") && !isAsync($0) }
+        for function in awaitedSteps where !marked(function.attributes, "Step") {
+            let name = function.name.text
+            report(.unmarkedStep, at: function.name, "`\(name)` is awaited by the process, so it is a step. Mark it `@Step`.",
+                fixIt: insert("@Step ", before: function.modifiers.first?.name ?? function.funcKeyword,
+                    message: AuthoringRestrictions.Fix(message: "Mark it `@Step`")))
+        }
+        let hasProcess = functions.contains { marked($0.attributes, "Process") }
+        let awaitedNames = Set(awaitedSteps.map { $0.name.sourceIdentifierName })
+        for function in functions {
+            guard let mark = attribute(function.attributes, "Step") else { continue }
+            let name = function.name.text
+            if marked(function.attributes, "Action") {
+                report(.stepPlacement, at: mark, "`\(name)` is both an @Action and a @Step. The application sends an @Action, "
+                    + "and only the process awaits a step. Remove one of the two marks.")
+            } else if has(function.modifiers, "static") || has(function.modifiers, "class") {
+                report(.stepPlacement, at: mark, "`\(name)` is static, and a step is an instance method that changes the "
+                    + "model. Remove `static`, or remove @Step.")
+            } else if isAsync(function) {
+                report(.stepPlacement, at: mark, "`\(name)` is async, so it is a procedure, not a step. A step is a "
+                    + "synchronous method. Remove @Step.")
+            } else if !hasProcess {
+                report(.stepPlacement, at: mark, "`\(name)` is marked @Step, but this model has no @Process to await it. "
+                    + "Remove @Step, or add a @Process.")
+            } else if !awaitedNames.contains(function.name.sourceIdentifierName) {
+                report(.unawaitedStep, at: mark, "No process awaits the step `\(name)`. Await it in the @Process function "
+                    + "or a procedure, or remove @Step.")
+            }
+        }
+    }
+
+    /// A step runs as one turn of the process, so only an `await` in the process function or in a procedure calls it.
+    private mutating func checkStepCalls(_ processMethods: [FunctionDeclSyntax]) {
+        let steps = Set(functions.filter { marked($0.attributes, "Step") }.map { $0.name.sourceIdentifierName })
+        guard !steps.isEmpty else { return }
+        var allowed: Set<SyntaxIdentifier> = []
+        for awaiter in processMethods where marked(awaiter.attributes, "Process") || isAsync(awaiter) {
+            guard let body = awaiter.body else { continue }
+            let awaited = AwaitedCalls(viewMode: .sourceAccurate)
+            awaited.walk(body)
+            allowed.formUnion(awaited.calls)
+        }
+        let calls = ModelCalls(root: model)
+        calls.walk(model)
+        for call in calls.calls where steps.contains(call.name) && !allowed.contains(call.node.id) {
+            report(.stepCall, at: call.node, "A step can only be awaited by the process. To share code, make this a plain func.")
         }
     }
 
@@ -351,7 +421,15 @@ private struct Pass {
     // MARK: Small readers
 
     private func marked(_ attributes: AttributeListSyntax, _ name: String) -> Bool {
-        attributes.contains { $0.as(AttributeSyntax.self).flatMap(SourceDeclarationTypes.attributeName) == name }
+        attribute(attributes, name) != nil
+    }
+
+    private func attribute(_ attributes: AttributeListSyntax, _ name: String) -> AttributeSyntax? {
+        attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }.first { SourceDeclarationTypes.attributeName($0) == name }
+    }
+
+    private func isAsync(_ function: FunctionDeclSyntax) -> Bool {
+        function.signature.effectSpecifiers?.asyncSpecifier != nil
     }
 
     private func has(_ modifiers: DeclModifierListSyntax, _ name: String) -> Bool {
@@ -492,14 +570,39 @@ private func ownCallName(_ call: FunctionCallExprSyntax) -> String? {
     return member.declName.baseName.sourceIdentifierName
 }
 
-/// The methods of the model called under `await`.
+/// The methods of the model called under `await`, by name and by call.
 private final class AwaitedCalls: SyntaxVisitor {
     var names: Set<String> = []
+    var calls: Set<SyntaxIdentifier> = []
 
     override func visit(_ node: AwaitExprSyntax) -> SyntaxVisitorContinueKind {
-        let calls = OwnCalls(viewMode: .sourceAccurate)
-        calls.walk(node.expression)
-        names.formUnion(calls.calls.map(\.name))
+        let own = OwnCalls(viewMode: .sourceAccurate)
+        own.walk(node.expression)
+        names.formUnion(own.calls.map(\.name))
+        calls.formUnion(own.calls.map(\.node.id))
+        return .visitChildren
+    }
+}
+
+/// Every call on the model itself anywhere in the model: in its methods, its claims and its initializer. A type nested
+/// in the model has methods of its own, so a call inside it is not a call on the model.
+private final class ModelCalls: SyntaxVisitor {
+    let root: StructDeclSyntax
+    var calls: [(name: String, node: FunctionCallExprSyntax)] = []
+
+    init(root: StructDeclSyntax) {
+        self.root = root
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind { node.id == root.id ? .visitChildren : .skipChildren }
+    override func visit(_: EnumDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+    override func visit(_: ClassDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+    override func visit(_: ActorDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+    override func visit(_: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if let name = ownCallName(node) { calls.append((name, node)) }
         return .visitChildren
     }
 }

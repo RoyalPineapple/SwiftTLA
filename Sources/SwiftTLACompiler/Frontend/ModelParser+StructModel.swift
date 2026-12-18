@@ -9,8 +9,7 @@ extension ModelParser {
         _ model: StructModelSyntax, input: ParseInput, libraries: [String: ParserSession.LinkedLibrary]
     ) throws -> ParsedSource {
         let configurationFields = try AuthoredStateField.read(members: model.configurationFields,
-            ownerName: model.typeName, source: Syntax(model.model), configuration: true,
-            typeParameters: input.sourceTypes.typeParameters)
+            ownerName: model.typeName, source: Syntax(model.model), configuration: true)
         func session(_ authoredState: ParserSession.AuthoredStateBinding = .init()) -> ParserSession {
             ParserSession(sourceTypes: input.sourceTypes, importedModules: input.importedModules,
                 linkedLibraries: libraries, modelTypeName: input.modelTypeName, effectBinding: input.effectBinding,

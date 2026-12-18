@@ -11,7 +11,7 @@ struct CheckedMultiplicationOverflow {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         // A model step reads `+=` and `-=` only, so the product is written out.
         // swiftlint:disable:next shorthand_operator
         count = count * 2

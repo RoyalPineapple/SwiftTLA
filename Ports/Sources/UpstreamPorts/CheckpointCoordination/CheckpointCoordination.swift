@@ -26,7 +26,7 @@ package struct CheckpointCoordinationModel {
     }
     package typealias Lease = OneOf<CheckpointLease, EmptyLease>
     package typealias Link = Pair<Member, Member>
-    @TLAName("Node") @TLADomain(Set<Set<Member>>([[.n1, .n2, .n3]])) package let node: Set<Member>
+    @TLAName("Node") package let node: Set<Member>
     @TLAName("Majority") package let majority: Int
     @TLAName("MaxLog") package let maxLog: Int
     @TLAName("MaxNat") package let maxNat: Int
@@ -246,7 +246,7 @@ package enum CheckpointCoordinationChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                      configuration: .init(node: [.n1, .n2, .n3], majority: 2, maxLog: 3, maxNat: 5, incorrectlyReplaceLeaderLease: false),
                      checking: [.TypeInvariant, .SafetyInvariant],
                      symmetry: .NodeSymmetry)
@@ -255,7 +255,7 @@ package enum CheckpointCoordinationChecks {
 
     package static var incorrectLease: Run {
         get throws {
-            try .run("IncorrectLease",
+            .run("IncorrectLease",
                      configuration: .init(node: [.n1, .n2, .n3], majority: 2, maxLog: 3, maxNat: 5, incorrectlyReplaceLeaderLease: true),
                      checking: [.TypeInvariant],
                      expectingViolations: [.SafetyInvariant],

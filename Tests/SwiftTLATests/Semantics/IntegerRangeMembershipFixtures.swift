@@ -5,9 +5,9 @@ import SwiftTLAMacros
 @TLAModel(.fixture)
 enum IntegerRangeMembershipModel: Sendable {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(IntRange(-3, through: 3)) package let lower: Int
-        @TLADomain(IntRange(-3, through: 3)) package let upper: Int
-        @TLADomain(IntRange(-4, through: 4)) package let value: Int
+        package let lower: Int
+        package let upper: Int
+        package let value: Int
     }
 
     @_FixtureState struct State {

@@ -14,8 +14,8 @@ package struct SimpleAllocatorModel {
         case r1, r2
     }
 
-    @TLAName("Clients") @TLADomain(Set<Set<Client>>([Set<Client>([.c1, .c2, .c3])])) package let clients: Set<Client>
-    @TLAName("Resources") @TLADomain(Set<Set<Resource>>([Set<Resource>([.r1, .r2])])) package let resources: Set<Resource>
+    @TLAName("Clients") package let clients: Set<Client>
+    @TLAName("Resources") package let resources: Set<Resource>
 
     private(set) package var unsat: [Client: Set<Resource>]
     private(set) package var alloc: [Client: Set<Resource>]
@@ -92,7 +92,7 @@ package enum SimpleAllocatorChecks {
 
     package static var published: Run {
         get throws {
-            try .run("published",
+            .run("published",
                      label: "SimpleAllocator",
                      configuration: .init(clients: [.c1, .c2, .c3], resources: [.r1, .r2]),
                      checking: [.TypeInvariant, .ResourceMutex, .ClientsWillReturn, .ClientsWillObtain, .InfOftenSatisfied])

@@ -256,7 +256,7 @@ struct CounterexampleReplayTests {
 /// second arm to `alternate`, which returns to `advance`, so the two arms reach distinct hidden positions.
 @TLAModel
 struct PublicReplayCounter {
-    @TLADomain(Set<Int>([0, 1, 2])) let route: Int
+    let route: Int
 
     private(set) var value = 0
 
@@ -269,10 +269,10 @@ struct PublicReplayCounter {
         }
     }
 
-    private func enter() {}
+    @Step private func enter() {}
 
     /// Returns whether control goes to `alternate`.
-    private mutating func advance() throws -> Bool {
+    @Step private mutating func advance() throws -> Bool {
         try require(value < 2)
         let arm = try oneOf(1...2)
         if arm == 1 {
@@ -285,7 +285,7 @@ struct PublicReplayCounter {
         }
     }
 
-    private func alternate() {}
+    @Step private func alternate() {}
 
     @TLAName("Safe") @Invariant var safe: Bool { value < 2 }
 }

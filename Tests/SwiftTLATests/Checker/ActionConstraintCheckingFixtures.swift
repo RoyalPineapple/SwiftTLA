@@ -53,7 +53,7 @@ enum ActionConstrainedMixedOutcomeModel {
 
 @TLAModel
 struct FirstStepBoundary {
-    @TLADomain(Set<Bool>([false, true])) package let excludeAction: Bool
+    package let excludeAction: Bool
 
     private(set) var value: Int = 0
 

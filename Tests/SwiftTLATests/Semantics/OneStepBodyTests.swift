@@ -15,7 +15,7 @@ private var stepGrowthBenchmarkRequested: Bool {
 private func stagedCounterSource(actions: [String], operation: String) -> String {
     let steps = actions.map { name in
         """
-        mutating func \(name)() {
+        @Step mutating func \(name)() {
             written = true
             value = value \(operation) 1
         }
@@ -212,7 +212,7 @@ struct OneStepBodyTests {
             let names = (0..<count).map { "advance\($0)" }
             let operation = adds ? "+" : "-"
             // Keep the single-write control separate from the benchmark with a preceding Boolean write.
-            let steps = names.map { "mutating func \($0)() { value = value \(operation) 1 }" }
+            let steps = names.map { "@Step mutating func \($0)() { value = value \(operation) 1 }" }
             let turns = names.map { "await \($0)()" }.joined(separator: "\n")
             let source = """
                 @TLAModel

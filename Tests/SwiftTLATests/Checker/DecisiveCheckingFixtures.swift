@@ -4,7 +4,7 @@ import SwiftTLAMacros
 /// The counter starts at `start`. Without `unbounded` it stops at 2; `jump` reaches 2 from 0 in one step.
 @TLAModel
 struct DecisiveCounter {
-    @TLADomain(IntRange(0, through: 3)) let start: Int
+    let start: Int
     let unbounded: Bool
 
     private(set) var value: Int
@@ -31,13 +31,13 @@ struct DecisiveCounter {
     static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("infinite", label: "Infinite", configuration: try .init(start: 0, unbounded: true),
+            .run("infinite", label: "Infinite", configuration: .init(start: 0, unbounded: true),
                  checking: properties, expectingViolations: [.belowThree]),
-            .run("initialViolation", label: "Initial violation", configuration: try .init(start: 3, unbounded: true),
+            .run("initialViolation", label: "Initial violation", configuration: .init(start: 3, unbounded: true),
                  checking: properties, expectingViolations: [.belowThree]),
-            .run("deadlock", label: "Deadlock", configuration: try .init(start: 0, unbounded: false),
+            .run("deadlock", label: "Deadlock", configuration: .init(start: 0, unbounded: false),
                  checking: properties, deadlock: .violated),
-            .run("exhaustive", label: "Exhaustive", configuration: try .init(start: 0, unbounded: false),
+            .run("exhaustive", label: "Exhaustive", configuration: .init(start: 0, unbounded: false),
                  checking: properties, deadlock: nil)
         ]
     }

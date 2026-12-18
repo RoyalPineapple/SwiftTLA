@@ -13,7 +13,7 @@ struct SavedValuesMachine {
         try await save()
     }
 
-    private mutating func save() {
+    @Step private mutating func save() {
         let first = value
         let second = first + 1
         let third = second + 1

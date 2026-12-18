@@ -13,7 +13,7 @@ struct RetryFairnessFamily {
         try await attempt(worker)
     }
 
-    private mutating func attempt(_ worker: Int) throws -> Progress<Void> {
+    @Step private mutating func attempt(_ worker: Int) throws -> Progress<Void> {
         let choice = try oneOf(0...1)
         if choice == 1 {
             pulsing.insert(worker)
@@ -39,7 +39,7 @@ struct RetryFairnessFamily {
 
 @TLAModel
 struct IntermittentRetryFairness {
-    @TLADomain(IntRange(0, through: 1)) let strong: Int
+    let strong: Int
 
     private(set) var eligible = false
     private(set) var completed = false
@@ -49,7 +49,7 @@ struct IntermittentRetryFairness {
         try await retry()
     }
 
-    private mutating func retry() -> Progress<Void> {
+    @Step private mutating func retry() -> Progress<Void> {
         if completed {
             return .completed()
         } else {

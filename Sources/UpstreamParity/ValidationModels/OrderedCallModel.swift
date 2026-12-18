@@ -13,7 +13,7 @@ package struct OrderedCallModel {
         try await finish()
     }
 
-    private mutating func start() {
+    @Step private mutating func start() {
         input = 7
     }
 
@@ -22,10 +22,10 @@ package struct OrderedCallModel {
     }
 
     @TLAName("enter")
-    private mutating func write(_ value: Int) { output = value }
+    @Step private mutating func write(_ value: Int) { output = value }
 
     // `finished` names the position after the process function returns, so the step keeps that name only formally.
-    @TLAName("finished") private func finish() {}
+    @TLAName("finished") @Step private func finish() {}
 }
 
 package enum OrderedCallChecks {

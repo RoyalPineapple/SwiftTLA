@@ -912,7 +912,7 @@ package final class ParserSession {
               scope.value(for: base) == nil else { return nil }
         switch base.baseName.sourceIdentifierName {
         case "Int": return (Int.all.stateExpr, .set(.int))
-        case "String", "FormalString": return (FormalString.all.stateExpr, .set(.string))
+        case "FormalString": return (FormalString.all.stateExpr, .set(.string))
         case "Bool": return (Bool.all.stateExpr, .set(.bool))
         default: return nil
         }
@@ -3964,8 +3964,7 @@ package enum ModelParser {
         } ?? .init()
         var configurationFields: [AuthoredStateField] = []
         if let configuration = input.configuration {
-            configurationFields = try AuthoredStateField.read(configuration, configuration: true,
-                typeParameters: input.sourceTypes.typeParameters)
+            configurationFields = try AuthoredStateField.read(configuration, configuration: true)
             guard !configurationFields.isEmpty else {
                 throw SourceParseDiagnostic(message: "Omit Configuration for a parameterless model.", source: configuration)
             }

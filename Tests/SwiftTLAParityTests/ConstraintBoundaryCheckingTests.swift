@@ -25,7 +25,7 @@ struct ConstraintBoundaryCheckingTests {
 
     @Test("constraints restrict exploration, not application transitions or deadlock enabledness")
     func boundaryIsNotADeadlock() throws {
-        let configuration = try ConstraintBoundaryCounter.Configuration(safetyLimit: 3)
+        let configuration = ConstraintBoundaryCounter.Configuration(safetyLimit: 3)
         var machine = try ConstraintBoundaryCounter.Machine.makeMachine(configuration: configuration)
         try machine.send(.advance)
         #expect(try machine.isEnabled(.advance))
@@ -42,7 +42,7 @@ struct ConstraintBoundaryCheckingTests {
 
     @Test("invariants still check excluded successor states and retain their full native trace")
     func boundaryViolationRetainsTrace() throws {
-        let configuration = try ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
+        let configuration = ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
         let graph = try ReachabilityGraph(initialMachines: ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration), maximumStates: 10)
         let boundary = try #require(graph.safetyViolations.keys.first)
         #expect(graph.safetyViolations[boundary] == [.invariant(.Bounded)])

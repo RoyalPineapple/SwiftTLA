@@ -16,11 +16,11 @@ struct InvariantInitialStatesModel {
     }
 
     // Neither turn changes a variable; each only moves its process on.
-    private mutating func idle(_ process: Int) throws {
+    @Step private mutating func idle(_ process: Int) throws {
         try require(true)
     }
 
-    private mutating func active(_ process: Int) throws {
+    @Step private mutating func active(_ process: Int) throws {
         try require(true)
     }
 

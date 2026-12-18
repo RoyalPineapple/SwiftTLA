@@ -77,9 +77,6 @@ struct EnumEncodingTests {
         #expect(firstConfiguration == sameConfiguration)
         #expect(firstConfiguration != secondConfiguration)
         #expect(Set([firstConfiguration, sameConfiguration, secondConfiguration]).count == 2)
-        #expect(throws: GeneratedMachineStateDiagnostic.self) {
-            _ = try EncodedEnumDomain.Configuration(nominal: .text)
-        }
         let secondMachines = try EncodedEnumDomain.Machine.initialMachines(configuration: secondConfiguration)
         let secondMachine = try #require(secondMachines.first)
         #expect(throws: ExplorationError.configurationMismatch) {

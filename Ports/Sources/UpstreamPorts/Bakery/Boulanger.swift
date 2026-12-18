@@ -50,10 +50,10 @@ package struct BoulangerModel {
     }
 
     @TLAName("ncs")
-    @Unfair private func outside(_ id: Int) {}
+    @Unfair @Step private func outside(_ id: Int) {}
 
     @TLAName("e1")
-    private mutating func beginChoosing(_ id: Int) throws -> Progress<Void> {
+    @Step private mutating func beginChoosing(_ id: Int) throws -> Progress<Void> {
         let retry = try oneOf(Set([false, true]))
         if retry {
             choosing[id] = !choosing[id]!
@@ -67,7 +67,7 @@ package struct BoulangerModel {
     }
 
     @TLAName("e2")
-    private mutating func findMaximum(_ id: Int) throws -> Progress<Int> {
+    @Step private mutating func findMaximum(_ id: Int) throws -> Progress<Int> {
         if unchecked[id]!.isEmpty {
             return .completed(maxima[id]!)
         } else {
@@ -81,7 +81,7 @@ package struct BoulangerModel {
     }
 
     @TLAName("e3")
-    private mutating func chooseTicket(_ id: Int, above maximum: Int) throws -> Progress<Void> {
+    @Step private mutating func chooseTicket(_ id: Int, above maximum: Int) throws -> Progress<Void> {
         let retry = try oneOf(Set([false, true]))
         if retry {
             let ticket = try oneOf(tickets)
@@ -94,7 +94,7 @@ package struct BoulangerModel {
     }
 
     @TLAName("e4")
-    private mutating func finishChoosing(_ id: Int) throws -> Progress<Void> {
+    @Step private mutating func finishChoosing(_ id: Int) throws -> Progress<Void> {
         let retry = try oneOf(Set([false, true]))
         if retry {
             choosing[id] = !choosing[id]!
@@ -107,7 +107,7 @@ package struct BoulangerModel {
     }
 
     @TLAName("w1")
-    private mutating func selectPeer(_ id: Int) throws -> Int? {
+    @Step private mutating func selectPeer(_ id: Int) throws -> Int? {
         if unchecked[id]!.isEmpty {
             return nil
         } else {
@@ -120,7 +120,7 @@ package struct BoulangerModel {
     }
 
     @TLAName("w2")
-    private mutating func waitForTicket(_ id: Int, peer other: Int) -> Progress<Bool> {
+    @Step private mutating func waitForTicket(_ id: Int, peer other: Int) -> Progress<Bool> {
         let mine = numbers[id]!
         let theirs = numbers[other]!
         let observed = previous[id]!
@@ -135,10 +135,10 @@ package struct BoulangerModel {
     }
 
     @TLAName("cs")
-    private func criticalSection(_ id: Int) {}
+    @Step private func criticalSection(_ id: Int) {}
 
     @TLAName("exit")
-    private mutating func releaseTicket(_ id: Int) throws -> Progress<Void> {
+    @Step private mutating func releaseTicket(_ id: Int) throws -> Progress<Void> {
         let retry = try oneOf(Set([false, true]))
         if retry {
             let ticket = try oneOf(tickets)

@@ -7,7 +7,7 @@ import SwiftTLAMacros
 /// assignments can both fail.
 @TLAModel
 struct ConditionalScalarScan {
-    @TLADomain(Sequences(of: IntRange(-1, through: 3))) package let input: [Int]
+    package let input: [Int]
 
     private(set) var cursor: Int = anyOf(0...1)
     private(set) var total: Int = anyOf(Set([0, 3, 9_223_372_036_854_775_807]))
@@ -20,7 +20,7 @@ struct ConditionalScalarScan {
         try await settle()
     }
 
-    private mutating func scan() -> Bool {
+    @Step private mutating func scan() -> Bool {
         if cursor < bound {
             if input[cursor] < 0 {
                 total += total
@@ -38,7 +38,7 @@ struct ConditionalScalarScan {
         }
     }
 
-    private mutating func settle() throws {
+    @Step private mutating func settle() throws {
         try require(total > 0)
         total += total
         parked = input[bound - 1]

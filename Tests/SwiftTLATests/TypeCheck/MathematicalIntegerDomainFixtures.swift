@@ -5,7 +5,7 @@ import SwiftTLAMacros
 @TLAModel(.fixture)
 enum MathematicalIntegerDomainModel: Sendable {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(Subsets(of: Int.all)) package let Values: Set<Int>
+        package let Values: Set<Int>
     }
 
     @_FixtureState struct State {

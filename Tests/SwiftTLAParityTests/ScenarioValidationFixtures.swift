@@ -10,7 +10,7 @@ struct DeadlockScenarios {
         while true { try await wait() }
     }
 
-    @TLAName("wait") private mutating func wait() throws { try require(value < 0) }
+    @TLAName("wait") @Step private mutating func wait() throws { try require(value < 0) }
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [
@@ -48,7 +48,7 @@ struct InitialFailureWithSiblingModel {
         try await stay()
     }
 
-    @TLAName("stay") private mutating func stay() {}
+    @TLAName("stay") @Step private mutating func stay() {}
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [.run("validation", label: "Initial outcomes", checking: [])]

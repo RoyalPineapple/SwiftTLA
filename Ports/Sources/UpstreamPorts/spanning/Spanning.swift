@@ -20,7 +20,6 @@ package struct SpanningModel {
     @TLAName("Proc") package let processes: Set<Int>
     @TLAName("NoPrnt") package let noParent: MissingParent
     package let root: Int
-    @TLADomain(keys: \Self.processes, values: Subsets(of: Int.all))
     package let neighbors: [Int: Set<Int>]
 
     @TLAName("prnt") private(set) package var parent: [Int: Parent]
@@ -41,8 +40,9 @@ package struct SpanningModel {
         Set(processes.flatMap { source in processes.map { destination in Pair(first: source, second: destination) } })
     }
 
+    /// Upstream `nbrs \subseteq Proc \X Proc`: one entry for each process, and every neighbor a process.
     @Assumption var neighborsAreProcesses: Bool {
-        processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
+        Set(neighbors.keys) == processes && processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
     }
 
     @TLAName("Next") @Action mutating func takeSpanningTreeStep() throws {
@@ -93,7 +93,7 @@ package enum SpanningChecks {
 
     package static var scenarios: [Run] {
         get throws {
-            try [
+            [
                 .run("broadcast", configuration: .init(processes: [1, 2, 3], noParent: .none, root: 1,
                     neighbors: [1: [2, 3], 2: [], 3: []]), checking: [.SntMsg], expectingViolations: [.TypeOK]),
                 .run("TwoPeers", configuration: .init(processes: [7, 9], noParent: .none, root: 9,

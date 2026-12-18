@@ -35,8 +35,8 @@ struct AuthoredStorageTests {
 
         let composed = "é"
         let decomposed = "e\u{301}"
-        let configuration = try AuthoredStringModel.Configuration(needle: decomposed)
-        let composedConfiguration = try AuthoredStringModel.Configuration(needle: composed)
+        let configuration = AuthoredStringModel.Configuration(needle: decomposed)
+        let composedConfiguration = AuthoredStringModel.Configuration(needle: composed)
         #expect(configuration == composedConfiguration)
         #expect(Set([configuration, composedConfiguration]).count == 1)
 

@@ -109,9 +109,9 @@ struct BehavioralMutationTests {
                     try await cleanup()
                 }
 
-                mutating func launch() { marker = 1 }
-                mutating func finish() { marker = 2 }
-                mutating func cleanup() { marker = 3 }
+                @Step mutating func launch() { marker = 1 }
+                @Step mutating func finish() { marker = 2 }
+                @Step mutating func cleanup() { marker = 3 }
             }
             """, when: mutated)
     }

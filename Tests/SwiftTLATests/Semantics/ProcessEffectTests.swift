@@ -81,7 +81,7 @@ struct ProcessEffectTests {
                 try await step()
                 effects.done()
             }
-            private mutating func step() { count += 1 }
+            @Step private mutating func step() { count += 1 }
         }
         """
         do {

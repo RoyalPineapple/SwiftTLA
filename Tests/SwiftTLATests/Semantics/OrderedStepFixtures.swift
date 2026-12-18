@@ -14,7 +14,7 @@ struct OrderedAlgorithmCopyProofModel {
         }
     }
 
-    private mutating func copy() {
+    @Step private mutating func copy() {
         first = second
         second = first
     }
@@ -32,12 +32,12 @@ struct SequentialCopyProofModel {
         try await finish()
     }
 
-    private mutating func copy() {
+    @Step private mutating func copy() {
         first = second
         second = first
     }
 
-    private mutating func finish() {
+    @Step private mutating func finish() {
         first = 1
         second = 2
     }
@@ -58,7 +58,7 @@ struct SequentialDependentIntInitialProofModel {
         try await advance()
     }
 
-    private mutating func advance() { first = second + 1 }
+    @Step private mutating func advance() { first = second + 1 }
 }
 
 /// Independent steps: their writes compose in order. A turn of a process is a PlusCal label, which assigns each
@@ -106,7 +106,7 @@ struct NestedAdditionOverflowModel {
         try await advance()
     }
 
-    private mutating func advance() { count = (count + 1) + 1 }
+    @Step private mutating func advance() { count = (count + 1) + 1 }
 }
 
 /// The choice reads the value the step wrote before it, so only 2 passes the guard.
@@ -146,7 +146,7 @@ struct OrderedAssertionModel {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         value = 1
         assert(value == 1)
     }
@@ -162,7 +162,7 @@ struct FailingAssertionModel {
         try await check()
     }
 
-    private func check() {
+    @Step private func check() {
         assert(value == 1)
     }
 }

@@ -10,9 +10,7 @@ struct SymbolicRecordConstructionModel {
     }
     struct Packet: Hashable, Sendable { let payload: Payload; let ready: Bool }
 
-    @TLADomain(SetExpr<Payload>.literal(
-            Payload(value: 0), Payload(value: 1), Payload(value: 2), Payload(value: 3)
-        )) package let start: Payload
+    @In(Set<Payload>([Payload(value: 0), Payload(value: 1), Payload(value: 2), Payload(value: 3)])) package let start: Payload
 
     private(set) var packet: Packet
 

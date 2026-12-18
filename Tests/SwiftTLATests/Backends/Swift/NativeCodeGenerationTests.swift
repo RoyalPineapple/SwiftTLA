@@ -785,7 +785,7 @@ extension NativeCodeGenerationTests {
             var count: Int = 0
             @Process("nestedSource", label: "NestedSource")
             static func run() async throws { try await advance() }
-            mutating func advance() { count = \(update) }
+            @Step mutating func advance() { count = \(update) }
         }
         """)
         #expect(!source.hasError)

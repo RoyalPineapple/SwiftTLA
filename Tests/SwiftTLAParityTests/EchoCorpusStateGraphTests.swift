@@ -61,7 +61,7 @@ struct EchoCorpusStateGraphTests {
 
     @Test("Echo advances the last receive and completion on separate labeled turns")
     func receiveAndCompletionTurns() throws {
-        let configuration = try EchoModel.Configuration(nodes: [.a, .b], initiator: .a,
+        let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a,
             edges: [Pair(first: .a, second: .b), Pair(first: .b, second: .a)])
         var machine = try #require(EchoModel.Machine.initialMachines(configuration: configuration).first)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
@@ -119,7 +119,7 @@ struct EchoCorpusStateGraphTests {
 
     @Test("Echo node membership controls its process and communication domains")
     func configuredNodeDomain() throws {
-        let configuration = try EchoModel.Configuration(nodes: [.a, .b], initiator: .a, edges: [Pair(first: .a, second: .b), Pair(first: .b, second: .a)])
+        let configuration = EchoModel.Configuration(nodes: [.a, .b], initiator: .a, edges: [Pair(first: .a, second: .b), Pair(first: .b, second: .a)])
         let machine = try #require(EchoModel.Machine.initialMachines(configuration: configuration).first)
         let state = try machine.formalProjection(of: machine.snapshot)
         let pc = try #require(TLAStateProjection.Token(validating: "pc"))
@@ -143,7 +143,7 @@ struct EchoCorpusStateGraphTests {
         asymmetric.remove(.init(first: .b, second: .a))
         let disconnected: Set<Pair<EchoModel.NodeID, EchoModel.NodeID>> = [Pair(first: .a, second: .b), Pair(first: .b, second: .a)]
         for edges in [selfLoop, asymmetric, disconnected] {
-            let configuration = try EchoModel.Configuration(nodes: scenario.configuration.nodes, initiator: .a, edges: edges)
+            let configuration = EchoModel.Configuration(nodes: scenario.configuration.nodes, initiator: .a, edges: edges)
             #expect(throws: ExplorationError.assumptionViolated) {
                 try ReachabilityGraph(
                     initialMachines: EchoModel.Machine.initialMachines(configuration: configuration), maximumStates: 100

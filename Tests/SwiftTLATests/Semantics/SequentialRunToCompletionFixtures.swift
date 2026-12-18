@@ -6,7 +6,7 @@ import SwiftTLAMacros
 @TLAModel(.fixture)
 enum ConditionalCapturedCollection {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(Sequences(of: IntRange(0, through: 9))) package let input: [Int]
+        package let input: [Int]
     }
 
     @_FixtureState struct State {
@@ -37,7 +37,7 @@ enum ConditionalCapturedCollection {
 /// Sums the configured input one element at a step, then appends the total to a log.
 @TLAModel
 struct SequentialInputSum {
-    @TLADomain(Array.all(of: -1...3)) package let input: [Int]
+    package let input: [Int]
 
     private(set) var pending: [Int]
     private(set) var total = 0
@@ -54,7 +54,7 @@ struct SequentialInputSum {
         try await record()
     }
 
-    private mutating func add() -> Bool {
+    @Step private mutating func add() -> Bool {
         if pending.isEmpty {
             return false
         } else {
@@ -64,7 +64,7 @@ struct SequentialInputSum {
         }
     }
 
-    private mutating func record() { log.append(total) }
+    @Step private mutating func record() { log.append(total) }
 }
 
 /// Doubles `value` three times. The larger start overflows on the second doubling.
@@ -78,7 +78,7 @@ struct SequentialDoubling {
         while try await grow() {}
     }
 
-    private mutating func grow() -> Bool {
+    @Step private mutating func grow() -> Bool {
         if rounds < 3 {
             value += value
             rounds += 1
@@ -131,9 +131,9 @@ struct SequentialTwoMemberChoice {
         try await pick()
     }
 
-    private mutating func prepare() { value = 1 }
+    @Step private mutating func prepare() { value = 1 }
 
-    private mutating func pick() throws {
+    @Step private mutating func pick() throws {
         let selected = try oneOf(2...3)
         value = selected
     }
@@ -150,9 +150,9 @@ struct SequentialBlockedStep {
         try await wait()
     }
 
-    private mutating func prepare() { value = 1 }
+    @Step private mutating func prepare() { value = 1 }
 
-    private mutating func wait() throws {
+    @Step private mutating func wait() throws {
         try require(value > 1)
         value = 0
     }
@@ -223,7 +223,7 @@ struct SequentialSendBetweenInlineSteps {
         try await finish()
     }
 
-    private mutating func grow() -> Bool {
+    @Step private mutating func grow() -> Bool {
         if rounds < 4 {
             items.append(rounds)
             return true
@@ -232,7 +232,7 @@ struct SequentialSendBetweenInlineSteps {
         }
     }
 
-    private mutating func pick() throws {
+    @Step private mutating func pick() throws {
         let arm = try oneOf(1...2)
         if arm == 1 {
             try require(rounds % 2 == 0)
@@ -243,10 +243,10 @@ struct SequentialSendBetweenInlineSteps {
         }
     }
 
-    private mutating func mark() {
+    @Step private mutating func mark() {
         items[0] = rounds
         rounds += 1
     }
 
-    private func finish() {}
+    @Step private func finish() {}
 }

@@ -49,9 +49,9 @@ package struct FlashWithMutexModel {
         package var Cmd: String
     }
 
-    @TLADomain(Set<Set<Atom>>([Set<Atom>([Atom.first(Symbol.n1), Atom.first(Symbol.n2)]), Set<Atom>([Atom.second(Text.n1), Atom.second(Text.n2)])])) package let nodes: Set<Atom>
-    @TLADomain(Set<Set<Atom>>([Set<Atom>([Atom.first(Symbol.d1), Atom.first(Symbol.d2)]), Set<Atom>([Atom.second(Text.d1), Atom.second(Text.d2)])])) package let data: Set<Atom>
-    @TLADomain(Set<Atom>([Atom.first(Symbol.undefined), Atom.second(Text.undefined)])) package let undefined: Atom
+    package let nodes: Set<Atom>
+    package let data: Set<Atom>
+    package let undefined: Atom
 
     @TLAName("Home") private(set) package var home: Atom
     @TLAName("Proc") private(set) package var proc: [Atom: Processor]
@@ -534,7 +534,7 @@ package enum FlashWithMutexChecks {
 
     package static var apFlashWithMutex: Run {
         get throws {
-            try .run("APFlashWithMutex",
+            .run("APFlashWithMutex",
                      configuration: .init(nodes: [.second(.n1), .second(.n2)], data: [.second(.d1), .second(.d2)], undefined: .second(.undefined)),
                      checking: [.TypeOK, .CacheStateProp, .CacheDataProp, .MemDataProp, .Lemma_1, .Lemma_2, .Lemma_3, .Lemma_4, .Lemma_5])
         }
@@ -542,7 +542,7 @@ package enum FlashWithMutexChecks {
 
     package static var mcFlashWithMutex: Run {
         get throws {
-            try .run("MCFlashWithMutex",
+            .run("MCFlashWithMutex",
                      configuration: .init(nodes: [.first(.n1), .first(.n2)], data: [.first(.d1), .first(.d2)], undefined: .first(.undefined)),
                      checking: [.TypeOK, .CacheStateProp, .CacheDataProp, .MemDataProp, .Lemma_1, .Lemma_2, .Lemma_3, .Lemma_4, .Lemma_5],
                      symmetry: .cacheSymmetry)

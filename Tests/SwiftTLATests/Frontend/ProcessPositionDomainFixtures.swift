@@ -10,7 +10,7 @@ struct ProcessPositionDomainFixture {
         try await mark(id)
     }
 
-    private mutating func mark(_ id: Int) {
+    @Step private mutating func mark(_ id: Int) {
         observed.insert(id)
     }
 

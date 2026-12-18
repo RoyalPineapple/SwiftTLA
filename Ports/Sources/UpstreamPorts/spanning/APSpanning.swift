@@ -14,7 +14,6 @@ package struct APSpanningModel {
     @TLAName("Proc") package let processes: Set<String>
     @TLAName("NoPrnt") package let noParent: String
     package let root: String
-    @TLADomain(keys: \Self.processes, values: Subsets(of: String.all))
     package let neighbors: [String: Set<String>]
 
     @TLAName("prnt") private(set) package var parent: [String: String]
@@ -37,7 +36,7 @@ package struct APSpanningModel {
 
     @Assumption var distinctNoParent: Bool { !processes.contains(noParent) }
     @Assumption var neighborsAreProcesses: Bool {
-        processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
+        Set(neighbors.keys) == processes && processes.allSatisfy { node in neighbors[node]!.isSubset(of: processes) }
     }
 
     @TLAName("Next") @Action mutating func takeSpanningTreeStep() throws {
@@ -78,7 +77,7 @@ package enum APSpanningChecks {
 
     package static var scenarios: [Run] {
         get throws {
-            try [
+            [
                 .run("APspanning", configuration: .init(
                     processes: ["p1_OF_PROC", "p2_OF_PROC", "p3_OF_PROC"], noParent: "noprnt_OF_PROC", root: "p1_OF_PROC",
                     neighbors: ["p1_OF_PROC": ["p2_OF_PROC"], "p2_OF_PROC": ["p1_OF_PROC", "p3_OF_PROC"], "p3_OF_PROC": ["p2_OF_PROC"]]),

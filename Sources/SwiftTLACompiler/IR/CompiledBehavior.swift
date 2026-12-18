@@ -2,6 +2,7 @@ import SwiftTLA
 /// The transition relation and its properties, shared by compiler stages and backends.
 package struct CompiledBehavior: Sendable {
     package let checkDeadlock: Bool
+    /// The domain of each parameter that states one with `@In`. A parameter without one is always given.
     package let parameterDomains: [BinderID: IRExpr]
     package let checkingRegisterInitializations: [CheckingRegisterID: IRExpr]
     package var namedViews: [(name: String, expression: IRExpr)] = []

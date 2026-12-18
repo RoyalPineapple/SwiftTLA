@@ -16,7 +16,7 @@ package struct BufferedRandomAccessFileModel {
     }
     @TLAName("MaxOffset") package let maxOffset: Int
     @TLAName("BuffSz") package let bufferSize: Int
-    @TLAName("Symbols") @TLADomain(Set<Set<Byte>>([[.a, .b]])) package let symbols: Set<Byte>
+    @TLAName("Symbols") package let symbols: Set<Byte>
 
     private(set) package var dirty = false
     private(set) package var length = 0
@@ -154,7 +154,7 @@ package struct BufferedRandomAccessFileModel {
     @TLAName("Safety") @Refinement(behavior: .initialAndNext)
     var randomAccess: (configuration: RandomAccessFileModel.Configuration, state: RandomAccessFileModel.State) {
         get throws {
-            (configuration: try .init(maxOffset: maxOffset, symbols: SwiftTLA.formalProjection(symbols)),
+            (configuration: .init(maxOffset: maxOffset, symbols: SwiftTLA.formalProjection(symbols)),
              state: .init(content: SwiftTLA.formalProjection(logicalFile), pointer: cursor))
         }
     }
@@ -165,7 +165,7 @@ package enum BufferedRandomAccessFileChecks {
 
     package static var bufferedFile: Run {
         get throws {
-            try .run("BufferedFile",
+            .run("BufferedFile",
                 configuration: .init(maxOffset: 3, bufferSize: 2, symbols: [.a, .b]),
                 checking: [.TypeOK, .Inv1, .Inv3, .Inv4, .Inv5, .Safety], symmetry: .symbolSymmetry)
         }

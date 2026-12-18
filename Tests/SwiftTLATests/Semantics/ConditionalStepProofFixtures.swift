@@ -14,7 +14,7 @@ struct ConditionalStepProofModel {
         try await choose()
     }
 
-    private mutating func choose() {
+    @Step private mutating func choose() {
         // Ports write the negation as an assignment; `toggle()` has no compiling example in a model.
         // swiftlint:disable:next toggle_bool
         chooseFirst = !chooseFirst

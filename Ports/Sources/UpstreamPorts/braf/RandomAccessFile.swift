@@ -15,7 +15,7 @@ package struct RandomAccessFileModel {
         package let elems: [Byte]
     }
     @TLAName("MaxOffset") package let maxOffset: Int
-    @TLAName("Symbols") @TLADomain(Set<Set<Byte>>([[.a, .b]])) package let symbols: Set<Byte>
+    @TLAName("Symbols") package let symbols: Set<Byte>
 
     @TLAName("file_content") private(set) package var content: FileArray = FileArray(elems: [])
     @TLAName("file_pointer") private(set) package var pointer = 0
@@ -67,7 +67,7 @@ package struct RandomAccessFileModel {
 package enum RandomAccessFileChecks {
     package static var fileContract: RandomAccessFileModel.Machine.ValidationScenario {
         get throws {
-            try .run("FileContract",
+            .run("FileContract",
                 configuration: .init(maxOffset: 3, symbols: [.a, .b]), checking: [.TypeOK])
         }
     }

@@ -40,7 +40,7 @@ struct ElementWriteBeforeBranch {
     }
 
     // Swift indexes from 0 and the values start at 1, so the value `v` counts at `counts[v - 1]`.
-    private mutating func tally() throws -> Bool {
+    @Step private mutating func tally() throws -> Bool {
         if cursor < input.count {
             cursor += 1
             counts[input[cursor - 1] - 1] += 1
@@ -58,5 +58,5 @@ struct ElementWriteBeforeBranch {
     }
 
     // The process ends after one turn that changes no variable.
-    private func finish() {}
+    @Step private func finish() {}
 }

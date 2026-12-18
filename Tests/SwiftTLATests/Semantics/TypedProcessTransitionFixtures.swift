@@ -12,12 +12,12 @@ public struct TypedCustomerTurn {
         try await finish()
     }
 
-    private mutating func collect() {
+    @Step private mutating func collect() {
         trail = 19
         receipt = ticket + 1
     }
 
-    private mutating func finish() {
+    @Step private mutating func finish() {
         trail = receipt
     }
 }

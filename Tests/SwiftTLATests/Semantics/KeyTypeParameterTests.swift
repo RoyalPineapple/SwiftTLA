@@ -122,7 +122,7 @@ struct KeyTypeParameterTests {
         let rendered = try model.render(configuration: KeyedVisit<SwiftTLA.ModelValue>.Configuration(keys: Set(SwiftTLA.ModelValue.first(3))))
         let module = rendered.tlaBundle
         #expect(module.tla.contains("CONSTANTS Key, keys"), "\(module.tla)")
-        #expect(module.tla.contains("ASSUME keys \\in SUBSET (Key)"), "\(module.tla)")
+        #expect(!module.tla.contains("ASSUME keys"), "\(module.tla)")
         #expect(module.cfg.contains("CONSTANT Key = {k1, k2, k3}"), "\(module.cfg)")
         #expect(module.cfg.contains("CONSTANT keys = {k1, k2, k3}"), "\(module.cfg)")
     }

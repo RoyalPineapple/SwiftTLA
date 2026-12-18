@@ -111,7 +111,7 @@ struct NativeSupportBindingModel {
         try await advance()
     }
 
-    private mutating func advance() {
+    @Step private mutating func advance() {
         count += 1
     }
 }

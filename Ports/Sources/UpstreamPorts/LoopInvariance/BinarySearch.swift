@@ -50,7 +50,7 @@ package struct BinarySearchModel {
     }
 
     @TLAName("a")
-    private mutating func probeMidpointOrFinish() -> Progress<Void> {
+    @Step private mutating func probeMidpointOrFinish() -> Progress<Void> {
         if low <= high && result == 0 {
             let mid = (low + high) / 2
             let middleValue = sortedValues[mid - 1]

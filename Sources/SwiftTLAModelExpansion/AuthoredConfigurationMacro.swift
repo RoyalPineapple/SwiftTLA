@@ -8,12 +8,10 @@ import SwiftSyntaxMacros
 public protocol AuthoredConfigurationExpansion: MemberMacro, ExtensionMacro {}
 extension AuthoredConfigurationExpansion {
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax,
-                                 conformingTo _: [TypeSyntax], in context: some MacroExpansionContext) throws -> [DeclSyntax] {
-        // A generic type has no static stored properties, so a generic model's parameters are computed.
-        let typeParameters = ModelTypeParameters.enclosing(context.lexicalContext)
+                                 conformingTo _: [TypeSyntax], in _: some MacroExpansionContext) throws -> [DeclSyntax] {
         guard let config = declaration.as(StructDeclSyntax.self),
               let owner = node.arguments?.as(LabeledExprListSyntax.self)?.first?.expression.as(MemberAccessExprSyntax.self)?.base else { return [] }
-        let fields = try AuthoredStateField.read(config, configuration: true, typeParameters: typeParameters)
+        let fields = try AuthoredStateField.read(config, configuration: true)
         let constrained = fields.contains(where: \.hasExplicitDomain)
         let check = constrained ? "try " + owner.trimmedDescription + "._validateConfiguration(self)" : ""
         let arguments = fields.map { "`\($0.name)`: \($0.type)" }.joined(separator: ", ")

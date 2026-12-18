@@ -1,13 +1,12 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// `input` ranges over the sequences of the configured `members`, so the configuration checks membership in
-/// `Seq(members)` without enumerating it.
+/// `limit` ranges over a large `@In` range, so the configuration checks membership without enumerating it.
 @TLAModel(named: "SymbolicConfiguration")
 struct SymbolicConfigurationModel {
-    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) let members: Set<Int>
-    @TLADomain(from: \Self.members, { members in Sequences(of: members) }) let input: [Int]
-    @TLADomain(IntRange(0, through: 1_000_000_000)) let limit: Int
+    @In(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) let members: Set<Int>
+    let input: [Int]
+    @In(0...1_000_000_000) let limit: Int
 
     private(set) var sequence: [Int]
 
@@ -23,7 +22,7 @@ struct SymbolicConfigurationModel {
         try await append()
     }
 
-    private mutating func append() throws {
+    @Step private mutating func append() throws {
         try require(sequence.count < limit && members.contains(1))
         sequence.append(1)
     }

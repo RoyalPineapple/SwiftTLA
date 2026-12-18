@@ -18,7 +18,7 @@ struct TransitionPlacementTests {
         """
     }
 
-    @Test("Transition markers belong on methods", arguments: ["Action", "Process"])
+    @Test("Transition markers belong on methods", arguments: ["Action", "Process", "Step"])
     func rejectsNonMethodMarkers(role: String) throws {
         let bare = "@\(role)(\"misplaced\")"
         let qualified = "@SwiftTLAMacros.\(role)(\"misplaced\")"
@@ -97,16 +97,16 @@ struct TransitionPlacementTests {
                 }
 
                 @SwiftTLAMacros.TLAName("Enter")
-                private func enter() {}
+                @SwiftTLAMacros.Step private func enter() {}
 
                 @SwiftTLAMacros.TLAName("Record")
                 private mutating func addOne() async { await increment() }
 
                 @SwiftTLAMacros.TLAName("Bump")
-                private mutating func increment() { value += 1 }
+                @SwiftTLAMacros.Step private mutating func increment() { value += 1 }
 
                 @SwiftTLAMacros.TLAName("Finish")
-                private func finish() {}
+                @SwiftTLAMacros.Step private func finish() {}
 
                 \(invariant) var safe: Bool { value <= 1 }
             }

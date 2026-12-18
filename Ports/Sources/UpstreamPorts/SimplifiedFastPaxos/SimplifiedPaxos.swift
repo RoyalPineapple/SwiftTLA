@@ -40,11 +40,8 @@ package struct SimplifiedPaxosModel {
     package typealias PhaseOne = OneOf<Prepare, Promise>
     package typealias PhaseTwo = OneOf<Proposal, Vote>
     package typealias Message = OneOf<PhaseOne, PhaseTwo>
-    @TLADomain(Set<Set<Replica>>([[.r1, .r2, .r3, .r4]])) package let replicas: Set<Replica>
-    @TLADomain(Set<Set<Value>>([[.v1, .v2, .v3]])) package let values: Set<Value>
-    @TLADomain(Set<Set<Set<Replica>>>([
-        [[.r1, .r2, .r3], [.r1, .r2, .r4], [.r1, .r3, .r4], [.r2, .r3, .r4]]
-    ]))
+    package let replicas: Set<Replica>
+    package let values: Set<Value>
     package let quorums: Set<Set<Replica>>
 
     private(set) package var messages: Set<Message> = Set<Message>()
@@ -177,7 +174,7 @@ package enum SimplifiedPaxosChecks {
 
     package static var published: Run {
         get throws {
-            try .run("published",
+            .run("published",
                      configuration: .init(replicas: [.r1, .r2, .r3, .r4], values: [.v1, .v2, .v3], quorums: [[.r1, .r2, .r3], [.r1, .r2, .r4], [.r1, .r3, .r4], [.r2, .r3, .r4]]),
                      checking: [.PaxosTypeOK, .PaxosNontriviality, .PaxosConsistency])
         }
@@ -185,7 +182,7 @@ package enum SimplifiedPaxosChecks {
 
     package static var symmetricSafety: Run {
         get throws {
-            try .run("symmetricSafety",
+            .run("symmetricSafety",
                      configuration: .init(replicas: [.r1, .r2, .r3, .r4], values: [.v1, .v2, .v3], quorums: [[.r1, .r2, .r3], [.r1, .r2, .r4], [.r1, .r3, .r4], [.r2, .r3, .r4]]),
                      checking: [.PaxosTypeOK, .PaxosNontriviality],
                      symmetry: .paxosSymmetry)

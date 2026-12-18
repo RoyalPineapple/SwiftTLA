@@ -28,7 +28,7 @@ public struct BubbleSort {
         try await finish()
     }
 
-    private mutating func compare() -> Progress<Bool> {
+    @Step private mutating func compare() -> Progress<Bool> {
         if unsettled <= 1 {
             return .completed(false)
         } else if cursor >= unsettled {
@@ -43,9 +43,9 @@ public struct BubbleSort {
         }
     }
 
-    private func finish() {}
+    @Step private func finish() {}
 
-    private mutating func swap() {
+    @Step private mutating func swap() {
         items.swapAt(cursor - 1, cursor)
         cursor += 1
     }
@@ -96,7 +96,7 @@ public struct InsertionSort {
         try await finish()
     }
 
-    private mutating func compare() -> Progress<Bool> {
+    @Step private mutating func compare() -> Progress<Bool> {
         if next > items.count {
             return .completed(false)
         } else if cursor != 1 && items[cursor - 2] > items[cursor - 1] {
@@ -108,9 +108,9 @@ public struct InsertionSort {
         }
     }
 
-    private func finish() {}
+    @Step private func finish() {}
 
-    private mutating func slide() {
+    @Step private mutating func slide() {
         items.swapAt(cursor - 2, cursor - 1)
         cursor -= 1
     }
@@ -162,7 +162,7 @@ public struct SelectionSort {
         try await finish()
     }
 
-    private mutating func scan() -> Progress<Bool> {
+    @Step private mutating func scan() -> Progress<Bool> {
         if start >= items.count {
             return .completed(false)
         } else if cursor > items.count {
@@ -176,9 +176,9 @@ public struct SelectionSort {
         }
     }
 
-    private func finish() {}
+    @Step private func finish() {}
 
-    private mutating func place() {
+    @Step private mutating func place() {
         items.swapAt(start - 1, smallest - 1)
         smallest = start + 1
         cursor = start + 2
@@ -245,7 +245,7 @@ public struct MergeSort {
         try await finish()
     }
 
-    private mutating func startMerge() -> Bool {
+    @Step private mutating func startMerge() -> Bool {
         if width >= items.count {
             return false
         } else if low + width > items.count {
@@ -266,9 +266,9 @@ public struct MergeSort {
         }
     }
 
-    private func finish() {}
+    @Step private func finish() {}
 
-    private func compare() -> Bool? {
+    @Step private func compare() -> Bool? {
         if left == middle && right == high {
             return nil
         } else if left == middle {
@@ -280,17 +280,17 @@ public struct MergeSort {
         }
     }
 
-    private mutating func takeLeft() {
+    @Step private mutating func takeLeft() {
         output.append(items[left - 1])
         left += 1
     }
 
-    private mutating func takeRight() {
+    @Step private mutating func takeRight() {
         output.append(items[right - 1])
         right += 1
     }
 
-    private mutating func copyBack() -> Bool {
+    @Step private mutating func copyBack() -> Bool {
         if copied < high {
             return true
         } else if high > items.count {
@@ -313,7 +313,7 @@ public struct MergeSort {
         }
     }
 
-    private mutating func copyOne() {
+    @Step private mutating func copyOne() {
         items[copied - 1] = output[copied - low]
         copied += 1
     }

@@ -183,7 +183,7 @@ struct ViewRefinementTests {
 
     private func scenario(view: Run.View?, limit: Int = 2, includeTerminalStart: Bool = false,
         property: Machine.Property = .History) throws -> Run {
-        .run("refinement", configuration: try .init(limit: limit, includeTerminalStart: includeTerminalStart),
+        .run("refinement", configuration: .init(limit: limit, includeTerminalStart: includeTerminalStart),
             checking: [property], deadlock: nil, behavior: .initialAndNext, view: view)
     }
 }
@@ -192,7 +192,7 @@ struct ViewRefinementTests {
 /// can step only from 0 to 1; `ScaledHistory` maps twice `history`, which no target step matches.
 @TLAModel
 struct RefinementViewWalk {
-    @TLADomain(Set<Int>([0, 1, 2])) let limit: Int
+    let limit: Int
     let includeTerminalStart: Bool
 
     private(set) var phase: Int = 0

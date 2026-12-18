@@ -28,13 +28,14 @@ private extension RenderedEvaluationFailure.Payload {
 
 extension IRProgram {
     package func renderAuthoredPlusCal(
-        declarations rendered: RenderedModule, fairnessProfile: CompiledFairnessProfile? = nil
+        declarations rendered: RenderedModule, fairnessProfile: CompiledFairnessProfile? = nil,
+        givenParameters: [BinderID: CompiledValue] = [:]
     ) throws -> TLAModuleSource? {
         guard let authoredAlgorithm else { return nil }
         // PlusCal's translated program and declarations use mathematical integers.
         let declarations = try rendered.source.declaresConfiguredInt64
             ? renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [],
-                allowConfiguredIntegers: false)
+                allowConfiguredIntegers: false, givenParameters: givenParameters)
             : rendered
         for function in functions {
             var pending = [function.body] + (function.domainGuard.map { [$0] } ?? [])
@@ -54,7 +55,7 @@ extension IRProgram {
             reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values).union(metadata.constants.map(\.name)),
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: declarations.moduleNames,
-            parameterDomains: behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols)
+            parameterDomains: choiceRankingDomains(given: givenParameters), modelValueSymbols: metadata.modelValueSymbols)
         // The declarations were rendered with these names; the helpers and the algorithm must call the same ones.
         let exported = exportedFunctions
         renderer.functionNames = exported.names
@@ -116,7 +117,9 @@ extension IRProgram {
         try renderModule(globalFreeze: nil)
     }
 
-    func renderModule(globalFreeze: GlobalFreeze?) throws -> RenderedModule {
+    /// `givenParameters` are the configured values, when the export has them: they rank the choices over a parameter
+    /// that states no domain.
+    func renderModule(globalFreeze: GlobalFreeze?, givenParameters: [BinderID: CompiledValue] = [:]) throws -> RenderedModule {
         // A module of definitions alone gives TLC nothing to check; it reaches TLA+ as an import of a model.
         guard !layout.variables.isEmpty || !behavior.actions.isEmpty || !behavior.invariants.isEmpty
                 || !behavior.reachabilityProperties.isEmpty || !behavior.temporalProperties.isEmpty
@@ -127,7 +130,14 @@ extension IRProgram {
                 nextSafeAction: "Export the model that imports this module; its definitions are written where the model uses them.")
         }
         return try renderModule(named: moduleName, owningRoot: moduleName, structuralPath: [], reserving: [],
-            globalFreeze: globalFreeze)
+            globalFreeze: globalFreeze, givenParameters: givenParameters)
+    }
+
+    /// The parameter domains a renderer ranks choices by. A parameter that states no domain is ranked by its given value.
+    private func choiceRankingDomains(given: [BinderID: CompiledValue]) -> [BinderID: IRExpr] {
+        behavior.parameterDomains.merging(given.compactMap { binder, value -> (BinderID, IRExpr)? in
+            bindingTypes[binder].map { (binder, IRExpr(operation: .value(.set([value])), resultType: .set($0), children: [])) }
+        }) { declared, _ in declared }
     }
 
     package func renderGeneratedModelValue(_ value: CompiledStateQuery) throws -> String {
@@ -401,7 +411,8 @@ extension IRProgram {
 
     private func renderModule(
         named name: String, owningRoot: String, structuralPath: [String],
-        reserving reservedModuleNames: Set<String>, allowConfiguredIntegers: Bool = true, globalFreeze: GlobalFreeze? = nil
+        reserving reservedModuleNames: Set<String>, allowConfiguredIntegers: Bool = true, globalFreeze: GlobalFreeze? = nil,
+        givenParameters: [BinderID: CompiledValue] = [:]
     ) throws -> RenderedModule {
         guard moduleMetadata.formalParameters.isEmpty else {
             throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .rendering,
@@ -443,7 +454,7 @@ extension IRProgram {
             reservedNames: metadata.modelValueNames.union(metadata.modelValueSymbols.values).union(metadata.constants.map(\.name)),
             layout: layout, bindings: .init(binders: binderNames), operators: .init(),
             actions: behavior.actions, functions: functions, enums: enums, moduleNames: moduleNames,
-            parameterDomains: behavior.parameterDomains, modelValueSymbols: metadata.modelValueSymbols,
+            parameterDomains: choiceRankingDomains(given: givenParameters), modelValueSymbols: metadata.modelValueSymbols,
             // A by-name operand can be evaluated fewer times by record-set membership.
             groupTotalRecordFields: structuralPath.isEmpty && directImports.isEmpty && refinements.isEmpty
                 && formalModuleReplacements.isEmpty && metadata.symmetrySets.isEmpty

@@ -29,7 +29,7 @@ struct GuardedEnabledness {
 /// is enabled from 2 on, with strong fairness. The invariant states when each is enabled.
 @TLAModel
 struct BoundStepEnabledness {
-    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) package let choices: Set<Int>
+    package let choices: Set<Int>
 
     private(set) var count: Int = 0
 
@@ -50,7 +50,7 @@ struct BoundStepEnabledness {
     @TLAName("Finished") @Temporal var finished: TemporalProperty { .eventually(isEnabled(.action(.finish))) }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("choicesValidation", label: "Choices", configuration: try .init(choices: [1, 2]),
+        [.run("choicesValidation", label: "Choices", configuration: .init(choices: [1, 2]),
               checking: Set(Machine.Property.allCases))]
     }
 }

@@ -15,7 +15,7 @@ package struct HourClockModel {
         }
     }
 
-    @TLAName("HCnxt") private mutating func tick() {
+    @TLAName("HCnxt") @Step private mutating func tick() {
         hr = hr == 12 ? 1 : hr + 1
     }
 

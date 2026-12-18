@@ -301,11 +301,11 @@ struct ProcessContinuationTests {
                     if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
-            func choose() -> Bool? {
+            @Step func choose() -> Bool? {
                 if remaining == 0 { return nil } else { return remaining == 1 }
             }
-            mutating func takeLeft() { remaining = 0 }
-            mutating func takeRight() { remaining = 1 }
+            @Step mutating func takeLeft() { remaining = 0 }
+            @Step mutating func takeRight() { remaining = 1 }
         }
         """
         let module = try CompiledModel(source: source, declarationNamed: "MergeDecision").render()
@@ -322,9 +322,9 @@ struct ProcessContinuationTests {
                     if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
-            func choose() -> Bool? { flags[2] }
-            func takeLeft() {}
-            func takeRight() {}
+            @Step func choose() -> Bool? { flags[2] }
+            @Step func takeLeft() {}
+            @Step func takeRight() {}
         }
         """
         #expect(throws: SourceParseDiagnostic.self) {
@@ -347,9 +347,9 @@ struct ProcessContinuationTests {
                     if left { try await takeLeft() } else { try await takeRight() }
                 }
             }
-            func choose() -> Int? { 1 }
-            func takeLeft() {}
-            func takeRight() {}
+            @Step func choose() -> Int? { 1 }
+            @Step func takeLeft() {}
+            @Step func takeRight() {}
         }
         """
         #expect(throws: SourceParseDiagnostic.self) {

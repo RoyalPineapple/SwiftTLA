@@ -17,7 +17,7 @@ package struct TransactionalKeyValueStoreModel {
 
     @TLAName("Key") package let keys: Set<Key>
     @TLAName("Val") package let values: Set<Value>
-    @TLAName("TxId") @TLADomain(Set<Set<Transaction>>([[.t1, .t2, .t3], [.t1, .t2], [.t2, .t3]]))
+    @TLAName("TxId")
     package let transactions: Set<Transaction>
 
     private(set) package var store: [Key: Value]
@@ -113,7 +113,7 @@ package enum TransactionalKeyValueStoreChecks {
 
     package static var scenarios: [Run] {
         get throws {
-            try [
+            [
                 .run("Small",
                      configuration: .init(keys: [.k1, .k2], values: [.v1, .v2], transactions: [.t1, .t2, .t3]),
                      checking: [.TypeInvariant, .TxLifecycle]),

@@ -27,7 +27,7 @@ struct ConfiguredWideIntegerOutcomeTests {
         #expect(rendered.intrinsicInvariantNames.contains("TypeOK"))
     }
 
-    @Test("Configured ranges and literal domains bind the selected wide integer values")
+    @Test("Configured integer inputs without a domain bind the selected wide integer values")
     func wideIntegerParameterBindings() throws {
         let scenario = try #require(ConfiguredWideIntegerParameterModel.scenarios().first)
         let rendered = try compiledFixture(ConfiguredWideIntegerParameterModel.self, in: "ConfiguredWideIntegerOutcomeFixtures.swift").render(validation: scenario)

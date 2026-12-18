@@ -11,10 +11,9 @@ package struct TuringVotingModel {
     package enum Member: CaseIterable { case a1, a2, a3 }
     package enum Choice: CaseIterable { case v1, v2 }
 
-    @TLAName("MaxBallot") @TLADomain(Set([1, 2])) package let maxBallot: Int
-    @TLADomain(Set<Set<Member>>([[.a1, .a2, .a3], [.a1]])) package let acceptors: Set<Member>
-    @TLADomain(Set<Set<Choice>>([[.v1, .v2], [.v1]])) package let values: Set<Choice>
-    @TLADomain(Set<Set<Set<Member>>>([[[.a1, .a2], [.a1, .a3], [.a2, .a3]], [[.a1]]]))
+    @TLAName("MaxBallot") package let maxBallot: Int
+    package let acceptors: Set<Member>
+    package let values: Set<Choice>
     package let quorums: Set<Set<Member>>
 
     private(set) package var votes: [Member: Set<Pair<Int, Choice>>]
@@ -101,7 +100,7 @@ package enum TuringVotingChecks {
 
     package static var published: Run {
         get throws {
-            try .run("published",
+            .run("published",
                      configuration: .init(maxBallot: 2, acceptors: [.a1, .a2, .a3], values: [.v1, .v2], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
                      checking: [.Inv, .prop_156180051387248000],
                      deadlock: nil)
@@ -110,7 +109,7 @@ package enum TuringVotingChecks {
 
     package static var mcVoting: Run {
         get throws {
-            try .run("MCVoting",
+            .run("MCVoting",
                      configuration: .init(maxBallot: 1, acceptors: [.a1, .a2, .a3], values: [.v1, .v2], quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
                      checking: [.Inv, .ConsensusSpecBar],
                      deadlock: nil,

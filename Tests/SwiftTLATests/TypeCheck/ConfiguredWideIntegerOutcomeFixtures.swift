@@ -52,11 +52,11 @@ struct ConfiguredWideIntegerRefinementSource {
     }
 }
 
-/// Configured integer inputs, one of them `Int.max`, bound by the `Boundary` scenario.
+/// Configured integer inputs with no domain, one of them `Int.max`, bound by the `Boundary` scenario.
 @TLAModel(named: "ConfiguredWideIntegerParameter")
 struct ConfiguredWideIntegerParameterModel {
-    @TLADomain(IntRange(1, through: 2)) package let increment: Int
-    @TLADomain(Set<Int>([9_223_372_036_854_775_807])) package let ceiling: Int
+    package let increment: Int
+    package let ceiling: Int
 
     private(set) var value: Int = 2_147_483_647
 
@@ -68,7 +68,7 @@ struct ConfiguredWideIntegerParameterModel {
     @TLAName("UnderCeiling") @Invariant var underCeiling: Bool { value <= ceiling }
 
     static func scenarios() throws -> [Machine.ValidationScenario] {
-        [.run("Boundary", configuration: try .init(increment: 2, ceiling: Int.max), checking: Set(Machine.Property.allCases))]
+        [.run("Boundary", configuration: .init(increment: 2, ceiling: Int.max), checking: Set(Machine.Property.allCases))]
     }
 }
 

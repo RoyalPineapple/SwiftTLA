@@ -14,7 +14,7 @@ struct ActorCounter {
         try await advance()
     }
 
-    private mutating func advance() throws {
+    @Step private mutating func advance() throws {
         try require(count < 1)
         count += 1
     }

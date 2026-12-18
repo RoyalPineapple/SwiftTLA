@@ -63,9 +63,9 @@ package struct MultiPaxosSMRModel {
         case becomeLeader, handlePrepare, handlePrepareReplies, takeRequest, handleAccept, commitNextSlot
     }
 
-    @TLAName("Replicas") @TLADomain(Set<Set<Atom>>([Set<Atom>([.s1, .s2, .s3])])) package let replicas: Set<Atom>
-    @TLAName("Writes") @TLADomain(Set<Set<Atom>>([Set<Atom>([.w1])])) package let writes: Set<Atom>
-    @TLAName("Reads") @TLADomain(Set<Set<Atom>>([Set<Atom>([.r1])])) package let reads: Set<Atom>
+    @TLAName("Replicas") package let replicas: Set<Atom>
+    @TLAName("Writes") package let writes: Set<Atom>
+    @TLAName("Reads") package let reads: Set<Atom>
     @TLAName("MaxBallot") package let maxBallot: Int
 
     @TLAName("msgs") private(set) package var messages: Set<Message> = Set<Message>()
@@ -111,7 +111,7 @@ package struct MultiPaxosSMRModel {
     }
 
     @TLAName("rloop")
-    private mutating func rloop(_ replica: Atom) throws -> Progress<Void> {
+    @Step private mutating func rloop(_ replica: Atom) throws -> Progress<Void> {
         if terminated {
             return .completed()
         } else {
@@ -404,7 +404,7 @@ package enum MultiPaxosSMRChecks {
 
     package static var small: Run {
         get throws {
-            try .run("Small",
+            .run("Small",
                      configuration: .init(replicas: [.s1, .s2, .s3], writes: [.w1], reads: [.r1], maxBallot: 2),
                      checking: [.TypeOK, .Linearizability],
                      symmetry: .replicaSymmetry)

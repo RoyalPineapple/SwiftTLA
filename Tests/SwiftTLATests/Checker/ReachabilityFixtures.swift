@@ -4,8 +4,8 @@ import SwiftTLAMacros
 /// The counter stops at 2; the constraint can cut the search earlier, so a goal can match at its boundary.
 @TLAModel
 struct ReachabilityCounter {
-    @TLADomain(IntRange(0, through: 3)) let target: Int
-    @TLADomain(IntRange(1, through: 2)) let exploredThrough: Int
+    let target: Int
+    let exploredThrough: Int
 
     private(set) var count: Int = 0
 

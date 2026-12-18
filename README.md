@@ -51,7 +51,7 @@ static func sumSequence() async throws {
 }
 
 @TLAName("a")
-mutating func accumulate() -> Progress<Void> {
+@Step private mutating func accumulate() -> Progress<Void> {
     if n <= seq.count {
         sum += seq[n - 1]
         n += 1

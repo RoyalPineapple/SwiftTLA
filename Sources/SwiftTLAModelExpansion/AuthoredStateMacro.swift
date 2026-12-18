@@ -108,6 +108,13 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @Action on a mutating method of a @TLAModel struct.", source: node.trimmedDescription)
             }
             return []
+        case "Step":
+            // The model's authoring rules say which methods are steps and who may call them.
+            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Step on a private method of a @TLAModel struct that its @Process awaits.",
+                    source: node.trimmedDescription)
+            }
+            return []
         case "Symmetry":
             guard declaration.is(VariableDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @Symmetry on a set property of a @TLAModel struct.", source: node.trimmedDescription)

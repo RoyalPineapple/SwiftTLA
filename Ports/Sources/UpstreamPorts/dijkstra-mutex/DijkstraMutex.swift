@@ -62,42 +62,42 @@ package struct DijkstraMutexModel {
     }
 
     @TLAName("Li0")
-    private mutating func announceIntent(_ process: Process) {
+    @Step private mutating func announceIntent(_ process: Process) {
         outsideProtocol[process] = false
     }
 
     @TLAName("Li1")
-    private func checkTurn(_ process: Process) -> Bool {
+    @Step private func checkTurn(_ process: Process) -> Bool {
         preferredProcess != process
     }
 
     @TLAName("Li2")
-    private mutating func withdrawClaim(_ process: Process) {
+    @Step private mutating func withdrawClaim(_ process: Process) {
         outsideFinalCheck[process] = true
     }
 
     @TLAName("Li3a")
-    private mutating func readOwner(_ process: Process) {
+    @Step private mutating func readOwner(_ process: Process) {
         let owner: ActiveTemporary = OneOf<Process, Set<Process>>.first(preferredProcess)
         temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(owner)
     }
 
     @TLAName("Li3b")
-    private func checkOwnerIntent(_ process: Process) -> Bool {
+    @Step private func checkOwnerIntent(_ process: Process) -> Bool {
         let owner = temporary[process]!.secondValue!.firstValue!
         return outsideProtocol[owner]!
     }
 
     @TLAName("Li3c")
-    private mutating func takeTurn(_ process: Process) {
+    @Step private mutating func takeTurn(_ process: Process) {
         preferredProcess = process
     }
 
     @TLAName("Li3d")
-    private func retryTurn(_ process: Process) {}
+    @Step private func retryTurn(_ process: Process) {}
 
     @TLAName("Li4a")
-    private mutating func beginPeerCheck(_ process: Process) {
+    @Step private mutating func beginPeerCheck(_ process: Process) {
         outsideFinalCheck[process] = false
         let peers = processes.subtracting(Set([process]))
         let pending: ActiveTemporary = OneOf<Process, Set<Process>>.second(peers)
@@ -105,7 +105,7 @@ package struct DijkstraMutexModel {
     }
 
     @TLAName("Li4b")
-    private mutating func checkNextPeer(_ process: Process) throws -> Progress<Bool> {
+    @Step private mutating func checkNextPeer(_ process: Process) throws -> Progress<Bool> {
         let remaining = temporary[process]!.secondValue!.secondValue!
         if remaining.isEmpty {
             return .completed(true)
@@ -123,20 +123,20 @@ package struct DijkstraMutexModel {
     }
 
     @TLAName("cs")
-    private func critical(_ process: Process) {}
+    @Step private func critical(_ process: Process) {}
 
     @TLAName("Li5")
-    private mutating func releaseClaim(_ process: Process) {
+    @Step private mutating func releaseClaim(_ process: Process) {
         outsideFinalCheck[process] = true
     }
 
     @TLAName("Li6")
-    private mutating func withdrawIntent(_ process: Process) {
+    @Step private mutating func withdrawIntent(_ process: Process) {
         outsideProtocol[process] = true
     }
 
     @TLAName("ncs")
-    private func nonCritical(_ process: Process) {}
+    @Step private func nonCritical(_ process: Process) {}
 
     @Fairness var NonCriticalMayStutter: FairnessRule<Action> { .excluding([.nonCritical]) }
 

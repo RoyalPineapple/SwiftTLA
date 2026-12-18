@@ -32,8 +32,8 @@ struct ConstantArithmetic {
 
 @TLAModel
 struct IndependentSymmetryCounter {
-    @TLADomain(Set<Set<Int>>([[1, 2]])) let clients: Set<Int>
-    @TLADomain(Set<Set<String>>([["a", "b"]])) let keys: Set<String>
+    let clients: Set<Int>
+    let keys: Set<String>
     private(set) var count = 0
 
     @TLAName("individual") @Symmetry var independent: (Set<Int>, Set<String>) { (clients, keys) }

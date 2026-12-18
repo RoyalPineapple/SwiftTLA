@@ -118,7 +118,7 @@ struct GrowingDictionary {
 /// Counts how often each value occurs in the configured input, then forgets the values that occurred once.
 @TLAModel
 struct SequentialTally {
-    @TLADomain(Sequences(of: IntRange(0, through: 2))) package let input: [Int]
+    package let input: [Int]
 
     private(set) var pending: [Int]
     private(set) var tally: [Int: Int] = [:]
@@ -135,7 +135,7 @@ struct SequentialTally {
         while try await prune() {}
     }
 
-    private mutating func count() -> Bool {
+    @Step private mutating func count() -> Bool {
         if pending.count > 0 {
             if tally.keys.contains(pending[0]) {
                 tally.updateValue(tally[pending[0]]! + 1, forKey: pending[0])
@@ -149,7 +149,7 @@ struct SequentialTally {
         }
     }
 
-    private mutating func prune() -> Bool {
+    @Step private mutating func prune() -> Bool {
         if cursor <= 2 {
             if tally.keys.contains(cursor) && tally[cursor]! == 1 {
                 tally.removeValue(forKey: cursor)

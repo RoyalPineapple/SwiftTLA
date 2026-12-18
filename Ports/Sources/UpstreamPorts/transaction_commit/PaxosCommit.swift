@@ -33,9 +33,7 @@ package struct PaxosCommitModel {
         @TLAName("Abort") case abort
     }
 
-    @TLADomain(Set<Set<Set<Acceptor>>>([
-        Set<Set<Acceptor>>([[Acceptor.a1, Acceptor.a2], [Acceptor.a1, Acceptor.a3], [Acceptor.a2, Acceptor.a3]])
-    ])) package let quorums: Set<Set<Acceptor>>
+    package let quorums: Set<Set<Acceptor>>
 
     @Assumption var quorumsUseAcceptors: Bool {
         quorums.allSatisfy { quorum in quorum.isSubset(of: Set(Acceptor.allCases)) }
@@ -165,7 +163,7 @@ package enum PaxosCommitChecks {
 
     package static var published: Run {
         get throws {
-            try .run("published",
+            .run("published",
                      configuration: .init(quorums: [[.a1, .a2], [.a1, .a3], [.a2, .a3]]),
                      checking: [.PCTypeOK])
         }

@@ -28,13 +28,9 @@ package struct APGermanDataModel {
         package var data: Payload
     }
 
-    @TLADomain(NonEmptySubsets(of: Set<Node>([.n1, .n2, .ap1, .ap2]).assuming(Set<Node>.self)))
     package let nodes: Set<Node>
-    @TLADomain(Set<Node>([.noNode, .apNoNode]))
     package let noNode: Node
-    @TLADomain(NonEmptySubsets(of: Set<Payload>([.d1, .d2, .ap1, .ap2]).assuming(Set<Payload>.self)))
     package let data: Set<Payload>
-    @TLADomain(Set<Payload>([.noData, .apNoData]))
     package let noData: Payload
 
     private(set) package var cache: [Node: Line]
@@ -203,7 +199,7 @@ package struct APGermanDataModel {
     @TLAName("Refinement") @Refinement(behavior: .initialAndNext)
     var abstract: (configuration: APGermanControlModel.Configuration, state: APGermanControlModel.State) {
         get throws {
-            (configuration: try .init(nodes: nodes, noNode: noNode, other: Node.other),
+            (configuration: .init(nodes: nodes, noNode: noNode, other: Node.other),
              state: .init(cache: SwiftTLA.formalProjection(Dictionary(uniqueKeysWithValues: nodes.map { node in (node, cache[node]!.state) })),
                           requestChannel: SwiftTLA.formalProjection(Dictionary(uniqueKeysWithValues: nodes.map { node in (node, requestChannel[node]!.cmd) })),
                           responseChannel: SwiftTLA.formalProjection(Dictionary(uniqueKeysWithValues: nodes.map { node in (node, responseChannel[node]!.cmd) })),
@@ -221,7 +217,7 @@ package enum APGermanDataChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                 configuration: .init(nodes: [.ap1, .ap2], noNode: .apNoNode, data: [.ap1, .ap2], noData: .apNoData),
                 checking: [.TypeOK, .Coherence, .DataProp, .TransactionConsistency, .DirectoryAccurate, .ExclusiveIsolation, .WritebackCarriesLatest])
         }
@@ -229,7 +225,7 @@ package enum APGermanDataChecks {
 
     package static var mcGermanData: Run {
         get throws {
-            try .run("MCGermanData",
+            .run("MCGermanData",
                 configuration: .init(nodes: [.n1, .n2], noNode: .noNode, data: [.d1, .d2], noData: .noData),
                 checking: [.TypeOK, .Coherence, .DataProp, .TransactionConsistency, .DirectoryAccurate, .ExclusiveIsolation, .WritebackCarriesLatest, .Refinement],
                 symmetry: .symmetry)
@@ -238,7 +234,7 @@ package enum APGermanDataChecks {
 
     package static var singleNode: Run {
         get throws {
-            try .run("SingleNode",
+            .run("SingleNode",
                 configuration: .init(nodes: [.n2], noNode: .noNode, data: [.d1, .d2], noData: .noData),
                 checking: [.TypeOK, .Coherence, .DataProp, .TransactionConsistency, .DirectoryAccurate, .ExclusiveIsolation, .WritebackCarriesLatest, .Refinement],
                 symmetry: .symmetry)

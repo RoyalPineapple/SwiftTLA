@@ -160,9 +160,9 @@ struct AuthoringRestrictionTests {
             @Procedure
             mutating func outer() async { await enter() }
 
-            mutating func enter() { n += 1 }
+            @Step mutating func enter() { n += 1 }
 
-            func finish() {}
+            @Step func finish() {}
         }
         """
 
@@ -177,6 +177,109 @@ struct AuthoringRestrictionTests {
         #expect(try rules(result).isEmpty)
     }
 
+    private static let worker = """
+        @TLAModel struct Worker {
+            private(set) var inbox: [Int] = []
+            private(set) var current: Int?
+
+            @Action mutating func submit(@In(1...2) job: Int) { inbox.append(job) }
+
+            @Fair @Process("Run") private static func run(@In(1...2) id: Int) async throws {
+                while true {
+                    try await take(id)
+                    try await settle(id)
+                }
+            }
+
+            private mutating func settle(_ id: Int) async { await finish(id) }
+
+            @Unfair @Step private mutating func take(_ id: Int) throws { try require(!inbox.isEmpty); current = inbox.removeFirst() }
+            @TLAName("Done") @Step private mutating func finish(_ id: Int) { current = nil }
+        }
+        """
+
+    @Test("A step carries @Step, beside @TLAName and @Unfair, and is awaited only by the process or a procedure")
+    func acceptsMarkedSteps() throws {
+        #expect(try diagnostics(Self.worker).isEmpty)
+    }
+
+    @Test("A method the process or a procedure awaits is a step, so it carries @Step")
+    func unmarkedStep() throws {
+        let source = Self.worker
+            .replacingOccurrences(of: "@Unfair @Step private mutating func take", with: "@Unfair private mutating func take")
+            .replacingOccurrences(of: "@TLAName(\"Done\") @Step private", with: "@TLAName(\"Done\") private")
+        let found = try diagnostics(source)
+        #expect(found.map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue } == ["unmarked-step", "unmarked-step"])
+        #expect(found.first?.message == "`take` is awaited by the process, so it is a step. Mark it `@Step`.")
+        #expect(found.last?.message == "`finish` is awaited by the process, so it is a step. Mark it `@Step`.")
+        let result = try fixed(source)
+        #expect(result.contains("@Unfair @Step private mutating func take"))
+        #expect(result.contains("@TLAName(\"Done\") @Step private mutating func finish"))
+        #expect(try rules(result).isEmpty)
+    }
+
+    @Test("Only the process and its procedures call a step, and only with await")
+    func stepCalledOutsideTheProcess() throws {
+        let source = """
+            @TLAModel struct Worker {
+                private(set) var inbox: [Int] = []
+                private(set) var current: Int?
+
+                @Action mutating func submit(@In(1...2) job: Int) { inbox.append(job); finish() }
+
+                @Process("Run") private static func run() async throws {
+                    while true {
+                        try await take()
+                        if try await idle() { try await finish() }
+                    }
+                }
+
+                @Step private mutating func take() throws { try require(!inbox.isEmpty); current = inbox.removeFirst(); self.finish() }
+                @Step private mutating func finish() { current = nil }
+                @Step private func idle() -> Bool { current == nil }
+                private mutating func reset() { finish() }
+                private func later() async { finish() }
+
+                @Invariant var settled: Bool { idle() || current != nil }
+            }
+            """
+        let found = try diagnostics(source)
+        let calls = found.filter { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule == .stepCall }
+        #expect(calls.count == 5)
+        #expect(calls.allSatisfy {
+            $0.message == "A step can only be awaited by the process. To share code, make this a plain func."
+        })
+    }
+
+    @Test("@Step marks a synchronous instance method that the model's process awaits", arguments: [
+        ("@Step private mutating func spare() async {}", "step-placement", "`spare` is async, so it is a procedure"),
+        ("@Step private static func spare() {}", "step-placement", "`spare` is static"),
+        ("@Step @Action mutating func spare() {}", "step-placement", "`spare` is both an @Action and a @Step"),
+        ("@Step private mutating func spare() {}", "unawaited-step", "No process awaits the step `spare`.")
+    ])
+    func stepPlacement(member: String, rule: String, message: String) throws {
+        let source = Self.worker.replacingOccurrences(of: "    @Action mutating func submit", with: "    \(member)\n    @Action mutating func submit")
+        let found = try diagnostics(source)
+        let marks = found.compactMap { $0.diagMessage as? AuthoringRestrictions.Message }
+            .filter { [AuthoringRestrictions.Rule.stepPlacement, .unawaitedStep].contains($0.rule) }
+        #expect(marks.map(\.rule.rawValue) == [rule])
+        #expect(marks.first?.message.hasPrefix(message) == true)
+    }
+
+    @Test("@Step needs a @Process to await it")
+    func stepWithoutProcess() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var n = 0
+                @Action mutating func a() { n += 1 }
+                @Step private mutating func b() { n = 0 }
+            }
+            """
+        let found = try diagnostics(source)
+        #expect(found.map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue } == ["step-placement"])
+        #expect(found.first?.message == "`b` is marked @Step, but this model has no @Process to await it. Remove @Step, or add a @Process.")
+    }
+
     @Test("An action does not call an action, and a step does not either")
     func actionCallsAction() throws {
         let rejected = """
@@ -185,7 +288,7 @@ struct AuthoringRestrictionTests {
                 @TLAName("A") @Action mutating func a() { n += 1 }
                 @TLAName("B") @Action mutating func b() { a(); self.a() }
                 @Process("run") private static func run() async throws { try await step() }
-                private mutating func step() { a() }
+                @Step private mutating func step() { a() }
             }
             """
         #expect(try rules(rejected) == Array(repeating: "action-calls-action", count: 3))

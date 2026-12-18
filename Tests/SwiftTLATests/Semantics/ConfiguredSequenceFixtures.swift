@@ -5,7 +5,7 @@ import SwiftTLAMacros
 @TLAModel(.fixture)
 enum ConfiguredAlgorithmBindingMachine {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(IntRange(1, through: 2)) package let limit: Int
+        package let limit: Int
     }
 
     @_FixtureState struct State {
@@ -45,10 +45,8 @@ enum ConfiguredAlgorithmBindingMachine {
 @TLAModel(.fixture)
 enum ConfiguredSequenceDomainMachine {
     @_FixtureConfiguration struct Configuration {
-        @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1]), Set<Int>([1, 2])])) package let members: Set<Int>
-        @TLADomain(Set<Set<Int>>([
-                Set<Int>([]), Set<Int>([0]), Set<Int>([1, 2]), Set<Int>([0, 1, 2]), Set<Int>([-1, 0])
-            ])) package let lengths: Set<Int>
+        package let members: Set<Int>
+        package let lengths: Set<Int>
     }
 
     @_FixtureState struct State {
@@ -100,9 +98,8 @@ struct NominalSequenceMachine {
         case one, two
     }
 
-    @TLADomain(SetExpr<FormalSet<Choice>>.literal(FormalSet<Choice>([Choice.one, Choice.two])))
     package let members: FormalSet<Choice>
-    @TLADomain(IntRange(0, through: 2)) package let limit: Int
+    package let limit: Int
 
     private(set) var row: [Choice]
 

@@ -31,7 +31,7 @@ struct MachineValidationTests {
 
     @Test("a view collision cannot admit a constrained-out successor or hide its invariant failure")
     func checksExcludedSuccessorsBeforeViewLookup() throws {
-        let configuration = try ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
+        let configuration = ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
         var edges: Set<String> = []
         var failures: [Int] = []
         let starts = try ConstraintBoundaryCounter.Machine.initialMachines(configuration: configuration)
@@ -57,7 +57,7 @@ struct MachineValidationTests {
 
     @Test("capture carries the discovered identity and the concrete level of an excluded failure")
     func capturesIdentityAndFailureAtTheirActualLevels() throws {
-        let configuration = try ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
+        let configuration = ConstraintBoundaryCounter.Configuration(safetyLimit: 2)
         let view = try #require(TLAStateProjection.Token(validating: "View"))
         var evaluated: [Int] = []
         var discovered: [Int] = []

@@ -89,7 +89,7 @@ extension StructModelSyntax {
         }
     }
 
-    private static let unfairPlacement = "Put @Unfair on a step of a @Fair process family: a method its @Process "
+    private static let unfairPlacement = "Put @Unfair on a step of a @Fair process family: a @Step method its @Process "
         + "function awaits, where a member may stop forever."
 
     /// `fairness:` (and `on:`) as an argument of `@Action` or `@Process` is the old spelling. The message shows the mark

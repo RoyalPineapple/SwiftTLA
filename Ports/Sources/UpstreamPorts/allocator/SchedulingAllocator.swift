@@ -14,8 +14,8 @@ package struct SchedulingAllocatorModel {
         case r1, r2
     }
 
-    @TLAName("Clients") @TLADomain(Set<Set<Client>>([Set<Client>([.c1, .c2, .c3])])) package let clients: Set<Client>
-    @TLAName("Resources") @TLADomain(Set<Set<Resource>>([Set<Resource>([.r1, .r2])])) package let resources: Set<Resource>
+    @TLAName("Clients") package let clients: Set<Client>
+    @TLAName("Resources") package let resources: Set<Resource>
 
     private(set) package var unsat: [Client: Set<Resource>]
     private(set) package var alloc: [Client: Set<Resource>]
@@ -126,7 +126,7 @@ package struct SchedulingAllocatorModel {
     @TLAName("SimpleAllocator") @Refinement
     var simple: (configuration: SimpleAllocatorModel.Configuration, state: SimpleAllocatorModel.State) {
         get throws {
-            (configuration: try .init(clients: SwiftTLA.formalProjection(clients), resources: SwiftTLA.formalProjection(resources)),
+            (configuration: .init(clients: SwiftTLA.formalProjection(clients), resources: SwiftTLA.formalProjection(resources)),
              state: .init(unsat: SwiftTLA.formalProjection(unsat), alloc: SwiftTLA.formalProjection(alloc)))
         }
     }
@@ -137,7 +137,7 @@ package enum SchedulingAllocatorChecks {
 
     package static var published: Run {
         get throws {
-            try .run("published",
+            .run("published",
                      label: "SchedulingAllocator",
                      configuration: .init(clients: [.c1, .c2, .c3], resources: [.r1, .r2]),
                      checking: [.TypeInvariant, .ResourceMutex, .AllocatorInvariant, .ClientsWillReturn, .ClientsWillObtain, .InfOftenSatisfied])
@@ -146,7 +146,7 @@ package enum SchedulingAllocatorChecks {
 
     package static var refinement: Run {
         get throws {
-            try .run("refinement",
+            .run("refinement",
                      label: "AllocatorRefinement",
                      configuration: .init(clients: [.c1, .c2, .c3], resources: [.r1, .r2]),
                      checking: [.SimpleAllocator])

@@ -29,7 +29,7 @@ struct NativeEnablednessTests {
         #expect(rendered.contains("ENABLED"))
         #expect(rendered.contains("WF_count((\\E amount \\in choices: advance(amount)))"))
         #expect(rendered.contains("SF_count(finish)"))
-        let configuration = try BoundStepEnabledness.Configuration(choices: [])
+        let configuration = BoundStepEnabledness.Configuration(choices: [])
         let empty = try BoundStepEnabledness.Machine.makeMachine(configuration: configuration)
         #expect(try empty.enabledActions().isEmpty)
         #expect(try empty.violatedInvariants(atLevel: 1).isEmpty)

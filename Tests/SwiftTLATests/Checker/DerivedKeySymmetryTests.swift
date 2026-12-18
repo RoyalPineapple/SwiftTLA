@@ -210,13 +210,13 @@ struct DerivedKeySymmetryTests {
                     try await handle(member)
                 }
 
-                func enter(_ member: Key) {}
+                @Step func enter(_ member: Key) {}
 
                 mutating func handle(_ key: Key) async {
                     await insert(key)
                 }
 
-                mutating func insert(_ key: Key) {
+                @Step mutating func insert(_ key: Key) {
                     handled.insert(key)
                 }
 

@@ -137,11 +137,11 @@ extension IRProgram {
         globalFreeze: GlobalFreeze?
     ) throws -> (specification: RenderedSpecification, bindings: CompiledBindings, assumptionsOnly: Bool) {
         var bindings = CompiledBindings()
+        var given: [BinderID: CompiledValue] = [:]
         var parameters: [(name: String, value: TLAValue)] = []
         var keys: [String: Set<TLAValue>] = [:]
         for parameter in layout.parameters {
-            guard let name = binderNames[parameter.binder], let type = bindingTypes[parameter.binder],
-                  let domain = behavior.parameterDomains[parameter.binder] else {
+            guard let name = binderNames[parameter.binder], let type = bindingTypes[parameter.binder] else {
                 throw CompiledValueType.diagnostic("configuration.\(parameter.reference.name)", "missing configuration binding")
             }
             let value: CompiledValue
@@ -152,12 +152,17 @@ extension IRProgram {
             } else {
                 throw CompiledValueType.diagnostic("configuration." + parameter.reference.name, "missing configuration binding")
             }
-            let membership = IRExpr(operation: .in, resultType: .bool, children: [.init(operation: .boundValue(parameter.binder), resultType: type, children: []), domain])
             bindings = bindings.binding(value, to: parameter.binder)
+            given[parameter.binder] = value
             // A key type's set is bound below to exactly the keys the configuration holds, so a domain
-            // over keys holds every configured value.
-            guard try type.typeParameter != nil || evaluateExportExpression(membership, in: bindings) == .boolean(true) else {
-                throw CompiledValueType.diagnostic("configuration.\(name)", "value outside the declared domain")
+            // over keys holds every configured value. A parameter without a domain is only given.
+            if let domain = behavior.parameterDomains[parameter.binder], type.typeParameter == nil {
+                let membership = IRExpr(operation: .in, resultType: .bool, children: [
+                    .init(operation: .boundValue(parameter.binder), resultType: type, children: []), domain
+                ])
+                guard try evaluateExportExpression(membership, in: bindings) == .boolean(true) else {
+                    throw CompiledValueType.diagnostic("configuration.\(name)", "value outside the declared domain")
+                }
             }
             let rendered = try value.rendered(using: layout)
             parameters.append((name, rendered))
@@ -166,7 +171,7 @@ extension IRProgram {
         for name in typeParameters {
             parameters.append((name, .set(keys[name, default: []])))
         }
-        let module = try renderModule(globalFreeze: globalFreeze)
+        let module = try renderModule(globalFreeze: globalFreeze, givenParameters: given)
         func visit(_ parameters: ArraySlice<CompiledActionBinding>, _ scope: CompiledBindings, _ values: [TLAValue],
                    _ emit: ([TLAValue]) throws -> Void) throws {
             guard let binding = parameters.first else { try emit(values); return }
@@ -202,10 +207,12 @@ extension IRProgram {
                 }
             }
         }
-        let plusCalDeclarations = try globalFreeze != nil && authoredAlgorithm != nil ? renderModule() : module
+        let plusCalDeclarations = try globalFreeze != nil && authoredAlgorithm != nil
+            ? renderModule(globalFreeze: nil, givenParameters: given) : module
         func plusCal(_ profile: CompiledFairnessProfile?) throws -> Result<TLAModuleSource, CompilationDiagnostic>? {
             do {
-                return try renderAuthoredPlusCal(declarations: plusCalDeclarations, fairnessProfile: profile).map { .success($0) }
+                return try renderAuthoredPlusCal(declarations: plusCalDeclarations, fairnessProfile: profile,
+                    givenParameters: given).map { .success($0) }
             } catch let diagnostic as CompilationDiagnostic { return .failure(diagnostic) }
         }
         var plusCalModule = try plusCal(nil)

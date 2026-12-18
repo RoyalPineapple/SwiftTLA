@@ -17,7 +17,7 @@ struct IntEnumToggleModel {
         while true { try await toggle() }
     }
 
-    @TLAName("toggle") private mutating func toggle() {
+    @TLAName("toggle") @Step private mutating func toggle() {
         mode = mode == .idle ? .active : .idle
     }
 
@@ -39,7 +39,7 @@ struct StringEnumToggleModel {
         while true { try await toggle() }
     }
 
-    @TLAName("toggle") private mutating func toggle() {
+    @TLAName("toggle") @Step private mutating func toggle() {
         status = status == .on ? .off : .on
     }
 

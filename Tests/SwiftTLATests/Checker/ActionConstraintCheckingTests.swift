@@ -78,7 +78,7 @@ struct ActionConstraintCheckingTests {
             (false, nil, .excludedByStateConstraint, 0, 1)
         ]
         for example in examples {
-            let config = try FirstStepBoundary.Configuration(excludeAction: example.excludeAction)
+            let config = FirstStepBoundary.Configuration(excludeAction: example.excludeAction)
             let scenario = Run.run("boundary", configuration: config, checking: [.AtZero], deadlock: nil, view: example.view)
             let report = try scenario.checkReport(maximumStates: 2)
             let coverage = report.coverage

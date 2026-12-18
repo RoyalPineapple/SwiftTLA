@@ -27,7 +27,7 @@ struct SelectedRecordAction {
 
 @TLAModel
 struct NestedSetActionDomain {
-    @TLADomain(IntRange(1, through: 3)) package let limit: Int
+    package let limit: Int
     private(set) var value: Int = 0
 
     var base: Set<Int> { Set(1...limit) }

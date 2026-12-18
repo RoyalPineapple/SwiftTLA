@@ -14,9 +14,9 @@ package struct OneStepByzantineConsensusModel {
         case receiveZero, receiveOne, proposeZero, proposeOne, decideZero, decideOne, fallback, becomeByzantine, stutter
     }
 
-    @TLAName("N") @TLADomain(IntRange(1, through: 4)) package let processCount: Int
-    @TLAName("T") @TLADomain(IntRange(0, through: 1)) package let faultTolerance: Int
-    @TLAName("F") @TLADomain(IntRange(0, through: 1)) package let faultCount: Int
+    @TLAName("N") package let processCount: Int
+    @TLAName("T") package let faultTolerance: Int
+    @TLAName("F") package let faultCount: Int
 
     private(set) package var pc: [Int: Phase]
     private(set) package var nSnt0 = 0
@@ -127,7 +127,7 @@ package enum OneStepByzantineConsensusChecks {
 
     package static var upstream: Run {
         get throws {
-            try .run("Upstream",
+            .run("Upstream",
                      configuration: .init(processCount: 4, faultTolerance: 1, faultCount: 1),
                      checking: [.TypeOK, .OneStep0_Ltl, .OneStep1_Ltl])
         }

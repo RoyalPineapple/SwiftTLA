@@ -15,7 +15,7 @@ struct GeneratedMachineDocumentationTests {
                 var value = 0
                 @Action mutating func copy() { value = 3 }
                 @Process("control") static func control() async throws { try await resetThenCopy() }
-                mutating func resetThenCopy() { value = 4 }
+                @Step mutating func resetThenCopy() { value = 4 }
             }
             """#, declarationNamed: "IndependentWrite").render()
         let copy = try #require(rendered.actions.first { $0.sourceName == "copy" })
@@ -67,7 +67,7 @@ struct GeneratedMachineDocumentationTests {
             struct SequentialCounter {
                 var value = 0
                 @Process("counter") static func count() async throws { try await advance() }
-                mutating func advance() throws { try require(value < 5); value = value + 1 }
+                @Step mutating func advance() throws { try require(value < 5); value = value + 1 }
             }
             """#, declarationNamed: "SequentialCounter").render().tlaBundle
         let actual = try compiledModel("SequentialCounter", in: "../../Sources/GeneratedMachineDocumentation/SequentialCounter.swift").render().tlaBundle
@@ -181,7 +181,7 @@ struct GeneratedMachineDocumentationTests {
             struct HourRangeFixture {
                 var hour: Int = -1
                 @Process("clock") static func clock() async throws { while true { try await tick() } }
-                mutating func tick() { hour = hour + 1 }
+                @Step mutating func tick() { hour = hour + 1 }
                 @TLAName("ValidHour") @Invariant var validHour: Bool { hour >= 0 && hour <= 23 }
             }
             """#, declarationNamed: "HourRangeFixture").render().tlaBundle

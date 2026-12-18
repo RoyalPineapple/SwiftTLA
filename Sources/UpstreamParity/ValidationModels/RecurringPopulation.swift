@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct RecurringPopulation {
-    @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([0]), Set<Int>([0, 1]), Set<Int>([2])])) package let members: Set<Int>
+    package let members: Set<Int>
     private(set) package var value = 0
     @Control private(set) var visited: [Int: Bool]
 
@@ -17,7 +17,7 @@ package struct RecurringPopulation {
         while true { try await toggle(member) }
     }
 
-    @TLAName("toggle") private mutating func toggle(_ member: Int) {
+    @TLAName("toggle") @Step private mutating func toggle(_ member: Int) {
         value = 1 - value
         visited[member] = true
     }
@@ -37,10 +37,10 @@ package struct RecurringPopulation {
     package static func scenarios() throws -> [Machine.ValidationScenario] {
         let properties = Set(Machine.Property.allCases)
         return [
-            .run("Empty", configuration: try .init(members: []), checking: properties),
-            .run("One", configuration: try .init(members: [0]), checking: properties),
-            .run("Two", configuration: try .init(members: [0, 1]), checking: properties),
-            .run("outsideCycle", label: "Outside cycle", configuration: try .init(members: [2]),
+            .run("Empty", configuration: .init(members: []), checking: properties),
+            .run("One", configuration: .init(members: [0]), checking: properties),
+            .run("Two", configuration: .init(members: [0, 1]), checking: properties),
+            .run("outsideCycle", label: "Outside cycle", configuration: .init(members: [2]),
                  checking: properties, expectingViolations: [.EachRecurs, .EachProgress])
         ]
     }

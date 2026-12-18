@@ -9,7 +9,7 @@ struct GeneratedStorageAccess {
         try await advance()
     }
 
-    @TLAName("advance") private mutating func advance() throws {
+    @TLAName("advance") @Step private mutating func advance() throws {
         try require(value < 1)
         value += 1
     }

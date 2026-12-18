@@ -20,7 +20,7 @@ struct OptionalLookupTurn {
         try await finish()
     }
 
-    private mutating func choose() -> Bool? {
+    @Step private mutating func choose() -> Bool? {
         if choices == 0 {
             total = 4
             return .some(flags[key]!)
@@ -31,15 +31,15 @@ struct OptionalLookupTurn {
         }
     }
 
-    private mutating func takeLeft() {
+    @Step private mutating func takeLeft() {
         choices += 1
         total += 1
     }
 
-    private mutating func takeRight() {
+    @Step private mutating func takeRight() {
         choices += 1
         total += 2
     }
 
-    private func finish() {}
+    @Step private func finish() {}
 }

@@ -40,7 +40,7 @@ struct PublicActionExpectationTests {
                 }
             }
 
-            mutating func choose() throws -> Bool {
+            @Step mutating func choose() throws -> Bool {
                 let repeatChoice = try oneOf(Set([false, true]))
                 if repeatChoice {
                     try require(value == 0)
@@ -51,7 +51,7 @@ struct PublicActionExpectationTests {
                 }
             }
 
-            mutating func other() {}
+            @Step mutating func other() {}
         }
 
         enum BranchChecks {
@@ -419,14 +419,14 @@ struct PublicActionExpectationTests {
         import SwiftTLAMacros
 
         @TLAModel struct Accumulator {
-            @TLADomain(IntRange(1, through: 2)) let increment: Int
+            let increment: Int
             var value: Int = 9_223_372_036_854_775_807
 
             @Process("accumulate") static func run() async throws {
                 while true { try await add() }
             }
 
-            mutating func add() { value += increment }
+            @Step mutating func add() { value += increment }
         }
         @main struct Client {
             static func main() throws {
