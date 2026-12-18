@@ -254,15 +254,27 @@ struct PublicActionExpectationTests {
         return (try ResolvedTLCToolchain(toolRoot: toolRoot, projectRoot: root, pin: pin), pin)
     }
 
+    #if os(macOS) || os(Linux)
+    @Test("An expected overflow in the author's turn stops the process")
+    func overflowStopsTheProcess() async {
+        typealias Model = NestedAdditionOverflowModel
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            guard let machine = try? Model.Machine.makeMachine() else { return }
+            let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
+                from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
+            _ = expected._check(make: { try Model.Machine.makeMachine($0) }, send: { try $0.send($1) }, state: { $0.state })
+        }
+    }
+    #endif
+
     @Test("An overflow selected after compilation uses the failure from the generated action")
     func overflowSelectedAfterCompilation() throws {
         typealias Model = NestedAdditionOverflowModel
         let machine = try Model.Machine.makeMachine()
         let expected = PublicActionExpectation<Model.State, Model.Action>("later", sending: .advance,
             from: machine.state, toFailWith: .integerOverflow(.addition, operands: [.max, 1]))
-        let native = expected._check(make: { try Model.Machine.makeMachine($0) },
-            send: { try $0.send($1) }, state: { $0.state })
-        #expect(native.verdict == .passed)
+        // The author's turn traps on the overflow, so the generated machine is checked by `overflowStopsTheProcess`.
         let contract = try expected._formalContract(state: { state in
             let start = try Model.Machine.makeMachine(state)
             return try start.formalProjection(of: start.snapshot)

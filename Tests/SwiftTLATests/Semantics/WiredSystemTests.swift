@@ -155,15 +155,16 @@ struct WiredSystemTests {
                 static func main() throws {
                     let report = try Linked.Machine.ValidationScenario.run("linked",
                         checking: Set(Linked.Machine.Property.allCases)).checkReport(maximumStates: 1_000)
-                    guard case .exhausted(let graph) = report.outcome else { fatalError("\\(report)") }
-                    print("states: \\(graph.transitions.count)")
+                    print("\\(report)")
                 }
             }
             """
         let result = try runExternalGeneratedConsumer(files: [("Members.swift", members), ("System.swift", system),
             ("Client.swift", client)])
         #expect(result.status == 0, "\(result.output)")
-        #expect(result.output.contains("states: "), "\(result.output)")
+        // The device never leaves `checking`, so the second request waits for ever: the client must find that.
+        #expect(result.output.contains("5 distinct states"), "\(result.output)")
+        #expect(result.output.contains("DEADLOCK"), "\(result.output)")
     }
 
     @Test("Rule 1, checked by Swift: a wire names an action of the receiver")

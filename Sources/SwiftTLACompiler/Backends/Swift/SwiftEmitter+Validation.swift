@@ -42,6 +42,14 @@ extension SwiftEmitter {
         return declarations
     }
 
+    /// The Swift name of the `@StateView` property the view at validation index `index` reads, when the machine loads the
+    /// author's struct. Nil for a view a scenario writes inline, and for one that keeps its generated evaluation.
+    private func authoredViewProperty(at index: Int) -> String? {
+        let named = index - program.behavior.validationScenarios.count
+        guard model.loadsAuthoredState, program.behavior.namedViews.indices.contains(named) else { return nil }
+        return model.surface.authoredStruct?.views[program.behavior.namedViews[named].name]
+    }
+
     private func viewAdmissionSource() -> String {
         let checks = model.api.variables.flatMap { field -> [String] in
             let value = "machine.state." + field.swiftIdentifier
@@ -97,16 +105,31 @@ extension SwiftEmitter {
             needsViewAdmission = needsViewAdmission || checksAdmission
             // The validator supplies level one to admitted starts. Successor probes start at level two.
             let admission = checksAdmission ? ["if level == 1 { try Self.__swifttlaValidateViewStart(machine) }"] : []
-            let (identityProjections, identityValue) = try projectingStateOnce(of: "machine.snapshot.") { emitter in
-                let value = try emitter.expression(view, state: "machine.snapshot.")
-                return usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(\(value)))" : value
+            // A named view of a model that steps through its methods reads the author's own `@StateView` property. The
+            // author's value becomes the generated value type the way an authored state field does.
+            let identityProjections: [String]
+            let identityValue: String
+            let projections: [String]
+            let projected: String
+            if let property = authoredViewProperty(at: index) {
+                let arguments = machineArguments.isEmpty ? "" : ", " + machineArguments
+                let convert = "let _view = try SwiftTLA._nativeCheckedProjection(_model.`\(property)`) as \(try swiftType(view.resultType))"
+                identityProjections = ["let _model = try Machine._authoredModel(machine.snapshot\(arguments))", convert]
+                identityValue = usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(_view))" : "_view"
+                projections = ["let _model = try Machine._authoredModel(snapshot\(arguments))", convert]
+                projected = "_view"
+            } else {
+                (identityProjections, identityValue) = try projectingStateOnce(of: "machine.snapshot.") { emitter in
+                    let value = try emitter.expression(view, state: "machine.snapshot.")
+                    return usesFormalTupleKey ? "\(viewKey)(formal: SwiftTLA._NativeViewKey(\(value)))" : value
+                }
+                (projections, projected) = try projectingStateOnce(of: "snapshot.") { emitter in
+                    try emitter.expression(view, state: "snapshot.")
+                }
             }
             let identityStatements = admission + identityProjections
             let identity = identityStatements.isEmpty
                 ? identityValue : (identityStatements + ["return \(identityValue)"]).joined(separator: "\n")
-            let (projections, projected) = try projectingStateOnce(of: "snapshot.") { emitter in
-                try emitter.expression(view, state: "snapshot.")
-            }
             let slots = view.children.compactMap { child -> Int? in
                 guard case .stateVariable(let id) = child.operation,
                       program.variableTypes[id] == child.resultType else { return nil }

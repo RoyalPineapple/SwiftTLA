@@ -9,10 +9,10 @@ struct AuthoredClaimTests {
             .nativeMembers().map(\.description).joined(separator: "\n")
         #expect(swift.contains("_model.`belowThree`"))
         #expect(swift.contains("_model.`reachesTwo`"))
-        // A claim that reads `Checking.level` keeps the generated evaluation: the author's struct cannot answer it.
+        // An invariant that reads `Checking.level` reads the author's property too, with the level the state was found at.
         let level = try compiledFixture(CheckingLevelInvariantModel.self, in: "CheckingLevelInvariantFixtures.swift")
             .nativeMembers().map(\.description).joined(separator: "\n")
-        #expect(!level.contains("_model.`beforeThirdState`"))
+        #expect(level.contains("SwiftTLA._withCheckingLevel(level) { _model.`beforeThirdState` }"))
     }
 
     @Test("An invariant that calls a private helper holds, then fails after three bumps")

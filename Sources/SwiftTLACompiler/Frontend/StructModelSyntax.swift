@@ -100,18 +100,18 @@ package struct StructModelSyntax {
             (action.function.name.text, GeneratedSurface.AuthoredStruct.Method(labels: action.function.signature.parameterClause
                 .parameters.map { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }))
         }
-        // `Checking.level` is the level of the state in the checker's search. Only the generated step can answer it: it reads
-        // the level from the checking context, which the author's struct does not have. A model that reads it in an action
-        // keeps the generated step.
-        let plain = !importsFormalModule && (actions + procedures.flatMap(\.turns)).compactMap(\.function.body).allSatisfy { body in
-            !body.tokens(viewMode: .sourceAccurate).contains { $0.text == "Checking" }
-        }
         let control = stateFields.filter { Self.controlAttribute(in: $0.decl) != nil }
         let shown = stateFields.filter { Self.controlAttribute(in: $0.decl) == nil }
         var facts = GeneratedSurface.AuthoredStruct(inputs: inputs, state: shown.compactMap { identifier($0)?.sourceIdentifierName },
-            actions: Dictionary(methods) { first, _ in first }, readsOnlyItsState: plain, process: processFacts,
+            actions: Dictionary(methods) { first, _ in first }, readsOnlyItsState: !importsFormalModule, process: processFacts,
             invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
+        facts.constraints = claimNames(.constraint).map(\.swiftName)
+        facts.assumptions = claimNames(.assumption).map(\.swiftName)
+        facts.views = claimProperties(.stateView)
         facts.controls = control.compactMap { identifier($0)?.sourceIdentifierName }
+        // `Checking.level` is the level of the state in the checker's search. The machine binds it around the author's code
+        // only for a model that writes it somewhere: a helper the action or the claim calls may read it.
+        facts.readsCheckingLevel = model.memberBlock.tokens(viewMode: .sourceAccurate).contains { $0.text == "Checking" }
         facts.defaultsChoose = stateFields.contains { field in
             field.decl.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.tokens(viewMode: .sourceAccurate)
                 .contains { $0.text == ModelPrimitive.anyOf.rawValue } == true
@@ -153,9 +153,6 @@ package struct StructModelSyntax {
         return "\(access)init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
     }
 
-    /// The Swift name of each `@Invariant` or `@Reachable` property, by its formal name: the machine reads the property itself.
-    /// Only the machine can answer `Checking.level` and `isEnabled(.next)`, and the author's struct traps on both. A model
-    /// that writes either anywhere keeps all its claims in generated code, because a helper the claim calls may read it.
     /// Whether the model has a `@TLAInstance`. The operators of an imported formal module have no Swift body: only the
     /// generated step and the generated claims can evaluate them, so such a model keeps both.
     private var importsFormalModule: Bool {
@@ -164,19 +161,34 @@ package struct StructModelSyntax {
         }
     }
 
+    /// The Swift name of each `@Invariant` or `@Reachable` property, by its formal name: the machine reads the property itself.
+    /// Only the machine can answer `isEnabled(.next)`, and the author's struct traps on it. A model that writes it anywhere
+    /// keeps all its claims in generated code, because a helper the claim calls may read it. An invariant is checked at the
+    /// level its state was found at, and the machine binds that level for `Checking.level`. A reachability goal is checked
+    /// with no level, so a model that writes `Checking` keeps its goals in generated code.
     private func claimProperties(_ role: CheckingProperty.Role) -> [String: String] {
+        Dictionary(claimNames(role).map { ($0.formalName, $0.swiftName) }) { first, _ in first }
+    }
+
+    /// The claims of `role` the machine reads from the author's struct, in source order. Empty when the model keeps
+    /// its generated claims.
+    private func claimNames(_ role: CheckingProperty.Role) -> [(formalName: String, swiftName: String)] {
         let tokens = model.memberBlock.tokens(viewMode: .sourceAccurate).map(\.text)
         let asksNext = tokens.indices.contains { index in
             tokens[index] == "isEnabled" && Array(tokens[(index + 1)...].prefix(3)) == ["(", ".", "next"]
         }
+        let readsLevelWithoutOne = role != .invariant && tokens.contains("Checking")
         // `effects.request(...).wasOnlyRequest` asks what the step into this state requested. Only the machine keeps that.
-        guard !asksNext, !tokens.contains("Checking"), !tokens.contains("wasOnlyRequest"), !importsFormalModule else { return [:] }
-        let names = properties.filter { $0.role == role }.compactMap { property -> (String, String)? in
+        guard !asksNext, !readsLevelWithoutOne, !tokens.contains("wasOnlyRequest"), !importsFormalModule else { return [] }
+        return properties.filter { $0.role == role }.compactMap { property -> (formalName: String, swiftName: String)? in
             guard let variable = property.declaration.as(VariableDeclSyntax.self),
                   let token = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return nil }
+            // A view has no answer for `isEnabled(.action(...))`: the machine wraps only Bool claims with its enabledness.
+            if role == .stateView, variable.tokens(viewMode: .sourceAccurate).contains(where: { $0.text == "isEnabled" }) {
+                return nil
+            }
             return (property.name, token.sourceIdentifierName)
         }
-        return Dictionary(names) { first, _ in first }
     }
 
     /// The process function as the machine runs it. A turn inside a procedure follows the process function's own turns.

@@ -871,7 +871,8 @@ package struct TypeChecker: Sendable {
         let expression = checked.dropFirst().reduce(checked[0]) {
             .init(operation: .and, resultType: .bool, children: [$0, $1])
         }
-        return .init(expression: expression, enabledActions: predicate.enabledActions)
+        // The Swift emitter counts the clauses: a struct model's machine reads one authored property for each.
+        return .init(expression: expression, enabledActions: predicate.enabledActions, clauseSourceOffsets: offsets)
     }
 
     private static func contextualDiagnostic(_ context: String, causedBy cause: CompilationDiagnostic,

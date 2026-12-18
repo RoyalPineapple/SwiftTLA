@@ -62,24 +62,8 @@ import SwiftSyntax
         try machine.send(.copy)
         #expect(machine.state.source == 7 && machine.state.earlier == 7 && machine.state.later == 7)
 
-        let compiled = try compiledFixture(EqualWriteReadModel.self, in: "OrderedStepFixtures.swift")
-        let members = try compiled.nativeMembers()
-        let declaration = try #require(members.compactMap { $0.as(StructDeclSyntax.self) }.first { $0.name.text == "Machine" })
-        let step = try #require(declaration.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
-            .first { $0.name.text == "_step0" })
-        let evaluate = try #require(step.body?.statements.compactMap { $0.item.as(FunctionDeclSyntax.self) }
-            .first { $0.name.text == "evaluate" })
-        let swiftCaptures = try #require(evaluate.body).statements.compactMap { item -> (name: String, value: String)? in
-            guard let binding = item.item.as(VariableDeclSyntax.self)?.bindings.first,
-                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                  name.hasPrefix("___atomic_"), let initializer = binding.initializer else { return nil }
-            return (name, initializer.value.trimmedDescription)
-        }
-        try #require(swiftCaptures.count == 4)
-        #expect(Set(swiftCaptures.map(\.name)).count == 4)
-        #expect(swiftCaptures.map(\.value) == ["7", swiftCaptures[0].name, "7", swiftCaptures[2].name])
-
-        let rendered = try compiled.render()
+        // The machine runs the author's method, so only the TLA+ export has its own read declarations to check.
+        let rendered = try compiledFixture(EqualWriteReadModel.self, in: "OrderedStepFixtures.swift").render()
         let action = try #require(rendered.actions.first { $0.sourceName == "copy" })
         let module = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla)
         let definition = try #require(module.split(separator: "\n").first { $0.hasPrefix("\(action.emittedBaseName) == ") })
@@ -109,13 +93,18 @@ import SwiftSyntax
         #expect(rendered.intrinsicInvariantNames == Set(["__SwiftTLAEvaluationOK"]))
     }
 
+    #if os(macOS) || os(Linux)
+    @Test("A nested addition that overflows in the author's turn stops the process")
+    func nestedAdditionStops() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            _ = try? NestedAdditionOverflowModel.Machine.makeMachine().successors(for: .advance)
+        }
+    }
+    #endif
+
     @Test("Nested checked additions retain the selected failure in both outputs")
     func nestedAdditionFailure() throws {
-        let machine = try NestedAdditionOverflowModel.Machine.makeMachine()
-        #expect(throws: NativeMachineEvaluationError.integerOverflow(.addition, operands: [Int.max, 1])) {
-            try machine.successors(for: .advance)
-        }
-
         let rendered = try compiledFixture(NestedAdditionOverflowModel.self, in: "OrderedStepFixtures.swift").render()
         let definitions = try ConfiguredInt64.checkingModuleView(rendered.tlaBundle.root.tla).split(separator: "\n")
         #expect(definitions.filter { $0.hasPrefix("__SwiftTLAOverflowFailure") }.count == 2)

@@ -105,8 +105,7 @@ The generated machine takes a step by calling the author's own method on a
 copy of the model. Swift compiles that method, so the step the checker
 explores is the method the app runs. Some models still step through code that
 the compiler generates from its reading of the method: a model with a
-procedure, a process whose turns hand values to later turns, and a model
-whose actions read `Checking.level`.
+procedure, and a process whose turns hand values to later turns.
 The checks below cover that generated step.
 
 Types alone cannot distinguish two `Int` fields. For example, in

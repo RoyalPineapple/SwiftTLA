@@ -1540,10 +1540,31 @@ extension SwiftEmitter {
 
     /// A claim that reads the author's own property: the generated machine loads the state into the author's struct and
     /// returns the property. Nil when the claim keeps its generated evaluation: a model that does not step through its
-    /// methods, a pair, or a claim the reader did not record (one that reads `Checking.level` or `isEnabled(.next)`).
-    func authoredClaimBody(property: String?, enabledActions: Set<ActionID>, configurationArguments: String) -> String? {
-        guard model.loadsAuthoredState, let property else { return nil }
-        let read = "_model.`\(property)`"
+    /// methods, a pair, or a claim the reader did not record (one that reads `isEnabled(.next)`, or a reachability goal
+    /// of a model that reads `Checking.level`). `level` names the level the state was found at, where the claim has one.
+    func authoredClaimBody(property: String?, enabledActions: Set<ActionID>, configurationArguments: String,
+                           level: String? = nil) -> String? {
+        authoredClaimBody(properties: property.map { [$0] } ?? [], enabledActions: enabledActions,
+            configurationArguments: configurationArguments, level: level)
+    }
+
+    /// A predicate the author writes as several properties, `@Constraint` or `@Assumption`: the conjunction of the
+    /// properties in source order, as the compiled predicate conjoins its clauses. Nil when the clauses of the compiled
+    /// predicate are not the recorded properties one for one.
+    func authoredClaimBody(properties: [String], of query: CompiledStateQuery, configurationArguments: String) -> String? {
+        guard properties.count == query.clauseSourceOffsets.count else { return nil }
+        return authoredClaimBody(properties: properties, enabledActions: query.enabledActions,
+            configurationArguments: configurationArguments, level: nil)
+    }
+
+    private func authoredClaimBody(properties: [String], enabledActions: Set<ActionID>, configurationArguments: String,
+                                   level: String?) -> String? {
+        guard model.loadsAuthoredState, !properties.isEmpty else { return nil }
+        var read = properties.map { "_model.`\($0)`" }.joined(separator: " && ")
+        // `Checking.level` in the property reads the level the state was found at.
+        if let level, model.surface.authoredStruct?.readsCheckingLevel == true {
+            read = "SwiftTLA._withCheckingLevel(\(level)) { \(read) }"
+        }
         // A claim that asks `isEnabled(.action(...))` gets the machine's answer for the same state.
         let value = enabledActions.isEmpty ? read : "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
             + "try Self(execution: state\(configurationArguments)).isEnabled(_action) }) { \(read) }"
@@ -1923,8 +1944,12 @@ extension SwiftEmitter {
         let visitor = effects == nil ? ") { _next in" : ", effects: { _next, _effects in"
         // A method that asks `isEnabled(.action(...))` gets the machine's answer for the state the step starts from.
         let asks = program.behavior.enabledActionDependencies[action.id]?.isEmpty == false
-        let asking = asks ? "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
-            + "try Self(execution: state\(configurationArguments)).isEnabled(_action) }) {" : ""
+        var opening = asks ? ["try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "
+            + "try Self(execution: state\(configurationArguments)).isEnabled(_action) }) {"] : []
+        // `Checking.level` in the author's method reads the level of the state the step starts from, from the checking context.
+        if model.surface.authoredStruct?.readsCheckingLevel == true {
+            opening.insert("try SwiftTLA._withCheckingLevel(context) {", at: 0)
+        }
         return """
         \(entry)
         let _model = try Self._authoredModel(state\(configurationArguments))
@@ -1932,7 +1957,7 @@ extension SwiftEmitter {
         var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
-        \(asking)
+        \(opening.joined(separator: "\n"))
         try SwiftTLA._forEachAuthoredSuccessor(of: _model, { \(call) }\(visitor)
             \(rows)
             \(destination)
@@ -1941,7 +1966,7 @@ extension SwiftEmitter {
             SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
             if retained { try visit(candidate) }
         }\(effects == nil ? "" : ")")
-        \(asks ? "}" : "")
+        \(opening.map { _ in "}" }.joined(separator: "\n"))
         return []
         """
     }
@@ -2358,10 +2383,18 @@ extension SwiftEmitter {
             declarations += try fragments.declarations("public static var pairQueueCapacity: \(nativeIntType)? { \(pair.capacity) }")
         }
         if let constraint = program.behavior.constraint {
+            // A model that steps through its methods checks the author's own `@Constraint` properties.
+            let body: String
+            if let authored = authoredClaimBody(properties: model.surface.authoredStruct?.constraints ?? [], of: constraint,
+                configurationArguments: arguments) {
+                body = authored
+            } else {
+                body = try projectingStateOnce { emitter in try emitter.expression(constraint.expression) }
+            }
             declarations += try fragments.declarations("""
             public static var hasStateConstraintForReport: \(nativeBoolType)? { true }
             private static func _constraintHolds(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
-                \(try projectingStateOnce { emitter in try emitter.expression(constraint.expression) })
+                \(body)
             }
             public func satisfiesStateConstraint() throws -> \(nativeBoolType) {
                 try Self._constraintHolds(in: _execution\(arguments))
@@ -2397,10 +2430,10 @@ extension SwiftEmitter {
         for invariant in program.behavior.invariants {
             let signature = "private static func _invariant\(invariant.id.ordinal)(in state: Snapshot, atLevel level: \(nativeIntType)"
                 + "\(configurationParameters)) throws -> \(nativeBoolType)"
-            // A model that steps through its methods checks the author's own property. A claim that reads `Checking.level`
-            // has no recorded property, so it keeps the generated evaluation, which reads the level from `level`.
+            // A model that steps through its methods checks the author's own property, with `Checking.level` at `level`.
+            // A claim the reader did not record keeps the generated evaluation, which reads the level from `level` too.
             if let body = authoredClaimBody(property: model.surface.authoredStruct?.invariants[invariant.name],
-                enabledActions: invariant.predicate.enabledActions, configurationArguments: arguments) {
+                enabledActions: invariant.predicate.enabledActions, configurationArguments: arguments, level: "level") {
                 declarations += try fragments.declarations("\(signature) {\n\(body)\n}")
             } else {
                 let previousCheckingLevelName = checkingLevelName
@@ -2526,9 +2559,17 @@ extension SwiftEmitter {
                 captureList: captureList)
         }
         if let assume = program.behavior.assume {
+            // A model that steps through its methods checks the author's own `@Assumption` properties.
+            let body: String
+            if let authored = authoredClaimBody(properties: model.surface.authoredStruct?.assumptions ?? [], of: assume,
+                configurationArguments: arguments) {
+                body = authored
+            } else {
+                body = try projectingStateOnce { emitter in try emitter.expression(assume.expression) }
+            }
             declarations += try fragments.declarations("""
             private static func _assumptionsHold(in state: Snapshot\(configurationParameters)) throws -> \(nativeBoolType) {
-                \(try projectingStateOnce { emitter in try emitter.expression(assume.expression) })
+                \(body)
             }
             public func assumptionsHold() throws -> \(nativeBoolType) {
                 try Self._assumptionsHold(in: _execution\(arguments))

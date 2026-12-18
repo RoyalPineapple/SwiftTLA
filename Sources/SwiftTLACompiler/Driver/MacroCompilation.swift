@@ -65,14 +65,22 @@ package struct GeneratedSurface: Sendable {
         package var defaultsChoose = false
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
-        /// No action calls a word that only the machine can answer, such as `isEnabled`.
+        /// No action calls a word that only the machine can answer: an operator of an imported formal module.
         package var readsOnlyItsState: Bool
+        /// The model writes `Checking`, so the machine binds the search level around the author's code.
+        package var readsCheckingLevel = false
         /// The process function, when the machine can run it to learn which turn follows a turn.
         package var process: Process?
         /// The Swift name of each `@Invariant` and `@Reachable` property the machine checks by reading it, by formal name.
         /// A claim missing here keeps its generated evaluation.
         package var invariants: [String: String] = [:]
         package var reachable: [String: String] = [:]
+        /// The Swift name of each `@Constraint` and `@Assumption` property in source order: the machine conjoins them in
+        /// this order, as the compiled predicate does.
+        package var constraints: [String] = []
+        package var assumptions: [String] = []
+        /// The Swift name of each `@StateView` property, by formal name.
+        package var views: [String: String] = [:]
 
         package struct Process: Sendable {
             /// The static process function and the argument label of its process identifier, `nil` for `_` or no parameter.
@@ -178,9 +186,11 @@ package final class MacroCompilation: Sendable {
     package var loadsAuthoredState: Bool { stepsThroughAuthoredMethods && !isPair && surface.authoredStruct != nil }
     /// Whether the machine can run as a member of a system: a struct model of independent `@Action` methods with no
     /// Configuration and no process, whose snapshot holds nothing outside State but the requests of its last step.
+    /// A system has no search level to give a member, so a model that reads `Checking.level` is none.
     var isSystemMember: Bool {
         guard loadsAuthoredState, namespace, !api.actions.isEmpty, program.layout.parameters.isEmpty,
-              surface.authoredStruct?.process == nil, !isParameterlessRefinementTarget else { return false }
+              surface.authoredStruct?.process == nil, surface.authoredStruct?.readsCheckingLevel == false,
+              !isParameterlessRefinementTarget else { return false }
         let state = Set(api.variables.map(\.id))
         return program.layout.variables.allSatisfy { variable in
             state.contains(variable.id)
@@ -275,7 +285,9 @@ package final class MacroCompilation: Sendable {
     /// and the combined state holds only what such a step writes: the two models' stored fields, the two queues and
     /// the requests. A queue must have the type of the requests, because a wired request moves from one to the other.
     private static func pairStepsThroughAuthoredMethods(_ pair: PairedModelSurface, program: IRProgram) -> Bool {
-        guard pair.members.allSatisfy({ $0.authored?.readsOnlyItsState == true && $0.authored?.inputs.isEmpty == true }),
+        // A pair's step does not bind the search level, so a member that reads `Checking.level` keeps the generated step.
+        guard pair.members.allSatisfy({ $0.authored?.readsOnlyItsState == true && $0.authored?.readsCheckingLevel == false
+            && $0.authored?.inputs.isEmpty == true }),
               let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectOperand.root })
         else { return false }
         let fields = Set(pair.members.flatMap { $0.fields.map(\.variable) })
