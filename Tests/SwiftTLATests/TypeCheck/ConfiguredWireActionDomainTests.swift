@@ -19,11 +19,11 @@ extension ExecutableFieldIdentityTests {
         let two = word(0, 0, 0, 2)
         let three = word(0, 0, 0, 3)
         let five = word(0, 0, 0, 5)
-        let crossing = ConfiguredInt64.actionDomain(-2, 1).description
-        let carry = ConfiguredInt64.actionDomain(65_535, 65_536).description
-        let maximum = ConfiguredInt64.actionDomain(Int.max - 1, Int.max).description
-        let singleton = ConfiguredInt64.actionDomain(Int.max, Int.max).description
-        let empty = ConfiguredInt64.actionDomain(2, 1).description
+        let crossing = try ConfiguredInt64.actionDomain(-2, 1).description
+        let carry = try ConfiguredInt64.actionDomain(65_535, 65_536).description
+        let maximum = try ConfiguredInt64.actionDomain(Int.max - 1, Int.max).description
+        let singleton = try ConfiguredInt64.actionDomain(Int.max, Int.max).description
+        let empty = try ConfiguredInt64.actionDomain(2, 1).description
         let probe = "ConfiguredWireActionDomainProbe"
         let source = #"""
             ---- MODULE \#(probe) ----

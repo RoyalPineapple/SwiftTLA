@@ -5,11 +5,7 @@ extension TLAExpressionSource {
     /// Group each substitution once. The action frame uses these same operands
     /// in target declaration order, independent of WITH's sorted parameter order.
     func refinementOperand() throws -> Self {
-        if let operand = try TLAModuleSource.Section.substitutionExpression(self) {
-            return .assembled("(\(operand))")
-        }
-        // External mappings can include opaque TLA fragments with trailing trivia.
-        return .text("(\(self))")
+        try .assembled("(\(self))")
     }
 }
 

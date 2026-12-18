@@ -552,9 +552,7 @@ private enum ReachableInvariantFailure {
         let guardLine = plusCal[binding - 1].trimmingCharacters(in: .whitespaces)
         let guard_ = try #require(guardLine.hasPrefix("when ") && guardLine.hasSuffix(";")
             ? String(guardLine.dropFirst(5).dropLast()) : nil)
-        let small = "(count >= -1000000000 /\\ count <= 1000000000 /\\ -1 >= -1000000000 /\\ -1 <= 1000000000)"
-        let exact = "(IF -1 > 0 THEN count >= \(TLAValue.int(.min).description) + (-1) ELSE IF -1 < 0 THEN count <= \(TLAValue.int(.max).description) + (-1) ELSE TRUE)"
-        #expect(guard_ == "(IF \(small) THEN TRUE ELSE \(exact))")
+        #expect(guard_ == "SwiftSubtractOK(count, -1)")
         #expect(plusCal.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
         #expect(plusCal.contains("__SwiftTLAOverflowOperands0 == <<count, -1>>"))
 
@@ -569,7 +567,11 @@ private enum ReachableInvariantFailure {
             operand: #"<<"__SwiftTLA_UTF8_V1__INT64", 0, 0, 0, 2>>"#
         )
         let underflowPlusCal = try renderedUnderflow.plusCalBundle().root.tla
-        #expect(underflowPlusCal.contains("IF 2 > 0 THEN count >= \(TLAValue.int(.min).description) + (2)"))
+        #expect(underflowPlusCal.contains("SwiftSubtractOK(count, 2)"))
+        #expect(underflowPlusCal.contains("LOCAL SwiftIntMin == \(TLAValue.int(.min).description)\n"))
+        #expect(underflowPlusCal.contains("LOCAL SwiftSubtractOK(lhs, rhs) == "
+            + "IF lhs >= -1000000000 /\\ lhs <= 1000000000 /\\ rhs >= -1000000000 /\\ rhs <= 1000000000 THEN TRUE "
+            + "ELSE IF rhs > 0 THEN lhs >= SwiftIntMin + rhs ELSE IF rhs < 0 THEN lhs <= SwiftIntMax + rhs ELSE TRUE\n"))
         #expect(underflowPlusCal.contains("__SwiftTLAOverflowOperands0 == <<count, 2>>"))
     }
 
@@ -628,7 +630,9 @@ private enum ReachableInvariantFailure {
         #expect(output.contains("__SwiftTLAOverflowOperation0 == \"subtraction\""))
         #expect(output.contains("__SwiftTLAOverflowOperation0_1 == \"negation\""))
         #expect(output.contains("__SwiftTLAOverflowOperands0_1 == <<(count - 1)>>"))
-        #expect(output.contains("IF ((count - 1) >= -1000000000 /\\ (count - 1) <= 1000000000) THEN TRUE ELSE (count - 1) # \(TLAValue.int(.min).description)"))
+        #expect(output.contains("SwiftNegateOK((count - 1))"))
+        #expect(output.contains("LOCAL SwiftNegateOK(lhs) == "
+            + "IF lhs >= -1000000000 /\\ lhs <= 1000000000 THEN TRUE ELSE lhs # SwiftIntMin\n"))
         #expect(output.contains("__SwiftTLAAnyEvaluationFailure0 =="))
         #expect(output.contains("__SwiftTLAEvaluationOK == ~(__SwiftTLAAnyEvaluationFailure0)"))
     }

@@ -40,9 +40,9 @@ struct ConfiguredIntegerSyntaxTests {
 
     @Test("Configured ranges round-trip as mathematical intervals and retain limb boundary splits")
     func configuredRangeView() throws {
-        let singleProduct = ConfiguredInt64.actionDomain(1, 2).description
+        let singleProduct = try ConfiguredInt64.actionDomain(1, 2).description
         #expect(try wire.checkingView(singleProduct) == "((1..2))")
-        let acrossLimbs = ConfiguredInt64.actionDomain(65534, 65537).description
+        let acrossLimbs = try ConfiguredInt64.actionDomain(65534, 65537).description
         let source = """
             ---- MODULE Model ----
             \(ConfiguredInt64.declaration)

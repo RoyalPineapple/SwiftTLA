@@ -15,7 +15,7 @@ struct TypedSignedArithmeticRenderingTests {
         let division = IRExpr(operation: operation, resultType: .int, children: [dividend, .value(.integer(-2))])
         let modulo = IRExpr(operation: .modulo, resultType: .int, children: [division, three])
 
-        let source = try #require(try renderer.stateSource(modulo).expression)
+        let source = try renderer.stateSource(modulo).expression
         let remainder = try #require(source.operands.first)
         let dividendBinding = try #require(remainder.operands.first?.operands.first)
         let divisorBinding = try #require(dividendBinding.operands.last?.operands.first)
@@ -56,7 +56,7 @@ struct TypedSignedArithmeticRenderingTests {
         #expect(failures[0].predicate == "~(-2 # 0)")
         #expect(failures[1].predicate == "(IF -2 # 0 THEN ~(-2 > 0) ELSE FALSE)")
         #expect(moduloDivisor == "-2" && negativeDivisor == "-2")
-        #expect(failures[2].predicate.hasPrefix("(IF -2 # 0 THEN (IF -2 > 0 THEN "))
+        #expect(failures[2].predicate.text.hasPrefix("(IF -2 # 0 THEN (IF -2 > 0 THEN "))
         let maximum = "((9 * 1000000000 + 223372036) * 1000000000 + 854775807)"
         #expect(additionOperands == "<<\(maximum), 1>>")
         #expect(divisionDivisor == "(5 % -2)")
@@ -76,7 +76,7 @@ struct TypedSignedArithmeticRenderingTests {
         #expect(extremeOperands == "<<\(minimum), -1>>")
     }
 
-    @Test("An opaque qualified input retains its source in the legacy division span")
+    @Test("An opaque qualified input keeps its source in the division syntax")
     func opaqueInput() throws {
         let compiled = try TLASpec(name: "Signed", variables: [.init(name: "value", initial: .int(0))],
             actions: [], invariants: []).compile()
@@ -86,7 +86,7 @@ struct TypedSignedArithmeticRenderingTests {
         let expression = IRExpr(operation: .integerDivide, resultType: .int,
             children: [.stateVariable(id), .value(.integer(-2))])
         let source = try renderer.stateSource(expression, stateNames: [id: "Numbers!Dividend"])
-        #expect(source.expression == nil)
+        #expect(source.expression.is(ParenExprSyntax.self))
         #expect(source.description ==
             #"(LET __Signed_dividend0 == Numbers!Dividend IN (LET __Signed_divisor1 == -2 IN (IF __Signed_divisor1 < 0 THEN (-__Signed_dividend0) \div (-__Signed_divisor1) ELSE __Signed_dividend0 \div __Signed_divisor1)))"#)
     }

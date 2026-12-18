@@ -26,7 +26,7 @@ struct SwiftHelperArgumentTests {
             Issue.record("The resolved Swift helper call must evaluate its left argument before its right argument")
             return
         }
-        #expect(failures[1].predicate.contains("ELSE FALSE"))
+        #expect(failures[1].predicate.text.contains("ELSE FALSE"))
         let source = try model.render().tlaBundle.root.tla
         #expect(source.contains("LOCAL __SwiftTLACheckedCall"))
     }

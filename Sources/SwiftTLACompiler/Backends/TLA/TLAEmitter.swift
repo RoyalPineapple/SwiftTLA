@@ -1,6 +1,21 @@
 import TLAPlusSyntax
 import SwiftTLA
 
+/// Generated TLA+ written with interpolation: interpolated spellings and trees stay operands.
+typealias TLASpelling = TLASourceTemplate
+
+extension Array where Element == TLASpelling {
+    /// The spellings one after another with `separator` between them, each kept as its own part.
+    func spelling(separator: String) -> TLASpelling {
+        var result = TLASpelling(stringLiteral: "")
+        for (index, element) in enumerated() {
+            if index > 0 { result.append(separator) }
+            result.append(nested: element)
+        }
+        return result
+    }
+}
+
 private enum StateRenderingTask {
     case expression(IRExpr)
     case operand(IRExpr)
@@ -8,6 +23,7 @@ private enum StateRenderingTask {
     case application(TLAExpressionSource, start: Int, explicitEmptyList: Bool)
     case finishSignedArithmetic(dividend: String, divisor: String, start: Int)
     case finishOperand(start: Int)
+    case group(start: Int)
     case constructTemplate([TLAExpressionPart], start: Int)
     case finishSet(start: Int)
     case checkedView(FormalValueShape, sourceType: CompiledValueType, start: Int)
@@ -21,7 +37,10 @@ private enum StateRenderingTask {
 private enum ActionRenderingTask {
     case expression(IRAction)
     case assemble(CompoundActionSyntax, start: Int)
+    case group(start: Int)
     case text(String)
+    /// The one tree rendered since `start`, written inside a spelling around it.
+    case wrap(start: Int, (TLAExpressionSource) -> TLASpelling)
 }
 
 private enum CompoundActionSyntax {
@@ -32,19 +51,43 @@ private enum CompoundActionSyntax {
 
     /// A complete span alternates delimiter fragments and operand nodes. A
     /// child that needed multiple fragments leaves the span in its original layout.
-    func construct(_ parts: ArraySlice<TLAExpressionSource>) throws -> ExprSyntax? {
+    func construct(_ parts: ArraySlice<TLASourceTemplate.Piece>) throws -> ExprSyntax? {
         guard parts.count == (self == .conditional ? 7 : 5) else { return nil }
         var template = TLASourceTemplate(stringLiteral: "")
         for (offset, part) in parts.enumerated() {
-            if offset.isMultiple(of: 2) {
-                guard case .text(let delimiter) = part else { return nil }
-                template.append(delimiter)
-            } else {
-                template.append(part)
+            switch part {
+            case .literal(let delimiter) where offset.isMultiple(of: 2): template.append(delimiter)
+            case .operand(let operand) where !offset.isMultiple(of: 2): template.append(operand)
+            default: return nil
             }
         }
-        guard template.typed else { return nil }
         return ExprSyntax.assembled(template)
+    }
+}
+
+/// A renderer's worklist output: fragments of spelling and finished expression trees.
+private extension Array where Element == TLASourceTemplate.Piece {
+    mutating func append(_ source: TLAExpressionSource) { append(.operand(source)) }
+
+    func isOneTree(from start: Int) -> Bool {
+        guard count == start + 1, case .operand = self[start] else { return false }
+        return true
+    }
+
+    func tree(at index: Int) -> TLAExpressionSource? {
+        guard case .operand(let source) = self[index] else { return nil }
+        return source
+    }
+
+    /// The finished operands from `start` on; each worklist operand is collapsed to one tree.
+    func trees(from start: Int) throws -> [TLAExpressionSource] {
+        try self[start...].map { piece in
+            switch piece {
+            case .operand(let source): return source
+            case .literal(let fragment): throw TLASyntaxAssemblyError(spelling: fragment)
+            case .nested(let fragment): throw TLASyntaxAssemblyError(spelling: fragment.text)
+            }
+        }
     }
 }
 
@@ -62,16 +105,16 @@ private final class CheckedCallDefinitions {
 }
 
 private struct CheckedCallOutcome {
-    let call: String
+    let call: TLASpelling
     let local: String
     let sites: [CheckedCallSite]
     let argumentSites: [OrderedEvaluationSite]
 
-    var successPrefix: String {
-        argumentSites.map { "(IF \($0.guard_) THEN " }.joined()
-            + "(LET \(local) == \(call) IN IF \(local).site = 0 THEN ("
+    /// The successful outcome's `body`, after every argument guard and the call's own site check.
+    func onSuccess(_ body: TLASpelling) -> TLASpelling {
+        let success: TLASpelling = "(LET \(local) == \(call) IN IF \(local).site = 0 THEN (\(body)) ELSE FALSE)"
+        return argumentSites.reversed().reduce(success) { "(IF \($1.guard_) THEN \($0) ELSE FALSE)" }
     }
-    var successSuffix: String { ") ELSE FALSE)" + String(repeating: " ELSE FALSE)", count: argumentSites.count) }
 
     var evaluationSites: [OrderedEvaluationSite] {
         argumentSites + sites.enumerated().map { $0.element.observation(call, site: $0.offset + 1) }
@@ -83,8 +126,8 @@ private enum CheckedCallSite {
     case divisionByZero
     case arithmetic(NativeMachineEvaluationError.IntegerOperation)
 
-    func observation(_ outcome: String, site: Int) -> OrderedEvaluationSite {
-        let guard_ = "(\(outcome).site # \(site))"
+    func observation(_ outcome: TLASpelling, site: Int) -> OrderedEvaluationSite {
+        let guard_: TLASpelling = "(\(outcome).site # \(site))"
         switch self {
         case .choice:
             return .choice(guard_: guard_)
@@ -97,16 +140,16 @@ private enum CheckedCallSite {
 }
 
 private enum OrderedEvaluationSite {
-    case choice(guard_: String)
-    case noMatchingCase(guard_: String)
-    case arithmetic(operation: NativeMachineEvaluationError.IntegerOperation, guard_: String, operands: String)
-    case divisionByZero(guard_: String, divisor: String)
-    case negativeModuloDivisor(guard_: String, divisor: String)
-    case functionArgumentOutsideDomain(guard_: String)
-    case sequenceIndexOutOfBounds(guard_: String, operands: String)
-    case emptySequence(guard_: String)
+    case choice(guard_: TLASpelling)
+    case noMatchingCase(guard_: TLASpelling)
+    case arithmetic(operation: NativeMachineEvaluationError.IntegerOperation, guard_: TLASpelling, operands: TLASpelling)
+    case divisionByZero(guard_: TLASpelling, divisor: TLASpelling)
+    case negativeModuloDivisor(guard_: TLASpelling, divisor: TLASpelling)
+    case functionArgumentOutsideDomain(guard_: TLASpelling)
+    case sequenceIndexOutOfBounds(guard_: TLASpelling, operands: TLASpelling)
+    case emptySequence(guard_: TLASpelling)
 
-    var guard_: String {
+    var guard_: TLASpelling {
         switch self {
         case .choice(let guard_), .noMatchingCase(let guard_), .arithmetic(_, let guard_, _),
              .divisionByZero(let guard_, _), .negativeModuloDivisor(let guard_, _),
@@ -116,7 +159,7 @@ private enum OrderedEvaluationSite {
         }
     }
 
-    var operands: String? {
+    var operands: TLASpelling? {
         switch self {
         case .arithmetic(_, _, let operands), .sequenceIndexOutOfBounds(_, let operands),
              .divisionByZero(_, let operands), .negativeModuloDivisor(_, let operands): operands
@@ -124,9 +167,9 @@ private enum OrderedEvaluationSite {
         }
     }
 
-    func observingFoldCell(_ cell: String, site: Int) -> Self {
-        let guard_ = "(\(cell).site # \(site))"
-        let operands = "\(cell).operands"
+    func observingFoldCell(_ cell: TLASpelling, site: Int) -> Self {
+        let guard_: TLASpelling = "(\(cell).site # \(site))"
+        let operands: TLASpelling = "\(cell).operands"
         switch self {
         case .choice: return .choice(guard_: guard_)
         case .noMatchingCase: return .noMatchingCase(guard_: guard_)
@@ -140,8 +183,8 @@ private enum OrderedEvaluationSite {
         }
     }
 
-    func selected(by predicate: String, whenTrue: Bool) -> Self {
-        let guarded = whenTrue
+    func selected(by predicate: TLASpelling, whenTrue: Bool) -> Self {
+        let guarded: TLASpelling = whenTrue
             ? "(IF \(predicate) THEN \(guard_) ELSE TRUE)"
             : "(IF \(predicate) THEN TRUE ELSE \(guard_))"
         switch self {
@@ -165,54 +208,45 @@ private enum OrderedEvaluationSite {
 
 private struct DirectFoldOutcome {
     let name: String
-    let cell: String
+    let cell: TLASpelling
     let inputs: [OrderedEvaluationSite]
     let combinations: [OrderedEvaluationSite]
 
-    var value: String { "\(name).value" }
+    var value: TLASpelling { "\(name).value" }
 
-    private func reachedScope(otherwise: String) -> (prefix: String, suffix: String) {
-        let guards = inputs.map { "(IF \($0.guard_) THEN " }.joined()
-        let suffix = ")" + String(repeating: " ELSE \(otherwise))", count: inputs.count)
-        return (guards + "(LET \(name) == \(cell) IN ", suffix)
+    /// `body` where the fold's inputs were defined and its cell is bound to `name`.
+    func reached(_ body: TLASpelling, otherwise: TLASpelling = "FALSE") -> TLASpelling {
+        let bound: TLASpelling = "(LET \(name) == \(cell) IN \(body))"
+        return inputs.reversed().reduce(bound) { "(IF \($1.guard_) THEN \($0) ELSE \(otherwise))" }
     }
 
-    func reached(_ body: String, otherwise: String = "FALSE") -> String {
-        let scope = reachedScope(otherwise: otherwise)
-        return scope.prefix + body + scope.suffix
-    }
-
-    func successScope(otherwise: String = "FALSE") -> (prefix: String, suffix: String) {
-        let scope = reachedScope(otherwise: otherwise)
-        return (scope.prefix + "(IF \(name).site = 0 THEN ", " ELSE \(otherwise))" + scope.suffix)
-    }
-
-    func onSuccess(_ body: String, otherwise: String = "FALSE") -> String {
-        let scope = successScope(otherwise: otherwise)
-        return scope.prefix + body + scope.suffix
+    /// `body` where the fold also completed without a failure.
+    func onSuccess(_ body: TLASpelling, otherwise: TLASpelling = "FALSE") -> TLASpelling {
+        reached("(IF \(name).site = 0 THEN \(body) ELSE \(otherwise))", otherwise: otherwise)
     }
 }
 
 private struct FailureDefinition {
     let name: String
     let value: IRExpr
-    let defined: String?
+    let defined: TLASpelling?
     let fold: DirectFoldOutcome?
     let failures: [RenderedEvaluationFailure]
-    let choiceFailure: String?
+    let choiceFailure: TLASpelling?
 }
 
 struct RenderedEvaluationFailure {
     enum Payload {
         case noMatchingCase
-        case overflow(operation: NativeMachineEvaluationError.IntegerOperation, operands: String, before: String? = nil)
-        case divisionByZero(divisor: String)
-        case negativeModuloDivisor(divisor: String)
+        case overflow(operation: NativeMachineEvaluationError.IntegerOperation, operands: TLASpelling,
+                      before: TLASpelling? = nil)
+        case divisionByZero(divisor: TLASpelling)
+        case negativeModuloDivisor(divisor: TLASpelling)
         case functionArgumentOutsideDomain
-        case sequenceIndexOutOfBounds(operands: String)
+        case sequenceIndexOutOfBounds(operands: TLASpelling)
         case emptySequence
 
-        var operands: String? {
+        var operands: TLASpelling? {
             switch self {
             case .overflow(_, let operands, _), .divisionByZero(let operands),
                  .negativeModuloDivisor(let operands), .sequenceIndexOutOfBounds(let operands): operands
@@ -227,7 +261,7 @@ struct RenderedEvaluationFailure {
         }
 
         fileprivate func mapEvidence(
-            operands transform: (String) -> String, prefix: (String) -> String = { $0 }
+            operands transform: (TLASpelling) -> TLASpelling, prefix: (TLASpelling) -> TLASpelling = { $0 }
         ) -> Self {
             switch self {
             case .overflow(let operation, let operands, let before):
@@ -240,10 +274,10 @@ struct RenderedEvaluationFailure {
         }
     }
 
-    var predicate: String
+    var predicate: TLASpelling
     var payload: Payload
 
-    func withPredicate(_ transform: (String) -> String) -> Self {
+    func withPredicate(_ transform: (TLASpelling) -> TLASpelling) -> Self {
         var result = self
         result.predicate = transform(predicate)
         return result
@@ -254,7 +288,7 @@ struct RenderedActionFailures {
     typealias Sites = [RenderedEvaluationFailure]
 
     var sites: Sites
-    var history: String?
+    var history: TLASpelling?
 }
 
 private enum FiniteCandidateMembers {
@@ -310,15 +344,15 @@ struct CandidateFailureScope {
         let site: Int?
     }
 
-    private let resolve: (Projection, String, Int) throws -> String
+    private let resolve: (Projection, TLASpelling, Int) throws -> TLASpelling
 
-    init(action: CompiledAction, declare: @escaping ([BinderID], String) throws -> String) {
+    init(action: CompiledAction, declare: @escaping ([BinderID], TLASpelling) throws -> TLASpelling) {
         let parameters = action.guardOutlining?.choiceParameters ?? [:]
-        var calls: [Projection: String] = [:]
+        var calls: [Projection: TLASpelling] = [:]
         self.resolve = { projection, predicate, uses in
             if let call = calls[projection] { return call }
             guard let captures = parameters[projection.choice], uses > 1 else { return predicate }
-            let bytes = predicate.utf8.count
+            let bytes = predicate.text.utf8.count
             guard bytes >= 128, bytes > (1_024 - 1) / (uses - 1) else { return predicate }
             let call = try declare(captures, predicate)
             calls[projection] = call
@@ -326,7 +360,7 @@ struct CandidateFailureScope {
         }
     }
 
-    func reference(_ predicate: String, choice: BinderID, site: Int? = nil, uses: Int = 0) throws -> String {
+    func reference(_ predicate: TLASpelling, choice: BinderID, site: Int? = nil, uses: Int = 0) throws -> TLASpelling {
         try resolve(Projection(choice: choice, site: site), predicate, uses)
     }
 }
@@ -346,6 +380,8 @@ struct TLAEmitter {
     var modelValueSymbols: [String: String] = [:]
     var groupTotalRecordFields = false
     var shapeOperators: ShapeOperators?
+    /// The Swift `Int` range checks this module defines. The owner reserves every module name before rendering.
+    var swiftArithmetic: SwiftArithmeticOperators
     var configuredInt64: ConfiguredInt64?
     /// Names the author gave to resolved functions. The owner reserves them against generated names.
     var functionNames: [ResolvedFunctionID: String] = [:]
@@ -385,6 +421,10 @@ struct TLAEmitter {
         self.operators = operators
         self.actions = actions
         declaredNames = Set(layout.declarations(including: actions.map(\.declaration)).map(\.name))
+        swiftArithmetic = SwiftArithmeticOperators(reserving: reservedNames.union(declaredNames)
+            .union(bindings.binders.values).union(bindings.operatorNames.values)
+            .union(layout.variables.map(\.formalName)).union(layout.properties.map(\.formalName))
+            .union(actions.map(\.renderedName)).union(moduleNames.values))
         self.functions = functions
         self.enums = enums
         self.moduleNames = moduleNames
@@ -419,13 +459,13 @@ struct TLAEmitter {
 
     private(set) var guardCalls: [IRExpr: String] = [:]
 
-    mutating func outlineGuards(for action: CompiledAction) throws -> [String] {
+    mutating func outlineGuards(for action: CompiledAction) throws -> [TLASpelling] {
         guard let plan = action.guardOutlining else { return [] }
         var names = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
             .union(declaredNames).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName)).union(actions.map(\.renderedName))
         var operators: [Int: String] = [:]
-        var declarations: [String] = []
+        var declarations: [TLASpelling] = []
         func application(_ name: String, _ arguments: [BinderID]) throws -> String {
             try "\(name)(\(arguments.map(binderName).joined(separator: ", ")))"
         }
@@ -434,7 +474,7 @@ struct TLAEmitter {
             var name = "__SwiftTLACheckingGuard\(action.id.ordinal)_\(index)"
             while !names.insert(name).inserted { name += "_" }
             operators[index] = name
-            declarations.append(try "LOCAL \(application(name, definition.parameters)) == \(state(definition.predicate))")
+            declarations.append("LOCAL \(try application(name, definition.parameters)) == \(try stateSource(definition.predicate))")
         }
         for (site, call) in plan.calls {
             if let name = operators[call.definition] {
@@ -449,7 +489,7 @@ struct TLAEmitter {
     }
 
     private func guardSource(_ expression: IRExpr) throws -> TLAExpressionSource {
-        try guardCalls[expression].map(TLAExpressionSource.text) ?? stateSource(expression)
+        try guardCalls[expression].map(TLAExpressionSource.parsed) ?? stateSource(expression)
     }
 
     func checkingView(_ fragment: String) throws -> String {
@@ -554,7 +594,7 @@ struct TLAEmitter {
                 items: ConstantItemListSyntax(signatures))
             sections.append(.syntax([DeclSyntax(declaration)]))
         }
-        return try sections + (higherOrder + recursive).map { .rendered(try resolvedFunctionDefinition($0)) }
+        return try sections + (higherOrder + recursive).map { try .parsed(try resolvedFunctionDefinition($0)) }
     }
 
     /// The functions, each after every function in the list that it reaches through calls or the callbacks it passes.
@@ -750,29 +790,39 @@ struct TLAEmitter {
 
     func actionSource(_ expression: IRAction) throws -> TLAExpressionSource {
         var tasks = [ActionRenderingTask.expression(expression)]
-        var parts: [TLAExpressionSource] = []
+        var parts: [TLASourceTemplate.Piece] = []
         func schedule(_ values: [ActionRenderingTask]) {
             tasks.append(contentsOf: values.reversed())
         }
         while let task = tasks.popLast() {
             switch task {
             case .text(let value):
-                parts.append(.text(value))
+                parts.append(.literal(value))
             case .assemble(let compound, let start):
                 if let node = try compound.construct(parts[start...]) {
-                    parts.replaceSubrange(start..., with: [.syntax(node)])
+                    parts.replaceSubrange(start..., with: [.operand(.syntax(node))])
                 }
+            case .group(let start):
+                if !parts.isOneTree(from: start) {
+                    parts.replaceSubrange(start..., with: [.operand(try TLAExpressionSource.collapsing(parts[start...]))])
+                }
+            case .wrap(let start, let spelling):
+                guard let body = parts.tree(at: start), parts.count == start + 1 else {
+                    throw TLASyntaxAssemblyError(spelling: "an action body")
+                }
+                parts.replaceSubrange(start..., with: [.operand(try .assembled(spelling(body)))])
             case .expression(let action):
+                tasks.append(.group(start: parts.count))
                 switch action {
                 case .assign(let variable, let value):
                     let target = try variableName(variable)
                     if let outcome = try checkedCallOutcome(value) {
-                        parts.append(.text("\(outcome.successPrefix)\(target)' = \(outcome.local).value\(outcome.successSuffix)"))
+                        parts.append(.nested(outcome.onSuccess("\(target)' = \(outcome.local).value")))
                     } else if let fold = try directFoldOutcome(value, consumer: "assign\(variable.ordinal)") {
-                        parts.append(.text(fold.onSuccess("\(target)' = \(fold.value)")))
+                        parts.append(.nested(fold.onSuccess("\(target)' = \(fold.value)")))
                     } else {
-                        let reference = TLAExpressionSource.reference(target)
-                        let next = TLAExpressionSource.assembled("\(reference)'")
+                        let reference = try TLAExpressionSource.reference(target)
+                        let next = try TLAExpressionSource.assembled("\(reference)'")
                         let assignment = try next.infix(.equal, stateSource(value))
                         parts.append(try actionGuard(assignment, by: evaluationDefined(value)))
                     }
@@ -786,31 +836,31 @@ struct TLAEmitter {
                     if case .value(.boolean) = condition.operation {
                         rendered = predicate
                     } else {
-                        rendered = predicate.parenthesized().infix(.equal, .literal(.bool(true)))
+                        rendered = try predicate.parenthesized().infix(.equal, try .literal(.bool(true)))
                     }
-                    parts.append(actionGuard(rendered, by: defined))
+                    parts.append(try actionGuard(rendered, by: defined))
                 case .existsAction(let binder, let set, let body):
                     let defined = try evaluationDefined(set)
                     let name = try binderName(binder)
                     if let defined {
-                        parts.append(.text("(IF \(defined) THEN "))
+                        parts += [.literal("(IF "), .nested(defined), .literal(" THEN ")]
                     } else {
                         tasks.append(.assemble(.existential, start: parts.count))
                     }
-                    parts.append(.text("(\\E \(name) \\in "))
+                    parts.append(.literal("(\\E \(name) \\in "))
                     parts.append(try stateSource(set))
-                    parts.append(.text(": "))
+                    parts.append(.literal(": "))
                     schedule([.expression(body), .text(defined == nil ? ")" : ") ELSE FALSE)")])
                 case .ifElse(let condition, let then, let otherwise):
                     let defined = try evaluationDefined(condition)
                     if let defined {
-                        parts.append(.text("(IF \(defined) THEN "))
+                        parts += [.literal("(IF "), .nested(defined), .literal(" THEN ")]
                     } else {
                         tasks.append(.assemble(.conditional, start: parts.count))
                     }
-                    parts.append(.text("(IF "))
+                    parts.append(.literal("(IF "))
                     parts.append(try stateSource(condition))
-                    parts.append(.text(" THEN ("))
+                    parts.append(.literal(" THEN ("))
                     schedule([
                         .expression(then), .text(") ELSE ("), .expression(otherwise),
                         .text(defined == nil ? "))" : ")) ELSE FALSE)")
@@ -819,58 +869,55 @@ struct TLAEmitter {
                     let binder = definition.binder
                     if let outcome = try checkedBinding(binder, value, body) {
                         // Bind the value of the call that supplied the failure site and operands.
-                        parts.append(.text("\(outcome.successPrefix)LET \(try binderName(binder)) == \(outcome.local).value IN "))
-                        schedule([.expression(body), .text(outcome.successSuffix)])
+                        let name = try binderName(binder)
+                        tasks.append(.wrap(start: parts.count) { outcome.onSuccess("LET \(name) == \(outcome.local).value IN \($0)") })
+                        tasks.append(.expression(body))
                         continue
                     }
                     if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
                         let name = try binderName(binder)
-                        let reached = fold.successScope()
-                        parts.append(.text(reached.prefix + "(LET \(name) == \(fold.value) IN "))
-                        schedule([.expression(body), .text(")" + reached.suffix)])
+                        tasks.append(.wrap(start: parts.count) { fold.onSuccess("(LET \(name) == \(fold.value) IN \($0))") })
+                        tasks.append(.expression(body))
                         continue
                     }
                     let defined = try evaluationDefined(value)
                     let name = try binderName(binder)
                     if let defined {
-                        parts.append(.text("(IF \(defined) THEN "))
+                        parts += [.literal("(IF "), .nested(defined), .literal(" THEN ")]
                     } else {
                         tasks.append(.assemble(.definition, start: parts.count))
                     }
-                    parts.append(.text("(LET \(name) == "))
+                    parts.append(.literal("(LET \(name) == "))
                     parts.append(try stateSource(value))
-                    parts.append(.text(" IN "))
+                    parts.append(.literal(" IN "))
                     schedule([.expression(body), .text(defined == nil ? ")" : ") ELSE FALSE)")])
                 case .and(.guard_(let observation), let body)
                     where observation.booleanConstant == true && observation.authoredArmOffset != nil:
                     tasks.append(.expression(body))
                 case .and(let lhs, let rhs):
                     tasks.append(.assemble(.junction, start: parts.count))
-                    parts.append(.text("("))
+                    parts.append(.literal("("))
                     schedule([.expression(lhs), .text(" /\\ "), .expression(rhs), .text(")")])
                 case .or(let lhs, let rhs):
                     tasks.append(.assemble(.junction, start: parts.count))
-                    parts.append(.text("("))
+                    parts.append(.literal("("))
                     schedule([.expression(lhs), .text(" \\/ "), .expression(rhs), .text(")")])
                 }
             }
         }
-        if parts.count == 1 { return parts[0] }
-        // The compound action worklist leaves opaque checked scopes as fragments so that
-        // deep actions serialize once even when some children must stay in the legacy layout.
-        return .text(parts.map(\.description).joined())
+        return try TLAExpressionSource.collapsing(parts[...])
     }
 
-    private func actionGuard(_ body: TLAExpressionSource, by defined: String?) -> TLAExpressionSource {
+    private func actionGuard(_ body: TLAExpressionSource, by defined: TLASpelling?) throws -> TLAExpressionSource {
         guard let defined else { return body }
-        return TLAExpressionSource.text(defined).ifThen(body, otherwise: .literal(.bool(false)))
+        return try TLAExpressionSource.assembled(defined).ifThen(body, otherwise: .literal(.bool(false)))
     }
 
-    func choiceFailure(_ action: IRAction) throws -> String? {
+    func choiceFailure(_ action: IRAction) throws -> TLASpelling? {
         try failurePredicate(action, choicesOnly: true, sharing: nil)
     }
 
-    func anyFailurePredicate(_ action: IRAction, sharing scope: CandidateFailureScope? = nil) throws -> String? {
+    func anyFailurePredicate(_ action: IRAction, sharing scope: CandidateFailureScope? = nil) throws -> TLASpelling? {
         try failurePredicate(action, choicesOnly: false, sharing: scope)
     }
 
@@ -879,26 +926,26 @@ struct TLAEmitter {
     /// failure also suppresses a later choice failure in a disjunction.
     private func failurePredicate(
         _ root: IRAction, choicesOnly: Bool, sharing scope: CandidateFailureScope?
-    ) throws -> String? {
-        typealias Selection = (predicate: String, defined: String?)
+    ) throws -> TLASpelling? {
+        typealias Selection = (predicate: TLASpelling, defined: TLASpelling?)
         enum Task {
             case visit(IRAction)
             case bind(BinderID, IRExpr)
-            case exists(BinderID, IRExpr, IRAction, String?)
-            case guardBody(Selection, String?)
-            case branches(Selection, String?)
+            case exists(BinderID, IRExpr, IRAction, TLASpelling?)
+            case guardBody(Selection, TLASpelling?)
+            case branches(Selection, TLASpelling?)
             case conjunction(IRAction)
             case alternatives
-            case choices(String?)
+            case choices(TLASpelling?)
         }
-        func expression(_ value: IRExpr) throws -> String? {
+        func expression(_ value: IRExpr) throws -> TLASpelling? {
             try choicesOnly ? expressionChoiceFailure(value) : expressionAnyFailure(value)
         }
-        func guarded(_ predicate: String, by defined: String?) -> String {
+        func guarded(_ predicate: TLASpelling, by defined: TLASpelling?) -> TLASpelling {
             defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
         }
         var pending: [Task] = [.visit(root)]
-        var results: [String?] = []
+        var results: [TLASpelling?] = []
         while let task = pending.popLast() {
             switch task {
             case .visit(let node):
@@ -957,7 +1004,7 @@ struct TLAEmitter {
             case .bind(let binder, let value):
                 let body = results.removeLast()
                 if let fold = try directFoldOutcome(value, consumer: "define\(binder.ordinal)") {
-                    let bound = try body.map { "(LET \(try binderName(binder)) == \(fold.value) IN \($0))" }
+                    let bound = try body.map { (body: TLASpelling) -> TLASpelling in "(LET \(try binderName(binder)) == \(fold.value) IN \(body))" }
                     if choicesOnly {
                         results.append(bound.map { fold.onSuccess($0) })
                     } else {
@@ -975,14 +1022,14 @@ struct TLAEmitter {
                     results.append(failure)
                     continue
                 }
-                let bound = "(LET \(try binderName(binder)) == \(try state(value)) IN \(body))"
+                let bound: TLASpelling = "(LET \(try binderName(binder)) == \(try state(value)) IN \(body))"
                 results.append(disjunction(failure, guarded(bound, by: defined)))
             case .exists(let binder, let domain, let body, let failure):
                 guard let child = results.removeLast() else {
                     results.append(failure)
                     continue
                 }
-                let selected: String
+                let selected: TLASpelling
                 if choicesOnly {
                     selected = try firstFailingCandidate(binder, domain: domain, anyFailure: anyFailurePredicate(body),
                         selected: child, otherwise: "FALSE")
@@ -996,7 +1043,7 @@ struct TLAEmitter {
                     results.append(failure)
                     continue
                 }
-                let selected = choicesOnly
+                let selected: TLASpelling = choicesOnly
                     ? "((\(selection.predicate)) = TRUE /\\ \(body))"
                     : "(IF \(selection.predicate) THEN \(body) ELSE FALSE)"
                 results.append(disjunction(failure, guarded(selected, by: selection.defined)))
@@ -1007,7 +1054,7 @@ struct TLAEmitter {
                     results.append(failure)
                     continue
                 }
-                let branch = "(IF \(selection.predicate) THEN \(yes ?? "FALSE") ELSE \(no ?? "FALSE"))"
+                let branch: TLASpelling = "(IF \(selection.predicate) THEN \(yes ?? "FALSE") ELSE \(no ?? "FALSE"))"
                 results.append(disjunction(failure, guarded(branch, by: selection.defined)))
             case .conjunction(let lhs):
                 guard let right = results.removeLast() else { continue }
@@ -1054,14 +1101,14 @@ struct TLAEmitter {
         }
     }
 
-    private func expressionChoiceFailure(_ value: IRExpr) throws -> String? {
+    private func expressionChoiceFailure(_ value: IRExpr) throws -> TLASpelling? {
         if let sites = try orderedFallibleSites(value) { return choiceFailure(in: sites) }
         return try choiceDefined(value).map { "~(\($0))" }
     }
 
-    private func choiceFailure(in sites: [OrderedEvaluationSite]) -> String? {
+    private func choiceFailure(in sites: [OrderedEvaluationSite]) -> TLASpelling? {
         // On the first failed guard the choice verdict is known; later guards stay unevaluated.
-        var result: String?
+        var result: TLASpelling?
         for site in sites.reversed() {
             if case .choice(let guard_) = site {
                 result = result.map { "(IF \(guard_) THEN \($0) ELSE TRUE)" } ?? "~(\(guard_))"
@@ -1077,7 +1124,7 @@ struct TLAEmitter {
     ) throws -> RenderedActionFailures {
         typealias Failures = RenderedActionFailures
         typealias Sites = Failures.Sites
-        typealias Selection = (predicate: String, defined: String?)
+        typealias Selection = (predicate: TLASpelling, defined: TLASpelling?)
 
         struct ReachedWrite {
             let binder: BinderID
@@ -1085,7 +1132,7 @@ struct TLAEmitter {
             let name: String
             let arm: Int?
 
-            var record: String {
+            var record: TLASpelling {
                 "[binding |-> \(binder.ordinal), target |-> \(target.ordinal), value |-> \(name)]"
             }
         }
@@ -1098,12 +1145,12 @@ struct TLAEmitter {
             case guardBody(Selection, Sites)
             case conjunction(IRAction)
             case nextAlternative(IRAction, IRAction, CandidateFailureScope?)
-            case alternatives(String?)
+            case alternatives(TLASpelling?)
         }
 
         let source = "<<\(layout.variables.map(\.formalName).joined(separator: ", "))>>"
 
-        func combinedHistory(_ first: String?, _ second: String?) -> String? {
+        func combinedHistory(_ first: TLASpelling?, _ second: TLASpelling?) -> TLASpelling? {
             guard let first else { return second }
             guard let second else { return first }
             return first + " \\o " + second
@@ -1112,18 +1159,18 @@ struct TLAEmitter {
         func writeFailures(_ definition: FailureDefinition, at write: ReachedWrite, after prefix: [ReachedWrite]) -> Failures {
             guard !definition.failures.isEmpty || definition.choiceFailure != nil else { return .init(sites: []) }
             let branch = write.arm.map(String.init) ?? "<<>>"
-            let records = "<<\(prefix.map(\.record).joined(separator: ", "))>>"
-            let values = "<<\(prefix.map(\.name).joined(separator: ", "))>>"
-            func row(_ payload: String, when predicate: String) -> String {
-                let occurrence = "[source |-> \(source), action |-> \(ordinal), branch |-> \(branch), "
+            let records: TLASpelling = "<<\(prefix.map(\.record).spelling(separator: ", "))>>"
+            let values = TLASpelling(text: "<<\(prefix.map(\.name).joined(separator: ", "))>>")
+            func row(_ payload: TLASpelling, when predicate: TLASpelling) -> TLASpelling {
+                let occurrence: TLASpelling = "[source |-> \(source), action |-> \(ordinal), branch |-> \(branch), "
                     + "site |-> \(write.binder.ordinal), target |-> \(write.target.ordinal), payload |-> \(payload), "
                     + "before |-> \(records)]"
                 return "(IF \(predicate) THEN <<\(occurrence)>> ELSE <<>>)"
             }
-            var rows: [String] = []
+            var rows: [TLASpelling] = []
             let sites = definition.failures.map { failure in
                 var observed = failure
-                let payload: String
+                let payload: TLASpelling
                 switch failure.payload {
                 case .divisionByZero:
                     payload = "<<\"divisionByZero\">>"
@@ -1147,7 +1194,7 @@ struct TLAEmitter {
             if let choiceFailure = definition.choiceFailure {
                 rows.append(row("<<\"noSatisfyingChoice\">>", when: choiceFailure))
             }
-            return .init(sites: sites, history: rows.isEmpty ? nil : rows.joined(separator: " \\o "))
+            return .init(sites: sites, history: rows.isEmpty ? nil : rows.spelling(separator: " \\o "))
         }
 
         func quantified(_ binder: BinderID, _ domain: IRExpr, _ body: IRAction,
@@ -1206,9 +1253,9 @@ struct TLAEmitter {
             let fold = definition.fold
             let defined = definition.defined
             guard fold != nil || repeatable(definition.value) || defined != nil else { return observed }
-            let renderedValue = try fold?.value ?? state(definition.value)
-            func bind(_ body: String) -> String { "(LET \(definition.name) == \(renderedValue) IN \(body))" }
-            func onSuccessfulBinding(_ body: String, otherwise: String) -> String {
+            let renderedValue = try fold?.value ?? TLASpelling(stateSource(definition.value))
+            func bind(_ body: TLASpelling) -> TLASpelling { "(LET \(definition.name) == \(renderedValue) IN \(body))" }
+            func onSuccessfulBinding(_ body: TLASpelling, otherwise: TLASpelling) -> TLASpelling {
                 let bound = bind(body)
                 return fold?.onSuccess(bound, otherwise: otherwise) ?? defined.map {
                     "(IF \($0) THEN \(bound) ELSE \(otherwise))"
@@ -1230,17 +1277,19 @@ struct TLAEmitter {
         func selected(_ result: Sites, by selection: Selection, whenTrue: Bool) -> Sites {
             result.map {
                 $0.withPredicate { site in
-                    let predicate = whenTrue
+                    let predicate: TLASpelling = whenTrue
                         ? "(IF \(selection.predicate) THEN \(site) ELSE FALSE)"
                         : "(IF \(selection.predicate) THEN FALSE ELSE \(site))"
-                    return selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
+                    return selection.defined.map { (defined: TLASpelling) -> TLASpelling in
+                        "(IF \(defined) THEN \(predicate) ELSE FALSE)"
+                    } ?? predicate
                 }
             }
         }
 
-        func selectedHistory(_ yes: String?, _ no: String?, by selection: Selection) -> String? {
+        func selectedHistory(_ yes: TLASpelling?, _ no: TLASpelling?, by selection: Selection) -> TLASpelling? {
             guard yes != nil || no != nil else { return nil }
-            let selected = "(IF \(selection.predicate) THEN \(yes ?? "<<>>") ELSE \(no ?? "<<>>"))"
+            let selected: TLASpelling = "(IF \(selection.predicate) THEN \(yes ?? "<<>>") ELSE \(no ?? "<<>>"))"
             return selection.defined.map { "(IF \($0) THEN \(selected) ELSE <<>>)" } ?? selected
         }
 
@@ -1323,8 +1372,10 @@ struct TLAEmitter {
                 let body = results.removeLast()
                 let sites = body.sites.map {
                     $0.withPredicate { site in
-                        let predicate = "((\(selection.predicate)) = TRUE /\\ \(site))"
-                        return selection.defined.map { "(IF \($0) THEN \(predicate) ELSE FALSE)" } ?? predicate
+                        let predicate: TLASpelling = "((\(selection.predicate)) = TRUE /\\ \(site))"
+                        return selection.defined.map { (defined: TLASpelling) -> TLASpelling in
+                            "(IF \(defined) THEN \(predicate) ELSE FALSE)"
+                        } ?? predicate
                     }
                 }
                 results.append(.init(sites: failures + sites, history: selectedHistory(body.history, nil, by: selection)))
@@ -1332,11 +1383,11 @@ struct TLAEmitter {
                 let right = results.removeLast()
                 guard !right.sites.isEmpty || right.history != nil else { continue }
                 let left = results.removeLast()
-                let reachedRight = "(ENABLED (\(try self.action(lhs))))"
+                let reachedRight: TLASpelling = "(ENABLED (\(try self.action(lhs))))"
                 let sites = right.sites.map {
                     $0.withPredicate { "(\(reachedRight) /\\ \($0))" }
                 }
-                let history = right.history.map { "(IF \(reachedRight) THEN \($0) ELSE <<>>)" }
+                let history = right.history.map { (child: TLASpelling) -> TLASpelling in "(IF \(reachedRight) THEN \(child) ELSE <<>>)" }
                 results.append(.init(sites: left.sites + sites, history: combinedHistory(left.history, history)))
             case .nextAlternative(let lhs, let rhs, let scope):
                 pending.append(.alternatives(try anyFailurePredicate(lhs, sharing: scope)))
@@ -1353,15 +1404,15 @@ struct TLAEmitter {
         return results.removeLast()
     }
 
-    private func expressionAnyFailure(_ value: IRExpr) throws -> String? {
+    private func expressionAnyFailure(_ value: IRExpr) throws -> TLASpelling? {
         if let defined = try evaluationDefined(value), defined != "TRUE" { return "~(\(defined))" }
         let predicates = try expressionEvaluationFailures(value).map(\.predicate)
             + (try expressionChoiceFailure(value).map { [$0] } ?? [])
         guard !predicates.isEmpty else { return nil }
-        return predicates.count == 1 ? predicates[0] : "(\(predicates.joined(separator: " \\/ ")))"
+        return predicates.count == 1 ? predicates[0] : "(\(predicates.spelling(separator: " \\/ ")))"
     }
 
-    private func disjunction(_ first: String?, _ second: String) -> String {
+    private func disjunction(_ first: TLASpelling?, _ second: TLASpelling) -> TLASpelling {
         first.map { "(\($0) \\/ \(second))" } ?? second
     }
 
@@ -1527,25 +1578,24 @@ struct TLAEmitter {
     private struct FailingCandidates {
         let binding: String
         let set: String
-        let members: String
-        let least: String
+        let members: TLASpelling
+        let least: TLASpelling
         let history: String
 
-        func first(_ selected: String, otherwise: String) -> String {
-            "(LET \(set) == \(members) IN (IF \(set) = {} THEN \(otherwise) ELSE "
-                + "(LET \(binding) == \(least) IN \(selected))))"
+        func first(_ selected: TLASpelling, otherwise: TLASpelling) -> TLASpelling {
+            let scope: TLASpelling = "(LET \(set) == \(members) IN (IF \(set) = {} THEN \(otherwise) ELSE "
+            return scope + "(LET \(binding) == \(least) IN \(selected))))"
         }
 
-        func collecting(_ body: String) -> String {
-            "(LET RECURSIVE \(history)(_) "
-                + "\(history)(\(set)) == (IF \(set) = {} THEN <<>> ELSE "
-                + "(LET \(binding) == \(least) IN \(body) \\o \(history)(\(set) \\ {\(binding)}))) "
+        func collecting(_ body: TLASpelling) -> TLASpelling {
+            let definition: TLASpelling = "(LET RECURSIVE \(history)(_) \(history)(\(set)) == (IF \(set) = {} THEN <<>> ELSE "
+            return definition + "(LET \(binding) == \(least) IN \(body) \\o \(history)(\(set) \\ {\(binding)}))) "
                 + "IN \(history)(\(members)))"
         }
     }
 
     private func failingCandidates(
-        _ binder: BinderID, domain: IRExpr, anyFailure: String?
+        _ binder: BinderID, domain: IRExpr, anyFailure: TLASpelling?
     ) throws -> FailingCandidates {
         guard let failure = anyFailure else {
             throw CompilationDiagnostic(code: .unsupportedCanonicalCandidateOrder, stage: .rendering,
@@ -1567,18 +1617,18 @@ struct TLAEmitter {
         let failed = fresh("FailedCandidates")
         let first = fresh("FirstFailingCandidate")
         let earlier = fresh("EarlierCandidate")
-        let ordered: String
+        let ordered: TLASpelling
         if case .set(let memberType) = domain.resultType,
            let typedOrder = try canonicalLeastPredicate(memberType, first, earlier) {
-            ordered = typedOrder
+            ordered = TLASpelling(text: typedOrder)
         } else if let members = closedChoiceMembers(domain) ?? parameterChoiceMembers(domain) {
-            ordered = try rankedLeastPredicate(members, first, earlier)
+            ordered = TLASpelling(text: try rankedLeastPredicate(members, first, earlier))
         } else if case .set(let memberType) = domain.resultType,
                   let dynamicOrder = try canonicalLeastPredicate(memberType, first, earlier, dynamicStrings: true) {
-            ordered = dynamicOrder
+            ordered = TLASpelling(text: dynamicOrder)
         } else if case .set(let type) = domain.resultType, type == .array(.int) || type == .array(.bool) {
-            ordered = sequenceLeast(first, earlier, integerElements: type == .array(.int),
-                                    index: fresh("ChoiceIndex"), prefix: fresh("ChoicePrefix"))
+            ordered = TLASpelling(text: sequenceLeast(first, earlier, integerElements: type == .array(.int),
+                                    index: fresh("ChoiceIndex"), prefix: fresh("ChoicePrefix")))
         } else {
             throw CompilationDiagnostic(code: .unsupportedCanonicalCandidateOrder, stage: .rendering,
                 path: "actions.with[\(binder.ordinal)].domain",
@@ -1586,22 +1636,22 @@ struct TLAEmitter {
                 actual: "the state-dependent domain for \(bound) has type \(domain.resultType.swiftType) and no renderable total order",
                 nextSafeAction: "Use oneOf with an Int, Bool, finite enum, or finite configuration domain when the following statements can fail.")
         }
-        let least = "(CHOOSE \(first) \\in \(failed): \\A \(earlier) \\in \(failed): \(ordered))"
+        let least: TLASpelling = "(CHOOSE \(first) \\in \(failed): \\A \(earlier) \\in \(failed): \(ordered))"
         return try FailingCandidates(binding: bound, set: failed,
-            members: "{\(bound) \\in \(state(domain)): \(failure)}", least: least,
+            members: "{\(bound) \\in \(stateSource(domain)): \(failure)}", least: least,
             history: fresh("CandidateFailureHistory"))
     }
 
     private func firstFailingCandidate(
-        _ binder: BinderID, domain: IRExpr, anyFailure: String?, selected: String, otherwise: String
-    ) throws -> String {
+        _ binder: BinderID, domain: IRExpr, anyFailure: TLASpelling?, selected: TLASpelling, otherwise: TLASpelling
+    ) throws -> TLASpelling {
         try failingCandidates(binder, domain: domain, anyFailure: anyFailure).first(selected, otherwise: otherwise)
     }
 
-    private func selectedCondition(_ condition: IRExpr) throws -> (predicate: String, defined: String?)? {
+    private func selectedCondition(_ condition: IRExpr) throws -> (predicate: TLASpelling, defined: TLASpelling?)? {
         let defined = try evaluationDefined(condition)
         guard arithmeticTreeIsRepeatable(condition) || defined != nil else { return nil }
-        return (try state(condition), defined)
+        return (TLASpelling(try stateSource(condition)), defined)
     }
 
     private func checkedShapePredicate(_ shape: FormalValueShape, value: String,
@@ -1638,7 +1688,7 @@ struct TLAEmitter {
 
     func expressionEvaluationFailures(
         _ value: IRExpr, stateNames: [VariableID: String] = [:],
-        sharePrefix: ((String) -> String)? = nil
+        sharePrefix: ((TLASpelling) -> TLASpelling)? = nil
     ) throws -> [RenderedEvaluationFailure] {
         let sites = try orderedFallibleSites(value, stateNames: stateNames)
             ?? arithmeticSites(value, stateNames: stateNames)
@@ -1647,7 +1697,7 @@ struct TLAEmitter {
 
     private func foldEvaluationFailures(_ fold: DirectFoldOutcome) -> [RenderedEvaluationFailure] {
         let combinations = fold.combinations.enumerated().map { index, site in
-            site.observingFoldCell(fold.name, site: index + 1)
+            site.observingFoldCell(TLASpelling(text: fold.name), site: index + 1)
         }
         return renderEvaluationFailures(fold.inputs) + renderEvaluationFailures(combinations).map { failure in
             .init(predicate: fold.reached(failure.predicate),
@@ -1655,14 +1705,14 @@ struct TLAEmitter {
         }
     }
 
-    private func renderEvaluationFailures(_ sites: [OrderedEvaluationSite], sharePrefix: ((String) -> String)? = nil)
+    private func renderEvaluationFailures(_ sites: [OrderedEvaluationSite], sharePrefix: ((TLASpelling) -> TLASpelling)? = nil)
         -> [RenderedEvaluationFailure] {
         guard let lastFailure = sites.lastIndex(where: { site in
             if case .choice = site { return false }
             return true
         }) else { return [] }
         var failures: [RenderedEvaluationFailure] = []
-        var preceding: [String] = []
+        var preceding: [TLASpelling] = []
         for (index, site) in sites[...lastFailure].enumerated() {
             let payload: RenderedEvaluationFailure.Payload? = switch site {
             case .choice: nil
@@ -1690,7 +1740,7 @@ struct TLAEmitter {
 
     func evaluationDefined(
         _ value: IRExpr, stateNames: [VariableID: String] = [:]
-    ) throws -> String? {
+    ) throws -> TLASpelling? {
         if let sites = try orderedFallibleSites(value, stateNames: stateNames) {
             return evaluationDefined(by: sites)
         }
@@ -1698,11 +1748,11 @@ struct TLAEmitter {
             ?? arithmeticDefined(by: arithmeticSites(value, stateNames: stateNames))
     }
 
-    private func evaluationDefined(by sites: [OrderedEvaluationSite]) -> String {
+    private func evaluationDefined(by sites: [OrderedEvaluationSite]) -> TLASpelling {
         preceded("TRUE", by: sites.map(\.guard_))
     }
 
-    private func preceded(_ predicate: String, by guards: [String]) -> String {
+    private func preceded(_ predicate: TLASpelling, by guards: [TLASpelling]) -> TLASpelling {
         guards.reversed().reduce(predicate) { result, guard_ in
             "(IF \(guard_) THEN \(result) ELSE FALSE)"
         }
@@ -1737,12 +1787,14 @@ struct TLAEmitter {
         let hasFailures = !definition.sites.isEmpty || !argumentSites.isEmpty
         guard forArgument || hasFailures else { return nil }
         if hasFailures { checkedCalls.emitted.insert(id) }
-        let arguments = try value.children.map { child in
-            "[site |-> 0, operands |-> <<>>, value |-> \(try state(child, stateNames: stateNames))]"
+        let arguments = try value.children.map { child -> TLASpelling in
+            "[site |-> 0, operands |-> <<>>, value |-> \(try stateSource(child, stateNames: stateNames))]"
         } + definition.stateCaptures.map { id in
-            try stateNames[id] ?? variableName(id)
+            TLASpelling(try .parsed(stateNames[id] ?? variableName(id)))
         }
-        return CheckedCallOutcome(call: callSyntax(definition.name, arguments), local: definition.name + "Result",
+        let call: TLASpelling = arguments.isEmpty
+            ? TLASpelling(text: definition.name) : "\(definition.name)(\(arguments.spelling(separator: ", ")))"
+        return CheckedCallOutcome(call: call, local: definition.name + "Result",
             sites: definition.sites, argumentSites: argumentSites)
     }
 
@@ -1854,7 +1906,7 @@ struct TLAEmitter {
                     children.append(cell)
                 }
                 let names = children.map { _ in local() }
-                let operands = names.map { TLAExpressionSource.assembled("\(raw: $0).value") }
+                let operands = try names.map { try TLAExpressionSource.assembled("\(raw: $0).value") }
                 let isSwiftDivision = value.operation == .swiftQuotient || value.operation == .swiftRemainder
                 let expression: String
                 if isSwiftDivision {
@@ -1877,19 +1929,19 @@ struct TLAEmitter {
                     let sites = try signedDivisionSites(value.operation, dividend: operands[0], divisor: operands[1])
                     let failedSites = try sites.map { site in
                         switch site {
-                        case .divisionByZero(_, let divisor): return failed(.divisionByZero, operands: divisor)
-                        case .arithmetic(let operation, _, let operands): return failed(.arithmetic(operation), operands: operands)
+                        case .divisionByZero(_, let divisor): return failed(.divisionByZero, operands: divisor.text)
+                        case .arithmetic(let operation, _, let operands): return failed(.arithmetic(operation), operands: operands.text)
                         default: throw CompiledValueType.diagnostic("rendering.swiftArithmetic", "expected a signed division site")
                         }
                     }
                     result = zip(sites, failedSites).reversed().reduce(result) { remainder, site in
-                        "(IF \(site.0.guard_) THEN \(remainder) ELSE \(site.1))"
+                        "(IF \(site.0.guard_.text) THEN \(remainder) ELSE \(site.1))"
                     }
                 } else if [.add, .subtract, .multiply, .negate].contains(value.operation) {
                     guard value.resultType == .int else { return nil }
                     let operation = try arithmeticSite(value.operation, operands: operands)
-                    let failure = failed(.arithmetic(operation.operation), operands: operation.operands)
-                    result = "(IF \(operation.guard_) THEN \(result) ELSE \(failure))"
+                    let failure = failed(.arithmetic(operation.operation), operands: operation.operands.text)
+                    result = "(IF \(operation.guard_.text) THEN \(result) ELSE \(failure))"
                 }
                 let order = value.operation.evaluatesRightOperandFirst ? Array(children.indices.reversed()) : Array(children.indices)
                 return order.reversed().reduce(result) { bind(names[$1], children[$1], then: $0) }
@@ -2004,24 +2056,24 @@ struct TLAEmitter {
                     }
                 }
                 if let check = try sequenceCheck(shape, input: value.children[0], stateNames: stateNames) {
-                    return preceding + [.noMatchingCase(guard_: check)]
+                    return preceding + [.noMatchingCase(guard_: TLASpelling(text: check))]
                 }
-                let operand = try state(value.children[0], stateNames: stateNames)
-                return preceding + [.noMatchingCase(guard_: try checkedShapePredicate(shape,
-                    value: operand, sourceType: value.children[0].resultType))]
+                let operand = try stateSource(value.children[0], stateNames: stateNames)
+                return preceding + [.noMatchingCase(guard_: TLASpelling(text: try checkedShapePredicate(shape,
+                    value: operand.description, sourceType: value.children[0].resultType)))]
             case .ifThenElse:
                 guard value.children.count == 3,
                       let condition = try collect(value.children[0]),
                       let selected = try collect(value.children[1]),
                       let unselected = try collect(value.children[2]) else { return nil }
-                let predicate = try state(value.children[0], stateNames: stateNames)
+                let predicate = TLASpelling(try stateSource(value.children[0], stateNames: stateNames))
                 return condition + selected.map { $0.selected(by: predicate, whenTrue: true) }
                     + unselected.map { $0.selected(by: predicate, whenTrue: false) }
             case .and, .or:
                 guard value.children.count == 2,
                       let left = try collect(value.children[0]),
                       let right = try collect(value.children[1]) else { return nil }
-                let predicate = try state(value.children[0], stateNames: stateNames)
+                let predicate = TLASpelling(try stateSource(value.children[0], stateNames: stateNames))
                 return left + right.map {
                     $0.selected(by: predicate, whenTrue: value.operation == .and)
                 }
@@ -2038,8 +2090,8 @@ struct TLAEmitter {
                     guard let sites = try collect(child) else { return nil }
                     preceding += sites
                 }
-                let function = try state(value.children[0], stateNames: stateNames)
-                let argument = try state(value.children[1], stateNames: stateNames)
+                let function = try stateSource(value.children[0], stateNames: stateNames)
+                let argument = try stateSource(value.children[1], stateNames: stateNames)
                 return preceding + [.functionArgumentOutsideDomain(
                     guard_: "(\(argument) \\in DOMAIN (\(function)))")]
             case .tupleDynamicAccess, .tupleRemoving, .tuplePrefix:
@@ -2049,9 +2101,9 @@ struct TLAEmitter {
                     guard let sites = try collect(child) else { return nil }
                     preceding += sites
                 }
-                let sequence = try state(value.children[0], stateNames: stateNames)
-                let index = try state(value.children[1], stateNames: stateNames)
-                let defined = value.operation == .tuplePrefix
+                let sequence = try stateSource(value.children[0], stateNames: stateNames)
+                let index = try stateSource(value.children[1], stateNames: stateNames)
+                let defined: TLASpelling = value.operation == .tuplePrefix
                     ? "(\(index) <= Len(\(sequence)))"
                     : "(\(index) \\in DOMAIN (\(sequence)))"
                 return preceding + [.sequenceIndexOutOfBounds(
@@ -2064,11 +2116,11 @@ struct TLAEmitter {
                     guard let sites = try collect(child) else { return nil }
                     preceding += sites
                 }
-                let sequence = try state(value.children[0], stateNames: stateNames)
+                let sequence = try stateSource(value.children[0], stateNames: stateNames)
                 // A replacement checks its one index. A swap checks the first index, then the second.
                 let indices = value.operation == .tupleReplacing ? value.children[1...1] : value.children[1...2]
                 return try preceding + indices.map { child in
-                    let index = try state(child, stateNames: stateNames)
+                    let index = try stateSource(child, stateNames: stateNames)
                     return .sequenceIndexOutOfBounds(
                         guard_: "(\(index) \\in DOMAIN (\(sequence)))",
                         operands: "<<\(index), Len(\(sequence))>>")
@@ -2076,7 +2128,7 @@ struct TLAEmitter {
             case .tupleHead, .tupleTail:
                 guard value.children.count == 1,
                       let preceding = try collect(value.children[0]) else { return nil }
-                let sequence = try state(value.children[0], stateNames: stateNames)
+                let sequence = try stateSource(value.children[0], stateNames: stateNames)
                 return preceding + [.emptySequence(guard_: "Len(\(sequence)) > 0")]
             case .foldFunction(let fold):
                 guard let operands = try foldOperands(fold) else { return nil }
@@ -2096,13 +2148,13 @@ struct TLAEmitter {
                     guard let sites = try collect(child) else { return nil }
                     preceding += sites
                 }
-                let function = try state(value.children[0], stateNames: stateNames)
-                let domain = try state(value.children[1], stateNames: stateNames)
+                let function = try stateSource(value.children[0], stateNames: stateNames)
+                let domain = try stateSource(value.children[1], stateNames: stateNames)
                 preceding.append(.functionArgumentOutsideDomain(
                     guard_: "(\(domain) \\subseteq DOMAIN (\(function)))"))
-                let sum = try state(value, stateNames: stateNames)
-                let minimum = TLAValue.int(.min).description
-                let maximum = TLAValue.int(.max).description
+                let sum = try stateSource(value, stateNames: stateNames)
+                let minimum = try TLAExpressionSource.literal(.int(.min))
+                let maximum = try TLAExpressionSource.literal(.int(.max))
                 return preceding + [.arithmetic(operation: .summation,
                     guard_: "(\(sum) >= \(minimum) /\\ \(sum) <= \(maximum))",
                     operands: try sortedSummationOperands(value, stateNames: stateNames))]
@@ -2122,12 +2174,12 @@ struct TLAEmitter {
                     return try preceding + signedDivisionSites(value.operation, dividend: dividend, divisor: divisor)
                 case .modulo:
                     let divisor = try stateSource(value.children[1], stateNames: stateNames)
-                    let zero = TLAExpressionSource.literal(.int(0))
+                    let zero = try TLAExpressionSource.literal(.int(0))
                     let nonzero = try signedArithmeticNotEqual(divisor, zero)
-                    let positive = divisor.infix(.greaterThan, zero)
+                    let positive = try divisor.infix(.greaterThan, zero)
                     return preceding + [
-                        .divisionByZero(guard_: nonzero.description, divisor: divisor.description),
-                        .negativeModuloDivisor(guard_: positive.description, divisor: divisor.description)
+                        .divisionByZero(guard_: TLASpelling(nonzero), divisor: TLASpelling(divisor)),
+                        .negativeModuloDivisor(guard_: TLASpelling(positive), divisor: TLASpelling(divisor))
                     ]
                 default:
                     let site = try arithmeticSite(value, stateNames: stateNames)
@@ -2193,7 +2245,7 @@ struct TLAEmitter {
     private func foldFailureCell(
         _ fold: CompiledFold, sites: [OrderedEvaluationSite], ordinal: Int,
         stateNames: [VariableID: String], bindingRole: String = "cell"
-    ) throws -> (value: String, binding: String) {
+    ) throws -> (value: TLASpelling, binding: String) {
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
             .union(declaredNames).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName)).union(actions.map(\.renderedName))
@@ -2206,32 +2258,31 @@ struct TLAEmitter {
         let setup = name("setup"), suffix = name("suffix"), index = name("index")
         let previous = name("previous"), arguments = name("arguments"), returned = name("returned")
         let member = try binderName(fold.member), accumulator = try binderName(fold.accumulator)
-        let sequence = try state(fold.sequence, stateNames: stateNames)
-        let base = try state(fold.initial, stateNames: stateNames)
-        let body = try state(fold.body, stateNames: stateNames)
-        let success = "[site |-> 0, operands |-> <<>>, value |-> \(body)]"
-        let selected = sites.enumerated().reversed().reduce(success) { rest, item in
+        let sequence = try stateSource(fold.sequence, stateNames: stateNames)
+        let base = try stateSource(fold.initial, stateNames: stateNames)
+        let body = try stateSource(fold.body, stateNames: stateNames)
+        let success: TLASpelling = "[site |-> 0, operands |-> <<>>, value |-> \(body)]"
+        let selected = sites.enumerated().reversed().reduce(success) { rest, item -> TLASpelling in
             let (offset, site) = item
-            return "(IF \(site.guard_) THEN \(rest) ELSE [site |-> \(offset + 1), "
-                + "operands |-> \(site.operands ?? "<<>>"), value |-> <<>>])"
+            let operands = site.operands ?? "<<>>"
+            return "(IF \(site.guard_) THEN \(rest) ELSE [site |-> \(offset + 1), operands |-> \(operands), value |-> <<>>])"
         }
         let result = name("result")
         let position = foldPosition(fold.direction, index: index, sequence: "\(setup)[1]")
-        let cell = """
-        (CHOOSE \(result) \\in {(LET \(suffix)[\(index) \\in 1..(Len(\(setup)[1]) + 1)] ==
-            IF \(index) > Len(\(setup)[1]) THEN [site |-> 0, operands |-> <<>>, value |-> \(setup)[2]]
-            ELSE (CHOOSE \(returned) \\in {(LET \(previous) == \(arguments)[2]
-                  IN IF \(previous).site # 0 THEN \(previous)
-                     ELSE (LET \(member) == \(arguments)[1] \(accumulator) == \(previous).value
-                           IN \(selected))) : \(arguments) \\in {<<\(setup)[1][\(position)], \(suffix)[\(index) + 1]>>}} : TRUE)
-            IN \(suffix)[1]) : \(setup) \\in {<<\(sequence), \(base)>>}} : TRUE)
-        """.split(separator: "\n").joined(separator: " ")
+        // The cell is written on one line, with the indentation its layout once had.
+        let cell: TLASpelling = "(CHOOSE \(result) \\in {(LET \(suffix)[\(index) \\in 1..(Len(\(setup)[1]) + 1)] == "
+            + "    IF \(index) > Len(\(setup)[1]) THEN [site |-> 0, operands |-> <<>>, value |-> \(setup)[2]] "
+            + "    ELSE (CHOOSE \(returned) \\in {(LET \(previous) == \(arguments)[2] "
+            + "          IN IF \(previous).site # 0 THEN \(previous) "
+            + "             ELSE (LET \(member) == \(arguments)[1] \(accumulator) == \(previous).value "
+            + "                   IN \(selected))) : \(arguments) \\in {<<\(setup)[1][\(position)], \(suffix)[\(index) + 1]>>}} : TRUE) "
+            + "    IN \(suffix)[1]) : \(setup) \\in {<<\(sequence), \(base)>>}} : TRUE)"
         return (cell, name(bindingRole + "_"))
     }
 
     private func sortedSummationOperands(
         _ expression: IRExpr, stateNames: [VariableID: String] = [:]
-    ) throws -> String {
+    ) throws -> TLASpelling {
         let function = try state(expression.children[0], stateNames: stateNames)
         let domain = try state(expression.children[1], stateNames: stateNames)
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
@@ -2249,12 +2300,12 @@ struct TLAEmitter {
         let values = "{(\(function))[\(member)] : \(member) \\in (\(domain))}"
         let earlier = "{\(member) \\in (\(domain)) : (\(function))[\(member)] < \(candidate)}"
         let through = "{\(member) \\in (\(domain)) : (\(function))[\(member)] <= \(candidate)}"
-        return "[\(position) \\in 1..Cardinality(\(domain)) |-> "
+        return TLASpelling(text: "[\(position) \\in 1..Cardinality(\(domain)) |-> "
             + "(CHOOSE \(candidate) \\in \(values): "
-            + "Cardinality(\(earlier)) < \(position) /\\ \(position) <= Cardinality(\(through)))]"
+            + "Cardinality(\(earlier)) < \(position) /\\ \(position) <= Cardinality(\(through)))]")
     }
 
-    private func arithmeticDefined(by sites: [OrderedEvaluationSite]) -> String? {
+    private func arithmeticDefined(by sites: [OrderedEvaluationSite]) -> TLASpelling? {
         guard let first = sites.first else { return nil }
         return sites.count == 1 ? first.guard_ : evaluationDefined(by: sites)
     }
@@ -2282,23 +2333,18 @@ struct TLAEmitter {
     private func arithmeticSite(
         _ expression: IRExpr, stateNames: [VariableID: String] = [:]
     ) throws -> (
-        guard_: String, operands: String, operation: NativeMachineEvaluationError.IntegerOperation
+        guard_: TLASpelling, operands: TLASpelling, operation: NativeMachineEvaluationError.IntegerOperation
     ) {
         try arithmeticSite(expression.operation, operands: expression.children.map { try stateSource($0, stateNames: stateNames) })
     }
 
     private func arithmeticSite(
         _ computation: CompiledOperation, operands: [TLAExpressionSource]
-    ) throws -> (guard_: String, operands: String, operation: NativeMachineEvaluationError.IntegerOperation) {
-        let lhs = operands[0]
-        let payload = TLAExpressionSource.tuple(operands)
-        let swiftIntMinimum = TLAValue.int(.min).description
-        let swiftIntMaximum = TLAValue.int(.max).description
+    ) throws -> (guard_: TLASpelling, operands: TLASpelling, operation: NativeMachineEvaluationError.IntegerOperation) {
+        let payload = try TLAExpressionSource.tuple(operands)
         if case .negate = computation {
-            let small = "(\(lhs) >= -1000000000 /\\ \(lhs) <= 1000000000)"
-            return ("(IF \(small) THEN TRUE ELSE \(lhs) # \(swiftIntMinimum))", payload.description, .negation)
+            return (TLASpelling(try swiftArithmetic.check(.negate, operands)), TLASpelling(payload), .negation)
         }
-        let rhs = operands[1]
         if let configuredInt64 {
             let check: (String, NativeMachineEvaluationError.IntegerOperation)? = switch computation {
             case .add: (configuredInt64.canAdd, .addition)
@@ -2308,28 +2354,18 @@ struct TLAEmitter {
             }
             if let (name, operation) = check {
                 let guard_ = try TLAExpressionSource.reference(name).applying(operands)
-                return (guard_.description, payload.description, operation)
+                return (TLASpelling(guard_), TLASpelling(payload), operation)
             }
         }
-        let smallLimit = computation == .multiply ? 40000 : 1000000000
-        let small = "(\(lhs) >= -\(smallLimit) /\\ \(lhs) <= \(smallLimit) /\\ \(rhs) >= -\(smallLimit) /\\ \(rhs) <= \(smallLimit))"
-        let exact: String
-        let operation: NativeMachineEvaluationError.IntegerOperation
+        let check: (SwiftArithmeticOperators.Check, NativeMachineEvaluationError.IntegerOperation)
         switch computation {
-        case .add:
-            operation = .addition
-            exact = "(IF \(rhs) > 0 THEN \(lhs) <= \(swiftIntMaximum) - (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) >= \(swiftIntMinimum) - (\(rhs)) ELSE TRUE)"
-        case .subtract:
-            operation = .subtraction
-            exact = "(IF \(rhs) > 0 THEN \(lhs) >= \(swiftIntMinimum) + (\(rhs)) ELSE IF \(rhs) < 0 THEN \(lhs) <= \(swiftIntMaximum) + (\(rhs)) ELSE TRUE)"
-        case .multiply:
-            operation = .multiplication
-            let product = lhs.multiplying(rhs)
-            exact = "(\(product) >= \(swiftIntMinimum) /\\ \(product) <= \(swiftIntMaximum))"
+        case .add: check = (.add, .addition)
+        case .subtract: check = (.subtract, .subtraction)
+        case .multiply: check = (.multiply, .multiplication)
         default:
             throw CompiledValueType.diagnostic("rendering.arithmetic", "expected checked arithmetic")
         }
-        return ("(IF \(small) THEN TRUE ELSE \(exact))", payload.description, operation)
+        return (TLASpelling(try swiftArithmetic.check(check.0, operands)), TLASpelling(payload), check.1)
     }
 
     private func arithmeticTreeIsRepeatable(_ expression: IRExpr) -> Bool {
@@ -2348,7 +2384,7 @@ struct TLAEmitter {
 
     private func signedArithmeticNotEqual(_ lhs: TLAExpressionSource, _ rhs: TLAExpressionSource) throws -> TLAExpressionSource {
         // Operands that rely on the surrounding guard's precedence stay text.
-        TLAExpressionSource.assembled("\(lhs) # \(rhs)")
+        try TLAExpressionSource.assembled("\(lhs) # \(rhs)")
     }
 
     private func signedDivisionSites(_ operation: CompiledOperation, dividend: TLAExpressionSource,
@@ -2359,15 +2395,15 @@ struct TLAEmitter {
         let isSwift = operation == .swiftQuotient || operation == .swiftRemainder
         // TLC can decide this small-integer branch without constructing Int.min.
         let safeDividend = isSwift
-            ? dividend.infix(.greaterThanOrEqual, .literal(.int(-2_147_483_647)))
-                .ifThen(.literal(.bool(true)), otherwise: notMinimum)
+            ? try dividend.infix(.greaterThanOrEqual, try .literal(.int(-2_147_483_647)))
+                .ifThen(try .literal(.bool(true)), otherwise: notMinimum)
             : notMinimum
-        let noOverflow = ordinaryDivisor.ifThen(.literal(.bool(true)), otherwise: safeDividend)
+        let noOverflow = try ordinaryDivisor.ifThen(try .literal(.bool(true)), otherwise: safeDividend)
         return [
-            .divisionByZero(guard_: nonzero.description, divisor: divisor.description),
+            .divisionByZero(guard_: TLASpelling(nonzero), divisor: TLASpelling(divisor)),
             .arithmetic(operation: operation == .swiftRemainder ? .remainder : .division,
-                guard_: noOverflow.description,
-                operands: TLAExpressionSource.tuple([dividend, divisor]).description)
+                guard_: TLASpelling(noOverflow),
+                operands: TLASpelling(try TLAExpressionSource.tuple([dividend, divisor])))
         ]
     }
 
@@ -2384,10 +2420,7 @@ struct TLAEmitter {
     }
 
     private func typed(_ template: TLASourceTemplate) throws -> ExprSyntax {
-        guard let expression = TLAExpressionSource.assembled(template).expression else {
-            throw CompiledValueType.diagnostic("rendering.swiftArithmetic", "expected typed signed arithmetic")
-        }
-        return expression
+        try TLAExpressionSource.assembled(template).expression
     }
 
     private func swiftDivisionBody(_ operation: CompiledOperation, dividend: String, divisor: String,
@@ -2411,13 +2444,10 @@ struct TLAEmitter {
         let withResidue = try TLAExpressionSource.syntax(result).binding(remainder,
             to: .syntax(typed("\(lhs) % \(modulus)")))
         let withModulus = try withResidue.binding(magnitude, to: .syntax(typed("(\(absoluteDivisor))")))
-        guard let syntax = withModulus.expression else {
-            throw CompiledValueType.diagnostic("rendering.swiftArithmetic", "expected typed signed arithmetic")
-        }
-        return syntax
+        return withModulus.expression
     }
 
-    func choiceDefined(_ value: IRExpr, stateNames: [VariableID: String] = [:]) throws -> String? {
+    func choiceDefined(_ value: IRExpr, stateNames: [VariableID: String] = [:]) throws -> TLASpelling? {
         if case .not = value.operation, value.children.count == 1 {
             return try choiceDefined(value.children[0], stateNames: stateNames)
         }
@@ -2430,7 +2460,7 @@ struct TLAEmitter {
         let name = try binderName(binder)
         let domain = try stateSource(value.children[0], stateNames: stateNames)
         let predicate = try stateSource(value.children[1], stateNames: stateNames)
-        return try predicate.quantified(.existential, name: name, in: domain, spacedColon: true).description
+        return TLASpelling(try predicate.quantified(.existential, name: name, in: domain, spacedColon: true))
     }
 
     private func repeatable(_ expression: IRExpr) -> Bool {
@@ -2471,7 +2501,7 @@ struct TLAEmitter {
             if case .stutteringStep = claim.operation {
                 let action = try stateSource(claim)
                 let frame = try stateSource(claim.children[0]).parenthesized()
-                return TLAExpressionSource.assembled("[][\(action)]_\(frame)")
+                return try TLAExpressionSource.assembled("[][\(action)]_\(frame)")
             }
             return try stateSource(claim).prefixed(.always)
         case .eventually(let predicate):
@@ -2484,8 +2514,8 @@ struct TLAEmitter {
             return try stateSource(source.expression).infix(.leadsTo, stateSource(target.expression)).parenthesized()
         case .all(let conditions):
             let items = try conditions.map(temporalSource)
-            guard !items.isEmpty else { return .literal(.bool(true)) }
-            return TLAExpressionSource.joined(items, by: .and).parenthesized()
+            guard !items.isEmpty else { return try .literal(.bool(true)) }
+            return try TLAExpressionSource.joined(items, by: .and).parenthesized()
         case .conditional(let predicate, let yes, let no):
             return try stateSource(predicate.expression).ifThen(temporalSource(yes), otherwise: temporalSource(no))
         }
@@ -2536,21 +2566,21 @@ struct TLAEmitter {
         variables: [String],
         actionCalls: [CompiledActionCall: String]
     ) throws -> TLAExpressionSource {
-        let fields = variables.map(TLAExpressionSource.reference)
+        let fields = try variables.map(TLAExpressionSource.reference)
         let frame = try condition.projection.map { try stateSource($0).parenthesized() }
             ?? (fields.count == 1 ? fields[0] : .tuple(fields))
         let strength = condition.isStrong ? "SF_" : "WF_"
         func fair(_ action: TLAExpressionSource) throws -> TLAExpressionSource {
-            TLAExpressionSource.assembled("\(raw: strength)\(frame)(\(action))")
+            try TLAExpressionSource.assembled("\(raw: strength)\(frame)(\(action))")
         }
         let action: TLAExpressionSource
         switch condition.scope {
         case .next:
             if let value = condition.preserved {
                 let unchanged = try stateSource(value).parenthesized().prefixed(.unchanged, separator: " ")
-                action = TLAExpressionSource.reference("Next").infix(.and, unchanged)
+                action = try TLAExpressionSource.reference("Next").infix(.and, unchanged)
             } else {
-                action = .reference("Next")
+                action = try .reference("Next")
             }
         case .action(let id):
             action = try actionReferenceSource(id)
@@ -2558,11 +2588,11 @@ struct TLAEmitter {
             action = try TLAExpressionSource.joined(ids.map { try actionReferenceSource($0) }, by: .or).parenthesized()
         case .actionCall(let call):
             guard let name = actionCalls[call] else { throw missing("action", call.action.ordinal) }
-            action = .reference(name)
+            action = try .reference(name)
         case .eachAction(let id):
             let bindings = actions[id.ordinal].bindings
             let parameters = try bindings.map { try binderName($0.binder) }
-            let callee = TLAExpressionSource.reference(actions[id.ordinal].renderedName)
+            let callee = try TLAExpressionSource.reference(actions[id.ordinal].renderedName)
             var result = try fair(callee.applying(parameters.map(TLAExpressionSource.reference)))
             for (parameter, binding) in zip(parameters, bindings).reversed() {
                 result = try result.quantified(.universal, name: parameter, in: stateSource(binding.domain), spacedColon: false)
@@ -2589,7 +2619,7 @@ struct TLAEmitter {
                     let binding = actions[slot]
                     return (name: try binderName(binding.binder), domain: binding.domain)
                 }
-                let callee = TLAExpressionSource.reference(actions[member.action.ordinal].renderedName)
+                let callee = try TLAExpressionSource.reference(actions[member.action.ordinal].renderedName)
                 var call = try callee.applying(([outer] + suffix.map(\.name)).map(TLAExpressionSource.reference))
                 for argument in suffix.reversed() {
                     call = try call.quantified(.existential, name: argument.name,
@@ -2601,7 +2631,7 @@ struct TLAEmitter {
                 }
                 return call
             }
-            let actionGroup = calls.count == 1 ? calls[0] : TLAExpressionSource.joined(calls, by: .or).parenthesized()
+            let actionGroup = calls.count == 1 ? calls[0] : try TLAExpressionSource.joined(calls, by: .or).parenthesized()
             return try fair(actionGroup).quantified(.universal, name: outer, in: stateSource(actor.domain), spacedColon: false)
         }
         return try fair(action)
@@ -2729,17 +2759,17 @@ struct TLAEmitter {
     func stateSource(_ expression: IRExpr, stateNames: [VariableID: String] = [:]) throws -> TLAExpressionSource {
         var operand = expression
         while operand.operation == .convert { operand = operand.children[0] }
-        if let local = outlineValues[operand] { return .reference(local) }
-        if let input = outlineParameters[operand.operation] { return .reference(input) }
+        if let local = outlineValues[operand] { return try .parsed(local) }
+        if let input = outlineParameters[operand.operation] { return try .reference(input) }
         switch operand.operation {
         case .integerRange where configuredInt64 != nil:
             guard case .value(.integer(let lower)) = operand.children[0].operation,
                   case .value(.integer(let upper)) = operand.children[1].operation else {
                 throw CompiledValueType.diagnostic("rendering.int64", "expected literal bounds for an action domain")
             }
-            return ConfiguredInt64.actionDomain(lower, upper)
+            return try ConfiguredInt64.actionDomain(lower, upper)
         case .value(let value): return try literalSource(value)
-        case .stateVariable(let variable): return try .reference(stateNames[variable] ?? variableName(variable))
+        case .stateVariable(let variable): return try .parsed(stateNames[variable] ?? variableName(variable))
         case .boundValue(let binder): return try .reference(binderName(binder))
         default: return try compositeState(operand, stateNames: stateNames)
         }
@@ -2747,7 +2777,7 @@ struct TLAEmitter {
 
     private func compositeState(_ expression: IRExpr, stateNames: [VariableID: String]) throws -> TLAExpressionSource {
         var tasks = [StateRenderingTask.expression(expression)]
-        var parts: [TLAExpressionSource] = []
+        var parts: [TLASourceTemplate.Piece] = []
         let occupied = reservedNames.union(bindings.binders.values).union(bindings.operatorNames.values)
             .union(declaredNames).union(layout.variables.map(\.formalName))
             .union(layout.properties.map(\.formalName))
@@ -2773,8 +2803,8 @@ struct TLAEmitter {
         func scheduleCall(
             _ name: String, _ arguments: [IRExpr], captures: [TLAExpressionSource] = [],
             explicitEmptyList: Bool = false
-        ) {
-            tasks.append(.application(.reference(name), start: parts.count, explicitEmptyList: explicitEmptyList))
+        ) throws {
+            tasks.append(.application(try .reference(name), start: parts.count, explicitEmptyList: explicitEmptyList))
             tasks.append(contentsOf: captures.reversed().map(StateRenderingTask.source))
             tasks.append(contentsOf: arguments.reversed().map(StateRenderingTask.operand))
         }
@@ -2795,30 +2825,33 @@ struct TLAEmitter {
                     guard operands.count == 2 else {
                         throw CompiledValueType.diagnostic("rendering.int64", "expected two operands")
                     }
-                    scheduleCall(name, operands)
+                    try scheduleCall(name, operands)
                     return
                 }
             }
-            if operation.constructsExpression {
+            if operation.constructsExpression || operation.groupsPrefixSetOperands {
                 tasks.append(.construct(operation, start: parts.count))
                 tasks.append(contentsOf: operands.reversed().map(StateRenderingTask.operand))
                 return
             }
             let syntax = try operation.tlaSyntax(operandCount: operands.count,
                 binderName: binderName, recordName: { localName("record") })
-            for part in syntax.reversed() {
-                switch part {
-                case .text(let text): tasks.append(.text(text))
-                case .operand(let index): tasks.append(.expression(operands[index]))
-                }
-            }
+            tasks.append(.constructTemplate(syntax, start: parts.count))
+            tasks.append(contentsOf: operands.reversed().map(StateRenderingTask.operand))
         }
 
+        /// The fragments and operands that together spell one expression.
         func schedule(_ scheduled: [StateRenderingTask]) {
+            tasks.append(.group(start: parts.count))
             tasks.append(contentsOf: scheduled.reversed())
         }
 
-        func finishTemplate(_ template: [TLAExpressionPart], operands: [TLAExpressionSource]) {
+        /// Fragments of an enclosing group, such as one definition of a LET.
+        func scheduleFragments(_ scheduled: [StateRenderingTask]) {
+            tasks.append(contentsOf: scheduled.reversed())
+        }
+
+        func finishTemplate(_ template: [TLAExpressionPart], operands: [TLAExpressionSource]) throws {
             var source = TLASourceTemplate(stringLiteral: "")
             for part in template {
                 switch part {
@@ -2826,69 +2859,61 @@ struct TLAEmitter {
                 case .operand(let index): source.append(operands[index])
                 }
             }
-            if case .syntax(let syntax) = TLAExpressionSource.assembled(source) {
-                parts.append(.syntax(syntax))
-            } else {
-                // A legacy child or unsupported spelling keeps the original template and its operand order.
-                for part in template {
-                    switch part {
-                    case .text(let text): parts.append(.text(text))
-                    case .operand(let index): parts.append(operands[index])
-                    }
-                }
-            }
+            parts.append(try TLAExpressionSource.assembled(source))
         }
 
         while let task = tasks.popLast() {
             switch task {
             case .text(let text):
-                parts.append(.text(text))
+                parts.append(.literal(text))
             case .source(let source):
                 parts.append(source)
             case .operand(let member):
                 tasks.append(.finishOperand(start: parts.count))
                 tasks.append(.expression(member))
-            case .finishOperand(let start):
-                if parts.count != start + 1 {
-                    let text = parts[start...].map(\.description).joined()
-                    parts.replaceSubrange(start..., with: [.text(text)])
+            case .finishOperand(let start), .group(let start):
+                if !parts.isOneTree(from: start) {
+                    parts.replaceSubrange(start..., with: [.operand(try TLAExpressionSource.collapsing(parts[start...]))])
                 }
             case .construct(let operation, let start):
-                let operands = Array(parts[start...])
+                var operands = try parts.trees(from: start)
+                if operation.groupsPrefixSetOperands {
+                    operands = try operands.map { $0.isPrefixSetOperation ? try $0.parenthesized() : $0 }
+                }
                 parts.removeSubrange(start...)
                 if operation == .multiply, operands.count == 2 {
-                    parts.append(operands[0].multiplying(operands[1]).parenthesized())
+                    parts.append(try operands[0].multiplying(operands[1]).parenthesized())
                     continue
                 }
                 let template = try operation.tlaSyntax(operandCount: operands.count,
                     binderName: binderName, recordName: { localName("record") })
-                finishTemplate(template, operands: operands)
+                try finishTemplate(template, operands: operands)
             case .constructTemplate(let template, let start):
-                let operands = Array(parts[start...])
+                let operands = try parts.trees(from: start)
                 parts.removeSubrange(start...)
-                finishTemplate(template, operands: operands)
+                try finishTemplate(template, operands: operands)
             case .application(let callee, let start, let explicitEmptyList):
-                let application = try callee.applying(Array(parts[start...]), explicitEmptyList: explicitEmptyList)
-                parts.replaceSubrange(start..., with: [application])
+                let application = try callee.applying(parts.trees(from: start), explicitEmptyList: explicitEmptyList)
+                parts.replaceSubrange(start..., with: [.operand(application)])
             case .finishSignedArithmetic(let dividend, let divisor, let start):
-                // The worklist retains legacy operands as fragments. Collapse this
-                // span only when each input took one typed slot between its delimiters.
-                guard parts.count == start + 7, parts[start + 1].expression != nil, parts[start + 3].expression != nil else { continue }
-                let inner = try parts[start + 5].binding(divisor, to: parts[start + 3])
-                let division = try inner.binding(dividend, to: parts[start + 1])
-                parts.replaceSubrange(start..., with: [division])
+                guard parts.count == start + 7, let dividendValue = parts.tree(at: start + 1),
+                      let divisorValue = parts.tree(at: start + 3), let body = parts.tree(at: start + 5) else {
+                    throw TLASyntaxAssemblyError(spelling: "division by \(divisor)")
+                }
+                let inner = try body.binding(divisor, to: divisorValue)
+                let division = try inner.binding(dividend, to: dividendValue)
+                parts.replaceSubrange(start..., with: [.operand(division)])
             case .finishSet(let start):
                 let set: TLAExpressionSource
                 if let configuredInt64 {
-                    let keyed = try parts[start...].map { operand in
-                        if let syntax = operand.expression { return (try configuredInt64.checkingView(syntax), operand) }
-                        return (try configuredInt64.checkingView(operand.description), operand)
+                    let keyed = try parts.trees(from: start).map { operand in
+                        (try configuredInt64.checkingView(operand.expression), operand)
                     }
-                    set = .set(keyed.sorted { $0.0 < $1.0 }.map { $0.1 })
+                    set = try .set(keyed.sorted { $0.0 < $1.0 }.map { $0.1 })
                 } else {
-                    set = .orderedSet(Array(parts[start...]))
+                    set = try .orderedSet(parts.trees(from: start))
                 }
-                parts.replaceSubrange(start..., with: [set])
+                parts.replaceSubrange(start..., with: [.operand(set)])
             case .formalArgument(let argument):
                 switch argument {
                 case .value(let value): tasks.append(.expression(value))
@@ -2898,8 +2923,9 @@ struct TLAEmitter {
                 switch operation {
                 case .lambda(let id, _):
                     guard let lambda = operators[id] else { throw missing("lambda", id.ordinal) }
-                    parts.append(.text("LAMBDA \(try lambda.parameters.map(formalParameter).joined(separator: ", ")) : "))
-                    tasks.append(.expression(lambda.body))
+                    // A LAMBDA is an operator argument, not an expression of its own.
+                    scheduleFragments([.text("LAMBDA \(try lambda.parameters.map(formalParameter).joined(separator: ", ")) : "),
+                                       .expression(lambda.body)])
                 case .reference(let id, _):
                     parts.append(try .reference(operatorName(id)))
                 }
@@ -2907,28 +2933,28 @@ struct TLAEmitter {
                 let name = try operatorName(operation.id)
                 let parameters = try operation.parameters.map(formalParameter).joined(separator: ", ")
                 if let domain = operation.domain, case .value(let parameter, _) = operation.parameters.first {
-                    parts.append(.text("\(name)[\(try binderName(parameter)) \\in "))
-                    schedule([.expression(domain), .text("] == "), .expression(operation.body)])
+                    scheduleFragments([.text("\(name)[\(try binderName(parameter)) \\in "), .expression(domain),
+                                       .text("] == "), .expression(operation.body)])
                 } else {
-                    parts.append(.text("\(name)\(parameters.isEmpty ? "" : "(\(parameters))") == "))
+                    parts.append(.literal("\(name)\(parameters.isEmpty ? "" : "(\(parameters))") == "))
                     tasks.append(.expression(operation.body))
                 }
             case .checkedView(let shape, let sourceType, let start):
-                let operand = parts[start...].map(\.description).joined()
+                let operand = try TLAExpressionSource.collapsing(parts[start...])
                 parts.removeSubrange(start...)
                 var name = "_checkedValue"
                 let shapeNames = String(describing: shape)
-                while operand.contains(name) || shapeNames.contains(name) { name += "_" }
+                while operand.containsBinderSpelling(name) || shapeNames.contains(name) { name += "_" }
                 let predicate = try checkedShapePredicate(shape, value: name, sourceType: sourceType,
                     recordInput: groupTotalRecordFields ? sourceType : nil)
-                parts.append(.text("(LET \(name) == \(operand) IN CASE \(predicate) -> \(name))"))
+                parts.append(try .assembled("(LET \(raw: name) == \(operand) IN CASE \(raw: predicate) -> \(raw: name))"))
             case .expression(let expression):
-                if let local = outlineValues[expression] { parts.append(.reference(local)); continue }
+                if let local = outlineValues[expression] { parts.append(try .parsed(local)); continue }
                 if let index = expressionOutlines.uses[expression] {
                     let arguments = try expressionOutlines.definitions[index].inputs.map {
                         try stateSource($0, stateNames: stateNames)
                     }
-                    let callee = TLAExpressionSource.reference("\(outlinePrefix)\(index)")
+                    let callee = try TLAExpressionSource.reference("\(outlinePrefix)\(index)")
                     parts.append(try callee.applying(arguments, explicitEmptyList: true))
                     continue
                 }
@@ -2952,7 +2978,7 @@ struct TLAEmitter {
                 case .assertView(let shape):
                     let value = expression.children[0]
                     if let check = try sequenceCheck(shape, input: value, stateNames: stateNames) {
-                        parts.append(.text("(CASE \(check) -> \(try state(value, stateNames: stateNames)))"))
+                        parts.append(.literal("(CASE \(check) -> \(try state(value, stateNames: stateNames)))"))
                         continue
                     }
                     tasks.append(.checkedView(shape, sourceType: value.resultType, start: parts.count))
@@ -3032,22 +3058,22 @@ struct TLAEmitter {
                     try schedule(expression.operation, expression.children)
                 case .value, .stateVariable, .boundValue:
                     parts.append(try stateSource(expression, stateNames: stateNames))
-                case .integerSet: parts.append(.reference("Int"))
-                case .stringSet: parts.append(.reference("STRING"))
-                case .typeParameterValues(let name): parts.append(.reference(name))
+                case .integerSet: parts.append(try .reference("Int"))
+                case .stringSet: parts.append(try .reference("STRING"))
+                case .typeParameterValues(let name): parts.append(try .reference(name))
                 case .checkingRegister(let id):
                     parts.append(try TLAExpressionSource.reference("TLCGet").applying([.literal(.int(id.ordinal))]))
                 case .checkingLevel:
                     parts.append(try TLAExpressionSource.reference("TLCGet").applying([.literal(.string("level"))]))
                 case .checkingDiameter:
-                    parts.append(.assembled(#"TLCGet("stats").diameter"#))
+                    parts.append(try .assembled(#"TLCGet("stats").diameter"#))
                 case .setCheckingRegister(let id):
-                    tasks.append(.application(.reference("TLCSet"), start: parts.count, explicitEmptyList: false))
+                    tasks.append(.application(try .reference("TLCSet"), start: parts.count, explicitEmptyList: false))
                     tasks.append(.operand(expression.children[0]))
-                    tasks.append(.source(.literal(.int(id.ordinal))))
+                    tasks.append(.source(try .literal(.int(id.ordinal))))
                 case .controlLocation(let location):
                     guard let resolved = layout.controlLocation(location) else { throw missing("control location", location.ordinal) }
-                    parts.append(.literal(.string(resolved.formalName)))
+                    parts.append(try .literal(.string(resolved.formalName)))
                 case .operatorReference(let operation): parts.append(try .reference(operatorName(operation)))
                 case .enabledAction(let id):
                     if let argument = expression.children.first {
@@ -3080,8 +3106,7 @@ struct TLAEmitter {
                             } + (try functionStateParameters(id, stateNames: stateNames)).map {
                                 StateRenderingTask.text(try stateNames[$0] ?? variableName($0))
                             }
-                            parts.append(.text(name + "("))
-                            var separated: [StateRenderingTask] = []
+                            var separated: [StateRenderingTask] = [.text(name + "(")]
                             for (index, argument) in arguments.enumerated() {
                                 if index > 0 { separated.append(.text(", ")) }
                                 separated.append(argument)
@@ -3103,9 +3128,9 @@ struct TLAEmitter {
                         passed = Array(arguments.formals) + arguments.lexicalCaptures
                     } else { passed = operands }
                     let captures: [TLAExpressionSource] = try functionStateParameters(id, stateNames: stateNames).map {
-                        try .reference(stateNames[$0] ?? variableName($0))
+                        try .parsed(stateNames[$0] ?? variableName($0))
                     }
-                    scheduleCall(name, passed, captures: captures)
+                    try scheduleCall(name, passed, captures: captures)
                 case .checkedCall:
                     throw missing("resolved function", 0)
                 case .operatorApplication(.lambda(let id, _), let arguments):
@@ -3116,19 +3141,20 @@ struct TLAEmitter {
                         rendered.append(.formalArgument(argument))
                         rendered.append(.text(" IN "))
                     }
-                    parts.append(.text("("))
+                    rendered.insert(.text("("), at: 0)
                     rendered.append(.expression(lambda.body))
                     rendered.append(.text(")"))
                     schedule(rendered)
                 case .operatorApplication(.reference(let operation, _), let arguments):
-                    parts.append(.text(try operatorName(operation)))
-                    if arguments.isEmpty == false {
-                        var rendered: [StateRenderingTask] = []
+                    let name = try operatorName(operation)
+                    if arguments.isEmpty {
+                        parts.append(try .reference(name))
+                    } else {
+                        var rendered: [StateRenderingTask] = [.text(name + "(")]
                         for (index, argument) in arguments.enumerated() {
                             if index > 0 { rendered.append(.text(", ")) }
                             rendered.append(.formalArgument(argument))
                         }
-                        parts.append(.text("("))
                         rendered.append(.text(")"))
                         schedule(rendered)
                     }
@@ -3149,11 +3175,10 @@ struct TLAEmitter {
                         .filter { $0.isRecursive && $0.domain == nil }
                         .map(recursiveSignature)
                         .joined(separator: ", ")
-                    parts.append(.text("(LET "))
+                    var rendered: [StateRenderingTask] = [.text("(LET ")]
                     if recursiveDeclarations.isEmpty == false {
-                        parts.append(.text("RECURSIVE \(recursiveDeclarations)\n    "))
+                        rendered.append(.text("RECURSIVE \(recursiveDeclarations)\n    "))
                     }
-                    var rendered: [StateRenderingTask] = []
                     for (index, operation) in operations.enumerated() {
                         if index > 0 { rendered.append(.text("\n    ")) }
                         rendered.append(.localOperator(operation))
@@ -3176,22 +3201,21 @@ struct TLAEmitter {
                         body = try signedDivisionBody(dividend: dividend, divisor: divisor)
                     }
                     let start = parts.count
-                    parts.append(.text("(LET \(dividend) == "))
-                    schedule([.expression(expression.children[0]), .text(" IN (LET \(divisor) == "),
+                    schedule([.text("(LET \(dividend) == "), .expression(expression.children[0]), .text(" IN (LET \(divisor) == "),
                         .expression(expression.children[1]), .text(" IN "), .source(.syntax(body)), .text("))"),
                         .finishSignedArithmetic(dividend: dividend, divisor: divisor, start: start)])
                 case .foldFunction(let fold):
                     finiteCandidateCache.usesFoldRight = true
                     let member = try binderName(fold.member), accumulator = try binderName(fold.accumulator)
-                    parts.append(.text("\(foldRightNames["FoldRight"]!)(LAMBDA \(member), \(accumulator) : "))
+                    let head = StateRenderingTask.text("\(foldRightNames["FoldRight"]!)(LAMBDA \(member), \(accumulator) : ")
                     if fold.direction == .left {
                         let input = localName("reduceInput"), index = localName("reduceIndex")
                         let position = foldPosition(fold.direction, index: index, sequence: input)
                         let reverse = " IN [\(index) \\in 1..Len(\(input)) |-> \(input)[\(position)]])"
-                        schedule([.expression(fold.body), .text(", (LET \(input) == "), .expression(fold.sequence),
+                        schedule([head, .expression(fold.body), .text(", (LET \(input) == "), .expression(fold.sequence),
                                   .text(reverse + ", "), .expression(fold.initial), .text(")")])
                     } else {
-                        schedule([.expression(fold.body), .text(", "), .expression(fold.sequence), .text(", "),
+                        schedule([head, .expression(fold.body), .text(", "), .expression(fold.sequence), .text(", "),
                                   .expression(fold.initial), .text(")")])
                     }
                 case .choose(let binder) where expression.resultType == .int || expression.resultType == .bool
@@ -3219,8 +3243,7 @@ struct TLAEmitter {
                     } else {
                         throw CompiledValueType.diagnostic("rendering.choose", "choice has no finite member order")
                     }
-                    parts.append(.text("(LET \(candidates) == {\(member) \\in "))
-                    schedule([.expression(expression.children[0]), .text(" : "),
+                    schedule([.text("(LET \(candidates) == {\(member) \\in "), .expression(expression.children[0]), .text(" : "),
                         .expression(expression.children[1]),
                         .text("} IN (CHOOSE \(member) \\in \(candidates) : (\\A \(other) \\in \(candidates) : \(least))))")])
                 case .add, .subtract, .multiply, .modulo, .equal, .notEqual, .lessThan, .lessOrEqual, .greaterThan, .greaterOrEqual,
@@ -3237,8 +3260,7 @@ struct TLAEmitter {
                 }
             }
         }
-        if parts.count == 1 { return parts[0] }
-        return .text(parts.map(\.description).joined())
+        return try TLAExpressionSource.collapsing(parts[...])
     }
 
     private func choiceMembers(_ type: CompiledValueType) -> [CompiledValue]? {
@@ -3424,7 +3446,7 @@ struct TLAEmitter {
     func actionReferenceSource(_ id: ActionID, named operatorName: String? = nil) throws -> TLAExpressionSource {
         guard actions.indices.contains(id.ordinal) else { throw missing("action", id.ordinal) }
         let action = actions[id.ordinal]
-        let callee = TLAExpressionSource.reference(operatorName ?? action.renderedName)
+        let callee = try TLAExpressionSource.reference(operatorName ?? action.renderedName)
         guard !action.bindings.isEmpty else { return callee }
         let parameters = try action.bindings.map { try binderName($0.binder) }
         let domains = try action.bindings.map { binding in

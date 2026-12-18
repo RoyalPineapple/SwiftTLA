@@ -71,9 +71,9 @@ A complete module supplied to validation by an external producer uses `TLAModule
 
 Generated refinement names must be valid in a TLA+ definition. The linker resolves the target module and forwards the selected operator with a typed qualified reference. Mapping operands supplied as source cross the expression fragment boundary. A complete fragment becomes a typed substitution, including qualified operators within a nested expression.
 
-[Corpus conformance](../Tools/SyntaxConformance/README.md) checks strict typed parsing
-and exact byte reconstruction for roots and dependencies, with separate document and CFG checks.
-For each family, compare the whole bundle from the same input, including ordered imports
+Every generated expression is built as a TLAPlusSyntax tree: a template that does not
+read back as one expression with its operands' grouping is a compiler error, so there
+is no separate corpus parse check. For each family, compare the whole bundle from the same input, including ordered imports
 and configuration. Require equal bytes where formatting is unchanged and explain every
 difference. Check SANY and TLC independently, compare the complete configured labeled
 graphs for affected finite cases and check selected failures, fairness and outcomes.

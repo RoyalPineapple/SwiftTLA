@@ -50,66 +50,66 @@ struct TypeOKPredicate {
         case .int:
             guard !configuredIntegers else { return nil }
             needs.insert(.integers)
-            return value.membership(in: .reference("Int"))
+            return try value.membership(in: try .reference("Int"))
         case .bool:
-            return value.membership(in: .reference("BOOLEAN"))
+            return try value.membership(in: try .reference("BOOLEAN"))
         case .string, .controlLocation:
-            return value.membership(in: .reference("STRING"))
+            return try value.membership(in: try .reference("STRING"))
         case .parameter(let name):
             // The key type's configured set.
-            return value.membership(in: .reference(name))
+            return try value.membership(in: try .reference(name))
         case .finite(let members):
-            return membership(value, members)
+            return try membership(value, members)
         case .named(let name) where variants[name] != nil:
             return try Operand.reference(variantPredicateName(name)).applying([value])
         case .named(let name):
-            return enumerations[name].flatMap { membership(value, $0.sorted()) }
+            return try enumerations[name].flatMap { try membership(value, $0.sorted()) }
         case .set(let element):
             return try predicate(.reference(bound), element, depth: depth + 1, needs: &needs)
                 .map { try universally(bound, in: value, body: $0) }
         case .array(let element):
             needs.formUnion([.integers, .sequences])
-            let domain = value.domain
+            let domain = try value.domain
             let length = try Operand.reference("Len").applying([value])
-            let shape = domain.equal(to: length.rangeFromOne)
+            let shape = try domain.equal(to: length.rangeFromOne)
             guard let item = try predicate(value[.reference(bound)], element, depth: depth + 1, needs: &needs) else { return shape }
             let elements = try universally(bound, in: domain, body: item.parenthesized())
-            return shape.infix(.and, elements)
+            return try shape.infix(.and, elements)
         case .dictionary(let key, let element):
-            let index = Operand.reference(bound)
+            let index = try Operand.reference(bound)
             let parts = try [predicate(index, key, depth: depth + 1, needs: &needs),
                              predicate(value[index], element, depth: depth + 1, needs: &needs)].compactMap { $0 }
             guard !parts.isEmpty else { return nil }
-            return try universally(bound, in: value.domain, body: .joined(parts.map { $0.parenthesized() }, by: .and))
+            return try universally(bound, in: value.domain, body: .joined(parts.map { try $0.parenthesized() }, by: .and))
         case .record(let fields), .nominalRecord(_, let fields):
-            let names = fields.map { Operand.literal(.string($0.name)) }
-            let shape = value.domain.equal(to: .orderedSet(names))
+            let names = try fields.map { try Operand.literal(.string($0.name)) }
+            let shape = try value.domain.equal(to: try .orderedSet(names))
             let parts = try zip(names, fields).compactMap { name, field in
                 try predicate(value[name], field.type, depth: depth, needs: &needs)
             }
-            return .joined([shape] + parts.map { $0.parenthesized() }, by: .and)
+            return try .joined([shape] + parts.map { try $0.parenthesized() }, by: .and)
         case .tuple(let elements):
             let indices = elements.indices.map { Operand.syntax(.integer($0 + 1)) }
-            let shape = value.domain.equal(to: .set(indices))
+            let shape = try value.domain.equal(to: try .set(indices))
             let parts = try zip(indices, elements).compactMap { index, element in
                 try predicate(value[index], element, depth: depth, needs: &needs)
             }
-            return .joined([shape] + parts.map { $0.parenthesized() }, by: .and)
+            return try .joined([shape] + parts.map { try $0.parenthesized() }, by: .and)
         case .unknown, .modelValue, .union, .oneOf:
             // The rendered form of these depends on more than the type; no conjunct.
             return nil
         }
     }
 
-    private func membership(_ value: Operand, _ members: [CompiledValue]) -> Operand? {
+    private func membership(_ value: Operand, _ members: [CompiledValue]) throws -> Operand? {
         guard !members.isEmpty else { return nil }
         if configuredIntegers, members.contains(where: { if case .integer = $0 { true } else { false } }) { return nil }
         var written: [Operand] = []
         for member in members {
             guard let formalValue = literal(member) else { return nil }
-            written.append(.literal(formalValue))
+            written.append(try .literal(formalValue))
         }
-        return value.membership(in: .orderedSet(written))
+        return try value.membership(in: try .orderedSet(written))
     }
 
     private func universally(_ bound: String, in domain: Operand, body: Operand) throws -> Operand {
@@ -161,15 +161,15 @@ struct TypeOKPredicate {
         guard let variant = variants[name] else { return nil }
         let predicateName = variantPredicateName(name)
         let value = prefix + "Value"
-        let argument = Operand.reference(value)
-        let tag = Operand.literal(.string(variant.tagField))
+        let argument = try Operand.reference(value)
+        let tag = try Operand.literal(.string(variant.tagField))
         let disjuncts = try variant.cases.map { item -> String in
             let caseName = TLAValue.string(item.tag)
             guard !item.payload.isEmpty else {
                 let record = TLAValue.record(.init([.init(item.tagField, caseName)]))
-                return argument.equal(to: .literal(record)).description
+                return try argument.equal(to: try .literal(record)).description
             }
-            let fields = item.recordFieldNames.map { Operand.literal(.string($0)) }
+            let fields = try item.recordFieldNames.map { try Operand.literal(.string($0)) }
             var conjuncts = try [argument.domain.equal(to: .set(fields)), argument[tag].equal(to: .literal(caseName))]
             let reads: [Operand]
             if let labels = item.labels {
@@ -177,7 +177,7 @@ struct TypeOKPredicate {
             } else {
                 let values = try argument[.literal(.string(CompiledVariantCase.valuesField))]
                 let indices = item.payload.indices.map { Operand.syntax(.integer($0 + 1)) }
-                conjuncts.append(values.domain.equal(to: .set(indices)))
+                conjuncts.append(try values.domain.equal(to: try .set(indices)))
                 reads = try indices.map { try values[$0] }
             }
             conjuncts += try zip(reads, item.payload).compactMap { read, type in

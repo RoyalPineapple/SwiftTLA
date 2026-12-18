@@ -121,7 +121,7 @@ import Testing
             Issue.record("The emitted action must report overflow before the right operand is reached")
             return
         }
-        #expect(failures[1].predicate.contains("ELSE FALSE"))
+        #expect(failures[1].predicate.text.contains("ELSE FALSE"))
     }
 
     @Test("Generated checking exhausts the signed inputs and reaches independently expected outcomes")

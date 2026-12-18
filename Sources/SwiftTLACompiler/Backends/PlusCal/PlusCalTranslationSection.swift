@@ -14,7 +14,7 @@ struct RenderedSpecificationDefinition: Sendable, Equatable {
 
     func source(named name: String? = nil, startingWith initial: String = "Init") throws -> TLAModuleSource.Section {
         let variables = frame.count == 1 ? frame[0] : "<<\(frame.joined(separator: ", "))>>"
-        let stuttering = TLAExpressionSource.assembled("[][Next]_\(raw: variables)")
+        let stuttering = try TLAExpressionSource.assembled("[][Next]_\(raw: variables)")
         return try Self.definition(named: name ?? self.name, predicates: [.reference(initial), stuttering] + fairness)
     }
 
@@ -30,9 +30,7 @@ struct RenderedSpecificationDefinition: Sendable, Equatable {
                 path: "definitions.\(name)", expected: "an unreserved TLA+ identifier", actual: name,
                 nextSafeAction: "Choose a valid formal definition name.")
         }
-        // Legacy clauses arrive in their final layout and stay source.
-        let declares = predicates.allSatisfy { $0.expression != nil }
-        let section: (String) -> TLAModuleSource.Section = { text in declares ? .declaration(text) : .rendered(text) }
+        let section: (String) -> TLAModuleSource.Section = { .declaration($0) }
         switch predicates.count {
         case 0: return section("\(name) == \(junction == .and ? "TRUE" : "FALSE")")
         case 1: return section("\(name) == \(predicates[0])")
