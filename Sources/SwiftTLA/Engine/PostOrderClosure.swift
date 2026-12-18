@@ -102,27 +102,27 @@ package struct PostOrderClosure {
     package let roots: [Int]
 
     /// The position of each node in `preorder`, or zero for a node not entered.
-    package var discovered: [Int]
+    private(set) package var discovered: [Int]
     /// The position of each node on the stack, or zero for a node not on it.
-    package var onStack: [Int]
+    private(set) package var onStack: [Int]
     /// The position in `targets` of the edge each node read last.
-    package var cursor: [Int]
+    private(set) package var cursor: [Int]
     /// The position in `targets` of the edge each node was entered by; zero for the root.
-    package var foundBy: [Int]
+    private(set) package var foundBy: [Int]
     /// The nodes entered and not finished: positions 1 through `depth`.
-    package var stack: [Int]
-    package var depth: Int = 0
-    package var preorder: [Int] = []
-    package var order: [Int] = []
-    package var edges: [Int] = []
+    private(set) package var stack: [Int]
+    private(set) package var depth: Int = 0
+    private(set) package var preorder: [Int] = []
+    private(set) package var order: [Int] = []
+    private(set) package var edges: [Int] = []
     /// Roots read so far. The one read last is `roots[rootsRead]`.
-    package var rootsRead: Int = 0
+    private(set) package var rootsRead: Int = 0
     /// The node being entered, or the node a closing edge leads to.
-    package var candidate: Int = 0
+    private(set) package var candidate: Int = 0
     /// The position on the stack copied next into `cycle`.
-    package var copied: Int = 0
-    package var cycle: [Int] = []
-    package var pc: Location = .nextRoot
+    private(set) package var copied: Int = 0
+    private(set) package var cycle: [Int] = []
+    private(set) package var pc: Location = .nextRoot
 
     init(count: Int, offsets: [Int], targets: [Int], roots: [Int]) {
         self.count = count
@@ -438,7 +438,10 @@ package struct PostOrderClosure {
     }
 
     private func isEnabled(_ step: _EnabledStep) -> Swift.Bool {
-        Swift.preconditionFailure("Evaluate isEnabled(_:) through the generated machine.")
+        guard case .action(let action) = step else {
+            Swift.preconditionFailure("isEnabled(.next) is read only in a claim, through the generated machine.")
+        }
+        return SwiftTLA._authoredIsEnabled(action)
     }
 
     private static func _swiftTLACheckStorage() {
@@ -1045,26 +1048,14 @@ package struct PostOrderClosure {
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.discovered = state.state.discovered
-            _model.onStack = state.state.onStack
-            _model.cursor = state.state.cursor
-            _model.foundBy = state.state.foundBy
-            _model.stack = state.state.stack
-            _model.depth = state.state.depth
-            _model.preorder = state.state.preorder
-            _model.order = state.state.order
-            _model.edges = state.state.edges
-            _model.rootsRead = state.state.rootsRead
-            _model.candidate = state.state.candidate
-            _model.copied = state.state.copied
-            _model.cycle = state.state.cycle
-            _model.pc = state.state.pc
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`nextRoot`())
                 }) { _next in
@@ -1077,31 +1068,20 @@ package struct PostOrderClosure {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.discovered = state.state.discovered
-            _model.onStack = state.state.onStack
-            _model.cursor = state.state.cursor
-            _model.foundBy = state.state.foundBy
-            _model.stack = state.state.stack
-            _model.depth = state.state.depth
-            _model.preorder = state.state.preorder
-            _model.order = state.state.order
-            _model.edges = state.state.edges
-            _model.rootsRead = state.state.rootsRead
-            _model.candidate = state.state.candidate
-            _model.copied = state.state.copied
-            _model.cycle = state.state.cycle
-            _model.pc = state.state.pc
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
@@ -1114,31 +1094,20 @@ package struct PostOrderClosure {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.discovered = state.state.discovered
-            _model.onStack = state.state.onStack
-            _model.cursor = state.state.cursor
-            _model.foundBy = state.state.foundBy
-            _model.stack = state.state.stack
-            _model.depth = state.state.depth
-            _model.preorder = state.state.preorder
-            _model.order = state.state.order
-            _model.edges = state.state.edges
-            _model.rootsRead = state.state.rootsRead
-            _model.candidate = state.state.candidate
-            _model.copied = state.state.copied
-            _model.cycle = state.state.cycle
-            _model.pc = state.state.pc
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`enter`())
                 }) { _next in
@@ -1151,31 +1120,20 @@ package struct PostOrderClosure {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.discovered = state.state.discovered
-            _model.onStack = state.state.onStack
-            _model.cursor = state.state.cursor
-            _model.foundBy = state.state.foundBy
-            _model.stack = state.state.stack
-            _model.depth = state.state.depth
-            _model.preorder = state.state.preorder
-            _model.order = state.state.order
-            _model.edges = state.state.edges
-            _model.rootsRead = state.state.rootsRead
-            _model.candidate = state.state.candidate
-            _model.copied = state.state.copied
-            _model.cycle = state.state.cycle
-            _model.pc = state.state.pc
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`scan`())
                 }) { _next in
@@ -1188,31 +1146,20 @@ package struct PostOrderClosure {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.discovered = state.state.discovered
-            _model.onStack = state.state.onStack
-            _model.cursor = state.state.cursor
-            _model.foundBy = state.state.foundBy
-            _model.stack = state.state.stack
-            _model.depth = state.state.depth
-            _model.preorder = state.state.preorder
-            _model.order = state.state.order
-            _model.edges = state.state.edges
-            _model.rootsRead = state.state.rootsRead
-            _model.candidate = state.state.candidate
-            _model.copied = state.state.copied
-            _model.cycle = state.state.cycle
-            _model.pc = state.state.pc
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`leave`())
                 }) { _next in
@@ -1225,31 +1172,20 @@ package struct PostOrderClosure {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.discovered = state.state.discovered
-            _model.onStack = state.state.onStack
-            _model.cursor = state.state.cursor
-            _model.foundBy = state.state.foundBy
-            _model.stack = state.state.stack
-            _model.depth = state.state.depth
-            _model.preorder = state.state.preorder
-            _model.order = state.state.order
-            _model.edges = state.state.edges
-            _model.rootsRead = state.state.rootsRead
-            _model.candidate = state.state.candidate
-            _model.copied = state.state.copied
-            _model.cycle = state.state.cycle
-            _model.pc = state.state.pc
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`copy`())
                 }) { _next in
@@ -1262,12 +1198,39 @@ package struct PostOrderClosure {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
+            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
+            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
+            defer {
+                SwiftTLA._nativePublishBranchYields(&context, yields)
+            }
+
+            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
+                    try SwiftTLA._authoredStep($0.`Terminating`())
+                }) { _next in
+
+
+                let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
+                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
+                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
+                if retained {
+                    try visit(candidate)
+                }
+            }
+
+            return []
+        }
+        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> PostOrderClosure {
+            var _model = SwiftTLA._buildAuthoredModel {
+                PostOrderClosure(count: configuration.`count`, offsets: configuration.`offsets`, targets: configuration.`targets`, roots: configuration.`roots`)
+            }
             _model.discovered = state.state.discovered
             _model.onStack = state.state.onStack
             _model.cursor = state.state.cursor
@@ -1282,29 +1245,7 @@ package struct PostOrderClosure {
             _model.copied = state.state.copied
             _model.cycle = state.state.cycle
             _model.pc = state.state.pc
-            var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
-            var yields = SwiftTLA._nativeBranchYieldBuffer(context)
-            defer {
-                SwiftTLA._nativePublishBranchYields(&context, yields)
-            }
-            try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
-                    try SwiftTLA._authoredStep($0.`Terminating`())
-                }) { _next in
-
-
-                let candidate = Snapshot(state: State(discovered: _next.discovered, onStack: _next.onStack, cursor: _next.cursor, foundBy: _next.foundBy, stack: _next.stack, depth: _next.depth, preorder: _next.preorder, order: _next.order, edges: _next.edges, rootsRead: _next.rootsRead, candidate: _next.candidate, copied: _next.copied, cycle: _next.cycle, pc: _next.pc))
-                let retained = SwiftTLA._nativeInsertCandidate(&emitted, candidate)
-                SwiftTLA._nativeAppendBranchYield(&yields, arm: nil, retained: retained)
-                if retained {
-                    try visit(candidate)
-                }
-            }
-            return []
-        }
-        private static func _authoredModel(configuration: Configuration) -> PostOrderClosure {
-            SwiftTLA._buildAuthoredModel {
-                PostOrderClosure(count: configuration.`count`, offsets: configuration.`offsets`, targets: configuration.`targets`, roots: configuration.`roots`)
-            }
+            return _model
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1590,1992 +1531,28 @@ package struct PostOrderClosure {
             true
         }
         private static func _invariant0(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate0() && _predicate1()
-            }
-            func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate3() && _predicate4()
-            }
-            func _predicate3() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate5() && _predicate6()
-            }
-            func _predicate5() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate7() && _predicate8()
-            }
-            func _predicate7() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate9() && _predicate10()
-            }
-            func _predicate9() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate11() && _predicate12()
-            }
-            func _predicate11() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate13() && _predicate14()
-            }
-            func _predicate13() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate15() && _predicate16()
-            }
-            func _predicate15() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate17() && _predicate18()
-            }
-            func _predicate17() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate19() && _predicate20()
-            }
-            func _predicate19() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate21() && _predicate22()
-            }
-            func _predicate21() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate23() && _predicate24()
-            }
-            func _predicate23() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate25() && _predicate26()
-            }
-            func _predicate25() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.discovered), configuration.`count`))
-            }
-            func _predicate26() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.onStack), configuration.`count`))
-            }
-            func _predicate24() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.cursor), configuration.`count`))
-            }
-            func _predicate22() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.foundBy), configuration.`count`))
-            }
-            func _predicate20() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.stack), configuration.`count`))
-            }
-            func _predicate18() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeGreaterOrEqual(state.state.rootsRead, 0)
-            }
-            func _predicate16() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLessOrEqual(state.state.rootsRead, SwiftTLA._nativeCount(configuration.`roots`))
-            }
-            func _predicate14() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeGreaterOrEqual(state.state.depth, 0)
-            }
-            func _predicate12() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLessOrEqual(state.state.depth, configuration.`count`)
-            }
-            func _predicate10() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLessOrEqual(SwiftTLA._nativeCount(state.state.preorder), configuration.`count`)
-            }
-            func _predicate8() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLessOrEqual(SwiftTLA._nativeCount(state.state.order), SwiftTLA._nativeCount(state.state.preorder))
-            }
-            func _predicate6() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLessOrEqual(SwiftTLA._nativeCount(state.state.edges), SwiftTLA._nativeCount(configuration.`targets`))
-            }
-            func _predicate4() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLessOrEqual(SwiftTLA._nativeCount(state.state.cycle), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`count`
-                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                return _arithmetic2
-                        }()))
-            }
-            func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_51Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_51() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_51Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_51Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_52Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_52() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_52Value {
-                                                return value
-                                            }
-                                            let value = configuration.`count`
-                                            ___rangeEnd_52Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_51()), (try ___rangeEnd_52())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_51()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_52())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_number_50: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                func _predicate29() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate27() || _predicate28()
-                                }
-                                func _predicate27() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.discovered
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_50
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), 0))
-                                }
-                                func _predicate28() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate30() && _predicate31()
-                                }
-                                func _predicate30() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeGreaterOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.cursor
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_50
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = configuration.`offsets`
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_50
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()))
-                                }
-                                func _predicate31() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeLessOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.cursor
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_50
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = configuration.`offsets`
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_50
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()))
-                                }
-                                return try _predicate29()
-                            }())
-                    })
-            }
-            return try _predicate2()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`cursorsStayInRange`
         }
         private static func _invariant1(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate34() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate32() && _predicate33()
-            }
-            func _predicate32() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate35() && _predicate36()
-            }
-            func _predicate35() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate37() && _predicate38()
-            }
-            func _predicate37() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate39() || _predicate40()
-            }
-            func _predicate39() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.depth, 0))
-            }
-            func _predicate40() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = state.state.stack
-                let _sequenceIndex = 1
-                return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                            }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = configuration.`roots`
-                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.rootsRead
-                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                return _arithmetic4
-                                    }())
-                return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                            }())))
-            }
-            func _predicate38() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_54Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_54() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_54Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_54Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_55Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_55() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_55Value {
-                                                return value
-                                            }
-                                            let value = state.state.depth
-                                            ___rangeEnd_55Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_54()), (try ___rangeEnd_55())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_54()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_55())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_position_53: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                func _predicate43() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate41() && _predicate42()
-                                }
-                                func _predicate41() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.onStack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.stack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_53
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_53
-                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                }())))
-                                }
-                                func _predicate42() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.discovered
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.stack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_53
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                            }())
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), 0)
-                                }
-                                return try _predicate43()
-                            }())
-                    })
-            }
-            func _predicate36() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_57Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_57() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_57Value {
-                                        return value
-                                    }
-                                    let value = 2
-                                    ___rangeStart_57Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_58Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_58() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_58Value {
-                                                return value
-                                            }
-                                            let value = (SwiftTLA._nativeLess(2, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.depth
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }())) ? (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = state.state.depth
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                    }()) : 2)
-                                            ___rangeEnd_58Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_57()), (try ___rangeEnd_58())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_57()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_58())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_position_56: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                func _predicate46() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate44() && _predicate45()
-                                }
-                                func _predicate44() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate47() && _predicate48()
-                                }
-                                func _predicate47() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.foundBy
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.stack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_56
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                            }())
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = configuration.`offsets`
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.stack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_56
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 2
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                            }())
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()))
-                                }
-                                func _predicate48() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeLessOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.foundBy
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.stack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_56
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                            }())
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.cursor
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.stack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_56
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 2
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                            }())
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()))
-                                }
-                                func _predicate45() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = configuration.`targets`
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.foundBy
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.stack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_56
-                                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                                }())
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.stack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_56
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())))
-                                }
-                                return try _predicate46()
-                            }())
-                    })
-            }
-            func _predicate33() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_60Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_60() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_60Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_60Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_61Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_61() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_61Value {
-                                                return value
-                                            }
-                                            let value = configuration.`count`
-                                            ___rangeEnd_61Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_60()), (try ___rangeEnd_61())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_60()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_61())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_number_59: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                func _predicate51() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate49() || _predicate50()
-                                }
-                                func _predicate49() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.onStack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_59
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), 0))
-                                }
-                                func _predicate50() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate52() && _predicate53()
-                                }
-                                func _predicate52() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeLessOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.onStack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_59
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), state.state.depth)
-                                }
-                                func _predicate53() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.stack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.onStack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_59
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_59
-                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                }())))
-                                }
-                                return try _predicate51()
-                            }())
-                    })
-            }
-            return try _predicate34()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`stackIsAPathFromTheRoot`
         }
         private static func _invariant2(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate56() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate54() && _predicate55()
-            }
-            func _predicate54() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_63Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_63() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_63Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_63Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_64Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_64() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_64Value {
-                                                return value
-                                            }
-                                            let value = SwiftTLA._nativeCount(state.state.preorder)
-                                            ___rangeEnd_64Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_63()), (try ___rangeEnd_64())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_63()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_64())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_position_62: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                func _predicate59() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate57() && _predicate58()
-                                }
-                                func _predicate57() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.discovered
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.preorder
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_62
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_62
-                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                }())))
-                                }
-                                func _predicate58() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate60() || _predicate61()
-                                }
-                                func _predicate60() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate62() && _predicate63()
-                                }
-                                func _predicate62() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.foundBy
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.preorder
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_62
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), 0))
-                                }
-                                func _predicate63() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (try SwiftTLA._nativeContains((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                    var ___rangeStart_66Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                    func ___rangeStart_66() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                        if let value = ___rangeStart_66Value {
-                                                            return value
-                                                        }
-                                                        let value = 0
-                                                        ___rangeStart_66Value = value
-                                                        return value
-                                                    }
-                                                    return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                            var ___rangeEnd_67Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                            func ___rangeEnd_67() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                                if let value = ___rangeEnd_67Value {
-                                                                    return value
-                                                                }
-                                                                let value = state.state.rootsRead
-                                                                ___rangeEnd_67Value = value
-                                                                return value
-                                                            }
-                                                            return (SwiftTLA._nativeLess((try ___rangeStart_66()), (try ___rangeEnd_67())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_66()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_67())
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                            }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                                        }())
-                                                }())) { (_root_65: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                            (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                let _sequenceValue = configuration.`roots`
-                                                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _root_65
-                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                return _arithmetic2
-                                                                }())
-                                                return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                        }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                let _sequenceValue = state.state.preorder
-                                                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_62
-                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                return _arithmetic2
-                                                                }())
-                                                return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                        }())))
-                                        })
-                                }
-                                func _predicate61() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate64() && _predicate65()
-                                }
-                                func _predicate64() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate66() && _predicate67()
-                                }
-                                func _predicate66() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.foundBy
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.preorder
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_62
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                            }())
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), 0)
-                                }
-                                func _predicate67() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = configuration.`targets`
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.foundBy
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.preorder
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_62
-                                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                                }())
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.preorder
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_62
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())))
-                                }
-                                func _predicate65() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (try SwiftTLA._nativeContains((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                    var ___rangeStart_69Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                    func ___rangeStart_69() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                        if let value = ___rangeStart_69Value {
-                                                            return value
-                                                        }
-                                                        let value = 1
-                                                        ___rangeStart_69Value = value
-                                                        return value
-                                                    }
-                                                    return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                            var ___rangeEnd_70Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                            func ___rangeEnd_70() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                                if let value = ___rangeEnd_70Value {
-                                                                    return value
-                                                                }
-                                                                let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_62
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                    }())
-                                                                ___rangeEnd_70Value = value
-                                                                return value
-                                                            }
-                                                            return (SwiftTLA._nativeLess((try ___rangeStart_69()), (try ___rangeEnd_70())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_69()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_70())
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                            }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                                        }())
-                                                }())) { (_earlier_68: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                            (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                                    func _predicate70() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                                        return try _predicate68() && _predicate69()
-                                                    }
-                                                    func _predicate68() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                                        return SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.foundBy
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.preorder
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_62
-                                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                                }())
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                                        return _arithmetic4
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = configuration.`offsets`
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.preorder
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _earlier_68
-                                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                                        return _arithmetic4
-                                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                                }())
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                                        return _arithmetic4
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }()))
-                                                    }
-                                                    func _predicate69() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                                        return SwiftTLA._nativeLessOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.foundBy
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.preorder
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_62
-                                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                                }())
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                                        return _arithmetic4
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = configuration.`offsets`
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.preorder
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _earlier_68
-                                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                                        return _arithmetic4
-                                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                                }())
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }()))
-                                                    }
-                                                    return try _predicate70()
-                                                }())
-                                        })
-                                }
-                                return try _predicate59()
-                            }())
-                    })
-            }
-            func _predicate55() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_72Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_72() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_72Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_72Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_73Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_73() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_73Value {
-                                                return value
-                                            }
-                                            let value = configuration.`count`
-                                            ___rangeEnd_73Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_72()), (try ___rangeEnd_73())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_72()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_73())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_number_71: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                func _predicate73() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate71() && _predicate72()
-                                }
-                                func _predicate71() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeGreaterOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.discovered
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_71
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), 0)
-                                }
-                                func _predicate72() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeLessOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.discovered
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_71
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), SwiftTLA._nativeCount(state.state.preorder))
-                                }
-                                return try _predicate73()
-                            }())
-                    })
-            }
-            return try _predicate56()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`everyEnteredNodeIsARootOrFoundByAnEdge`
         }
         private static func _invariant3(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate76() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate74() && _predicate75()
-            }
-            func _predicate74() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_75Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_75() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_75Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_75Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_76Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_76() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_76Value {
-                                                return value
-                                            }
-                                            let value = SwiftTLA._nativeCount(state.state.edges)
-                                            ___rangeEnd_76Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_75()), (try ___rangeEnd_76())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_75()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_76())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_position_74: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                func _predicate79() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate77() && _predicate78()
-                                }
-                                func _predicate77() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try SwiftTLA._nativeCount(state.state.edges, where: { (_edge_77: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                                        (SwiftTLA._nativeEqual(_edge_77, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                            let _sequenceValue = state.state.edges
-                                                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_74
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                            return _arithmetic2
-                                                                            }())
-                                                            return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                    }())))
-                                                    })), 1))
-                                }
-                                func _predicate78() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (try SwiftTLA._nativeContains((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                    var ___rangeStart_79Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                    func ___rangeStart_79() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                        if let value = ___rangeStart_79Value {
-                                                            return value
-                                                        }
-                                                        let value = 0
-                                                        ___rangeStart_79Value = value
-                                                        return value
-                                                    }
-                                                    return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                            var ___rangeEnd_80Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                            func ___rangeEnd_80() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                                if let value = ___rangeEnd_80Value {
-                                                                    return value
-                                                                }
-                                                                let value = configuration.`count`
-                                                                ___rangeEnd_80Value = value
-                                                                return value
-                                                            }
-                                                            return (SwiftTLA._nativeLess((try ___rangeStart_79()), (try ___rangeEnd_80())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_79()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_80())
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                            }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                                        }())
-                                                }())) { (_number_78: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                            (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                                    func _predicate82() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                                        return try _predicate80() && _predicate81()
-                                                    }
-                                                    func _predicate80() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                                        return try _predicate83() && _predicate84()
-                                                    }
-                                                    func _predicate83() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                                        return SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.discovered
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_78
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }()), 0)
-                                                    }
-                                                    func _predicate84() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                                        return SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.edges
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_74
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = configuration.`offsets`
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_78
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }()))
-                                                    }
-                                                    func _predicate81() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                                        return SwiftTLA._nativeLessOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.edges
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_74
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.cursor
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_78
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }()))
-                                                    }
-                                                    return try _predicate82()
-                                                }())
-                                        })
-                                }
-                                return try _predicate79()
-                            }())
-                    })
-            }
-            func _predicate75() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_82Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_82() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_82Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_82Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_83Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_83() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_83Value {
-                                                return value
-                                            }
-                                            let value = configuration.`count`
-                                            ___rangeEnd_83Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_82()), (try ___rangeEnd_83())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_82()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_83())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_number_81: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                func _predicate87() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate85() || _predicate86()
-                                }
-                                func _predicate85() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.discovered
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_81
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), 0))
-                                }
-                                func _predicate86() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                    var ___rangeStart_85Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                    func ___rangeStart_85() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                        if let value = ___rangeStart_85Value {
-                                                            return value
-                                                        }
-                                                        let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = configuration.`offsets`
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_81
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                    }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                            }())
-                                                        ___rangeStart_85Value = value
-                                                        return value
-                                                    }
-                                                    return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                            var ___rangeEnd_86Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                            func ___rangeEnd_86() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                                if let value = ___rangeEnd_86Value {
-                                                                    return value
-                                                                }
-                                                                let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _sequenceValue = state.state.cursor
-                                                                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_81
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                            }())
-                                                                return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                    }())
-                                                                ___rangeEnd_86Value = value
-                                                                return value
-                                                            }
-                                                            return (SwiftTLA._nativeLess((try ___rangeStart_85()), (try ___rangeEnd_86())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_85()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_86())
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                            }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                                        }())
-                                                }())) { (_edge_84: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                            (try { (___sequence_87: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                                    (try { (___element_88: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                                            (try SwiftTLA._nativeContains(___sequence_87, where: { (_arrayElement: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                                                        (SwiftTLA._nativeEqual(_arrayElement, ___element_88))
-                                                                    }))
-                                                        }((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _edge_84
-                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                }())))
-                                                }(state.state.edges))
-                                        })
-                                }
-                                return try _predicate87()
-                            }())
-                    })
-            }
-            return try _predicate76()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`edgesHoldEachReadEdgeOnce`
         }
         private static func _invariant4(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate90() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate88() && _predicate89()
-            }
-            func _predicate88() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_91Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_91() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_91Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_91Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_92Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_92() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_92Value {
-                                                return value
-                                            }
-                                            let value = SwiftTLA._nativeCount(state.state.order)
-                                            ___rangeEnd_92Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_91()), (try ___rangeEnd_92())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_91()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_92())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_position_90: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                func _predicate93() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate91() && _predicate92()
-                                }
-                                func _predicate91() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate94() && _predicate95()
-                                }
-                                func _predicate94() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate96() && _predicate97()
-                                }
-                                func _predicate96() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.discovered
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.order
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_90
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                            }())
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), 0)
-                                }
-                                func _predicate97() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.onStack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.order
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_90
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), 0))
-                                }
-                                func _predicate95() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try SwiftTLA._nativeCount(state.state.order, where: { (_number_93: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                                        (SwiftTLA._nativeEqual(_number_93, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                            let _sequenceValue = state.state.order
-                                                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_90
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                            return _arithmetic2
-                                                                            }())
-                                                            return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                    }())))
-                                                    })), 1))
-                                }
-                                func _predicate92() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                    var ___rangeStart_95Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                    func ___rangeStart_95() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                        if let value = ___rangeStart_95Value {
-                                                            return value
-                                                        }
-                                                        let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = configuration.`offsets`
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.order
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_90
-                                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                                    }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                            }())
-                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                                        return _arithmetic4
-                                                                    }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                            }())
-                                                        ___rangeStart_95Value = value
-                                                        return value
-                                                    }
-                                                    return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                            var ___rangeEnd_96Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                            func ___rangeEnd_96() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                                if let value = ___rangeEnd_96Value {
-                                                                    return value
-                                                                }
-                                                                let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _sequenceValue = configuration.`offsets`
-                                                                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _sequenceValue = state.state.order
-                                                                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_90
-                                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                                            }())
-                                                                return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                                    }())
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                            }())
-                                                                return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                    }())
-                                                                ___rangeEnd_96Value = value
-                                                                return value
-                                                            }
-                                                            return (SwiftTLA._nativeLess((try ___rangeStart_95()), (try ___rangeEnd_96())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_95()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_96())
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                return _arithmetic2
-                                                                            }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                                        }())
-                                                }())) { (_edge_94: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                            (try SwiftTLA._nativeContains((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                            var ___rangeStart_98Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                            func ___rangeStart_98() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                                if let value = ___rangeStart_98Value {
-                                                                    return value
-                                                                }
-                                                                let value = 1
-                                                                ___rangeStart_98Value = value
-                                                                return value
-                                                            }
-                                                            return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                                    var ___rangeEnd_99Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                                    func ___rangeEnd_99() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                                        if let value = ___rangeEnd_99Value {
-                                                                            return value
-                                                                        }
-                                                                        let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_90
-                                                                                let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                                        return _arithmetic2
-                                                                            }())
-                                                                        ___rangeEnd_99Value = value
-                                                                        return value
-                                                                    }
-                                                                    return (SwiftTLA._nativeLess((try ___rangeStart_98()), (try ___rangeEnd_99())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_98()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_99())
-                                                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                        return _arithmetic2
-                                                                                    }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                                                }())
-                                                        }())) { (_earlier_97: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                                    (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = state.state.order
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _earlier_97
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                                        return _arithmetic4
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _sequenceValue = configuration.`targets`
-                                                        let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                        let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _edge_94
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                        return _arithmetic2
-                                                                        }())
-                                                        return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }())))
-                                                })
-                                        })
-                                }
-                                return try _predicate93()
-                            }())
-                    })
-            }
-            func _predicate89() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_101Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_101() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_101Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_101Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_102Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_102() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_102Value {
-                                                return value
-                                            }
-                                            let value = configuration.`count`
-                                            ___rangeEnd_102Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_101()), (try ___rangeEnd_102())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_101()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_102())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_number_100: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                func _predicate100() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate98() || _predicate99()
-                                }
-                                func _predicate98() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return try _predicate101() || _predicate102()
-                                }
-                                func _predicate101() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.discovered
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_100
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                        }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }()), 0))
-                                }
-                                func _predicate102() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.onStack
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_100
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), 0)
-                                }
-                                func _predicate99() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                    return (try { (___sequence_103: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                            (try { (___element_104: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                                    (try SwiftTLA._nativeContains(___sequence_103, where: { (_arrayElement: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                                                (SwiftTLA._nativeEqual(_arrayElement, ___element_104))
-                                                            }))
-                                                }((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _number_100
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                return _arithmetic2
-                                                        }())))
-                                        }(state.state.order))
-                                }
-                                return try _predicate100()
-                            }())
-                    })
-            }
-            return try _predicate90()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`finishedEdgesLeadToEarlierNodes`
         }
         private static func _invariant5(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate105() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate103() || _predicate104()
-            }
-            func _predicate103() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate106() || _predicate107()
-            }
-            func _predicate106() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Location = state.state.pc
-                let _recordRight: Location = Location.`done`
-                let _recordOrder = { (lhs: Location, rhs: Location) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return PostOrderClosure.Machine._nativeValueRank12(lhs) < PostOrderClosure.Machine._nativeValueRank12(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate107() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate108() && _predicate109()
-            }
-            func _predicate108() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate110() && _predicate111()
-            }
-            func _predicate110() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate112() && _predicate113()
-            }
-            func _predicate112() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate114() && _predicate115()
-            }
-            func _predicate114() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.cycle), 0))
-            }
-            func _predicate115() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.depth, 0))
-            }
-            func _predicate113() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.order), SwiftTLA._nativeCount(state.state.preorder)))
-            }
-            func _predicate111() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_107Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_107() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_107Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_107Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_108Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_108() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_108Value {
-                                                return value
-                                            }
-                                            let value = SwiftTLA._nativeCount(configuration.`roots`)
-                                            ___rangeEnd_108Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_107()), (try ___rangeEnd_108())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_107()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_108())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_position_106: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = state.state.discovered
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = configuration.`roots`
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_106
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                            return _arithmetic2
-                                                        }())
-                            return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())
-                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                            return _arithmetic4
-                                        }())
-                            return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }()), 0)
-                    })
-            }
-            func _predicate109() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_110Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_110() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_110Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_110Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_111Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_111() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_111Value {
-                                                return value
-                                            }
-                                            let value = SwiftTLA._nativeCount(state.state.preorder)
-                                            ___rangeEnd_111Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_110()), (try ___rangeEnd_111())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_110()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_111())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_position_109: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeStart_113Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeStart_113() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeStart_113Value {
-                                                return value
-                                            }
-                                            let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _sequenceValue = configuration.`offsets`
-                                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _sequenceValue = state.state.preorder
-                                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_109
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                                        }())
-                                            return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                            return _arithmetic4
-                                                        }())
-                                            return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())
-                                            ___rangeStart_113Value = value
-                                            return value
-                                        }
-                                        return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                var ___rangeEnd_114Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                func ___rangeEnd_114() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                    if let value = ___rangeEnd_114Value {
-                                                        return value
-                                                    }
-                                                    let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _sequenceValue = configuration.`offsets`
-                                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _sequenceValue = state.state.preorder
-                                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_109
-                                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                    return _arithmetic2
-                                                                                }())
-                                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                        }())
-                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                    return _arithmetic2
-                                                                }())
-                                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                        }())
-                                                    ___rangeEnd_114Value = value
-                                                    return value
-                                                }
-                                                return (SwiftTLA._nativeLess((try ___rangeStart_113()), (try ___rangeEnd_114())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_113()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_114())
-                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                    return _arithmetic2
-                                                                }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                            }())
-                                    }())) { (_edge_112: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.discovered
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = configuration.`targets`
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _edge_112
-                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                                }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                        }())
-                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                    let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                    let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                    return _arithmetic4
-                                                }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }()), 0)
-                            })
-                    })
-            }
-            func _predicate104() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate116() && _predicate117()
-            }
-            func _predicate116() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate118() && _predicate119()
-            }
-            func _predicate118() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate120() && _predicate121()
-            }
-            func _predicate120() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeGreaterOrEqual(SwiftTLA._nativeCount(state.state.cycle), 2)
-            }
-            func _predicate121() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = state.state.cycle
-                let _sequenceIndex = 1
-                return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                            }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _sequenceValue = state.state.cycle
-                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(state.state.cycle)
-                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                        let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                        let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                return _arithmetic4
-                                    }())
-                return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                            }())))
-            }
-            func _predicate119() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_116Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_116() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_116Value {
-                                        return value
-                                    }
-                                    let value = 0
-                                    ___rangeStart_116Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_117Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_117() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_117Value {
-                                                return value
-                                            }
-                                            let value = SwiftTLA._nativeCount(state.state.cycle)
-                                            ___rangeEnd_117Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_116()), (try ___rangeEnd_117())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_116()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_117())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_position_115: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        SwiftTLA._nativeGreater((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = state.state.onStack
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _sequenceValue = state.state.cycle
-                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_115
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                            return _arithmetic2
-                                                        }())
-                            return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())
-                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                            return _arithmetic4
-                                        }())
-                            return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                }()), 0)
-                    })
-            }
-            func _predicate117() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                var ___rangeStart_119Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                func ___rangeStart_119() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                    if let value = ___rangeStart_119Value {
-                                        return value
-                                    }
-                                    let value = 1
-                                    ___rangeStart_119Value = value
-                                    return value
-                                }
-                                return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeEnd_120Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeEnd_120() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeEnd_120Value {
-                                                return value
-                                            }
-                                            let value = SwiftTLA._nativeCount(state.state.cycle)
-                                            ___rangeEnd_120Value = value
-                                            return value
-                                        }
-                                        return (SwiftTLA._nativeLess((try ___rangeStart_119()), (try ___rangeEnd_120())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_119()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_120())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                            return _arithmetic2
-                                                        }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                    }())
-                            }())) { (_position_118: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                        (try SwiftTLA._nativeContains((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                        var ___rangeStart_122Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                        func ___rangeStart_122() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                            if let value = ___rangeStart_122Value {
-                                                return value
-                                            }
-                                            let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _sequenceValue = configuration.`offsets`
-                                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _sequenceValue = state.state.cycle
-                                            let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                            let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_118
-                                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                            return _arithmetic4
-                                                                        }())
-                                            return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                }())
-                                                            let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                            let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                            let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                            return _arithmetic4
-                                                        }())
-                                            return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                }())
-                                            ___rangeStart_122Value = value
-                                            return value
-                                        }
-                                        return (try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
-                                                var ___rangeEnd_123Value: SwiftTLA.TLAValue.IntegerLiteralType?
-                                                func ___rangeEnd_123() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
-                                                    if let value = ___rangeEnd_123Value {
-                                                        return value
-                                                    }
-                                                    let value = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _sequenceValue = configuration.`offsets`
-                                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _sequenceValue = state.state.cycle
-                                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_118
-                                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                                                    let _arithmetic3: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                                    let _arithmetic4: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic2, _arithmetic3)
-                                                    return _arithmetic4
-                                                                                }())
-                                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                                        }())
-                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                                    return _arithmetic2
-                                                                }())
-                                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                                        }())
-                                                    ___rangeEnd_123Value = value
-                                                    return value
-                                                }
-                                                return (SwiftTLA._nativeLess((try ___rangeStart_122()), (try ___rangeEnd_123())) ? (try SwiftTLA._nativeIntegerRange((try ___rangeStart_122()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = (try ___rangeEnd_123())
-                                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntSubtract(_arithmetic0, _arithmetic1)
-                                                    return _arithmetic2
-                                                                }()))) : (try SwiftTLA._nativeIntegerRange(1, 0)))
-                                            }())
-                                    }())) { (_edge_121: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = configuration.`targets`
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _edge_121
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _sequenceValue = state.state.cycle
-                                    let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
-                                    let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _position_118
-                                                        let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
-                                                        let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
-                                    return _arithmetic2
-                                                    }())
-                                    return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                            }())))
-                            })
-                    })
-            }
-            return try _predicate105()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`finishedRunHasAnOrderOrACycle`
         }
         public static var invariantProperties: [Property] {
             [.cursorsStayInRange, .stackIsAPathFromTheRoot, .everyEnteredNodeIsARootOrFoundByAnEdge, .edgesHoldEachReadEdgeOnce, .everyEdgeOfAFinishedNodeLeadsToAnEarlierOne, .finishedRunHasAnOrderOrACycle]
@@ -3639,28 +1616,28 @@ package struct PostOrderClosure {
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    func _predicate124() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate122() && _predicate123()
+                    func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try _predicate0() && _predicate1()
                     }
-                    func _predicate122() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate125() && _predicate126()
+                    func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try _predicate3() && _predicate4()
                     }
-                    func _predicate125() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate127() && _predicate128()
+                    func _predicate3() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try _predicate5() && _predicate6()
                     }
-                    func _predicate127() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate129() && _predicate130()
+                    func _predicate5() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try _predicate7() && _predicate8()
                     }
-                    func _predicate129() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate131() && _predicate132()
+                    func _predicate7() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try _predicate9() && _predicate10()
                     }
-                    func _predicate131() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate133() && _predicate134()
+                    func _predicate9() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try _predicate11() && _predicate12()
                     }
-                    func _predicate133() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate11() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return SwiftTLA._nativeGreaterOrEqual(configuration.`count`, 0)
                     }
-                    func _predicate134() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate12() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(configuration.`offsets`), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                         let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`count`
                                         let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
@@ -3668,14 +1645,14 @@ package struct PostOrderClosure {
                         return _arithmetic2
                                     }())))
                     }
-                    func _predicate132() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate10() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                         let _sequenceValue = configuration.`offsets`
                         let _sequenceIndex = 1
                         return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                     }()), 0))
                     }
-                    func _predicate130() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate8() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                         let _sequenceValue = configuration.`offsets`
                         let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -3687,7 +1664,7 @@ package struct PostOrderClosure {
                         return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                     }()), SwiftTLA._nativeCount(configuration.`targets`)))
                     }
-                    func _predicate128() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate6() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
                                         var ___rangeStart_125Value: SwiftTLA.TLAValue.IntegerLiteralType?
                                         func ___rangeStart_125() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
@@ -3739,7 +1716,7 @@ package struct PostOrderClosure {
                                         }()))
                             })
                     }
-                    func _predicate126() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate4() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
                                         var ___rangeStart_128Value: SwiftTLA.TLAValue.IntegerLiteralType?
                                         func ___rangeStart_128() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
@@ -3769,10 +1746,10 @@ package struct PostOrderClosure {
                                             }())
                                     }())) { (_position_127: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                 (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        func _predicate137() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return try _predicate135() && _predicate136()
+                                        func _predicate15() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                            return try _predicate13() && _predicate14()
                                         }
-                                        func _predicate135() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                        func _predicate13() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                             return SwiftTLA._nativeGreaterOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                             let _sequenceValue = configuration.`targets`
                                             let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -3784,7 +1761,7 @@ package struct PostOrderClosure {
                                             return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                                     }()), 1)
                                         }
-                                        func _predicate136() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                        func _predicate14() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                             return SwiftTLA._nativeLessOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                             let _sequenceValue = configuration.`targets`
                                             let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -3796,11 +1773,11 @@ package struct PostOrderClosure {
                                             return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                                     }()), configuration.`count`)
                                         }
-                                        return try _predicate137()
+                                        return try _predicate15()
                                     }())
                             })
                     }
-                    func _predicate123() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
                                         var ___rangeStart_131Value: SwiftTLA.TLAValue.IntegerLiteralType?
                                         func ___rangeStart_131() throws -> SwiftTLA.TLAValue.IntegerLiteralType {
@@ -3830,10 +1807,10 @@ package struct PostOrderClosure {
                                             }())
                                     }())) { (_position_130: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                 (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                        func _predicate140() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                                            return try _predicate138() && _predicate139()
+                                        func _predicate18() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                            return try _predicate16() && _predicate17()
                                         }
-                                        func _predicate138() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                        func _predicate16() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                             return SwiftTLA._nativeGreaterOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                             let _sequenceValue = configuration.`roots`
                                             let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -3845,7 +1822,7 @@ package struct PostOrderClosure {
                                             return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                                     }()), 1)
                                         }
-                                        func _predicate139() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                                        func _predicate17() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                                             return SwiftTLA._nativeLessOrEqual((try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                                             let _sequenceValue = configuration.`roots`
                                             let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
@@ -3857,11 +1834,11 @@ package struct PostOrderClosure {
                                             return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                                     }()), configuration.`count`)
                                         }
-                                        return try _predicate140()
+                                        return try _predicate18()
                                     }())
                             })
                     }
-                    return try _predicate124()
+                    return try _predicate2()
                 }())
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {

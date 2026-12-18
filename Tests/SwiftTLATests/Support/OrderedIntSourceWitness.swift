@@ -128,14 +128,18 @@ enum OrderedIntSourceWitness {
             try verifyProcess(process, methods: methods, parsed: parsed, scope: scope)
         }
         let actions = try members.compactMap { member -> (String, CodeBlockItemListSyntax)? in
-            guard let method = member.as(FunctionDeclSyntax.self), let attribute = method.attributes.compactMap({
-                $0.as(AttributeSyntax.self)
-            }).first(where: {
-                ["Action", "SwiftTLAMacros.Action"].contains($0.attributeName.trimmedDescription)
-            }) else { return nil }
-            guard let body = method.body, let arguments = attribute.arguments?.as(LabeledExprListSyntax.self),
-                  let label = arguments.first?.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
-                throw structMismatch("actions.\(method.name.text).authoredSyntax")
+            guard let method = member.as(FunctionDeclSyntax.self), structAttribute("Action", in: method.attributes) != nil
+            else { return nil }
+            guard let body = method.body else { throw structMismatch("actions.\(method.name.text).authoredSyntax") }
+            // The action takes its name from the method, or from `@TLAName`.
+            var label = method.name.sourceIdentifierName
+            if let marker = structAttribute("TLAName", in: method.attributes) {
+                guard let arguments = marker.arguments?.as(LabeledExprListSyntax.self), arguments.count == 1,
+                      let argument = arguments.first, argument.label == nil,
+                      let written = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue else {
+                    throw structMismatch("actions.\(method.name.text).authoredSyntax")
+                }
+                label = written
             }
             return (label, body.statements)
         }

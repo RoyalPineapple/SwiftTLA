@@ -165,15 +165,15 @@ struct SimulationControl {
     let traceCount: Int
     let maximumDepth: Int
 
-    var phase: Phase = .admitting
-    var outcome: Outcome = .running
-    var result: TraceResult = .none
+    private(set) var phase: Phase = .admitting
+    private(set) var outcome: Outcome = .running
+    private(set) var result: TraceResult = .none
     /// At least one initial state passed its checks and the state constraint.
-    var eligible: Bool = false
+    private(set) var eligible: Bool = false
     /// Walks that have ended with a result.
-    var tracesDone: Int = 0
+    private(set) var tracesDone: Int = 0
     /// Steps taken in the current walk.
-    var depth: Int = 0
+    private(set) var depth: Int = 0
 
     var positiveTraceCount: Bool { traceCount > 0 }
     var positiveMaximumDepth: Bool { maximumDepth > 0 }
@@ -424,7 +424,10 @@ struct SimulationControl {
     }
 
     private func isEnabled(_ step: _EnabledStep) -> Swift.Bool {
-        Swift.preconditionFailure("Evaluate isEnabled(_:) through the generated machine.")
+        guard case .action(let action) = step else {
+            Swift.preconditionFailure("isEnabled(.next) is read only in a claim, through the generated machine.")
+        }
+        return SwiftTLA._authoredIsEnabled(action)
     }
 
     private static func _swiftTLACheckStorage() {
@@ -895,18 +898,14 @@ struct SimulationControl {
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`admitInitial`())
                 }) { _next in
@@ -919,23 +918,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`initialViolation`())
                 }) { _next in
@@ -948,23 +944,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`initialFailure`())
                 }) { _next in
@@ -977,23 +970,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finishAdmission`())
                 }) { _next in
@@ -1006,23 +996,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`noInitialStates`())
                 }) { _next in
@@ -1035,23 +1022,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`startTrace`())
                 }) { _next in
@@ -1064,23 +1048,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`step`())
                 }) { _next in
@@ -1093,23 +1074,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors7(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`successorViolation`())
                 }) { _next in
@@ -1122,23 +1100,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors8(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`deadlock`())
                 }) { _next in
@@ -1151,23 +1126,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors9(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`deadEnd`())
                 }) { _next in
@@ -1180,23 +1152,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors10(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`reachMaximumDepth`())
                 }) { _next in
@@ -1209,23 +1178,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors11(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`walkFailure`())
                 }) { _next in
@@ -1238,23 +1204,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors12(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finishInconclusive`())
                 }) { _next in
@@ -1267,23 +1230,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors13(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`temporalViolation`())
                 }) { _next in
@@ -1296,23 +1256,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors14(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finishFailure`())
                 }) { _next in
@@ -1325,23 +1282,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors15(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`reportFailure`())
                 }) { _next in
@@ -1354,23 +1308,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors16(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`continueRun`())
                 }) { _next in
@@ -1383,23 +1334,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors17(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`returnResult`())
                 }) { _next in
@@ -1412,12 +1360,20 @@ struct SimulationControl {
                     try visit(candidate)
                 }
             }
+
             return []
         }
-        private static func _authoredModel(configuration: Configuration) -> SimulationControl {
-            SwiftTLA._buildAuthoredModel {
+        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> SimulationControl {
+            var _model = SwiftTLA._buildAuthoredModel {
                 SimulationControl(traceCount: configuration.`traceCount`, maximumDepth: configuration.`maximumDepth`)
             }
+            _model.phase = state.state.phase
+            _model.outcome = state.state.outcome
+            _model.result = state.state.result
+            _model.eligible = state.state.eligible
+            _model.tracesDone = state.state.tracesDone
+            _model.depth = state.state.depth
+            return _model
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1752,434 +1708,56 @@ struct SimulationControl {
             true
         }
         private static func _invariant0(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate0() && _predicate1()
-            }
-            func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLessOrEqual(state.state.tracesDone, configuration.`traceCount`)
-            }
-            func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLessOrEqual(state.state.depth, configuration.`maximumDepth`)
-            }
-            return try _predicate2()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`bounded`
         }
         private static func _invariant1(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            (SwiftTLA._nativeEqual((try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`done`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
-                            }
-                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                        }()), (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`running`
-                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                                return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
-                            }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                        }())))
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`doneHasOutcome`
         }
         private static func _invariant2(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate5() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate3() || _predicate4()
-            }
-            func _predicate3() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`returned`
-                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate4() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`none`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            return try _predicate5()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`returnedHasResult`
         }
         private static func _invariant3(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate8() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate6() || _predicate7()
-            }
-            func _predicate6() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate9() || _predicate10()
-            }
-            func _predicate9() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`returned`
-                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate10() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate11() && _predicate12()
-            }
-            func _predicate11() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`maximumDepth`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate12() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`deadEnd`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate7() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.tracesDone, configuration.`traceCount`))
-            }
-            return try _predicate8()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`inconclusiveReturnCompletedEveryTrace`
         }
         private static func _invariant4(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate15() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate13() || _predicate14()
-            }
-            func _predicate13() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate16() || _predicate17()
-            }
-            func _predicate16() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`returned`
-                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate17() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeGreater(state.state.tracesDone, 0)
-            }
-            func _predicate14() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`violation`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            return try _predicate15()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`returnWithoutWalkIsInitialViolation`
         }
         private static func _invariant5(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate20() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate18() || _predicate19()
-            }
-            func _predicate18() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate21() && _predicate22()
-            }
-            func _predicate21() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate23() && _predicate24()
-            }
-            func _predicate23() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`ready`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate24() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`walking`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate22() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`finishing`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate19() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate25() && _predicate26()
-            }
-            func _predicate25() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return state.state.eligible
-            }
-            func _predicate26() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLess(state.state.tracesDone, configuration.`traceCount`)
-            }
-            return try _predicate20()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`walkHasBudget`
         }
         private static func _invariant6(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate29() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate27() || _predicate28()
-            }
-            func _predicate27() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`walking`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate28() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`none`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            return try _predicate29()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`walkingHasNoResult`
         }
         private static func _invariant7(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate32() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate30() || _predicate31()
-            }
-            func _predicate30() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`maximumDepth`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate31() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.depth, configuration.`maximumDepth`))
-            }
-            return try _predicate32()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`maximumDepthResultIsAtTheLimit`
         }
         private static func _invariant8(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate35() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate33() || _predicate34()
-            }
-            func _predicate33() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`noInitialStates`
-                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank25(lhs) < SimulationControl.Machine._nativeValueRank25(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate34() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate36() && _predicate37()
-            }
-            func _predicate36() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try !_predicate38()
-            }
-            func _predicate38() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return state.state.eligible
-            }
-            func _predicate37() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.tracesDone, 0))
-            }
-            return try _predicate35()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`noInitialStatesMeansNoneEligible`
         }
         private static func _invariant9(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate41() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate39() || _predicate40()
-            }
-            func _predicate39() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate42() || _predicate43()
-            }
-            func _predicate42() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate44() || _predicate45()
-            }
-            func _predicate44() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`ready`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate45() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`none`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate43() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`maximumDepth`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate40() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`deadEnd`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            return try _predicate41()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`nextWalkFollowsOnlyAnInconclusiveOne`
         }
         private static func _invariant10(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate48() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate46() || _predicate47()
-            }
-            func _predicate46() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate49() || _predicate50()
-            }
-            func _predicate49() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`finishing`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate50() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`maximumDepth`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate47() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`deadEnd`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            return try _predicate48()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`finishingHasStopReason`
         }
         private static func _invariant11(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate53() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate51() || _predicate52()
-            }
-            func _predicate51() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate54() && _predicate55()
-            }
-            func _predicate54() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate56() && _predicate57()
-            }
-            func _predicate56() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`deadEnd`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate57() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`deadlock`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate55() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`violation`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate52() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLess(state.state.depth, configuration.`maximumDepth`)
-            }
-            return try _predicate53()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`stopBeforeTheLimitIsBelowTheLimit`
         }
         private static func _invariant12(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate60() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate58() || _predicate59()
-            }
-            func _predicate58() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate61() || _predicate62()
-            }
-            func _predicate61() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`reporting`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank24(lhs) < SimulationControl.Machine._nativeValueRank24(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate62() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeGreater(state.state.tracesDone, 0)
-            }
-            func _predicate59() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate63() && _predicate64()
-            }
-            func _predicate63() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: TraceResult = state.state.result
-                let _recordRight: TraceResult = TraceResult.`violation`
-                let _recordOrder = { (lhs: TraceResult, rhs: TraceResult) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return SimulationControl.Machine._nativeValueRank26(lhs) < SimulationControl.Machine._nativeValueRank26(rhs)
-                        }
-                return !(_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate64() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.depth, 0))
-            }
-            return try _predicate60()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`reportFollowsAWalkOrAnInitialViolation`
         }
         public static var invariantProperties: [Property] {
             [.bounded, .doneHasOutcome, .returnedHasResult, .inconclusiveReturnCompletedEveryTrace, .returnWithoutWalkIsInitialViolation, .walkHasBudget, .walkingHasNoResult, .maximumDepthResultIsAtTheLimit, .noInitialStatesMeansNoneEligible, .nextWalkFollowsOnlyAnInconclusiveOne, .finishingHasStopReason, .stopBeforeTheLimitIsBelowTheLimit, .reportFollowsAWalkOrAnInitialViolation]
@@ -2246,16 +1824,16 @@ struct SimulationControl {
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    func _predicate67() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate65() && _predicate66()
+                    func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try _predicate0() && _predicate1()
                     }
-                    func _predicate65() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return SwiftTLA._nativeGreater(configuration.`traceCount`, 0)
                     }
-                    func _predicate66() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return SwiftTLA._nativeGreater(configuration.`maximumDepth`, 0)
                     }
-                    return try _predicate67()
+                    return try _predicate2()
                 }())
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {

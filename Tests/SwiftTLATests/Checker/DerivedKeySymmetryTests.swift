@@ -1,4 +1,6 @@
 import Foundation
+import SwiftParser
+import SwiftSyntax
 import Testing
 @testable import SwiftTLA
 @testable import SwiftTLACompiler
@@ -222,10 +224,11 @@ struct DerivedKeySymmetryTests {
             }
             """
         do {
-            _ = try ModelSourceCompiler.parseAndVerify(try modelDeclaration(source))
+            let model = try #require(Parser.parse(source: source).statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+            _ = try ModelSourceCompiler.parseAndVerify(model)
             Issue.record("a procedure with a Key parameter compiled; add a derived-symmetry test for it")
-        } catch let diagnostic as CompilationDiagnostic {
-            #expect(diagnostic.code == .unsupportedTypeParameterOperation, "\(diagnostic)")
+        } catch let diagnostic as SourceParseDiagnostic {
+            #expect(diagnostic.message.contains("Use an Int, Bool or String procedure parameter"), "\(diagnostic)")
         }
     }
 

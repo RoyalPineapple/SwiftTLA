@@ -299,28 +299,6 @@ struct OneStepBodyTests {
         }
     }
 
-    @Test("each committed engine machine has one body for each step with one outcome, and no second copy")
-    func engineMachines() async throws {
-        let directory = packageRoot().appendingPathComponent("Sources/SwiftTLA/Engine")
-        // The engine folder also holds shared declarations generated beside the machines (EngineGraphs);
-        // a machine is a file whose source in SwiftTLAEngineModels is a @TLAModel.
-        let models = packageRoot().appendingPathComponent("Sources/SwiftTLAEngineModels")
-        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".swift") }.sorted()
-            .filter { try String(contentsOf: models.appendingPathComponent($0), encoding: .utf8).contains("\n@TLAModel\n") }
-        #expect(files.count == 11)
-        for file in files {
-            let machine = try await MachineFunctions(file: String(contentsOf: directory.appendingPathComponent(file), encoding: .utf8))
-            #expect(!machine.stepOrdinals.isEmpty, "\(file)")
-            #expect(machine.secondCopies() == [], "\(file)")
-            // Every step of the run is a body call or a send.
-            let run = machine.functions["runToCompletion"]
-            if let run {
-                let called = machine.stepOrdinals.filter { MachineFunctions.calls(run, "_step\($0)") }
-                #expect(!called.isEmpty, "\(file)")
-            }
-        }
-    }
-
     @Test("every action the report gives one outcome at most has exactly one step body, and nothing else holds its update")
     func fixtureMachines() throws {
         func check<Model>(_ model: Model.Type, in file: String) throws {

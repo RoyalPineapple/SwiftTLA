@@ -143,18 +143,18 @@ struct EffectDelivery {
     let maximumRequests: Int
     let maximumNesting: Int
 
-    var phase: Phase = .idle
-    var outcome: Outcome = .none
+    private(set) var phase: Phase = .idle
+    private(set) var outcome: Outcome = .none
     /// Requests the innermost send's step has issued.
-    var issued: Int = 0
+    private(set) var issued: Int = 0
     /// Requests of the innermost send that were handed to the receiver. The next one is number `delivered + 1`.
-    var delivered: Int = 0
+    private(set) var delivered: Int = 0
     /// The two counters of the send that ended last, as they were when it ended.
-    var lastIssued: Int = 0
-    var lastDelivered: Int = 0
+    private(set) var lastIssued: Int = 0
+    private(set) var lastDelivered: Int = 0
     /// The counters of each send that waits for a nested send to return, the outermost first.
-    var outerIssued: [Int] = []
-    var outerDelivered: [Int] = []
+    private(set) var outerIssued: [Int] = []
+    private(set) var outerDelivered: [Int] = []
 
     var positiveMaximumRequests: Bool { maximumRequests > 0 }
     var nonnegativeMaximumNesting: Bool { maximumNesting >= 0 }
@@ -349,7 +349,10 @@ struct EffectDelivery {
     }
 
     private func isEnabled(_ step: _EnabledStep) -> Swift.Bool {
-        Swift.preconditionFailure("Evaluate isEnabled(_:) through the generated machine.")
+        guard case .action(let action) = step else {
+            Swift.preconditionFailure("isEnabled(.next) is read only in a claim, through the generated machine.")
+        }
+        return SwiftTLA._authoredIsEnabled(action)
     }
 
     private static func _swiftTLACheckStorage() {
@@ -822,20 +825,14 @@ struct EffectDelivery {
         private static func _visitSuccessors0(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.issued = state.state.issued
-            _model.delivered = state.state.delivered
-            _model.lastIssued = state.state.lastIssued
-            _model.lastDelivered = state.state.lastDelivered
-            _model.outerIssued = state.state.outerIssued
-            _model.outerDelivered = state.state.outerDelivered
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`begin`())
                 }) { _next in
@@ -848,25 +845,20 @@ struct EffectDelivery {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors1(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.issued = state.state.issued
-            _model.delivered = state.state.delivered
-            _model.lastIssued = state.state.lastIssued
-            _model.lastDelivered = state.state.lastDelivered
-            _model.outerIssued = state.state.outerIssued
-            _model.outerDelivered = state.state.outerDelivered
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`issue`())
                 }) { _next in
@@ -879,25 +871,20 @@ struct EffectDelivery {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors2(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.issued = state.state.issued
-            _model.delivered = state.state.delivered
-            _model.lastIssued = state.state.lastIssued
-            _model.lastDelivered = state.state.lastDelivered
-            _model.outerIssued = state.state.outerIssued
-            _model.outerDelivered = state.state.outerDelivered
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`rejectStep`())
                 }) { _next in
@@ -910,25 +897,20 @@ struct EffectDelivery {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors3(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.issued = state.state.issued
-            _model.delivered = state.state.delivered
-            _model.lastIssued = state.state.lastIssued
-            _model.lastDelivered = state.state.lastDelivered
-            _model.outerIssued = state.state.outerIssued
-            _model.outerDelivered = state.state.outerDelivered
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`commit`())
                 }) { _next in
@@ -941,25 +923,20 @@ struct EffectDelivery {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors4(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.issued = state.state.issued
-            _model.delivered = state.state.delivered
-            _model.lastIssued = state.state.lastIssued
-            _model.lastDelivered = state.state.lastDelivered
-            _model.outerIssued = state.state.outerIssued
-            _model.outerDelivered = state.state.outerDelivered
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`deliver`())
                 }) { _next in
@@ -972,25 +949,20 @@ struct EffectDelivery {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors5(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.issued = state.state.issued
-            _model.delivered = state.state.delivered
-            _model.lastIssued = state.state.lastIssued
-            _model.lastDelivered = state.state.lastDelivered
-            _model.outerIssued = state.state.outerIssued
-            _model.outerDelivered = state.state.outerDelivered
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`finish`())
                 }) { _next in
@@ -1003,25 +975,20 @@ struct EffectDelivery {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors6(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.issued = state.state.issued
-            _model.delivered = state.state.delivered
-            _model.lastIssued = state.state.lastIssued
-            _model.lastDelivered = state.state.lastDelivered
-            _model.outerIssued = state.state.outerIssued
-            _model.outerDelivered = state.state.outerDelivered
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`refuse`())
                 }) { _next in
@@ -1034,25 +1001,20 @@ struct EffectDelivery {
                     try visit(candidate)
                 }
             }
+
             return []
         }
         private static func _visitSuccessors7(from state: Snapshot, configuration: Configuration, checking context: inout CheckingContext<CheckingRegisters>?,
                                                       _ visit: (Snapshot) throws -> Void) throws -> [NativeMachineEvaluationError] {
 
-            var _model = Self._authoredModel(configuration: configuration)
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.issued = state.state.issued
-            _model.delivered = state.state.delivered
-            _model.lastIssued = state.state.lastIssued
-            _model.lastDelivered = state.state.lastDelivered
-            _model.outerIssued = state.state.outerIssued
-            _model.outerDelivered = state.state.outerDelivered
+            let _model = try Self._authoredModel(state, configuration: configuration)
+
             var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
             var yields = SwiftTLA._nativeBranchYieldBuffer(context)
             defer {
                 SwiftTLA._nativePublishBranchYields(&context, yields)
             }
+
             try SwiftTLA._forEachAuthoredSuccessor(of: _model, {
                     try SwiftTLA._authoredStep($0.`release`())
                 }) { _next in
@@ -1065,12 +1027,22 @@ struct EffectDelivery {
                     try visit(candidate)
                 }
             }
+
             return []
         }
-        private static func _authoredModel(configuration: Configuration) -> EffectDelivery {
-            SwiftTLA._buildAuthoredModel {
+        private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> EffectDelivery {
+            var _model = SwiftTLA._buildAuthoredModel {
                 EffectDelivery(maximumRequests: configuration.`maximumRequests`, maximumNesting: configuration.`maximumNesting`)
             }
+            _model.phase = state.state.phase
+            _model.outcome = state.state.outcome
+            _model.issued = state.state.issued
+            _model.delivered = state.state.delivered
+            _model.lastIssued = state.state.lastIssued
+            _model.lastDelivered = state.state.lastDelivered
+            _model.outerIssued = state.state.outerIssued
+            _model.outerDelivered = state.state.outerDelivered
+            return _model
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1315,176 +1287,36 @@ struct EffectDelivery {
             true
         }
         private static func _invariant0(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate0() && _predicate1()
-            }
-            func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate3() && _predicate4()
-            }
-            func _predicate3() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLessOrEqual(state.state.issued, configuration.`maximumRequests`)
-            }
-            func _predicate4() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return SwiftTLA._nativeLessOrEqual(SwiftTLA._nativeCount(state.state.outerIssued), configuration.`maximumNesting`)
-            }
-            func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.outerIssued), SwiftTLA._nativeCount(state.state.outerDelivered)))
-            }
-            return try _predicate2()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`bounded`
         }
         private static func _invariant1(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            SwiftTLA._nativeLessOrEqual(state.state.delivered, state.state.issued)
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`deliveredInIssueOrder`
         }
         private static func _invariant2(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate7() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate5() || _predicate6()
-            }
-            func _predicate5() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`stepping`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return EffectDelivery.Machine._nativeValueRank15(lhs) < EffectDelivery.Machine._nativeValueRank15(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate6() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.delivered, 0))
-            }
-            return try _predicate7()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`nothingIsDeliveredBeforeTheCommit`
         }
         private static func _invariant3(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate10() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate8() || _predicate9()
-            }
-            func _predicate8() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate11() && _predicate12()
-            }
-            func _predicate11() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`idle`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return EffectDelivery.Machine._nativeValueRank15(lhs) < EffectDelivery.Machine._nativeValueRank15(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate12() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Phase = state.state.phase
-                let _recordRight: Phase = Phase.`released`
-                let _recordOrder = { (lhs: Phase, rhs: Phase) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return EffectDelivery.Machine._nativeValueRank15(lhs) < EffectDelivery.Machine._nativeValueRank15(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate9() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate13() && _predicate14()
-            }
-            func _predicate13() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate15() && _predicate16()
-            }
-            func _predicate15() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.issued, 0))
-            }
-            func _predicate16() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.delivered, 0))
-            }
-            func _predicate14() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(SwiftTLA._nativeCount(state.state.outerIssued), 0))
-            }
-            return try _predicate10()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`noSendInFlightOwesNothing`
         }
         private static func _invariant4(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate19() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate17() || _predicate18()
-            }
-            func _predicate17() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`rejected`
-                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return EffectDelivery.Machine._nativeValueRank16(lhs) < EffectDelivery.Machine._nativeValueRank16(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate18() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.lastDelivered, 0))
-            }
-            return try _predicate19()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`rejectedStepDeliveredNothing`
         }
         private static func _invariant5(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate22() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate20() || _predicate21()
-            }
-            func _predicate20() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`delivered`
-                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return EffectDelivery.Machine._nativeValueRank16(lhs) < EffectDelivery.Machine._nativeValueRank16(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate21() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.lastDelivered, state.state.lastIssued))
-            }
-            return try _predicate22()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`returnedSendDeliveredEveryRequest`
         }
         private static func _invariant6(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate25() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate23() || _predicate24()
-            }
-            func _predicate23() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`cancelled`
-                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return EffectDelivery.Machine._nativeValueRank16(lhs) < EffectDelivery.Machine._nativeValueRank16(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate24() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate26() && _predicate27()
-            }
-            func _predicate26() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.lastIssued, 0))
-            }
-            func _predicate27() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.lastDelivered, 0))
-            }
-            return try _predicate25()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`refusedSendIssuedNothing`
         }
         private static func _invariant7(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-            func _predicate30() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate28() || _predicate29()
-            }
-            func _predicate28() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                let _recordLeft: Outcome = state.state.outcome
-                let _recordRight: Outcome = Outcome.`none`
-                let _recordOrder = { (lhs: Outcome, rhs: Outcome) -> SwiftTLA.TLAValue.BooleanLiteralType in
-                            return EffectDelivery.Machine._nativeValueRank16(lhs) < EffectDelivery.Machine._nativeValueRank16(rhs)
-                        }
-                return (_recordOrder(_recordLeft, _recordRight) || (_recordOrder)(_recordRight, _recordLeft))
-                    }())
-            }
-            func _predicate29() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return try _predicate31() && _predicate32()
-            }
-            func _predicate31() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.lastIssued, 0))
-            }
-            func _predicate32() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                return (SwiftTLA._nativeEqual(state.state.lastDelivered, 0))
-            }
-            return try _predicate30()
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`nothingEndedMeansNothingRecorded`
         }
         public static var invariantProperties: [Property] {
             [.bounded, .deliveredInIssueOrder, .nothingIsDeliveredBeforeTheCommit, .noSendInFlightOwesNothing, .rejectedStepDeliveredNothing, .returnedSendDeliveredEveryRequest, .refusedSendIssuedNothing, .nothingEndedMeansNothingRecorded]
@@ -1536,16 +1368,16 @@ struct EffectDelivery {
         }
         private static func _assumptionsHold(in state: Snapshot, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
-                    func _predicate35() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return try _predicate33() && _predicate34()
+                    func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                        return try _predicate0() && _predicate1()
                     }
-                    func _predicate33() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return SwiftTLA._nativeGreater(configuration.`maximumRequests`, 0)
                     }
-                    func _predicate34() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+                    func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return SwiftTLA._nativeGreaterOrEqual(configuration.`maximumNesting`, 0)
                     }
-                    return try _predicate35()
+                    return try _predicate2()
                 }())
         }
         public func assumptionsHold() throws -> SwiftTLA.TLAValue.BooleanLiteralType {

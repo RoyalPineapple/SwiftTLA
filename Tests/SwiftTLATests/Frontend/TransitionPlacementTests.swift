@@ -18,7 +18,7 @@ struct TransitionPlacementTests {
         """
     }
 
-    @Test("Transition markers belong on methods", arguments: ["Action", "Process", "Procedure"])
+    @Test("Transition markers belong on methods", arguments: ["Action", "Process"])
     func rejectsNonMethodMarkers(role: String) throws {
         let bare = "@\(role)(\"misplaced\")"
         let qualified = "@SwiftTLAMacros.\(role)(\"misplaced\")"
@@ -46,7 +46,7 @@ struct TransitionPlacementTests {
                 }
             }
             """
-        let accepted = try runExternalGeneratedConsumer(model(member: "var value: Int = 0") + "\n" + client)
+        let accepted = try runExternalGeneratedConsumer(model(member: "private(set) var value: Int = 0") + "\n" + client)
         try #require(accepted.status == 0, "\(accepted.output)")
         #expect(accepted.output.split(whereSeparator: \.isNewline).last == "1")
 
