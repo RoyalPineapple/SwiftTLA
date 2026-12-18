@@ -457,7 +457,7 @@ package struct DependencyOrder {
         public typealias Action = DependencyOrder.Action
         public typealias Configuration = DependencyOrder.Configuration
         fileprivate static var _configurationIdentity: String {
-            "9cc7abbd08f98e2108cc32a803c0c0130b4d3a35b952391ee884f56525ecfe9e"
+            "2f4084b0de04416497d270d2f9bf40ee4bbb21533714ce55df39fb80908e8a9f"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -519,7 +519,7 @@ package struct DependencyOrder {
             }
             public typealias Property = DependencyOrder.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "9cc7abbd08f98e2108cc32a803c0c0130b4d3a35b952391ee884f56525ecfe9e"
+                "2f4084b0de04416497d270d2f9bf40ee4bbb21533714ce55df39fb80908e8a9f"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

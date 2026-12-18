@@ -47,7 +47,7 @@ struct ConfiguredSequenceTests {
 
     @Test("sequence elements retain nominal enum types through generated initial states")
     func preservesNominalElements() throws {
-        let scenario = try NominalSequenceMachine.Machine.ValidationScenario.run(
+        let scenario = NominalSequenceMachine.Machine.ValidationScenario.run(
             "nominal", label: "Nominal", configuration: .init(members: [.one, .two], limit: 2), checking: [.Bounded])
         let rows: Set<[NominalSequenceMachine.Choice]> = Set(try scenario.initialMachines().map { $0.state.row })
         #expect(rows == [[], [.one], [.two], [.one, .one], [.one, .two], [.two, .one], [.two, .two]])
@@ -63,13 +63,13 @@ struct ConfiguredSequenceTests {
     @Test("empty length domains stay empty and negative lengths fail rather than becoming empty sequences")
     func validatesLengths() throws {
         for (members, lengths): (Set<Int>, Set<Int>) in [([1, 2], []), ([], [1, 2])] {
-            let configuration = try ConfiguredSequenceDomainMachine.Configuration(members: members, lengths: lengths)
+            let configuration = ConfiguredSequenceDomainMachine.Configuration(members: members, lengths: lengths)
             #expect(try ConfiguredSequenceDomainMachine.Machine.initialMachines(configuration: configuration).isEmpty)
             #expect(throws: GeneratedMachineError.noInitialState) {
                 try ConfiguredSequenceDomainMachine.Machine.makeMachine(configuration: configuration)
             }
         }
-        let invalid = try ConfiguredSequenceDomainMachine.Configuration(members: [1, 2], lengths: [-1, 0])
+        let invalid = ConfiguredSequenceDomainMachine.Configuration(members: [1, 2], lengths: [-1, 0])
         #expect(throws: NativeMachineEvaluationError.noMatchingCase) {
             try ConfiguredSequenceDomainMachine.Machine.initialMachines(configuration: invalid)
         }

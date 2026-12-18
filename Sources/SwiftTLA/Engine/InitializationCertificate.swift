@@ -426,7 +426,7 @@ package struct InitializationCertificate {
         public typealias Action = InitializationCertificate.Action
         public typealias Configuration = InitializationCertificate.Configuration
         fileprivate static var _configurationIdentity: String {
-            "a754c098a1c295e3648a9968fa5cadc49176a0c761b25c9989868be33dced368"
+            "5a7d4b2fa3ee6ee00fcf1d68d0bf0477c3dbb3b33e618f32bec5af4d90cc294a"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -488,7 +488,7 @@ package struct InitializationCertificate {
             }
             public typealias Property = InitializationCertificate.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "a754c098a1c295e3648a9968fa5cadc49176a0c761b25c9989868be33dced368"
+                "5a7d4b2fa3ee6ee00fcf1d68d0bf0477c3dbb3b33e618f32bec5af4d90cc294a"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

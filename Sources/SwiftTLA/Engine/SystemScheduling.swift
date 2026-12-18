@@ -663,7 +663,7 @@ struct SystemScheduling {
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
         fileprivate static var _configurationIdentity: String {
-            "a30d16a296dd4f3bd94b218a947a82991225200085b780e1a0e8e5dbaa2bffcc"
+            "644963cf6596e26873d3cfcb4113a3beb1acca743cc76024632a4ee5424ab36c"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`boxes`: .init(swiftName: "boxes", formalName: "boxes"),
@@ -747,7 +747,7 @@ struct SystemScheduling {
             }
             public typealias Property = SystemScheduling.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "a30d16a296dd4f3bd94b218a947a82991225200085b780e1a0e8e5dbaa2bffcc"
+                "644963cf6596e26873d3cfcb4113a3beb1acca743cc76024632a4ee5424ab36c"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

@@ -397,7 +397,7 @@ struct EffectDelivery {
         public typealias Action = EffectDelivery.Action
         public typealias Configuration = EffectDelivery.Configuration
         fileprivate static var _configurationIdentity: String {
-            "b612aa677457a83861c410b4afa69300b936ee4608fbed2b741657ebda5754d8"
+            "8fb5a82de042d9eb2704b8c31826d62711e0fa1a6338fd6a52f407df7f06aa25"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`maximumRequests`: .init(swiftName: "maximumRequests", formalName: "maximumRequests"),
@@ -458,7 +458,7 @@ struct EffectDelivery {
             }
             public typealias Property = EffectDelivery.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "b612aa677457a83861c410b4afa69300b936ee4608fbed2b741657ebda5754d8"
+                "8fb5a82de042d9eb2704b8c31826d62711e0fa1a6338fd6a52f407df7f06aa25"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

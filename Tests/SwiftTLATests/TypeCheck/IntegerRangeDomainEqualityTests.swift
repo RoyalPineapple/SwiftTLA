@@ -54,7 +54,7 @@ struct IntegerRangeDomainEqualityTests {
         for members in populations {
             for (lower, upper) in [(1, 2), (2, 1), (1, 3), (-1, 1)] {
                 let expected = members == (lower <= upper ? Set(lower...upper) : [])
-                let configuration = try IntegerRangeDomainEqualityModel.Configuration(
+                let configuration = IntegerRangeDomainEqualityModel.Configuration(
                     members: members, lower: lower, upper: upper)
                 var machine = try IntegerRangeDomainEqualityModel.Machine.makeMachine(configuration: configuration)
                 try machine.send(.check)

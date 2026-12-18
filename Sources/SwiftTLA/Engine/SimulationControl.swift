@@ -471,7 +471,7 @@ struct SimulationControl {
         public typealias Action = SimulationControl.Action
         public typealias Configuration = SimulationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "1d086034517a2225d03cd160e69545ee7f8fb24e9c175c73578a395457f89de0"
+            "bdcdde6e40d16c1376fe3eeb71705d60637c3d2873cdb8d3c152f5bd40505eb7"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`traceCount`: .init(swiftName: "traceCount", formalName: "traceCount"),
@@ -552,7 +552,7 @@ struct SimulationControl {
             }
             public typealias Property = SimulationControl.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "1d086034517a2225d03cd160e69545ee7f8fb24e9c175c73578a395457f89de0"
+                "bdcdde6e40d16c1376fe3eeb71705d60637c3d2873cdb8d3c152f5bd40505eb7"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

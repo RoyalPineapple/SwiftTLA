@@ -580,7 +580,7 @@ package struct ShortestTraceSearch {
         public typealias Action = ShortestTraceSearch.Action
         public typealias Configuration = ShortestTraceSearch.Configuration
         fileprivate static var _configurationIdentity: String {
-            "c2268d02bd9f0b898b2744e824d60cb11a0c5bcd217f20a8919b64e7e68f7e5f"
+            "818d5240d3bd0d704163558078c15673a694217fe19138bcb266dfc0757d5bef"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`stateCount`: .init(swiftName: "stateCount", formalName: "stateCount"),
@@ -662,7 +662,7 @@ package struct ShortestTraceSearch {
             }
             public typealias Property = ShortestTraceSearch.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "c2268d02bd9f0b898b2744e824d60cb11a0c5bcd217f20a8919b64e7e68f7e5f"
+                "818d5240d3bd0d704163558078c15673a694217fe19138bcb266dfc0757d5bef"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

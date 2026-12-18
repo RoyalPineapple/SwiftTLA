@@ -18,7 +18,7 @@ struct MathematicalIntegerDomainTests {
     @Test("Integer domains retain mathematical Int without machine-bound substitutions")
     func configurationExecutionAndExport() throws {
         for values: Set<Int> in [[], [-7, 42], [Int.min, Int.max]] {
-            let configuration = try MathematicalIntegerDomainModel.Configuration(Values: values)
+            let configuration = MathematicalIntegerDomainModel.Configuration(Values: values)
             let input = values.sorted()
             var machine = try MathematicalIntegerDomainModel.Machine.makeMachine(
                 .init(value: Int.min, copy: Int.min + 1, sequence: input), configuration: configuration)
@@ -57,7 +57,7 @@ struct MathematicalIntegerDomainTests {
             #expect(lines.contains { $0.hasPrefix("__SwiftTLAInitialOverflowFailure") },
                 "A mathematical domain prefix dropped the dependent initializer failure")
         }
-        let unavailableConfiguration = try MathematicalIntegerDomainModel.Configuration(Values: [])
+        let unavailableConfiguration = MathematicalIntegerDomainModel.Configuration(Values: [])
         do {
             let result = try MathematicalIntegerDomainModel.Machine.initialOutcomes(configuration: unavailableConfiguration)
             Issue.record("Native non-enumerable Int returned model outcomes: states=\(result.states.count), failure=\(String(describing: result.firstFailure)), initializer=\(String(describing: result.firstFailureInitializerOrdinal))")

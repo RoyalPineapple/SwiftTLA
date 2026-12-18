@@ -544,7 +544,7 @@ package struct StronglyConnectedComponents {
         public typealias Action = StronglyConnectedComponents.Action
         public typealias Configuration = StronglyConnectedComponents.Configuration
         fileprivate static var _configurationIdentity: String {
-            "5870215f60e171dc3254fef57a7a23068b86b3f2a5cb33c9fdeff654ca73c0c6"
+            "c72c784155156d641c23d6c5eb3eb88e64a8e633bee17f11922dae6fc6759f37"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -622,7 +622,7 @@ package struct StronglyConnectedComponents {
             }
             public typealias Property = StronglyConnectedComponents.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "5870215f60e171dc3254fef57a7a23068b86b3f2a5cb33c9fdeff654ca73c0c6"
+                "c72c784155156d641c23d6c5eb3eb88e64a8e633bee17f11922dae6fc6759f37"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

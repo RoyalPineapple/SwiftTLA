@@ -487,7 +487,7 @@ package struct PostOrderClosure {
         public typealias Action = PostOrderClosure.Action
         public typealias Configuration = PostOrderClosure.Configuration
         fileprivate static var _configurationIdentity: String {
-            "e68bc8559469076e86cd5ffab8fd75ad41ed6c1229d102d87052c9b21bae1871"
+            "4a0a1d250c5433fcb19a819a25fda09e53bb63f420f4d4053ac76dd693919286"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`count`: .init(swiftName: "count", formalName: "count"),
@@ -547,7 +547,7 @@ package struct PostOrderClosure {
             }
             public typealias Property = PostOrderClosure.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "e68bc8559469076e86cd5ffab8fd75ad41ed6c1229d102d87052c9b21bae1871"
+                "4a0a1d250c5433fcb19a819a25fda09e53bb63f420f4d4053ac76dd693919286"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

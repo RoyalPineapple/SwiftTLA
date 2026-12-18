@@ -10,7 +10,7 @@ import SwiftTLAMacros
 @Fair @TLAModel(effects: JobEffect.self)
 struct JobWorker {
     private(set) var inbox: [Int] = []
-    private(set) var current: Int?
+    private(set) var current: Int? = nil
 
     @Action mutating func submit(@In(1...2) job: Int) throws {
         try require(inbox.isEmpty)

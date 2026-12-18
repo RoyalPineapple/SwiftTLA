@@ -388,7 +388,7 @@ struct ExplorationControl {
         public typealias Action = ExplorationControl.Action
         public typealias Configuration = ExplorationControl.Configuration
         fileprivate static var _configurationIdentity: String {
-            "a39408898095c623d0c3884b8213338cab02af3cddbb7a3029625d8ca7923317"
+            "a49b6fddf272f135eadfa2144320713c30185a8502d78d586b939cc46f7ec28b"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`budget`: .init(swiftName: "budget", formalName: "budget")]
@@ -439,7 +439,7 @@ struct ExplorationControl {
             }
             public typealias Property = ExplorationControl.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "a39408898095c623d0c3884b8213338cab02af3cddbb7a3029625d8ca7923317"
+                "a49b6fddf272f135eadfa2144320713c30185a8502d78d586b939cc46f7ec28b"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

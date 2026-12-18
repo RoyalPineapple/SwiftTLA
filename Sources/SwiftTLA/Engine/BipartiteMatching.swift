@@ -486,7 +486,7 @@ struct BipartiteMatching {
         public typealias Action = BipartiteMatching.Action
         public typealias Configuration = BipartiteMatching.Configuration
         fileprivate static var _configurationIdentity: String {
-            "66aceb9d5339675c4ef08b7cc4bb52077a4c76cd1203b972332a46f22eed9357"
+            "23260bd8e69adba3563f012f856bbaa1f20476aa29626b8c15752edaec035dbc"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`leftCount`: .init(swiftName: "leftCount", formalName: "leftCount"),
@@ -550,7 +550,7 @@ struct BipartiteMatching {
             }
             public typealias Property = BipartiteMatching.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "66aceb9d5339675c4ef08b7cc4bb52077a4c76cd1203b972332a46f22eed9357"
+                "23260bd8e69adba3563f012f856bbaa1f20476aa29626b8c15752edaec035dbc"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType

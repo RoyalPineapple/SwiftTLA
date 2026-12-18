@@ -561,7 +561,7 @@ package struct VisibleSymbols {
         public typealias Action = VisibleSymbols.Action
         public typealias Configuration = VisibleSymbols.Configuration
         fileprivate static var _configurationIdentity: String {
-            "d011b4c69b3748e4ed16e248eb104de6aa8b5472eb70be9ac09b737290e74058"
+            "142c983b82b548c345c536994669e364470aa7adbbea773b29a4e3772b0982c6"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`atomCount`: .init(swiftName: "atomCount", formalName: "atomCount"),
@@ -627,7 +627,7 @@ package struct VisibleSymbols {
             }
             public typealias Property = VisibleSymbols.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "d011b4c69b3748e4ed16e248eb104de6aa8b5472eb70be9ac09b737290e74058"
+                "142c983b82b548c345c536994669e364470aa7adbbea773b29a4e3772b0982c6"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
