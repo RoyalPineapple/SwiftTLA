@@ -116,7 +116,7 @@ struct ViewRefinementTests {
     @Test("The direct refinement query cannot confirm an omitted VIEW edge")
     func directQueryRejectsOmittedBehavior() throws {
         var graph = try scenario(view: .phaseOnly).explore(maximumStates: 4)
-        let configuration = try FairRefinementTarget.Configuration(N: 1)
+        let configuration = FairRefinementTarget.Configuration(N: 1)
         let initial = try FairRefinementTarget.Machine.initialMachines(configuration: configuration)
         let abstractStart = try #require(initial.first)
         var abstractNext = abstractStart
@@ -213,14 +213,14 @@ struct RefinementViewWalk {
     @TLAName("History") @Refinement(behavior: .initialAndNext)
     var abstract: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
         get throws {
-            (configuration: try .init(N: 1), state: .init(value: history))
+            (configuration: .init(N: 1), state: .init(value: history))
         }
     }
 
     @TLAName("ScaledHistory") @Refinement(behavior: .initialAndNext)
     var scaled: (configuration: FairRefinementTarget.Configuration, state: FairRefinementTarget.State) {
         get throws {
-            (configuration: try .init(N: 1), state: .init(value: 2 * history))
+            (configuration: .init(N: 1), state: .init(value: 2 * history))
         }
     }
 

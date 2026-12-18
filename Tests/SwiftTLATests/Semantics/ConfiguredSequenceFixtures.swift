@@ -12,7 +12,8 @@ struct ConfiguredAlgorithmBindingMachine {
         let lengths = 1...limit
         let domain = Array.all(of: Set([7]), counts: lengths)
         let rows = domain
-        row = try #oneOf(rows)
+        let chosen = try #oneOf(rows)
+        row = chosen
     }
 
     @TLAName("Bounded") @Invariant var bounded: Bool { row.count <= limit }

@@ -14,7 +14,7 @@ struct UnfairShop {
 
     @Fair @Action mutating func toggle() throws {
         try #when(!sold)
-        lightOn.toggle()
+        lightOn = !lightOn
     }
 
     @Temporal var eventuallySold: TemporalProperty { .eventually(sold) }
@@ -29,7 +29,7 @@ struct BlinkingShop {
 
     @Fair @Action mutating func blink() throws {
         try #when(!sold)
-        open.toggle()
+        open = !open
     }
 
     @Action mutating func sell() throws {
@@ -48,7 +48,7 @@ struct StronglyFairShop {
 
     @Fair @Action mutating func blink() throws {
         try #when(!sold)
-        open.toggle()
+        open = !open
     }
 
     @Fair(.strong) @Action mutating func sell() throws {

@@ -8,15 +8,15 @@ struct PetersonCorpusExecutionTests {
     func turnBreaksContention() throws {
         var machine = try PetersonModel.Machine.makeMachine()
         for process in PetersonModel.Process.allCases {
-            try machine.send(.noncriticalSection(process: process))
-            try machine.send(.raiseInterestFlag(process: process))
-            try machine.send(.giveOtherProcessPriority(process: process))
+            try machine.send(.noncriticalSection(process: process.rawValue))
+            try machine.send(.raiseInterestFlag(process: process.rawValue))
+            try machine.send(.giveOtherProcessPriority(process: process.rawValue))
         }
         #expect(machine.state.turn == .one)
-        #expect(try machine.isEnabled(.awaitPermissionToEnter(process: .one)))
-        #expect(try !machine.isEnabled(.awaitPermissionToEnter(process: .two)))
-        try machine.send(.awaitPermissionToEnter(process: .one))
-        #expect(try machine.isEnabled(.criticalSection(process: .one)))
+        #expect(try machine.isEnabled(.awaitPermissionToEnter(process: 1)))
+        #expect(try !machine.isEnabled(.awaitPermissionToEnter(process: 2)))
+        try machine.send(.awaitPermissionToEnter(process: 1))
+        #expect(try machine.isEnabled(.criticalSection(process: 1)))
     }
 
     @Test("Peterson native exploration covers the complete graph without deadlock")

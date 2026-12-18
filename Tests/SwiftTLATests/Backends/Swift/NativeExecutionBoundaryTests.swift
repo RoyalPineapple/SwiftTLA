@@ -73,7 +73,8 @@ struct NestedChoiceExecution {
         try #when(x == 0)
         x = 1
         if try #oneOf([true, false]) {
-            y = try #oneOf([2, 3])
+            let chosen = try #oneOf([2, 3])
+            y = chosen
         } else {
             y = 4
         }

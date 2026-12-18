@@ -88,7 +88,8 @@ struct ConstrainedExecutionChoice {
     }
 
     @Step private mutating func select() throws {
-        selected = try #oneOf(1...3)
+        let chosen = try #oneOf(1...3)
+        selected = chosen
     }
 
     @Constraint var withinOne: Bool { selected <= 1 }
@@ -107,7 +108,8 @@ struct AmbiguousExecutionChoice {
 
     @Step private mutating func select() throws {
         try #when(selected < 2)
-        selected = try #oneOf(1...3)
+        let chosen = try #oneOf(1...3)
+        selected = chosen
     }
 
     @Constraint var withinTwo: Bool { selected <= 2 }

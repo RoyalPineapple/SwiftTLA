@@ -69,7 +69,7 @@ import Testing
         await #expect(processExitsWith: .failure) {
             // A thrown error returns normally, so only a stop of the process fails the child.
             var machine = try? SignedModuloOutputModel.Machine.makeMachine()
-            try? machine?.send(.overflowRemainder)
+            _ = try? machine?.send(.overflowRemainder)
         }
     }
     #endif
