@@ -1304,23 +1304,7 @@ package struct StronglyConnectedComponents {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> StronglyConnectedComponents {
-            var _model = SwiftTLA._buildAuthoredModel {
-                StronglyConnectedComponents(count: configuration.`count`, offsets: configuration.`offsets`, targets: configuration.`targets`)
-            }
-            _model.index = state.state.index
-            _model.lowlink = state.state.lowlink
-            _model.component = state.state.component
-            _model.parent = state.state.parent
-            _model.cursor = state.state.cursor
-            _model.stack = state.state.stack
-            _model.top = state.state.top
-            _model.discovered = state.state.discovered
-            _model.components = state.state.components
-            _model.root = state.state.root
-            _model.current = state.state.current
-            _model.candidate = state.state.candidate
-            _model.pc = state.state.pc
-            return _model
+            return StronglyConnectedComponents(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2037,4 +2021,25 @@ extension StronglyConnectedComponents.Configuration: SwiftTLA.GeneratedModelConf
 }
 
 extension StronglyConnectedComponents: SwiftTLA.ModelDefinition {
+}
+
+extension StronglyConnectedComponents {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`index` = _swiftTLAState.`index`
+        self.`lowlink` = _swiftTLAState.`lowlink`
+        self.`component` = _swiftTLAState.`component`
+        self.`parent` = _swiftTLAState.`parent`
+        self.`cursor` = _swiftTLAState.`cursor`
+        self.`stack` = _swiftTLAState.`stack`
+        self.`top` = _swiftTLAState.`top`
+        self.`discovered` = _swiftTLAState.`discovered`
+        self.`components` = _swiftTLAState.`components`
+        self.`root` = _swiftTLAState.`root`
+        self.`current` = _swiftTLAState.`current`
+        self.`candidate` = _swiftTLAState.`candidate`
+        self.`pc` = _swiftTLAState.`pc`
+        self.`count` = _swiftTLAConfiguration.`count`
+        self.`offsets` = _swiftTLAConfiguration.`offsets`
+        self.`targets` = _swiftTLAConfiguration.`targets`
+    }
 }

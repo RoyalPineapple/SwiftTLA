@@ -1421,24 +1421,7 @@ package struct ShortestTraceSearch {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> ShortestTraceSearch {
-            var _model = SwiftTLA._buildAuthoredModel {
-                ShortestTraceSearch(stateCount: configuration.`stateCount`, offsets: configuration.`offsets`, targets: configuration.`targets`, initial: configuration.`initial`, goal: configuration.`goal`)
-            }
-            _model.level = state.state.level
-            _model.parent = state.state.parent
-            _model.parentEdge = state.state.parentEdge
-            _model.queue = state.state.queue
-            _model.admitted = state.state.admitted
-            _model.head = state.state.head
-            _model.current = state.state.current
-            _model.edge = state.state.edge
-            _model.candidate = state.state.candidate
-            _model.found = state.state.found
-            _model.walker = state.state.walker
-            _model.trace = state.state.trace
-            _model.traceEdges = state.state.traceEdges
-            _model.pc = state.state.pc
-            return _model
+            return ShortestTraceSearch(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2306,4 +2289,28 @@ extension ShortestTraceSearch.Configuration: SwiftTLA.GeneratedModelConfiguratio
 }
 
 extension ShortestTraceSearch: SwiftTLA.ModelDefinition {
+}
+
+extension ShortestTraceSearch {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`level` = _swiftTLAState.`level`
+        self.`parent` = _swiftTLAState.`parent`
+        self.`parentEdge` = _swiftTLAState.`parentEdge`
+        self.`queue` = _swiftTLAState.`queue`
+        self.`admitted` = _swiftTLAState.`admitted`
+        self.`head` = _swiftTLAState.`head`
+        self.`current` = _swiftTLAState.`current`
+        self.`edge` = _swiftTLAState.`edge`
+        self.`candidate` = _swiftTLAState.`candidate`
+        self.`found` = _swiftTLAState.`found`
+        self.`walker` = _swiftTLAState.`walker`
+        self.`trace` = _swiftTLAState.`trace`
+        self.`traceEdges` = _swiftTLAState.`traceEdges`
+        self.`pc` = _swiftTLAState.`pc`
+        self.`stateCount` = _swiftTLAConfiguration.`stateCount`
+        self.`offsets` = _swiftTLAConfiguration.`offsets`
+        self.`targets` = _swiftTLAConfiguration.`targets`
+        self.`initial` = _swiftTLAConfiguration.`initial`
+        self.`goal` = _swiftTLAConfiguration.`goal`
+    }
 }

@@ -1325,25 +1325,7 @@ package struct VisibleSymbols {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> VisibleSymbols {
-            var _model = SwiftTLA._buildAuthoredModel {
-                VisibleSymbols(atomCount: configuration.`atomCount`, chainOffsets: configuration.`chainOffsets`, chainAtoms: configuration.`chainAtoms`, moduleCount: configuration.`moduleCount`, localOffsets: configuration.`localOffsets`, locals: configuration.`locals`, edgeOffsets: configuration.`edgeOffsets`, edgeTargets: configuration.`edgeTargets`, edgeChains: configuration.`edgeChains`)
-            }
-            _model.start = state.state.start
-            _model.members = state.state.members
-            _model.pairAtoms = state.state.pairAtoms
-            _model.pairSymbols = state.state.pairSymbols
-            _model.module = state.state.module
-            _model.local = state.state.local
-            _model.edge = state.state.edge
-            _model.member = state.state.member
-            _model.fromEdge = state.state.fromEdge
-            _model.value = state.state.value
-            _model.position = state.state.position
-            _model.low = state.state.low
-            _model.probe = state.state.probe
-            _model.clash = state.state.clash
-            _model.pc = state.state.pc
-            return _model
+            return VisibleSymbols(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2507,4 +2489,33 @@ extension VisibleSymbols.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension VisibleSymbols: SwiftTLA.ModelDefinition {
+}
+
+extension VisibleSymbols {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`start` = _swiftTLAState.`start`
+        self.`members` = _swiftTLAState.`members`
+        self.`pairAtoms` = _swiftTLAState.`pairAtoms`
+        self.`pairSymbols` = _swiftTLAState.`pairSymbols`
+        self.`module` = _swiftTLAState.`module`
+        self.`local` = _swiftTLAState.`local`
+        self.`edge` = _swiftTLAState.`edge`
+        self.`member` = _swiftTLAState.`member`
+        self.`fromEdge` = _swiftTLAState.`fromEdge`
+        self.`value` = _swiftTLAState.`value`
+        self.`position` = _swiftTLAState.`position`
+        self.`low` = _swiftTLAState.`low`
+        self.`probe` = _swiftTLAState.`probe`
+        self.`clash` = _swiftTLAState.`clash`
+        self.`pc` = _swiftTLAState.`pc`
+        self.`atomCount` = _swiftTLAConfiguration.`atomCount`
+        self.`chainOffsets` = _swiftTLAConfiguration.`chainOffsets`
+        self.`chainAtoms` = _swiftTLAConfiguration.`chainAtoms`
+        self.`moduleCount` = _swiftTLAConfiguration.`moduleCount`
+        self.`localOffsets` = _swiftTLAConfiguration.`localOffsets`
+        self.`locals` = _swiftTLAConfiguration.`locals`
+        self.`edgeOffsets` = _swiftTLAConfiguration.`edgeOffsets`
+        self.`edgeTargets` = _swiftTLAConfiguration.`edgeTargets`
+        self.`edgeChains` = _swiftTLAConfiguration.`edgeChains`
+    }
 }

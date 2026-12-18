@@ -733,14 +733,7 @@ struct FairScheduling {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> FairScheduling {
-            var _model = SwiftTLA._buildAuthoredModel {
-                FairScheduling(count: configuration.`count`, oldestFirst: configuration.`oldestFirst`)
-            }
-            _model.order = state.state.order
-            _model.enabled = state.state.enabled
-            _model.ran = state.state.ran
-            _model.overtaken = state.state.overtaken
-            return _model
+            return FairScheduling(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1117,4 +1110,15 @@ extension FairScheduling.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension FairScheduling: SwiftTLA.ModelDefinition {
+}
+
+extension FairScheduling {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`order` = _swiftTLAState.`order`
+        self.`enabled` = _swiftTLAState.`enabled`
+        self.`ran` = _swiftTLAState.`ran`
+        self.`overtaken` = _swiftTLAState.`overtaken`
+        self.`count` = _swiftTLAConfiguration.`count`
+        self.`oldestFirst` = _swiftTLAConfiguration.`oldestFirst`
+    }
 }

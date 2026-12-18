@@ -1228,24 +1228,7 @@ package struct PostOrderClosure {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> PostOrderClosure {
-            var _model = SwiftTLA._buildAuthoredModel {
-                PostOrderClosure(count: configuration.`count`, offsets: configuration.`offsets`, targets: configuration.`targets`, roots: configuration.`roots`)
-            }
-            _model.discovered = state.state.discovered
-            _model.onStack = state.state.onStack
-            _model.cursor = state.state.cursor
-            _model.foundBy = state.state.foundBy
-            _model.stack = state.state.stack
-            _model.depth = state.state.depth
-            _model.preorder = state.state.preorder
-            _model.order = state.state.order
-            _model.edges = state.state.edges
-            _model.rootsRead = state.state.rootsRead
-            _model.candidate = state.state.candidate
-            _model.copied = state.state.copied
-            _model.cycle = state.state.cycle
-            _model.pc = state.state.pc
-            return _model
+            return PostOrderClosure(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1991,4 +1974,27 @@ extension PostOrderClosure.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension PostOrderClosure: SwiftTLA.ModelDefinition {
+}
+
+extension PostOrderClosure {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`discovered` = _swiftTLAState.`discovered`
+        self.`onStack` = _swiftTLAState.`onStack`
+        self.`cursor` = _swiftTLAState.`cursor`
+        self.`foundBy` = _swiftTLAState.`foundBy`
+        self.`stack` = _swiftTLAState.`stack`
+        self.`depth` = _swiftTLAState.`depth`
+        self.`preorder` = _swiftTLAState.`preorder`
+        self.`order` = _swiftTLAState.`order`
+        self.`edges` = _swiftTLAState.`edges`
+        self.`rootsRead` = _swiftTLAState.`rootsRead`
+        self.`candidate` = _swiftTLAState.`candidate`
+        self.`copied` = _swiftTLAState.`copied`
+        self.`cycle` = _swiftTLAState.`cycle`
+        self.`pc` = _swiftTLAState.`pc`
+        self.`count` = _swiftTLAConfiguration.`count`
+        self.`offsets` = _swiftTLAConfiguration.`offsets`
+        self.`targets` = _swiftTLAConfiguration.`targets`
+        self.`roots` = _swiftTLAConfiguration.`roots`
+    }
 }

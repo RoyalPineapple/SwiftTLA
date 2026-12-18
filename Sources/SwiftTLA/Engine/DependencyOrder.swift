@@ -1191,20 +1191,7 @@ package struct DependencyOrder {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> DependencyOrder {
-            var _model = SwiftTLA._buildAuthoredModel {
-                DependencyOrder(count: configuration.`count`, offsets: configuration.`offsets`, targets: configuration.`targets`)
-            }
-            _model.rank = state.state.rank
-            _model.onPath = state.state.onPath
-            _model.order = state.state.order
-            _model.lowest = state.state.lowest
-            _model.candidate = state.state.candidate
-            _model.edge = state.state.edge
-            _model.path = state.state.path
-            _model.cursor = state.state.cursor
-            _model.cycle = state.state.cycle
-            _model.pc = state.state.pc
-            return _model
+            return DependencyOrder(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2065,4 +2052,22 @@ extension DependencyOrder.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension DependencyOrder: SwiftTLA.ModelDefinition {
+}
+
+extension DependencyOrder {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`rank` = _swiftTLAState.`rank`
+        self.`onPath` = _swiftTLAState.`onPath`
+        self.`order` = _swiftTLAState.`order`
+        self.`lowest` = _swiftTLAState.`lowest`
+        self.`candidate` = _swiftTLAState.`candidate`
+        self.`edge` = _swiftTLAState.`edge`
+        self.`path` = _swiftTLAState.`path`
+        self.`cursor` = _swiftTLAState.`cursor`
+        self.`cycle` = _swiftTLAState.`cycle`
+        self.`pc` = _swiftTLAState.`pc`
+        self.`count` = _swiftTLAConfiguration.`count`
+        self.`offsets` = _swiftTLAConfiguration.`offsets`
+        self.`targets` = _swiftTLAConfiguration.`targets`
+    }
 }

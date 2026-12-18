@@ -1019,18 +1019,7 @@ package struct InitializationCertificate {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> InitializationCertificate {
-            var _model = SwiftTLA._buildAuthoredModel {
-                InitializationCertificate(count: configuration.`count`, declared: configuration.`declared`, entries: configuration.`entries`, offsets: configuration.`offsets`, reads: configuration.`reads`, complete: configuration.`complete`, independent: configuration.`independent`)
-            }
-            _model.position = state.state.position
-            _model.admitted = state.state.admitted
-            _model.cursor = state.state.cursor
-            _model.candidate = state.state.candidate
-            _model.reason = state.state.reason
-            _model.offendingEntry = state.state.offendingEntry
-            _model.offender = state.state.offender
-            _model.pc = state.state.pc
-            return _model
+            return InitializationCertificate(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1848,4 +1837,24 @@ extension InitializationCertificate.Configuration: SwiftTLA.GeneratedModelConfig
 }
 
 extension InitializationCertificate: SwiftTLA.ModelDefinition {
+}
+
+extension InitializationCertificate {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`position` = _swiftTLAState.`position`
+        self.`admitted` = _swiftTLAState.`admitted`
+        self.`cursor` = _swiftTLAState.`cursor`
+        self.`candidate` = _swiftTLAState.`candidate`
+        self.`reason` = _swiftTLAState.`reason`
+        self.`offendingEntry` = _swiftTLAState.`offendingEntry`
+        self.`offender` = _swiftTLAState.`offender`
+        self.`pc` = _swiftTLAState.`pc`
+        self.`count` = _swiftTLAConfiguration.`count`
+        self.`declared` = _swiftTLAConfiguration.`declared`
+        self.`entries` = _swiftTLAConfiguration.`entries`
+        self.`offsets` = _swiftTLAConfiguration.`offsets`
+        self.`reads` = _swiftTLAConfiguration.`reads`
+        self.`complete` = _swiftTLAConfiguration.`complete`
+        self.`independent` = _swiftTLAConfiguration.`independent`
+    }
 }

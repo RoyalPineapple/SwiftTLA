@@ -1149,23 +1149,7 @@ package struct ValueNumbering {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> ValueNumbering {
-            var _model = SwiftTLA._buildAuthoredModel {
-                ValueNumbering(count: configuration.`count`, code: configuration.`code`, offsets: configuration.`offsets`, targets: configuration.`targets`, roots: configuration.`roots`)
-            }
-            _model.visited = state.state.visited
-            _model.value = state.state.value
-            _model.frames = state.state.frames
-            _model.cursors = state.state.cursors
-            _model.admitted = state.state.admitted
-            _model.classes = state.state.classes
-            _model.counts = state.state.counts
-            _model.costs = state.state.costs
-            _model.order = state.state.order
-            _model.node = state.state.node
-            _model.number = state.state.number
-            _model.edge = state.state.edge
-            _model.pc = state.state.pc
-            return _model
+            return ValueNumbering(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1960,4 +1944,27 @@ extension ValueNumbering.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension ValueNumbering: SwiftTLA.ModelDefinition {
+}
+
+extension ValueNumbering {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`visited` = _swiftTLAState.`visited`
+        self.`value` = _swiftTLAState.`value`
+        self.`frames` = _swiftTLAState.`frames`
+        self.`cursors` = _swiftTLAState.`cursors`
+        self.`admitted` = _swiftTLAState.`admitted`
+        self.`classes` = _swiftTLAState.`classes`
+        self.`counts` = _swiftTLAState.`counts`
+        self.`costs` = _swiftTLAState.`costs`
+        self.`order` = _swiftTLAState.`order`
+        self.`node` = _swiftTLAState.`node`
+        self.`number` = _swiftTLAState.`number`
+        self.`edge` = _swiftTLAState.`edge`
+        self.`pc` = _swiftTLAState.`pc`
+        self.`count` = _swiftTLAConfiguration.`count`
+        self.`code` = _swiftTLAConfiguration.`code`
+        self.`offsets` = _swiftTLAConfiguration.`offsets`
+        self.`targets` = _swiftTLAConfiguration.`targets`
+        self.`roots` = _swiftTLAConfiguration.`roots`
+    }
 }

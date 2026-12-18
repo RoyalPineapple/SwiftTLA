@@ -1272,18 +1272,7 @@ struct ExplorationControl {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> ExplorationControl {
-            var _model = SwiftTLA._buildAuthoredModel {
-                ExplorationControl(budget: configuration.`budget`)
-            }
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.discovered = state.state.discovered
-            _model.head = state.state.head
-            _model.layerEnd = state.state.layerEnd
-            _model.level = state.state.level
-            _model.visiting = state.state.visiting
-            _model.failureRecorded = state.state.failureRecorded
-            return _model
+            return ExplorationControl(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1865,4 +1854,18 @@ extension ExplorationControl.Configuration: SwiftTLA.GeneratedModelConfiguration
 }
 
 extension ExplorationControl: SwiftTLA.ModelDefinition {
+}
+
+extension ExplorationControl {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`phase` = _swiftTLAState.`phase`
+        self.`outcome` = _swiftTLAState.`outcome`
+        self.`discovered` = _swiftTLAState.`discovered`
+        self.`head` = _swiftTLAState.`head`
+        self.`layerEnd` = _swiftTLAState.`layerEnd`
+        self.`level` = _swiftTLAState.`level`
+        self.`visiting` = _swiftTLAState.`visiting`
+        self.`failureRecorded` = _swiftTLAState.`failureRecorded`
+        self.`budget` = _swiftTLAConfiguration.`budget`
+    }
 }

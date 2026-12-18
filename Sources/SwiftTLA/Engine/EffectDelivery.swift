@@ -1031,18 +1031,7 @@ struct EffectDelivery {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> EffectDelivery {
-            var _model = SwiftTLA._buildAuthoredModel {
-                EffectDelivery(maximumRequests: configuration.`maximumRequests`, maximumNesting: configuration.`maximumNesting`)
-            }
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.issued = state.state.issued
-            _model.delivered = state.state.delivered
-            _model.lastIssued = state.state.lastIssued
-            _model.lastDelivered = state.state.lastDelivered
-            _model.outerIssued = state.state.outerIssued
-            _model.outerDelivered = state.state.outerDelivered
-            return _model
+            return EffectDelivery(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1540,4 +1529,19 @@ extension EffectDelivery.Configuration: SwiftTLA.GeneratedModelConfiguration {
 }
 
 extension EffectDelivery: SwiftTLA.ModelDefinition {
+}
+
+extension EffectDelivery {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`phase` = _swiftTLAState.`phase`
+        self.`outcome` = _swiftTLAState.`outcome`
+        self.`issued` = _swiftTLAState.`issued`
+        self.`delivered` = _swiftTLAState.`delivered`
+        self.`lastIssued` = _swiftTLAState.`lastIssued`
+        self.`lastDelivered` = _swiftTLAState.`lastDelivered`
+        self.`outerIssued` = _swiftTLAState.`outerIssued`
+        self.`outerDelivered` = _swiftTLAState.`outerDelivered`
+        self.`maximumRequests` = _swiftTLAConfiguration.`maximumRequests`
+        self.`maximumNesting` = _swiftTLAConfiguration.`maximumNesting`
+    }
 }

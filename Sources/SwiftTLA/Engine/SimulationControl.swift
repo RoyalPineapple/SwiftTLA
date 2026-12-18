@@ -1364,16 +1364,7 @@ struct SimulationControl {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> SimulationControl {
-            var _model = SwiftTLA._buildAuthoredModel {
-                SimulationControl(traceCount: configuration.`traceCount`, maximumDepth: configuration.`maximumDepth`)
-            }
-            _model.phase = state.state.phase
-            _model.outcome = state.state.outcome
-            _model.result = state.state.result
-            _model.eligible = state.state.eligible
-            _model.tracesDone = state.state.tracesDone
-            _model.depth = state.state.depth
-            return _model
+            return SimulationControl(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2074,4 +2065,17 @@ extension SimulationControl.Configuration: SwiftTLA.GeneratedModelConfiguration 
 }
 
 extension SimulationControl: SwiftTLA.ModelDefinition {
+}
+
+extension SimulationControl {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`phase` = _swiftTLAState.`phase`
+        self.`outcome` = _swiftTLAState.`outcome`
+        self.`result` = _swiftTLAState.`result`
+        self.`eligible` = _swiftTLAState.`eligible`
+        self.`tracesDone` = _swiftTLAState.`tracesDone`
+        self.`depth` = _swiftTLAState.`depth`
+        self.`traceCount` = _swiftTLAConfiguration.`traceCount`
+        self.`maximumDepth` = _swiftTLAConfiguration.`maximumDepth`
+    }
 }

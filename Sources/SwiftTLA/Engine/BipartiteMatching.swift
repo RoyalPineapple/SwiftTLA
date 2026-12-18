@@ -1206,23 +1206,7 @@ struct BipartiteMatching {
             return []
         }
         private static func _authoredModel(_ state: Snapshot, configuration: Configuration) throws -> BipartiteMatching {
-            var _model = SwiftTLA._buildAuthoredModel {
-                BipartiteMatching(leftCount: configuration.`leftCount`, rightCount: configuration.`rightCount`, offsets: configuration.`offsets`, targets: configuration.`targets`)
-            }
-            _model.partner = state.state.partner
-            _model.owner = state.state.owner
-            _model.seen = state.state.seen
-            _model.from = state.state.from
-            _model.via = state.state.via
-            _model.cursor = state.state.cursor
-            _model.root = state.state.root
-            _model.current = state.state.current
-            _model.candidate = state.state.candidate
-            _model.walker = state.state.walker
-            _model.gift = state.state.gift
-            _model.failed = state.state.failed
-            _model.pc = state.state.pc
-            return _model
+            return BipartiteMatching(_swiftTLALoading: state.state, configuration: configuration)
         }
         public func visitSuccessors(for action: Action, checking context: inout CheckingContext<CheckingRegisters>,
                                     _ visit: (Self) throws -> SwiftTLA.TLAValue.BooleanLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -1900,4 +1884,26 @@ extension BipartiteMatching.Configuration: SwiftTLA.GeneratedModelConfiguration 
 }
 
 extension BipartiteMatching: SwiftTLA.ModelDefinition {
+}
+
+extension BipartiteMatching {
+    init(_swiftTLALoading _swiftTLAState: State, configuration _swiftTLAConfiguration: Configuration) {
+        self.`partner` = _swiftTLAState.`partner`
+        self.`owner` = _swiftTLAState.`owner`
+        self.`seen` = _swiftTLAState.`seen`
+        self.`from` = _swiftTLAState.`from`
+        self.`via` = _swiftTLAState.`via`
+        self.`cursor` = _swiftTLAState.`cursor`
+        self.`root` = _swiftTLAState.`root`
+        self.`current` = _swiftTLAState.`current`
+        self.`candidate` = _swiftTLAState.`candidate`
+        self.`walker` = _swiftTLAState.`walker`
+        self.`gift` = _swiftTLAState.`gift`
+        self.`failed` = _swiftTLAState.`failed`
+        self.`pc` = _swiftTLAState.`pc`
+        self.`leftCount` = _swiftTLAConfiguration.`leftCount`
+        self.`rightCount` = _swiftTLAConfiguration.`rightCount`
+        self.`offsets` = _swiftTLAConfiguration.`offsets`
+        self.`targets` = _swiftTLAConfiguration.`targets`
+    }
 }
