@@ -165,6 +165,6 @@ struct UnorderedArgumentDomains {
 
     @Action mutating func repeated(@In([3, 1, 3, 2]) value: Int) { last = value }
     @Action mutating func sized(@In(\Self.largeSizes) size: Int) { last = size }
-    @Action mutating func lit(@In([.green, .red]) light: Light) { self.light = light }
+    @Action mutating func lit(@In([Light.green, Light.red]) light: Light) { self.light = light }
     @Action mutating func pick(light: Light) { self.light = light }
 }

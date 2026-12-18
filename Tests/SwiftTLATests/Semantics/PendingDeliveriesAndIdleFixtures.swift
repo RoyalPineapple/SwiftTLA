@@ -13,8 +13,7 @@ struct Knob {
     @Action mutating func turn() throws {
         try #when(level < 2)
         level += 1
-        let loud = level == 2
-        effects.turned(level: level, loud: loud)
+        effects.turned(level: level, loud: level == 2)
     }
 }
 

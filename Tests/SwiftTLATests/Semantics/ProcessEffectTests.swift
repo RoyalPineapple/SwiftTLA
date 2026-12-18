@@ -49,7 +49,7 @@ struct ProcessEffectTests {
     @MainActor
     @Test("A send runs the input, then the process's turns until none can run, and the handler gets each output then")
     func handlerReceivesTheStepRequest() throws {
-        var received: [(output: JobEffect, current: Int?)] = []
+        var received: [(output: JobEffect, current: Int)] = []
         let session = try JobWorker.Machine.makeMachine().connect { output, state in
             received.append((output: output, current: state.current))
         }
@@ -57,13 +57,13 @@ struct ProcessEffectTests {
         try session.send(.submit(job: 2))
         #expect(received.map(\.output) == [.done(job: 2)])
         // The state is the state after `finish`, the step that made the output.
-        #expect(received.map(\.current) == [nil])
-        #expect(session.machine.state.current == nil && session.machine.state.inbox.isEmpty)
+        #expect(received.map(\.current) == [0])
+        #expect(session.machine.state.current == 0 && session.machine.state.inbox.isEmpty)
 
         // The machine alone takes the same steps and returns the output.
         var machine = try JobWorker.Machine.makeMachine()
         #expect(try machine.send(.submit(job: 1)) == [.done(job: 1)])
-        #expect(machine.state.inbox.isEmpty && machine.state.current == nil)
+        #expect(machine.state.inbox.isEmpty && machine.state.current == 0)
     }
 
     @Test("The TLA+ export assigns the requests of a process step")

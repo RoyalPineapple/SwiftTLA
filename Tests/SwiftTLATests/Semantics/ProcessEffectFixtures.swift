@@ -10,7 +10,7 @@ import SwiftTLAMacros
 @Fair @TLAModel(effects: JobEffect.self)
 struct JobWorker {
     private(set) var inbox: [Int] = []
-    private(set) var current: Int? = nil
+    private(set) var current = 0
 
     @Action mutating func submit(@In(1...2) job: Int) throws {
         try #when(inbox.isEmpty)
@@ -30,8 +30,8 @@ struct JobWorker {
     }
 
     @Step private mutating func finish() {
-        effects.done(job: current!)
-        current = nil
+        effects.done(job: current)
+        current = 0
     }
 }
 

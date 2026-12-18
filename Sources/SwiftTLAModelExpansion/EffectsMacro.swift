@@ -110,7 +110,7 @@ extension EffectsExpansion {
         \(access)struct \(name)Requests: SwiftTLA.TransitionEffects, SwiftTLA.WiredEffects {
             \(access)init() {}
             /// The family's effects, as a wire of a system names one: `.name`.
-            \(access)struct Effect: Swift.Sendable {
+            \(access)struct Effect: Sendable {
                 private init() {}
                 \(wireNames.map { "\(access)static var `\($0)`: Effect { Effect() }" }.joined(separator: "\n"))
             }
@@ -125,17 +125,17 @@ extension EffectsExpansion {
             \(access)struct _Payload {
                 \(access)init() {}
                 \(payloads.joined(separator: "\n"))
-                \(access)subscript(dynamicMember _: Swift.String) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
+                \(access)subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
             }
             \(access)typealias Declaration = \(name)
             /// The `effects` member of a model. `_requester` marks the model that makes the requests: a member that an
             /// action of the model holding it calls requests as itself.
             \(access)struct _ModelBinding {
-                private let _requester: Swift.Int
-                \(access)init(_requester: Swift.Int = 0) { self._requester = _requester }
+                private let _requester: SwiftTLA.TLAValue.IntegerLiteralType
+                \(access)init(_requester: SwiftTLA.TLAValue.IntegerLiteralType = 0) { self._requester = _requester }
                 \(access)struct _Request {
                     fileprivate init() {}
-                    \(access)var wasOnlyRequest: Swift.Bool {
+                    \(access)var wasOnlyRequest: SwiftTLA.TLAValue.BooleanLiteralType {
                         Swift.preconditionFailure("Check transition effects through the generated machine.")
                     }
                 }
@@ -152,8 +152,8 @@ extension EffectsExpansion {
             \(access)static func _output(_ row: SwiftTLA.TransitionEffectObservation) throws -> \(name) {
                 try decode(row)
             }
-            \(access)static func describe(_ row: SwiftTLA.TransitionEffectObservation) throws -> Swift.String {
-                Swift.String(describing: try decode(row))
+            \(access)static func describe(_ row: SwiftTLA.TransitionEffectObservation) throws -> SwiftTLA.TLAValue.StringLiteralType {
+                SwiftTLA.TLAValue.StringLiteralType(describing: try decode(row))
             }
         }
         """)]

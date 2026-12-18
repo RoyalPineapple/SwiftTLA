@@ -98,7 +98,7 @@ struct TypedQuantifierGeneratedModel {
     @Action mutating func emptyAny() { result = (2..<2).contains { value in value >= 0 } }
 
     @Action mutating func updateMembers() {
-        members = members.union([1]).union(Set([1, 2, 3, 4, 5]).filter { value in value <= 3 }).subtracting([2, 4])
+        members = members.union(Set([1])).union(Set([1, 2, 3, 4, 5]).filter { value in value <= 3 }).subtracting(Set([2, 4]))
         result = members.count == 2 && members.contains(1) && members.contains(3)
             && divisors.filter { divisor in divisor == 1 }.count == 2
     }

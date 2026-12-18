@@ -239,15 +239,23 @@ package struct StructModelSyntax {
     /// The methods are members of the author's struct, so `Self` is that struct and a name the domain reads resolves as
     /// it does where the author wrote it.
     package var domainFunctions: [String] {
+        let constantNames = Set(constants.compactMap {
+            $0.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
+        })
         func function(_ name: String, _ parameter: Parameter) -> String? {
             guard let domain = parameter.domain else { return nil }
-            let values = domain.is(KeyPathExprSyntax.self) ? "self[keyPath: \(domain.trimmedDescription)]" : domain.trimmedDescription
+            // The author may name a `static let` constant bare, `@In(ballots)`; in an instance method Swift wants `Self.`.
+            let constant = domain.as(DeclReferenceExprSyntax.self).flatMap { reference in
+                constantNames.contains(reference.baseName.sourceIdentifierName) ? "Self.\(reference.trimmedDescription)" : nil
+            }
+            let values = domain.is(KeyPathExprSyntax.self) ? "self[keyPath: \(domain.trimmedDescription)]"
+                : constant ?? domain.trimmedDescription
             let type = parameter.type.trimmedDescription
             return """
             private func \(name)() -> [\(type)] {
                 SwiftTLA._authoredDomain(\(values))
             }
-            private func \(name)(contains _swiftTLAValue: \(type)) -> Swift.Bool {
+            private func \(name)(contains _swiftTLAValue: \(type)) -> SwiftTLA.TLAValue.BooleanLiteralType {
                 (\(values)).contains(_swiftTLAValue)
             }
             """
@@ -458,9 +466,11 @@ package struct StructModelSyntax {
         _ initializer: InitializerDeclSyntax, configuration: [MemberBlockItemSyntax]
     ) throws -> [String: ExprSyntax] {
         let inputs = Set(configuration.compactMap {
-            $0.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+            $0.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName
         })
-        let parameters = initializer.signature.parameterClause.parameters.map { ($0.firstName.text, ($0.secondName ?? $0.firstName).text) }
+        let parameters = initializer.signature.parameterClause.parameters.map {
+            ($0.firstName.sourceIdentifierName, ($0.secondName ?? $0.firstName).sourceIdentifierName)
+        }
         guard parameters.allSatisfy({ $0.0 == $0.1 && inputs.contains($0.0) }), Set(parameters.map(\.0)) == inputs else {
             throw SourceParseDiagnostic(message: "A model's `init` takes each configuration input once, labelled with its name, "
                 + "as in `init(limit: Int)`.", source: initializer.signature)
@@ -473,7 +483,7 @@ package struct StructModelSyntax {
                     + "one `name = value` per line.", source: item)
             }
             if inputs.contains(name) {
-                guard assignment.value.as(DeclReferenceExprSyntax.self)?.baseName.text == name else {
+                guard assignment.value.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == name else {
                     throw SourceParseDiagnostic(message: "Store a configuration input as it is given: `self.\(name) = \(name)`.",
                         source: item)
                 }
@@ -509,10 +519,10 @@ package struct StructModelSyntax {
     }
 
     private static func assignedName(_ target: ExprSyntax) -> String? {
-        if let reference = target.as(DeclReferenceExprSyntax.self) { return reference.baseName.text }
+        if let reference = target.as(DeclReferenceExprSyntax.self) { return reference.baseName.sourceIdentifierName }
         guard let member = target.as(MemberAccessExprSyntax.self),
               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) else { return nil }
-        return member.declName.baseName.text
+        return member.declName.baseName.sourceIdentifierName
     }
 
     private func generatedStateField(_ member: MemberBlockItemSyntax) -> DeclSyntax {
@@ -566,7 +576,7 @@ package struct StructModelSyntax {
         let conformance = hasFairness ? ", SwiftTLA.FairnessAction" : ""
         let selectors = hasFairness ? fairnessTargets(access: access) : ""
         if !allActions.isEmpty && allActions.allSatisfy(\.parameters.isEmpty) {
-            source += "\(access)enum \(Self.actionTypeName): Swift.String, CaseIterable, Sendable\(conformance) {\n"
+            source += "\(access)enum \(Self.actionTypeName): SwiftTLA.TLAValue.StringLiteralType, CaseIterable, Sendable\(conformance) {\n"
                 + allActions.map { "    case \($0.swiftName) = \(String(reflecting: $0.formalName))" }.joined(separator: "\n")
                 + "\n\(selectors)}\n"
         } else if hasMachine {
@@ -584,7 +594,7 @@ package struct StructModelSyntax {
                 let _: \(requests).Declaration.Type = \(effectDeclaration).self
                 return .init(_requester: _swiftTLARequester)
             }
-            var _swiftTLARequester: Swift.Int = 0
+            var _swiftTLARequester: SwiftTLA.TLAValue.IntegerLiteralType = 0
             """
         }
         if let process {

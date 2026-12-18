@@ -191,9 +191,9 @@ extension SwiftBackend {
             return "case .\(name(action))\(pattern): try SwiftTLA._authoredStep(_model.\(name(action))("
                 + arguments.joined(separator: ", ") + "))"
         }
-        let ownAction = system.own == nil ? "Swift.Never" : "OwnAction"
+        let ownAction = system.own == nil ? "Never" : "OwnAction"
         // A tuple of values is not `Equatable`: each case compares its values. An `Output` with no case gets Swift's.
-        let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> Swift.Bool {\n"
+        let outputEquality = outputCases.isEmpty ? "" : "public static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {\n"
             + outputEquals.joined(separator: "\n") + "\nreturn false\n}"
 
         return observed.declarations + """
@@ -212,7 +212,7 @@ extension SwiftBackend {
             /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
             /// effects, by their public names.
             public enum SystemEffects: SwiftTLA.WiredEffects {
-                public struct Effect: Swift.Sendable, SwiftTLA.SystemOutputKind {
+                public struct Effect: Sendable, SwiftTLA.SystemOutputKind {
                     public typealias _Unnamed = SwiftTLA.SystemUnnamedEffect
                     private init() {}
                     \(effects.joined(separator: "\n"))
@@ -231,7 +231,7 @@ extension SwiftBackend {
                 public struct _Payload {
                     public init() {}
                     \(payloads.joined(separator: "\n"))
-                    public subscript(dynamicMember _: Swift.String) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
+                    public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoPayload { SwiftTLA.SystemNoPayload() }
                 }
             }
 
@@ -241,7 +241,7 @@ extension SwiftBackend {
             /// passed-through output, by its public name, with the output's values (one value is itself, more are a
             /// tuple). A passed-through action is a case whose value is `Never`: no output is one, and a `switch`
             /// leaves it out.
-            public enum Output: Swift.Equatable, Swift.Sendable {
+            public enum Output: Equatable, Sendable {
                 \(outputCases.joined(separator: "\n"))
                 \(outputEquality)
             }
@@ -259,7 +259,7 @@ extension SwiftBackend {
                 \(actionCases.joined(separator: "\n"))
 
                 /// A passed-through action is shown by its public name and the member's arguments: `record(value: 2)`.
-                public var description: Swift.String {
+                public var description: SwiftTLA.TLAValue.StringLiteralType {
                     switch self {
                     \(descriptions.joined(separator: "\n"))
                     }
@@ -268,10 +268,10 @@ extension SwiftBackend {
 
             /// The system's passed-through actions, as a model holding the system names them.
             @dynamicMemberLookup
-            public struct SystemActions: Swift.Sendable {
+            public struct SystemActions: Sendable {
                 public init() {}
                 \(entries.joined(separator: "\n"))
-                public subscript(dynamicMember _: Swift.String) -> SwiftTLA.SystemNoAction { SwiftTLA.SystemNoAction() }
+                public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction { SwiftTLA.SystemNoAction() }
             }
 
             public enum Property: Hashable, CaseIterable, Sendable {
@@ -336,7 +336,7 @@ extension SwiftBackend {
             /// Whether the model is idle: no message waits on any wire at any depth inside it, and none of its inside
             /// steps (a delivery, or a turn of a member's process) can run. Read in a claim; the machine's `isIdle`
             /// answers the same outside it.
-            var isIdle: Swift.Bool { _swiftTLAIsIdle }
+            var isIdle: SwiftTLA.TLAValue.BooleanLiteralType { _swiftTLAIsIdle }
             private var _swiftTLAIsIdle = false
 
             """
@@ -365,7 +365,7 @@ extension SwiftBackend {
         // A tuple of values is not `Hashable`: the conformance compares the values and hashes the case.
         let conformance = !carriesValues ? "" : """
 
-                static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+                static func == (lhs: Self, rhs: Self) -> SwiftTLA.TLAValue.BooleanLiteralType {
                     switch (lhs, rhs) {
                     \(equal.joined(separator: "\n"))
                     \(system.wires.count > 1 ? "default: false" : "")
@@ -381,11 +381,11 @@ extension SwiftBackend {
         declarations += """
             /// A message waiting on one of the model's own wires: one case for each wire, named after its effect or its
             /// `as:` name, with the effect's values.
-            private enum Delivery: Swift.Hashable, Swift.Sendable {
+            private enum Delivery: Hashable, Sendable {
                 \(cases.joined(separator: "\n"))
 
                 /// The message `_message` waiting on the wire at `_wire`, in the order the wires are written.
-                init(_wire: Swift.Int, _ _message: SwiftTLA.TransitionEffectObservation) throws {
+                init(_wire: SwiftTLA.TLAValue.IntegerLiteralType, _ _message: SwiftTLA.TransitionEffectObservation) throws {
                     switch _wire {
                     \(reads.joined(separator: "\n"))
                     default: throw SwiftTLA.SystemMachineError.memberMismatch

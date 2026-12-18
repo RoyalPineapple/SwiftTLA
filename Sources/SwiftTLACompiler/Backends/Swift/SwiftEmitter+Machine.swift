@@ -229,9 +229,9 @@ extension SwiftEmitter {
         }
         let inside = turns.isEmpty ? "" : """
             @_documentation(visibility: internal)
-            public static var _systemInsideStepCount: Swift.Int { \(turns.count) }
+            public static var _systemInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
             @_documentation(visibility: internal)
-            public func _systemInsideSteps(_ number: Swift.Int) throws
+            public func _systemInsideSteps(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
                 -> [(action: Action, member: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
                 switch number {
                 \(insideCases.joined(separator: "\n"))
@@ -257,7 +257,7 @@ extension SwiftEmitter {
             Self(execution: Snapshot(state: State(\(fields))\(noRequests)))
         }
         @_documentation(visibility: internal)
-        public static func _systemRequesting(_ _model: \(model.typeName), as _requester: Swift.Int) -> \(model.typeName) {
+        public static func _systemRequesting(_ _model: \(model.typeName), as _requester: SwiftTLA.TLAValue.IntegerLiteralType) -> \(model.typeName) {
             \(marking)return _model
         }
         """)
@@ -326,7 +326,7 @@ extension SwiftEmitter {
         public struct SystemActions: Sendable {
             public init() {}
             \(entries.joined(separator: "\n"))
-            public subscript(dynamicMember _: Swift.String) -> SwiftTLA.SystemNoAction { SwiftTLA.SystemNoAction() }
+            public subscript(dynamicMember _: SwiftTLA.TLAValue.StringLiteralType) -> SwiftTLA.SystemNoAction { SwiftTLA.SystemNoAction() }
             \(names.joined(separator: "\n"))
         }
         \(calls.joined(separator: "\n"))
@@ -434,7 +434,7 @@ extension SwiftEmitter {
             let arguments = fieldRead("item", type: row, index: 1)
             let values = lanes.indices.map { fieldRead("argument", type: operand, index: $0) }
             declarations += try nativeDeclarations("""
-            public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [Swift.String] {
+            public func describeEffects(arrivingAt snapshot: Snapshot) throws -> [SwiftTLA.TLAValue.StringLiteralType] {
                 try Self._effectObservations(in: snapshot).map(\(effects).describe)
             }
 
@@ -458,7 +458,7 @@ extension SwiftEmitter {
     /// requests of a step, as the model's `@Effects` enum.
     private func liveMachineDeclarations() throws -> [DeclSyntax] {
         let effects = model.effectsType
-        let output = effects.map { $0 + ".Declaration" } ?? "Swift.Never"
+        let output = effects.map { $0 + ".Declaration" } ?? "Never"
         let decode = effects.map { "try \($0)._output(_request)" } ?? "throw SwiftTLA.TransitionEffectError.invalidRequest"
         let requests = effects == nil ? "[]" : "try Self._effectObservations(in: next._execution)"
         // One inside step for each turn of the process, in the order of its turns, as a system numbers a member's.
@@ -476,7 +476,7 @@ extension SwiftEmitter {
         @_documentation(visibility: internal)
         public var _liveState: State { state }
         @_documentation(visibility: internal)
-        public static var _liveInsideStepCount: Swift.Int { \(turns.count) }
+        public static var _liveInsideStepCount: SwiftTLA.TLAValue.IntegerLiteralType { \(turns.count) }
         @_documentation(visibility: internal)
         public func _liveInputOutcomes(_ action: Action) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
@@ -485,7 +485,7 @@ extension SwiftEmitter {
             return [(machine: next, requests: \(requests))]
         }
         @_documentation(visibility: internal)
-        public func _liveInsideOutcomes(_ number: Swift.Int) throws
+        public func _liveInsideOutcomes(_ number: SwiftTLA.TLAValue.IntegerLiteralType) throws
             -> [(machine: Self, requests: [SwiftTLA.TransitionEffectObservation])] {
             switch number {
             \(insideCases.joined(separator: "\n"))
@@ -1846,7 +1846,7 @@ extension SwiftEmitter {
         }
         return """
         private static let _processControl = SwiftTLA._AuthoredProcessControl(turns: [\(results)])
-        private static func _turnLocation(_ turn: Swift.Int) throws -> _ControlLocation {
+        private static func _turnLocation(_ turn: SwiftTLA.TLAValue.IntegerLiteralType) throws -> _ControlLocation {
             switch turn {
             \(cases)
             default: \(finished)
@@ -2099,7 +2099,7 @@ extension SwiftEmitter {
                 let standing = key.map { "(try SwiftTLA._nativeFunctionValue(at: \($0), in: \(slot)))" } ?? slot
                 entry = "guard SwiftTLA._nativeEqual(\(standing), \(here)) else { return [] }"
                 let argument = member.map { (process.label.map { $0 + ": " } ?? "") + $0 } ?? ""
-                entry += "\nlet _process: @Sendable () async throws -> Swift.Void = "
+                entry += "\nlet _process: @Sendable () async throws -> Void = "
                     + "{ try await \(model.surface.typeName).`\(process.name)`(\(argument)) }"
                 let after = "try Self._turnLocation(Self._processControl.next(after: \(index), running: _process))"
                 let afterValue = "try Self._turnLocation(Self._processControl.next(after: \(index), result: _value, running: _process))"
@@ -2111,15 +2111,15 @@ extension SwiftEmitter {
                 case .unit:
                     next = after
                 case .boolean:
-                    entry += "\nvar _turn: Swift.Bool = false"
+                    entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType = false"
                     call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = "try { (_value: Swift.Bool) throws -> _ControlLocation in \(afterValue) }(_turn)"
+                    next = "try { (_value: SwiftTLA.TLAValue.BooleanLiteralType) throws -> _ControlLocation in \(afterValue) }(_turn)"
                 case .progressUnit:
-                    entry += "\nvar _turn = SwiftTLA.Progress<Swift.Void>.pending"
+                    entry += "\nvar _turn = SwiftTLA.Progress<Void>.pending"
                     call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
                     next = "try { () throws -> _ControlLocation in if case .pending = _turn { return \(here) }; return \(after) }()"
                 case .progressBoolean:
-                    entry += "\nvar _turn = SwiftTLA.Progress<Swift.Bool>.pending"
+                    entry += "\nvar _turn = SwiftTLA.Progress<SwiftTLA.TLAValue.BooleanLiteralType>.pending"
                     call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
                     next = "try { () throws -> _ControlLocation in "
                         + "guard case .completed(let _value) = _turn else { return \(here) }; return \(afterValue) }()"
@@ -2133,9 +2133,9 @@ extension SwiftEmitter {
                     next = afterHanding("_turn")
                 case .optionalBoolean:
                     // The process function tests the value at once, so each of nil, true and false leads its own way.
-                    entry += "\nvar _turn: Swift.Bool? = nil"
+                    entry += "\nvar _turn: SwiftTLA.TLAValue.BooleanLiteralType? = nil"
                     call = "_turn = try SwiftTLA._authoredResult($0.`\(name)`(\(arguments)))"
-                    next = "try { (_value: Swift.Bool?) throws -> _ControlLocation in \(afterValue) }(_turn)"
+                    next = "try { (_value: SwiftTLA.TLAValue.BooleanLiteralType?) throws -> _ControlLocation in \(afterValue) }(_turn)"
                 case .progressValue:
                     entry += "\nvar _turn = false"
                     call = "_turn = try SwiftTLA._completed($0.`\(name)`(\(arguments)))"
