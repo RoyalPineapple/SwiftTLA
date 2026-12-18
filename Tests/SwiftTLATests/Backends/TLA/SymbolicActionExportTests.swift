@@ -29,10 +29,10 @@ struct SymbolicActionExportTests {
         let module = try program.renderModule()
         #expect(module.symbolicActions == [action.id])
         #expect(module.renderedActions.isEmpty)
-        #expect(module.renderedModuleSource.contains("Next == (\\E \(member) \\in 1..\(limit): (\\E \(other) \\in 1..\(member): select(\(member), \(other))))"))
+        #expect(module.renderedModuleSource.contains("Next == (\\E \(member) \\in 1..\(limit) : (\\E \(other) \\in 1..\(member) : select(\(member), \(other))))"))
         let fairness = try #require(module.renderedModuleSource.split(separator: "\n").first { $0.contains("WF_") })
         #expect(fairness.contains("\\A \(member) \\in 1..\(limit)"))
-        #expect(fairness.contains("(\\E \(other) \\in 1..\(member): select(\(member), \(other)))"))
+        #expect(fairness.contains("(\\E \(other) \\in 1..\(member) : select(\(member), \(other)))"))
         #expect(!module.renderedModuleSource.contains("select__"))
         #expect(throws: CompilationDiagnostic.self) { try compilation.productExport() }
 

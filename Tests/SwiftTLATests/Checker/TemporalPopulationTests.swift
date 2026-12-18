@@ -40,9 +40,9 @@ struct TemporalPopulationTests {
             try native.validateExpectations()
             let tla = try renderCorpusValidation(scenario).tlaBundle.tla
             #expect(try normalizedMemberDefinition("EachRecurs", in: tla)
-                == "EachRecurs == (\\A _process \\in members: []<>(value = _process))")
+                == "EachRecurs == (\\A _process \\in members : []<>(value = _process))")
             #expect(try normalizedMemberDefinition("EachVisits", in: tla)
-                == "EachVisits == (\\A _process \\in members: <>visited[_process])")
+                == "EachVisits == (\\A _process \\in members : <>visited[_process])")
         }
     }
 

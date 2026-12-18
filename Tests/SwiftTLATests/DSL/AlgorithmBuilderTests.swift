@@ -1448,7 +1448,7 @@ struct AlgorithmBuilderTests {
         #expect(spec.invariants.map(\.name) == ["__pcal_assert_0", "__pcal_assert_1"])
         #expect(spec.fairness == [.weakFairnessEachActionGroup(["choose"])])
         let rendered = try spec.compile().productExport(registering: [Node.self]).tlaBundle.tla
-        #expect(rendered.contains("(\\A _process \\in {\"first\", \"second\"}: WF_<<count, selected, pc>>(choose(_process)))"))
+        #expect(rendered.contains("(\\A _process \\in {\"first\", \"second\"} : WF_<<count, selected, pc>>(choose(_process)))"))
 
         _ = try spec.compile()
     }
