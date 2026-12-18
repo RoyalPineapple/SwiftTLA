@@ -27,7 +27,7 @@ struct NativeEnablednessTests {
         #expect(graph.temporalResults[.Finished]?.status == .satisfied)
         let rendered = try compiledFixture(BoundStepEnabledness.self, in: "EnablednessFixtures.swift").render(validation: scenario).tlaBundle.tla
         #expect(rendered.contains("ENABLED"))
-        #expect(rendered.contains("WF_count((\\E amount \\in choices: advance(amount)))"))
+        #expect(rendered.contains("WF_count((\\E amount \\in choices : advance(amount)))"))
         #expect(rendered.contains("SF_count(finish)"))
         let configuration = try BoundStepEnabledness.Configuration(choices: [])
         let empty = try BoundStepEnabledness.Machine.makeMachine(configuration: configuration)

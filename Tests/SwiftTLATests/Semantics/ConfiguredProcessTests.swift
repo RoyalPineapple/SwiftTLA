@@ -62,7 +62,7 @@ struct ConfiguredProcessTests {
                 population: scenario.configuration.nodes.count, property: .AllVisited, strong: false)
             let tla = try renderCorpusValidation(scenario).tlaBundle.tla
             #expect(tla.contains("\\A"))
-            #expect(tla.contains("(\\A _process \\in nodes: WF_<<selected, pc>>(visit(_process)))"))
+            #expect(tla.contains("(\\A _process \\in nodes : WF_<<selected, pc>>(visit(_process)))"))
         }
     }
 
@@ -71,7 +71,7 @@ struct ConfiguredProcessTests {
         for scenario in try StronglyFairConfiguredProcessMachine.scenarios() {
             try checkFairness(try #require(scenario.initialMachines().first),
                 population: scenario.configuration.nodes.count, property: .AllVisited, strong: true)
-            #expect(try renderCorpusValidation(scenario).tlaBundle.tla.contains("(\\A _process \\in nodes: SF_<<selected, pc>>(visit(_process)))"))
+            #expect(try renderCorpusValidation(scenario).tlaBundle.tla.contains("(\\A _process \\in nodes : SF_<<selected, pc>>(visit(_process)))"))
         }
     }
 

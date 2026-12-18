@@ -223,7 +223,7 @@ struct TLAEmitterTests {
                 .weakFairnessActionCall(.init(name: "advance", arguments: [.int(1)]))]).compile()
         let binding = try #require(compilation.semantics.behavior.actions.first?.bindings.first)
         let parameter = try #require(compilation.bindings.binderName(binding.binder))
-        let action = "(\\E \(parameter) \\in {1, 2}: advance(\(parameter)))"
+        let action = "(\\E \(parameter) \\in {1, 2} : advance(\(parameter)))"
         let rendered = try compilation.productExport().tlaBundle.tla
         #expect(rendered.contains("CanAdvance == (ENABLED \(action))"))
         #expect(rendered.contains("WF_count(\(action))"))

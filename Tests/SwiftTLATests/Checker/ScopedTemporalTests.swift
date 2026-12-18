@@ -18,9 +18,9 @@ struct ScopedTemporalTests {
         let rendered = try renderCorpusValidation(scenario)
         #expect(try rendered.plusCalBundle().root.cfg == rendered.tlaBundle.root.cfg)
         #expect(try normalizedMemberDefinition("Recurs", in: rendered.tlaBundle.tla)
-            == "Recurs == (\\A _process \\in members: []<>(value = _process))")
+            == "Recurs == (\\A _process \\in members : []<>(value = _process))")
         #expect(try normalizedMemberDefinition("Settles", in: rendered.tlaBundle.tla)
-            == "Settles == (\\A _process \\in members: <>[]visited[_process])")
+            == "Settles == (\\A _process \\in members : <>[]visited[_process])")
     }
 
     @Test("outer expectations retain an inner member's actionable counterexample")

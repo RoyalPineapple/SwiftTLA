@@ -95,7 +95,7 @@ struct TypedActionParameterTests {
         let failure = "~(__TypedParameterSelection_Int64CanAdd(selection, \(one)))"
         #expect(definitions.contains("__SwiftTLAOverflowOperands0(selection) == <<selection, \(one)>>"))
         #expect(definitions.contains("__SwiftTLAAnyEvaluationFailure0(selection) == \(failure)"))
-        #expect(definitions.contains("__SwiftTLAEvaluationOK == ~((\\E selection \\in {\(one), \(two)}: __SwiftTLAAnyEvaluationFailure0(selection)))"))
+        #expect(definitions.contains("__SwiftTLAEvaluationOK == ~((\\E selection \\in {\(one), \(two)} : __SwiftTLAAnyEvaluationFailure0(selection)))"))
         let selected = try rendered.checkSelection(checking: [], checkDeadlock: false)
         // The only field is a wire integer, so there is no mathematical Int membership conjunct.
         #expect(selected.intrinsicInvariantNames == ["__SwiftTLAEvaluationOK"])
@@ -111,7 +111,7 @@ struct TypedActionParameterTests {
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAOverflowFailure0(amount) == (((count < 2)) = TRUE /\\ ") })
         #expect(definitions.contains("__SwiftTLAOverflowOperands0(amount) == <<count, amount>>"))
         #expect(definitions.contains { $0.hasPrefix("__SwiftTLAAnyEvaluationFailure0(amount) == ") })
-        #expect(definitions.contains(#"__SwiftTLAEvaluationOK == ~((\E amount \in choices: __SwiftTLAAnyEvaluationFailure0(amount)))"#))
+        #expect(definitions.contains(#"__SwiftTLAEvaluationOK == ~((\E amount \in choices : __SwiftTLAAnyEvaluationFailure0(amount)))"#))
         let cfg = try #require(rendered.tlaBundle(checking: [], checkDeadlock: false).root.cfg)
         #expect(cfg.contains("INVARIANT __SwiftTLAEvaluationOK\n"))
     }
