@@ -8,7 +8,7 @@ struct UnicodeChoice {
 
     @Action mutating func pick() throws {
         try require(selected == "")
-        selected = candidates.first(where: { _ in true })!
+        selected = choose(from: candidates) { _ in true }
     }
 
     @TLAName("SelectsZ") @Invariant var selectsZ: Bool { selected == "" || selected == "z" }

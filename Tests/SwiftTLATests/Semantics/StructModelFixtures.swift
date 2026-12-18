@@ -187,7 +187,7 @@ struct HashCollisionCounter {
     @TLAName("BelowTwo") @Invariant var belowTwo: Bool { value < 2 }
 }
 
-/// `first(where:)!` is TLA+ `CHOOSE`: it must give the member TLC gives, whatever order the Swift set stores its
+/// `choose(from:where:)` is TLA+ `CHOOSE`: it must give the member TLC gives, whatever order the Swift set stores its
 /// members in. TLC chooses the first satisfying member in its own value order, so over {2, 3, 5, 9} with `> 2` that
 /// is 3.
 @TLAModel
@@ -195,9 +195,9 @@ struct StructCanonicalChoice {
     let members: Set<Int>
     private(set) var chosen = 0
 
-    @TLAName("Choose") @Action mutating func choose() throws {
+    @TLAName("Choose") @Action mutating func pick() throws {
         try require(chosen == 0)
-        chosen = members.first(where: { $0 > 2 })!
+        chosen = choose(from: members) { $0 > 2 }
     }
 }
 

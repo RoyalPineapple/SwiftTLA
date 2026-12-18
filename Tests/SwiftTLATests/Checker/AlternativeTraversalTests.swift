@@ -1,3 +1,4 @@
+import CompilerFixtures
 import SwiftTLACompilerSupport
 import Foundation
 @testable import SwiftTLA
@@ -103,5 +104,52 @@ struct AlternativeTraversalTests {
             }
         }
         #expect(classified == 0)
+    }
+
+    @Test("An alternative's successors reach the consumer only when it finishes, so an execution limit inside it withholds them")
+    func executionLimitWithholdsUnfinishedAlternative() throws {
+        let machine = try AlternativeYieldThenLimitModel.Machine.makeMachine()
+        var context = CheckingContext(registers: try machine.initialCheckingRegisters())
+        var delivered: [Int] = []
+        // Selection 1 yields 1 and finishes. Selection 2 yields 2, then its other branch exceeds the
+        // call depth before the selection finishes: 2 is never delivered. The selections run in hash order
+        // (only CHOOSE and replay sort), so 1 is delivered only when it runs first.
+        #expect(throws: NativeMachineEvaluationError.recursionDepthExceeded(_NativeMachineOperations.maximumRecursiveDepth)) {
+            _ = try machine.visitSuccessors(for: .pick, checking: &context) { successor in
+                delivered.append(successor.state.result)
+                return true
+            }
+        }
+        #expect(delivered == [1] || delivered.isEmpty, "\(delivered)")
+    }
+}
+
+/// One selection yields a successor and finishes; the other yields one and then exceeds the call depth.
+@TLAModel(.fixture)
+private enum AlternativeYieldThenLimitModel: Sendable {
+    @_FixtureState struct State {
+        var result: Int = 0
+    }
+
+    enum Action: String, CaseIterable, Sendable {
+        case pick
+    }
+
+    static var spec: TLASpec {
+        #spec(State.self, actions: Action.self, named: "AlternativeYieldThenLimitModel") { state in
+            let endless = LetRec("Endless", taking: Int.self, { (recursion: LocalRecursion<Int, Int>, number: WithValue<Int>) in
+                recursion(number.expr)
+            }, in: { recursion in recursion(0) })
+            Do(Action.pick) {
+                With(IntRange(1, through: 2)) { selected in
+                    Either {
+                        Assign(state.result, to: selected)
+                    } or: {
+                        Guard(selected == 2)
+                        Assign(state.result, to: endless)
+                    }
+                }
+            }
+        }
     }
 }

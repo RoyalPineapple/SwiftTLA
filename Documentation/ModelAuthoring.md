@@ -368,6 +368,7 @@ receiver's generated `Action.Delivery` member.
 | `try require(predicate)` | An enabling guard at the point where it appears |
 | Assignment | Sequential write in the reached turn |
 | `let value = try oneOf(domain)` | Choice of a member for the rest of the block |
+| `let value = choose(from: domain) { test }` | One fixed member that passes the test, the same in every run: TLA+ `CHOOSE` |
 | Swift conditionals | A predicate selects one continuation |
 | An `async` method that awaits turns, and its turns | A formal procedure; awaiting it is a call and return with the procedure frame |
 | `Progress.pending` and `.completed` | Stay at the current turn or advance along the authored continuation |

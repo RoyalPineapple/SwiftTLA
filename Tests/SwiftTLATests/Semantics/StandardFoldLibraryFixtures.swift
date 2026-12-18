@@ -11,7 +11,7 @@ struct StandardFoldLibraryModel {
             { mapped, rest in mapped - 2 * rest }, base: 5,
             mapping: { item in item * item },
             choose: { remaining in
-                remaining.first(where: { item in remaining.allSatisfy { other in item >= other } })!
+                choose(from: remaining) { item in remaining.allSatisfy { other in item >= other } }
             }, over: elements)
     }
 
@@ -19,7 +19,7 @@ struct StandardFoldLibraryModel {
         total = FoldOperators.mapThenFoldSet(
             { mapped, rest in mapped - 2 * rest }, base: 5,
             mapping: { item in item * item },
-            choose: { remaining in remaining.first(where: { _ in true })! }, over: Set<Int>())
+            choose: { remaining in choose(from: remaining) { _ in true } }, over: Set<Int>())
     }
 
     @Action mutating func overflow() {
@@ -27,7 +27,7 @@ struct StandardFoldLibraryModel {
             { mapped, rest in mapped - 2 * rest }, base: 5,
             mapping: { item in Int.max + item },
             choose: { remaining in
-                remaining.first(where: { item in remaining.allSatisfy { other in item >= other } })!
+                choose(from: remaining) { item in remaining.allSatisfy { other in item >= other } }
             }, over: elements)
     }
 }
