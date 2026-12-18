@@ -27,7 +27,7 @@ struct GeneratedSwiftRecord {
     // The process's own packet.
     private(set) var localPacket: [Int: Packet] = [0: Packet(count: 0, ready: false)]
 
-    @SwiftTLAMacros.Process("generatedSwiftRecord")
+    @TLAName("generatedSwiftRecord") @SwiftTLAMacros.Process
     private static func run(@In(Set<Int>([0])) process: Int) async throws {
         try await advance(process)
     }

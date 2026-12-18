@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAName("NonEmptySubsetSelection") @TLAModel
 package struct NonEmptySubsetSelectionModel: Sendable {
-    enum Location: String, CaseIterable { case keep; case done = "Done" }
+    package enum Location: String, CaseIterable { case keep; case done = "Done" }
 
     package let members: Set<Int>
     private(set) package var selectedKeys: Set<Int>

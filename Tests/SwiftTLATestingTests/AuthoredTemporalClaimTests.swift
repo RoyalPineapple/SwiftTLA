@@ -25,7 +25,7 @@ struct AuthoredTemporalClaimTests {
 
     @Test("a temporal method is one claim over each value of its parameter")
     func parameterizedClaim() async throws {
-        let report = try await #check(ClimbingCounter.self, claims: ClimbingCounter.returnsTo)
+        let report = await #check(ClimbingCounter.self, claims: ClimbingCounter.returnsTo(target:))
         #expect(report.outcome == .held)
     }
 

@@ -85,7 +85,7 @@ package struct NativeTypeDeclarations: Sendable {
         case .dictionary(let key, let value):
             return !containsNominal(key) && supportsPublicValueType(key, authoredRecords: authoredRecords) && supportsPublicValueType(value, authoredRecords: authoredRecords)
         case .set(let element):
-            return !containsNominal(element) && supportsPublicValueType(element, authoredRecords: authoredRecords)
+            return supportsPublicValueType(element, authoredRecords: authoredRecords)
         case .array(let element): return supportsPublicValueType(element, authoredRecords: authoredRecords)
         case .tuple: return usesPublicTuple(type, authoredRecords: authoredRecords)
         default: return false

@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct ConditionalTemporalClaims {
-    enum Location: String, CaseIterable { case converge; case done = "Done" }
+    package enum Location: String, CaseIterable { case converge; case done = "Done" }
 
     private(set) package var value: Int = #anyOf(0...1)
     private(set) var pc: Location = .converge

@@ -14,7 +14,7 @@ package struct MixedStepComposition {
         advanced = Dictionary(uniqueKeysWithValues: Self.processes.map { process in (process, false) })
     }
 
-    @SwiftTLAMacros.Process("Advance")
+    @TLAName("Advance") @SwiftTLAMacros.Process
     private static func advancing(@In(Set<Process>([.only])) process: Process) async throws {
         while true { try await advance(process) }
     }

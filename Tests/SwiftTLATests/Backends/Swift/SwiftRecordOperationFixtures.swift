@@ -12,7 +12,7 @@ func swiftRecordModel(target: String = "packet", replacement: String = "Packet(c
             struct Other: Hashable, Sendable { let count: Int; let ready: Bool }
             private(set) var packet: Packet = Packet(count: 0, ready: false)
 
-            @SwiftTLAMacros.Process("records")
+            @TLAName("records") @SwiftTLAMacros.Process
             private static func run() async throws {
                 try await advance()
             }

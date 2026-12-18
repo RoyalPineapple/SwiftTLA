@@ -24,7 +24,7 @@ package struct EchoModel {
         @TLAName("NoNode") case value
     }
 
-    typealias Parent = OneOf<NodeID, NoNode>
+    package typealias Parent = OneOf<NodeID, NoNode>
 
     @TLAName("Node") package let nodes: Set<NodeID>
     package let initiator: NodeID

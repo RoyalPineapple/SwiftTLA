@@ -50,7 +50,7 @@ package struct RecordUnionOrderingModel {
     package typealias Tail = OneOf<Second, Third>
     package typealias Value = OneOf<First, Tail>
 
-    enum Location: String, CaseIterable {
+    package enum Location: String, CaseIterable {
         case finish
         case done = "Done"
     }
@@ -85,7 +85,7 @@ package struct RecordUnionFieldDomainModel {
     package struct Flag: Hashable, Sendable, FormalCollectionElement { package let value: Bool }
     package typealias Value = OneOf<Count, Flag>
 
-    enum Location: String, CaseIterable {
+    package enum Location: String, CaseIterable {
         case finish
         case done = "Done"
     }
@@ -138,7 +138,7 @@ package struct SignedBlockAlternativesModel {
     package struct SignedBlock: Hashable, Sendable, FormalCollectionElement { package let block: Block; package let signature: Signature }
     package typealias Value = OneOf<SignedBlock, NoBlock>
 
-    enum Location: String, CaseIterable {
+    package enum Location: String, CaseIterable {
         case finish
         case done = "Done"
     }
