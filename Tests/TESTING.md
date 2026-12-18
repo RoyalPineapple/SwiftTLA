@@ -124,7 +124,7 @@ and duplicate observations fail the job.
   `FINITE_GRAPH_TOOL_ROOT` identify the tool-conditional tests. The suites below
   give the selection by responsibility.
   - Wide arithmetic and process scheduling: `WideIntegerArithmeticTests` compares its graph with pinned TLC.
-    Overflow itself is a Swift trap now and has no probe. `FairSchedulingTests` checks the exported scheduler
+    Overflow itself is a Swift trap now and has no probe. `SystemSchedulingModelTests` checks the exported scheduling
     model with pinned TLC.
   - Public dispatch: run `PublicActionExpectationTests` with pinned tools.
     Its overflow and fold tests also exercise native assertions without the
