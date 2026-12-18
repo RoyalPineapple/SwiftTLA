@@ -92,7 +92,7 @@ package struct QuicksortModel {
 
     @TLAName("PCorrect") @Invariant var resultCorrect: Bool {
         position != .finished || (permutation && currentIndices.allSatisfy { left in
-            ((left + 1)...sequence.count).allSatisfy { right in sequence[left - 1] <= sequence[right - 1] }
+            currentIndices.allSatisfy { right in left >= right || sequence[left - 1] <= sequence[right - 1] }
         })
     }
 
@@ -100,7 +100,10 @@ package struct QuicksortModel {
         wellTyped && (position != .finished || pendingRanges.isEmpty) && permutation
             && Set(completedAndPendingRanges.flatMap { range in range }) == originalIndices
             && completedAndPendingRanges.allSatisfy { range in
-                originalIndices.contains { lower in originalIndices.contains { upper in range == Set(lower...upper) } }
+                // `lower..upper` is empty in TLA+ when lower > upper; a Swift range would stop the process there.
+                originalIndices.contains { lower in
+                    originalIndices.contains { upper in lower <= upper ? range == Set(lower...upper) : range.isEmpty }
+                }
                     && completedAndPendingRanges.allSatisfy { other in
                         range == other || (range.intersection(other).isEmpty && range.allSatisfy { left in
                             other.allSatisfy { right in left >= right || sequence[left - 1] <= sequence[right - 1] }

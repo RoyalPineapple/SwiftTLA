@@ -85,14 +85,35 @@ struct CheckSelectionTests {
         #expect(graph.safetyViolations.isEmpty)
         #expect(graph.reachabilityResults.isEmpty)
         #expect(graph.temporalResults.isEmpty)
+        // The temporal claim keeps its generated evaluation, which reports the division by zero as an error.
         let machines = try scenario.initialMachines()
-        for property in UnselectedPredicateModel.Machine.Property.allCases {
-            #expect(throws: (any Error).self) {
-                try ReachabilityGraph(initialMachines: machines, maximumStates: 1,
-                    checking: ModelChecks(properties: [property], checkDeadlock: false))
-            }
+        #expect(throws: (any Error).self) {
+            try ReachabilityGraph(initialMachines: machines, maximumStates: 1,
+                checking: ModelChecks(properties: [.UndefinedTemporal], checkDeadlock: false))
         }
     }
+
+    #if os(macOS) || os(Linux)
+    // A selected invariant or goal runs the author's property, whose division by zero stops the process.
+    @Test("a selected invariant that divides by zero stops the process")
+    func selectedUndefinedInvariant() async {
+        await #expect(processExitsWith: .failure) {
+            // A thrown error returns normally, so only a stop of the process fails the child.
+            _ = try? ReachabilityGraph(initialMachines: UnselectedPredicateModel.Machine.initialMachines(), maximumStates: 1,
+                checking: ModelChecks<UnselectedPredicateModel.Machine.Property>(
+                    properties: [.UndefinedInvariant], checkDeadlock: false))
+        }
+    }
+
+    @Test("a selected goal that divides by zero stops the process")
+    func selectedUndefinedGoal() async {
+        await #expect(processExitsWith: .failure) {
+            _ = try? ReachabilityGraph(initialMachines: UnselectedPredicateModel.Machine.initialMachines(), maximumStates: 1,
+                checking: ModelChecks<UnselectedPredicateModel.Machine.Property>(
+                    properties: [.UndefinedGoal], checkDeadlock: false))
+        }
+    }
+    #endif
 
     @Test("invalid selection, mode, and expectations for disabled checks fail compilation", arguments: 0..<10)
     func rejectsInvalidSelection(variant: Int) throws {
