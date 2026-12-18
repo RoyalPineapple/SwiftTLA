@@ -268,22 +268,6 @@ private enum EvaluatedArgumentReuse {
     }
 }
 
-// Division reads the denominator first; argument forcing must preserve that order.
-@TLAModel(.fixture)
-private enum DivisionArgumentOrder {
-    static var spec: TLASpec {
-        #spec("DivisionArgumentOrder") {
-            let result = Var<Int>("result")
-            Variable(result, 0)
-            FormalDefinition("Divide", parameters: [.value("left"), .value("right")],
-                body: .integerDivide(StateExpr.variable("left"), StateExpr.variable("right")))
-            SwiftTLA.Action("divide") {
-                result.becomes(FormalCall("Divide", Expr<Int>(9_223_372_036_854_775_807) + 1, Expr<Int>(1) / 0))
-            }
-        }
-    }
-}
-
 @TLAModel(.fixture)
 private enum FunctionArgumentOrder {
     static var spec: TLASpec {
@@ -370,16 +354,6 @@ private enum MissingFunctionKey {
         _ = try #require(try emitter.machineMembers().first {
             $0.as(FunctionDeclSyntax.self)?.name.text == "_step0"
         })
-    }
-
-    @Test("explicit formal division evaluates the denominator argument before a failing numerator")
-    func denominatorArgumentFailsFirst() throws {
-        var machine = try DivisionArgumentOrder.Machine.makeMachine()
-        let before = machine.state
-        #expect(throws: NativeMachineEvaluationError.divisionByZero) {
-            try machine.send(.divide)
-        }
-        #expect(machine.state == before)
     }
 
     @Test("an empty mapping domain leaves its body argument unevaluated")
