@@ -56,7 +56,7 @@ struct GeneratedAlgorithmCounter {
     // One step of the loop: below 2 it increments and stays in the loop; otherwise it leaves the loop.
     @Step private mutating func increment(_ process: Node) throws -> Bool {
         if count < 2 {
-            try require(count < 2)
+            try #when(count < 2)
             assert(count >= 0)
             count += 1
             return true
@@ -69,14 +69,14 @@ struct GeneratedAlgorithmCounter {
 /// `advance` counts up to 2 and then wraps to 0; each start in 0...2 is an initial state.
 @TLAModel(named: "SeededCounterMachine")
 struct SeededCounterMachine {
-    private(set) var value: Int = anyOf(0...2)
+    private(set) var value: Int = #anyOf(0...2)
 
     @Action mutating func advance() throws {
-        if try oneOf(Set([true, false])) {
-            try require(value < 2)
+        if try #oneOf(Set([true, false])) {
+            try #when(value < 2)
             value += 1
         } else {
-            try require(value == 2)
+            try #when(value == 2)
             value = 0
         }
     }
@@ -114,7 +114,7 @@ struct GeneratedSequentialCounter {
 
     // The last turn changes nothing; the process then finishes.
     @Step private mutating func finish() throws {
-        try require(true)
+        try #when(true)
     }
 }
 
@@ -146,7 +146,7 @@ struct GeneratedPairPattern {
     }
 
     @Step private mutating func choose() throws {
-        let pair = try oneOf(Set([Pair(first: 1, second: true), Pair(first: 2, second: false)]))
+        let pair = try #oneOf(Set([Pair(first: 1, second: true), Pair(first: 2, second: false)]))
         assert(pair.first == 1 || !pair.second)
         selected = pair.first
     }
@@ -163,8 +163,8 @@ struct GeneratedDuplicateSuccessor {
     }
 
     @Step private mutating func choose() throws {
-        let choice = try oneOf(Set([1, 2]))
-        try require(choice >= 1)
+        let choice = try #oneOf(Set([1, 2]))
+        try #when(choice >= 1)
         selected = 1
     }
 }
@@ -178,7 +178,7 @@ struct GeneratedRangeInitializedAlgorithm {
         static let finiteValues = allCases
     }
 
-    private(set) var hour: Int = anyOf(1...3)
+    private(set) var hour: Int = #anyOf(1...3)
 
     @Process("generatedRangeInitializedAlgorithm", label: "GeneratedRangeInitializedAlgorithm")
     private static func run(@In(Node.allCases) process: Node) async throws {
@@ -186,7 +186,7 @@ struct GeneratedRangeInitializedAlgorithm {
     }
 
     @Step private mutating func advance(_ process: Node) throws {
-        try require(hour < 3)
+        try #when(hour < 3)
         hour += 1
     }
 }
@@ -208,7 +208,7 @@ struct GeneratedIntegerChoiceAlgorithm {
     }
 
     @Step private mutating func choose(_ process: Node) throws {
-        let value = try oneOf(1...3)
+        let value = try #oneOf(1...3)
         selected = value
     }
 }
@@ -233,7 +233,7 @@ struct GeneratedProcessLocalInvariant {
     }
 
     @Step private mutating func receive(_ process: Node) throws {
-        try require(true)
+        try #when(true)
     }
 
     @TLAName("LocalCount") @Invariant var localCount: Bool {
@@ -268,7 +268,7 @@ struct GeneratedDependentInitialAlgorithm {
     private(set) var mirrors: FormalDictionary<Node, Phase>
 
     init() {
-        seed = anyOf(Set([false, true]))
+        seed = #anyOf(Set([false, true]))
         mirrors = [Node.left: seed ? Phase.active : Phase.inactive, Node.right: Phase.inactive]
     }
 
@@ -279,7 +279,7 @@ struct GeneratedDependentInitialAlgorithm {
 
     // The turn changes nothing; its process then finishes.
     @Step private mutating func stop(_ process: Node) throws {
-        try require(true)
+        try #when(true)
     }
 }
 
@@ -341,7 +341,7 @@ struct NestedComposedCounter: Sendable {
     private(set) var count: Int = 0
 
     @Action mutating func advance() throws {
-        try require(count < 2)
+        try #when(count < 2)
         count += 1
     }
 }

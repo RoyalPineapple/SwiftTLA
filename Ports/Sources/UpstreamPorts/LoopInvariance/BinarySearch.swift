@@ -37,8 +37,8 @@ package struct BinarySearchModel {
     init(values: Set<Int>, maximumSequenceLength: Int) {
         self.values = values
         self.maximumSequenceLength = maximumSequenceLength
-        sortedValues = anyOf(Array.allSorted(of: values, counts: 1...maximumSequenceLength))
-        searchValue = anyOf(values)
+        sortedValues = #anyOf(Array.allSorted(of: values, counts: 1...maximumSequenceLength))
+        searchValue = #anyOf(values)
         high = sortedValues.count
     }
 

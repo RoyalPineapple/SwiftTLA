@@ -1,22 +1,33 @@
 import SwiftTLADirect
 
-// The words of a model action. `require`, `oneOf`, `randomElement` and `printValue` run: a check or a machine calls the
-// author's compiled method.
-// The compiler also reads them from the action's source for the model's formal meaning.
+// The model words are macros of SwiftTLAMacros: `try #when(c)`, `try #oneOf(s)`, `#anyOf(s)` and
+// `#choose(from: s) { test }`. Each expands to a call of one function below, so a check or a machine runs it when it
+// calls the author's compiled method. The compiler reads the words from the method's source for the model's formal
+// meaning. `randomElement` and `printValue` run the same way.
 
-/// Enables the action only when `condition` holds.
+/// `try #when(condition)`: enables the step only when `condition` holds.
 ///
-/// A false condition stops the action. Its writes go to a copy of the state, so none of them lands.
+/// A false condition stops the step. Its writes go to a copy of the state, so none of them lands.
+@_documentation(visibility: internal)
 @inlinable
 @inline(__always)
-public func require(_ condition: Bool) throws {
+public func _when(_ condition: Bool) throws {
     try SwiftTLADirect.require(condition)
 }
 
-/// One fixed member of `members` that passes `test`: TLA+'s `CHOOSE x \in members : test`. Equal collections give the
-/// same member in every run, because the choice is the first passing member in the order of the formal values. A `Set`
-/// has no such order of its own, so `first(where:)` on a `Set` can give another member each time.
-public func choose<Members: Sequence>(
+// The committed engine machines in Sources/SwiftTLA/Engine were generated before the model words became macros, and
+// they call `require`. scripts/generate-engine-machines.sh writes `SwiftTLA._when` instead; delete this function once
+// the machines are generated again.
+func require(_ condition: Bool) throws {
+    try _when(condition)
+}
+
+/// `#choose(from: members) { test }`: one fixed member of `members` that passes `test`, TLA+'s
+/// `CHOOSE x \in members : test`. Equal collections give the same member in every run, because the choice is the first
+/// passing member in the order of the formal values. A `Set` has no such order of its own, so `first(where:)` on a
+/// `Set` can give another member each time.
+@_documentation(visibility: internal)
+public func _choose<Members: Sequence>(
     from members: Members, where test: (Members.Element) throws -> Bool
 ) rethrows -> Members.Element where Members.Element: TLAValueType {
     var chosen: (member: Members.Element, value: TLAValue)?
@@ -25,24 +36,27 @@ public func choose<Members: Sequence>(
         if let held = chosen, !(value < held.value) { continue }
         chosen = (member, value)
     }
-    guard let chosen else { preconditionFailure("choose(from:where:) found no member that passes the test.") }
+    guard let chosen else { preconditionFailure("#choose(from:) found no member that passes the test.") }
     return chosen.member
 }
 
-/// Chooses any element of `elements`: `let x = try oneOf(s)` is `with (x \in s)`, one successor for each element.
+/// `try #oneOf(elements)`: any element of `elements`. `let x = try #oneOf(s)` is `with (x \in s)`, one successor for
+/// each element.
+@_documentation(visibility: internal)
 @inlinable
-public func oneOf<Elements: RandomAccessCollection>(_ elements: Elements) throws -> Elements.Element {
+public func _oneOf<Elements: RandomAccessCollection>(_ elements: Elements) throws -> Elements.Element {
     try SwiftTLADirect.oneOf(elements)
 }
 
-/// `oneOf` for elements without an order of their own, such as the members of a `Set`.
+/// `try #oneOf(elements)` for elements without an order of their own, such as the members of a `Set`.
 ///
 /// The step offers formal values in TLA+'s order of values, which equal sets share, so a choice by position, such as
 /// a seeded simulation's, gives the same member for every instance of the same set.
+@_documentation(visibility: internal)
 @inlinable
-public func oneOf<Elements: Collection>(_ elements: Elements) throws -> Elements.Element {
+public func _oneOf<Elements: Collection>(_ elements: Elements) throws -> Elements.Element {
     guard let script = ChoiceScript.current else {
-        preconditionFailure("oneOf(_:) is only meaningful while a check or a machine runs the action.")
+        preconditionFailure("#oneOf is only meaningful while a check or a machine runs the step.")
     }
     return try script.choose(from: elements, by: formalValueOrder(of: Elements.Element.self))
 }
@@ -57,14 +71,18 @@ func formalValueOrder<Element>(of _: Element.Type) -> ((Element, Element) -> Boo
     }
 }
 
-/// The values a state property starts from: `var ready: Int = anyOf(0...1)`. A check starts from each of them.
+/// `#anyOf(elements)`: the values a state property starts from, `private(set) var ready = #anyOf(0...1)`. A check
+/// starts from each of them.
+@_documentation(visibility: internal)
 @inlinable
-public func anyOf<Elements: Collection>(_ elements: Elements) -> Elements.Element {
+public func _anyOf<Elements: Collection>(_ elements: Elements) -> Elements.Element {
     SwiftTLADirect.startingValue(among: elements)
 }
 
-/// An initial sequence selected from `Seq(S)`. A supplied initial state can check membership in this domain.
-public func anyOf<Element: Hashable & Sendable>(_ domain: Array<Element>.UnboundedDomain) -> [Element] { [] }
+/// `#anyOf(Array.all(of: alphabet))`: an initial sequence selected from `Seq(S)`. A supplied initial state can check
+/// membership in this domain.
+@_documentation(visibility: internal)
+public func _anyOf<Element: Hashable & Sendable>(_ domain: Array<Element>.UnboundedDomain) -> [Element] { [] }
 
 /// The values an action parameter ranges over, written on the parameter: `@In(0...2) ballot: Int`, or a model
 /// property by key path, `@In(\Self.ballots) ballot: Int`, which may be computed from the configuration. A Bool or
@@ -115,7 +133,7 @@ extension TemporalCondition where Expression == Bool {
 
 extension Dictionary where Value: Hashable {
     /// Every dictionary that maps each of `keys` to one of `values`: TLA+ `[keys -> values]`.
-    /// `oneOf(Dictionary.all(from: nodes, to: [true, false]))` starts a model in each of them.
+    /// `#anyOf(Dictionary.all(from: nodes, to: [true, false]))` starts a model in each of them.
     public static func all<Keys: Sequence, Values: Sequence>(from keys: Keys, to values: Values) -> Set<Self>
     where Keys.Element == Key, Values.Element == Value {
         let choices = Array(Set(values))
@@ -210,10 +228,10 @@ extension Array.UnboundedDomain: TypedExpression, StateExprConvertible where Ele
     public var stateExpr: StateExpr { expr.stateExpr }
 }
 
-/// Prints `value` and holds: TLC's `PrintT`. Use it as a condition, `try require(printValue(x))`.
+/// Prints `value` and holds: TLC's `PrintT`. Use it as a condition, `try #when(printValue(x))`.
 ///
 /// While a machine runs the action, a value that an earlier run of the same step printed at the same call is not
-/// printed again: the runs for each `oneOf` choice are one evaluation of the action.
+/// printed again: the runs for each `#oneOf` choice are one evaluation of the action.
 public func printValue<Value: TLAValueType>(_ value: Value) -> Bool {
     printAuthoredValue(value.tlaValue)
     return true
@@ -226,10 +244,10 @@ public func printValue<Value: TLAValueType, Result: TLAValueType>(_ value: Value
 }
 
 /// One member of `domain`, drawn at random: TLC's `RandomElement`. A check follows the member it draws, not every
-/// member; use `oneOf` for a choice that the check must try in full.
+/// member; use `#oneOf` for a choice that the check must try in full.
 ///
 /// While a machine runs the action, every run of one step gets the same member from the same call, so the runs for
-/// the step's `oneOf` choices all see one draw. An empty `domain` stops the program.
+/// the step's `#oneOf` choices all see one draw. An empty `domain` stops the program.
 public func randomElement<Member: Sendable>(from domain: Set<Member>) -> Member {
     if let scope = _AuthoredRunScope.current { return scope.draw(from: domain) }
     return anyMember(of: domain)

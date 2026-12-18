@@ -72,7 +72,7 @@ struct EffectDelivery {
     @Assumption var nonnegativeMaximumNesting: Bool { maximumNesting >= 0 }
 
     @Action mutating func begin() throws {
-        try require(phase == .idle || (outerIssued.count < maximumNesting
+        try #when(phase == .idle || (outerIssued.count < maximumNesting
             && (phase == .stepping || (phase == .delivering && delivered > 0))))
         if phase != .idle {
             outerIssued.append(issued)
@@ -84,12 +84,12 @@ struct EffectDelivery {
     }
 
     @Action mutating func issue() throws {
-        try require(phase == .stepping && issued < maximumRequests)
+        try #when(phase == .stepping && issued < maximumRequests)
         issued += 1
     }
 
     @Action mutating func rejectStep() throws {
-        try require(phase == .stepping)
+        try #when(phase == .stepping)
         outcome = .rejected
         lastIssued = issued
         lastDelivered = delivered
@@ -111,17 +111,17 @@ struct EffectDelivery {
     }
 
     @Action mutating func commit() throws {
-        try require(phase == .stepping)
+        try #when(phase == .stepping)
         phase = .delivering
     }
 
     @Action mutating func deliver() throws {
-        try require(phase == .delivering && delivered < issued)
+        try #when(phase == .delivering && delivered < issued)
         delivered += 1
     }
 
     @Action mutating func finish() throws {
-        try require(phase == .delivering && delivered == issued)
+        try #when(phase == .delivering && delivered == issued)
         outcome = .delivered
         lastIssued = issued
         lastDelivered = delivered
@@ -150,7 +150,7 @@ struct EffectDelivery {
     }
 
     @Action mutating func release() throws {
-        try require(phase == .idle)
+        try #when(phase == .idle)
         phase = .released
     }
 

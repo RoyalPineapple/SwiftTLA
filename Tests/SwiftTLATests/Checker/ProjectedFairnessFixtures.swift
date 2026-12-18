@@ -15,7 +15,7 @@ struct ProjectedProgress {
     }
 
     @Action mutating func advance() throws {
-        try require(position.progress == 0)
+        try #when(position.progress == 0)
         position.progress = 1
     }
 

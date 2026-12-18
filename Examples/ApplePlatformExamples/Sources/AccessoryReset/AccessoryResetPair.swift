@@ -26,25 +26,25 @@ struct AccessoryResetPair {
         fileprivate(set) var sendsResetNotice = false
 
         @Action mutating func installResetNotice() throws {
-            try require(!powered && !sendsResetNotice)
+            try #when(!powered && !sendsResetNotice)
             sendsResetNotice = true
             // A reset may already have left the accessory connected while the hub was off.
             effects.linkLost()
         }
 
         @Action mutating func powerOn() throws {
-            try require(!powered)
+            try #when(!powered)
             powered = true
         }
 
         @Action mutating func reset() throws {
-            try require(powered)
+            try #when(powered)
             powered = false
             if sendsResetNotice { effects.linkLost() }
         }
 
         @Action mutating func linkRequested() throws {
-            try require(powered)
+            try #when(powered)
             powered = true
         }
     }
@@ -54,13 +54,13 @@ struct AccessoryResetPair {
         fileprivate(set) var connected = false
 
         @Action mutating func connect() throws {
-            try require(!connected)
+            try #when(!connected)
             connected = true
             effects.requestLink()
         }
 
         @Action mutating func disconnect() throws {
-            try require(connected)
+            try #when(connected)
             connected = false
         }
     }

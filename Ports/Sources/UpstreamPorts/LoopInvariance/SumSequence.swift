@@ -21,7 +21,7 @@ package struct SumSequenceModel {
 
     init(values: Set<Int>) {
         self.values = values
-        seq = anyOf(Array.all(of: values))
+        seq = #anyOf(Array.all(of: values))
     }
 
     @TLAName("SeqSum")

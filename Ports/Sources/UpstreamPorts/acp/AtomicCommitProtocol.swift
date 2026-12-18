@@ -76,7 +76,7 @@ package struct AtomicCommitProtocolModel {
     init(participants: Set<Member>, stringTags: Bool) {
         self.participants = participants
         self.stringTags = stringTags
-        participant = anyOf(Dictionary.all(from: participants, to: Self.initialParticipants(stringTags)))
+        participant = #anyOf(Dictionary.all(from: participants, to: Self.initialParticipants(stringTags)))
         coordinator = Self.initialCoordinator(participants, stringTags)
     }
 
@@ -110,21 +110,21 @@ package struct AtomicCommitProtocolModel {
     }
 
     @TLAName("request") @Action mutating func requestVote(@In(\Self.participants) member: Member) throws {
-        try require(coordinator.alive && !coordinator.request[member]!)
+        try #when(coordinator.alive && !coordinator.request[member]!)
         coordinator.request[member] = true
     }
     @TLAName("getVote") @Action mutating func recordVote(@In(\Self.participants) member: Member) throws {
-        try require(collecting && allRequested && coordinator.vote[member]! == waiting && participant[member]!.voteSent)
+        try #when(collecting && allRequested && coordinator.vote[member]! == waiting && participant[member]!.voteSent)
         coordinator.vote[member] = participant[member]!.vote
     }
     @TLAName("detectFault") @Action mutating func abortOnMissingVoteFromFailedParticipant(@In(\Self.participants) member: Member) throws {
-        try require(collecting && allRequested && coordinator.vote[member]! == waiting)
-        try require(!participant[member]!.alive && !participant[member]!.voteSent)
+        try #when(collecting && allRequested && coordinator.vote[member]! == waiting)
+        try #when(!participant[member]!.alive && !participant[member]!.voteSent)
         coordinator.decision = abort
     }
     @TLAName("makeDecision") @Action mutating func decideFromVotes() throws {
-        try require(collecting)
-        try require(participants.allSatisfy { member in coordinator.vote[member]! != waiting })
+        try #when(collecting)
+        try #when(participants.allSatisfy { member in coordinator.vote[member]! != waiting })
         if participants.allSatisfy({ member in coordinator.vote[member]! == yes }) {
             coordinator.decision = commit
         } else {
@@ -132,37 +132,37 @@ package struct AtomicCommitProtocolModel {
         }
     }
     @TLAName("coordBroadcast") @Action mutating func sendDecisionToParticipant(@In(\Self.participants) member: Member) throws {
-        try require(coordinator.alive && coordinator.decision != undecided)
-        try require(coordinator.broadcast[member]! == notsent)
+        try #when(coordinator.alive && coordinator.decision != undecided)
+        try #when(coordinator.broadcast[member]! == notsent)
         coordinator.broadcast[member] = coordinator.decision
     }
     @TLAName("coordDie") @Action mutating func failCoordinator() throws {
-        try require(coordinator.alive)
+        try #when(coordinator.alive)
         coordinator.alive = false
         coordinator.faulty = true
     }
 
     @Action mutating func sendVote(@In(\Self.participants) member: Member) throws {
-        try require(participant[member]!.alive && coordinator.request[member]!)
+        try #when(participant[member]!.alive && coordinator.request[member]!)
         participant[member]!.voteSent = true
     }
     @TLAName("abortOnVote") @Action mutating func abortAfterNoVote(@In(\Self.participants) member: Member) throws {
-        try require(participant[member]!.alive && participant[member]!.decision == undecided)
-        try require(participant[member]!.voteSent && participant[member]!.vote == no)
+        try #when(participant[member]!.alive && participant[member]!.decision == undecided)
+        try #when(participant[member]!.voteSent && participant[member]!.vote == no)
         participant[member]!.decision = abort
     }
     @TLAName("abortOnTimeoutRequest") @Action mutating func abortIfCoordinatorFailedBeforeRequest(@In(\Self.participants) member: Member) throws {
-        try require(participant[member]!.alive && participant[member]!.decision == undecided)
-        try require(!coordinator.alive && !coordinator.request[member]!)
+        try #when(participant[member]!.alive && participant[member]!.decision == undecided)
+        try #when(!coordinator.alive && !coordinator.request[member]!)
         participant[member]!.decision = abort
     }
     @TLAName("decide") @Action mutating func applyCoordinatorDecision(@In(\Self.participants) member: Member) throws {
-        try require(participant[member]!.alive && participant[member]!.decision == undecided)
-        try require(coordinator.broadcast[member]! != notsent)
+        try #when(participant[member]!.alive && participant[member]!.decision == undecided)
+        try #when(coordinator.broadcast[member]! != notsent)
         participant[member]!.decision = coordinator.broadcast[member]!
     }
     @TLAName("parDie") @Action mutating func failParticipant(@In(\Self.participants) member: Member) throws {
-        try require(participant[member]!.alive)
+        try #when(participant[member]!.alive)
         participant[member]!.alive = false
         participant[member]!.faulty = true
     }

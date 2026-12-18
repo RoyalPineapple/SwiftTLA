@@ -33,7 +33,7 @@ struct ConfigurationInDomainTests {
                 let capacity: [String: Int]
                 @In(0...2) let route: Int
                 private(set) var value = 0
-                @Action mutating func stay() throws { try require(value == 0) }
+                @Action mutating func stay() throws { try #when(value == 0) }
             }
             """, declarationNamed: "Capacities")
         let configuration = try projection([("capacity", .function([.string("cup"): .int(3)])), ("route", .int(1))])
@@ -53,7 +53,7 @@ struct ConfigurationInDomainTests {
                 let limit: Int
                 private(set) var value = 0
                 @Action mutating func step() throws {
-                    try require(value < limit)
+                    try #when(value < limit)
                     value += 1
                 }
             }
@@ -85,7 +85,7 @@ struct ConfigurationInDomainTests {
             struct Misdeclared {
                 \(fields)
                 private(set) var value = 0
-                @Action mutating func stay() throws { try require(value == 0) }
+                @Action mutating func stay() throws { try #when(value == 0) }
             }
             """
         do {

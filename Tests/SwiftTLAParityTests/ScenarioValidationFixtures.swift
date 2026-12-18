@@ -10,7 +10,7 @@ struct DeadlockScenarios {
         while true { try await wait() }
     }
 
-    @TLAName("wait") @Step private mutating func wait() throws { try require(value < 0) }
+    @TLAName("wait") @Step private mutating func wait() throws { try #when(value < 0) }
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [
@@ -39,7 +39,7 @@ struct IncompleteCounterScenario: ModelValidationScenario {
 
 @TLAModel
 struct InitialFailureWithSiblingModel {
-    private(set) var divisor: Int = anyOf(Set([0, 1]))
+    private(set) var divisor: Int = #anyOf(Set([0, 1]))
     private(set) var quotient: Int
 
     init() { quotient = 1 / divisor }

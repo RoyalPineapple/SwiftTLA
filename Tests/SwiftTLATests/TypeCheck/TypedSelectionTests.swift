@@ -293,7 +293,7 @@ struct TypedSelectionTests {
     }
 }
 
-// `choose(from:where:)` with no passing member, and an addition past `Int.max`, stop the program in the author's Swift.
+// `#choose(from:) { }` with no passing member, and an addition past `Int.max`, stop the program in the author's Swift.
 // Each check runs in a child process. A thrown error returns normally, so only a stop of the process fails the child.
 #if os(macOS) || os(Linux)
 extension TypedSelectionTests {

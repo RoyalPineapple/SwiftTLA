@@ -7,7 +7,7 @@ public struct Recorder {
     private(set) public var attempt: Int = 7
 
     @Action public mutating func cancel() throws {
-        try require(attempt == 7)
+        try #when(attempt == 7)
         effects.stopWriter(attempt: attempt)
         attempt = 8
         effects.stopWriter(attempt: attempt)
@@ -15,12 +15,12 @@ public struct Recorder {
     }
 
     @Action public mutating func finished() throws {
-        try require(attempt == 8)
+        try #when(attempt == 8)
         effects.flush()
     }
 
     @Action public mutating func ambiguous() throws {
-        let flush = try oneOf(Set<Bool>([false, true]))
+        let flush = try #oneOf(Set<Bool>([false, true]))
         if flush {
             effects.flush()
         } else {

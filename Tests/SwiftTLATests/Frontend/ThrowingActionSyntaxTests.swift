@@ -3,7 +3,7 @@ import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
-/// `throws` on an action and `try` before `require` and `oneOf` say how Swift leaves the method. They do not change
+/// `throws` on an action and `try` before `#when` and `#oneOf` say how Swift leaves the method. They do not change
 /// the step. The same body without them is the independent witness: both spellings give the same TLA+, the same
 /// configuration and the same generated machine, with every reported location on the authored line and column.
 @Suite("An action written with throws and try means what it means without them")
@@ -37,10 +37,10 @@ struct ThrowingActionSyntaxTests {
     }
 
     @Test("each throwing spelling compiles to the outputs of its plain spelling", arguments: [
-        "        try require(n < 3)\n        n = n + 1",
-        "        let step = try oneOf([1, 2])\n        try require(!seen.contains(step))\n        seen.insert(step)\n        n += step",
-        "        if try oneOf([true, false]) {\n            try require(n < 2)\n            n += 1\n        } else {\n            n = 0\n        }",
-        "        try SwiftTLA.require(n < 3)\n        let step = try SwiftTLA.oneOf([1, 2])\n        n += step",
+        "        try #when(n < 3)\n        n = n + 1",
+        "        let step = try #oneOf([1, 2])\n        try #when(!seen.contains(step))\n        seen.insert(step)\n        n += step",
+        "        if try #oneOf([true, false]) {\n            try #when(n < 2)\n            n += 1\n        } else {\n            n = 0\n        }",
+        "        try #when(n < 3)\n        let step = try #oneOf([1, 2])\n        n += step",
         "        n = 1"
     ])
     func throwingSpellingMatchesPlainSpelling(body: String) throws {
@@ -63,7 +63,7 @@ struct ThrowingActionSyntaxTests {
     @Test("try? and try! keep their own meaning and are not read as a plain try", arguments: ["try?", "try!"])
     func optionalAndForcedTryAreNotBlanked(spelling: String) {
         #expect(throws: (any Error).self) {
-            try CompiledModel(source: Self.model(effects: " throws", "        \(spelling) require(n < 3)\n        n = 1"),
+            try CompiledModel(source: Self.model(effects: " throws", "        \(spelling) #when(n < 3)\n        n = 1"),
                 declarationNamed: "ThrowingProbe")
         }
     }

@@ -33,7 +33,7 @@ struct SelectedClaimEvaluationModel {
     private(set) var divisor = 0
 
     @Action mutating func advance() throws {
-        try require(count < 2)
+        try #when(count < 2)
         count += 1
     }
 

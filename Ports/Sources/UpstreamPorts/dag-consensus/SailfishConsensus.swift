@@ -71,7 +71,7 @@ package struct SailfishConsensus {
         return above(5)
     }
 
-    static func chosenVertex(_ group: Set<Vertex>) -> Vertex { choose(from: group) { _ in true } }
+    static func chosenVertex(_ group: Set<Vertex>) -> Vertex { #choose(from: group) { _ in true } }
 
     static func orderSet(_ input: Set<Vertex>) -> [Vertex] {
         func order(_ rest: Set<Vertex>) -> [Vertex] {
@@ -87,7 +87,7 @@ package struct SailfishConsensus {
         let earlier = Set((0..<vertexRound(vertex)).filter { candidate in
             ancestry.contains(leaderVertex(candidate, schedule))
         })
-        let latest = choose(from: earlier) { candidate in earlier.allSatisfy { other in other <= candidate } }
+        let latest = #choose(from: earlier) { candidate in earlier.allSatisfy { other in other <= candidate } }
         return leaderVertex(latest, schedule)
     }
 
@@ -108,17 +108,17 @@ package struct SailfishConsensus {
             es.insert(Pair(first: vertex, second: Self.genesisVertex()))
             round[node] = 1
         } else {
-            let nextRound = try oneOf(Self.rounds.filter { candidate in candidate > round[node]! })
-            let delivered = try oneOf(Set.all(subsetsOf: vs.filter { vertex in Self.vertexRound(vertex) == nextRound - 1 }))
+            let nextRound = try #oneOf(Self.rounds.filter { candidate in candidate > round[node]! })
+            let delivered = try #oneOf(Set.all(subsetsOf: vs.filter { vertex in Self.vertexRound(vertex) == nextRound - 1 }))
             let members = Set(delivered.map { vertex in vertex[0].firstValue! })
             let previous = Self.leaderVertex(nextRound - 1, schedule)
             let earlier = Self.leaderVertex(nextRound - 2, schedule)
             let vertex: Vertex = [Coordinate.first(node), Coordinate.second(nextRound)]
-            try require(Self.quorum(members, schedule) && (nextRound < gst || correct.isSubset(of: members)))
-            try require(!delivered.contains(previous) || Self.children(previous, es).contains(earlier)
+            try #when(Self.quorum(members, schedule) && (nextRound < gst || correct.isSubset(of: members)))
+            try #when(!delivered.contains(previous) || Self.children(previous, es).contains(earlier)
                 || Self.quorum(Set(delivered.filter { item in !Self.children(item, es).contains(earlier) }
                     .map { item in item[0].firstValue! }), schedule))
-            try require(vertex != Self.leaderVertex(nextRound, schedule) || delivered.contains(previous)
+            try #when(vertex != Self.leaderVertex(nextRound, schedule) || delivered.contains(previous)
                 || Self.noLeaderVoteQuorum(nextRound, node, vs, es, schedule))
             if nextRound > 2 && Self.quorum(Set(delivered.filter { item in Self.children(item, es).contains(earlier) }
                 .map { item in item[0].firstValue! }), schedule) {
@@ -132,16 +132,16 @@ package struct SailfishConsensus {
 
     @Action mutating func byzantineNode() throws {
         let node = Member.n1
-        let nextRound = try oneOf(Self.rounds)
+        let nextRound = try #oneOf(Self.rounds)
         let vertex: Vertex = [Coordinate.first(node), Coordinate.second(nextRound)]
-        try require(!vs.contains(vertex))
+        try #when(!vs.contains(vertex))
         if nextRound == 1 {
             vs.insert(vertex)
             es.insert(Pair(first: vertex, second: Self.genesisVertex()))
         } else {
-            let delivered = try oneOf(Set.all(subsetsOf: vs.filter { item in Self.vertexRound(item) == nextRound - 1 }))
-            try require(Self.quorum(Set(delivered.map { item in item[0].firstValue! }), schedule))
-            try require(vertex != Self.leaderVertex(nextRound, schedule)
+            let delivered = try #oneOf(Set.all(subsetsOf: vs.filter { item in Self.vertexRound(item) == nextRound - 1 }))
+            try #when(Self.quorum(Set(delivered.map { item in item[0].firstValue! }), schedule))
+            try #when(vertex != Self.leaderVertex(nextRound, schedule)
                 || delivered.contains(Self.leaderVertex(nextRound - 1, schedule))
                 || Self.noLeaderVoteQuorum(nextRound, node, vs, es, schedule))
             vs.insert(vertex)
@@ -150,7 +150,7 @@ package struct SailfishConsensus {
     }
 
     @TLAName("Terminate") @Action mutating func terminate() throws {
-        try require(correct.allSatisfy { node in round[node]! == 5 })
+        try #when(correct.allSatisfy { node in round[node]! == 5 })
     }
 
     @Constraint var stateConstraint: Bool {

@@ -21,13 +21,13 @@ public struct DraftSave {
     private(set) public var secondRevision: Int = 0
 
     @Action public mutating func edit() throws {
-        try require(revision < 2)
+        try #when(revision < 2)
         revision += 1
         looksSaved = false
     }
 
     @Action public mutating func save() throws {
-        try require(savedRevision < revision && nextRequest <= 4 && (firstRequest == 0 || secondRequest == 0))
+        try #when(savedRevision < revision && nextRequest <= 4 && (firstRequest == 0 || secondRequest == 0))
         if firstRequest == 0 {
             firstRequest = nextRequest
             firstRevision = revision
@@ -40,7 +40,7 @@ public struct DraftSave {
     }
 
     @Action public mutating func acknowledged(@In(1...4) request: Int) throws {
-        try require(firstRequest == request || secondRequest == request)
+        try #when(firstRequest == request || secondRequest == request)
         if firstRequest == request {
             if firstRevision > savedRevision {
                 savedRevision = firstRevision
@@ -59,7 +59,7 @@ public struct DraftSave {
     }
 
     @Action public mutating func retire(@In(1...4) request: Int) throws {
-        try require(firstRequest == request || secondRequest == request)
+        try #when(firstRequest == request || secondRequest == request)
         if firstRequest == request {
             firstRequest = 0
             firstRevision = 0

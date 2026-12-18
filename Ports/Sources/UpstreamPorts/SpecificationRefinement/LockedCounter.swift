@@ -12,16 +12,16 @@ package struct LockedCounter {
     @TLAName("lock") private(set) package var lockOwner = 0
 
     @TLAName("GetCounter") @Action mutating func read(@In(1...2) thread: Int) throws {
-        try require(phase[thread]! == "start")
-        try require(lockOwner == 0)
+        try #when(phase[thread]! == "start")
+        try #when(lockOwner == 0)
         lockOwner = thread
         phase[thread] = "inc"
         savedCounter[thread] = counter
     }
 
     @TLAName("IncCounter") @Action mutating func write(@In(1...2) thread: Int) throws {
-        try require(phase[thread]! == "inc")
-        try require(lockOwner == thread)
+        try #when(phase[thread]! == "inc")
+        try #when(lockOwner == thread)
         lockOwner = 0
         phase[thread] = "done"
         counter = savedCounter[thread]! + 1

@@ -12,7 +12,7 @@ struct Button {
     fileprivate(set) var presses = 0
 
     @Action mutating func tap() throws {
-        try require(presses < 2)
+        try #when(presses < 2)
         presses += 1
         effects.pressed()
     }

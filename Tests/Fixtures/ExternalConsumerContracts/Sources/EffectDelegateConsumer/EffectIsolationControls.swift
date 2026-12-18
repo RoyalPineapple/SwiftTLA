@@ -9,7 +9,7 @@ struct RecorderPair {
         fileprivate(set) var sent: Bool = false
 
         @Action mutating func cancel() throws {
-            try require(!sent)
+            try #when(!sent)
             sent = true
             effects.mark(name: "queued", enabled: true)
             effects.flush()
@@ -21,7 +21,7 @@ struct RecorderPair {
         fileprivate(set) var attempt: Int = 7
 
         @Action mutating func cancel() throws {
-            try require(attempt == 7)
+            try #when(attempt == 7)
             effects.stopWriter(attempt: attempt)
             attempt = 8
             effects.stopWriter(attempt: attempt)

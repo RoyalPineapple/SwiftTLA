@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct AdditionAssignmentModel {
-    private(set) var value: Int = anyOf(0...1)
+    private(set) var value: Int = #anyOf(0...1)
 
     // Independent steps compose their writes in order. A PlusCal label assigns each variable at most once.
     @Action mutating func advance() {

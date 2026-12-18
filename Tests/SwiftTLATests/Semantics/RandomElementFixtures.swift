@@ -6,7 +6,7 @@ struct CheckingLevelRandomElementModel {
     private(set) var value: Int = 0
 
     @Action mutating func advance() throws {
-        try require(randomElement(from: Set(1...Checking.level)) == 1)
+        try #when(randomElement(from: Set(1...Checking.level)) == 1)
         value = value + 1
     }
 }
@@ -18,9 +18,9 @@ struct AuthoredRandomElementModel {
     private(set) var drawn: Int = 0
 
     @Action mutating func draw() throws {
-        try require(chosen == 0)
-        let choice = try oneOf(1...2)
-        try require(printValue(choice))
+        try #when(chosen == 0)
+        let choice = try #oneOf(1...2)
+        try #when(printValue(choice))
         chosen = choice
         drawn = randomElement(from: Set(10...19))
     }

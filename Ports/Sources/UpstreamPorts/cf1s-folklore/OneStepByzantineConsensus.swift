@@ -31,7 +31,7 @@ package struct OneStepByzantineConsensusModel {
         self.processCount = processCount
         self.faultTolerance = faultTolerance
         self.faultCount = faultCount
-        pc = anyOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
+        pc = #anyOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
         nRcvd0 = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
         nRcvd1 = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
     }
@@ -45,41 +45,41 @@ package struct OneStepByzantineConsensusModel {
     var counts: ClosedRange<Int> { 0...processCount }
 
     @TLAName("Next") @Action mutating func next() throws {
-        let process = try oneOf(processes)
+        let process = try #oneOf(processes)
         let phase = pc[process]!
         let receivedZero = nRcvd0[process]!
         let receivedOne = nRcvd1[process]!
         let canDecide = (phase == .s0 || phase == .s1) && receivedZero + receivedOne >= quorum
 
-        let move = try oneOf(Move.allCases)
+        let move = try #oneOf(Move.allCases)
 
         switch move {
         case .receiveZero:
-            try require(receivedZero < nSnt0 + nSnt0F)
+            try #when(receivedZero < nSnt0 + nSnt0F)
             nRcvd0[process]! += 1
         case .receiveOne:
-            try require(receivedOne < nSnt1 + nSnt1F)
+            try #when(receivedOne < nSnt1 + nSnt1F)
             nRcvd1[process]! += 1
         case .proposeZero:
-            try require(phase == .v0)
+            try #when(phase == .v0)
             pc[process] = .s0
             nSnt0 += 1
         case .proposeOne:
-            try require(phase == .v1)
+            try #when(phase == .v1)
             pc[process] = .s1
             nSnt1 += 1
         case .decideZero:
-            try require(canDecide && receivedZero >= quorum)
+            try #when(canDecide && receivedZero >= quorum)
             pc[process] = .d0
         case .decideOne:
-            try require(canDecide && receivedOne >= quorum)
+            try #when(canDecide && receivedOne >= quorum)
             pc[process] = .d1
         case .fallback:
-            try require(canDecide && receivedZero < quorum && receivedOne < quorum)
+            try #when(canDecide && receivedZero < quorum && receivedOne < quorum)
             pc[process] = phase == .s0 ? Phase.u0 : Phase.u1
         case .becomeByzantine:
             // With at most one fault, the published V1 branch requires nSnt0F' to be both 0 and 1.
-            try require(nFaulty < faultCount && phase != .byz && phase != .v1)
+            try #when(nFaulty < faultCount && phase != .byz && phase != .v1)
             pc[process] = .byz
             nFaulty += 1
             if phase == .v0 {

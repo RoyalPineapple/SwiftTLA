@@ -22,13 +22,13 @@ private func bufferModel(width: Int) -> String {
             var limit: Int = 9_223_372_036_854_775_807
 
             @Action mutating func write() throws {
-                try require(ready)
+                try #when(ready)
                 left[0] += 1
                 right[1] += 1
             }
 
             @Action mutating func refuse() throws {
-                try require(!ready)
+                try #when(!ready)
                 left[0] = limit + 1
                 right[1] = 1
             }

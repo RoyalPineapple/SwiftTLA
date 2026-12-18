@@ -27,20 +27,20 @@ package struct AsynchInterfaceModel {
 
     init(dataValues: Set<Datum>) {
         self.dataValues = dataValues
-        value = anyOf(dataValues)
-        ready = anyOf(0...1)
+        value = #anyOf(dataValues)
+        ready = #anyOf(0...1)
         acknowledged = ready
     }
 
     @TLAName("Send") @Action mutating func send() throws {
-        try require(ready == acknowledged)
-        let datum = try oneOf(dataValues)
+        try #when(ready == acknowledged)
+        let datum = try #oneOf(dataValues)
         value = datum
         ready = 1 - ready
     }
 
     @TLAName("Rcv") @Action mutating func receive() throws {
-        try require(ready != acknowledged)
+        try #when(ready != acknowledged)
         acknowledged = 1 - acknowledged
     }
 

@@ -36,8 +36,8 @@ package struct EWD840AnimationModel {
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        color = anyOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
+        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        color = #anyOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
         tpos = nodeCount - 1
     }
 
@@ -45,7 +45,7 @@ package struct EWD840AnimationModel {
     @Assumption var validPopulation: Bool { nodeCount > 0 }
 
     @TLAName("AnimInitiateProbe") @Action mutating func animInitiateProbe() throws {
-        try require(tpos == 0 && (tcolor == .black || color[0]! == .black))
+        try #when(tpos == 0 && (tcolor == .black || color[0]! == .black))
         tpos = nodeCount - 1
         tcolor = .white
         color[0] = .white
@@ -53,7 +53,7 @@ package struct EWD840AnimationModel {
     }
 
     @TLAName("AnimPassToken") @Action mutating func animPassToken(@In(\Self.nodes) i: Int) throws {
-        try require(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
+        try #when(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
         tpos = i - 1
         tcolor = color[i]! == .black ? .black : tcolor
         color[i] = .white
@@ -63,16 +63,16 @@ package struct EWD840AnimationModel {
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.animInitiateProbe, .animPassToken]) }
 
     @TLAName("AnimSendMsg") @Action mutating func animSendMsg(@In(\Self.nodes) i: Int) throws {
-        try require(active[i]!)
-        let recipient = try oneOf(nodes)
-        try require(recipient != i)
+        try #when(active[i]!)
+        let recipient = try #oneOf(nodes)
+        try #when(recipient != i)
         active[recipient] = true
         if recipient > i { color[i] = .black }
         history = AnimationHistory(lastSender: i, lastRecipient: recipient, action: .sendMessage)
     }
 
     @TLAName("AnimDeactivate") @Action mutating func animDeactivate(@In(\Self.nodes) i: Int) throws {
-        try require(active[i]!)
+        try #when(active[i]!)
         active[i] = false
         history = AnimationHistory(lastSender: history.lastSender, lastRecipient: history.lastRecipient, action: .deactivate)
     }

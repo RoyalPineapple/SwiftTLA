@@ -5,16 +5,16 @@ import SwiftTLAMacros
 package struct ConditionalTemporalClaims {
     enum Location: String, CaseIterable { case converge; case done = "Done" }
 
-    private(set) package var value: Int = anyOf(0...1)
+    private(set) package var value: Int = #anyOf(0...1)
     @Control private(set) var pc: Location = .converge
 
     @Fair @Action mutating func converge() throws {
-        try require(pc == .converge)
+        try #when(pc == .converge)
         value = 2
     }
 
     @TLAName("Terminating") @Action mutating func terminating() throws {
-        try require(pc == .done)
+        try #when(pc == .done)
     }
 
     @Temporal var startsHere: TemporalProperty {

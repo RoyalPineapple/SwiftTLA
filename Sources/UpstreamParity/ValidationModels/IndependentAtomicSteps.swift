@@ -7,33 +7,33 @@ package struct IndependentAtomicSteps {
     private(set) package var copied: Int = 0
 
     @Action mutating func advance() throws {
-        try require(value < 2)
+        try #when(value < 2)
         value += 1
         copied = value
         assert(value <= 2)
     }
 
     @Action mutating func reset() throws {
-        try require(value == 2)
+        try #when(value == 2)
         value = 0
         copied = value
     }
 
     @Action mutating func choose() throws {
-        try require(value == 0)
-        let selected = try oneOf(1...2)
+        try #when(value == 0)
+        let selected = try #oneOf(1...2)
         value = selected
         copied = value
     }
 
     @Action mutating func blocked() throws {
-        try require(false)
+        try #when(false)
         value = 1 / (value - value)
     }
 
     @Action mutating func rollback() throws {
         value = 42
-        try require(value == 0)
+        try #when(value == 0)
         copied = value
     }
 

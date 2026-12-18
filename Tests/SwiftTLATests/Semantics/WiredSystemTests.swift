@@ -232,7 +232,7 @@ struct WiredSystemTests {
             let limit: Int
             fileprivate(set) var done = 0
             @Action mutating func finish() throws {
-                try require(done < limit)
+                try #when(done < limit)
                 done += 1
             }
         }

@@ -35,13 +35,13 @@ package struct OrderedGraphChecker {
         self.graph = graph
         self.witnesses = witnesses
         self.workers = workers
-        s = anyOf(Array.all(of: initials, counts: initials.count...initials.count).filter { permutation in
+        s = #anyOf(Array.all(of: initials, counts: initials.count...initials.count).filter { permutation in
             initials.allSatisfy { node in permutation.contains(node) }
         })
     }
 
     @TLAName("init") @Action mutating func scan() throws {
-        try require(pc == "init")
+        try #when(pc == "init")
         if i <= s.count {
             let node = s[i - 1]
             state = Current.second(node)
@@ -58,19 +58,19 @@ package struct OrderedGraphChecker {
     }
 
     @TLAName("initPost") @Action mutating func finishScan() throws {
-        try require(pc == "initPost")
+        try #when(pc == "initPost")
         assert(c == Set(s))
         pc = "scsr"
     }
 
     @TLAName("scsr") @Action mutating func dequeue() throws {
-        try require(pc == "scsr")
+        try #when(pc == "scsr")
         if s.isEmpty {
             assert(s.isEmpty)
             pc = "Done"
         } else {
             let limit = workers <= s.count ? workers : s.count
-            let position = try oneOf(1...limit)
+            let position = try #oneOf(1...limit)
             let index = position - 1
             let node = s[index]
             let neighbors = graph[node - 1].subtracting(Set([node]))
@@ -87,11 +87,11 @@ package struct OrderedGraphChecker {
     }
 
     @TLAName("each") @Action mutating func visit() throws {
-        try require(pc == "each")
+        try #when(pc == "each")
         if successors.isEmpty {
             pc = "scsr"
         } else {
-            let node = try oneOf(successors)
+            let node = try #oneOf(successors)
             let parent = state.secondValue!
             successors.remove(node)
             c.insert(node)
@@ -106,7 +106,7 @@ package struct OrderedGraphChecker {
     }
 
     @TLAName("trc") @Action mutating func trace() throws {
-        try require(pc == "trc")
+        try #when(pc == "trc")
         if initials.contains(counterexample[0]) {
             assert(!counterexample.isEmpty)
             pc = "Done"
@@ -116,7 +116,7 @@ package struct OrderedGraphChecker {
         }
     }
 
-    @TLAName("Terminating") @Action mutating func stop() throws { try require(pc == "Done") }
+    @TLAName("Terminating") @Action mutating func stop() throws { try #when(pc == "Done") }
 
     @TLAName("Termination") @Temporal var termination: TemporalProperty { .eventually(pc == "Done") }
 

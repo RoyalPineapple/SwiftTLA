@@ -6,12 +6,12 @@ package struct ActionReferencesModel {
     private(set) package var count: Int = 0
 
     @Fair @TLAName("Advance") @Action mutating func advance(@In(1...2) amount: Int) throws {
-        try require(count == 0)
+        try #when(count == 0)
         count = amount
     }
 
     @TLAName("Stay") @Action mutating func stay() throws {
-        try require(count > 0)
+        try #when(count > 0)
     }
 
     @TLAName("CanAdvance") @Invariant var canAdvance: Bool {

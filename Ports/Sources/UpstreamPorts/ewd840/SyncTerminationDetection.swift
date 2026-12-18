@@ -15,26 +15,26 @@ package struct SyncTerminationDetectionModel {
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        terminationDetected = anyOf([false, active.values.allSatisfy { !$0 }])
+        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        terminationDetected = #anyOf([false, active.values.allSatisfy { !$0 }])
     }
 
     var terminated: Bool { nodes.allSatisfy { !active[$0]! } }
 
     @TLAName("Terminate") @Action mutating func terminate(@In(\Self.nodes) node: Int) throws {
-        try require(active[node]!)
+        try #when(active[node]!)
         active[node] = false
-        let detected = try oneOf([terminationDetected, terminated])
+        let detected = try #oneOf([terminationDetected, terminated])
         terminationDetected = detected
     }
 
     @TLAName("Wakeup") @Action mutating func wakeUp(@In(\Self.nodes) node: Int, @In(\Self.nodes) destination: Int) throws {
-        try require(active[node]!)
+        try #when(active[node]!)
         active[destination] = true
     }
 
     @Fair @TLAName("DetectTermination") @Action mutating func detectTermination() throws {
-        try require(terminated)
+        try #when(terminated)
         terminationDetected = true
     }
 

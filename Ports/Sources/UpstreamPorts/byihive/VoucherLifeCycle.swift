@@ -24,27 +24,27 @@ package struct VoucherLifeCycleModel {
     }
 
     @TLAName("Issue") @Action mutating func issue(v: Voucher) throws {
-        try require(vouchers.contains(v))
-        try require(voucherStatus[v]! == .phantom && lifecyclePhase[v]! == .initial)
+        try #when(vouchers.contains(v))
+        try #when(voucherStatus[v]! == .phantom && lifecyclePhase[v]! == .initial)
         voucherStatus[v] = .valid
         lifecyclePhase[v] = .working
     }
 
     @TLAName("Transfer") @Action mutating func transfer(v: Voucher) throws {
-        try require(vouchers.contains(v))
-        try require(voucherStatus[v]! == .valid)
+        try #when(vouchers.contains(v))
+        try #when(voucherStatus[v]! == .valid)
     }
 
     @TLAName("Redeem") @Action mutating func redeem(v: Voucher) throws {
-        try require(vouchers.contains(v))
-        try require(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
+        try #when(vouchers.contains(v))
+        try #when(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
         voucherStatus[v] = .redeemed
         lifecyclePhase[v] = .done
     }
 
     @TLAName("Cancel") @Action mutating func cancel(v: Voucher) throws {
-        try require(vouchers.contains(v))
-        try require(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
+        try #when(vouchers.contains(v))
+        try #when(voucherStatus[v]! == .valid && lifecyclePhase[v]! == .working)
         voucherStatus[v] = .cancelled
         lifecyclePhase[v] = .done
     }

@@ -11,12 +11,12 @@ struct StructHandshake {
     private(set) var c = 0
 
     @TLAName("ProducerStep") @Action mutating func produce() throws {
-        try require(p == c)
+        try #when(p == c)
         p = 1 - p
     }
 
     @TLAName("ConsumerStep") @Action mutating func consume() throws {
-        try require(p != c)
+        try #when(p != c)
         c = 1 - c
     }
 
@@ -42,21 +42,21 @@ struct StructTokens {
     private(set) var tokens: [Holder: Int] = [.left: 0, .right: 0]
 
     @TLAName("Give") @Action mutating func give(from giver: Holder) throws {
-        try require(tokens[giver]! > 0)
-        let taker = try oneOf(Set(Holder.allCases))
-        try require(taker != giver)
-        try require(tokens[taker]! < limit)
+        try #when(tokens[giver]! > 0)
+        let taker = try #oneOf(Set(Holder.allCases))
+        try #when(taker != giver)
+        try #when(tokens[taker]! < limit)
         tokens[giver] = tokens[giver]! - 1
         tokens[taker] = tokens[taker]! + 1
     }
 
     @TLAName("Mint") @Action mutating func mint(to holder: Holder, @In(amounts) amount: Int) throws {
-        try require(tokens[holder]! + amount <= limit)
+        try #when(tokens[holder]! + amount <= limit)
         tokens[holder] = tokens[holder]! + amount
     }
 
     @TLAName("Burn") @Action mutating func burn(from holder: Holder) throws {
-        try require(tokens[holder]! > 0)
+        try #when(tokens[holder]! > 0)
         tokens[holder] = tokens[holder]! - 1
     }
 
@@ -77,12 +77,12 @@ struct StructBallots {
     private(set) var ballot = 0
 
     @TLAName("Raise") @Action mutating func raise(@In(\Self.laterBallots) to next: Int) throws {
-        try require(next > ballot)
+        try #when(next > ballot)
         ballot = next
     }
 
     @TLAName("Restart") @Action mutating func restart() throws {
-        try require(ballot == maxBallot)
+        try #when(ballot == maxBallot)
         ballot = 0
     }
 
@@ -104,11 +104,11 @@ struct StructCountdown {
 
     init(start: Int) {
         self.start = start
-        count = anyOf(0...start)
+        count = #anyOf(0...start)
     }
 
     @Fair @TLAName("Tick") @Action mutating func tick() throws {
-        try require(count > 0)
+        try #when(count > 0)
         count = count - 1
     }
 
@@ -126,11 +126,11 @@ struct StructUnfairCountdown {
 
     init(start: Int) {
         self.start = start
-        count = anyOf(0...start)
+        count = #anyOf(0...start)
     }
 
     @TLAName("Tick") @Action mutating func tick() throws {
-        try require(count > 0)
+        try #when(count > 0)
         count = count - 1
     }
 
@@ -146,11 +146,11 @@ struct StructNextFairCountdown {
 
     init(start: Int) {
         self.start = start
-        count = anyOf(0...start)
+        count = #anyOf(0...start)
     }
 
     @TLAName("Tick") @Action mutating func tick() throws {
-        try require(count > 0)
+        try #when(count > 0)
         count = count - 1
     }
 
@@ -164,11 +164,11 @@ struct QualifiedNextFairCountdown {
 
     init(start: Int) {
         self.start = start
-        count = anyOf(0...start)
+        count = #anyOf(0...start)
     }
 
     @TLAName("Tick") @Action mutating func tick() throws {
-        try require(count > 0)
+        try #when(count > 0)
         count = count - 1
     }
 
@@ -180,14 +180,14 @@ struct HashCollisionCounter {
     private(set) var value = 0
 
     @TLAName("Advance") @Action mutating func advance() throws {
-        try require(value < 2)
+        try #when(value < 2)
         value += 1
     }
 
     @TLAName("BelowTwo") @Invariant var belowTwo: Bool { value < 2 }
 }
 
-/// `choose(from:where:)` is TLA+ `CHOOSE`: it must give the member TLC gives, whatever order the Swift set stores its
+/// `#choose(from:) { }` is TLA+ `CHOOSE`: it must give the member TLC gives, whatever order the Swift set stores its
 /// members in. TLC chooses the first satisfying member in its own value order, so over {2, 3, 5, 9} with `> 2` that
 /// is 3.
 @TLAModel
@@ -196,12 +196,12 @@ struct StructCanonicalChoice {
     private(set) var chosen = 0
 
     @TLAName("Choose") @Action mutating func pick() throws {
-        try require(chosen == 0)
-        chosen = choose(from: members) { $0 > 2 }
+        try #when(chosen == 0)
+        chosen = #choose(from: members) { $0 > 2 }
     }
 }
 
-/// `oneOf` in a step has one successor per member. A simulation picks among them by position, so the positions
+/// `#oneOf` in a step has one successor per member. A simulation picks among them by position, so the positions
 /// must be the same for every instance of the same set, or one seed replays as different traces.
 @TLAModel
 struct StructCanonicalPick {
@@ -209,8 +209,8 @@ struct StructCanonicalPick {
     private(set) var picked = 0
 
     @TLAName("Pick") @Action mutating func pick() throws {
-        try require(picked == 0)
-        let member = try oneOf(members)
+        try #when(picked == 0)
+        let member = try #oneOf(members)
         picked = member
     }
 }

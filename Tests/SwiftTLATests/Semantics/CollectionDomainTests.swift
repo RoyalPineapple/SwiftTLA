@@ -60,7 +60,7 @@ struct CollectionDomainTests {
             }
             @Step mutating func start(_ id: Transaction) throws {
                 tx.insert(id)
-                let reads = try oneOf(Set.all(subsetsOf: Self.keys)\#(filter))
+                let reads = try #oneOf(Set.all(subsetsOf: Self.keys)\#(filter))
                 readKeys[id] = reads
             }
         }

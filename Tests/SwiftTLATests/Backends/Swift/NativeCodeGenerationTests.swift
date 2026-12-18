@@ -610,7 +610,7 @@ struct NativeCodeGenerationTests {
         struct NativeCounter {
             var count: Int = 0
             @Action mutating func advance() throws {
-                try require(count < 3)
+                try #when(count < 3)
                 count += 1
             }
         }

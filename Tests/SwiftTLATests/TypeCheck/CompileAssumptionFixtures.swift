@@ -15,27 +15,27 @@ enum CompileAssumptionFixtures {
             var ready: Bool = true
 
             @Action mutating func ordered() throws {
-                try require(ready)
+                try #when(ready)
                 count += 1
                 seen.insert(count)
                 ready = count < 0
             }
 
             @Action mutating func reordered() throws {
-                try require(ready)
+                try #when(ready)
                 seen.insert(count)
                 count = spare
                 ready = false
             }
 
             @Action mutating func flag() throws {
-                try require(ready)
+                try #when(ready)
                 flags.insert(ready)
                 ready = false
             }
 
             @Action mutating func fails() throws {
-                try require(ready)
+                try #when(ready)
                 seen.insert(spare)
                 maximum += 1
             }

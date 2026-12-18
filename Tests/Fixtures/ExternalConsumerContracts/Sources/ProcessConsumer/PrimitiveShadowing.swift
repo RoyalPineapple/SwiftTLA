@@ -13,7 +13,7 @@ private struct PrimitiveShadowingModel {
     private(set) var note: Swift.String = "idle"
 
     @Action mutating func advance() throws {
-        try require(!ready)
+        try #when(!ready)
         count += 1
         ready = true
         note = "ready"

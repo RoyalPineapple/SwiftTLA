@@ -23,7 +23,7 @@ struct PairingByHand {
 
     /// Outside input of the phone.
     @Action mutating func tapPair() throws {
-        try require(phone == .idle)
+        try #when(phone == .idle)
         phone = .waiting
         pairRequests += 1
     }
@@ -34,53 +34,53 @@ struct PairingByHand {
     }
 
     @Action mutating func deliverPairRequest() throws {
-        try require(pairRequests > 0)
-        try require(device == .free)
+        try #when(pairRequests > 0)
+        try #when(device == .free)
         pairRequests -= 1
         device = .checking
         checks += 1
     }
 
     @Action mutating func deliverCheckAllowed() throws {
-        try require(checks > 0)
-        try require(!blocked)
+        try #when(checks > 0)
+        try #when(!blocked)
         checks -= 1
         allowances += 1
     }
 
     @Action mutating func deliverCheckDenied() throws {
-        try require(checks > 0)
-        try require(blocked)
+        try #when(checks > 0)
+        try #when(blocked)
         checks -= 1
         denials += 1
     }
 
     @Action mutating func deliverAllowed() throws {
-        try require(allowances > 0)
-        try require(device == .checking)
+        try #when(allowances > 0)
+        try #when(device == .checking)
         allowances -= 1
         device = .bound
         acceptances += 1
     }
 
     @Action mutating func deliverDenied() throws {
-        try require(denials > 0)
-        try require(device == .checking)
+        try #when(denials > 0)
+        try #when(device == .checking)
         denials -= 1
         device = .free
         refusals += 1
     }
 
     @Action mutating func deliverAccepted() throws {
-        try require(acceptances > 0)
-        try require(phone == .waiting)
+        try #when(acceptances > 0)
+        try #when(phone == .waiting)
         acceptances -= 1
         phone = .paired
     }
 
     @Action mutating func deliverRefused() throws {
-        try require(refusals > 0)
-        try require(phone == .waiting)
+        try #when(refusals > 0)
+        try #when(phone == .waiting)
         refusals -= 1
         phone = .idle
     }

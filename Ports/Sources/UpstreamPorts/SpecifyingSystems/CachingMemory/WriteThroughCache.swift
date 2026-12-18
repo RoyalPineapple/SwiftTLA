@@ -44,14 +44,14 @@ package struct WriteThroughCacheModel {
         self.addresses = addresses
         self.values = values
         self.noValue = noValue
-        memory = anyOf(Dictionary.all(from: addresses, to: values))
+        memory = #anyOf(Dictionary.all(from: addresses, to: values))
         phase = Dictionary(uniqueKeysWithValues: processes.map { p in (p, "rdy") })
         buffer = Dictionary(uniqueKeysWithValues: processes.map { p in (p, Message.second(noValue)) })
         cache = Dictionary(uniqueKeysWithValues: processes.map { p in
             (p, Dictionary(uniqueKeysWithValues: addresses.map { a in (a, noValue) }))
         })
         queue = []
-        memoryInterface = Pair(first: choose(from: processes) { _ in true }, second: Message.second(noValue))
+        memoryInterface = Pair(first: #choose(from: processes) { _ in true }, second: Message.second(noValue))
     }
 
     var reads: Set<Request> {
@@ -80,7 +80,7 @@ package struct WriteThroughCacheModel {
         let writesToAddress = Set((0..<queue.count).filter { index in
             written.contains(queue[index].second) && queue[index].second.secondValue!.adr == address
         })
-        return writesToAddress.isEmpty ? memory[address]! : queue[choose(from: writesToAddress) { index in
+        return writesToAddress.isEmpty ? memory[address]! : queue[#choose(from: writesToAddress) { index in
             writesToAddress.allSatisfy { other in other <= index }
         }].second.secondValue!.val
     }
@@ -100,26 +100,26 @@ package struct WriteThroughCacheModel {
     var octl: [Atom: String] { Self.projectedPhase(processes, phase) }
 
     @TLAName("Req") @Action mutating func request(@In(\Self.processes) p: Atom) throws {
-        try require(phase[p]! == "rdy")
-        let request = try oneOf(requestMessages)
+        try #when(phase[p]! == "rdy")
+        let request = try #oneOf(requestMessages)
         memoryInterface = Pair(first: p, second: request)
         buffer[p] = request
         phase[p] = "busy"
     }
 
     @TLAName("RdMiss") @Action mutating func miss(@In(\Self.processes) p: Atom) throws {
-        try require(phase[p]! == "busy" && !writeMessages.contains(buffer[p]!))
+        try #when(phase[p]! == "busy" && !writeMessages.contains(buffer[p]!))
         let request = buffer[p]!.firstValue!
         let address = request.firstValue!.adr
-        try require(cache[p]![address]! == noValue && queue.count < queueLimit)
+        try #when(cache[p]![address]! == noValue && queue.count < queueLimit)
         queue.append(Pair(first: p, second: request))
         phase[p] = "waiting"
     }
 
     @TLAName("DoRd") @Action mutating func read(@In(\Self.processes) p: Atom) throws {
-        try require((phase[p]! == "busy" || phase[p]! == "waiting") && !writeMessages.contains(buffer[p]!))
+        try #when((phase[p]! == "busy" || phase[p]! == "waiting") && !writeMessages.contains(buffer[p]!))
         let cached = cache[p]![buffer[p]!.firstValue!.firstValue!.adr]!
-        try require(cached != noValue)
+        try #when(cached != noValue)
         buffer[p] = Message.second(cached)
         phase[p] = "done"
     }
@@ -129,7 +129,7 @@ package struct WriteThroughCacheModel {
     }
 
     @TLAName("DoWr") @Action mutating func write(@In(\Self.processes) p: Atom) throws {
-        try require(phase[p]! == "busy" && writeMessages.contains(buffer[p]!) && queue.count < queueLimit)
+        try #when(phase[p]! == "busy" && writeMessages.contains(buffer[p]!) && queue.count < queueLimit)
         let request = buffer[p]!.firstValue!
         let write = request.secondValue!
         cache = Dictionary(uniqueKeysWithValues: processes.map { q in
@@ -142,14 +142,14 @@ package struct WriteThroughCacheModel {
     }
 
     @TLAName("MemQWr") @Action mutating func flush() throws {
-        try require(!queue.isEmpty && writes.contains(queue[0].second))
+        try #when(!queue.isEmpty && writes.contains(queue[0].second))
         let write = queue[0].second.secondValue!
         memory[write.adr] = write.val
         queue = Array(queue.dropFirst())
     }
 
     @TLAName("MemQRd") @Action mutating func fill() throws {
-        try require(!queue.isEmpty && !writes.contains(queue[0].second))
+        try #when(!queue.isEmpty && !writes.contains(queue[0].second))
         let p = queue[0].first
         let a = queue[0].second.firstValue!.adr
         cache[p]![a] = omem[a]!
@@ -157,12 +157,12 @@ package struct WriteThroughCacheModel {
     }
 
     @TLAName("Evict") @Action mutating func evict(@In(\Self.processes) p: Atom, @In(\Self.addresses) a: Atom) throws {
-        try require(phase[p]! != "waiting" || buffer[p]!.firstValue!.firstValue!.adr != a)
+        try #when(phase[p]! != "waiting" || buffer[p]!.firstValue!.firstValue!.adr != a)
         cache[p]![a] = noValue
     }
 
     @TLAName("Rsp") @Action mutating func respond(@In(\Self.processes) p: Atom) throws {
-        try require(phase[p]! == "done")
+        try #when(phase[p]! == "done")
         memoryInterface = Pair(first: p, second: buffer[p]!)
         phase[p] = "rdy"
     }

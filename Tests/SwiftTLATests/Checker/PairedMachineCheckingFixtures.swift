@@ -35,12 +35,12 @@ struct LendingDesk {
         fileprivate(set) var phase: Phase = .closed
 
         @Action mutating func open() throws {
-            try require(phase == .closed)
+            try #when(phase == .closed)
             phase = .open
         }
 
         @Action mutating func close() throws {
-            try require(phase == .open)
+            try #when(phase == .open)
             phase = .closed
             effects.notice()
             effects.recall()
@@ -68,18 +68,18 @@ struct LendingDesk {
         fileprivate(set) var phase: Phase = .idle
 
         @Action mutating func request() throws {
-            try require(phase == .idle)
+            try #when(phase == .idle)
             phase = .waiting
             effects.request()
         }
 
         @Action mutating func received() throws {
-            try require(phase == .waiting)
+            try #when(phase == .waiting)
             phase = .holding
         }
 
         @Action mutating func giveBack() throws {
-            try require(phase != .idle)
+            try #when(phase != .idle)
             phase = .idle
             effects.dropOff()
         }
@@ -119,12 +119,12 @@ struct LendingDeskWithoutRecall {
         fileprivate(set) var phase: Phase = .closed
 
         @Action mutating func open() throws {
-            try require(phase == .closed)
+            try #when(phase == .closed)
             phase = .open
         }
 
         @Action mutating func close() throws {
-            try require(phase == .open)
+            try #when(phase == .open)
             phase = .closed
             effects.notice()
         }
@@ -153,18 +153,18 @@ struct LendingDeskWithoutRecall {
         fileprivate(set) var phase: Phase = .idle
 
         @Action mutating func request() throws {
-            try require(phase == .idle)
+            try #when(phase == .idle)
             phase = .waiting
             effects.request()
         }
 
         @Action mutating func received() throws {
-            try require(phase == .waiting)
+            try #when(phase == .waiting)
             phase = .holding
         }
 
         @Action mutating func giveBack() throws {
-            try require(phase != .idle)
+            try #when(phase != .idle)
             phase = .idle
             effects.dropOff()
         }
@@ -201,12 +201,12 @@ struct LendingDeskReportingUnaccepted {
         fileprivate(set) var phase: Phase = .closed
 
         @Action mutating func open() throws {
-            try require(phase == .closed)
+            try #when(phase == .closed)
             phase = .open
         }
 
         @Action mutating func close() throws {
-            try require(phase == .open)
+            try #when(phase == .open)
             phase = .closed
             effects.notice()
             effects.recall()
@@ -234,18 +234,18 @@ struct LendingDeskReportingUnaccepted {
         fileprivate(set) var phase: Phase = .idle
 
         @Action mutating func request() throws {
-            try require(phase == .idle)
+            try #when(phase == .idle)
             phase = .waiting
             effects.request()
         }
 
         @Action mutating func received() throws {
-            try require(phase == .waiting)
+            try #when(phase == .waiting)
             phase = .holding
         }
 
         @Action mutating func giveBack() throws {
-            try require(phase != .idle)
+            try #when(phase != .idle)
             phase = .idle
             effects.dropOff()
         }
@@ -275,7 +275,7 @@ struct MeterAndLog {
         fileprivate(set) var ticks: Int = 0
 
         @Action mutating func tick() throws {
-            try require(ticks < 2)
+            try #when(ticks < 2)
             ticks += 1
             effects.reading(value: ticks * 10 + 1)
             effects.reading(value: ticks * 10 + 2)
@@ -307,7 +307,7 @@ struct MisleadingMeterAndLog {
         fileprivate(set) var ticked: Bool = false
 
         @Action mutating func tick() throws {
-            try require(!ticked)
+            try #when(!ticked)
             ticked = true
             effects.reading(value: 11)
             effects.reading(value: 12)
@@ -360,7 +360,7 @@ struct QueuePriorityPair {
         fileprivate(set) var started: Bool = false
 
         @Action mutating func begin() throws {
-            try require(!started)
+            try #when(!started)
             started = true
             effects.reading(value: 1)
             effects.reading(value: 2)
@@ -377,12 +377,12 @@ struct QueuePriorityPair {
         fileprivate(set) var acceptsSecond: Bool = true
 
         @Action mutating func refuseSecond() throws {
-            try require(acceptsSecond)
+            try #when(acceptsSecond)
             acceptsSecond = false
         }
 
         @Action mutating func record(@In(1...2) value: Int) throws {
-            try require(value == 1 || acceptsSecond)
+            try #when(value == 1 || acceptsSecond)
             latest = value
             effects.observedReading(value: value)
             if value == 1 {
@@ -412,7 +412,7 @@ struct EndlessRally {
         fileprivate(set) var serves: Int = 0
 
         @Action mutating func serve() throws {
-            try require(serves < 1)
+            try #when(serves < 1)
             serves += 1
             effects.ball()
         }
@@ -427,7 +427,7 @@ struct EndlessRally {
         fileprivate(set) var ready: Bool = true
 
         @Action mutating func hit() throws {
-            try require(ready)
+            try #when(ready)
             effects.ball()
         }
     }

@@ -16,7 +16,7 @@ struct HomeSensor {
     fileprivate(set) var drained = false
 
     @Action mutating func drain() throws {
-        try require(!drained)
+        try #when(!drained)
         drained = true
         effects.lowBattery()
     }
@@ -39,13 +39,13 @@ struct AlarmPanel {
     fileprivate(set) var level = 0
 
     @Action mutating func batteryWarning() throws {
-        try require(level == 0)
+        try #when(level == 0)
         level = 1
         effects.alarm()
     }
 
     @Action mutating func reset() throws {
-        try require(level == 1)
+        try #when(level == 1)
         level = 2
     }
 }
@@ -58,13 +58,13 @@ struct AlarmHome {
     private(set) var siren = HomeSiren()
 
     @Action mutating func batteryWarning() throws {
-        try require(level == 0)
+        try #when(level == 0)
         level = 1
         effects.alarm()
     }
 
     @Action mutating func reset() throws {
-        try require(level == 1)
+        try #when(level == 1)
         level = 2
     }
 
@@ -105,13 +105,13 @@ struct AlarmKeeper {
     private(set) var sensor = HomeSensor()
 
     @Action mutating func batteryWarning() throws {
-        try require(level == 0)
+        try #when(level == 0)
         level = 1
         effects.alarm()
     }
 
     @Action mutating func reset() throws {
-        try require(level == 1)
+        try #when(level == 1)
         level = 2
     }
 
@@ -165,14 +165,14 @@ struct Speaker {
     fileprivate(set) var level = 0
 
     @Action mutating func mute() throws {
-        try require(!isMuted)
+        try #when(!isMuted)
         isMuted = true
         effects.muted()
     }
 
     @Action mutating func turn() throws {
-        try require(level == 0)
-        let chosen = try oneOf(1...2)
+        try #when(level == 0)
+        let chosen = try #oneOf(1...2)
         level = chosen
     }
 
@@ -230,19 +230,19 @@ struct FlatStereo {
     private(set) var rightLevel = 0
 
     @Action mutating func mute() throws {
-        try require(!leftIsMuted)
+        try #when(!leftIsMuted)
         leftIsMuted = true
     }
 
     @Action mutating func muteRight() throws {
-        try require(!rightIsMuted)
+        try #when(!rightIsMuted)
         rightIsMuted = true
         if leftIsMuted { quiet = true }
     }
 
     @Action mutating func turnRight() throws {
-        try require(rightLevel == 0)
-        let chosen = try oneOf(1...2)
+        try #when(rightLevel == 0)
+        let chosen = try #oneOf(1...2)
         rightLevel = chosen
     }
 }
@@ -256,7 +256,7 @@ struct Porch {
 
     /// Beeps the speaker: its `beeped` waits on the wire to the log.
     @Action mutating func ring() throws {
-        try require(rings < 3)
+        try #when(rings < 3)
         rings += 1
         speaker.beep()
     }

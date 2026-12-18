@@ -32,8 +32,8 @@ package struct RandomAccessFileModel {
 
     @TLAName("SetLength") @Action mutating func setLength(@In(\Self.offsets) length: Int) throws {
         // Truncating past the cursor fixes it at EOF. The published spec permits any offset otherwise.
-        let nextPointer = try oneOf(offsets)
-        try require(content.elems.count <= length || pointer <= length || nextPointer == length)
+        let nextPointer = try #oneOf(offsets)
+        try #when(content.elems.count <= length || pointer <= length || nextPointer == length)
         content = FileArray(elems: (0..<length).map { index in
             index < content.elems.count ? content.elems[index] : Byte.arbitrary
         })
@@ -41,15 +41,15 @@ package struct RandomAccessFileModel {
     }
 
     @TLAName("Read") @Action mutating func read(@In(\Self.arguments) data: FileArray) throws {
-        try require(pointer + data.elems.count <= content.elems.count)
-        try require((0..<data.elems.count).allSatisfy { index in
+        try #when(pointer + data.elems.count <= content.elems.count)
+        try #when((0..<data.elems.count).allSatisfy { index in
             data.elems[index] == content.elems[pointer + index]
         })
         pointer = pointer + data.elems.count
     }
 
     @TLAName("Write") @Action mutating func write(@In(\Self.arguments) data: FileArray) throws {
-        try require(pointer + data.elems.count <= maxOffset)
+        try #when(pointer + data.elems.count <= maxOffset)
         let end = pointer + data.elems.count
         let length = content.elems.count >= end ? content.elems.count : end
         content = FileArray(elems: (0..<length).map { index in

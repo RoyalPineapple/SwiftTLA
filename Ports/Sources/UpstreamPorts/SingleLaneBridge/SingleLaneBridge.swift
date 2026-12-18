@@ -39,14 +39,14 @@ package struct SingleLaneBridgeModel {
     }
 
     static func first(_ positions: Set<Int>) -> Int {
-        choose(from: positions) { candidate in positions.allSatisfy { position in candidate <= position } }
+        #choose(from: positions) { candidate in positions.allSatisfy { position in candidate <= position } }
     }
 
     static func last(_ positions: Set<Int>) -> Int {
-        choose(from: positions) { candidate in positions.allSatisfy { position in candidate >= position } }
+        #choose(from: positions) { candidate in positions.allSatisfy { position in candidate >= position } }
     }
 
-    static func FirstWaitingCar(_ set: Set<Car>) -> Car { choose(from: set) { _ in true } }
+    static func FirstWaitingCar(_ set: Set<Car>) -> Car { #choose(from: set) { _ in true } }
 
     static func SeqFromSet(_ set: Set<Car>) -> [Car] {
         func queue(_ remaining: Set<Car>) -> [Car] {
@@ -71,7 +71,7 @@ package struct SingleLaneBridgeModel {
     @Fair(.each) @TLAName("MoveOutsideBridge") @Action
     mutating func moveOutsideBridge(@In(\Self.cars) car: Car) throws {
         let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
-        try require(!bridge.contains(next))
+        try #when(!bridge.contains(next))
         if rightLane.contains(car) && next == bridgeEnd + 1 || leftLane.contains(car) && next == bridgeStart - 1 {
             waiting.append(car)
         }
@@ -81,7 +81,7 @@ package struct SingleLaneBridgeModel {
     @Fair(.each) @TLAName("MoveInsideBridge") @Action
     mutating func moveInsideBridge(@In(\Self.cars) car: Car) throws {
         let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
-        try require(carsOnBridge.contains(car) && cars.allSatisfy { other in location[other]! != next })
+        try #when(carsOnBridge.contains(car) && cars.allSatisfy { other in location[other]! != next })
         if rightLane.contains(car) && next == bridgeEnd + 1 || leftLane.contains(car) && next == bridgeStart - 1 {
             waiting.append(car)
         }
@@ -89,13 +89,13 @@ package struct SingleLaneBridgeModel {
     }
 
     @Fair @TLAName("EnterBridge") @Action mutating func enterBridge() throws {
-        try require(!waiting.isEmpty)
+        try #when(!waiting.isEmpty)
         let car = waiting[0]
         let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
         let canFollow = !carsOnBridge.contains(car)
             && carsOnBridge.allSatisfy { other in rightLane.contains(other) == rightLane.contains(car) }
             && cars.allSatisfy { other in location[other]! != next }
-        try require(carsOnBridge.isEmpty || canFollow)
+        try #when(carsOnBridge.isEmpty || canFollow)
         location[car] = next
         waiting = Array(waiting.dropFirst())
     }

@@ -20,7 +20,7 @@ struct IndependentCounter {
     private(set) var value: Int = 0
 
     @Action mutating func advance() throws {
-        try require(value < 5)
+        try #when(value < 5)
         value += 1
     }
 }
@@ -45,7 +45,7 @@ struct SequentialCounter {
     }
 
     @Step private mutating func advance() throws {
-        try require(value < 5)
+        try #when(value < 5)
         value += 1
     }
 }
@@ -82,9 +82,9 @@ import SwiftTLAMacros
 
 @TLAModel(named: "Clock")
 public struct ClockModel {
-    private(set) public var hour: Int = anyOf(0...23)
-    private(set) public var minute: Int = anyOf(0...59)
-    private(set) public var second: Int = anyOf(0...59)
+    private(set) public var hour: Int = #anyOf(0...23)
+    private(set) public var minute: Int = #anyOf(0...59)
+    private(set) public var second: Int = #anyOf(0...59)
 
     public static var initial: State { .init(hour: 0, minute: 0, second: 0) }
 
@@ -128,7 +128,7 @@ public enum ClockChecks {
 
 Three declarations describe the clock.
 
-- **Where can it start?** The three `anyOf` expressions admit every combination of the ranges. `ClockModel.initial` picks midnight for a call to `makeMachine()` with no arguments.
+- **Where can it start?** The three `#anyOf` expressions admit every combination of the ranges. `ClockModel.initial` picks midnight for a call to `makeMachine()` with no arguments.
 - **What must stay true?** `validTime` checks the reached state after each tick as well as the initial state. If the midnight branch writes hour 24, the invariant catches it.
 - **What should a caller see?** `midnightRollover` sends one public `.tick` from 23:59:59 and expects 00:00:00. `ClockChecks.clockCorrectness.checkPublicActions()` runs that interaction.
 

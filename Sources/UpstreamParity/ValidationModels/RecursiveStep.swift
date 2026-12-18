@@ -6,7 +6,7 @@ package struct RecursiveStep {
     private(set) package var total: Int = 0
 
     @Action mutating func compute() throws {
-        try require(total == 0)
+        try #when(total == 0)
         total = Self.sumTo(4)
     }
 

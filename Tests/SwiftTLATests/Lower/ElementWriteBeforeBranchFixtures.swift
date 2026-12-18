@@ -44,7 +44,7 @@ struct ElementWriteBeforeBranch {
         if cursor < input.count {
             cursor += 1
             counts[input[cursor - 1] - 1] += 1
-            try require(counts[input[cursor - 1] - 1] <= limit)
+            try #when(counts[input[cursor - 1] - 1] <= limit)
             if counts[input[cursor - 1] - 1] == 1 {
                 firsts += 1
             } else {

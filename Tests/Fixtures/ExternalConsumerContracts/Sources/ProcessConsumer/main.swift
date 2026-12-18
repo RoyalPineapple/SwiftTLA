@@ -37,7 +37,7 @@ struct Counter {
     }
 
     @Step private mutating func advance(_ node: Node) throws {
-        try require(value < 1)
+        try #when(value < 1)
         value += 1
         cars[CarID.one]!.floor = 2
         visits[node] = visits[node]! + 1

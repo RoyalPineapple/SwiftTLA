@@ -40,22 +40,22 @@ package struct APSpanningModel {
     }
 
     @TLAName("Next") @Action mutating func takeSpanningTreeStep() throws {
-        let node = try oneOf(processes)
-        let candidateParent = try oneOf(processes)
+        let node = try #oneOf(processes)
+        let candidateParent = try #oneOf(processes)
         let incoming = Pair(first: candidateParent, second: node)
         if node != root && parent[node]! == missingParent && messages.contains(incoming) {
             parent[node] = candidateParent
         } else {
-            let move = try oneOf(Move.allCases)
+            let move = try #oneOf(Move.allCases)
             switch move {
             case .send:
-                try require(node == root || parent[node]! != missingParent)
-                let destination = try oneOf(processes)
+                try #when(node == root || parent[node]! != missingParent)
+                let destination = try #oneOf(processes)
                 let link = Pair(first: node, second: destination)
-                try require(neighbors[node]!.contains(destination) && !messages.contains(link))
+                try #when(neighbors[node]!.contains(destination) && !messages.contains(link))
                 messages.insert(link)
             case .report:
-                try require(parent[node]! != missingParent && !reported[node]!)
+                try #when(parent[node]! != missingParent && !reported[node]!)
                 reported[node] = true
             case .idle:
                 break

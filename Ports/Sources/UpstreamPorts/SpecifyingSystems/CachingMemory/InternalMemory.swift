@@ -40,10 +40,10 @@ package struct InternalMemoryModel {
         self.addresses = addresses
         self.values = values
         self.noValue = noValue
-        memory = anyOf(Dictionary.all(from: addresses, to: values))
+        memory = #anyOf(Dictionary.all(from: addresses, to: values))
         requestPhase = Dictionary(uniqueKeysWithValues: processes.map { p in (p, "rdy") })
         messageBuffer = Dictionary(uniqueKeysWithValues: processes.map { p in (p, Message.second(noValue)) })
-        memoryInterface = Pair(first: choose(from: processes) { _ in true }, second: Message.second(noValue))
+        memoryInterface = Pair(first: #choose(from: processes) { _ in true }, second: Message.second(noValue))
     }
 
     var reads: Set<Request> {
@@ -67,15 +67,15 @@ package struct InternalMemoryModel {
     }
 
     @TLAName("Req") @Action mutating func acceptRequest(@In(\Self.processes) p: Atom) throws {
-        try require(requestPhase[p]! == "rdy")
-        let request = try oneOf(requestMessages)
+        try #when(requestPhase[p]! == "rdy")
+        let request = try #oneOf(requestMessages)
         memoryInterface = Pair(first: p, second: request)
         messageBuffer[p] = request
         requestPhase[p] = "busy"
     }
 
     @TLAName("Do") @Action mutating func serviceRequest(@In(\Self.processes) p: Atom) throws {
-        try require(requestPhase[p]! == "busy")
+        try #when(requestPhase[p]! == "busy")
         let request = messageBuffer[p]!
         if writeMessages.contains(request) {
             let write = request.firstValue!.secondValue!
@@ -89,7 +89,7 @@ package struct InternalMemoryModel {
     }
 
     @TLAName("Rsp") @Action mutating func sendReply(@In(\Self.processes) p: Atom) throws {
-        try require(requestPhase[p]! == "done")
+        try #when(requestPhase[p]! == "done")
         memoryInterface = Pair(first: p, second: messageBuffer[p]!)
         requestPhase[p] = "rdy"
     }

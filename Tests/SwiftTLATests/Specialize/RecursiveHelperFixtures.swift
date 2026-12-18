@@ -35,7 +35,7 @@ struct RecursiveHelperLedger {
     }
 
     @Action mutating func post() throws {
-        try require(Self.total(entries) < 6)
+        try #when(Self.total(entries) < 6)
         entries.append(1)
     }
 

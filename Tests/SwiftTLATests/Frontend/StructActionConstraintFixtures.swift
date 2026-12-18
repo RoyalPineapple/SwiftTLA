@@ -8,12 +8,12 @@ struct StructTransitionCounter {
     private(set) var flipped = false
 
     @TLAName("Advance") @Action mutating func advance() throws {
-        try require(count < 2)
+        try #when(count < 2)
         count += 1
         flipped = !flipped
     }
 
-    @TLAName("Stay") @Action mutating func stay() throws { try require(count == 1) }
+    @TLAName("Stay") @Action mutating func stay() throws { try #when(count == 1) }
 
     @SwiftTLAMacros.ActionConstraint func permits(next: Self) -> Bool {
         let advanced = next.count == count + 1
@@ -26,12 +26,12 @@ struct TwoActionConstraints {
     private(set) var count = 0
 
     @Action mutating func step() throws {
-        try require(count < 3)
+        try #when(count < 3)
         count += 1
     }
 
     @Action mutating func jump() throws {
-        try require(count == 0)
+        try #when(count == 0)
         count = 2
     }
 

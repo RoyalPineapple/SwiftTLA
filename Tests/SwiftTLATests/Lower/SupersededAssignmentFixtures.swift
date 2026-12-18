@@ -8,7 +8,7 @@ struct SupersededAssignmentModel {
     private(set) var count: Int = 0
     private(set) var note: Int = 0
     private(set) var flagged: Bool = false
-    private(set) var limit: Int = anyOf(Set([9_223_372_036_854_775_806, 9_223_372_036_854_775_807]))
+    private(set) var limit: Int = #anyOf(Set([9_223_372_036_854_775_806, 9_223_372_036_854_775_807]))
 
     // Independent steps permit repeated writes. A PlusCal label assigns each target only once.
     @Action mutating func advance() {

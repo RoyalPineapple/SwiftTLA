@@ -25,7 +25,7 @@ package struct ChangRobertsModel {
         self.nodeCount = nodeCount
         self.nodeIDs = nodeIDs
         messages = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, Set<Int>()) })
-        initiators = anyOf(Dictionary.all(from: 1...nodeCount, to: [true, false]))
+        initiators = #anyOf(Dictionary.all(from: 1...nodeCount, to: [true, false]))
         status = initiators.mapValues { $0 ? ProcessState.candidate : ProcessState.lost }
     }
 
@@ -52,7 +52,7 @@ package struct ChangRobertsModel {
     }
 
     @TLAName("n1") @Step private mutating func processIncomingID(_ process: Int) throws {
-        let candidate = try oneOf(messages[process]!)
+        let candidate = try #oneOf(messages[process]!)
         let ownID = nodeIDs[process - 1]
         let remaining = messages[process]!.subtracting(Set([candidate]))
         if status[process]! == .lost || candidate < ownID {

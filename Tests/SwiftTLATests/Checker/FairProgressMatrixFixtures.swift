@@ -10,17 +10,17 @@ struct FairProgressMatrix {
     let edgeLimit: Int
 
     @Action mutating func freeStep() throws {
-        try require(rule == 0 && position < 3)
+        try #when(rule == 0 && position < 3)
         position += 1
     }
 
     @Fair @Action mutating func weakStep() throws {
-        try require(rule == 1 && position < 3)
+        try #when(rule == 1 && position < 3)
         position += 1
     }
 
     @Fair(.strong) @Action mutating func strongStep() throws {
-        try require(rule == 2 && position < 3)
+        try #when(rule == 2 && position < 3)
         position += 1
     }
 

@@ -32,7 +32,7 @@ package struct ReachableModel {
 
     var root: Set<Node> { Set([start]) }
     var successors: [Node: Set<Node>] {
-        choose(from: Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 })) { _ in true }
+        #choose(from: Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 })) { _ in true }
     }
 
     static func followsEdges(_ path: [Node], in graph: [Node: Set<Node>]) -> Bool {
@@ -49,11 +49,11 @@ package struct ReachableModel {
     }
 
     @TLAName("a") @Action mutating func processFrontierOrFinish() throws {
-        try require(location == .explore)
+        try #when(location == .explore)
         if frontier.isEmpty {
             location = .done
         } else {
-            let node = try oneOf(frontier)
+            let node = try #oneOf(frontier)
             if marked.contains(node) {
                 frontier.remove(node)
             } else {
@@ -64,7 +64,7 @@ package struct ReachableModel {
     }
 
     @TLAName("Terminating") @Action mutating func terminating() throws {
-        try require(location == .done)
+        try #when(location == .done)
     }
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.processFrontierOrFinish, .terminating]) }

@@ -38,12 +38,12 @@ struct TraceReplaySampledConstraints {
     private(set) var x = 0
 
     @Action mutating func advance() throws {
-        try require(x < 4)
+        try #when(x < 4)
         x += 1
     }
 
     @Action mutating func jump() throws {
-        try require(x == 0)
+        try #when(x == 0)
         x = 2
     }
 
@@ -57,7 +57,7 @@ struct TraceReplayDeadlock {
     private(set) var x = 0
 
     @Action mutating func Next() throws { // swiftlint:disable:this identifier_name
-        try require(x < 0)
+        try #when(x < 0)
         x += 1
     }
 

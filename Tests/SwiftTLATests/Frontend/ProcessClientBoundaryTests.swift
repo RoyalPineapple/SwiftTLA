@@ -60,9 +60,9 @@ struct ProcessClientBoundaryTests {
 
             @TLAModel
             struct GuardBoundary {
-                private(set) var value: Int = anyOf(0...1)
+                private(set) var value: Int = #anyOf(0...1)
 
-                @Action mutating func guarded() throws { try require(value == 1) }
+                @Action mutating func guarded() throws { try #when(value == 1) }
                 @Action mutating func idle() {}
             }
 

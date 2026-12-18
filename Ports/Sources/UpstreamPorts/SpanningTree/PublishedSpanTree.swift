@@ -29,10 +29,10 @@ package struct PublishedSpanTreeModel {
     }
 
     @TLAName("Next") @Action mutating func relax() throws {
-        let n = try oneOf(nodes)
-        let m = try oneOf(nodes)
-        try require(edges.contains(Set([n, m])) && distanceFromRoot[m]! < 1 + distanceFromRoot[n]!)
-        let distance = try oneOf((distanceFromRoot[m]! + 1)...(distanceFromRoot[n]! - 1))
+        let n = try #oneOf(nodes)
+        let m = try #oneOf(nodes)
+        try #when(edges.contains(Set([n, m])) && distanceFromRoot[m]! < 1 + distanceFromRoot[n]!)
+        let distance = try #oneOf((distanceFromRoot[m]! + 1)...(distanceFromRoot[n]! - 1))
         distanceFromRoot[n] = distance
         parent[n] = m
     }

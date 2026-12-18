@@ -30,12 +30,12 @@ struct HelperFunctionWarehouse {
     }
 
     @Action mutating func restock() throws {
-        try require(Self.total(shelves) { level in level } < 4)
+        try #when(Self.total(shelves) { level in level } < 4)
         shelves[0] = shelves[0] + 1
     }
 
     @Action mutating func ship() throws {
-        try require(shelves[0] > 0 && shipped < 3)
+        try #when(shelves[0] > 0 && shipped < 3)
         shelves[0] = shelves[0] - 1
         shipped += 1
     }

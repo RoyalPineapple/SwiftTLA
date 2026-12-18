@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct GuardedAlgorithm {
-    private(set) var ready: Int = anyOf(0...1)
+    private(set) var ready: Int = #anyOf(0...1)
     private(set) var value = 0
 
     @Process("guardedAlgorithm")
@@ -13,9 +13,9 @@ struct GuardedAlgorithm {
     }
 
     @Step private mutating func choose() throws {
-        try require(ready == 1)
+        try #when(ready == 1)
         let quotient = 1 / ready
-        let choice = try oneOf(1...2)
+        let choice = try #oneOf(1...2)
         value = quotient * choice
     }
 
@@ -26,8 +26,8 @@ struct GuardedAlgorithm {
 struct GuardedProcesses {
     enum Node: String, CaseIterable, Sendable { case first, second }
 
-    private(set) var entryReady: Int = anyOf(0...1)
-    private(set) var bodyReady: Int = anyOf(0...1)
+    private(set) var entryReady: Int = #anyOf(0...1)
+    private(set) var bodyReady: Int = #anyOf(0...1)
     private(set) var value = 0
     var nodes: Set<Node> { Set(Node.allCases) }
 
@@ -39,11 +39,11 @@ struct GuardedProcesses {
     }
 
     @Step private mutating func enter(_ node: Node) throws {
-        try require(entryReady == 1)
+        try #when(entryReady == 1)
         let quotient = 1 / entryReady
-        let choice = try oneOf(0...1)
+        let choice = try #oneOf(0...1)
         value = quotient * choice
-        try require(value == 1)
+        try #when(value == 1)
     }
 
     private mutating func choose(_ divisor: Int) async throws {
@@ -62,11 +62,11 @@ struct GuardedProcesses {
     }
 
     @Step private mutating func body(_ divisor: Int) throws {
-        try require(divisor > 0 && bodyReady == 1)
+        try #when(divisor > 0 && bodyReady == 1)
         let quotient = 1 / divisor
-        let choice = try oneOf(0...2)
+        let choice = try #oneOf(0...2)
         value = quotient * choice
-        try require(value > 0)
+        try #when(value > 0)
     }
 
     @Step private func finish(_ node: Node) {}
@@ -74,20 +74,20 @@ struct GuardedProcesses {
 
 @TLAModel
 struct CheckedGuardOverflow {
-    private(set) var count: Int = anyOf(Set([1, 9_223_372_036_854_775_807]))
+    private(set) var count: Int = #anyOf(Set([1, 9_223_372_036_854_775_807]))
 
     @Process("algorithm")
     private static func run() async throws { try await advance() }
 
     @Step private mutating func advance() throws {
-        try require(count + 1 > 0)
+        try #when(count + 1 > 0)
         count = 0
     }
 }
 
 @TLAModel
 struct PrioritizedStep {
-    private(set) var input: Int = anyOf(0...3)
+    private(set) var input: Int = #anyOf(0...3)
     private(set) var value = 0
 
     @Action mutating func select() throws {
@@ -100,6 +100,6 @@ struct PrioritizedStep {
         } else {
             value = 40
         }
-        try require(value != 40)
+        try #when(value != 40)
     }
 }

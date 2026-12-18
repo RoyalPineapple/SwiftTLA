@@ -25,7 +25,7 @@ package struct GlowingStagesModel {
     }
 
     @Fair @Action mutating func heat() throws {
-        try require(tee == "Hot" && (stage == "init" || stage == "extended"))
+        try #when(tee == "Hot" && (stage == "init" || stage == "extended"))
         stage = "denatured"
         tee = "TooHot"
         primer += hybrid
@@ -35,14 +35,14 @@ package struct GlowingStagesModel {
     }
 
     @Fair @Action mutating func cool() throws {
-        try require(tee == "TooHot" && stage == "denatured")
+        try #when(tee == "TooHot" && stage == "denatured")
         tee = "Hot"
         stage = "ready"
     }
 
     @Fair @Action mutating func anneal() throws {
-        try require(tee == "Hot" && stage == "ready")
-        let count = try oneOf(1...(primer < template ? primer : template))
+        try #when(tee == "Hot" && stage == "ready")
+        let count = try #oneOf(1...(primer < template ? primer : template))
         tee = "Warm"
         stage = "annealed"
         primer = primer - count
@@ -51,7 +51,7 @@ package struct GlowingStagesModel {
     }
 
     @Fair @Action mutating func extend() throws {
-        try require(tee == "Warm" && stage == "annealed")
+        try #when(tee == "Warm" && stage == "annealed")
         stage = "extended"
         cycle += 1
         tee = "Hot"

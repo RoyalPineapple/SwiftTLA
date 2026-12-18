@@ -69,7 +69,7 @@ struct TickCounting {
         fileprivate(set) var ticks = 0
 
         @Action mutating func advance() throws {
-            try require(ticks < 2)
+            try #when(ticks < 2)
             ticks += 1
             effects.tick()
         }
@@ -80,7 +80,7 @@ struct TickCounting {
         fileprivate(set) var count = 0
 
         @Action mutating func increment() throws {
-            try require(count < 2)
+            try #when(count < 2)
             count += 1
         }
 
@@ -137,12 +137,12 @@ enum WiredSystemSourceFixture {
         struct Phone {
             fileprivate(set) var waiting = false
             @Action mutating func tapPair() throws {
-                try require(!waiting)
+                try #when(!waiting)
                 waiting = true
                 effects.pairRequest()
             }
             @Action mutating func paired() throws {
-                try require(waiting)
+                try #when(waiting)
                 waiting = false
             }
         }
@@ -153,7 +153,7 @@ enum WiredSystemSourceFixture {
         struct Device {
             fileprivate(set) var checking = false
             @Action mutating func pairRequested() throws {
-                try require(!checking)
+                try #when(!checking)
                 checking = true
                 effects.accepted()
             }

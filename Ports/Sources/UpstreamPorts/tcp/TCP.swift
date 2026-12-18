@@ -44,7 +44,7 @@ package struct TCPModel {
     init(peers: Set<Peer>) {
         self.peers = peers
         hasControlBlock = Dictionary(uniqueKeysWithValues: peers.map { peer in (peer, true) })
-        phase = anyOf(Set(peers.map { initiator in
+        phase = #anyOf(Set(peers.map { initiator in
             Dictionary(uniqueKeysWithValues: peers.map { peer in
                 (peer, peer == initiator ? Phase.synSent : Phase.listening)
             })
@@ -62,14 +62,14 @@ package struct TCPModel {
 
     @TLAName("PASSIVE_OPEN") @Action
     mutating func passiveOpen(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.closed)
+        try #when(local != remote && phase[local]! == Phase.closed)
         phase[local] = Phase.listening
         hasControlBlock[local] = true
     }
 
     @TLAName("ACTIVE_OPEN") @Action
     mutating func activeOpen(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.closed)
+        try #when(local != remote && phase[local]! == Phase.closed)
         inbox[remote]!.append(Segment.syn)
         phase[local] = Phase.synSent
         hasControlBlock[local] = true
@@ -77,56 +77,56 @@ package struct TCPModel {
 
     @Fair @TLAName("CLOSE_SYN_SENT") @Action
     mutating func closeSynSent(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.synSent)
+        try #when(local != remote && phase[local]! == Phase.synSent)
         phase[local] = Phase.closed
         hasControlBlock[local] = false
     }
 
     @TLAName("CLOSE_SYN_RECEIVED") @Action
     mutating func closeSynReceived(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.synReceived)
+        try #when(local != remote && phase[local]! == Phase.synReceived)
         inbox[remote]!.append(Segment.fin)
         phase[local] = Phase.finWait1
     }
 
     @TLAName("SEND") @Action
     mutating func send(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.listening)
+        try #when(local != remote && phase[local]! == Phase.listening)
         inbox[remote]!.append(Segment.syn)
         phase[local] = Phase.synSent
     }
 
     @TLAName("CLOSE_LISTEN") @Action
     mutating func closeListen(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.listening)
+        try #when(local != remote && phase[local]! == Phase.listening)
         phase[local] = Phase.closed
         hasControlBlock[local] = false
     }
 
     @TLAName("CLOSE_ESTABLISHED") @Action
     mutating func closeEstablished(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.established)
+        try #when(local != remote && phase[local]! == Phase.established)
         inbox[remote]!.append(Segment.fin)
         phase[local] = Phase.finWait1
     }
 
     @TLAName("CLOSE_CLOSE_WAIT") @Action
     mutating func closeCloseWait(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.closeWait)
+        try #when(local != remote && phase[local]! == Phase.closeWait)
         inbox[remote]!.append(Segment.fin)
         phase[local] = Phase.lastAck
     }
 
     @TLAName("SynSent") @Action
     mutating func synSent(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.synSent && !inbox[local]!.isEmpty)
+        try #when(local != remote && phase[local]! == Phase.synSent && !inbox[local]!.isEmpty)
         let segment = inbox[local]![0]
         if segment == Segment.syn {
             inbox[local]!.remove(at: 0)
             inbox[remote]!.append(Segment.synAck)
             phase[local] = Phase.synReceived
         } else {
-            try require(segment == Segment.synAck)
+            try #when(segment == Segment.synAck)
             inbox[local]!.remove(at: 0)
             inbox[remote]!.append(Segment.ack)
             phase[local] = Phase.established
@@ -135,13 +135,13 @@ package struct TCPModel {
 
     @TLAName("SynReceived") @Action
     mutating func synReceived(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.synReceived && !inbox[local]!.isEmpty)
+        try #when(local != remote && phase[local]! == Phase.synReceived && !inbox[local]!.isEmpty)
         let segment = inbox[local]![0]
         if segment == Segment.reset {
             inbox[local]!.remove(at: 0)
             phase[local] = Phase.listening
         } else {
-            try require(segment == Segment.ack)
+            try #when(segment == Segment.ack)
             inbox[local]!.remove(at: 0)
             phase[local] = Phase.established
         }
@@ -149,8 +149,8 @@ package struct TCPModel {
 
     @TLAName("Listen") @Action
     mutating func listen(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.listening && !inbox[local]!.isEmpty)
-        try require(inbox[local]![0] == Segment.syn)
+        try #when(local != remote && phase[local]! == Phase.listening && !inbox[local]!.isEmpty)
+        try #when(inbox[local]![0] == Segment.syn)
         inbox[local]!.remove(at: 0)
         inbox[remote]!.append(Segment.synAck)
         phase[local] = Phase.synReceived
@@ -158,8 +158,8 @@ package struct TCPModel {
 
     @TLAName("Established") @Action
     mutating func established(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.established && !inbox[local]!.isEmpty)
-        try require(inbox[local]![0] == Segment.fin)
+        try #when(local != remote && phase[local]! == Phase.established && !inbox[local]!.isEmpty)
+        try #when(inbox[local]![0] == Segment.fin)
         inbox[local]!.remove(at: 0)
         inbox[remote]!.append(Segment.ackOfFin)
         phase[local] = Phase.closeWait
@@ -167,14 +167,14 @@ package struct TCPModel {
 
     @TLAName("FinWait1") @Action
     mutating func finWait1(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.finWait1 && !inbox[local]!.isEmpty)
+        try #when(local != remote && phase[local]! == Phase.finWait1 && !inbox[local]!.isEmpty)
         let segment = inbox[local]![0]
         if segment == Segment.fin {
             inbox[local]!.remove(at: 0)
             inbox[remote]!.append(Segment.ackOfFin)
             phase[local] = Phase.closing
         } else {
-            try require(segment == Segment.ackOfFin)
+            try #when(segment == Segment.ackOfFin)
             inbox[local]!.remove(at: 0)
             phase[local] = Phase.finWait2
         }
@@ -182,8 +182,8 @@ package struct TCPModel {
 
     @TLAName("FinWait2") @Action
     mutating func finWait2(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.finWait2 && !inbox[local]!.isEmpty)
-        try require(inbox[local]![0] == Segment.fin)
+        try #when(local != remote && phase[local]! == Phase.finWait2 && !inbox[local]!.isEmpty)
+        try #when(inbox[local]![0] == Segment.fin)
         inbox[local]!.remove(at: 0)
         inbox[remote]!.append(Segment.ackOfFin)
         phase[local] = Phase.timeWait
@@ -191,31 +191,31 @@ package struct TCPModel {
 
     @TLAName("Closing") @Action
     mutating func closing(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.closing && !inbox[local]!.isEmpty)
-        try require(inbox[local]![0] == Segment.ackOfFin)
+        try #when(local != remote && phase[local]! == Phase.closing && !inbox[local]!.isEmpty)
+        try #when(inbox[local]![0] == Segment.ackOfFin)
         inbox[local]!.remove(at: 0)
         phase[local] = Phase.timeWait
     }
 
     @TLAName("LastAck") @Action
     mutating func lastAck(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.lastAck && !inbox[local]!.isEmpty)
-        try require(inbox[local]![0] == Segment.ackOfFin)
+        try #when(local != remote && phase[local]! == Phase.lastAck && !inbox[local]!.isEmpty)
+        try #when(inbox[local]![0] == Segment.ackOfFin)
         inbox[local]!.remove(at: 0)
         phase[local] = Phase.closed
     }
 
     @TLAName("TimeWait") @Action
     mutating func timeWait(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.timeWait && hasControlBlock[local]!)
+        try #when(local != remote && phase[local]! == Phase.timeWait && hasControlBlock[local]!)
         phase[local] = Phase.closed
         hasControlBlock[local] = false
     }
 
     @TLAName("Note2") @Action
     mutating func note2(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote && phase[local]! == Phase.finWait1)
-        try require(inbox[local]!.count >= 2 && inbox[local]![0] == Segment.fin && inbox[local]![1] == Segment.ackOfFin)
+        try #when(local != remote && phase[local]! == Phase.finWait1)
+        try #when(inbox[local]!.count >= 2 && inbox[local]![0] == Segment.fin && inbox[local]![1] == Segment.ackOfFin)
         inbox[local] = Array(Array(inbox[local]!.dropFirst()).dropFirst())
         inbox[remote]!.append(Segment.ackOfFin)
         phase[local] = Phase.timeWait
@@ -223,15 +223,15 @@ package struct TCPModel {
 
     @TLAName("Note3") @Action
     mutating func note3(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
-        try require(local != remote)
+        try #when(local != remote)
         // Both alternatives may be enabled for the same pair.
-        if try oneOf([false, true]) {
-            try require(!inbox[local]!.isEmpty && inbox[local]![0] == Segment.reset)
+        if try #oneOf([false, true]) {
+            try #when(!inbox[local]!.isEmpty && inbox[local]![0] == Segment.reset)
             inbox[local]!.remove(at: 0)
-            let phaseAfterReset = try oneOf([Phase.listening, Phase.closed])
+            let phaseAfterReset = try #oneOf([Phase.listening, Phase.closed])
             phase[local] = phaseAfterReset
         } else {
-            try require(hasControlBlock[local]!)
+            try #when(hasControlBlock[local]!)
             inbox[remote]!.append(Segment.reset)
             phase[local] = Phase.timeWait
         }

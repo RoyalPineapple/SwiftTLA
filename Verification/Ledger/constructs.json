@@ -1948,7 +1948,7 @@
       {
         "id": "S05",
         "family": "Initialization",
-        "placement": "Swift oneOf in a declaration initializer or init assignment",
+        "placement": "#anyOf in a declaration initializer or init assignment",
         "entryDisposition": "supported",
         "entryRule": "The domain denotes all legal initial members. A start value may be validated even when no bulk enumeration is possible.",
         "sources": [
@@ -2249,7 +2249,7 @@
           "Tests/SwiftTLATests/Frontend/StructUnionShapeTests.swift",
           "Tests/SwiftTLATests/Values/FormalUnionTests.swift"
         ],
-        "remaining": "Overlap versus disjoint field domains, equal raw payload representations and forced wrong payload. Separate from the lowercase oneOf nondeterministic primitive."
+        "remaining": "Overlap versus disjoint field domains, equal raw payload representations and forced wrong payload. Separate from the #oneOf nondeterministic word."
       },
       {
         "id": "V07",
@@ -2480,7 +2480,7 @@
           "Tests/SwiftTLATests/Frontend/LanguageExecutionBoundaryTests.swift"
         ],
         "remaining": "Exercise first/last/out-of-domain offsets and sparse missing keys, with separate read, reached write and failed-write rollback controls.",
-        "currentNote": "Required dictionary reads outside the domain fail on the reached path. A preceding false require suppresses the read."
+        "currentNote": "Required dictionary reads outside the domain fail on the reached path. A preceding false #when suppresses the read."
       },
       {
         "id": "E06",
@@ -2704,7 +2704,7 @@
       {
         "id": "T02",
         "family": "Atomic turn",
-        "placement": "require(predicate), leading and nested",
+        "placement": "#when(predicate), leading and nested",
         "entryDisposition": "supported",
         "entryRule": "The predicate reads the state at that statement. False discards that branch and all pending writes. A successful empty turn stays enabled.",
         "sources": [
@@ -2747,12 +2747,12 @@
           "Tests/SwiftTLATests/Semantics/GuardedStepExecutionTests.swift",
           "Tests/SwiftTLATests/TypeCheck/ActionPrimitiveBindingTests.swift"
         ],
-        "remaining": "Compare first reached assertion failure versus disabled require and a false lookalike member. Baseline qualification and current qualification have different spelling surfaces."
+        "remaining": "Compare first reached assertion failure versus disabled #when and a false lookalike member. Baseline qualification and current qualification have different spelling surfaces."
       },
       {
         "id": "T04",
         "family": "Atomic turn",
-        "placement": "let value = oneOf(domain)",
+        "placement": "let value = #oneOf(domain)",
         "entryDisposition": "supported",
         "entryRule": "A supported choice introduces a binder for the reached suffix. Empty domain yields no branch, not a successful no-op.",
         "sources": [
@@ -2773,7 +2773,7 @@
       {
         "id": "T05",
         "family": "Atomic turn",
-        "placement": "if oneOf(domain) as a condition",
+        "placement": "if #oneOf(domain) as a condition",
         "entryDisposition": "supported",
         "entryRule": "Choose an element before evaluating the Boolean branch; each chosen candidate follows exactly one arm.",
         "sources": [
@@ -2787,7 +2787,7 @@
           "Tests/SwiftTLATests/Semantics/ConditionalScalarStepTests.swift",
           "Tests/SwiftTLATests/TypeCheck/PrimitiveChoiceProcessBindingTests.swift"
         ],
-        "remaining": "Use both Boolean values, empty domain, and custom oneOf(_: [Bool]) returning only true as a wrong-binding discriminator."
+        "remaining": "Use both Boolean values, empty domain, and a custom function named oneOf returning only true, which must not be read as the word."
       },
       {
         "id": "T06",
@@ -3024,7 +3024,7 @@
           "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#nestedControl",
           "Tests/SwiftTLATests/Frontend/ProcessContinuationTests.swift#breaksInnerLoop"
         ],
-        "remaining": "Pair a false predicate that writes with a false require before a write; verify hidden position as well as action labels."
+        "remaining": "Pair a false predicate that writes with a false #when before a write; verify hidden position as well as action labels."
       },
       {
         "id": "P05",

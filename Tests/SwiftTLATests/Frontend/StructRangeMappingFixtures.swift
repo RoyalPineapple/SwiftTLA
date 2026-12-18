@@ -25,7 +25,7 @@ struct RangeMapping {
     }
 
     @TLAName("Refresh") @Action mutating func refresh() throws {
-        try require(!refreshed)
+        try #when(!refreshed)
         image = Set(image.map { member in member + 1 })
         refreshed = true
     }

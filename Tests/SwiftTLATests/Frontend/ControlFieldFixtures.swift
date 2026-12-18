@@ -12,12 +12,12 @@ struct ControlFieldModel {
     @Control @TLAName("pc") private(set) var location: [Int: Location] = [1: Location.outside, 2: Location.outside]
 
     @TLAName("Enter") @Action mutating func enter(@In(1...2) process: Int) throws {
-        try require(location[process]! == .outside)
+        try #when(location[process]! == .outside)
         location[process] = .waiting
     }
 
     @TLAName("Acquire") @Action mutating func acquire(@In(1...2) process: Int) throws {
-        try require(!held && location[process]! == .waiting)
+        try #when(!held && location[process]! == .waiting)
         held = true
     }
 }
@@ -34,7 +34,7 @@ struct ConfiguredControlFieldModel {
     }
 
     @TLAName("Advance") @Action mutating func advance() throws {
-        try require(enabled)
+        try #when(enabled)
         enabled = false
         count += 1
     }

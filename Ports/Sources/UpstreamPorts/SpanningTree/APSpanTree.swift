@@ -29,10 +29,10 @@ package struct APSpanTreeModel {
     @Assumption var validEdges: Bool { edges.allSatisfy { edge in edge.isSubset(of: nodes) && edge.count == 2 } }
 
     @TLAName("Next") @Action mutating func relax() throws {
-        let node = try oneOf(nodes)
-        let neighbor = try oneOf(nodes)
-        try require(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
-        let distance = try oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
+        let node = try #oneOf(nodes)
+        let neighbor = try #oneOf(nodes)
+        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        let distance = try #oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
         distanceFromRoot[node] = distance
         parent[node] = neighbor
     }

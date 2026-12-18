@@ -9,12 +9,12 @@ struct SeenStateGrid {
     private(set) var y: Int = 0
 
     @Action mutating func right() throws {
-        try require(x < 149)
+        try #when(x < 149)
         x += 1
     }
 
     @Action mutating func up() throws {
-        try require(y < 149)
+        try #when(y < 149)
         y += 1
     }
 }

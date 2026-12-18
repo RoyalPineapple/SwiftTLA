@@ -74,18 +74,18 @@ struct VariantPatternProbe {
     }
 
     @Action mutating func promise(manager: Manager) throws {
-        try require(Self.replies(msgs, manager).isEmpty)
+        try #when(Self.replies(msgs, manager).isEmpty)
         msgs.insert(Message.promise(ins: manager, bal: 0, val: Outcome.prepared))
     }
 
     @Action mutating func vote(manager: Manager) throws {
-        try require(!Self.guardedReplies(msgs, manager).isEmpty && !Self.voted(msgs, manager, 0))
+        try #when(!Self.guardedReplies(msgs, manager).isEmpty && !Self.voted(msgs, manager, 0))
         msgs.insert(Message.vote(ins: manager, bal: 0, val: Outcome.prepared))
     }
 
     @Action mutating func decide() throws {
-        try require(Self.managers.allSatisfy { manager in Self.anyVote(msgs, manager) })
-        try require(!Self.votes(msgs, Manager.r1).isEmpty)
+        try #when(Self.managers.allSatisfy { manager in Self.anyVote(msgs, manager) })
+        try #when(!Self.votes(msgs, Manager.r1).isEmpty)
         msgs.insert(Message.commit)
     }
 

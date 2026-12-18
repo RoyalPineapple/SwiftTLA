@@ -36,17 +36,17 @@ package struct SchedulingAllocatorModel {
 
     @TLAName("Request") @Action
     mutating func request(@In(\Self.clients) client: Client, @In(\Self.choices) requested: Set<Resource>) throws {
-        try require(unsat[client]!.isEmpty && alloc[client]!.isEmpty && !requested.isEmpty)
+        try #when(unsat[client]!.isEmpty && alloc[client]!.isEmpty && !requested.isEmpty)
         unsat[client] = requested
     }
 
     @TLAName("Allocate") @Action
     mutating func allocate(@In(\Self.clients) client: Client, @In(\Self.choices) granted: Set<Resource>) throws {
-        try require(!granted.isEmpty && granted.isSubset(of: unsat[client]!))
-        try require(clients.allSatisfy { other in alloc[other]!.intersection(granted).isEmpty })
-        let index = try oneOf(0..<sched.count)
-        try require(sched[index] == client)
-        try require((0..<index).allSatisfy { prior in unsat[sched[prior]]!.intersection(granted).isEmpty })
+        try #when(!granted.isEmpty && granted.isSubset(of: unsat[client]!))
+        try #when(clients.allSatisfy { other in alloc[other]!.intersection(granted).isEmpty })
+        let index = try #oneOf(0..<sched.count)
+        try #when(sched[index] == client)
+        try #when((0..<index).allSatisfy { prior in unsat[sched[prior]]!.intersection(granted).isEmpty })
         if granted == unsat[client]! {
             sched.remove(at: index)
         }
@@ -56,15 +56,15 @@ package struct SchedulingAllocatorModel {
 
     @TLAName("Return") @Action
     mutating func giveBack(@In(\Self.clients) client: Client, @In(\Self.choices) returned: Set<Resource>) throws {
-        try require(!returned.isEmpty && returned.isSubset(of: alloc[client]!))
+        try #when(!returned.isEmpty && returned.isSubset(of: alloc[client]!))
         alloc[client] = alloc[client]!.subtracting(returned)
     }
 
     @Fair @TLAName("Schedule") @Action
     mutating func schedule() throws {
-        try require(!waiting.isEmpty)
-        let order = try oneOf(Array.all(of: waiting, counts: waiting.count...waiting.count))
-        try require(waiting.allSatisfy { client in order.contains(client) })
+        try #when(!waiting.isEmpty)
+        let order = try #oneOf(Array.all(of: waiting, counts: waiting.count...waiting.count))
+        try #when(waiting.allSatisfy { client in order.contains(client) })
         sched.append(contentsOf: order)
     }
 

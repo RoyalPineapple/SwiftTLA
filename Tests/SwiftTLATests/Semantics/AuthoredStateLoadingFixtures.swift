@@ -1,19 +1,19 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// `init` divides by the divisor the model starts from. `anyOf([0, 1])` lists 0 first, so the start with divisor 0 fails
+/// `init` divides by the divisor the model starts from. `#anyOf([0, 1])` lists 0 first, so the start with divisor 0 fails
 /// in `init`, and the start with divisor 1 is a good state. A step and a claim from that state must not run `init` again:
 /// with every choice at its first value, `init` would divide by zero.
 @TLAModel
 struct DividingStartModel {
-    private(set) var divisor: Int = anyOf([0, 1])
+    private(set) var divisor: Int = #anyOf([0, 1])
     private(set) var quotient: Int
     private(set) var steps = 0
 
     init() { quotient = 1 / divisor }
 
     @Action mutating func step() throws {
-        try require(steps < 1)
+        try #when(steps < 1)
         steps += 1
     }
 
@@ -24,7 +24,7 @@ struct DividingStartModel {
 /// stands, and runs nothing of `init`.
 @TLAModel
 struct DividingStartProcessModel {
-    private(set) var divisor: Int = anyOf([0, 1])
+    private(set) var divisor: Int = #anyOf([0, 1])
     private(set) var quotient: Int
     @Control private(set) var visits: Int
 

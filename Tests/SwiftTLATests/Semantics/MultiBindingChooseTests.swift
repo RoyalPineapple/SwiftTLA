@@ -23,8 +23,8 @@ struct MultiBindingChooseModel {
     }
 
     @Step private mutating func choose() throws {
-        let first = try oneOf(1...2)
-        let second = try oneOf(10...11)
+        let first = try #oneOf(1...2)
+        let second = try #oneOf(10...11)
         selected = first * 100 + second
     }
 }

@@ -34,7 +34,7 @@ package struct FolkloreBroadcastModel {
         self.threshold = threshold
         self.faultLimit = faultLimit
         correct = Set(1...processCount)
-        phases = anyOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
+        phases = #anyOf(Dictionary.all(from: 1...processCount, to: [Phase.v0, Phase.v1]))
         inboxes = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Set<Message>()) })
     }
 
@@ -43,22 +43,22 @@ package struct FolkloreBroadcastModel {
     }
 
     @TLAName("Step") @Action mutating func deliverOrCrash(@In(\Self.processes) process: Int) throws {
-        try require(correct.contains(process) && phases[process]! != .cr)
-        let delivery = try oneOf(Set.all(subsetsOf: sent))
-        try require(inboxes[process]!.isSubset(of: delivery))
+        try #when(correct.contains(process) && phases[process]! != .cr)
+        let delivery = try #oneOf(Set.all(subsetsOf: sent))
+        try #when(inboxes[process]!.isSubset(of: delivery))
         inboxes[process] = delivery
-        let move = try oneOf(Move.allCases)
+        let move = try #oneOf(Move.allCases)
         switch move {
         case .originate:
-            try require(phases[process]! == .v1)
+            try #when(phases[process]! == .v1)
             phases[process] = .ac
             sent.insert(Pair(first: process, second: "ECHO"))
         case .echo:
-            try require((phases[process]! == .v0 || phases[process]! == .v1) && !delivery.isEmpty)
+            try #when((phases[process]! == .v0 || phases[process]! == .v1) && !delivery.isEmpty)
             phases[process] = .ac
             sent.insert(Pair(first: process, second: "ECHO"))
         case .crash:
-            try require(crashes < faultLimit)
+            try #when(crashes < faultLimit)
             crashes += 1
             phases[process] = .cr
             correct.remove(process)

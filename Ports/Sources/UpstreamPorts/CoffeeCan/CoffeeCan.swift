@@ -20,7 +20,7 @@ package struct CoffeeCanModel {
 
     init(maximumBeans: Int) {
         self.maximumBeans = maximumBeans
-        can = anyOf(Self.validCans(maximumBeans))
+        can = #anyOf(Self.validCans(maximumBeans))
     }
 
     static func validCans(_ maximum: Int) -> Set<Can> {
@@ -34,23 +34,23 @@ package struct CoffeeCanModel {
     @Assumption var enoughBeans: Bool { maximumBeans >= 1 }
 
     @TLAName("PickSameColorWhite") @Action mutating func pickSameColorWhite() throws {
-        try require(beanCount > 1 && can.white >= 2)
+        try #when(beanCount > 1 && can.white >= 2)
         can.black += 1
         can.white -= 2
     }
 
     @TLAName("PickSameColorBlack") @Action mutating func pickSameColorBlack() throws {
-        try require(beanCount > 1 && can.black >= 2)
+        try #when(beanCount > 1 && can.black >= 2)
         can.black -= 1
     }
 
     @TLAName("PickDifferentColor") @Action mutating func pickDifferentColor() throws {
-        try require(beanCount > 1 && can.black >= 1 && can.white >= 1)
+        try #when(beanCount > 1 && can.black >= 1 && can.white >= 1)
         can.black -= 1
     }
 
     @TLAName("Termination") @Action mutating func termination() throws {
-        try require(beanCount == 1)
+        try #when(beanCount == 1)
     }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {

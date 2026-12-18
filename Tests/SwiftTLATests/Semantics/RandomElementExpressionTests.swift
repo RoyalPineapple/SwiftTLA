@@ -27,7 +27,7 @@ struct RandomElementExpressionTests {
     func authoredDrawIsStableAcrossRuns() throws {
         var successors: [(choice: Int, drawn: Int)] = []
         try _forEachAuthoredSuccessor(of: (choice: 0, drawn: 0), { model in
-            model.choice = try oneOf(1...3)
+            model.choice = try SwiftTLA._oneOf(1...3)
             model.drawn = randomElement(from: Set(1...1_000))
         }, { successors.append($0) })
         #expect(successors.map(\.choice) == [1, 2, 3])
@@ -39,7 +39,7 @@ struct RandomElementExpressionTests {
     func authoredDrawFollowsItsDomain() throws {
         var successors: [(low: Int, drawn: Int)] = []
         try _forEachAuthoredSuccessor(of: (low: 0, drawn: 0), { model in
-            model.low = try oneOf([0, 100])
+            model.low = try SwiftTLA._oneOf([0, 100])
             model.drawn = randomElement(from: Set(model.low...(model.low + 9)))
         }, { successors.append($0) })
         #expect(successors.count == 2)

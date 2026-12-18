@@ -25,7 +25,7 @@ struct DivisionAdmission {
     @Action mutating func inc() { x += 1 }
 
     @Action mutating func divide() throws {
-        try require(!guardDivision || (x != 3 && 10 / (3 - x) >= 0))
+        try #when(!guardDivision || (x != 3 && 10 / (3 - x) >= 0))
         y = 10 / (3 - x)
     }
 
@@ -54,12 +54,12 @@ struct BoundaryProbeBeforeStop {
     private(set) var x: Int = 0
 
     @Action mutating func probe() throws {
-        try require(x == 0)
+        try #when(x == 0)
         x = 1
     }
 
     @Action mutating func step() throws {
-        try require(x == 0)
+        try #when(x == 0)
         x = 2
     }
 

@@ -22,7 +22,7 @@ struct GeneratedSkipFrameTests {
         #expect(action.bindings.isEmpty)
         let variable = try #require(model.program.layout.variables.first)
         #expect(model.program.layout.variables.count == 1)
-        // `try require(true)` adds its own guard to the step's empty write, so the conjuncts are flattened: every guard
+        // `try #when(true)` adds its own guard to the step's empty write, so the conjuncts are flattened: every guard
         // is `true`, and the only other conjunct is the complete unchanged frame.
         var pending = [action.body]
         var guards: [IRExpr] = []

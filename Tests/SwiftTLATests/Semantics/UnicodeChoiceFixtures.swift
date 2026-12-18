@@ -7,8 +7,8 @@ struct UnicodeChoice {
     private(set) var selected: FormalString = ""
 
     @Action mutating func pick() throws {
-        try require(selected == "")
-        selected = choose(from: candidates) { _ in true }
+        try #when(selected == "")
+        selected = #choose(from: candidates) { _ in true }
     }
 
     @TLAName("SelectsZ") @Invariant var selectsZ: Bool { selected == "" || selected == "z" }

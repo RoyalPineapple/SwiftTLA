@@ -35,48 +35,48 @@ public struct BluetoothLink {
         fileprivate(set) public var phase: Phase = Phase.unknown
 
         @Action mutating func unknown() throws {
-            try require(phase != .unknown)
+            try #when(phase != .unknown)
             phase = .unknown
             effects.connectionsLost()
         }
 
         @Action mutating func poweredOn() throws {
-            try require(phase != .poweredOn && phase != .scanning)
+            try #when(phase != .poweredOn && phase != .scanning)
             phase = .poweredOn
         }
 
         @Action mutating func poweredOff() throws {
-            try require(phase != .poweredOff)
+            try #when(phase != .poweredOff)
             phase = .poweredOff
             effects.connectionsLost()
         }
 
         @Action mutating func resetting() throws {
-            try require(phase != .resetting)
+            try #when(phase != .resetting)
             phase = .resetting
             effects.connectionsLost()
         }
 
         @Action mutating func unsupported() throws {
-            try require(phase != .unsupported)
+            try #when(phase != .unsupported)
             phase = .unsupported
             effects.connectionsLost()
         }
 
         @Action mutating func unauthorized() throws {
-            try require(phase != .unauthorized)
+            try #when(phase != .unauthorized)
             phase = .unauthorized
             effects.connectionsLost()
         }
 
         @Action mutating func startScan() throws {
-            try require(phase == .poweredOn)
+            try #when(phase == .poweredOn)
             phase = .scanning
             effects.startScanning()
         }
 
         @Action mutating func stopScan() throws {
-            try require(phase == .scanning)
+            try #when(phase == .scanning)
             phase = .poweredOn
             effects.stopScanning()
         }
@@ -103,40 +103,40 @@ public struct BluetoothLink {
         fileprivate(set) public var phase: Phase = Phase.disconnected
 
         @Action mutating func connect() throws {
-            try require(phase == .disconnected)
+            try #when(phase == .disconnected)
             phase = .connecting
             effects.requestLink()
         }
 
         @Action mutating func connected() throws {
-            try require(phase == .connecting)
+            try #when(phase == .connecting)
             phase = .connected
         }
 
         @Action mutating func beginDiscovery() throws {
-            try require(phase == .connected)
+            try #when(phase == .connected)
             phase = .discovering
             effects.discoverServices()
         }
 
         @Action mutating func finishDiscovery() throws {
-            try require(phase == .discovering)
+            try #when(phase == .discovering)
             phase = .ready
         }
 
         @Action mutating func discoveryFailed() throws {
-            try require(phase == .discovering)
+            try #when(phase == .discovering)
             phase = .connected
         }
 
         @Action mutating func cancelConnection() throws {
-            try require(phase != .disconnected && phase != .disconnecting)
+            try #when(phase != .disconnected && phase != .disconnecting)
             phase = .disconnecting
             effects.closeConnection()
         }
 
         @Action mutating func disconnect() throws {
-            try require(phase != .disconnected)
+            try #when(phase != .disconnected)
             phase = .disconnected
         }
 

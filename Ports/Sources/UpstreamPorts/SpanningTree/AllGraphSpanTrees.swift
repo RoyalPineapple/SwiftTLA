@@ -23,7 +23,7 @@ package struct AllGraphSpanTreesModel {
         self.nodes = nodes
         self.root = root
         self.maxCardinality = maxCardinality
-        edges = anyOf(Set.all(subsetsOf: Set.all(subsetsOf: nodes).filter { $0.count == 2 }))
+        edges = #anyOf(Set.all(subsetsOf: Set.all(subsetsOf: nodes).filter { $0.count == 2 }))
         parent = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node) })
         distanceFromRoot = Dictionary(uniqueKeysWithValues: nodes.map { node in (node, node == root ? 0 : maxCardinality) })
     }
@@ -31,10 +31,10 @@ package struct AllGraphSpanTreesModel {
     @Assumption var validGraphInputs: Bool { nodes.contains(root) && maxCardinality >= nodes.count }
 
     @TLAName("Next") @Action mutating func relax() throws {
-        let node = try oneOf(nodes)
-        let neighbor = try oneOf(nodes)
-        try require(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
-        let distance = try oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
+        let node = try #oneOf(nodes)
+        let neighbor = try #oneOf(nodes)
+        try #when(edges.contains(Set([node, neighbor])) && distanceFromRoot[neighbor]! < 1 + distanceFromRoot[node]!)
+        let distance = try #oneOf((distanceFromRoot[neighbor]! + 1)...(distanceFromRoot[node]! - 1))
         distanceFromRoot[node] = distance
         parent[node] = neighbor
     }

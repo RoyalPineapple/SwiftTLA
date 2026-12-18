@@ -19,7 +19,7 @@ package struct SymmetryConformanceScope2: Sendable {
     @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
     @TLAName("Choose") @Action mutating func choose(member: Member) throws {
-        try require(chosen[member]! == 0)
+        try #when(chosen[member]! == 0)
         chosen[member] = 1
     }
 }
@@ -42,7 +42,7 @@ package struct SymmetryConformanceScope3: Sendable {
     @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
     @TLAName("Choose") @Action mutating func choose(member: Member) throws {
-        try require(chosen[member]! == 0)
+        try #when(chosen[member]! == 0)
         chosen[member] = 1
     }
 }
@@ -65,7 +65,7 @@ package struct SymmetryConformanceScope4: Sendable {
     @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
     @TLAName("Choose") @Action mutating func choose(member: Member) throws {
-        try require(chosen[member]! == 0)
+        try #when(chosen[member]! == 0)
         chosen[member] = 1
     }
 }
@@ -88,7 +88,7 @@ package struct SymmetryConformanceScope5: Sendable {
     @TLAName("memberSymmetry") @Symmetry var population: Set<Member> { Set(Member.all) }
 
     @TLAName("Choose") @Action mutating func choose(member: Member) throws {
-        try require(chosen[member]! == 0)
+        try #when(chosen[member]! == 0)
         chosen[member] = 1
     }
 }

@@ -3,7 +3,7 @@ import Testing
 @testable import SwiftTLACompiler
 
 /// A Swift `Set` or `Dictionary` has no fixed first member: two equal values can list their members in different
-/// orders. The reader rejects `.first` on one and points to `choose(from:where:)`, TLA+'s `CHOOSE`.
+/// orders. The reader rejects `.first` on one and points to `#choose(from:) { test }`, TLA+'s `CHOOSE`.
 @Suite("The reader rejects the first member of a Set or Dictionary and reads choose as CHOOSE")
 struct UnorderedFirstMemberTests {
     private static let message = "has no first member"
@@ -40,7 +40,7 @@ struct UnorderedFirstMemberTests {
             Issue.record("Accepted \(statement)")
         } catch let diagnostic as SourceParseDiagnostic {
             #expect(diagnostic.message == "A \(kind) has no first member: its order can change between runs. "
-                + "Use choose(from:where:) to pick one fixed member.", "\(diagnostic)")
+                + "Use `#choose(from:) { test }` to pick one fixed member.", "\(diagnostic)")
             #expect(diagnostic.source == call)
         }
     }
@@ -63,9 +63,9 @@ struct UnorderedFirstMemberTests {
         }
     }
 
-    @Test("choose(from:where:) and its trailing closure read as CHOOSE", arguments: [
-        "chosen = choose(from: members, where: { $0 > 2 })",
-        "chosen = choose(from: members) { $0 > 2 }"
+    @Test("#choose(from:) with its trailing closure reads as CHOOSE", arguments: [
+        "chosen = #choose(from: members) { $0 > 2 }",
+        "chosen = #choose(from: members) { 3 <= $0 }"
     ])
     func readsChooseAsChoose(statement: String) throws {
         let tla = try CompiledModel(source: Self.source(statement), declarationNamed: "Pick").render().tlaBundle.tla

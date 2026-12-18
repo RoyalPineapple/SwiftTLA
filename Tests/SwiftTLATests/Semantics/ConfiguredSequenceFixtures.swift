@@ -106,9 +106,9 @@ struct NominalSequenceMachine {
     init(members: FormalSet<Choice>, limit: Int) {
         self.members = members
         self.limit = limit
-        row = anyOf(Array.all(of: members, counts: 0...limit))
+        row = #anyOf(Array.all(of: members, counts: 0...limit))
     }
 
-    @Action mutating func stay() throws { try require(true) }
+    @Action mutating func stay() throws { try #when(true) }
     @TLAName("Bounded") @Invariant var bounded: Bool { row.count <= limit }
 }

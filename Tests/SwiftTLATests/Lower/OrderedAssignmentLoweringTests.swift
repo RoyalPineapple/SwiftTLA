@@ -73,7 +73,7 @@ struct OrderedAssignmentLoweringTests {
             var result = 0
 
             @TLAName("Copy") @Action mutating func copy() throws {
-                try require(cursor < row.count)
+                try #when(cursor < row.count)
                 if cursor == 0 {
                     let saved = row[cursor]
                     let other = row[1]

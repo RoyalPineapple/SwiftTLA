@@ -21,16 +21,16 @@ package struct TokenRingModel {
     init(nodeCount: Int, counterModulus: Int) {
         self.nodeCount = nodeCount
         self.counterModulus = counterModulus
-        counters = anyOf(Dictionary.all(from: 0..<nodeCount, to: 0..<counterModulus))
+        counters = #anyOf(Dictionary.all(from: 0..<nodeCount, to: 0..<counterModulus))
     }
 
     @TLAName("CreateToken") @Action mutating func createToken() throws {
-        try require(counters[0]! == counters[nodeCount - 1]!)
+        try #when(counters[0]! == counters[nodeCount - 1]!)
         counters[0] = (counters[nodeCount - 1]! + 1) % counterModulus
     }
 
     @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) i: Int) throws {
-        try require(counters[i]! != counters[i - 1]!)
+        try #when(counters[i]! != counters[i - 1]!)
         counters[i] = counters[i - 1]!
     }
 

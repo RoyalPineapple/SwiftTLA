@@ -8,14 +8,14 @@ enum ExecutableFieldIdentityFixtures {
         @TLAModel
         struct ExecutableTwins {
             var first: Int = 0
-            var second: Int = anyOf(Swift.Set<Int>([0, 8]))
+            var second: Int = #anyOf(Swift.Set<Int>([0, 8]))
             var result: Int = 0
             var unread: Int = 17
             var ready: Bool = true
             var decoy: Bool = false
 
             @Action mutating func copyTwin() throws {
-                try require(ready)
+                try #when(ready)
                 first += 1
                 second += 1
                 result = second
@@ -23,7 +23,7 @@ enum ExecutableFieldIdentityFixtures {
             }
 
             @Action mutating func failure() throws {
-                try require(ready)
+                try #when(ready)
                 unread = 19
                 first = 9_223_372_036_854_775_807
                 result = first + 1
@@ -78,7 +78,7 @@ extension ExecutableFieldIdentityFixtures {
             var ready: Bool = true
 
             @Action mutating func tick() throws {
-                try require(ready)
+                try #when(ready)
                 count += 1
                 seen.insert(count)
                 previous = spare
@@ -130,7 +130,7 @@ extension ExecutableFieldIdentityFixtures {
             var ready: Bool = true
 
             @Action mutating func tick() throws {
-                try require(ready)
+                try #when(ready)
                 seen.insert(count)
                 count += spare
                 ready = false
@@ -149,7 +149,7 @@ extension ExecutableFieldIdentityFixtures {
             var decoy: Bool = false
 
             @Action mutating func tick() throws {
-                try require(ready)
+                try #when(ready)
                 flags.insert(ready)
                 ready = decoy
             }

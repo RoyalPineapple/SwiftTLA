@@ -22,16 +22,16 @@ package struct CatModel {
 
     init(boxCount: Int) {
         self.boxCount = boxCount
-        catBox = anyOf(1...boxCount)
-        observedBox = anyOf(2...(boxCount - 1))
-        direction = anyOf(Direction.allCases)
+        catBox = #anyOf(1...boxCount)
+        observedBox = #anyOf(2...(boxCount - 1))
+        direction = #anyOf(Direction.allCases)
     }
 
     @Assumption var enoughBoxes: Bool { boxCount >= 2 }
 
     @TLAName("Next") @Action mutating func next() throws {
-        let destination = try oneOf(boxes)
-        try require(destination == catBox + 1 || destination == catBox - 1)
+        let destination = try #oneOf(boxes)
+        try #when(destination == catBox + 1 || destination == catBox - 1)
         catBox = destination
 
         let nextBox = direction == Direction.right ? observedBox + 1 : observedBox - 1

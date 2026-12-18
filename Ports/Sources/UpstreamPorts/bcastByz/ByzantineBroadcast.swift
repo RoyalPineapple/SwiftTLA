@@ -40,9 +40,9 @@ package struct ByzantineBroadcastModel {
         self.threshold = threshold
         self.faultLimit = faultLimit
         self.noBroadcast = noBroadcast
-        correct = anyOf(Set.all(subsetsOf: 1...processCount).filter { members in members.count == processCount - faultLimit })
+        correct = #anyOf(Set.all(subsetsOf: 1...processCount).filter { members in members.count == processCount - faultLimit })
         faulty = Set(1...processCount).subtracting(correct)
-        phases = anyOf(Dictionary.all(from: 1...processCount, to: noBroadcast ? Set([Phase.v0]) : Set([Phase.v0, Phase.v1])))
+        phases = #anyOf(Dictionary.all(from: 1...processCount, to: noBroadcast ? Set([Phase.v0]) : Set([Phase.v0, Phase.v1])))
         inboxes = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Set<Message>()) })
     }
 
@@ -51,24 +51,24 @@ package struct ByzantineBroadcastModel {
     }
 
     @TLAName("Next") @Action mutating func deliverOrRelay() throws {
-        let move = try oneOf(Move.allCases)
+        let move = try #oneOf(Move.allCases)
         if move == .receive {
             let relayThreshold = processCount - 2 * threshold
             let acceptThreshold = processCount - threshold
-            let process = try oneOf(correct)
+            let process = try #oneOf(correct)
             let current = phases[process]!
             let previouslyReceived = inboxes[process]!
-            let incoming = try oneOf(Set.all(subsetsOf: sent.union(byzantineMessages)))
+            let incoming = try #oneOf(Set.all(subsetsOf: sent.union(byzantineMessages)))
             let received = previouslyReceived.union(incoming)
-            let reception = try oneOf(Reception.allCases)
+            let reception = try #oneOf(Reception.allCases)
             switch reception {
             case .relay:
-                try require(current == .v1 || (current == .v0 && received.count >= relayThreshold && received.count < acceptThreshold))
+                try #when(current == .v1 || (current == .v0 && received.count >= relayThreshold && received.count < acceptThreshold))
                 inboxes[process] = received
                 phases[process] = .se
                 sent.insert(Pair(first: process, second: "ECHO"))
             case .accept:
-                try require(current != .ac && received.count >= acceptThreshold)
+                try #when(current != .ac && received.count >= acceptThreshold)
                 inboxes[process] = received
                 phases[process] = .ac
                 if current != .se {

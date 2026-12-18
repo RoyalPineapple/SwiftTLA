@@ -7,7 +7,7 @@ struct BoundChoiceDepletionModel {
     private(set) var source: Set<Int> = [1, 2, 3]
 
     @Action mutating func pick() throws {
-        let selected = try oneOf(source)
+        let selected = try #oneOf(source)
         picked = selected
         source.remove(selected)
     }

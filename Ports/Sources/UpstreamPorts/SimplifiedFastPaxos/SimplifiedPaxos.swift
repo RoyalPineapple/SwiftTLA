@@ -84,38 +84,38 @@ package struct SimplifiedPaxosModel {
     }
 
     @TLAName("PaxosPrepare") @Action mutating func prepare() throws {
-        let ballot = try oneOf(1...2)
+        let ballot = try #oneOf(1...2)
         messages.insert(Message.first(PhaseOne.first(Prepare(type: .prepare, ballot: ballot))))
     }
 
     @TLAName("PaxosPromise") @Action mutating func promise() throws {
-        let acceptor = try oneOf(replicas)
-        let ballot = try oneOf(Self.ballots)
-        try require(messages.contains(Message.first(PhaseOne.first(Prepare(type: .prepare, ballot: ballot)))))
-        try require(maxBallot[acceptor]! < ballot)
+        let acceptor = try #oneOf(replicas)
+        let ballot = try #oneOf(Self.ballots)
+        try #when(messages.contains(Message.first(PhaseOne.first(Prepare(type: .prepare, ballot: ballot)))))
+        try #when(maxBallot[acceptor]! < ballot)
         maxBallot[acceptor] = ballot
         messages.insert(Message.first(PhaseOne.second(Promise(type: .promise, ballot: ballot,
             acceptor: acceptor, maxVBallot: lastVoteBallot[acceptor]!, maxValue: lastVoteValue[acceptor]!))))
     }
 
     @TLAName("PaxosAccept") @Action mutating func accept() throws {
-        let ballot = try oneOf(Self.ballots)
-        let quorum = try oneOf(quorums)
-        try require(!proposals.contains { proposal in proposal.ballot == ballot })
+        let ballot = try #oneOf(Self.ballots)
+        let quorum = try #oneOf(quorums)
+        try #when(!proposals.contains { proposal in proposal.ballot == ballot })
         let replies = promises.filter { reply in reply.ballot == ballot && quorum.contains(reply.acceptor) }
-        try require(quorum.allSatisfy { acceptor in replies.contains { reply in reply.acceptor == acceptor } })
-        let value = try oneOf(values)
-        try require(replies.allSatisfy { reply in reply.maxValue == .none }
-            || choose(from: replies) { reply in replies.allSatisfy { other in other.maxVBallot <= reply.maxVBallot } }.maxValue == value)
+        try #when(quorum.allSatisfy { acceptor in replies.contains { reply in reply.acceptor == acceptor } })
+        let value = try #oneOf(values)
+        try #when(replies.allSatisfy { reply in reply.maxValue == .none }
+            || #choose(from: replies) { reply in replies.allSatisfy { other in other.maxVBallot <= reply.maxVBallot } }.maxValue == value)
         messages.insert(Message.second(PhaseTwo.first(Proposal(type: .proposal, ballot: ballot, value: value))))
     }
 
     @TLAName("PaxosAccepted") @Action mutating func accepted() throws {
-        let acceptor = try oneOf(replicas)
-        let ballot = try oneOf(Self.ballots)
-        let value = try oneOf(values)
-        try require(messages.contains(Message.second(PhaseTwo.first(Proposal(type: .proposal, ballot: ballot, value: value)))))
-        try require(maxBallot[acceptor]! <= ballot)
+        let acceptor = try #oneOf(replicas)
+        let ballot = try #oneOf(Self.ballots)
+        let value = try #oneOf(values)
+        try #when(messages.contains(Message.second(PhaseTwo.first(Proposal(type: .proposal, ballot: ballot, value: value)))))
+        try #when(maxBallot[acceptor]! <= ballot)
         maxBallot[acceptor] = ballot
         lastVoteBallot[acceptor] = ballot
         lastVoteValue[acceptor] = value
@@ -123,12 +123,12 @@ package struct SimplifiedPaxosModel {
     }
 
     @Fair(.strong) @TLAName("PaxosDecide") @Action mutating func decide() throws {
-        let ballot = try oneOf(Self.ballots)
-        let quorum = try oneOf(quorums)
+        let ballot = try #oneOf(Self.ballots)
+        let quorum = try #oneOf(quorums)
         let replies = votes.filter { vote in vote.ballot == ballot && quorum.contains(vote.acceptor) }
-        try require(quorum.allSatisfy { acceptor in replies.contains { vote in vote.acceptor == acceptor } })
-        let value = try oneOf(values)
-        try require(replies.contains { vote in vote.value == value })
+        try #when(quorum.allSatisfy { acceptor in replies.contains { vote in vote.acceptor == acceptor } })
+        let value = try #oneOf(values)
+        try #when(replies.contains { vote in vote.value == value })
         decision = value
     }
 

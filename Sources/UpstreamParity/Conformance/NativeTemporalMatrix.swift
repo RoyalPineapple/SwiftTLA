@@ -8,22 +8,22 @@ private struct UnfairTemporalMatrix {
     private(set) var x: Int = 0
 
     @TLAName("A") @Action mutating func reachTwo() throws {
-        try require(x == 0)
+        try #when(x == 0)
         x = 2
     }
 
     @TLAName("B") @Action mutating func enterCycle() throws {
-        try require(x == 0)
+        try #when(x == 0)
         x = 1
     }
 
     @TLAName("C") @Action mutating func returnToZero() throws {
-        try require(x == 1)
+        try #when(x == 1)
         x = 0
     }
 
     @TLAName("Stay") @Action mutating func stay() throws {
-        try require(x == 2)
+        try #when(x == 2)
         x = 2
     }
 
@@ -40,22 +40,22 @@ private struct WeaklyFairTemporalMatrix {
     private(set) var x: Int = 0
 
     @Fair @TLAName("A") @Action mutating func reachTwo() throws {
-        try require(x == 0)
+        try #when(x == 0)
         x = 2
     }
 
     @TLAName("B") @Action mutating func enterCycle() throws {
-        try require(x == 0)
+        try #when(x == 0)
         x = 1
     }
 
     @TLAName("C") @Action mutating func returnToZero() throws {
-        try require(x == 1)
+        try #when(x == 1)
         x = 0
     }
 
     @TLAName("Stay") @Action mutating func stay() throws {
-        try require(x == 2)
+        try #when(x == 2)
         x = 2
     }
 
@@ -72,22 +72,22 @@ private struct StronglyFairTemporalMatrix {
     private(set) var x: Int = 0
 
     @Fair(.strong) @TLAName("A") @Action mutating func reachTwo() throws {
-        try require(x == 0)
+        try #when(x == 0)
         x = 2
     }
 
     @TLAName("B") @Action mutating func enterCycle() throws {
-        try require(x == 0)
+        try #when(x == 0)
         x = 1
     }
 
     @TLAName("C") @Action mutating func returnToZero() throws {
-        try require(x == 1)
+        try #when(x == 1)
         x = 0
     }
 
     @TLAName("Stay") @Action mutating func stay() throws {
-        try require(x == 2)
+        try #when(x == 2)
         x = 2
     }
 

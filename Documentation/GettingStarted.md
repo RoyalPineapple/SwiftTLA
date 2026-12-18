@@ -55,19 +55,19 @@ struct SaveBadge {
     private(set) var clean: Bool = true
 
     @Action mutating func edit() throws {
-        try require(edited < 2)
+        try #when(edited < 2)
         edited += 1
         clean = false
     }
 
     @Action mutating func save() throws {
-        try require(!saving && !clean)
+        try #when(!saving && !clean)
         sent = edited
         saving = true
     }
 
     @Action mutating func finished() throws {
-        try require(saving)
+        try #when(saving)
         saved = sent
         saving = false
         clean = true  // Bug: which revision finished?
@@ -79,7 +79,7 @@ struct SaveBadge {
 }
 ```
 
-Each `@Action` method describes one step. Its `require` condition tells the generated machine when that step is available. While the first save is in flight, both `.edit` and `.finished` can be available. The checker gets to try both orders.
+Each `@Action` method describes one step. Its `#when` condition tells the generated machine when that step is available. While the first save is in flight, both `.edit` and `.finished` can be available. The checker gets to try both orders.
 
 An **invariant** is a rule that should hold at the start and after every step. Read `honestBadge` as “If the editor says Saved, the revision on disk must match the one on screen.”
 

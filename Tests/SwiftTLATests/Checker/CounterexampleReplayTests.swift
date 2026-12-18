@@ -273,13 +273,13 @@ struct PublicReplayCounter {
 
     /// Returns whether control goes to `alternate`.
     @Step private mutating func advance() throws -> Bool {
-        try require(value < 2)
-        let arm = try oneOf(1...2)
+        try #when(value < 2)
+        let arm = try #oneOf(1...2)
         if arm == 1 {
             value += 1
             return false
         } else {
-            try require(route != 1)
+            try #when(route != 1)
             value += 1
             return route == 2
         }

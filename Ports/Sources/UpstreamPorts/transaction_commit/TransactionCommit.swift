@@ -41,18 +41,18 @@ package struct TransactionCommitModel {
     }
 
     @TLAName("Prepare") @Action mutating func prepare(manager: Manager) throws {
-        try require(resourceManagers.contains(manager))
-        try require(resourceManagerStates[manager]! == .working)
+        try #when(resourceManagers.contains(manager))
+        try #when(resourceManagerStates[manager]! == .working)
         resourceManagerStates[manager] = .prepared
     }
 
     @TLAName("Decide") @Action mutating func commitOrAbort(manager: Manager) throws {
-        try require(resourceManagers.contains(manager))
-        if try oneOf([true, false]) {
-            try require(resourceManagerStates[manager]! == .prepared && canCommit)
+        try #when(resourceManagers.contains(manager))
+        if try #oneOf([true, false]) {
+            try #when(resourceManagerStates[manager]! == .prepared && canCommit)
             resourceManagerStates[manager] = .committed
         } else {
-            try require((resourceManagerStates[manager]! == .working || resourceManagerStates[manager]! == .prepared)
+            try #when((resourceManagerStates[manager]! == .working || resourceManagerStates[manager]! == .prepared)
                 && noManagerHasCommitted)
             resourceManagerStates[manager] = .aborted
         }

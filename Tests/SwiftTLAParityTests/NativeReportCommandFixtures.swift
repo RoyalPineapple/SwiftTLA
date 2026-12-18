@@ -33,7 +33,7 @@ struct ReportCommandHistory {
     private(set) var history = 0
 
     @Action mutating func advance() throws {
-        try require(history < 2)
+        try #when(history < 2)
         phase = 1 - phase
         history += 1
     }
@@ -51,7 +51,7 @@ struct ReportCommandClock {
     private(set) var second = 59
 
     @Action mutating func tick() throws {
-        try require(minute == 59 && second == 59)
+        try #when(minute == 59 && second == 59)
         hour = 23
         minute = 0
         second = 0

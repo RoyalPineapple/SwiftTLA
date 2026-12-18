@@ -29,7 +29,7 @@ struct DictionarySnapshotIdentityModel {
         static func == (lhs: Self, rhs: [Self]) -> Bool { rhs.contains { $0.id == lhs.id } }
     }
 
-    private(set) var values: [Key: Int] = anyOf(Set([
+    private(set) var values: [Key: Int] = #anyOf(Set([
         [Key(id: 1, group: false): 7],
         [Key(id: 2, group: false): 7],
         [Key(id: 1, group: false): 7, Key(id: 3, group: true): 7]
@@ -37,7 +37,7 @@ struct DictionarySnapshotIdentityModel {
 
     // Every state steps to itself, so the graph has one self-loop per start.
     @Action mutating func stay() throws {
-        try require(true)
+        try #when(true)
     }
 }
 

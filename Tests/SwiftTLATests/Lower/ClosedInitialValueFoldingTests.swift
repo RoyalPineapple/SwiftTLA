@@ -12,11 +12,11 @@ private func closedStart(_ expression: StateExpr) -> TLASpec {
 private let defaultStartModel = """
     @TLAModel
     struct DividedStart {
-        var count: Int = anyOf(1...3)
+        var count: Int = #anyOf(1...3)
 
         static var initial: State { .init(count: DIVIDED) }
 
-        @Action mutating func stay() throws { try require(true) }
+        @Action mutating func stay() throws { try #when(true) }
     }
     """
 

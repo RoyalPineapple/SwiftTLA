@@ -22,23 +22,23 @@ package struct EWD840Model {
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
-        color = anyOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
-        tpos = anyOf(0..<nodeCount)
+        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        color = #anyOf(Dictionary.all(from: 0..<nodeCount, to: Color.allCases))
+        tpos = #anyOf(0..<nodeCount)
     }
 
     var nodes: Range<Int> { 0..<nodeCount }
     @Assumption var validPopulation: Bool { nodeCount > 0 }
 
     @TLAName("InitiateProbe") @Action mutating func initiateProbe() throws {
-        try require(tpos == 0 && (tcolor == .black || color[0]! == .black))
+        try #when(tpos == 0 && (tcolor == .black || color[0]! == .black))
         tpos = nodeCount - 1
         tcolor = .white
         color[0] = .white
     }
 
     @TLAName("PassToken") @Action mutating func passToken(@In(\Self.nodes) i: Int) throws {
-        try require(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
+        try #when(i != 0 && tpos == i && (!active[i]! || color[i]! == .black || tcolor == .black))
         tpos = i - 1
         tcolor = color[i]! == .black ? .black : tcolor
         color[i] = .white
@@ -47,15 +47,15 @@ package struct EWD840Model {
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiateProbe, .passToken]) }
 
     @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) i: Int) throws {
-        try require(active[i]!)
-        let recipient = try oneOf(nodes)
-        try require(recipient != i)
+        try #when(active[i]!)
+        let recipient = try #oneOf(nodes)
+        try #when(recipient != i)
         active[recipient] = true
         if recipient > i { color[i] = .black }
     }
 
     @TLAName("Deactivate") @Action mutating func deactivate(@In(\Self.nodes) i: Int) throws {
-        try require(active[i]!)
+        try #when(active[i]!)
         active[i] = false
     }
 

@@ -7,8 +7,8 @@ struct GeneratedGuardedChoiceProofModel {
     private(set) var selected: Int = 0
 
     @Action mutating func choose() throws {
-        try require(selected == 0)
-        let value = try oneOf(1...2)
+        try #when(selected == 0)
+        let value = try #oneOf(1...2)
         selected = value
     }
 }

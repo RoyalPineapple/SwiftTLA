@@ -177,7 +177,7 @@ extension SystemSpecification {
     }
 
     /// The steps of the own action `action` from `states`: one run of the author's method on the whole model, the own
-    /// state and every member at its state, for each combination of its choices. A run that a `require` refuses,
+    /// state and every member at its state, for each combination of its choices. A run that a `#when` refuses,
     /// also one inside a member's action that the method calls, is no step. A step stores every box back from the
     /// struct the run left, all at once, and keeps each request with the box that made it: a member's action called
     /// inside the own action requests as the member, as if the member took the action alone.

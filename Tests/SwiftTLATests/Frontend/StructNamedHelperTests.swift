@@ -42,7 +42,7 @@ struct StructNamedHelperTests {
             var input = 2
             var output = 0
             @TLAName("Run") @Action mutating func run() throws {
-                if try oneOf([true, false]) { input = 7 }
+                if try #oneOf([true, false]) { input = 7 }
                 output = self.relay(3)
             }
             private func relay(_ delta: Int) -> Int { readInput(delta) }

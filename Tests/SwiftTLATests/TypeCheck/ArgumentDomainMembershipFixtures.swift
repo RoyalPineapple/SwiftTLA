@@ -28,12 +28,12 @@ struct RecordArgumentOverConfiguredRange {
     }
 
     @Action mutating func advance() throws {
-        try require(current < limit)
+        try #when(current < limit)
         current += 1
     }
 
     @Action mutating func complete(@In(\Self.reports) report: Report) throws {
-        try require(report.attempt == current)
+        try #when(report.attempt == current)
         if report.verdict == Verdict.accepted {
             accepted = report.attempt
         } else {
@@ -135,7 +135,7 @@ struct ArgumentDomainShapes {
 
     // Asks whether the one recorded number is an argument of `inUnion`.
     @Action mutating func probeUnion() throws {
-        try require(isEnabled(.action(.inUnion(value: last))))
+        try #when(isEnabled(.action(.inUnion(value: last))))
         last = 12
     }
 

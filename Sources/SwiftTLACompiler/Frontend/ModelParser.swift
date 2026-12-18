@@ -2025,7 +2025,7 @@ package final class ParserSession {
         return ExprSyntax(DeclReferenceExprSyntax(baseName: member.declName.baseName.trimmed))
     }
 
-    /// Swift collection domains share the operand conversion used by `oneOf`. A Swift array supplies
+    /// Swift collection domains share the operand conversion used by `#oneOf`. A Swift array supplies
     /// its set of elements, while a range or set is already a domain.
     private func collectionDomain(_ call: FunctionCallExprSyntax, scope: TypedFacadeScope)
         -> (value: StateExpr, type: CompiledValueType)? {
@@ -2058,21 +2058,13 @@ package final class ParserSession {
         }
     }
 
-    /// `choose(from: xs) { p }` or `choose(from: xs, where: p)`: the library's CHOOSE, which picks the same member in every run.
+    /// `#choose(from: xs) { p }`: the library's CHOOSE, which picks the same member in every run.
     /// Returned as the receiver and the same test spelled `xs.contains { p }`, which the quantifier decoder reads.
     private func chooseCall(_ expression: ExprSyntax) -> (receiver: ExprSyntax, contains: ExprSyntax)? {
         guard decodesHelperBody, let call = expression.as(FunctionCallExprSyntax.self),
-              let name = call.calledExpression.as(DeclReferenceExprSyntax.self), name.baseName.text == "choose",
-              let first = call.arguments.first, first.label?.text == "from" else { return nil }
-        let closure: ClosureExprSyntax
-        if let trailing = call.trailingClosure, call.arguments.count == 1 {
-            closure = trailing
-        } else if call.trailingClosure == nil, call.arguments.count == 2, call.arguments.last?.label?.text == "where",
-                  let written = call.arguments.last?.expression.as(ClosureExprSyntax.self) {
-            closure = written
-        } else {
-            return nil
-        }
+              ModelPrimitive.choose.call(in: call.calledExpression) != nil,
+              let first = call.arguments.first, first.label?.text == "from", call.arguments.count == 1,
+              let closure = call.trailingClosure, call.additionalTrailingClosures.isEmpty else { return nil }
         let receiver = first.expression.trimmed
         let contains = FunctionCallExprSyntax(
             calledExpression: ExprSyntax(MemberAccessExprSyntax(base: receiver, name: .identifier("contains"))),

@@ -8,9 +8,9 @@ struct GuardedEnabledness {
     private(set) var count: Int = 0
 
     @Action mutating func divide() { count = 1 / count }
-    @Action mutating func stay() throws { try require(true) }
-    @Action mutating func guardedStay() throws { try require(count == 0 || isEnabled(.action(.divide))) }
-    @Action mutating func blocked() throws { try require(count > 0 && isEnabled(.action(.divide))) }
+    @Action mutating func stay() throws { try #when(true) }
+    @Action mutating func guardedStay() throws { try #when(count == 0 || isEnabled(.action(.divide))) }
+    @Action mutating func blocked() throws { try #when(count > 0 && isEnabled(.action(.divide))) }
 
     @Constraint var admissibleCount: Bool { count == 0 || isEnabled(.action(.divide)) }
     @Invariant var guardedInvariant: Bool { count == 0 || isEnabled(.action(.divide)) }
@@ -34,12 +34,12 @@ struct BoundStepEnabledness {
     private(set) var count: Int = 0
 
     @Fair @Action mutating func advance(@In(\Self.choices) amount: Int) throws {
-        try require(count < 2)
+        try #when(count < 2)
         count += amount
     }
 
     @Fair(.strong) @Action mutating func finish() throws {
-        try require(count >= 2)
+        try #when(count >= 2)
     }
 
     @TLAName("Enabled") @Invariant var enabledMatchesGuards: Bool {

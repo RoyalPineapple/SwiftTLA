@@ -22,12 +22,12 @@ package struct BarrierModel {
     }
 
     @TLAName("b0") @Action mutating func arrive(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .arriving)
+        try #when(locations[process]! == .arriving)
         locations[process] = .waiting
     }
 
     @TLAName("b1") @Action mutating func release() throws {
-        try require(processes.allSatisfy { process in locations[process]! == .waiting })
+        try #when(processes.allSatisfy { process in locations[process]! == .waiting })
         locations = Dictionary(uniqueKeysWithValues: processes.map { process in (process, Location.arriving) })
     }
 

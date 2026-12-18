@@ -67,7 +67,7 @@ struct GeneratedMachineDocumentationTests {
             struct SequentialCounter {
                 var value = 0
                 @Process("counter") static func count() async throws { try await advance() }
-                @Step mutating func advance() throws { try require(value < 5); value = value + 1 }
+                @Step mutating func advance() throws { try #when(value < 5); value = value + 1 }
             }
             """#, declarationNamed: "SequentialCounter").render().tlaBundle
         let actual = try compiledModel("SequentialCounter", in: "../../Sources/GeneratedMachineDocumentation/SequentialCounter.swift").render().tlaBundle

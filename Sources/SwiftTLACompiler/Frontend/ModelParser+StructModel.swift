@@ -54,7 +54,7 @@ extension ParserSession {
     }
 
     /// The struct's stored `var`s as State fields. Each starts at its written value, or at every member of `s` when
-    /// written `oneOf(s)`.
+    /// written `#anyOf(s)`.
     func structStateBinding(_ model: StructModelSyntax) throws -> AuthoredStateBinding {
         var binding = AuthoredStateBinding()
         binding.namesFieldsBare = true
@@ -80,7 +80,7 @@ extension ParserSession {
                     source: field.identifier)
             }
             guard let initial = field.initial ?? set else {
-                throw SourceParseDiagnostic(message: "Give the state property its initial value: `= value` or `= oneOf(values)`, "
+                throw SourceParseDiagnostic(message: "Give the state property its initial value: `= value` or `= #anyOf(values)`, "
                     + "where it is declared or in `init`.", source: field.identifier)
             }
             let domain = model.initialDomains[field.name]

@@ -42,7 +42,7 @@ package struct ParallelReachableModel {
     }
 
     var successors: [Node: Set<Node>] {
-        choose(from: Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 })) { _ in true }
+        #choose(from: Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 })) { _ in true }
     }
 
     var allFinished: Bool { workers.allSatisfy { worker in locations[worker]! == .done } }
@@ -50,19 +50,19 @@ package struct ParallelReachableModel {
     @Assumption var validPopulation: Bool { nodes.contains(start) && !workers.isEmpty }
 
     @TLAName("a") @Action mutating func claimFrontierNode(@In(\Self.workers) process: Worker) throws {
-        try require(locations[process]! == .claim)
+        try #when(locations[process]! == .claim)
         if frontier.isEmpty {
             locations[process] = .done
         } else {
             // Choosing a node leaves it on the frontier, so another worker can pick the same node.
-            let node = try oneOf(frontier)
+            let node = try #oneOf(frontier)
             current[process] = node
             locations[process] = .mark
         }
     }
 
     @TLAName("b") @Action mutating func markOrRemoveNode(@In(\Self.workers) process: Worker) throws {
-        try require(locations[process]! == .mark)
+        try #when(locations[process]! == .mark)
         let node = current[process]!
         if marked.contains(node) {
             frontier.remove(node)
@@ -75,19 +75,19 @@ package struct ParallelReachableModel {
     }
 
     @TLAName("c") @Action mutating func publishNextSuccessor(@In(\Self.workers) process: Worker) throws {
-        try require(locations[process]! == .publish)
+        try #when(locations[process]! == .publish)
         let outstanding = pending[process]!
         if outstanding.isEmpty {
             locations[process] = .claim
         } else {
-            let node = try oneOf(outstanding)
+            let node = try #oneOf(outstanding)
             frontier.insert(node)
             pending[process] = outstanding.subtracting(Set([node]))
         }
     }
 
     @TLAName("Terminating") @Action mutating func terminated() throws {
-        try require(allFinished)
+        try #when(allFinished)
     }
 
     @Fairness func progress(@In(\Self.workers) worker: Worker) -> FairnessRule<Action> {

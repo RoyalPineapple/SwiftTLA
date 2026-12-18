@@ -28,37 +28,37 @@ package struct ReadersWritersModel {
     // TryRead puts the actor in line. ReadOrWrite records when access begins.
     @Fair(.each) @TLAName("TryRead") @Action mutating func enqueueReadRequest(@In(\Self.actors) actor: Int) throws {
         let request = Request(kind: RequestKind.read, actor: actor)
-        try require(!requestQueue.contains(request))
+        try #when(!requestQueue.contains(request))
         requestQueue.append(request)
     }
 
     @Fair(.each) @TLAName("TryWrite") @Action mutating func enqueueWriteRequest(@In(\Self.actors) actor: Int) throws {
         let request = Request(kind: RequestKind.write, actor: actor)
-        try require(!requestQueue.contains(request))
+        try #when(!requestQueue.contains(request))
         requestQueue.append(request)
     }
 
     // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
     @Fair @TLAName("ReadOrWrite") @Action mutating func grantNextRequest() throws {
-        try require(!requestQueue.isEmpty && writers.isEmpty)
+        try #when(!requestQueue.isEmpty && writers.isEmpty)
         let request = requestQueue[0]
         if request.kind == .read {
             readers.insert(request.actor)
         } else {
-            try require(request.kind == .write && readers.isEmpty)
+            try #when(request.kind == .write && readers.isEmpty)
             writers.insert(request.actor)
         }
         requestQueue = Array(requestQueue.dropFirst())
     }
 
     @Fair @TLAName("Stop") @Action mutating func releaseAnyActiveActor() throws {
-        try require(!exposeStoppingActor)
-        let actor = try oneOf(readers.union(writers))
+        try #when(!exposeStoppingActor)
+        let actor = try #oneOf(readers.union(writers))
         if readers.contains(actor) { readers.remove(actor) } else { writers.remove(actor) }
     }
 
     @TLAName("StopActivity") @Action mutating func releaseActor(@In(\Self.actors) actor: Int) throws {
-        try require(exposeStoppingActor && (readers.contains(actor) || writers.contains(actor)))
+        try #when(exposeStoppingActor && (readers.contains(actor) || writers.contains(actor)))
         if readers.contains(actor) { readers.remove(actor) } else { writers.remove(actor) }
     }
 

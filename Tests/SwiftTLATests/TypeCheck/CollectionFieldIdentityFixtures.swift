@@ -9,21 +9,21 @@ enum CollectionFieldIdentityFixtures {
         struct CollectionIdentity {
             var members: Swift.Set<Int> = [1, 4]
             var values: [Int] = [2, 2]
-            var cursor: Int = anyOf(Swift.Set<Int>([1, 3]))
+            var cursor: Int = #anyOf(Swift.Set<Int>([1, 3]))
             var spare: Int = 1
             var observed: Int = 0
             var maximum: Int = 9_223_372_036_854_775_807
             var ready: Bool = true
 
             @Action mutating func removeMember() throws {
-                try require(ready)
+                try #when(ready)
                 members.remove(cursor)
                 observed = spare
                 ready = false
             }
 
             @Action mutating func appendValue() throws {
-                try require(ready)
+                try #when(ready)
                 cursor = cursor + 1
                 values.append(cursor)
                 observed = spare
@@ -31,13 +31,13 @@ enum CollectionFieldIdentityFixtures {
             }
 
             @Action mutating func removeThenFail() throws {
-                try require(ready)
+                try #when(ready)
                 members.remove(cursor)
                 maximum = maximum + 1
             }
 
             @Action mutating func appendThenFail() throws {
-                try require(ready)
+                try #when(ready)
                 values.append(cursor)
                 maximum = maximum + 1
             }

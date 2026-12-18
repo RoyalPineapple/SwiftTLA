@@ -201,11 +201,11 @@ struct RefinementViewWalk {
     init(limit: Int, includeTerminalStart: Bool) {
         self.limit = limit
         self.includeTerminalStart = includeTerminalStart
-        history = anyOf(includeTerminalStart ? Set<Int>([0, 2]) : Set<Int>([0]))
+        history = #anyOf(includeTerminalStart ? Set<Int>([0, 2]) : Set<Int>([0]))
     }
 
     @Action mutating func advance() throws {
-        try require(history < limit)
+        try #when(history < limit)
         phase = 1 - phase
         history += 1
     }

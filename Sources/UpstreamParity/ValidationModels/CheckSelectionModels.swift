@@ -3,14 +3,14 @@ import SwiftTLAMacros
 
 @TLAModel(named: "SelectedChecks")
 struct SelectedChecksModel {
-    private(set) var value: Int = anyOf(Set([0, 1]))
+    private(set) var value: Int = #anyOf(Set([0, 1]))
 
     @Process("Advance") private static func loop() async throws {
         while true { try await advance() }
     }
 
     @TLAName("advance") @Step private mutating func advance() throws {
-        try require(value == 0)
+        try #when(value == 0)
         value = 1
     }
 
@@ -39,11 +39,11 @@ struct UnselectedPredicateModel {
     @Control private(set) var pc: Location = .wait
 
     @Action mutating func wait() throws {
-        try require(pc == .wait && divisor < 0)
+        try #when(pc == .wait && divisor < 0)
     }
 
     @TLAName("Terminating") @Action mutating func terminating() throws {
-        try require(pc == .done)
+        try #when(pc == .done)
     }
 
     @TLAName("UndefinedInvariant") @Invariant var undefinedInvariant: Bool { 1 / divisor == 0 }

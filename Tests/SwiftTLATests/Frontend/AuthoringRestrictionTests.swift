@@ -38,7 +38,7 @@ struct AuthoringRestrictionTests {
             init(start: Int) { self.start = start }
 
             @TLAName("Increment") @Action mutating func increment(@In(0...1) by step: Int) throws {
-                try require(count < Self.limit)
+                try #when(count < Self.limit)
                 bump(step)
                 let pick = randomElement(from: [1, 2])
                 let other = SwiftTLA.randomElement(from: [1, 2])
@@ -193,7 +193,7 @@ struct AuthoringRestrictionTests {
 
             private mutating func settle(_ id: Int) async { await finish(id) }
 
-            @Unfair @Step private mutating func take(_ id: Int) throws { try require(!inbox.isEmpty); current = inbox.removeFirst() }
+            @Unfair @Step private mutating func take(_ id: Int) throws { try #when(!inbox.isEmpty); current = inbox.removeFirst() }
             @TLAName("Done") @Step private mutating func finish(_ id: Int) { current = nil }
         }
         """
@@ -234,7 +234,7 @@ struct AuthoringRestrictionTests {
                     }
                 }
 
-                @Step private mutating func take() throws { try require(!inbox.isEmpty); current = inbox.removeFirst(); self.finish() }
+                @Step private mutating func take() throws { try #when(!inbox.isEmpty); current = inbox.removeFirst(); self.finish() }
                 @Step private mutating func finish() { current = nil }
                 @Step private func idle() -> Bool { current == nil }
                 private mutating func reset() { finish() }
@@ -318,6 +318,53 @@ struct AuthoringRestrictionTests {
         #expect(found.map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue ?? $0.message }
             == ["action-calls-action"])
         #expect(found.first?.message.contains("`b` calls the @Action `a`") == true, "\(found)")
+    }
+
+    @Test("An action does not call an action through a helper, at any depth")
+    func actionCallsActionThroughHelpers() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var n = 0
+                private(set) var right = Speaker()
+                @TLAName("A") @Action mutating func a() { n += 1 }
+                @TLAName("B") @Action mutating func b() throws { shared(); try right.mute() }
+                private mutating func shared() { deeper() }
+                private mutating func deeper() { self.a() }
+                @Wiring var wires: Wires<Self> { Ignored(\\.right, .muted, .beeped) }
+            }
+            """
+        let found = try diagnostics(source)
+        #expect(found.map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue ?? $0.message }
+            == ["action-calls-action"])
+        #expect(found.first?.message == "The helper `deeper`, which the @Action `b` calls, directly or through other helpers, "
+            + "calls the @Action `a`, so one step of the shipped machine is two steps of the checked one. "
+            + "Move the shared work into a private method that is not an @Action, and call that.")
+        let accepted = """
+            @TLAModel struct M {
+                private(set) var n = 0
+                @TLAName("A") @Action mutating func a() { shared() }
+                @TLAName("B") @Action mutating func b() { shared() }
+                private mutating func shared() { deeper() }
+                private mutating func deeper() { n += 1 }
+            }
+            """
+        #expect(try rules(accepted).isEmpty)
+    }
+
+    @Test("#anyOf stands only as a stored state property's value or in init", arguments: [
+        "var start: Int { #anyOf(0...1) }",
+        "static var start = #anyOf(0...1)"
+    ])
+    func startingValueOutsideStoredState(property: String) throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var n = #anyOf(0...1)
+                private(set) var m: Int
+                \(property)
+                init() { m = #anyOf(2...3) }
+            }
+            """
+        #expect(try rules(source).filter { $0 != "settable-state" && $0 != "static-stored-var" } == ["starting-value-placement"])
     }
 
     @Test("Unsafe pointers and unchecked references are rejected", arguments: [

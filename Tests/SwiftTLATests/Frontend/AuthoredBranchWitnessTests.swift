@@ -14,8 +14,8 @@ struct AuthoredBranchWitnessTests {
             var result: Int = 0
 
             @Action mutating func choose(@In(1...2) value: Int) throws {
-                let arm = try oneOf(1...2)
-                try require(arm == value)
+                let arm = try #oneOf(1...2)
+                try #when(arm == value)
                 /* 🧪 */ if arm == 1 { result = 1 } else { result = 2 }
             }
 
@@ -70,8 +70,8 @@ struct AuthoredBranchWitnessTests {
         // 🕰 — addresses below must index the original UTF-8 source.
         @TLAModel
         struct Duplicate {
-            var value: Int = anyOf(0...2)
-            var route: Int = anyOf(0...2)
+            var value: Int = #anyOf(0...2)
+            var route: Int = #anyOf(0...2)
 
             @Process("advanceValue") static func process() async throws {
                 while true {
@@ -82,13 +82,13 @@ struct AuthoredBranchWitnessTests {
             }
 
             @Step mutating func advance() throws -> SwiftTLA.Progress<Bool> {
-                try require(value < 2)
-                let arm = try oneOf(1...2)
+                try #when(value < 2)
+                let arm = try #oneOf(1...2)
                 if arm == 1 { // first
                     value += 1
                     return .completed(false)
                 } else { // second
-                    try require(route != 1)
+                    try #when(route != 1)
                     value += 1
                     return .completed(route == 2)
                 }

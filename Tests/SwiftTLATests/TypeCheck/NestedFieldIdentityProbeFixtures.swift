@@ -9,7 +9,7 @@ enum NestedFieldIdentityProbeFixtures {
         @TLAModel
         struct SignedNestedIdentity {
             var x: Int = 6
-            var y: Int = anyOf(Swift.Set<Int>([2, 5]))
+            var y: Int = #anyOf(Swift.Set<Int>([2, 5]))
             var delta: Int = 3
             var divisor: Int = 3
             var zero: Int = 0
@@ -31,7 +31,7 @@ enum NestedFieldIdentityProbeFixtures {
             var both: Bool = true
 
             @Action mutating func combine() throws {
-                try require(ready)
+                try #when(ready)
                 x = x - 1
                 sum = (x + delta) + (y + 1)
                 product = -(sum * y)
@@ -41,7 +41,7 @@ enum NestedFieldIdentityProbeFixtures {
             }
 
             @Action mutating func compare() throws {
-                try require(ready)
+                try #when(ready)
                 lt = (x + y) < (y + delta)
                 le = x <= (y + 1)
                 gt = (x + delta) > y
@@ -53,14 +53,14 @@ enum NestedFieldIdentityProbeFixtures {
             }
 
             @Action mutating func lazy() throws {
-                try require(ready)
+                try #when(ready)
                 either = ready || ((x / zero) > 0)
                 both = decoy && ((x / zero) > 0)
                 ready = false
             }
 
             @Action mutating func division() throws {
-                try require(ready)
+                try #when(ready)
                 unread = 29
                 x = x + 1
                 sum = (x + 1) + (y / zero)
@@ -75,7 +75,7 @@ enum NestedFieldIdentityProbeFixtures {
         @TLAModel
         struct WideNestedIdentity {
             var x: Int = 6
-            var y: Int = anyOf(Swift.Set<Int>([2, 5]))
+            var y: Int = #anyOf(Swift.Set<Int>([2, 5]))
             var unread: Int = 17
             var maximum: Int = 9_223_372_036_854_775_807
             var sum: Int = 0
@@ -85,21 +85,21 @@ enum NestedFieldIdentityProbeFixtures {
             var both: Bool = true
 
             @Action mutating func lazy() throws {
-                try require(ready)
+                try #when(ready)
                 either = ready || ((maximum + 1) > 0)
                 both = decoy && ((maximum + 1) > 0)
                 ready = false
             }
 
             @Action mutating func overflow() throws {
-                try require(ready)
+                try #when(ready)
                 unread = 23
                 x = 9_223_372_036_854_775_807
                 sum = (x + 1) + (x * y)
             }
 
             @Action mutating func lazyOverflow() throws {
-                try require(ready)
+                try #when(ready)
                 unread = 23
                 x = 9_223_372_036_854_775_807
                 either = decoy || ((x + 1) > 0)

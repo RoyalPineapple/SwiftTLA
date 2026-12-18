@@ -7,12 +7,12 @@ struct CyclingCounter {
     private(set) var value = 0
 
     @Action mutating func advance() throws {
-        try require(value < 2)
+        try #when(value < 2)
         value += 1
     }
 
     @Action mutating func reset() throws {
-        try require(value == 2)
+        try #when(value == 2)
         value = 0
     }
 
@@ -25,12 +25,12 @@ struct OvershootingCounter {
     private(set) var value = 0
 
     @Action mutating func advance() throws {
-        try require(value < 3)
+        try #when(value < 3)
         value += 1
     }
 
     @Action mutating func reset() throws {
-        try require(value == 3)
+        try #when(value == 3)
         value = 0
     }
 
@@ -53,7 +53,7 @@ struct TicketOffice {
     private(set) var sold: [Int: Bool] = [1: false, 2: false]
 
     @Action mutating func sell(@In(1...3) seat: Int) throws {
-        try require(!sold[seat]!)
+        try #when(!sold[seat]!)
         sold[seat] = true
     }
 }
@@ -65,12 +65,12 @@ struct ConstrainedCyclingCounter {
     private(set) var value = 0
 
     @Fair @Action mutating func advance() throws {
-        try require(value < 2)
+        try #when(value < 2)
         value += 1
     }
 
     @Action mutating func reset() throws {
-        try require(value == 2)
+        try #when(value == 2)
         value = 0
     }
 

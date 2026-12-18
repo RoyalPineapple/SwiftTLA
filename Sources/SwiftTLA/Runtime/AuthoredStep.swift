@@ -17,8 +17,8 @@ public func _forEachAuthoredSuccessor<Model>(
     }
 }
 
-/// Runs `load`, the loading initializer of an author's struct, with every `anyOf` at its first value. Swift runs a stored
-/// property's written start, such as `var ready = anyOf(0...1)`, in every initializer; the loading initializer then
+/// Runs `load`, the loading initializer of an author's struct, with every `#anyOf` at its first value. Swift runs a stored
+/// property's written start, such as `var ready = #anyOf(0...1)`, in every initializer; the loading initializer then
 /// replaces the value it took. The author's `init` does not run.
 @_documentation(visibility: internal)
 @inlinable
@@ -198,10 +198,10 @@ public func _authoredPositions<Locations: Sequence, Member: Hashable & RawRepres
 
 /// What `randomElement(from:)` and `printValue` remember across the runs of one step.
 ///
-/// A step runs the author's method again from the start for each combination of its `oneOf` choices. The runs of one
+/// A step runs the author's method again from the start for each combination of its `#oneOf` choices. The runs of one
 /// step are one evaluation of the action, so the same call must give the same random member in every run, and a value
 /// that an earlier run already printed is not printed again. Calls are told apart by their order in the run, as
-/// `oneOf` choices are.
+/// `#oneOf` choices are.
 @usableFromInline
 final class _AuthoredRunScope: Sendable {
     @TaskLocal @usableFromInline static var current: _AuthoredRunScope?
@@ -231,7 +231,7 @@ final class _AuthoredRunScope: Sendable {
     func startRun() { calls.withLock { $0.position = 0 } }
 
     /// The member this call drew in an earlier run of the step, or a new draw when there is none.
-    /// A new draw is also taken when the earlier member is not in `domain`: an earlier `oneOf` choice changed the set.
+    /// A new draw is also taken when the earlier member is not in `domain`: an earlier `#oneOf` choice changed the set.
     func draw<Member: Sendable>(from domain: Set<Member>) -> Member {
         calls.withLock { calls in
             let position = calls.position

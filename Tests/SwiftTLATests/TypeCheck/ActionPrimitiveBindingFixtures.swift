@@ -7,7 +7,7 @@ struct UnqualifiedRequirementModel {
 
     @Action
     mutating func increment() throws {
-        try require(count == 0)
+        try #when(count == 0)
         count += 1
     }
 }
@@ -20,7 +20,7 @@ struct QualifiedRequirementModel {
 
     @Action
     mutating func increment() throws {
-        try SwiftTLA.require(count == 0)
+        try #when(count == 0)
         count += 1
     }
 }

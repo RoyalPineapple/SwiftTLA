@@ -5,7 +5,7 @@ import SwiftTLACompilerSupport
 extension ParserSession {
     /// `xs.first`, `xs.first(where: p)` or `xs.first { p }` on a Swift `Set` or `Dictionary` (or its `keys` or
     /// `values`) in a model body: two equal sets can list their members in different orders, so the member is not
-    /// fixed, while TLA+ and TLC pick one fixed member. `choose(from:where:)` is the one way to pick it.
+    /// fixed, while TLA+ and TLC pick one fixed member. `#choose(from:) { test }` is the one way to pick it.
     ///
     /// The receiver must be one whose Swift type the reader knows from a declaration: a state field or a configuration
     /// field declared as `Set` or `Dictionary`, or a `Set(...)` built in place. Every other receiver, among them an
@@ -35,10 +35,10 @@ extension ParserSession {
               let kind = unorderedCollectionKind(receiver, scope: scope) else { return nil }
         return SourceParseDiagnostic(
             message: "A \(kind) has no first member: its order can change between runs. "
-                + "Use choose(from:where:) to pick one fixed member.",
+                + "Use `#choose(from:) { test }` to pick one fixed member.",
             source: expression,
-            expected: "choose(from: \(receiver.trimmedDescription)) { test }",
-            nextSafeAction: "Replace `.first` with choose(from:where:), which picks the passing member that comes first "
+            expected: "#choose(from: \(receiver.trimmedDescription)) { test }",
+            nextSafeAction: "Replace `.first` with `#choose(from:) { test }`, which picks the passing member that comes first "
                 + "in the canonical order of values.")
     }
 

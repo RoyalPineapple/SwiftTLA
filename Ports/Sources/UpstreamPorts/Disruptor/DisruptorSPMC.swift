@@ -70,8 +70,8 @@ package struct DisruptorSPMCModel {
     @TLAName("BeginWrite") @Action mutating func beginWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = published + 1
         let slotIndex = sequence % bufferSize
-        try require(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
-        try require(phase[writer]! == .advance)
+        try #when(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
+        try #when(phase[writer]! == .advance)
         phase[writer] = .access
         buffer.writers[slotIndex]!.insert(writer)
         buffer.slots[slotIndex] = Slot.first(sequence)
@@ -80,7 +80,7 @@ package struct DisruptorSPMCModel {
     @TLAName("EndWrite") @Action mutating func endWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = published + 1
         let slotIndex = sequence % bufferSize
-        try require(phase[writer]! == .access)
+        try #when(phase[writer]! == .access)
         phase[writer] = .advance
         buffer.writers[slotIndex]!.remove(writer)
         published = sequence
@@ -89,7 +89,7 @@ package struct DisruptorSPMCModel {
     @Fair(.each) @TLAName("BeginRead") @Action mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = sequence % bufferSize
-        try require(phase[reader]! == .advance && published >= sequence)
+        try #when(phase[reader]! == .advance && published >= sequence)
         phase[reader] = .access
         buffer.readers[slotIndex]!.insert(reader)
         consumed[reader]!.append(buffer.slots[slotIndex]!.firstValue!)
@@ -98,7 +98,7 @@ package struct DisruptorSPMCModel {
     @Fair(.each) @TLAName("EndRead") @Action mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = sequence % bufferSize
-        try require(phase[reader]! == .access)
+        try #when(phase[reader]! == .access)
         phase[reader] = .advance
         buffer.readers[slotIndex]!.remove(reader)
         readPosition[reader] = sequence

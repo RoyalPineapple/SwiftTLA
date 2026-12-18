@@ -114,7 +114,7 @@ struct BipartiteMatching {
     }
 
     @Action mutating func nextLeft() throws {
-        try require(pc == .nextLeft)
+        try #when(pc == .nextLeft)
         if root < leftCount && !failed {
             root += 1
             cursor[root - 1] = offsets[root - 1]
@@ -126,12 +126,12 @@ struct BipartiteMatching {
     }
 
     @Action mutating func finish() throws {
-        try require(pc == .finish)
+        try #when(pc == .finish)
         pc = .done
     }
 
     @Action mutating func scan() throws {
-        try require(pc == .scan)
+        try #when(pc == .scan)
         if cursor[current - 1] == offsets[current] {
             if current == root {
                 failed = true
@@ -160,7 +160,7 @@ struct BipartiteMatching {
     }
 
     @Action mutating func descend() throws {
-        try require(pc == .descend)
+        try #when(pc == .descend)
         seen[candidate - 1] = root
         from[owner[candidate - 1] - 1] = current
         via[owner[candidate - 1] - 1] = candidate
@@ -170,7 +170,7 @@ struct BipartiteMatching {
     }
 
     @Action mutating func augment() throws {
-        try require(pc == .augment)
+        try #when(pc == .augment)
         if walker == root {
             owner[gift - 1] = walker
             partner[walker - 1] = gift
@@ -189,7 +189,7 @@ struct BipartiteMatching {
 
     // swiftlint:disable:next identifier_name
     @Action mutating func Terminating() throws {
-        try require(pc == .done)
+        try #when(pc == .done)
     }
 
     @Invariant var cursorsStayInRange: Bool {

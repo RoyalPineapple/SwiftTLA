@@ -9,7 +9,7 @@ struct OrderedPairModel {
     private(set) var encoded = 0
 
     @TLAName("Encode") @Action mutating func encode() throws {
-        let coordinate = try oneOf(coordinates)
+        let coordinate = try #oneOf(coordinates)
         let reversed = Pair<Int, Int>(first: coordinate.second, second: coordinate.first)
         encoded = 10 * reversed.first + reversed.second
     }

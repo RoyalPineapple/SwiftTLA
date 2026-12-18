@@ -12,11 +12,11 @@ struct CollectionDomainModel {
     init(alphabet: Set<Int>, lengths: Set<Int>) {
         self.alphabet = alphabet
         self.lengths = lengths
-        row = anyOf(Array.all(of: alphabet, counts: lengths))
+        row = #anyOf(Array.all(of: alphabet, counts: lengths))
     }
 
     @TLAName("Choose") @Action mutating func choose() throws {
-        let selection = try oneOf(Set.all(subsetsOf: row))
+        let selection = try #oneOf(Set.all(subsetsOf: row))
         chosen = selection
     }
 

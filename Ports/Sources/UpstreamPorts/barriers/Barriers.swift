@@ -40,80 +40,80 @@ package struct BarriersModel {
     @Assumption var validPopulation: Bool { processCount > 0 }
 
     @TLAName("a0") @Action mutating func startBarrierRound(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .startBarrierRound)
+        try #when(locations[process]! == .startBarrierRound)
         locations[process] = .lockForArrival
     }
 
     @TLAName("a1") @Action mutating func lockForArrival(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .lockForArrival)
-        try require(lock == 1)
+        try #when(locations[process]! == .lockForArrival)
+        try #when(lock == 1)
         lock = 0
         locations[process] = .countArrival
     }
 
     @TLAName("a2") @Action mutating func countArrival(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .countArrival)
+        try #when(locations[process]! == .countArrival)
         arrivalCount += 1
         locations[process] = .checkForLastArrival
     }
 
     @TLAName("a3") @Action mutating func checkForLastArrival(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .checkForLastArrival)
+        try #when(locations[process]! == .checkForLastArrival)
         locations[process] = arrivalCount == processCount ? Location.openFirstGate : Location.unlockAfterArrival
     }
 
     @TLAName("a4") @Action mutating func openFirstGate(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .openFirstGate)
+        try #when(locations[process]! == .openFirstGate)
         firstGatePermits += processCount
         locations[process] = .unlockAfterArrival
     }
 
     @TLAName("a5") @Action mutating func unlockAfterArrival(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .unlockAfterArrival)
+        try #when(locations[process]! == .unlockAfterArrival)
         lock = 1
         locations[process] = .passFirstGate
     }
 
     @TLAName("a6") @Action mutating func passFirstGate(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .passFirstGate)
-        try require(firstGatePermits > 0)
+        try #when(locations[process]! == .passFirstGate)
+        try #when(firstGatePermits > 0)
         firstGatePermits -= 1
         locations[process] = .lockForDeparture
     }
 
     @TLAName("a7") @Action mutating func lockForDeparture(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .lockForDeparture)
-        try require(lock == 1)
+        try #when(locations[process]! == .lockForDeparture)
+        try #when(lock == 1)
         lock = 0
         locations[process] = .countDeparture
     }
 
     @TLAName("a8") @Action mutating func countDeparture(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .countDeparture)
+        try #when(locations[process]! == .countDeparture)
         arrivalCount -= 1
         locations[process] = .checkForLastDeparture
     }
 
     @TLAName("a9") @Action mutating func checkForLastDeparture(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .checkForLastDeparture)
+        try #when(locations[process]! == .checkForLastDeparture)
         locations[process] = arrivalCount == 0 ? Location.openSecondGate : Location.unlockAfterDeparture
     }
 
     @TLAName("a10") @Action mutating func openSecondGate(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .openSecondGate)
+        try #when(locations[process]! == .openSecondGate)
         secondGatePermits += processCount
         locations[process] = .unlockAfterDeparture
     }
 
     @TLAName("a11") @Action mutating func unlockAfterDeparture(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .unlockAfterDeparture)
+        try #when(locations[process]! == .unlockAfterDeparture)
         lock = 1
         locations[process] = .passSecondGate
     }
 
     @TLAName("a12") @Action mutating func passSecondGate(@In(\Self.processes) process: Int) throws {
-        try require(locations[process]! == .passSecondGate)
-        try require(secondGatePermits > 0)
+        try #when(locations[process]! == .passSecondGate)
+        try #when(secondGatePermits > 0)
         secondGatePermits -= 1
         locations[process] = .startBarrierRound
     }

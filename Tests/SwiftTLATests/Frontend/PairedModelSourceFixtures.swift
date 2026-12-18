@@ -11,14 +11,14 @@ enum PairedModelSourceFixture {
             var answers: Int = 0
 
             @Action mutating func ask() throws {
-                try require(pending == 0)
+                try #when(pending == 0)
                 pending = 1
                 effects.request()
                 effects.log()
             }
 
             @Action mutating func answered() throws {
-                try require(pending == 1)
+                try #when(pending == 1)
                 pending = 0
                 answers += 1
             }
@@ -31,7 +31,7 @@ enum PairedModelSourceFixture {
             var served: Int = 0
 
             @Action mutating func serve() throws {
-                try require(served < 2)
+                try #when(served < 2)
                 served += 1
                 effects.reply()
             }
@@ -51,13 +51,13 @@ enum PairedModelSourceFixture {
             var phase: Phase = .idle
 
             @Action mutating func ask() throws {
-                try require(phase == .idle)
+                try #when(phase == .idle)
                 phase = .waiting
                 effects.request()
             }
 
             @Action mutating func answered() throws {
-                try require(phase == .waiting)
+                try #when(phase == .waiting)
                 phase = .idle
             }
         }
@@ -75,12 +75,12 @@ enum PairedModelSourceFixture {
             var phase: Phase = .free
 
             @Action mutating func serve() throws {
-                try require(phase == .free)
+                try #when(phase == .free)
                 phase = .busy
             }
 
             @Action mutating func finish() throws {
-                try require(phase == .busy)
+                try #when(phase == .busy)
                 phase = .free
                 effects.reply()
             }
@@ -94,7 +94,7 @@ enum PairedModelSourceFixture {
             var sent: Int = 0
 
             @Action mutating func send() throws {
-                try require(sent < 2)
+                try #when(sent < 2)
                 sent += 1
                 effects.note(count: sent)
             }

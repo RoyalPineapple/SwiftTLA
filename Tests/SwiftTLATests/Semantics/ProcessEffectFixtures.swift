@@ -13,7 +13,7 @@ struct JobWorker {
     private(set) var current: Int? = nil
 
     @Action mutating func submit(@In(1...2) job: Int) throws {
-        try require(inbox.isEmpty)
+        try #when(inbox.isEmpty)
         inbox.append(job)
     }
 
@@ -25,7 +25,7 @@ struct JobWorker {
     }
 
     @Step private mutating func take() throws {
-        try require(!inbox.isEmpty)
+        try #when(!inbox.isEmpty)
         current = inbox.removeFirst()
     }
 
@@ -52,7 +52,7 @@ struct ShiftWorker {
     }
 
     @Step private mutating func start() throws {
-        try require(jobs > 0)
+        try #when(jobs > 0)
         jobs -= 1
     }
 

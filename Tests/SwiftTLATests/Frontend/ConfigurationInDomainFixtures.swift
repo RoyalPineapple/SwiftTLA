@@ -8,7 +8,7 @@ struct InRouteCounter {
     private(set) var value = 0
 
     @Action mutating func advance() throws {
-        try require(value < route)
+        try #when(value < route)
         value += 1
     }
 
@@ -22,7 +22,7 @@ struct PlainRouteCounter {
     private(set) var value = 0
 
     @Action mutating func advance() throws {
-        try require(value < route)
+        try #when(value < route)
         value += 1
     }
 
@@ -37,7 +37,7 @@ struct InLeaderElection {
     private(set) var elected = false
 
     @Action mutating func elect() throws {
-        try require(!elected)
+        try #when(!elected)
         elected = true
     }
 

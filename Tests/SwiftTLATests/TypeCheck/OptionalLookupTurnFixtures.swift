@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct OptionalLookupTurn {
-    private(set) var key: Int = anyOf(1...3)
+    private(set) var key: Int = #anyOf(1...3)
     private(set) var flags: [Int: Bool] = [1: true, 2: false]
     private(set) var choices = 0
     private(set) var total = 0

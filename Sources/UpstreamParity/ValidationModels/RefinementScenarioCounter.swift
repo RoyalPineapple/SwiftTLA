@@ -6,7 +6,7 @@ package struct RefinementUnitCounter {
     private(set) package var value = 0
 
     @Action mutating func advance() throws {
-        try require(value < 2)
+        try #when(value < 2)
         value += 1
     }
 }
@@ -21,7 +21,7 @@ package struct RefinementScenarioCounter {
     }
 
     @TLAName("advance") @Step private mutating func advance() throws {
-        try require(count < 2)
+        try #when(count < 2)
         count += stride
     }
 

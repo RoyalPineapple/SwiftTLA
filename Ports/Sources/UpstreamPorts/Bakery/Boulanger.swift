@@ -54,7 +54,7 @@ package struct BoulangerModel {
 
     @TLAName("e1")
     @Step private mutating func beginChoosing(_ id: Int) throws -> Progress<Void> {
-        let retry = try oneOf(Set([false, true]))
+        let retry = try #oneOf(Set([false, true]))
         if retry {
             choosing[id] = !choosing[id]!
             return .pending
@@ -71,7 +71,7 @@ package struct BoulangerModel {
         if unchecked[id]!.isEmpty {
             return .completed(maxima[id]!)
         } else {
-            let other = try oneOf(unchecked[id]!)
+            let other = try #oneOf(unchecked[id]!)
             unchecked[id]!.remove(other)
             if numbers[other]! > maxima[id]! {
                 maxima[id] = numbers[other]!
@@ -82,9 +82,9 @@ package struct BoulangerModel {
 
     @TLAName("e3")
     @Step private mutating func chooseTicket(_ id: Int, above maximum: Int) throws -> Progress<Void> {
-        let retry = try oneOf(Set([false, true]))
+        let retry = try #oneOf(Set([false, true]))
         if retry {
-            let ticket = try oneOf(tickets)
+            let ticket = try #oneOf(tickets)
             numbers[id] = ticket
             return .pending
         } else {
@@ -95,7 +95,7 @@ package struct BoulangerModel {
 
     @TLAName("e4")
     @Step private mutating func finishChoosing(_ id: Int) throws -> Progress<Void> {
-        let retry = try oneOf(Set([false, true]))
+        let retry = try #oneOf(Set([false, true]))
         if retry {
             choosing[id] = !choosing[id]!
             return .pending
@@ -111,9 +111,9 @@ package struct BoulangerModel {
         if unchecked[id]!.isEmpty {
             return nil
         } else {
-            let other = try oneOf(unchecked[id]!)
+            let other = try #oneOf(unchecked[id]!)
             nextMembers[id] = other
-            try require(!choosing[other]!)
+            try #when(!choosing[other]!)
             previous[id] = -1
             return nextMembers[id]!
         }
@@ -139,9 +139,9 @@ package struct BoulangerModel {
 
     @TLAName("exit")
     @Step private mutating func releaseTicket(_ id: Int) throws -> Progress<Void> {
-        let retry = try oneOf(Set([false, true]))
+        let retry = try #oneOf(Set([false, true]))
         if retry {
-            let ticket = try oneOf(tickets)
+            let ticket = try #oneOf(tickets)
             numbers[id] = ticket
             return .pending
         } else {

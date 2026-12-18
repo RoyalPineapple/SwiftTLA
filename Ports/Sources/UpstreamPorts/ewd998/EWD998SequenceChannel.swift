@@ -22,10 +22,10 @@ package struct EWD998SequenceChannel {
 
     init(n: Int) {
         self.n = n
-        active = anyOf(Dictionary.all(from: 0..<n, to: [true, false]))
-        color = anyOf(Dictionary.all(from: 0..<n, to: Color.allCases))
+        active = #anyOf(Dictionary.all(from: 0..<n, to: [true, false]))
+        color = #anyOf(Dictionary.all(from: 0..<n, to: Color.allCases))
         counter = Dictionary(uniqueKeysWithValues: (0..<n).map { node in (node, 0) })
-        inbox = anyOf(Set((0..<n).map { holder in Self.initialInbox(n, tokenHolder: holder) }))
+        inbox = #anyOf(Set((0..<n).map { holder in Self.initialInbox(n, tokenHolder: holder) }))
     }
 
     static func initialInbox(_ count: Int, tokenHolder: Int) -> [Int: [Message]] {
@@ -40,21 +40,21 @@ package struct EWD998SequenceChannel {
     @Assumption var validPopulation: Bool { n > 0 }
 
     @TLAName("InitiateProbe") @Action mutating func initiate() throws {
-        let index = try oneOf(0..<inbox[0]!.count)
+        let index = try #oneOf(0..<inbox[0]!.count)
         let message = inbox[0]![index]
-        try require(message.secondValue != nil)
+        try #when(message.secondValue != nil)
         let token = message.secondValue!
-        try require(token.color == .black || color[0]! == .black || counter[0]! + token.q != 0)
+        try #when(token.color == .black || color[0]! == .black || counter[0]! + token.q != 0)
         inbox[n - 1]!.append(OneOf<Payload, Token>.second(Token(type: "tok", q: 0, color: .white)))
         inbox[0]!.remove(at: index)
         color[0] = .white
     }
 
     @TLAName("PassToken") @Action mutating func pass(@In(\Self.passers) i: Int) throws {
-        try require(!active[i]!)
-        let index = try oneOf(0..<inbox[i]!.count)
+        try #when(!active[i]!)
+        let index = try #oneOf(0..<inbox[i]!.count)
         let message = inbox[i]![index]
-        try require(message.secondValue != nil)
+        try #when(message.secondValue != nil)
         let token = message.secondValue!
         let forwarded = Token(type: "tok", q: token.q + counter[i]!, color: color[i]! == .black ? .black : token.color)
         inbox[i - 1]!.append(OneOf<Payload, Token>.second(forwarded))
@@ -65,15 +65,15 @@ package struct EWD998SequenceChannel {
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiate, .pass]) }
 
     @TLAName("SendMsg") @Action mutating func send(@In(\Self.nodes) i: Int) throws {
-        try require(active[i]!)
-        let recipient = try oneOf(nodes.filter { $0 != i })
+        try #when(active[i]!)
+        let recipient = try #oneOf(nodes.filter { $0 != i })
         counter[i] = counter[i]! + 1
         inbox[recipient]!.append(OneOf<Payload, Token>.first(Payload(type: "pl")))
     }
 
     @TLAName("RecvMsg") @Action mutating func receive(@In(\Self.nodes) i: Int) throws {
-        let index = try oneOf(0..<inbox[i]!.count)
-        try require(inbox[i]![index].firstValue != nil)
+        let index = try #oneOf(0..<inbox[i]!.count)
+        try #when(inbox[i]![index].firstValue != nil)
         counter[i] = counter[i]! - 1
         color[i] = .black
         active[i] = true
@@ -81,7 +81,7 @@ package struct EWD998SequenceChannel {
     }
 
     @TLAName("Deactivate") @Action mutating func deactivate(@In(\Self.nodes) i: Int) throws {
-        try require(active[i]!)
+        try #when(active[i]!)
         active[i] = false
     }
 
@@ -117,7 +117,7 @@ package struct EWD998SequenceChannel {
             }
     }
 
-    var tokenPosition: Pair<Int, Int> { choose(from: tokenPositions) { _ in true } }
+    var tokenPosition: Pair<Int, Int> { #choose(from: tokenPositions) { _ in true } }
     var token: Token { inbox[tokenPosition.first]![tokenPosition.second].secondValue! }
     var projectedToken: RingToken { RingToken(pos: tokenPosition.first, q: token.q, color: token.color) }
 

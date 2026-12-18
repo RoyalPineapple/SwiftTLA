@@ -11,13 +11,13 @@ package struct SplitCounter {
     @TLAName("tmp") private(set) package var savedCounter: [Int: Int] = [1: 0, 2: 0]
 
     @TLAName("GetCounter") @Action mutating func read(@In(1...2) thread: Int) throws {
-        try require(phase[thread]! == "start")
+        try #when(phase[thread]! == "start")
         phase[thread] = "inc"
         savedCounter[thread] = counter
     }
 
     @TLAName("IncCounter") @Action mutating func write(@In(1...2) thread: Int) throws {
-        try require(phase[thread]! == "inc")
+        try #when(phase[thread]! == "inc")
         phase[thread] = "done"
         counter = savedCounter[thread]! + 1
     }

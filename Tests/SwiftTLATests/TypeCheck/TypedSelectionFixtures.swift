@@ -15,7 +15,7 @@ struct IncreasingSelection {
     }
 
     @Step private mutating func advance() {
-        cursor = choose(from: Set<Int>([1, 2, 3])) { $0 > cursor }
+        cursor = #choose(from: Set<Int>([1, 2, 3])) { $0 > cursor }
     }
 }
 
@@ -30,7 +30,7 @@ struct ClosedMissingSelection {
     }
 
     @Step private mutating func advance() {
-        cursor = choose(from: Set<Int>([1])) { _ in false }
+        cursor = #choose(from: Set<Int>([1])) { _ in false }
     }
 }
 
@@ -44,7 +44,7 @@ struct MissingStringSelection {
     }
 
     @Step private mutating func select() {
-        selected = choose(from: Set<FormalString>(["alpha"])) { _ in false }
+        selected = #choose(from: Set<FormalString>(["alpha"])) { _ in false }
     }
 }
 
@@ -58,7 +58,7 @@ struct NestedMissingSelection {
     }
 
     @Step private mutating func advance() {
-        cursor = choose(from: Set<Int>([1])) { _ in false } + 1
+        cursor = #choose(from: Set<Int>([1])) { _ in false } + 1
     }
 }
 
@@ -67,7 +67,7 @@ struct AggregateMissingSelection {
     private(set) var selected: [Int] = []
 
     @Action mutating func select() {
-        selected = [choose(from: Set<Int>([1])) { _ in false }, 0]
+        selected = [#choose(from: Set<Int>([1])) { _ in false }, 0]
     }
 }
 
@@ -82,7 +82,7 @@ struct NestedOverflowSelection {
     }
 
     @Step private mutating func advance() {
-        cursor = choose(from: Set<Int>([9_223_372_036_854_775_807])) { _ in true } + 1
+        cursor = #choose(from: Set<Int>([9_223_372_036_854_775_807])) { _ in true } + 1
     }
 }
 
@@ -96,7 +96,7 @@ struct BooleanSelection {
     }
 
     @Step private mutating func select() {
-        flag = choose(from: Set<Bool>([true, false])) { _ in true }
+        flag = #choose(from: Set<Bool>([true, false])) { _ in true }
     }
 }
 
@@ -116,7 +116,7 @@ struct EnumSelection {
     }
 
     @Step private mutating func select() {
-        selected = choose(from: Set<Mode>([Mode.zed, Mode.alpha])) { _ in true }
+        selected = #choose(from: Set<Mode>([Mode.zed, Mode.alpha])) { _ in true }
     }
 }
 
@@ -130,7 +130,7 @@ struct StringSelection {
     }
 
     @Step private mutating func select() {
-        selected = choose(from: Set<FormalString>(["zed", "alpha"])) { _ in true }
+        selected = #choose(from: Set<FormalString>(["zed", "alpha"])) { _ in true }
     }
 }
 
@@ -144,7 +144,7 @@ struct CanonicalUnicodeStringSelection {
     }
 
     @Step private mutating func select() {
-        selected = choose(from: Set<FormalString>(["é", "z"])) { _ in true }
+        selected = #choose(from: Set<FormalString>(["é", "z"])) { _ in true }
     }
 }
 
@@ -154,7 +154,7 @@ struct StateDependentUnicodeStringSelection {
     private(set) var selected: FormalString = "é"
 
     @Action mutating func select() {
-        selected = choose(from: candidates) { _ in true }
+        selected = #choose(from: candidates) { _ in true }
     }
 }
 
@@ -168,14 +168,14 @@ struct SequenceSelection {
     }
 
     @Step private mutating func select() {
-        selected = choose(from: Set<[Int]>([[2], [1, 0], [1]])) { _ in true }
+        selected = #choose(from: Set<[Int]>([[2], [1, 0], [1]])) { _ in true }
     }
 }
 
 /// Only the start with `attempt` set reaches the pick that finds no member.
 @TLAModel
 struct ConditionalSelectionFailure {
-    private(set) var attempt: Bool = anyOf([false, true])
+    private(set) var attempt: Bool = #anyOf([false, true])
     private(set) var selected: Int = 0
 
     @Process("conditionalSelectionFailure")
@@ -185,7 +185,7 @@ struct ConditionalSelectionFailure {
 
     @Step private mutating func select() {
         if attempt {
-            selected = choose(from: Set<Int>([1])) { _ in false }
+            selected = #choose(from: Set<Int>([1])) { _ in false }
         } else {
             selected = 2
         }
@@ -203,7 +203,7 @@ struct ConditionalChoiceConditionFailure {
     }
 
     @Step private mutating func select() {
-        if choose(from: Set<Bool>([true]), where: { _ in false }) {
+        if #choose(from: Set<Bool>([true])) { _ in false } {
             selected = 1
         } else {
             selected = 2
@@ -222,7 +222,7 @@ struct DynamicSequenceSelection {
     }
 
     @Step private mutating func select() {
-        selected = choose(from: candidates) { _ in true }
+        selected = #choose(from: candidates) { _ in true }
     }
 }
 
@@ -237,6 +237,6 @@ struct DynamicBooleanSequenceSelection {
     }
 
     @Step private mutating func select() {
-        selected = choose(from: candidates) { _ in true }
+        selected = #choose(from: candidates) { _ in true }
     }
 }

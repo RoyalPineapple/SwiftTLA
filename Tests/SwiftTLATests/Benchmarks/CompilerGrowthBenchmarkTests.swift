@@ -47,8 +47,8 @@ private struct GrowthSample: Sendable {
                 """
             } + [add]
         }
-        let branches = flags.map { "var \($0): Bool = anyOf(Set([false, true]))" }.joined(separator: "\n")
-        let statements = (["require(ready)"] + body).joined(separator: "\n")
+        let branches = flags.map { "var \($0): Bool = #anyOf(Set([false, true]))" }.joined(separator: "\n")
+        let statements = (["#when(ready)"] + body).joined(separator: "\n")
         let steps = actions.map { name in
             let annotation = axis == .actions ? "@Step " : "@Action "
             return "\(annotation)mutating func \(name)() {\n\(statements)\n}"
@@ -70,8 +70,8 @@ private struct GrowthSample: Sendable {
 
             @TLAModel
             struct GrowthMachine {
-                var value: Int = anyOf(Set([0, 1, 2, 3, 9_223_372_036_854_775_807]))
-                var ready: Bool = anyOf(Set([false, true]))
+                var value: Int = #anyOf(Set([0, 1, 2, 3, 9_223_372_036_854_775_807]))
+                var ready: Bool = #anyOf(Set([false, true]))
                 \(branches)
                 \(process)
                 \(steps)

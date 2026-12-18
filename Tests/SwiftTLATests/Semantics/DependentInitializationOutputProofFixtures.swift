@@ -8,8 +8,8 @@ struct DependentInitializationOutputProofModel {
     private(set) var choice: Int
 
     init() {
-        seed = anyOf(0...1)
-        choice = anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([0, 1]))
+        seed = #anyOf(0...1)
+        choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([0, 1]))
     }
 
     @Process("proof", label: "DependentInitializationOutputProofModel")

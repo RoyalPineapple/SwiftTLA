@@ -1481,7 +1481,7 @@ extension ParserSession {
         }
         var scope: TypedFacadeScope
         var parsed: [AlgorithmStatementModel] = []
-        /// A `let` binds the rest of its block: to one value, or to each element of a `oneOf` source.
+        /// A `let` binds the rest of its block: to one value, or to each element of a `#oneOf` source.
         var bindings: [(prefix: [AlgorithmStatementModel], name: String, value: StateExpr, chooses: Bool)] = []
         var position = 0
         var statement: CodeBlockItemSyntax?
@@ -1658,7 +1658,7 @@ extension ParserSession {
                 continue
             }
             let construct: AlgorithmSourceConstruct
-            if let helpers, let reference = ModelPrimitive.require.call(in: call.calledExpression)
+            if let helpers, let reference = ModelPrimitive.when.call(in: call.calledExpression)
                 ?? ModelPrimitive.assert.call(in: call.calledExpression) {
                 do {
                     try helpers.primitives.validate(reference, at: call.calledExpression,
@@ -1667,8 +1667,8 @@ extension ParserSession {
                     algorithmSourceDiagnostic = error
                     return fail(block)
                 }
-                construct = reference.primitive == .require ? .whenCondition : .assert
-                if reference.primitive == .require, let argument = call.arguments.first,
+                construct = reference.primitive == .when ? .whenCondition : .assert
+                if reference.primitive == .when, let argument = call.arguments.first,
                    let field = swiftAssumptionField(argument.expression, scope: block.scope), field.type == .bool {
                     recordSwiftOperation(.guardField(field.field.name), at: argument.expression)
                 }
@@ -1772,7 +1772,7 @@ extension ParserSession {
         return .set(target: target, value: value)
     }
 
-    /// For `let x = oneOf(s)`, evaluate the rest of the block once for every member of `s`.
+    /// For `let x = #oneOf(s)`, evaluate the rest of the block once for every member of `s`.
     private func parseChoiceLet(
         _ declaration: VariableDeclSyntax, scope: TypedFacadeScope, primitives: ModelPrimitiveBindings?
     ) throws(SourceParseDiagnostic) -> (name: String, source: StateExpr, shape: CompiledValueType?)? {
@@ -1795,7 +1795,7 @@ extension ParserSession {
         try (primitives ?? .init(model: nil)).oneOfArgument(in: expression) { scope.containsBinding(named: $0) }
     }
 
-    /// The members `oneOf(s)` chooses among, for any Swift collection `s`: a set as it is, a range of integers as
+    /// The members `#oneOf(s)` chooses among, for any Swift collection `s`: a set as it is, a range of integers as
     /// the formal range, an array as the set of its elements.
     func choiceDomain(_ syntax: ExprSyntax, scope: TypedFacadeScope) -> (domain: StateExpr, element: CompiledValueType)? {
         guard let value = decodeTypedFacadeValue(syntax, scope: scope) else { return nil }

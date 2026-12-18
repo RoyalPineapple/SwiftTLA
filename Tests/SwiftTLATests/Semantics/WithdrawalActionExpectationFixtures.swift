@@ -7,7 +7,7 @@ struct WithdrawalAccount {
     private(set) var balance = 20
 
     @Action mutating func withdraw(@In(9...10) amount: Int) throws {
-        try require(balance >= amount)
+        try #when(balance >= amount)
         if shortDebit {
             balance -= 9
         } else {

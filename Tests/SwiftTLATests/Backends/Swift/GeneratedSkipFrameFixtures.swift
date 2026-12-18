@@ -7,7 +7,7 @@ struct GeneratedSkipFrameModel {
     private(set) var value: Int = 0
 
     @Action mutating func stay() throws {
-        try require(true)
+        try #when(true)
     }
 
     @TLAName("Preserved") @Invariant var preserved: Bool { value == 0 }

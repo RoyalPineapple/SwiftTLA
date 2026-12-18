@@ -12,7 +12,7 @@ struct AdmissionGate {
     var phase: SharedPhase = SharedPhase.available
 
     @Action mutating func admit() throws {
-        try require(phase == SharedPhase.available)
+        try #when(phase == SharedPhase.available)
         phase = SharedPhase.occupied
     }
 }
@@ -22,7 +22,7 @@ struct ReleaseGate {
     var phase: SharedPhase = SharedPhase.occupied
 
     @Action mutating func release() throws {
-        try require(phase == SharedPhase.occupied)
+        try #when(phase == SharedPhase.occupied)
         phase = SharedPhase.available
     }
 }

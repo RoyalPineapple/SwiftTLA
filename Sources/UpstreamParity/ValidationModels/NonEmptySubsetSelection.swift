@@ -11,16 +11,16 @@ package struct NonEmptySubsetSelectionModel: Sendable {
 
     init(members: Set<Int>) {
         self.members = members
-        selectedKeys = anyOf(Set.all(subsetsOf: members).filter { subset in !subset.isEmpty })
+        selectedKeys = #anyOf(Set.all(subsetsOf: members).filter { subset in !subset.isEmpty })
     }
 
     @Action mutating func keep() throws {
-        try require(pc == .keep)
+        try #when(pc == .keep)
         pc = .done
     }
 
     @TLAName("Terminating") @Action mutating func terminating() throws {
-        try require(pc == .done)
+        try #when(pc == .done)
     }
 
     package static func scenarios() throws -> [Machine.ValidationScenario] {

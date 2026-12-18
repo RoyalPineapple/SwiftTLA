@@ -51,35 +51,35 @@ package struct DijkstraScholtenModel {
     }
 
     @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.processes) process: Node) throws {
-        try require(active[process]!)
-        let peer = try oneOf(processes)
+        try #when(active[process]!)
+        let peer = try #oneOf(processes)
         let edge = [process, peer]
-        try require(edges.contains(edge))
+        try #when(edges.contains(edge))
         awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! + 1
         messages[edge] = messages[edge]! + 1
     }
 
     @TLAName("SendAck") @Action mutating func sendAcknowledgment(@In(\Self.processes) process: Node) throws {
-        let peer = try oneOf(processes)
+        let peer = try #oneOf(processes)
         let edge = [peer, process]
-        try require(edges.contains(edge))
-        try require(awaitingReply[edge]! > 0)
+        try #when(edges.contains(edge))
+        try #when(awaitingReply[edge]! > 0)
         // Test neutrality after the acknowledgment using the pre-step counters.
         let neutralAfterAck = awaitingReply[edge]! == 1 && !active[process]! && edges.allSatisfy { other in
             (other[1] != process || other == edge || awaitingReply[other]! == 0)
                 && (other[0] != process || awaitingAcknowledgment[other]! == 0)
         }
-        try require(edge != parentEdge[process]! || awaitingReply[edge]! > 1 || neutralAfterAck)
+        try #when(edge != parentEdge[process]! || awaitingReply[edge]! > 1 || neutralAfterAck)
         if neutralAfterAck { parentEdge[process] = [Node]() }
         awaitingReply[edge] = awaitingReply[edge]! - 1
         acknowledgments[edge] = acknowledgments[edge]! + 1
     }
 
     @TLAName("RcvMsg") @Action mutating func receiveMessage(@In(\Self.processes) process: Node) throws {
-        let peer = try oneOf(processes)
+        let peer = try #oneOf(processes)
         let edge = [peer, process]
-        try require(edges.contains(edge))
-        try require(messages[edge]! > 0)
+        try #when(edges.contains(edge))
+        try #when(messages[edge]! > 0)
         if Self.neutral(process, active: active, edges: edges,
                         awaitingReply: awaitingReply, awaitingAcknowledgment: awaitingAcknowledgment) {
             parentEdge[process] = edge
@@ -90,16 +90,16 @@ package struct DijkstraScholtenModel {
     }
 
     @TLAName("RcvAck") @Action mutating func receiveAcknowledgment(@In(\Self.processes) process: Node) throws {
-        let peer = try oneOf(processes)
+        let peer = try #oneOf(processes)
         let edge = [process, peer]
-        try require(edges.contains(edge))
-        try require(acknowledgments[edge]! > 0)
+        try #when(edges.contains(edge))
+        try #when(acknowledgments[edge]! > 0)
         acknowledgments[edge] = acknowledgments[edge]! - 1
         awaitingAcknowledgment[edge] = awaitingAcknowledgment[edge]! - 1
     }
 
     @TLAName("Idle") @Action mutating func becomeIdle(@In(\Self.processes) process: Node) throws {
-        try require(active[process]!)
+        try #when(active[process]!)
         active[process] = false
     }
 

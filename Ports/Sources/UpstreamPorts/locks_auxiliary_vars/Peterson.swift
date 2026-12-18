@@ -46,39 +46,39 @@ package struct PetersonModel {
 
     @TLAName("a0") @Action mutating func noncriticalSection(process: Process) throws {
         let number = Self.processNumber(process)
-        try require(pc[number]! == .outside)
+        try #when(pc[number]! == .outside)
         pc[number] = .raising
     }
 
     @TLAName("a1") @Action mutating func raiseInterestFlag(process: Process) throws {
         let number = Self.processNumber(process)
-        try require(pc[number]! == .raising)
+        try #when(pc[number]! == .raising)
         interested[process] = true
         pc[number] = .yielding
     }
 
     @TLAName("a2") @Action mutating func giveOtherProcessPriority(process: Process) throws {
         let number = Self.processNumber(process)
-        try require(pc[number]! == .yielding)
+        try #when(pc[number]! == .yielding)
         turn = Self.otherProcess(process)
         pc[number] = .waiting
     }
 
     @TLAName("a3") @Action mutating func awaitPermissionToEnter(process: Process) throws {
         let number = Self.processNumber(process)
-        try require(pc[number]! == .waiting && (!interested[Self.otherProcess(process)]! || turn == process))
+        try #when(pc[number]! == .waiting && (!interested[Self.otherProcess(process)]! || turn == process))
         pc[number] = .critical
     }
 
     @TLAName("cs") @Action mutating func criticalSection(process: Process) throws {
         let number = Self.processNumber(process)
-        try require(pc[number]! == .critical)
+        try #when(pc[number]! == .critical)
         pc[number] = .clearing
     }
 
     @TLAName("a4") @Action mutating func clearInterestFlag(process: Process) throws {
         let number = Self.processNumber(process)
-        try require(pc[number]! == .clearing)
+        try #when(pc[number]! == .clearing)
         interested[process] = false
         pc[number] = .outside
     }

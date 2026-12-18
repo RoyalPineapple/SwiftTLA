@@ -13,7 +13,7 @@ struct Dispatcher {
     fileprivate(set) var sent = 0
 
     @Action mutating func post() throws {
-        try require(sent < 2)
+        try #when(sent < 2)
         sent += 1
         effects.job()
     }
@@ -35,7 +35,7 @@ struct Worker {
     }
 
     @Step private mutating func start() throws {
-        try require(jobs > 0)
+        try #when(jobs > 0)
         jobs -= 1
     }
 
@@ -71,13 +71,13 @@ struct FlatOffice {
     private(set) var done = 0
 
     @Action mutating func post() throws {
-        try require(sent < 2)
+        try #when(sent < 2)
         sent += 1
         waiting += 1
     }
 
     @Action mutating func deliver() throws {
-        try require(waiting > 0)
+        try #when(waiting > 0)
         waiting -= 1
         jobs += 1
     }
@@ -88,7 +88,7 @@ struct FlatOffice {
     }
 
     @Step private mutating func start() throws {
-        try require(jobs > 0)
+        try #when(jobs > 0)
         jobs -= 1
     }
 

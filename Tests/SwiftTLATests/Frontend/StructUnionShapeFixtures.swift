@@ -29,7 +29,7 @@ struct UnionResultInitialization {
 
     init(useString: Bool) {
         self.useString = useString
-        participants = anyOf(Dictionary.all(from: [1], to: Self.starts(useString)))
+        participants = #anyOf(Dictionary.all(from: [1], to: Self.starts(useString)))
     }
 
     static func tag(_ useString: Bool) -> Tag {
@@ -41,7 +41,7 @@ struct UnionResultInitialization {
     }
 
     @TLAName("Stay") @Action mutating func stay() throws {
-        try require(true)
+        try #when(true)
     }
 }
 
@@ -73,12 +73,12 @@ struct NestedUnionPresence {
     }
 
     @TLAName("Read") @Action mutating func read() throws {
-        try require(Self.canRead(entry))
+        try #when(Self.canRead(entry))
         entry = Entry.second(Empty(missing: true))
     }
 
     @TLAName("Reset") @Action mutating func reset() throws {
-        try require(entry.secondValue != nil && entry.firstValue == nil)
+        try #when(entry.secondValue != nil && entry.firstValue == nil)
         entry = Entry.first(Number(value: 3))
     }
 }

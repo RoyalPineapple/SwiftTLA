@@ -31,23 +31,23 @@ package struct TuringVotingModel {
     }
 
     @TLAName("IncreaseMaxBal") @Action mutating func increase(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int) throws {
-        try require(b > maxBal[a]!)
+        try #when(b > maxBal[a]!)
         maxBal[a] = b
     }
 
     @TLAName("VoteFor") @Action mutating func vote(@In(\Self.acceptors) a: Member, @In(\Self.ballots) b: Int, @In(\Self.values) v: Choice) throws {
-        try require(maxBal[a]! <= b)
-        try require(!votes[a]!.contains { vote in vote.first == b })
-        try require(acceptors.allSatisfy { other in
+        try #when(maxBal[a]! <= b)
+        try #when(!votes[a]!.contains { vote in vote.first == b })
+        try #when(acceptors.allSatisfy { other in
             other == a || votes[other]!.allSatisfy { prior in prior.first != b || prior.second == v }
         })
-        let quorum = try oneOf(quorums)
-        try require(quorum.allSatisfy { member in maxBal[member]! >= b })
+        let quorum = try #oneOf(quorums)
+        try #when(quorum.allSatisfy { member in maxBal[member]! >= b })
         let priorBallots = (-1...(b - 1)).filter { c in
             c == -1 || quorum.contains { member in votes[member]!.contains(Pair(first: c, second: v)) }
         }
         let observedBallots = Set(quorum.flatMap { member in votes[member]!.map { prior in prior.first } })
-        try require(priorBallots.contains { c in !observedBallots.contains { prior in c < prior && prior < b } })
+        try #when(priorBallots.contains { c in !observedBallots.contains { prior in c < prior && prior < b } })
         votes[a]!.insert(Pair(first: b, second: v))
         maxBal[a] = b
     }

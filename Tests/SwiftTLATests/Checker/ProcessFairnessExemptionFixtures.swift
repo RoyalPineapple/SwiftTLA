@@ -92,7 +92,7 @@ struct WaitingLockModel {
     }
 
     @Step private mutating func grantBob(_ member: Int) throws {
-        try require(!bobOwns)
+        try #when(!bobOwns)
         bobOwns = true
     }
 

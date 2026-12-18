@@ -25,7 +25,7 @@ struct CandidateSafetySimulationModel {
     private(set) var value: Int = 2
 
     @Action mutating func choose() throws {
-        let selected = try oneOf(0...1)
+        let selected = try #oneOf(0...1)
         value = selected
     }
 

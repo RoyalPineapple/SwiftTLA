@@ -63,7 +63,7 @@ package struct GeneratedSurface: Sendable {
         package var state: [String]
         /// The stored `@Control` properties, in the order the loading initializer takes them.
         package var controls: [String] = []
-        /// Whether a stored property's written start calls `anyOf`. Swift evaluates that start in every initializer of
+        /// Whether a stored property's written start calls `#anyOf`. Swift evaluates that start in every initializer of
         /// the struct, the loading one too, so the machine gives it a value to choose.
         package var defaultsChoose = false
         /// The `@Action` methods by Swift name.

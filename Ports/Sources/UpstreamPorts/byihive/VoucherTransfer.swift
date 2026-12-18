@@ -86,91 +86,91 @@ package struct VoucherTransferModel {
     @TLAName("VTPRcvPrepared") @Action mutating func providerRecordsPreparedPair(
         @In(\Self.participants) sourceHolder: Participant,
         @In(\Self.participants) destinationHolder: Participant) throws {
-        try require(allVouchersAreValid)
-        try require(allLifecyclesAreWorking)
-        try require(transactionProviderState == ProviderPhase.initial)
-        try require(messages.contains(Message.first(SourcePrepared(type: MessageKind.prepared, vsh: sourceHolder))))
-        try require(messages.contains(Message.second(OtherMessage.first(DestinationPrepared(type: MessageKind.prepared, vdh: destinationHolder)))))
+        try #when(allVouchersAreValid)
+        try #when(allLifecyclesAreWorking)
+        try #when(transactionProviderState == ProviderPhase.initial)
+        try #when(messages.contains(Message.first(SourcePrepared(type: MessageKind.prepared, vsh: sourceHolder))))
+        try #when(messages.contains(Message.second(OtherMessage.first(DestinationPrepared(type: MessageKind.prepared, vdh: destinationHolder)))))
         preparedParticipants.insert(sourceHolder)
         preparedParticipants.insert(destinationHolder)
     }
 
     @TLAName("VTPTransfer") @Action mutating func providerTransfer(@In(\Self.vouchers) voucher: Voucher) throws {
-        try require(voucherStatus[voucher]! == VoucherStatus.valid)
-        try require(lifecyclePhase[voucher]! == LifecyclePhase.working)
-        try require(transactionProviderState == ProviderPhase.initial)
-        try require(preparedParticipants == participants)
+        try #when(voucherStatus[voucher]! == VoucherStatus.valid)
+        try #when(lifecyclePhase[voucher]! == LifecyclePhase.working)
+        try #when(transactionProviderState == ProviderPhase.initial)
+        try #when(preparedParticipants == participants)
         transactionProviderState = ProviderPhase.done
         messages.insert(transferMessage)
     }
 
     @TLAName("VTPAbort") @Action mutating func providerAbort(@In(\Self.vouchers) voucher: Voucher) throws {
-        try require(voucherStatus[voucher]! == VoucherStatus.valid)
-        try require(lifecyclePhase[voucher]! == LifecyclePhase.working)
-        try require(transactionProviderState == ProviderPhase.initial)
+        try #when(voucherStatus[voucher]! == VoucherStatus.valid)
+        try #when(lifecyclePhase[voucher]! == LifecyclePhase.working)
+        try #when(transactionProviderState == ProviderPhase.initial)
         transactionProviderState = ProviderPhase.done
         messages.insert(abortMessage)
     }
 
     @TLAName("SHPrepare") @Action mutating func sourcePrepare(@In(\Self.sourceHolders) sourceHolder: Participant) throws {
-        try require(allVouchersAreValid)
-        try require(allLifecyclesAreWorking)
-        try require(sourceHolderState[sourceHolder]! == ParticipantPhase.holding)
+        try #when(allVouchersAreValid)
+        try #when(allLifecyclesAreWorking)
+        try #when(sourceHolderState[sourceHolder]! == ParticipantPhase.holding)
         sourceHolderState[sourceHolder] = ParticipantPhase.prepared
         messages.insert(Message.first(SourcePrepared(type: MessageKind.prepared, vsh: sourceHolder)))
     }
 
     @TLAName("SHChooseToAbort") @Action mutating func sourceChooseToAbort(@In(\Self.sourceHolders) sourceHolder: Participant) throws {
-        try require(allVouchersAreValid)
-        try require(allLifecyclesAreWorking)
-        try require(sourceHolderState[sourceHolder]! == ParticipantPhase.holding)
+        try #when(allVouchersAreValid)
+        try #when(allLifecyclesAreWorking)
+        try #when(sourceHolderState[sourceHolder]! == ParticipantPhase.holding)
         sourceHolderState[sourceHolder] = ParticipantPhase.aborted
     }
 
     @TLAName("SHRcvTransferMsg") @Action mutating func sourceReceivesTransfer(@In(\Self.sourceHolders) sourceHolder: Participant) throws {
-        try require(allVouchersAreValid)
-        try require(allLifecyclesAreWorking)
-        try require(sourceHolderState[sourceHolder]! == ParticipantPhase.holding)
-        try require(messages.contains(transferMessage))
+        try #when(allVouchersAreValid)
+        try #when(allLifecyclesAreWorking)
+        try #when(sourceHolderState[sourceHolder]! == ParticipantPhase.holding)
+        try #when(messages.contains(transferMessage))
         sourceHolderState[sourceHolder] = ParticipantPhase.transferred
     }
 
     @TLAName("SHRcvAbortMsg") @Action mutating func sourceReceivesAbort(@In(\Self.sourceHolders) sourceHolder: Participant) throws {
-        try require(allVouchersAreValid)
-        try require(allLifecyclesAreWorking)
-        try require(sourceHolderState[sourceHolder]! == ParticipantPhase.holding)
-        try require(messages.contains(abortMessage))
+        try #when(allVouchersAreValid)
+        try #when(allLifecyclesAreWorking)
+        try #when(sourceHolderState[sourceHolder]! == ParticipantPhase.holding)
+        try #when(messages.contains(abortMessage))
         sourceHolderState[sourceHolder] = ParticipantPhase.aborted
     }
 
     @TLAName("DHPrepare") @Action mutating func destinationPrepare(@In(\Self.destinationHolders) destinationHolder: Participant) throws {
-        try require(allVouchersAreValid)
-        try require(allLifecyclesAreWorking)
-        try require(destinationHolderState[destinationHolder]! == ParticipantPhase.waiting)
+        try #when(allVouchersAreValid)
+        try #when(allLifecyclesAreWorking)
+        try #when(destinationHolderState[destinationHolder]! == ParticipantPhase.waiting)
         destinationHolderState[destinationHolder] = ParticipantPhase.prepared
         messages.insert(Message.second(OtherMessage.first(DestinationPrepared(type: MessageKind.prepared, vdh: destinationHolder))))
     }
 
     @TLAName("DHChooseToAbort") @Action mutating func destinationChooseToAbort(@In(\Self.destinationHolders) destinationHolder: Participant) throws {
-        try require(allVouchersAreValid)
-        try require(allLifecyclesAreWorking)
-        try require(destinationHolderState[destinationHolder]! == ParticipantPhase.waiting)
+        try #when(allVouchersAreValid)
+        try #when(allLifecyclesAreWorking)
+        try #when(destinationHolderState[destinationHolder]! == ParticipantPhase.waiting)
         destinationHolderState[destinationHolder] = ParticipantPhase.aborted
     }
 
     @TLAName("DHRcvTransferMsg") @Action mutating func destinationReceivesTransfer(@In(\Self.destinationHolders) destinationHolder: Participant) throws {
-        try require(allVouchersAreValid)
-        try require(allLifecyclesAreWorking)
-        try require(destinationHolderState[destinationHolder]! == ParticipantPhase.waiting)
-        try require(messages.contains(transferMessage))
+        try #when(allVouchersAreValid)
+        try #when(allLifecyclesAreWorking)
+        try #when(destinationHolderState[destinationHolder]! == ParticipantPhase.waiting)
+        try #when(messages.contains(transferMessage))
         destinationHolderState[destinationHolder] = ParticipantPhase.holding
     }
 
     @TLAName("DHRcvAbortMsg") @Action mutating func destinationReceivesAbort(@In(\Self.destinationHolders) destinationHolder: Participant) throws {
-        try require(allVouchersAreValid)
-        try require(allLifecyclesAreWorking)
-        try require(destinationHolderState[destinationHolder]! == ParticipantPhase.waiting)
-        try require(messages.contains(abortMessage))
+        try #when(allVouchersAreValid)
+        try #when(allLifecyclesAreWorking)
+        try #when(destinationHolderState[destinationHolder]! == ParticipantPhase.waiting)
+        try #when(messages.contains(abortMessage))
         destinationHolderState[destinationHolder] = ParticipantPhase.aborted
     }
 

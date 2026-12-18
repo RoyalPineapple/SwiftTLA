@@ -19,18 +19,18 @@ struct Phone {
     fileprivate(set) var state: PhoneState = .idle
 
     @Action mutating func tapPair() throws {
-        try require(state == .idle)
+        try #when(state == .idle)
         state = .waiting
         effects.pairRequest()
     }
 
     @Action mutating func paired() throws {
-        try require(state == .waiting)
+        try #when(state == .waiting)
         state = .paired
     }
 
     @Action mutating func rejected() throws {
-        try require(state == .waiting)
+        try #when(state == .waiting)
         state = .idle
     }
 }
@@ -46,19 +46,19 @@ struct Device {
     fileprivate(set) var state: DeviceState = .free
 
     @Action mutating func pairRequested() throws {
-        try require(state == .free)
+        try #when(state == .free)
         state = .checking
         effects.check()
     }
 
     @Action mutating func allowed() throws {
-        try require(state == .checking)
+        try #when(state == .checking)
         state = .bound
         effects.accepted()
     }
 
     @Action mutating func denied() throws {
-        try require(state == .checking)
+        try #when(state == .checking)
         state = .free
         effects.refused()
     }
@@ -88,7 +88,7 @@ struct ReadingMeter {
     fileprivate(set) var ticks = 0
 
     @Action mutating func tick() throws {
-        try require(ticks < 2)
+        try #when(ticks < 2)
         ticks += 1
         effects.reading(value: ticks)
     }
@@ -112,7 +112,7 @@ struct Bell {
     fileprivate(set) var presses = 0
 
     @Action mutating func press() throws {
-        try require(presses < 2)
+        try #when(presses < 2)
         presses += 1
         effects.ring()
     }
@@ -123,7 +123,7 @@ struct Lamp {
     fileprivate(set) var lit = false
 
     @Action mutating func light() throws {
-        try require(!lit)
+        try #when(!lit)
         lit = true
     }
 }

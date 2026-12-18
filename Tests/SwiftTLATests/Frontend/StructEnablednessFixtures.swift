@@ -10,12 +10,12 @@ struct EnablednessCounter {
     var canMove: Bool { isEnabled(.next) }
 
     @TLAName("Raise") @Action mutating func raise(@In(1...2) to target: Int) throws {
-        try require(value == 0 && target > 1)
+        try #when(value == 0 && target > 1)
         value = target
     }
 
     @TLAName("Finish") @Action mutating func next() throws {
-        try require(value == 2)
+        try #when(value == 2)
         value = 3
     }
 
@@ -39,7 +39,7 @@ struct EnablednessSignal {
     private(set) var gate = false
 
     @TLAName("Accept") @Action mutating func receive(from signal: Signal) throws {
-        try require(signal == .ready && !gate)
+        try #when(signal == .ready && !gate)
         gate = true
     }
 

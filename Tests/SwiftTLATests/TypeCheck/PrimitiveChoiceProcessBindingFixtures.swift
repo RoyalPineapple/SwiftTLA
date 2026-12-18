@@ -3,14 +3,14 @@ import SwiftTLAMacros
 
 @TLAModel
 struct QualifiedChoiceBindingModel {
-    private(set) var value: Int = SwiftTLA.anyOf([0, 1])
+    private(set) var value: Int = #anyOf([0, 1])
 
     private func oneOf(named value: Int) -> Int { value }
 
     @Action
     mutating func choose() throws {
-        let selected = try SwiftTLA.oneOf([2, 4])
-        if try SwiftTLA.oneOf([false, true]) {
+        let selected = try #oneOf([2, 4])
+        if try #oneOf([false, true]) {
             value = selected
         } else {
             value = oneOf(named: 7)

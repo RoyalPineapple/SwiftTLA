@@ -8,9 +8,9 @@ struct OrderedCandidateChoices {
     private(set) var previous: Int = -1
 
     @Action mutating func pick() throws {
-        let selected = try oneOf(1...2)
-        let other = try oneOf(1...2)
-        try require(selected != 2 || other != 1)
+        let selected = try #oneOf(1...2)
+        let other = try #oneOf(1...2)
+        try #when(selected != 2 || other != 1)
         previous = first
         first = selected
         second = other

@@ -47,25 +47,25 @@ package struct TransactionalKeyValueStoreModel {
     @Symmetry var transactionSymmetry: Set<Transaction> { transactions }
 
     @TLAName("OpenTx") @Action mutating func open(@In(\Self.transactions) transaction: Transaction) throws {
-        try require(!openTransactions.contains(transaction))
+        try #when(!openTransactions.contains(transaction))
         openTransactions.insert(transaction)
         snapshots[transaction] = store
     }
 
     // The published Next chooses an open transaction internally for every remaining operation.
     @TLAName("Next") @Action mutating func advanceOpenTransaction() throws {
-        let transaction = try oneOf(openTransactions)
-        let operation = try oneOf(Operation.allCases)
+        let transaction = try #oneOf(openTransactions)
+        let operation = try #oneOf(Operation.allCases)
         switch operation {
         case .write:
-            let key = try oneOf(keys)
-            let value = try oneOf(values)
-            try require(snapshots[transaction]![key]! != value)
+            let key = try #oneOf(keys)
+            let value = try #oneOf(values)
+            try #when(snapshots[transaction]![key]! != value)
             snapshots[transaction]![key] = value
             written[transaction]!.insert(key)
         case .delete:
-            let key = try oneOf(keys)
-            try require(snapshots[transaction]![key]! != .absent)
+            let key = try #oneOf(keys)
+            try #when(snapshots[transaction]![key]! != .absent)
             snapshots[transaction]![key] = .absent
             written[transaction]!.insert(key)
         case .abort:
@@ -74,7 +74,7 @@ package struct TransactionalKeyValueStoreModel {
             written[transaction] = Set<Key>()
             missed[transaction] = Set<Key>()
         case .commit:
-            try require(missed[transaction]!.intersection(written[transaction]!).isEmpty)
+            try #when(missed[transaction]!.intersection(written[transaction]!).isEmpty)
             store = Dictionary(uniqueKeysWithValues: keys.map { key in
                 (key, written[transaction]!.contains(key) ? snapshots[transaction]![key]! : store[key]!)
             })

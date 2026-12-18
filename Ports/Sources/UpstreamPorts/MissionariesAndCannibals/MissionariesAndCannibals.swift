@@ -38,14 +38,14 @@ package struct MissionariesAndCannibalsModel {
 
     /// The banks are safe when cannibals there do not outnumber missionaries, unless no missionary is there.
     @TLAName("Next") @Action mutating func crossRiver() throws {
-        let passengers = try oneOf(Set.all(subsetsOf: people[boat]!))
-        try require((1...2).contains(passengers.count))
+        let passengers = try #oneOf(Set.all(subsetsOf: people[boat]!))
+        try #when((1...2).contains(passengers.count))
         let other: Bank = boat == .east ? .west : .east
         let departing = people[boat]!.subtracting(passengers)
         let arriving = people[other]!.union(passengers)
-        try require(departing.isSubset(of: cannibals)
+        try #when(departing.isSubset(of: cannibals)
             || departing.intersection(cannibals).count <= departing.intersection(missionaries).count)
-        try require(arriving.isSubset(of: cannibals)
+        try #when(arriving.isSubset(of: cannibals)
             || arriving.intersection(cannibals).count <= arriving.intersection(missionaries).count)
         people[boat] = departing
         people[other] = arriving

@@ -11,21 +11,21 @@ struct SymmetricBoundary {
         static let finiteValues: [Self] = [.a, .b]
     }
 
-    private(set) var owner: Member = anyOf(Member.allCases)
+    private(set) var owner: Member = #anyOf(Member.allCases)
     private(set) var stage: Int = 0
 
     @Action mutating func advance(member: Member) throws {
-        try require(owner == member && stage == 0)
+        try #when(owner == member && stage == 0)
         stage = 1
     }
 
     @Action mutating func outside(member: Member) throws {
-        try require(owner == member && stage == 0)
+        try #when(owner == member && stage == 0)
         stage = 2
     }
 
     @Action mutating func reverse(member: Member) throws {
-        try require(owner == member && stage == 1)
+        try #when(owner == member && stage == 1)
         stage = 0
     }
 

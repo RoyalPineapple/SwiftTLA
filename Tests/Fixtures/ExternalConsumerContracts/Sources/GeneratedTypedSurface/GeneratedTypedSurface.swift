@@ -22,7 +22,7 @@ public struct GeneratedTypedSurface: Sendable {
   ])
 
   @Action mutating func advance() throws {
-    try require(value < 1)
+    try #when(value < 1)
     value = packet.count + 1
     packet.count += 1
     packet.ready = true
@@ -87,7 +87,7 @@ struct SparseDictionarySurface {
 
   private(set) var values: Slots = [0: 7, 2: 9]
   private(set) var flags: Flags = [0: true, 2: false]
-  private(set) var value: Int = anyOf(1...2)
+  private(set) var value: Int = #anyOf(1...2)
 
   static var initial: State { .init(values: [0: 7, 2: 9], flags: [0: true, 2: false], value: 2) }
 

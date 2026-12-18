@@ -34,42 +34,42 @@ package struct GuerraouiAtomicCommitModel {
         self.processCount = processCount
         yesVotesReceived = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
         noVotesReceived = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, 0) })
-        phases = anyOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
-        suspectsFailure = anyOf(Dictionary.all(from: 1...processCount, to: [false, true]))
+        phases = #anyOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
+        suspectsFailure = #anyOf(Dictionary.all(from: 1...processCount, to: [false, true]))
     }
 
     @TLAName("Next") @Action mutating func advanceOneProcess() throws {
-        let process = try oneOf(processes)
+        let process = try #oneOf(processes)
         let phase = phases[process]!
-        let move = try oneOf(Move.allCases)
+        let move = try #oneOf(Move.allCases)
         switch move {
         case .crash:
-            try require(phase != .byz)
+            try #when(phase != .byz)
             faultyYesVotes = phase == .yes ? faultyYesVotes + 1 : faultyYesVotes
             faultyNoVotes = phase == .no ? faultyNoVotes + 1 : faultyNoVotes
             phases[process] = .byz
         case .receiveYes:
-            try require(phase == .sent && yesVotesReceived[process]! < yesVotesSent + faultyYesVotes)
+            try #when(phase == .sent && yesVotesReceived[process]! < yesVotesSent + faultyYesVotes)
             yesVotesReceived[process] = yesVotesReceived[process]! + 1
         case .receiveNo:
-            try require(phase == .sent && noVotesReceived[process]! < noVotesSent + faultyNoVotes)
+            try #when(phase == .sent && noVotesReceived[process]! < noVotesSent + faultyNoVotes)
             noVotesReceived[process] = noVotesReceived[process]! + 1
         case .sendYes:
-            try require(phase == .yes && !suspectsFailure[process]!)
+            try #when(phase == .yes && !suspectsFailure[process]!)
             yesVotesSent += 1
             phases[process] = .sent
         case .sendNo:
-            try require(phase == .no && !suspectsFailure[process]!)
+            try #when(phase == .no && !suspectsFailure[process]!)
             noVotesSent += 1
             phases[process] = .sent
         case .suspectFailure:
-            try require((phase == .yes || phase == .no) && suspectsFailure[process]!)
+            try #when((phase == .yes || phase == .no) && suspectsFailure[process]!)
             phases[process] = .abort
         case .abortOnNo:
-            try require(phase == .sent && noVotesReceived[process]! > 0)
+            try #when(phase == .sent && noVotesReceived[process]! > 0)
             phases[process] = .abort
         case .commit:
-            try require(phase == .sent && noVotesReceived[process]! == 0 && yesVotesReceived[process]! >= processCount)
+            try #when(phase == .sent && noVotesReceived[process]! == 0 && yesVotesReceived[process]! >= processCount)
             phases[process] = .commit
         case .stutter:
             break

@@ -18,14 +18,14 @@ struct RecordActionParameterModel {
     @Action mutating func conflicting() throws {
         let first = Packet(count: 1, ready: false)
         let second = Packet(count: 2, ready: false)
-        try require(first == second)
+        try #when(first == second)
         packet = first
     }
 
     @Action mutating func matching() throws {
         let first = Packet(count: 1, ready: false)
         let second = Packet(count: 1, ready: false)
-        try require(first == second)
+        try #when(first == second)
         packet = first
     }
 

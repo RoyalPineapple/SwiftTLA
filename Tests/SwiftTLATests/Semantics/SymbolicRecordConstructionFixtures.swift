@@ -20,7 +20,7 @@ struct SymbolicRecordConstructionModel {
     }
 
     @Action mutating func advance() throws {
-        try require(packet.payload.value < 4)
+        try #when(packet.payload.value < 4)
         let saved = packet
         packet = Packet(payload: Payload(value: saved.payload.value + 1), ready: true)
     }

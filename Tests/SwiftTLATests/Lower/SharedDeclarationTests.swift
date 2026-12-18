@@ -29,13 +29,13 @@ struct SharedDeclarationTests {
             var tickets: Set<SharedTicket> = []
 
             @Action mutating func start() throws {
-                try require(phase == SharedPhase.idle)
+                try #when(phase == SharedPhase.idle)
                 phase = SharedPhase.busy
                 tickets.insert(SharedTicket(owner: SharedPhase.busy, count: 1))
             }
 
             @Action mutating func stop() throws {
-                try require(phase == SharedPhase.busy)
+                try #when(phase == SharedPhase.busy)
                 phase = SharedPhase.idle
             }
         }
@@ -146,7 +146,7 @@ struct SharedDeclarationTests {
                 }
 
                 @Action mutating func measure() throws {
-                    try require(Self.limit(reading) == 0)
+                    try #when(Self.limit(reading) == 0)
                     reading = SharedReading.level(amount: 1, limit: 3)
                 }
             }
@@ -193,7 +193,7 @@ struct SharedDeclarationTests {
                 var count = 0
                 @Action mutating func tick() throws {
                     let SharedPhase = 0...2
-                    try require(SharedPhase.contains(count + 1))
+                    try #when(SharedPhase.contains(count + 1))
                     count += 1
                 }
             }

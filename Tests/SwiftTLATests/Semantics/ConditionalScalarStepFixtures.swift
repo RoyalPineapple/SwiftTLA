@@ -9,9 +9,9 @@ import SwiftTLAMacros
 struct ConditionalScalarScan {
     package let input: [Int]
 
-    private(set) var cursor: Int = anyOf(0...1)
-    private(set) var total: Int = anyOf(Set([0, 3, 9_223_372_036_854_775_807]))
-    private(set) var bound: Int = anyOf(0...3)
+    private(set) var cursor: Int = #anyOf(0...1)
+    private(set) var total: Int = #anyOf(Set([0, 3, 9_223_372_036_854_775_807]))
+    private(set) var bound: Int = #anyOf(0...3)
     private(set) var parked: Int = 0
 
     @Process("scan", label: "ConditionalScalarScan")
@@ -39,7 +39,7 @@ struct ConditionalScalarScan {
     }
 
     @Step private mutating func settle() throws {
-        try require(total > 0)
+        try #when(total > 0)
         total += total
         parked = input[bound - 1]
     }

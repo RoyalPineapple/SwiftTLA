@@ -23,14 +23,14 @@ package struct MajorityModel {
     init(choices: Set<Element>, maximumLength: Int) {
         self.choices = choices
         self.maximumLength = maximumLength
-        votes = anyOf(Array.all(of: choices, counts: 0...maximumLength))
-        candidate = anyOf(choices)
+        votes = #anyOf(Array.all(of: choices, counts: 0...maximumLength))
+        candidate = #anyOf(choices)
     }
 
     @Assumption var validInputs: Bool { !choices.isEmpty && maximumLength >= 0 }
 
     @TLAName("Next") @Action mutating func next() throws {
-        try require(nextVote <= votes.count)
+        try #when(nextVote <= votes.count)
         let vote = votes[nextVote - 1]
         if balance == 0 {
             candidate = vote

@@ -20,8 +20,8 @@ package struct ConsensusModel {
 
     // The published translation has one repeating label and no program counter.
     @Fair @TLAName("Next") @Action mutating func choose() throws {
-        try require(chosen.isEmpty)
-        let value = try oneOf(choices)
+        try #when(chosen.isEmpty)
+        let value = try #oneOf(choices)
         chosen.insert(value)
     }
 

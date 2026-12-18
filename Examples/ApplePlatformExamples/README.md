@@ -52,7 +52,7 @@ display and enabled actions for the buttons.
 The policy changes one guard in `begin`:
 
 ```swift
-try require(!reserveFirst || pending.isEmpty)
+try #when(!reserveFirst || pending.isEmpty)
 ```
 
 With **No reservation**, this guard always passes. With **Reserve before payment**, nobody else can start
@@ -89,7 +89,7 @@ Start in [BluetoothLink.swift](Sources/Bluetooth/BluetoothLink.swift), at the mo
 
 ```swift
 @Action mutating func beginDiscovery() throws {
-    try require(phase == .connected)
+    try #when(phase == .connected)
     phase = .discovering
     effects.discoverServices()
 }

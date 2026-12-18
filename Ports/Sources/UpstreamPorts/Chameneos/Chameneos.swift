@@ -42,7 +42,7 @@ package struct ChameneosModel {
         self.creatureCount = creatureCount
         self.faded = faded
         self.empty = empty
-        chameneoses = anyOf(Dictionary.all(from: 1...creatureCount, to: Set<CreatureState>([
+        chameneoses = #anyOf(Dictionary.all(from: 1...creatureCount, to: Set<CreatureState>([
             Pair(first: Color.first(Hue.blue), second: 0),
             Pair(first: Color.first(Hue.red), second: 0),
             Pair(first: Color.first(Hue.yellow), second: 0),
@@ -53,8 +53,8 @@ package struct ChameneosModel {
     @Assumption var validPopulation: Bool { meetingLimit > 0 && creatureCount > 0 }
 
     @TLAName("Next") @Action mutating func next() throws {
-        let creature = try oneOf(creatureIDs)
-        try require(chameneoses[creature]!.first != fadedColor)
+        let creature = try #oneOf(creatureIDs)
+        try #when(chameneoses[creature]!.first != fadedColor)
         // A later Next must choose a different creature to complete the meeting.
         if meetingPlace == emptyPlace {
             if numMeetings < meetingLimit {
@@ -63,11 +63,11 @@ package struct ChameneosModel {
                 chameneoses[creature] = Pair(first: fadedColor, second: chameneoses[creature]!.second)
             }
         } else {
-            try require(meetingPlace != WaitingPlace.first(creature))
+            try #when(meetingPlace != WaitingPlace.first(creature))
             let waiting = meetingPlace.firstValue!
             let myColor = chameneoses[creature]!.first.firstValue!
             let otherColor = chameneoses[waiting]!.first.firstValue!
-            let newColor = myColor == otherColor ? myColor : choose(from: Self.initialColors) { color in
+            let newColor = myColor == otherColor ? myColor : #choose(from: Self.initialColors) { color in
                 color != myColor && color != otherColor
             }
             meetingPlace = emptyPlace

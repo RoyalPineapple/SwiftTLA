@@ -14,8 +14,8 @@ package struct PrisonersModel {
     @TLAName("Prisoner") package let prisoners: Set<PrisonerID>
     @TLAName("Counter") package let designatedCounter: PrisonerID
 
-    private(set) package var switchAUp: Bool = anyOf([false, true])
-    private(set) package var switchBUp: Bool = anyOf([false, true])
+    private(set) package var switchAUp: Bool = #anyOf([false, true])
+    private(set) package var switchBUp: Bool = #anyOf([false, true])
     private(set) package var timesSwitched: [PrisonerID: Int]
     private(set) package var count = 0
 
@@ -59,7 +59,7 @@ package struct PrisonersModel {
     static func sum(_ counts: [PrisonerID: Int], _ members: Set<PrisonerID>) -> Int {
         func total(_ remaining: Set<PrisonerID>) -> Int {
             guard !remaining.isEmpty else { return 0 }
-            let prisoner = choose(from: remaining) { _ in true }
+            let prisoner = #choose(from: remaining) { _ in true }
             return counts[prisoner]! + total(remaining.subtracting(Set([prisoner])))
         }
         return total(members)

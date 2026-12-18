@@ -6,17 +6,17 @@ struct GroundedLasso {
     private(set) var phase: Int = 0
 
     @Action mutating func enter() throws {
-        try require(phase == 0)
+        try #when(phase == 0)
         phase = 1
     }
 
     @Action mutating func move(@In(Set<Int>([1, 2])) from source: Int) throws {
-        try require(phase == source)
+        try #when(phase == source)
         phase = 3 - source
     }
 
     @Action mutating func escape() throws {
-        try require(phase == 2)
+        try #when(phase == 2)
         phase = 3
     }
 

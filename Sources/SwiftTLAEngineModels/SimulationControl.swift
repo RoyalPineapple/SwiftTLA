@@ -39,110 +39,110 @@ struct SimulationControl {
     @Assumption var positiveMaximumDepth: Bool { maximumDepth > 0 }
 
     @Action mutating func admitInitial() throws {
-        try require(phase == .admitting)
+        try #when(phase == .admitting)
         eligible = true
     }
 
     @Action mutating func initialViolation() throws {
-        try require(phase == .admitting)
+        try #when(phase == .admitting)
         phase = .reporting
         result = .violation
     }
 
     @Action mutating func initialFailure() throws {
-        try require(phase == .admitting)
+        try #when(phase == .admitting)
         phase = .done
         outcome = .failed
     }
 
     @Action mutating func finishAdmission() throws {
-        try require(phase == .admitting && eligible)
+        try #when(phase == .admitting && eligible)
         phase = .ready
     }
 
     @Action mutating func noInitialStates() throws {
-        try require(phase == .admitting && !eligible)
+        try #when(phase == .admitting && !eligible)
         phase = .done
         outcome = .noInitialStates
     }
 
     @Action mutating func startTrace() throws {
-        try require(phase == .ready)
+        try #when(phase == .ready)
         phase = .walking
         result = .none
         depth = 0
     }
 
     @Action mutating func step() throws {
-        try require(phase == .walking && depth < maximumDepth)
+        try #when(phase == .walking && depth < maximumDepth)
         depth += 1
     }
 
     @Action mutating func successorViolation() throws {
-        try require(phase == .walking && depth < maximumDepth)
+        try #when(phase == .walking && depth < maximumDepth)
         phase = .reporting
         result = .violation
         tracesDone += 1
     }
 
     @Action mutating func deadlock() throws {
-        try require(phase == .walking && depth < maximumDepth)
+        try #when(phase == .walking && depth < maximumDepth)
         phase = .reporting
         result = .deadlock
         tracesDone += 1
     }
 
     @Action mutating func deadEnd() throws {
-        try require(phase == .walking && depth < maximumDepth)
+        try #when(phase == .walking && depth < maximumDepth)
         phase = .finishing
         result = .deadEnd
     }
 
     @Action mutating func reachMaximumDepth() throws {
-        try require(phase == .walking && depth == maximumDepth)
+        try #when(phase == .walking && depth == maximumDepth)
         phase = .finishing
         result = .maximumDepth
     }
 
     @Action mutating func walkFailure() throws {
-        try require(phase == .walking && depth < maximumDepth)
+        try #when(phase == .walking && depth < maximumDepth)
         phase = .done
         outcome = .failed
     }
 
     @Action mutating func finishInconclusive() throws {
-        try require(phase == .finishing)
+        try #when(phase == .finishing)
         phase = .reporting
         tracesDone += 1
     }
 
     @Action mutating func temporalViolation() throws {
-        try require(phase == .finishing)
+        try #when(phase == .finishing)
         phase = .reporting
         result = .temporalViolation
         tracesDone += 1
     }
 
     @Action mutating func finishFailure() throws {
-        try require(phase == .finishing)
+        try #when(phase == .finishing)
         phase = .done
         outcome = .failed
     }
 
     @Action mutating func reportFailure() throws {
-        try require(phase == .reporting)
+        try #when(phase == .reporting)
         phase = .done
         outcome = .failed
     }
 
     @Action mutating func continueRun() throws {
-        try require(phase == .reporting && tracesDone < traceCount
+        try #when(phase == .reporting && tracesDone < traceCount
             && (result == .maximumDepth || result == .deadEnd))
         phase = .ready
     }
 
     @Action mutating func returnResult() throws {
-        try require(phase == .reporting && (tracesDone == traceCount
+        try #when(phase == .reporting && (tracesDone == traceCount
             || (result != .maximumDepth && result != .deadEnd)))
         phase = .done
         outcome = .returned

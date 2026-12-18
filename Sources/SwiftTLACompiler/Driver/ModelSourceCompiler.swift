@@ -316,6 +316,7 @@ package enum ModelSourceCompiler {
         compile: (TLASpec) throws -> (LoweredModule, Evidence)
     ) throws -> (model: MacroCompilation, evidence: Evidence) {
         try AuthoredSwiftSource.requireComplete(declaration)
+        try ModelWordSyntax.rejectOldSpellings(in: declaration)
         if let throwing = ThrowingActionSyntax(declaration) {
             return try verifiedModel(throwing.declaration, linked: linked,
                 armLocation: armLocation.map { locate in { locate(throwing.original(of: $0), throwing.original(of: $1)) } },

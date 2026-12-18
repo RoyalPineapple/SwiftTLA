@@ -32,7 +32,7 @@ package struct DijkstraMutexModel {
         self.processes = processes
         outsideProtocol = Dictionary(uniqueKeysWithValues: processes.map { process in (process, true) })
         outsideFinalCheck = Dictionary(uniqueKeysWithValues: processes.map { process in (process, true) })
-        preferredProcess = anyOf(processes)
+        preferredProcess = #anyOf(processes)
         temporary = Dictionary(uniqueKeysWithValues: processes.map { process in
             (process, OneOf<TemporaryInitial, ActiveTemporary>.first(TemporaryInitial.notAssigned))
         })
@@ -110,7 +110,7 @@ package struct DijkstraMutexModel {
         if remaining.isEmpty {
             return .completed(true)
         } else {
-            let peer = try oneOf(remaining)
+            let peer = try #oneOf(remaining)
             let peers = remaining.subtracting(Set([peer]))
             let pending: ActiveTemporary = OneOf<Process, Set<Process>>.second(peers)
             temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(pending)

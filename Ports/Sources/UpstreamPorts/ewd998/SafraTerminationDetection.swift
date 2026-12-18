@@ -26,11 +26,11 @@ package struct SafraTerminationDetectionModel {
 
     init(n: Int) {
         self.n = n
-        active = anyOf(Dictionary.all(from: 0..<n, to: [true, false]))
-        color = anyOf(Dictionary.all(from: 0..<n, to: Color.allCases))
+        active = #anyOf(Dictionary.all(from: 0..<n, to: [true, false]))
+        color = #anyOf(Dictionary.all(from: 0..<n, to: Color.allCases))
         counter = Dictionary(uniqueKeysWithValues: (0..<n).map { node in (node, 0) })
         pending = Dictionary(uniqueKeysWithValues: (0..<n).map { node in (node, 0) })
-        token = anyOf(Set((0..<n).map { position in Token(pos: position, q: 0, color: Color.black) }))
+        token = #anyOf(Set((0..<n).map { position in Token(pos: position, q: 0, color: Color.black) }))
     }
 
     var nodes: Range<Int> { 0..<n }
@@ -39,13 +39,13 @@ package struct SafraTerminationDetectionModel {
     @Assumption var validPopulation: Bool { n > 0 }
 
     @TLAName("InitiateProbe") @Action mutating func initiateProbe() throws {
-        try require(token.pos == 0 && (token.color == .black || color[0]! == .black || counter[0]! + token.q > 0))
+        try #when(token.pos == 0 && (token.color == .black || color[0]! == .black || counter[0]! + token.q > 0))
         token = Token(pos: n - 1, q: 0, color: .white)
         color[0] = .white
     }
 
     @TLAName("PassToken") @Action mutating func passToken(@In(\Self.passers) node: Int) throws {
-        try require(!active[node]! && token.pos == node)
+        try #when(!active[node]! && token.pos == node)
         token = Token(pos: node - 1, q: token.q + counter[node]!, color: color[node]! == .black ? .black : token.color)
         color[node] = .white
     }
@@ -53,15 +53,15 @@ package struct SafraTerminationDetectionModel {
     @Fairness var probing: FairnessRule<Action> { .weak(anyOf: [.initiateProbe, .passToken]) }
 
     @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) sender: Int) throws {
-        try require(active[sender]!)
-        let recipient = try oneOf(nodes)
-        try require(recipient != sender)
+        try #when(active[sender]!)
+        let recipient = try #oneOf(nodes)
+        try #when(recipient != sender)
         counter[sender] = counter[sender]! + 1
         pending[recipient] = pending[recipient]! + 1
     }
 
     @TLAName("RecvMsg") @Action mutating func receiveMessage(@In(\Self.nodes) recipient: Int) throws {
-        try require(pending[recipient]! > 0)
+        try #when(pending[recipient]! > 0)
         pending[recipient] = pending[recipient]! - 1
         counter[recipient] = counter[recipient]! - 1
         color[recipient] = .black
@@ -69,7 +69,7 @@ package struct SafraTerminationDetectionModel {
     }
 
     @TLAName("Deactivate") @Action mutating func deactivate(@In(\Self.nodes) node: Int) throws {
-        try require(active[node]!)
+        try #when(active[node]!)
         active[node] = false
     }
 

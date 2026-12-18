@@ -10,7 +10,7 @@ struct ReachabilityCounter {
     private(set) var count: Int = 0
 
     @Action mutating func advance() throws {
-        try require(count < 2)
+        try #when(count < 2)
         count += 1
     }
 

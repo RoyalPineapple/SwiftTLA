@@ -12,12 +12,12 @@ package struct TwoPhaseModel {
     private(set) package var x = 0
 
     @TLAName("ProducerStep") @Action mutating func produce() throws {
-        try require(p == c)
+        try #when(p == c)
         p = (p + 1) % 2
     }
 
     @TLAName("ConsumerStep") @Action mutating func consume() throws {
-        try require(p != c)
+        try #when(p != c)
         c = (c + 1) % 2
     }
 

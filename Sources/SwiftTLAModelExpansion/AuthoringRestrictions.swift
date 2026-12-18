@@ -53,6 +53,7 @@ package enum AuthoringRestrictions {
         case stepPlacement = "step-placement"
         case unawaitedStep = "unawaited-step"
         case stepCall = "step-call"
+        case startingValuePlacement = "starting-value-placement"
     }
 
     package struct Message: DiagnosticMessage {
@@ -103,6 +104,7 @@ private struct Pass {
         checkUnorderedIteration(steps)
         checkStepMarks(awaited)
         checkStepCalls(awaited)
+        checkStartingValues()
     }
 
     private mutating func report(
@@ -307,27 +309,51 @@ private struct Pass {
         }
     }
 
-    // MARK: Rule 5: an action, a step or a procedure does not call an action.
+    // MARK: Rule 5: an action, a step or a procedure does not call an action, directly or through helpers.
     //
     // Only an action of the model itself counts: `mute()` or `self.mute()`. An action of a member the model holds,
     // `right.mute()`, is the member's step taken inside this one, and the checked model takes it the same way.
+    // A helper is any other method of the model. A helper that the action, step or procedure calls, at any depth,
+    // runs inside the same step, so an action it calls is refused too.
 
     private mutating func checkActionCalls(_ steps: [FunctionDeclSyntax]) {
         let actions = actionNames
         guard !actions.isEmpty else { return }
         let callers: [(FunctionDeclSyntax, String)] = functions.filter { marked($0.attributes, "Action") }.map { ($0, "@Action") }
             + steps.filter { !marked($0.attributes, "Process") }.map { ($0, "process step") }
+        let rooted = Set(callers.map { $0.0.id })
+        let helpers = Dictionary(grouping: functions.filter { !rooted.contains($0.id) && !marked($0.attributes, "Action") }) {
+            $0.name.sourceIdentifierName
+        }
+        var reported: Set<SyntaxIdentifier> = []
         for (caller, kind) in callers {
-            guard let body = caller.body else { continue }
-            let calls = OwnCalls(viewMode: .sourceAccurate)
-            calls.walk(body)
-            for call in calls.calls where actions.contains(call.name) {
-                report(.actionCallsAction, at: call.node,
-                    "The \(kind) `\(caller.name.text)` calls the @Action `\(call.name)`, so one step of the shipped "
-                        + "machine is two steps of the checked one. Move the shared work into a private method that "
-                        + "is not an @Action, and call that.")
+            // The helpers this caller reaches, each with the helper that called it, and the calls in each body.
+            var reached: Set<SyntaxIdentifier> = [caller.id]
+            var work: [(function: FunctionDeclSyntax, via: String?)] = [(caller, nil)]
+            while let (function, via) = work.popLast() {
+                guard let body = function.body else { continue }
+                let calls = OwnCalls(viewMode: .sourceAccurate)
+                calls.walk(body)
+                for call in calls.calls {
+                    if actions.contains(call.name) {
+                        guard reported.insert(call.node.id).inserted else { continue }
+                        report(.actionCallsAction, at: call.node, Self.actionCallMessage(
+                            caller: caller.name.text, kind: kind, helper: via.map { _ in function.name.text }, action: call.name))
+                        continue
+                    }
+                    for helper in helpers[call.name] ?? [] where reached.insert(helper.id).inserted {
+                        work.append((helper, function.name.text))
+                    }
+                }
             }
         }
+    }
+
+    private static func actionCallMessage(caller: String, kind: String, helper: String?, action: String) -> String {
+        let who = helper.map { "The helper `\($0)`, which the \(kind) `\(caller)` calls, directly or through other helpers," }
+            ?? "The \(kind) `\(caller)`"
+        return "\(who) calls the @Action `\(action)`, so one step of the shipped machine is two steps of the checked one. "
+            + "Move the shared work into a private method that is not an @Action, and call that."
     }
 
     // MARK: Rule 6: no unsafe pointers or unchecked references.
@@ -384,6 +410,28 @@ private struct Pass {
                     "This loop walks `\(name)`, a Set or Dictionary, in hash order, which can differ between two equal "
                         + "values, so the step can differ from the one the checker took. Iterate a sorted copy, such as "
                         + "`\(name).sorted()` or `\(name).keys.sorted()`.")
+            }
+        }
+    }
+
+    // MARK: Rule 8: `#anyOf` gives the values a stored state property starts from.
+    //
+    // The word's own macro sees only the declarations around it, where a stored property and a computed one look the
+    // same. Here the whole property is in view.
+
+    private mutating func checkStartingValues() {
+        for member in model.memberBlock.members {
+            guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
+            let isStatic = has(variable.modifiers, "static") || has(variable.modifiers, "class")
+            guard isStatic || !variable.bindings.allSatisfy(isStored) else { continue }
+            let words = StartingValueWords(viewMode: .sourceAccurate)
+            words.walk(variable)
+            let name = variable.bindings.first?.pattern.trimmedDescription ?? "this property"
+            let what = isStatic ? "a static property, which is not state" : "a computed property, which is not state"
+            for word in words.found {
+                report(.startingValuePlacement, at: word,
+                    "`#anyOf` gives the values a state property starts from, and `\(name)` is \(what). Write it as the "
+                        + "value of a stored property, `private(set) var ready = #anyOf(0...1)`, or in the model's `init`.")
             }
         }
     }
@@ -613,6 +661,16 @@ private final class OwnCalls: SyntaxVisitor {
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         if let name = ownCallName(node) { calls.append((name, node)) }
+        return .visitChildren
+    }
+}
+
+/// Every `#anyOf` inside a declaration.
+private final class StartingValueWords: SyntaxVisitor {
+    var found: [MacroExpansionExprSyntax] = []
+
+    override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
+        if node.macroName.text == "anyOf" { found.append(node) }
         return .visitChildren
     }
 }

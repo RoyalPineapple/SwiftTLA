@@ -7,7 +7,7 @@ struct UnitCounter {
 
     @Fair @TLAName("Increment") @Action
     mutating func increment() throws {
-        try require(count < 2)
+        try #when(count < 2)
         count += 1
     }
 }
@@ -18,12 +18,12 @@ struct DelayedCounter {
     private(set) var pending = false
 
     @TLAName("Read") @Action mutating func read() throws {
-        try require(!pending && count < 2)
+        try #when(!pending && count < 2)
         pending = true
     }
 
     @TLAName("Write") @Action mutating func write() throws {
-        try require(pending)
+        try #when(pending)
         count += 1
         pending = false
     }
@@ -43,7 +43,7 @@ struct BoundedUnitCounter {
     private(set) var value = 0
 
     @TLAName("Advance") @Action mutating func advance() throws {
-        try require(value < limit)
+        try #when(value < limit)
         value += 1
     }
 }
@@ -54,7 +54,7 @@ struct ConfiguredProjection {
     private(set) var number = 0
 
     @TLAName("Tick") @Action mutating func tick() throws {
-        try require(number < bound)
+        try #when(number < bound)
         number += 1
     }
 
@@ -70,12 +70,12 @@ struct PhasedUnitCounter {
     @Control private(set) var ready = false
 
     @TLAName("Read") @Action mutating func read() throws {
-        try require(!ready && count < 2)
+        try #when(!ready && count < 2)
         ready = true
     }
 
     @TLAName("Write") @Action mutating func write() throws {
-        try require(ready)
+        try #when(ready)
         ready = false
         count += 1
     }
@@ -87,7 +87,7 @@ struct MixedProjectionCounter {
     private(set) var pending = false
 
     @TLAName("Tick") @Action mutating func tick() throws {
-        try require(number < 2)
+        try #when(number < 2)
         if pending { number += 1 }
         pending = !pending
     }

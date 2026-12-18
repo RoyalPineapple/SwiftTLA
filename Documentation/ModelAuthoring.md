@@ -62,7 +62,7 @@ Ask three questions before accepting a language feature or a new spelling.
   independently derived expectation. Identify choices that only the checker can make.
 
 For example, Swift's `guard ready else { return }` returns from a function.
-SwiftTLA's `require(ready)` disables a transition when `ready` is false. An
+SwiftTLA's `#when(ready)` disables a transition when `ready` is false. An
 enabled action that leaves the state unchanged and a disabled action can look
 identical in a snapshot. They differ when checking whether the system is stuck.
 
@@ -71,7 +71,7 @@ Apply these rules when designing a feature, authoring a port, or reviewing a gen
 1. **Declare the machine once.** Write a `@TLAModel` struct. Stored variables hold state and uninitialized stored constants take configuration inputs. Declare independent transitions with `@Action`. When the order of steps matters, write a [process](#processes). SwiftTLA derives the `State`, `Action` and `Machine` types. The complete snapshot includes hidden control.
 2. **Carry Swift types through.** The state read from a machine and the actions sent to it have the author's types. Generic APIs should obtain `State`, `Action`, `Configuration`, and `Effects` from the model. Resolve the meaning of an operation once in typed IR. Use a distinct formal collection type where Swift equality would merge values that the model distinguishes.
 3. **Choose defaults by the values they admit.** With no parameters there is exactly one configuration, `EmptyModelConfiguration()`. With no effects there are zero request values, represented by `Never`. Both declarations can be omitted. An assumption-only module needs no invented state or action.
-4. **Show the control flow that changes the graph.** One synchronous step body is atomic. Later statements see earlier writes. A false `require` disables the current path. Each enabled choice contributes a possible successor. Preserve action arguments, fairness scope and trace labels.
+4. **Show the control flow that changes the graph.** One synchronous step body is atomic. Later statements see earlier writes. A false `#when` disables the current path. Each enabled choice contributes a possible successor. Preserve action arguments, fairness scope and trace labels.
 5. **Put external work on the transition that requests it.** Capture arguments at the authored line. Deliver ordered requests after a successful commit. Checking enabledness, exploring, replaying, or rejecting an action invokes no receiver. A framework callback re-enters as a typed action. See the [camera's cancellation step](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift).
 6. **Let the run choose its question.** A model owns the configuration type and the meaning of its predicates. A peer checks declaration supplies concrete values, selected claims, and expectations. Pass that same run to native checking and TLA+ export. See [the camera's selected checks](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift).
 7. **Preserve observable behavior across representations.** Compare complete initial states, labeled transitions, ordered requests, reached failures with their operands and preceding bindings, and selected checking outcomes. For an upstream port, keep the published configuration and document any representation mapping in the comparator. Report bounded runs with their limits. An exhaustive comparison establishes agreement for that configuration. Proving preservation for every accepted program also requires a checked connection to both compiler outputs.
@@ -244,7 +244,7 @@ iOS 18 or later, and on Linux.
 Use the generated machine's actions to advance a process. A process function
 called outside its machine stops the program. Calling a helper
 directly runs its ordinary Swift body and does not advance the generated
-machine. `oneOf` called outside a machine or a check also stops the program.
+machine. `#oneOf` called outside a machine or a check also stops the program.
 
 * A Boolean predicate is itself a step. Both results commit and select a
   continuation. A false guard inside the step instead discards the candidate.
@@ -268,7 +268,7 @@ machine. `oneOf` called outside a machine or a check also stops the program.
   members. Use `position[process] == .raiseFlag` to test a specific turn
   and `position[process] == .finished` to test completion. The generated machine owns
   this map, so a model cannot advance another process by assigning its position.
-* A false `require` publishes no successor for that branch. Application
+* A false `#when` publishes no successor for that branch. Application
   execution and native checking call the same step.
   The formal renderer consumes the same resolved program.
 
@@ -319,16 +319,16 @@ In the [Ticket Office](../Examples/ApplePlatformExamples/Sources/TicketBooking/T
 
 ```swift
 @Action mutating func begin(@In(Self.buyers) buyer: Int) throws {
-    try require(booked.isEmpty)
-    try require(!pending.contains(buyer))
-    try require(!reserveFirst || pending.isEmpty)
+    try #when(booked.isEmpty)
+    try #when(!pending.contains(buyer))
+    try #when(!reserveFirst || pending.isEmpty)
     pending.insert(buyer)
 }
 ```
 
 `Action.begin(buyer: 1)` is a bound action value. The checker enumerates the
 domain of the action family. Its arguments can depend on fixed configuration
-and constants. To choose against current state, use `let buyer = try oneOf(waiting)`
+and constants. To choose against current state, use `let buyer = try #oneOf(waiting)`
 inside the method. An empty choice contributes no successor. A set's choice
 order is not a source-order guarantee.
 
@@ -347,14 +347,14 @@ report without changing the action, property or field identity.
 Later statements see preceding updates in the same step. An ordinary local
 `let` keeps the value captured at its declaration, which lets two assignments
 swap state without an intermediate state becoming observable. A late
-`require` filters that path and discards all of its writes, because the method
+`#when` filters that path and discards all of its writes, because the method
 writes to a copy of the state. Application dispatch succeeds only when it
 selects a unique acceptable successor. A refused or ambiguous send commits
 nothing.
 
 A read of `table[key]!` requires `key` in the dictionary. For
 `table == [1: 8]`, the read at 1 produces 8. At 2 the read stops the program,
-as it does in ordinary Swift. A preceding false `require(key == 1)` disables
+as it does in ordinary Swift. A preceding false `#when(key == 1)` disables
 that path without evaluating the read. For example, [the boundary model](../Tests/SwiftTLATests/Frontend/LanguageExecutionBoundaryFixtures.swift)
 also distinguishes a choice from `1...limit` at 0 and 1. At 0 the modeled
 range is empty and the action has no successor. At 1 it has one candidate.
@@ -376,6 +376,32 @@ sender's effect to the receiving model's action. For a payload wire use the
 receiver's generated `Action.Delivery` member.
 [Camera model](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift) · [Paired models](Proposals/CheckingMachinesTogether.md)
 
+### The model words
+
+Four words are macros, so they stand out from plain Swift. Each expands to one
+call of a SwiftTLA function that the check and the machine run inside your
+compiled method, and the compiler reads the word itself for the formal meaning.
+
+| Word | Where it may stand | Meaning |
+| --- | --- | --- |
+| `try #when(condition)` | An `@Action`, a `@Step`, or a helper func they call | PlusCal's `when`: a false condition refuses the step, and none of its writes lands |
+| `let x = try #oneOf(values)` | Where `#when` may stand | Any member of a finite collection; the check tries each one |
+| `#anyOf(values)` | The value of a stored state `var`, or in the model's `init` | The values the property starts from; the check starts from each one |
+| `#choose(from: members) { test }` | Any model code | One fixed member that passes the test, TLA+ `CHOOSE`, the same in every run |
+
+`try` stays at the call: `#when` and `#oneOf` expand to throwing calls. Each
+word refuses a place where it has no meaning, at compile time: `#when` or
+`#oneOf` in a claim, a computed property, an `init`, the `@Process` function or
+an async procedure, or outside a model struct; `#anyOf` anywhere but a stored
+state property's value or the model's `init`. Write the test of `#choose` as a
+trailing closure. A collection must be finite: Swift itself refuses an open
+range such as `0...`, which is not a `Collection`. The one unbounded domain,
+`#anyOf(Array.all(of: alphabet))`, starts only from a supplied initial state.
+
+An `@Action` cannot call another `@Action` of the same model, directly or
+through helper funcs: one step of the shipped machine would be two steps of the
+checked one. An action of a member model, `member.act()`, may be called.
+
 ### PlusCal mapping
 
 | Swift authoring | Formal role |
@@ -383,23 +409,23 @@ receiver's generated `Action.Delivery` member.
 | `@Process` method | Sequential algorithm body, or a process family when its parameter has a domain |
 | `@Fair @Process(...)` or `@Fair(.strong) @Process(...)` on a family | `fair process` or `fair+ process`; each step marked `@Unfair @Step` gets a `:-` label |
 | Await of a `@Step` method | One labeled atomic step |
-| `try require(predicate)` | An enabling guard at the point where it appears |
+| `try #when(predicate)` | An enabling guard at the point where it appears |
 | Assignment | Sequential write in the reached turn |
-| `let value = try oneOf(domain)` | Choice of a member for the rest of the block |
-| `let value = choose(from: domain) { test }` | One fixed member that passes the test, the same in every run: TLA+ `CHOOSE` |
+| `let value = try #oneOf(domain)` | Choice of a member for the rest of the block |
+| `let value = #choose(from: domain) { test }` | One fixed member that passes the test, the same in every run: TLA+ `CHOOSE` |
 | Swift conditionals | A predicate selects one continuation |
 | An `async` method that awaits steps, and its steps | A formal procedure; awaiting it is a call and return with the procedure frame |
 | `Progress.pending` and `.completed` | Stay at the current turn or advance along the authored continuation |
 | `effects.name(...)` in a turn | Each request is bound where it is made; the turn assigns its whole list of requests once, on each path, before its control transfer |
 
-`choose(from:where:)` is the one way to pick a fixed member. Two equal Swift
+`#choose(from:) { }` is the one way to pick a fixed member. Two equal Swift
 sets can list their members in different orders, so `.first`,
 `.first(where:)` and `.first { … }` on a `Set` or `Dictionary` field (or its
 `keys` or `values`) is an error in a model body. An `Array` or a range has a
 defined order, so this error does not apply to it.
 
 Comma-separated conditions run from left to right. In
-`if ready, try oneOf(choices) { … } else { … }`, a false `ready` takes the
+`if ready, try #oneOf(choices) { … } else { … }`, a false `ready` takes the
 `else` branch once, even when `choices` is empty. If `ready` is true and
 the choice is empty, the action has no successor. This distinction also
 applies to a choice in an `else if` arm that an earlier arm skipped.
@@ -468,7 +494,7 @@ report the unavailable verdict.
 ### Constraints
 
 A constraint bounds the search. It limits which states and steps the checker
-explores, like a final `require` that only the checker sees. The machine's
+explores, like a final `#when` that only the checker sees. The machine's
 `send` never reads it. A state constraint is a `Bool` property that the checker
 reads in each state before it expands it:
 
@@ -548,7 +574,7 @@ checking. Compare unreduced graphs when the claim concerns complete snapshots.
 
 Stored `let` properties without defaults are configuration inputs. A model's
 initializer can set state from those inputs. Stored defaults supply one start.
-`anyOf` in a field initializer supplies a domain of legal starts, and an
+`#anyOf` in a field initializer supplies a domain of legal starts, and an
 invariant marked `@Initial` can constrain those starts. A preferred start
 selects a default for execution while the checker can still explore every legal
 start. The complete snapshot includes `@Control` fields and generated control.
@@ -847,8 +873,8 @@ observable contracts:
 
 | ID | Required check |
 | --- | --- |
-| AC-01 | A false leading `require` produces no successor, assignment, control transfer, or body-evaluation failure; a true guard preserves every enabled branch |
-| AC-02 | Nested `require` reads values at its position, including earlier assignments, and filters only its candidate branch; blocked candidates commit no partial updates |
+| AC-01 | A false leading `#when` produces no successor, assignment, control transfer, or body-evaluation failure; a true guard preserves every enabled branch |
+| AC-02 | Nested `#when` reads values at its position, including earlier assignments, and filters only its candidate branch; blocked candidates commit no partial updates |
 | AC-03 | With x initially 1, incrementing x then assigning y from x produces x = 2 and y = 2; repeated writes execute in order; explicit saved values support swaps; intermediate states are not observable |
 | AC-04 | Generated application dispatch and Swift exploration produce the same successors, disabled outcomes, ambiguity outcomes, and evaluation failures |
 | AC-05 | A reachability witness establishes existence; absence is reported only after complete exploration; neither result is confused with universal eventual progress |

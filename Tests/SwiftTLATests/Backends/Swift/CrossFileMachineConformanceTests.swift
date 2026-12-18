@@ -15,7 +15,7 @@ struct CrossFileMachineConformanceTests {
             var value = 0
 
             @Action mutating func choose(@In(Set([1, 2])) branch: Int) throws {
-                let selected = try oneOf(1...3)
+                let selected = try #oneOf(1...3)
                 value = selected
             }
 
@@ -28,7 +28,7 @@ struct CrossFileMachineConformanceTests {
             var value = 0
 
             @Action mutating func choose(@In(Set([1, 2])) branch: Int) throws {
-                let selected = try oneOf(1...3)
+                let selected = try #oneOf(1...3)
                 value = selected
             }
 

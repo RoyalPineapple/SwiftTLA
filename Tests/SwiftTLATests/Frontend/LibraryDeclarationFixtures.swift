@@ -19,7 +19,7 @@ struct NestedLibraryModel {
     private(set) var flag = false
 
     @Action mutating func advance() throws {
-        try require(!flag)
+        try #when(!flag)
         flag = NestedOuterLibrary.outer(flag)
     }
 }

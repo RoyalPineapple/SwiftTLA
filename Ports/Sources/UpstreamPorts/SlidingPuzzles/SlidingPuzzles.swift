@@ -39,14 +39,14 @@ package struct SlidingPuzzlesModel {
 
     @TLAName("Next") @Action mutating func slidePieceOneCell() throws {
         let empty = positions.subtracting(Set(board.flatMap { $0 }))
-        let emptySquare = try oneOf(empty)
-        let offsetToPiece = try oneOf(Self.directions)
+        let emptySquare = try #oneOf(empty)
+        let offsetToPiece = try #oneOf(Self.directions)
         let occupiedSquare = Pair(
             first: emptySquare.first + offsetToPiece.first,
             second: emptySquare.second + offsetToPiece.second
         )
-        try require(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
-        let piece = choose(from: board) { candidate in
+        try #when(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
+        let piece = #choose(from: board) { candidate in
             candidate.contains(occupiedSquare) && board.allSatisfy { other in
                 !other.contains(occupiedSquare) || other == candidate
             }
@@ -55,7 +55,7 @@ package struct SlidingPuzzlesModel {
             Pair(first: point.first - offsetToPiece.first, second: point.second - offsetToPiece.second)
         })
         let others = board.subtracting(Set([piece]))
-        try require(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
+        try #when(movedPiece.isSubset(of: positions) && others.allSatisfy { other in movedPiece.intersection(other).isEmpty })
         board = others.union([movedPiece])
     }
 

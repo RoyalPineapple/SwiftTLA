@@ -10,13 +10,13 @@ struct ProjectedStatePerEvaluationModel {
     private(set) var rounds: Int = 0
 
     @Action mutating func shift() throws {
-        try require(rounds < 3 && values["a"]! <= values["b"]!)
+        try #when(rounds < 3 && values["a"]! <= values["b"]!)
         values["a"] = values["b"]! + 1
         rounds += 1
     }
 
     @Action mutating func reset() throws {
-        try require(values["a"]! == 2)
+        try #when(values["a"]! == 2)
         values["a"] = values["b"]! - 1
     }
 

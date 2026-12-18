@@ -25,7 +25,7 @@ package struct GlowingCleanModel {
     var total: Int { template + primer + 2 * (dna + hybrid) }
 
     @Action mutating func heat() throws {
-        try require(tee == "Hot")
+        try #when(tee == "Hot")
         tee = "TooHot"
         primer = primer + hybrid
         template = template + hybrid + 2 * dna
@@ -34,13 +34,13 @@ package struct GlowingCleanModel {
     }
 
     @Action mutating func cool() throws {
-        try require(tee == "TooHot")
+        try #when(tee == "TooHot")
         tee = "Hot"
     }
 
     @Action mutating func anneal() throws {
-        try require(tee == "Hot")
-        let k = try oneOf(1...(primer < template ? primer : template))
+        try #when(tee == "Hot")
+        let k = try #oneOf(1...(primer < template ? primer : template))
         tee = "Warm"
         primer = primer - k
         template = template - k
@@ -48,7 +48,7 @@ package struct GlowingCleanModel {
     }
 
     @Action mutating func extend() throws {
-        try require(tee == "Warm")
+        try #when(tee == "Warm")
         tee = "Hot"
         dna = dna + hybrid
         hybrid = 0

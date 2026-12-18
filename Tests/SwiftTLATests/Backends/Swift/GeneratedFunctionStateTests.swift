@@ -38,7 +38,7 @@ struct GeneratedFunctionStateModel {
     private(set) var clock: [Key: Int] = [Key.one: 0, Key.two: 0]
 
     @Action mutating func replace() throws {
-        try require(clock[Key.one]! == 0)
+        try #when(clock[Key.one]! == 0)
         clock = Dictionary(uniqueKeysWithValues: Set(Key.allCases).map { key in (key, key == Key.one ? 10 : 20) })
     }
 }

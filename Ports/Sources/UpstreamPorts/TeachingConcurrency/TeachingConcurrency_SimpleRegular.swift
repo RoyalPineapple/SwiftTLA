@@ -42,7 +42,7 @@ package struct TeachingSimpleRegularModel {
     @TLAName("b")
     @Step private mutating func readPredecessor(_ process: Int) throws {
         let predecessor = process == 0 ? processCount - 1 : process - 1
-        let observed = try oneOf(flags[predecessor]!)
+        let observed = try #oneOf(flags[predecessor]!)
         observations[process] = observed
     }
 

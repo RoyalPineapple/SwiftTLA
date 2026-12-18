@@ -12,7 +12,7 @@ struct AuthoredStringModel {
     private(set) var advanced: Bool = false
 
     @Action mutating func advance() throws {
-        try require(label == needle && label == "é" && !advanced)
+        try #when(label == needle && label == "é" && !advanced)
         advanced = true
     }
 }

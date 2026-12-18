@@ -15,8 +15,8 @@ package struct TuringConsensusModel {
     private(set) package var chosen: Set<Choice> = []
 
     @TLAName("Next") @Action mutating func choose() throws {
-        try require(chosen.isEmpty)
-        let value = try oneOf(choices)
+        try #when(chosen.isEmpty)
+        let value = try #oneOf(choices)
         chosen.insert(value)
     }
 

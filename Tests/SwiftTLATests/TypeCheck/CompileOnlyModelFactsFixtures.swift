@@ -11,7 +11,7 @@ struct CompileOnlyModelFacts {
     private(set) var result: Int = 0
 
     @Action mutating func tick() throws {
-        try require(ready)
+        try #when(ready)
         count += 1
         seen.insert(count)
         result = count

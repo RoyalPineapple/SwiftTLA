@@ -80,7 +80,7 @@ package struct SlushModel {
 
     static func hosts(_ processes: Set<ID>, _ nodes: Set<ID>, _ mapping: Set<Set<ID>>) -> [ID: ID] {
         Dictionary(uniqueKeysWithValues: processes.map { pid in
-            (pid, choose(from: nodes) { host in mapping.contains { group in group.contains(host) && group.contains(pid) } })
+            (pid, #choose(from: nodes) { host in mapping.contains { group in group.contains(host) && group.contains(pid) } })
         })
     }
     var finished: Set<Message> {
@@ -119,20 +119,20 @@ package struct SlushModel {
     }
 
     @TLAName("QueryReplyLoop") @Action mutating func queryLoop(@In(\Self.slushQueryProcess) process: ID) throws {
-        try require(locations[process]! == .queryLoop)
+        try #when(locations[process]! == .queryLoop)
         locations[process] = message == finished ? Location.done : Location.wait
     }
 
     @TLAName("WaitForQueryMessageOrTermination") @Action mutating func wait(@In(\Self.slushQueryProcess) process: ID) throws {
-        try require(locations[process]! == .wait)
+        try #when(locations[process]! == .wait)
         let requested = envelopes.contains { entry in entry.firstValue!.type == .query && entry.firstValue!.dst == process }
-        try require(requested || message == finished)
+        try #when(requested || message == finished)
         locations[process] = message == finished ? Location.queryLoop : Location.respond
     }
 
     @TLAName("RespondToQueryMessage") @Action mutating func respond(@In(\Self.slushQueryProcess) process: ID) throws {
-        try require(locations[process]! == .respond)
-        let request = try oneOf(envelopes.filter { entry in entry.firstValue!.type == .query && entry.firstValue!.dst == process })
+        try #when(locations[process]! == .respond)
+        let request = try #oneOf(envelopes.filter { entry in entry.firstValue!.type == .query && entry.firstValue!.dst == process })
         let msg = request.firstValue!
         let color = pick[hostOf[process]!]! == noColor ? msg.color : pick[hostOf[process]!]!
         pick[hostOf[process]!] = color
@@ -142,19 +142,19 @@ package struct SlushModel {
     }
 
     @TLAName("RequireColorAssignment") @Action mutating func requireColor(@In(\Self.slushLoopProcess) process: ID) throws {
-        try require(locations[process]! == .requireColor && pick[hostOf[process]!]! != noColor)
+        try #when(locations[process]! == .requireColor && pick[hostOf[process]!]! != noColor)
         locations[process] = .execute
     }
 
     @TLAName("ExecuteSlushLoop") @Action mutating func execute(@In(\Self.slushLoopProcess) process: ID) throws {
-        try require(locations[process]! == .execute)
+        try #when(locations[process]! == .execute)
         locations[process] = loopVariant[process]! < slushIterationCount ? Location.sample : Location.terminate
     }
 
     @TLAName("QuerySampleSet") @Action mutating func sample(@In(\Self.slushLoopProcess) process: ID) throws {
-        try require(locations[process]! == .sample)
+        try #when(locations[process]! == .sample)
         let others = slushQueryProcess.filter { other in hostOf[other]! != hostOf[process]! }
-        let group = try oneOf(Set.all(subsetsOf: others).filter { candidate in candidate.count == sampleSetSize })
+        let group = try #oneOf(Set.all(subsetsOf: others).filter { candidate in candidate.count == sampleSetSize })
         sampleSet[process] = group
         message.formUnion(Set(group.map { destination in
             Message.first(Exchange(type: .query, src: process, dst: destination, color: pick[hostOf[process]!]!))
@@ -163,11 +163,11 @@ package struct SlushModel {
     }
 
     @TLAName("TallyQueryReplies") @Action mutating func tally(@In(\Self.slushLoopProcess) process: ID) throws {
-        try require(locations[process]! == .tally)
+        try #when(locations[process]! == .tally)
         let received = envelopes.filter { entry in entry.firstValue!.type == .reply
             && entry.firstValue!.dst == process && sampleSet[process]!.contains(entry.firstValue!.src) }
         let replies = Set(received.map { entry in entry.firstValue! })
-        try require(sampleSet[process]!.allSatisfy { sender in replies.contains { reply in reply.src == sender } })
+        try #when(sampleSet[process]!.allSatisfy { sender in replies.contains { reply in reply.src == sender } })
         if replies.filter({ reply in reply.color == .red }).count >= pickFlipThreshold {
             pick[hostOf[process]!] = .red
         } else if replies.filter({ reply in reply.color == .blue }).count >= pickFlipThreshold {
@@ -180,26 +180,26 @@ package struct SlushModel {
     }
 
     @TLAName("SlushLoopTermination") @Action mutating func terminate(@In(\Self.slushLoopProcess) process: ID) throws {
-        try require(locations[process]! == .terminate)
+        try #when(locations[process]! == .terminate)
         message.insert(Message.second(Termination(type: .termination, pid: process)))
         locations[process] = .done
     }
 
     @TLAName("ClientRequestLoop") @Action mutating func clientLoop() throws {
-        try require(locations[.client]! == .clientLoop)
+        try #when(locations[.client]! == .clientLoop)
         locations[.client] = node.contains { member in pick[member]! == noColor } ? Location.assign : Location.done
     }
 
     @TLAName("AssignColorToNode") @Action mutating func assign() throws {
-        try require(locations[.client]! == .assign)
-        let member = try oneOf(node)
-        let color = try oneOf(Self.colors)
+        try #when(locations[.client]! == .assign)
+        let member = try #oneOf(node)
+        let color = try #oneOf(Self.colors)
         if pick[member]! == noColor { pick[member] = color }
         locations[.client] = .clientLoop
     }
 
     @TLAName("Terminating") @Action mutating func terminating() throws {
-        try require(processes.allSatisfy { pid in locations[pid]! == .done })
+        try #when(processes.allSatisfy { pid in locations[pid]! == .done })
     }
 
     @TLAName("TypeInvariant") @Invariant var typeInvariant: Bool {

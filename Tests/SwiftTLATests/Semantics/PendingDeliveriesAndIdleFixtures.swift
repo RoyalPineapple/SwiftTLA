@@ -11,7 +11,7 @@ struct Knob {
     fileprivate(set) var level = 0
 
     @Action mutating func turn() throws {
-        try require(level < 2)
+        try #when(level < 2)
         level += 1
         let loud = level == 2
         effects.turned(level: level, loud: loud)

@@ -359,8 +359,7 @@ enum OrderedIntSourceWitness {
             guard let expression = expression(in: item) else { return false }
             if let branch = expression.as(IfExprSyntax.self) {
                 guard matchStructBranch(branch, statement, scope: scope, processLabel: processLabel) else { return false }
-            } else if let call = expression.as(FunctionCallExprSyntax.self),
-                      call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.sourceIdentifierName == "require" {
+            } else if expression.as(MacroExpansionExprSyntax.self)?.macroName.text == "when" {
                 guard case .when = statement else { return false }
             } else {
                 guard matchStructWrite(expression, statement, scope: scope, checksArrays: processLabel != nil) else { return false }

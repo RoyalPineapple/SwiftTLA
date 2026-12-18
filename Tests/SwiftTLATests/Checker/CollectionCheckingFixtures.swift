@@ -10,7 +10,7 @@ struct SetStepMachine {
     }
 
     @Action mutating func remove() throws {
-        try require(seen.contains(1))
+        try #when(seen.contains(1))
         seen.remove(1)
     }
 
@@ -22,7 +22,7 @@ struct ArrayStepMachine {
     private(set) var values: [Int] = []
 
     @Action mutating func append() throws {
-        try require(values.count < 2)
+        try #when(values.count < 2)
         values.append(1)
     }
 
@@ -35,7 +35,7 @@ struct SequenceConcatenationMachine {
     private(set) var back: [Int] = [2, 2]
 
     @Action mutating func combine() throws {
-        try require(front.count == 1)
+        try #when(front.count == 1)
         front = front + back
     }
 
@@ -46,8 +46,8 @@ struct SequenceConcatenationMachine {
 struct FallibleSequenceConcatenationMachine {
     private(set) var front: [Int] = [1]
     private(set) var back: [Int] = [2, 2]
-    private(set) var frontLength: Int = anyOf(1...2)
-    private(set) var backLength: Int = anyOf(2...3)
+    private(set) var frontLength: Int = #anyOf(1...2)
+    private(set) var backLength: Int = #anyOf(2...3)
 
     @Action mutating func combine() {
         front = front.prefix(length: frontLength) + back.prefix(length: backLength)
@@ -58,7 +58,7 @@ struct FallibleSequenceConcatenationMachine {
 @TLAModel
 struct FallibleSequenceAppendMachine {
     private(set) var values: [Int] = [1]
-    private(set) var length: Int = anyOf(1...2)
+    private(set) var length: Int = #anyOf(1...2)
 
     @Action mutating func append() {
         values = values.prefix(length: length)
@@ -69,7 +69,7 @@ struct FallibleSequenceAppendMachine {
 @TLAModel
 struct FallibleSequenceLengthMachine {
     private(set) var values: [Int] = [1]
-    private(set) var length: Int = anyOf(1...2)
+    private(set) var length: Int = #anyOf(1...2)
     private(set) var result: Int = 0
 
     @Action mutating func measure() {
@@ -82,7 +82,7 @@ struct FallibleSequenceLengthMachine {
 @TLAModel
 struct FallibleSequenceHeadMachine {
     private(set) var values: [Int] = [1]
-    private(set) var length: Int = anyOf(0...2)
+    private(set) var length: Int = #anyOf(0...2)
     private(set) var result: Int = 0
 
     static func firstEntry(_ entries: [Int]) -> Int {
@@ -96,10 +96,10 @@ struct FallibleSequenceHeadMachine {
 
 @TLAModel
 struct FiniteInitialStepMachine {
-    private(set) var phase: Int = anyOf(Set<Int>([1, 2]))
+    private(set) var phase: Int = #anyOf(Set<Int>([1, 2]))
 
     @Action mutating func prepare() throws {
-        try require(phase == 1)
+        try #when(phase == 1)
         phase = 2
     }
 

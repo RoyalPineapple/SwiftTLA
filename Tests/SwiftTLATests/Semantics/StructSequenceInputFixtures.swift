@@ -10,7 +10,7 @@ struct SortedSequenceInput {
 
     init(alphabet: Set<Int>) {
         self.alphabet = alphabet
-        row = anyOf(Array.allSorted(of: alphabet, counts: [2]))
+        row = #anyOf(Array.allSorted(of: alphabet, counts: [2]))
     }
 
     @TLAName("Fold") @Action mutating func fold() {
@@ -28,8 +28,8 @@ struct UnboundedSequenceInput {
 
     init(alphabet: Set<Int>) {
         self.alphabet = alphabet
-        row = anyOf(Array.all(of: alphabet))
+        row = #anyOf(Array.all(of: alphabet))
     }
 
-    @TLAName("Keep") @Action mutating func keep() throws { try require(true) }
+    @TLAName("Keep") @Action mutating func keep() throws { try #when(true) }
 }

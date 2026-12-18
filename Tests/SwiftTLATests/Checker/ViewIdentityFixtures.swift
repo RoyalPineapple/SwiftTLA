@@ -9,7 +9,7 @@ struct ViewIdentityCounter {
     private(set) var history: Int = 0
 
     @Action mutating func advance() throws {
-        try require(history < 2)
+        try #when(history < 2)
         phase = phase == 0 ? 1 : 0
         history += 1
     }

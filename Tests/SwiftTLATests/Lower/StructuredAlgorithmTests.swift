@@ -44,7 +44,7 @@ struct StructuredCarModel {
     }
 
     @Step private mutating func open(_ car: Car) throws {
-        try require(cars[car]!.door == Door.closed)
+        try #when(cars[car]!.door == Door.closed)
         cars[car]!.door = Door.open
     }
 }

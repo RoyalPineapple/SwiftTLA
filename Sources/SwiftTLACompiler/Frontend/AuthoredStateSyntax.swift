@@ -160,7 +160,7 @@ package struct AuthoredStateField {
                     domain = ExprSyntax(DeclReferenceExprSyntax(baseName: .identifier(name)))
                 case "In" where !configuration:
                     throw SourceParseDiagnostic(message: "`@In` gives the values of a configuration `let` or a parameter. "
-                        + "A state `var` starts at its value, or at each of `anyOf(values)`.", source: attribute)
+                        + "A state `var` starts at its value, or at each of `#anyOf(values)`.", source: attribute)
                 default:
                     throw SourceParseDiagnostic(message: "Unsupported or repeated model field attribute.", source: attribute)
                 }

@@ -16,12 +16,12 @@ struct DecisiveCounter {
     }
 
     @Action mutating func advance() throws {
-        try require(unbounded || value < 2)
+        try #when(unbounded || value < 2)
         value += 1
     }
 
     @Action mutating func jump() throws {
-        try require(value == 0)
+        try #when(value == 0)
         value = 2
     }
 

@@ -11,14 +11,14 @@ package struct PaxosInductiveConsensusModel {
 
     init(values: Set<String>) {
         self.values = values
-        chosen = anyOf(Set.all(subsetsOf: values).filter { subset in subset.count <= 1 })
+        chosen = #anyOf(Set.all(subsetsOf: values).filter { subset in subset.count <= 1 })
     }
 
     @Assumption var nonemptyValues: Bool { !values.isEmpty }
 
     @TLAName("Next") @Action mutating func choose() throws {
-        try require(chosen.isEmpty)
-        let value = try oneOf(values)
+        try #when(chosen.isEmpty)
+        let value = try #oneOf(values)
         chosen.insert(value)
     }
 

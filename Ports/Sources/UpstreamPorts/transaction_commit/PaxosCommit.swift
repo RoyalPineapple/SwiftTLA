@@ -56,24 +56,24 @@ package struct PaxosCommitModel {
     private(set) package var msgs: Set<Message> = []
 
     @TLAName("RMPrepare") @Action mutating func prepare(manager: Manager) throws {
-        try require(rmState[manager] == .working)
+        try #when(rmState[manager] == .working)
         rmState[manager] = .prepared
         msgs.insert(.proposal(ins: manager, bal: 0, val: .prepared))
     }
 
     @TLAName("RMChooseToAbort") @Action mutating func abort(manager: Manager) throws {
-        try require(rmState[manager] == .working)
+        try #when(rmState[manager] == .working)
         rmState[manager] = .aborted
         msgs.insert(.proposal(ins: manager, bal: 0, val: .aborted))
     }
 
     @TLAName("RMRcvCommitMsg") @Action mutating func receiveCommit(manager: Manager) throws {
-        try require(msgs.contains(.commit))
+        try #when(msgs.contains(.commit))
         rmState[manager] = .committed
     }
 
     @TLAName("RMRcvAbortMsg") @Action mutating func receiveAbort(manager: Manager) throws {
-        try require(msgs.contains(.abort))
+        try #when(msgs.contains(.abort))
         rmState[manager] = .aborted
     }
 
@@ -82,39 +82,39 @@ package struct PaxosCommitModel {
     }
 
     @TLAName("Phase1b") @Action mutating func promise(acceptor: Acceptor) throws {
-        let manager = try oneOf(Manager.allCases)
-        let ballot = try oneOf(Self.laterBallots)
-        try require(msgs.contains(.prepare(ins: manager, bal: ballot)))
-        try require(aState[manager]![acceptor]!.mbal < ballot)
+        let manager = try #oneOf(Manager.allCases)
+        let ballot = try #oneOf(Self.laterBallots)
+        try #when(msgs.contains(.prepare(ins: manager, bal: ballot)))
+        try #when(aState[manager]![acceptor]!.mbal < ballot)
         let last = aState[manager]![acceptor]!
         msgs.insert(.promise(ins: manager, mbal: ballot, bal: last.bal, val: last.val, acc: acceptor))
         aState[manager]![acceptor]!.mbal = ballot
     }
 
     @TLAName("Phase2a") @Action mutating func propose(@In(Self.laterBallots) ballot: Int, manager: Manager) throws {
-        try require(!msgs.contains { m in
+        try #when(!msgs.contains { m in
             if case .proposal(manager, ballot, _) = m { return true }
             return false
         })
-        let quorum = try oneOf(quorums)
+        let quorum = try #oneOf(quorums)
         let replies = Set(msgs.compactMap { m -> Reply? in
             guard case let .promise(ins, mbal, bal, val, acc) = m, ins == manager, mbal == ballot, quorum.contains(acc) else {
                 return nil
             }
             return Reply(acc: acc, bal: bal, val: val)
         })
-        try require(quorum.allSatisfy { acceptor in replies.contains { $0.acc == acceptor } })
+        try #when(quorum.allSatisfy { acceptor in replies.contains { $0.acc == acceptor } })
         let value = replies.allSatisfy { $0.bal == -1 } ? Outcome.aborted
-            : choose(from: replies) { r in replies.allSatisfy { $0.bal <= r.bal } }.val
+            : #choose(from: replies) { r in replies.allSatisfy { $0.bal <= r.bal } }.val
         msgs.insert(.proposal(ins: manager, bal: ballot, val: value))
     }
 
     @TLAName("Phase2b") @Action mutating func vote(acceptor: Acceptor) throws {
-        let manager = try oneOf(Manager.allCases)
-        let ballot = try oneOf(Self.ballots)
-        let value = try oneOf([Outcome.prepared, .aborted])
-        try require(msgs.contains(.proposal(ins: manager, bal: ballot, val: value)))
-        try require(aState[manager]![acceptor]!.mbal <= ballot)
+        let manager = try #oneOf(Manager.allCases)
+        let ballot = try #oneOf(Self.ballots)
+        let value = try #oneOf([Outcome.prepared, .aborted])
+        try #when(msgs.contains(.proposal(ins: manager, bal: ballot, val: value)))
+        try #when(aState[manager]![acceptor]!.mbal <= ballot)
         aState[manager]![acceptor] = AcceptedState(mbal: ballot, bal: ballot, val: value)
         msgs.insert(.vote(acc: acceptor, ins: manager, bal: ballot, val: value))
     }
@@ -128,11 +128,11 @@ package struct PaxosCommitModel {
             Self.ballots.contains { ballot in quorums.contains { quorum in quorum.allSatisfy { acceptor in
                 msgs.contains(.vote(acc: acceptor, ins: manager, bal: ballot, val: .aborted)) } } }
         }
-        if try oneOf([true, false]) {
-            try require(prepared)
+        if try #oneOf([true, false]) {
+            try #when(prepared)
             msgs.insert(.commit)
         } else {
-            try require(aborted)
+            try #when(aborted)
             msgs.insert(.abort)
         }
     }

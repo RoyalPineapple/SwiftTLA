@@ -87,8 +87,8 @@ package struct DisruptorMPMCModel {
     @TLAName("BeginWrite") @Action mutating func beginWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = nextSequence
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        try require(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
-        try require(phase[writer]! == .advance)
+        try #when(readers.allSatisfy { reader in readPosition[reader]! >= sequence - bufferSize })
+        try #when(phase[writer]! == .advance)
         claimedSequence[writer] = sequence
         phase[writer] = .access
         buffer.writers[slotIndex]!.insert(writer)
@@ -99,7 +99,7 @@ package struct DisruptorMPMCModel {
     @TLAName("EndWrite") @Action mutating func endWrite(@In(\Self.writers) writer: ThreadID) throws {
         let sequence = claimedSequence[writer]!
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        try require(phase[writer]! == .access)
+        try #when(phase[writer]! == .access)
         phase[writer] = .advance
         buffer.writers[slotIndex]!.remove(writer)
         published[slotIndex] = !published[slotIndex]!
@@ -108,7 +108,7 @@ package struct DisruptorMPMCModel {
     @Fair(.each) @TLAName("BeginRead") @Action mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        try require(phase[reader]! == .advance && Self.isPublished(sequence, size: bufferSize, bits: published))
+        try #when(phase[reader]! == .advance && Self.isPublished(sequence, size: bufferSize, bits: published))
         phase[reader] = .access
         buffer.readers[slotIndex]!.insert(reader)
         consumed[reader]!.append(buffer.slots[slotIndex]!.firstValue!)
@@ -117,7 +117,7 @@ package struct DisruptorMPMCModel {
     @Fair(.each) @TLAName("EndRead") @Action mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
-        try require(phase[reader]! == .access)
+        try #when(phase[reader]! == .access)
         phase[reader] = .advance
         buffer.readers[slotIndex]!.remove(reader)
         readPosition[reader] = sequence
@@ -146,13 +146,13 @@ package struct DisruptorMPMCModel {
     var claimedSequences: Set<Int> { Set(writers.map { writer in claimedSequence[writer]! }) }
 
     var minimumClaim: Int {
-        choose(from: claimedSequences) { sequence in
+        #choose(from: claimedSequences) { sequence in
             writers.allSatisfy { writer in sequence <= claimedSequence[writer]! }
         }
     }
 
     var availableSequence: Int {
-        choose(from: claimedSequences.union(Set([minimumClaim - 1]))) { candidate in
+        #choose(from: claimedSequences.union(Set([minimumClaim - 1]))) { candidate in
             !Self.isPublished(candidate, size: bufferSize, bits: published) || !writers.contains { writer in
                 claimedSequence[writer]! == candidate + 1
                     && Self.isPublished(claimedSequence[writer]!, size: bufferSize, bits: published)

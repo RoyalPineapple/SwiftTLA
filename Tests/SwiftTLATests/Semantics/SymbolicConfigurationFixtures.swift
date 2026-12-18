@@ -23,7 +23,7 @@ struct SymbolicConfigurationModel {
     }
 
     @Step private mutating func append() throws {
-        try require(sequence.count < limit && members.contains(1))
+        try #when(sequence.count < limit && members.contains(1))
         sequence.append(1)
     }
 

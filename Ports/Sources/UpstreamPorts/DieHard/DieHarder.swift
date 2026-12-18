@@ -34,7 +34,7 @@ package struct DieHarderModel {
     }
 
     @TLAName("JugToJug") @Action mutating func jugToJug(@In(\Self.jugs) j: String, @In(\Self.jugs) k: String) throws {
-        try require(j != k)
+        try #when(j != k)
         if contents[j]! < capacities[k]! - contents[k]! {
             let amountPoured = contents[j]!
             contents[j] = 0

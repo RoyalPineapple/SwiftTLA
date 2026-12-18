@@ -41,7 +41,7 @@ private enum FeatureShape: String {
                 var value: Int = 0
 
                 @Action mutating func advance() throws {
-                    try require(value < \(limit))
+                    try #when(value < \(limit))
                     value += 1
                 }
             }

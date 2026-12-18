@@ -16,7 +16,7 @@ struct ActionHelperMachine {
 
     private mutating func accumulate() throws {
         let prior = output
-        try require(input < 3)
+        try #when(input < 3)
         output = prior + input
         input += 1
     }
@@ -27,7 +27,7 @@ struct ActionHelperMachine {
     }
 
     private mutating func chooseOutput() throws {
-        let choice = try oneOf([input, input + 1])
+        let choice = try #oneOf([input, input + 1])
         output = choice
     }
 

@@ -75,7 +75,7 @@ package struct CheckpointCoordinationModel {
             index > replicatedLog[n]!.count || replicatedLog[n]![index - 1] == .noNode
         } })
     }
-    var firstOpen: Int { choose(from: openIndices) { i in openIndices.allSatisfy { other in i <= other } } }
+    var firstOpen: Int { #choose(from: openIndices) { i in openIndices.allSatisfy { other in i <= other } } }
     var logValues: Set<Member> { node.union(Set([Member.noNode])) }
 
     init(node: Set<Member>, majority: Int, maxLog: Int, maxNat: Int, incorrectlyReplaceLeaderLease: Bool) {
@@ -110,7 +110,7 @@ package struct CheckpointCoordinationModel {
     }
 
     @Fair(.each) @TLAName("NodeRecovery") @Action mutating func nodeRecovery(@In(\Self.node) n: Member) throws {
-        try require(!isNodeUp[n]!)
+        try #when(!isNodeUp[n]!)
         isNodeUp[n] = true
         let saved = latestCheckpoint.log.prefix(length: latestCheckpoint.counter - 1)
         let remaining = replicatedLog[n]!.count < latestCheckpoint.counter ? 0
@@ -124,7 +124,7 @@ package struct CheckpointCoordinationModel {
     }
 
     @TLAName("NetworkFailure") @Action mutating func networkFailure(@In(\Self.node) src: Member, @In(\Self.node) dst: Member) throws {
-        try require(src != dst)
+        try #when(src != dst)
         networkPath[Pair(first: src, second: dst)] = false
     }
 
@@ -134,21 +134,21 @@ package struct CheckpointCoordinationModel {
     }
 
     @Fair(.strong, .each) @TLAName("StartCheckpoint") @Action mutating func start(@In(\Self.node) n: Member) throws {
-        try require(canTakeCheckpoint[n]!)
+        try #when(canTakeCheckpoint[n]!)
         isTakingCheckpoint[n] = true
     }
 
     @Fair(.strong, .each) @TLAName("ElectLeader") @Action mutating func electLeader(@In(\Self.node) n: Member) throws {
-        try require(leader == .noNode && isNodeUp[n]! && !isTakingCheckpoint[n]! && quorum[n]!)
-        try require(executionCounter[n]! == firstOpen)
+        try #when(leader == .noNode && isNodeUp[n]! && !isTakingCheckpoint[n]! && quorum[n]!)
+        try #when(executionCounter[n]! == firstOpen)
         leader = n
         canTakeCheckpoint[n] = false
     }
 
     @Fair(.strong, .each) @TLAName("SendReplicatedRequest") @Action mutating func send(@In(\Self.node) prospect: Member) throws {
-        try require(leader != .noNode && quorum[leader]! && leader != prospect && connected[Pair(first: leader, second: prospect)]!)
+        try #when(leader != .noNode && quorum[leader]! && leader != prospect && connected[Pair(first: leader, second: prospect)]!)
         let lease = currentLease[leader]!
-        try require(lease == Self.noLease || lease.firstValue!.counter < timeoutCounter
+        try #when(lease == Self.noLease || lease.firstValue!.counter < timeoutCounter
             || (connected[Pair(first: leader, second: lease.firstValue!.node)]!
                 && lease.firstValue!.counter < lastVotePayload[lease.firstValue!.node]!)
             || (incorrectlyReplaceLeaderLease && lease.firstValue!.node == leader))
@@ -163,7 +163,7 @@ package struct CheckpointCoordinationModel {
 
     @Fair(.strong, .each) @TLAName("PropagateReplicatedRequest") @Action
     mutating func propagate(@In(\Self.node) src: Member, @In(\Self.node) dst: Member) throws {
-        try require(oneWay[Pair(first: src, second: dst)]!)
+        try #when(oneWay[Pair(first: src, second: dst)]!)
         replicatedLog[dst] = (1...maxLog).map { i in
             i <= replicatedLog[dst]!.count && replicatedLog[dst]![i - 1] != .noNode
                 ? replicatedLog[dst]![i - 1] : (i <= replicatedLog[src]!.count ? replicatedLog[src]![i - 1] : Member.noNode)
@@ -171,9 +171,9 @@ package struct CheckpointCoordinationModel {
     }
 
     @Fair(.strong, .each) @TLAName("ProcessReplicatedRequest") @Action mutating func process(@In(\Self.node) n: Member) throws {
-        try require(isNodeUp[n]! && !isTakingCheckpoint[n]!)
+        try #when(isNodeUp[n]! && !isTakingCheckpoint[n]!)
         let i = executionCounter[n]!
-        try require(i >= 1 && i <= replicatedLog[n]!.count && replicatedLog[n]![i - 1] != .noNode)
+        try #when(i >= 1 && i <= replicatedLog[n]!.count && replicatedLog[n]![i - 1] != .noNode)
         let request = replicatedLog[n]![i - 1]
         canTakeCheckpoint[n] = leader != n && n == request && i >= timeoutCounter
         if n != leader {
@@ -183,7 +183,7 @@ package struct CheckpointCoordinationModel {
     }
 
     @Fair(.strong, .each) @TLAName("FinishCheckpoint") @Action mutating func finish(@In(\Self.node) n: Member) throws {
-        try require(isTakingCheckpoint[n]!)
+        try #when(isTakingCheckpoint[n]!)
         lastVotePayload[n] = executionCounter[n]!
         currentLease[n] = Self.noLease
         canTakeCheckpoint[n] = false
@@ -192,7 +192,7 @@ package struct CheckpointCoordinationModel {
     }
 
     @TLAName("TriggerTimeout") @Action mutating func timeout() throws {
-        try require(node.contains { n in
+        try #when(node.contains { n in
             timeoutCounter >= 1 && timeoutCounter <= replicatedLog[n]!.count && replicatedLog[n]![timeoutCounter - 1] != .noNode
         })
         canTakeCheckpoint = Dictionary(uniqueKeysWithValues: node.map { n in

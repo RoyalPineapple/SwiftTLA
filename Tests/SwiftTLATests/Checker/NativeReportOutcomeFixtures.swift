@@ -11,7 +11,7 @@ struct NativeReportOutcomeModel {
     @Assumption var validRun: Bool { allowsRun }
 
     @Action mutating func advance() throws {
-        try require(value == 0)
+        try #when(value == 0)
         value = 1
     }
 

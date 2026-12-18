@@ -24,9 +24,9 @@ struct ManyVariableInitialStateModel {
     private(set) var v12: Int = 0
 
     init() {
-        c0 = anyOf(0...1)
-        c1 = anyOf(0...1)
-        c2 = anyOf(c0...1)
+        c0 = #anyOf(0...1)
+        c1 = #anyOf(0...1)
+        c2 = #anyOf(c0...1)
     }
 
     @Process("manyVariableInitialState", label: "ManyVariableInitialState")
@@ -35,7 +35,7 @@ struct ManyVariableInitialStateModel {
     }
 
     @Step private mutating func advance() throws {
-        try require(v0 < 1)
+        try #when(v0 < 1)
         v0 += 1
     }
 }

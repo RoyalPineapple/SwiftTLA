@@ -74,7 +74,7 @@ package struct KVsnapModel {
 
     private static func sequence(of operations: Set<Operation>) -> [Operation] {
         let end = operations.count + 1
-        let ordering = choose(from: Dictionary.all(from: 1..<end, to: operations)) { candidate in
+        let ordering = #choose(from: Dictionary.all(from: 1..<end, to: operations)) { candidate in
             Set(candidate.values).count == operations.count
         }
         return (1..<end).map { position in ordering[position]! }
@@ -92,8 +92,8 @@ package struct KVsnapModel {
     @Step private mutating func start(_ id: Transaction) throws {
         tx.insert(id)
         snapshotStore[id] = store
-        let reads = try oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
-        let writes = try oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
+        let reads = try #oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
+        let writes = try #oneOf(Set.all(subsetsOf: Self.keys).filter { !$0.isEmpty })
         readKeys[id] = reads
         writeKeys[id] = writes
     }

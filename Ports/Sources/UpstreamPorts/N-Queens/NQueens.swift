@@ -37,7 +37,7 @@ package struct NQueensModel {
         if pending.isEmpty {
             return .completed()
         } else {
-            let queens = try oneOf(pending)
+            let queens = try #oneOf(pending)
             let nextRow = queens.count
             let freeColumns = Set(columns.filter { column in
                 !(0..<nextRow).contains { row in

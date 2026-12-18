@@ -70,7 +70,7 @@ struct SequentialInputSum {
 /// Doubles `value` three times. The larger start overflows on the second doubling.
 @TLAModel
 struct SequentialDoubling {
-    private(set) var value: Int = anyOf(Set([1, 2_305_843_009_213_693_952]))
+    private(set) var value: Int = #anyOf(Set([1, 2_305_843_009_213_693_952]))
     private(set) var rounds = 0
 
     @Process("doubling", label: "SequentialDoubling")
@@ -134,7 +134,7 @@ struct SequentialTwoMemberChoice {
     @Step private mutating func prepare() { value = 1 }
 
     @Step private mutating func pick() throws {
-        let selected = try oneOf(2...3)
+        let selected = try #oneOf(2...3)
         value = selected
     }
 }
@@ -153,7 +153,7 @@ struct SequentialBlockedStep {
     @Step private mutating func prepare() { value = 1 }
 
     @Step private mutating func wait() throws {
-        try require(value > 1)
+        try #when(value > 1)
         value = 0
     }
 }
@@ -233,12 +233,12 @@ struct SequentialSendBetweenInlineSteps {
     }
 
     @Step private mutating func pick() throws {
-        let arm = try oneOf(1...2)
+        let arm = try #oneOf(1...2)
         if arm == 1 {
-            try require(rounds % 2 == 0)
+            try #when(rounds % 2 == 0)
             items.append(10)
         } else {
-            try require(rounds % 2 == 1)
+            try #when(rounds % 2 == 1)
             items = items + [20]
         }
     }

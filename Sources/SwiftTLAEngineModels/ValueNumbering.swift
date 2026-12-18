@@ -92,7 +92,7 @@ package struct ValueNumbering {
     }
 
     @Action mutating func admit() throws {
-        try require(pc == .admit)
+        try #when(pc == .admit)
         if admitted < roots.count {
             admitted += 1
             if visited[roots[admitted - 1] - 1] {
@@ -111,12 +111,12 @@ package struct ValueNumbering {
     }
 
     @Action mutating func finish() throws {
-        try require(pc == .finish)
+        try #when(pc == .finish)
         pc = .done
     }
 
     @Action mutating func descend() throws {
-        try require(pc == .descend)
+        try #when(pc == .descend)
         if frames.count == 0 {
             pc = .admit
         } else if cursors[cursors.count - 1] == offsets[frames[frames.count - 1]] {
@@ -140,7 +140,7 @@ package struct ValueNumbering {
     }
 
     @TLAName("number") @Action mutating func numberNode() throws {
-        try require(pc == .number)
+        try #when(pc == .number)
         if code[node - 1] == 0
             || !(offsets[node - 1]..<offsets[node])
                 .allSatisfy({ position in value[targets[position] - 1] > 0 }) {
@@ -164,7 +164,7 @@ package struct ValueNumbering {
     }
 
     @Action mutating func price() throws {
-        try require(pc == .price)
+        try #when(pc == .price)
         if edge == offsets[node] {
             pc = .record
         } else {
@@ -176,7 +176,7 @@ package struct ValueNumbering {
     }
 
     @Action mutating func record() throws {
-        try require(pc == .record)
+        try #when(pc == .record)
         value[node - 1] = number
         counts[number - 1] += 1
         order.append(node)
@@ -185,7 +185,7 @@ package struct ValueNumbering {
 
     // swiftlint:disable:next identifier_name
     @Action mutating func Terminating() throws {
-        try require(pc == .done)
+        try #when(pc == .done)
     }
 
     @Invariant var cursorsStayInRange: Bool {

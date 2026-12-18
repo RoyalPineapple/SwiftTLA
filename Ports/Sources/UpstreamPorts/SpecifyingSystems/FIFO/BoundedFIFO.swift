@@ -35,35 +35,35 @@ package struct BoundedFIFOModel {
         self.messages = messages
         self.constrainQueue = constrainQueue
         self.queueLimit = queueLimit
-        input = anyOf(Set(messages.flatMap { value in
+        input = #anyOf(Set(messages.flatMap { value in
             [Channel(val: value, rdy: 0, ack: 0), Channel(val: value, rdy: 1, ack: 1)]
         }))
-        output = anyOf(Set(messages.flatMap { value in
+        output = #anyOf(Set(messages.flatMap { value in
             [Channel(val: value, rdy: 0, ack: 0), Channel(val: value, rdy: 1, ack: 1)]
         }))
     }
 
     // Equal bits leave the channel free. Flipping rdy offers a value, even if it equals the last one sent.
     @TLAName("SSend") @Action mutating func send(@In(\Self.messages) message: Datum) throws {
-        try require(input.ack == input.rdy)
+        try #when(input.ack == input.rdy)
         input = Channel(val: message, rdy: 1 - input.rdy, ack: input.ack)
     }
 
     @TLAName("BufRcv") @Action mutating func enqueue() throws {
-        try require(input.rdy != input.ack)
+        try #when(input.rdy != input.ack)
         input = Channel(val: input.val, rdy: input.rdy, ack: 1 - input.ack)
         queue.append(input.val)
     }
 
     // The head leaves the queue here. It stays on the output channel until the receiver acknowledges it.
     @TLAName("BufSend") @Action mutating func dequeue() throws {
-        try require(!queue.isEmpty && output.rdy == output.ack)
+        try #when(!queue.isEmpty && output.rdy == output.ack)
         output = Channel(val: queue[0], rdy: 1 - output.rdy, ack: output.ack)
         queue = Array(queue.dropFirst())
     }
 
     @TLAName("RRcv") @Action mutating func receive() throws {
-        try require(output.rdy != output.ack)
+        try #when(output.rdy != output.ack)
         output = Channel(val: output.val, rdy: output.rdy, ack: 1 - output.ack)
     }
 

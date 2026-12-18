@@ -19,7 +19,7 @@ package struct LeastCircularSubstringModel {
     init(alphabetSize: Int, maximumLength: Int) {
         self.alphabetSize = alphabetSize
         self.maximumLength = maximumLength
-        input = anyOf(ZSequences.words(over: 0..<alphabetSize, maximumLength: maximumLength))
+        input = #anyOf(ZSequences.words(over: 0..<alphabetSize, maximumLength: maximumLength))
         length = input.count
         failureLinks = Dictionary(uniqueKeysWithValues: (0...(length * 2)).map { ($0, -1) })
     }

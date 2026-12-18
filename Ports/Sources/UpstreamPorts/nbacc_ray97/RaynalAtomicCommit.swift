@@ -25,9 +25,9 @@ package struct RaynalAtomicCommitModel {
 
     init(processCount: Int) {
         self.processCount = processCount
-        phases = anyOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
+        phases = #anyOf(Dictionary.all(from: 1...processCount, to: [Phase.yes, Phase.no]))
         inboxes = Dictionary(uniqueKeysWithValues: (1...processCount).map { process in (process, Set<Message>()) })
-        suspectsFailure = anyOf(Dictionary.all(from: 1...processCount, to: [true, false]))
+        suspectsFailure = #anyOf(Dictionary.all(from: 1...processCount, to: [true, false]))
     }
 
     var processes: ClosedRange<Int> { 1...processCount }
@@ -41,30 +41,30 @@ package struct RaynalAtomicCommitModel {
     @TLAName("Step") @Action mutating func advance(@In(\Self.processes) process: Int) throws {
         let phase = phases[process]!
         let previouslyReceived = inboxes[process]!
-        let suspected = try oneOf([true, false])
-        let incoming = try oneOf(Set.all(subsetsOf: sent))
+        let suspected = try #oneOf([true, false])
+        let incoming = try #oneOf(Set.all(subsetsOf: sent))
         let received = previouslyReceived.union(incoming)
-        let move = try oneOf(Move.allCases)
+        let move = try #oneOf(Move.allCases)
         switch move {
         case .crash:
-            try require(phase != Phase.crash)
+            try #when(phase != Phase.crash)
             phases[process] = Phase.crash
         case .sendYes:
-            try require(phase == Phase.yes)
+            try #when(phase == Phase.yes)
             phases[process] = Phase.sent
             sent.insert(Pair(first: process, second: "YES"))
         case .sendNo:
-            try require(phase == Phase.no)
+            try #when(phase == Phase.no)
             phases[process] = Phase.sent
             sent.insert(Pair(first: process, second: "NO"))
         case .abort:
             // A NO vote is read from the old inbox. The YES test below uses the new inbox.
-            try require(phase == Phase.sent && (suspected || processes.contains { sender in
+            try #when(phase == Phase.sent && (suspected || processes.contains { sender in
                 previouslyReceived.contains(Pair(first: sender, second: "NO"))
             }))
             phases[process] = Phase.abort
         case .commit:
-            try require(phase == Phase.sent && !suspected && processes.allSatisfy { sender in
+            try #when(phase == Phase.sent && !suspected && processes.allSatisfy { sender in
                 received.contains(Pair(first: sender, second: "YES"))
             })
             phases[process] = Phase.commit

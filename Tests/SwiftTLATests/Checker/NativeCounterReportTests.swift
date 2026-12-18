@@ -7,9 +7,9 @@ struct NativeCounterReportTests {
         let root = packageRoot()
         let source = try String(contentsOf: root.appendingPathComponent(
             "Sources/UpstreamParity/ValidationModels/ConfiguredCounter.swift"), encoding: .utf8)
-        let guardSource = "require(value < limit)"
+        let guardSource = "#when(value < limit)"
         try #require(source.components(separatedBy: guardSource).count == 2)
-        let mutant = source.replacingOccurrences(of: guardSource, with: "require(value < limit - 1)")
+        let mutant = source.replacingOccurrences(of: guardSource, with: "#when(value < limit - 1)")
         let client = try runExternalGeneratedConsumer(mutant + "\n" + #"""
         @main struct Client {
             static func main() throws {

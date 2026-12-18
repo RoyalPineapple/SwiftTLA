@@ -119,7 +119,7 @@ struct PairedSpecificationTests {
                 fileprivate(set) var sent: Bool = false
 
                 @Action mutating func tick() throws {
-                    try require(!sent)
+                    try #when(!sent)
                     sent = true
                     effects.reading(value: 1)
                 }
@@ -411,10 +411,10 @@ struct PairedSpecificationTests {
 
     @Test("a wired action whose body can wait after its guard is reported")
     func wiredActionThatWaits() {
-        let waiting = Fixture.helper.replacingOccurrences(of: "effects.reply()", with: "require(served < 5)\n effects.reply()")
+        let waiting = Fixture.helper.replacingOccurrences(of: "effects.reply()", with: "#when(served < 5)\n effects.reply()")
 
         #expect(failure(members: [Fixture.asker, waiting], body: Fixture.wires)?
-            .contains("a wired action whose enabling conditions are all in leading `require(...)` statements") == true)
+            .contains("a wired action whose enabling conditions are all in leading `#when(...)` statements") == true)
     }
 
     @Test("a state field of a type the pair cannot combine is reported")

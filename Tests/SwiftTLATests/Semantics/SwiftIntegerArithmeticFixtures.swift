@@ -14,15 +14,15 @@ struct SwiftOperandFailureOrderModel: Sendable {
 
 @TLAModel
 struct SwiftSignedMatrixModel: Sendable {
-    private(set) var dividend: Int = anyOf(Set([-7, -1, 7]))
-    private(set) var divisor: Int = anyOf(Set([-3, 3]))
+    private(set) var dividend: Int = #anyOf(Set([-7, -1, 7]))
+    private(set) var divisor: Int = #anyOf(Set([-3, 3]))
     private(set) var quotient: Int = 0
     private(set) var remainder: Int = 0
     private(set) var computed: Bool = false
 
     @Action
     mutating func compute() throws {
-        try require(!computed)
+        try #when(!computed)
         quotient = dividend / divisor
         remainder = dividend % divisor
         computed = true

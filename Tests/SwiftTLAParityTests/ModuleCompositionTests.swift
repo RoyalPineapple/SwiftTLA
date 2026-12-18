@@ -13,7 +13,7 @@ import Testing
         var x = 0
 
         @Action mutating func \(action)() throws {
-          try require(x < \(bound))
+          try #when(x < \(bound))
           x += 1
         }
         \(declarations)

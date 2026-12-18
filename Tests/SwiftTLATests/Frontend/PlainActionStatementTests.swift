@@ -3,7 +3,7 @@ import SwiftTLA
 import SwiftTLACompiler
 import Testing
 
-/// A step body written in plain Swift statements (`require`, `=`, `let x = oneOf(s)`, `if`, `switch`) reads as the
+/// A step body written in plain Swift statements (`#when`, `=`, `let x = #oneOf(s)`, `if`, `switch`) reads as the
 /// same step as its builder spelling: each statement names an existing algorithm statement, so the TLA+ export and
 /// the generated machine are the same text. The builder spelling is the independent witness of the meaning.
 @Suite("Plain Swift statements in a step mean what their builder spelling means")
@@ -43,7 +43,7 @@ struct PlainActionStatementTests {
     }
 
     @Test("each plain statement compiles to its builder statement", arguments: [
-        ("Guard(n < 3)\nn.set(n + 1)", "require(n < 3)\nn = n + 1"),
+        ("Guard(n < 3)\nn.set(n + 1)", "#when(n < 3)\nn = n + 1"),
         ("Assign(phase, to: Phase.busy)", "phase = Phase.busy"),
         ("counts[2].set(n)\ncells[1].set(5)", "counts[2] = n\ncells[1] = 5"),
         ("point.x.set(3)\npoints[0].y.set(4)", "point.x = 3\npoints[0].y = 4"),
@@ -55,8 +55,8 @@ struct PlainActionStatementTests {
              }
          }
          """, """
-         let first = oneOf(SetExpr<Int>.literal(1, 2))
-         let second = oneOf(SetExpr<Int>.literal(3, 4))
+         let first = #oneOf(SetExpr<Int>.literal(1, 2))
+         let second = #oneOf(SetExpr<Int>.literal(3, 4))
          n = first + second
          """),
         // The explicit set keeps the builder reference on the same constant-domain representation as oneOf.
@@ -67,7 +67,7 @@ struct PlainActionStatementTests {
          }
          """, """
          seen.insert(1)
-         let next = oneOf(Phase.all)
+         let next = #oneOf(Phase.all)
          phase = next
          """),
         ("""
@@ -113,7 +113,7 @@ struct PlainActionStatementTests {
          switch phase {
          case .idle: n = 1
          case .busy: break
-         case .done: require(n < 2)
+         case .done: #when(n < 2)
          }
          """)
     ])
@@ -160,16 +160,16 @@ struct PlainActionStatementTests {
                 @Action mutating func start() throws {
                     switch event {
                     case .none: event = .named(label: "go", count: 1)
-                    case .named: try require(false)
+                    case .named: try #when(false)
                     }
                 }
 
                 @Action mutating func repeatLast() throws {
                     switch event {
                     case .none:
-                        try require(false)
+                        try #when(false)
                     case .named(_, let times):
-                        try require(times < 3)
+                        try #when(times < 3)
                         event = .named(label: "go", count: times + 1)
                     }
                 }

@@ -75,13 +75,13 @@ package struct FlashWithMutexModel {
         self.nodes = nodes
         self.data = data
         self.undefined = undefined
-        home = anyOf(nodes)
+        home = #anyOf(nodes)
         proc = Dictionary(uniqueKeysWithValues: nodes.map { node in
             (node, Processor(ProcCmd: "NODE_None", InvMarked: false, CacheState: "CACHE_I", CacheData: undefined))
         })
         dir = Directory(Pending: false, Local: false, Dirty: false, HeadVld: false, HeadPtr: undefined,
             ShrVld: false, ShrSet: Set<Atom>(), InvSet: Set<Atom>())
-        memData = anyOf(data)
+        memData = #anyOf(data)
         uniMsg = Dictionary(uniqueKeysWithValues: nodes.map { node in
             (node, Message(Cmd: "UNI_None", Proc: undefined, Data: undefined))
         })
@@ -112,20 +112,20 @@ package struct FlashWithMutexModel {
     var dataOrUndefined: Set<Atom> { data.union(Set([undefined])) }
 
     @TLAName("Store") @Action mutating func store(@In(\Self.nodes) src: Atom, @In(\Self.data) value: Atom) throws {
-        try require(proc[src]!.CacheState == "CACHE_E")
+        try #when(proc[src]!.CacheState == "CACHE_E")
         proc[src]!.CacheData = value
         currData = value
     }
 
     @TLAName("PI_Remote") @Action mutating func piRemote(@In(\Self.nodes) src: Atom, @In(Self.requests) kind: String) throws {
-        try require(src != home && proc[src]!.ProcCmd == "NODE_None" && proc[src]!.CacheState == "CACHE_I")
+        try #when(src != home && proc[src]!.ProcCmd == "NODE_None" && proc[src]!.CacheState == "CACHE_I")
         proc[src]!.ProcCmd = (kind == "Get" ? "NODE_Get" : "NODE_GetX")
         uniMsg[src] = Message(Cmd: (kind == "Get" ? "UNI_Get" : "UNI_GetX"), Proc: home, Data: undefined)
     }
 
     @TLAName("PI_Local_Get_Get") @Action mutating func piLocalGetGet() throws {
-        try require(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_I")
-        try require(!dir.Pending && dir.Dirty)
+        try #when(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_I")
+        try #when(!dir.Pending && dir.Dirty)
         proc[home]!.ProcCmd = "NODE_Get"
         dir.Pending = true
         uniMsg[home] = Message(Cmd: "UNI_Get", Proc: dir.HeadPtr, Data: undefined)
@@ -136,8 +136,8 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("PI_Local_GetX_GetX") @Action mutating func piLocalGetXGetX() throws {
-        try require(proc[home]!.ProcCmd == "NODE_None" && Self.invalidOrShared.contains(proc[home]!.CacheState))
-        try require(!dir.Pending && dir.Dirty)
+        try #when(proc[home]!.ProcCmd == "NODE_None" && Self.invalidOrShared.contains(proc[home]!.CacheState))
+        try #when(!dir.Pending && dir.Dirty)
         proc[home]!.ProcCmd = "NODE_GetX"
         dir.Pending = true
         uniMsg[home] = Message(Cmd: "UNI_GetX", Proc: dir.HeadPtr, Data: undefined)
@@ -148,8 +148,8 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("PI_Local_Get_Put") @Action mutating func piLocalGetPut() throws {
-        try require(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_I")
-        try require(!dir.Pending && !dir.Dirty)
+        try #when(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_I")
+        try #when(!dir.Pending && !dir.Dirty)
         dir.Local = true
         proc[home] = Processor(ProcCmd: "NODE_None", InvMarked: false,
             CacheState: (proc[home]!.InvMarked ? "CACHE_I" : "CACHE_S"),
@@ -157,8 +157,8 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("PI_Local_GetX_PutX") @Action mutating func piLocalGetXPutX() throws {
-        try require(proc[home]!.ProcCmd == "NODE_None" && Self.invalidOrShared.contains(proc[home]!.CacheState))
-        try require(!dir.Pending && !dir.Dirty)
+        try #when(proc[home]!.ProcCmd == "NODE_None" && Self.invalidOrShared.contains(proc[home]!.CacheState))
+        try #when(!dir.Pending && !dir.Dirty)
         proc[home] = Processor(ProcCmd: "NODE_None", InvMarked: false,
             CacheState: "CACHE_E",
             CacheData: memData)
@@ -178,14 +178,14 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("PI_Remote_PutX") @Action mutating func piRemotePutX(@In(\Self.nodes) dst: Atom) throws {
-        try require(dst != home && proc[dst]!.ProcCmd == "NODE_None" && proc[dst]!.CacheState == "CACHE_E")
+        try #when(dst != home && proc[dst]!.ProcCmd == "NODE_None" && proc[dst]!.CacheState == "CACHE_E")
         wbMsg = Message(Cmd: "WB_Wb", Proc: dst, Data: proc[dst]!.CacheData)
         proc[dst]!.CacheState = "CACHE_I"
         proc[dst]!.CacheData = undefined
     }
 
     @TLAName("PI_Local_PutX") @Action mutating func piLocalPutX() throws {
-        try require(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_E")
+        try #when(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_E")
         memData = proc[home]!.CacheData
         proc[home]!.CacheState = "CACHE_I"
         proc[home]!.CacheData = undefined
@@ -194,43 +194,43 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("PI_Remote_Replace") @Action mutating func piRemoteReplace(@In(\Self.nodes) src: Atom) throws {
-        try require(src != home && proc[src]!.ProcCmd == "NODE_None" && proc[src]!.CacheState == "CACHE_S")
+        try #when(src != home && proc[src]!.ProcCmd == "NODE_None" && proc[src]!.CacheState == "CACHE_S")
         proc[src]!.CacheState = "CACHE_I"
         proc[src]!.CacheData = undefined
         rpMsg[src]!.Cmd = "RP_Replace"
     }
 
     @TLAName("PI_Local_Replace") @Action mutating func piLocalReplace() throws {
-        try require(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_S")
+        try #when(proc[home]!.ProcCmd == "NODE_None" && proc[home]!.CacheState == "CACHE_S")
         dir.Local = false
         proc[home]!.CacheState = "CACHE_I"
         proc[home]!.CacheData = undefined
     }
 
     @TLAName("NI_Nak") @Action mutating func niNak(@In(\Self.nodes) dst: Atom) throws {
-        try require(uniMsg[dst]!.Cmd == "UNI_Nak")
+        try #when(uniMsg[dst]!.Cmd == "UNI_Nak")
         uniMsg[dst] = Message(Cmd: "UNI_None", Proc: undefined, Data: undefined)
         proc[dst]!.ProcCmd = "NODE_None"
         proc[dst]!.InvMarked = false
     }
 
     @TLAName("NI_Nak_Clear") @Action mutating func niNakClear() throws {
-        try require(nakcMsg.Cmd == "NAKC_Nakc")
+        try #when(nakcMsg.Cmd == "NAKC_Nakc")
         nakcMsg.Cmd = "NAKC_None"
         dir.Pending = false
     }
 
     @TLAName("NI_Local_Get_Nak") @Action mutating func niLocalGetNak(@In(\Self.nodes) src: Atom) throws {
-        try require(src != home && uniMsg[src]!.Cmd == "UNI_Get" && uniMsg[src]!.Proc == home)
-        try require(rpMsg[src]!.Cmd != "RP_Replace")
-        try require(dir.Pending || (dir.Dirty && dir.Local && proc[home]!.CacheState != "CACHE_E") || (dir.Dirty && !dir.Local && dir.HeadPtr == src))
+        try #when(src != home && uniMsg[src]!.Cmd == "UNI_Get" && uniMsg[src]!.Proc == home)
+        try #when(rpMsg[src]!.Cmd != "RP_Replace")
+        try #when(dir.Pending || (dir.Dirty && dir.Local && proc[home]!.CacheState != "CACHE_E") || (dir.Dirty && !dir.Local && dir.HeadPtr == src))
         uniMsg[src] = Message(Cmd: "UNI_Nak", Proc: home, Data: undefined)
     }
 
     @TLAName("NI_Local_Get_Get") @Action mutating func niLocalGetGet(@In(\Self.nodes) src: Atom) throws {
-        try require(src != home && uniMsg[src]!.Cmd == "UNI_Get" && uniMsg[src]!.Proc == home)
-        try require(rpMsg[src]!.Cmd != "RP_Replace")
-        try require(!dir.Pending && dir.Dirty && !dir.Local && dir.HeadPtr != src)
+        try #when(src != home && uniMsg[src]!.Cmd == "UNI_Get" && uniMsg[src]!.Proc == home)
+        try #when(rpMsg[src]!.Cmd != "RP_Replace")
+        try #when(!dir.Pending && dir.Dirty && !dir.Local && dir.HeadPtr != src)
         dir.Pending = true
         uniMsg[src] = Message(Cmd: "UNI_Get", Proc: dir.HeadPtr, Data: undefined)
         fwdCmd = (dir.HeadPtr != home ? "UNI_Get" : fwdCmd)
@@ -240,14 +240,14 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Local_GetX_Nak") @Action mutating func niLocalGetXNak(@In(\Self.nodes) src: Atom) throws {
-        try require(src != home && uniMsg[src]!.Cmd == "UNI_GetX" && uniMsg[src]!.Proc == home)
-        try require(dir.Pending || (dir.Dirty && dir.Local && proc[home]!.CacheState != "CACHE_E") || (dir.Dirty && !dir.Local && dir.HeadPtr == src))
+        try #when(src != home && uniMsg[src]!.Cmd == "UNI_GetX" && uniMsg[src]!.Proc == home)
+        try #when(dir.Pending || (dir.Dirty && dir.Local && proc[home]!.CacheState != "CACHE_E") || (dir.Dirty && !dir.Local && dir.HeadPtr == src))
         uniMsg[src] = Message(Cmd: "UNI_Nak", Proc: home, Data: undefined)
     }
 
     @TLAName("NI_Local_GetX_GetX") @Action mutating func niLocalGetXGetX(@In(\Self.nodes) src: Atom) throws {
-        try require(src != home && uniMsg[src]!.Cmd == "UNI_GetX" && uniMsg[src]!.Proc == home)
-        try require(!dir.Pending && dir.Dirty && !dir.Local && dir.HeadPtr != src)
+        try #when(src != home && uniMsg[src]!.Cmd == "UNI_GetX" && uniMsg[src]!.Proc == home)
+        try #when(!dir.Pending && dir.Dirty && !dir.Local && dir.HeadPtr != src)
         dir.Pending = true
         uniMsg[src] = Message(Cmd: "UNI_GetX", Proc: dir.HeadPtr, Data: undefined)
         fwdCmd = (dir.HeadPtr != home ? "UNI_GetX" : fwdCmd)
@@ -257,9 +257,9 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Local_Get_Put") @Action mutating func niLocalGetPut(@In(\Self.nodes) src: Atom) throws {
-        try require(src != home && uniMsg[src]!.Cmd == "UNI_Get" && uniMsg[src]!.Proc == home)
-        try require(rpMsg[src]!.Cmd != "RP_Replace" && !dir.Pending)
-        try require(!dir.Dirty || (dir.Local && proc[home]!.CacheState == "CACHE_E"))
+        try #when(src != home && uniMsg[src]!.Cmd == "UNI_Get" && uniMsg[src]!.Proc == home)
+        try #when(rpMsg[src]!.Cmd != "RP_Replace" && !dir.Pending)
+        try #when(!dir.Dirty || (dir.Local && proc[home]!.CacheState == "CACHE_E"))
         if dir.Dirty {
             memData = proc[home]!.CacheData
             proc[home]!.CacheState = "CACHE_S"
@@ -281,8 +281,8 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Remote_Nak") @Action mutating func niRemoteNak(@In(\Self.nodes) src: Atom, @In(\Self.nodes) dst: Atom) throws {
-        try require(src != dst && dst != home && Self.unicastRequests.contains(uniMsg[src]!.Cmd))
-        try require(uniMsg[src]!.Proc == dst && proc[dst]!.CacheState != "CACHE_E")
+        try #when(src != dst && dst != home && Self.unicastRequests.contains(uniMsg[src]!.Cmd))
+        try #when(uniMsg[src]!.Proc == dst && proc[dst]!.CacheState != "CACHE_E")
         uniMsg[src] = Message(Cmd: "UNI_Nak", Proc: dst, Data: undefined)
         nakcMsg.Cmd = "NAKC_Nakc"
         fwdCmd = "UNI_None"
@@ -290,8 +290,8 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Remote_Get_Put") @Action mutating func niRemoteGetPut(@In(\Self.nodes) src: Atom, @In(\Self.nodes) dst: Atom) throws {
-        try require(src != dst && dst != home && uniMsg[src]!.Cmd == "UNI_Get")
-        try require(uniMsg[src]!.Proc == dst && proc[dst]!.CacheState == "CACHE_E")
+        try #when(src != dst && dst != home && uniMsg[src]!.Cmd == "UNI_Get")
+        try #when(uniMsg[src]!.Proc == dst && proc[dst]!.CacheState == "CACHE_E")
         uniMsg[src] = Message(Cmd: "UNI_Put", Proc: dst, Data: proc[dst]!.CacheData)
         if src != home {
             shWbMsg = Message(Cmd: "SHWB_ShWb", Proc: src, Data: proc[dst]!.CacheData)
@@ -302,8 +302,8 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Remote_GetX_PutX") @Action mutating func niRemoteGetXPutX(@In(\Self.nodes) src: Atom, @In(\Self.nodes) dst: Atom) throws {
-        try require(src != dst && dst != home && uniMsg[src]!.Cmd == "UNI_GetX")
-        try require(uniMsg[src]!.Proc == dst && proc[dst]!.CacheState == "CACHE_E")
+        try #when(src != dst && dst != home && uniMsg[src]!.Cmd == "UNI_GetX")
+        try #when(uniMsg[src]!.Proc == dst && proc[dst]!.CacheState == "CACHE_E")
         uniMsg[src] = Message(Cmd: "UNI_PutX", Proc: dst, Data: proc[dst]!.CacheData)
         if src != home {
             shWbMsg = Message(Cmd: "SHWB_FAck", Proc: src, Data: undefined)
@@ -315,8 +315,8 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Local_GetX_PutX") @Action mutating func niLocalGetXPutX(@In(\Self.nodes) src: Atom) throws {
-        try require(src != home && uniMsg[src]!.Cmd == "UNI_GetX" && uniMsg[src]!.Proc == home)
-        try require(!dir.Pending && (!dir.Dirty || (dir.Local && proc[home]!.CacheState == "CACHE_E")))
+        try #when(src != home && uniMsg[src]!.Cmd == "UNI_GetX" && uniMsg[src]!.Proc == home)
+        try #when(!dir.Pending && (!dir.Dirty || (dir.Local && proc[home]!.CacheState == "CACHE_E")))
         if dir.Dirty {
             uniMsg[src] = Message(Cmd: "UNI_PutX", Proc: home, Data: proc[home]!.CacheData)
             proc[home]!.CacheState = "CACHE_I"
@@ -358,7 +358,7 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Local_Put") @Action mutating func niLocalPut() throws {
-        try require(uniMsg[home]!.Cmd == "UNI_Put")
+        try #when(uniMsg[home]!.Cmd == "UNI_Put")
         proc[home] = Processor(ProcCmd: "NODE_None", InvMarked: false,
             CacheState: (proc[home]!.InvMarked ? "CACHE_I" : "CACHE_S"),
             CacheData: (proc[home]!.InvMarked ? undefined : uniMsg[home]!.Data))
@@ -370,8 +370,8 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Remote_Put") @Action mutating func niRemotePut(@In(\Self.nodes) dst: Atom) throws {
-        try require(dst != home)
-        try require(uniMsg[dst]!.Cmd == "UNI_Put")
+        try #when(dst != home)
+        try #when(uniMsg[dst]!.Cmd == "UNI_Put")
         proc[dst] = Processor(ProcCmd: "NODE_None", InvMarked: false,
             CacheState: (proc[dst]!.InvMarked ? "CACHE_I" : "CACHE_S"),
             CacheData: (proc[dst]!.InvMarked ? undefined : uniMsg[dst]!.Data))
@@ -379,7 +379,7 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Local_PutXAcksDone") @Action mutating func niLocalPutXAcksDone() throws {
-        try require(uniMsg[home]!.Cmd == "UNI_PutX")
+        try #when(uniMsg[home]!.Cmd == "UNI_PutX")
         proc[home] = Processor(ProcCmd: "NODE_None", InvMarked: false,
             CacheState: "CACHE_E",
             CacheData: uniMsg[home]!.Data)
@@ -391,9 +391,9 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Remote_PutX") @Action mutating func niRemotePutX(@In(\Self.nodes) dst: Atom) throws {
-        try require(dst != home)
-        try require(uniMsg[dst]!.Cmd == "UNI_PutX")
-        try require(proc[dst]!.ProcCmd == "NODE_GetX")
+        try #when(dst != home)
+        try #when(uniMsg[dst]!.Cmd == "UNI_PutX")
+        try #when(proc[dst]!.ProcCmd == "NODE_GetX")
         proc[dst] = Processor(ProcCmd: "NODE_None", InvMarked: false,
             CacheState: "CACHE_E",
             CacheData: uniMsg[dst]!.Data)
@@ -401,7 +401,7 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Inv") @Action mutating func niInv(@In(\Self.nodes) dst: Atom) throws {
-        try require(dst != home && invMsg[dst]!.Cmd == "INV_Inv")
+        try #when(dst != home && invMsg[dst]!.Cmd == "INV_Inv")
         invMsg[dst]!.Cmd = "INV_InvAck"
         proc[dst]!.CacheState = "CACHE_I"
         proc[dst]!.CacheData = undefined
@@ -409,8 +409,8 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_InvAck") @Action mutating func niInvAck(@In(\Self.nodes) src: Atom) throws {
-        try require(src != home && invMsg[src]!.Cmd == "INV_InvAck")
-        try require(dir.Pending && dir.InvSet.contains(src))
+        try #when(src != home && invMsg[src]!.Cmd == "INV_InvAck")
+        try #when(dir.Pending && dir.InvSet.contains(src))
         if dir.InvSet.subtracting(Set([src])).isEmpty {
             dir.Pending = false
             dir.Local = dir.Local && dir.Dirty
@@ -421,7 +421,7 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Wb") @Action mutating func niWb() throws {
-        try require(wbMsg.Cmd == "WB_Wb")
+        try #when(wbMsg.Cmd == "WB_Wb")
         memData = wbMsg.Data
         wbMsg = Message(Cmd: "WB_None", Proc: undefined, Data: undefined)
         dir.Dirty = false
@@ -430,14 +430,14 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_FAck") @Action mutating func niFAck() throws {
-        try require(shWbMsg.Cmd == "SHWB_FAck")
+        try #when(shWbMsg.Cmd == "SHWB_FAck")
         dir.Pending = false
         dir.HeadPtr = (dir.Dirty ? shWbMsg.Proc : dir.HeadPtr)
         shWbMsg = Message(Cmd: "SHWB_None", Proc: undefined, Data: undefined)
     }
 
     @TLAName("NI_ShWb") @Action mutating func niShWb() throws {
-        try require(shWbMsg.Cmd == "SHWB_ShWb")
+        try #when(shWbMsg.Cmd == "SHWB_ShWb")
         dir.Pending = false
         dir.Dirty = false
         dir.ShrVld = true
@@ -448,7 +448,7 @@ package struct FlashWithMutexModel {
     }
 
     @TLAName("NI_Replace") @Action mutating func niReplace(@In(\Self.nodes) src: Atom) throws {
-        try require(rpMsg[src]!.Cmd == "RP_Replace")
+        try #when(rpMsg[src]!.Cmd == "RP_Replace")
         rpMsg[src]!.Cmd = "RP_None"
         if dir.ShrVld {
             dir.ShrSet.remove(src)

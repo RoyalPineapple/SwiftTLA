@@ -18,11 +18,11 @@ package struct BakeryModel {
     init(processCount: Int, maximumNatural: Int) {
         self.processCount = processCount
         self.maximumNatural = maximumNatural
-        numbers = anyOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
-        choosing = anyOf(Dictionary.all(from: 1...processCount, to: Set([false, true])))
-        unchecked = anyOf(Dictionary.all(from: 1...processCount, to: Set.all(subsetsOf: 1...processCount)))
-        maxima = anyOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
-        nextMembers = anyOf(Dictionary.all(from: 1...processCount, to: 1...processCount))
+        numbers = #anyOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
+        choosing = #anyOf(Dictionary.all(from: 1...processCount, to: Set([false, true])))
+        unchecked = #anyOf(Dictionary.all(from: 1...processCount, to: Set.all(subsetsOf: 1...processCount)))
+        maxima = #anyOf(Dictionary.all(from: 1...processCount, to: 0...maximumNatural))
+        nextMembers = #anyOf(Dictionary.all(from: 1...processCount, to: 1...processCount))
     }
 
     var processes: ClosedRange<Int> { 1...processCount }
@@ -52,7 +52,7 @@ package struct BakeryModel {
 
     @TLAName("e1")
     @Step private mutating func beginChoosing(_ id: Int) throws -> Progress<Void> {
-        let retry = try oneOf(Set([false, true]))
+        let retry = try #oneOf(Set([false, true]))
         if retry {
             choosing[id] = !choosing[id]!
             return .pending
@@ -69,7 +69,7 @@ package struct BakeryModel {
         if unchecked[id]!.isEmpty {
             return .completed(maxima[id]!)
         } else {
-            let other = try oneOf(unchecked[id]!)
+            let other = try #oneOf(unchecked[id]!)
             unchecked[id]!.remove(other)
             if numbers[other]! > maxima[id]! {
                 maxima[id] = numbers[other]!
@@ -80,13 +80,13 @@ package struct BakeryModel {
 
     @TLAName("e3")
     @Step private mutating func chooseTicket(_ id: Int, above maximum: Int) throws -> Progress<Void> {
-        let retry = try oneOf(Set([false, true]))
-        let ticket = try oneOf(tickets)
+        let retry = try #oneOf(Set([false, true]))
+        let ticket = try #oneOf(tickets)
         if retry {
             numbers[id] = ticket
             return .pending
         } else {
-            try require(ticket > maximum)
+            try #when(ticket > maximum)
             numbers[id] = ticket
             return .completed()
         }
@@ -94,7 +94,7 @@ package struct BakeryModel {
 
     @TLAName("e4")
     @Step private mutating func finishChoosing(_ id: Int) throws -> Progress<Void> {
-        let retry = try oneOf(Set([false, true]))
+        let retry = try #oneOf(Set([false, true]))
         if retry {
             choosing[id] = !choosing[id]!
             return .pending
@@ -110,9 +110,9 @@ package struct BakeryModel {
         if unchecked[id]!.isEmpty {
             return nil
         } else {
-            let other = try oneOf(unchecked[id]!)
+            let other = try #oneOf(unchecked[id]!)
             nextMembers[id] = other
-            try require(!choosing[other]!)
+            try #when(!choosing[other]!)
             return nextMembers[id]!
         }
     }
@@ -121,7 +121,7 @@ package struct BakeryModel {
     @Step private mutating func waitForTicket(_ id: Int, peer other: Int) throws {
         let mine = numbers[id]!
         let theirs = numbers[other]!
-        try require(theirs == 0 || mine < theirs || (mine == theirs && id < other))
+        try #when(theirs == 0 || mine < theirs || (mine == theirs && id < other))
         unchecked[id]!.remove(other)
     }
 
@@ -130,9 +130,9 @@ package struct BakeryModel {
 
     @TLAName("exit")
     @Step private mutating func releaseTicket(_ id: Int) throws -> Progress<Void> {
-        let retry = try oneOf(Set([false, true]))
+        let retry = try #oneOf(Set([false, true]))
         if retry {
-            let ticket = try oneOf(tickets)
+            let ticket = try #oneOf(tickets)
             numbers[id] = ticket
             return .pending
         } else {

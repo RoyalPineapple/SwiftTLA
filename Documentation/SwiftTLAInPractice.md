@@ -100,9 +100,9 @@ We can make that decision in the same actor step that starts the purchase. With 
 
 ```swift
 @Action mutating func begin(@In(Self.buyers) buyer: Int) throws {
-    try require(booked.isEmpty)
-    try require(!pending.contains(buyer))
-    try require(!reserveFirst || pending.isEmpty)
+    try #when(booked.isEmpty)
+    try #when(!pending.contains(buyer))
+    try #when(!reserveFirst || pending.isEmpty)
     pending.insert(buyer)
 }
 ```
@@ -143,20 +143,20 @@ public struct TicketOffice {
     static let buyers = 1...2
 
     @Action mutating func begin(@In(Self.buyers) buyer: Int) throws {
-        try require(booked.isEmpty)
-        try require(!pending.contains(buyer))
-        try require(!reserveFirst || pending.isEmpty)
+        try #when(booked.isEmpty)
+        try #when(!pending.contains(buyer))
+        try #when(!reserveFirst || pending.isEmpty)
         pending.insert(buyer)
     }
 
     @Action mutating func approve(@In(Self.buyers) buyer: Int) throws {
-        try require(pending.contains(buyer))
+        try #when(pending.contains(buyer))
         pending.remove(buyer)
         booked.insert(buyer)
     }
 
     @Action mutating func decline(@In(Self.buyers) buyer: Int) throws {
-        try require(pending.contains(buyer))
+        try #when(pending.contains(buyer))
         pending.remove(buyer)
     }
 

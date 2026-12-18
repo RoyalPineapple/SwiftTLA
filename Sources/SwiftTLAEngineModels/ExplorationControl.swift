@@ -34,110 +34,110 @@ struct ExplorationControl {
     @Assumption var positiveBudget: Bool { budget > 0 }
 
     @Action mutating func admitInitial() throws {
-        try require(phase == .admitting && discovered < budget)
+        try #when(phase == .admitting && discovered < budget)
         discovered += 1
     }
 
     @Action mutating func initialOverBudget() throws {
-        try require(phase == .admitting && discovered == budget)
+        try #when(phase == .admitting && discovered == budget)
         phase = .done
         outcome = .stateLimit
     }
 
     @Action mutating func initialViolation() throws {
-        try require(phase == .admitting)
+        try #when(phase == .admitting)
         phase = .done
         outcome = .violation
     }
 
     @Action mutating func initialReachability() throws {
-        try require(phase == .admitting)
+        try #when(phase == .admitting)
         phase = .done
         outcome = .reachability
     }
 
     @Action mutating func initialEvaluationFailure() throws {
-        try require(phase == .admitting)
+        try #when(phase == .admitting)
         phase = .done
         outcome = .evaluationFailure
     }
 
     @Action mutating func finishAdmission() throws {
-        try require(phase == .admitting && discovered > 0)
+        try #when(phase == .admitting && discovered > 0)
         phase = .expanding
     }
 
     @Action mutating func noInitialStates() throws {
-        try require(phase == .admitting && discovered == 0)
+        try #when(phase == .admitting && discovered == 0)
         phase = .done
         outcome = .noInitialStates
     }
 
     @Action mutating func startLayer() throws {
-        try require(phase == .expanding && !visiting
+        try #when(phase == .expanding && !visiting
             && head == layerEnd && head < discovered)
         level += 1
         layerEnd = discovered
     }
 
     @Action mutating func takeSource() throws {
-        try require(phase == .expanding && !visiting && head < layerEnd)
+        try #when(phase == .expanding && !visiting && head < layerEnd)
         head += 1
         visiting = true
     }
 
     @Action mutating func discoverSuccessor() throws {
-        try require(phase == .expanding && visiting && discovered < budget)
+        try #when(phase == .expanding && visiting && discovered < budget)
         discovered += 1
     }
 
     @Action mutating func successorOverBudget() throws {
-        try require(phase == .expanding && visiting && discovered == budget)
+        try #when(phase == .expanding && visiting && discovered == budget)
         phase = .done
         outcome = .stateLimit
         visiting = false
     }
 
     @Action mutating func successorViolation() throws {
-        try require(phase == .expanding && visiting)
+        try #when(phase == .expanding && visiting)
         phase = .done
         outcome = .violation
         visiting = false
     }
 
     @Action mutating func successorReachability() throws {
-        try require(phase == .expanding && visiting)
+        try #when(phase == .expanding && visiting)
         phase = .done
         outcome = .reachability
         visiting = false
     }
 
     @Action mutating func successorEvaluationFailure() throws {
-        try require(phase == .expanding && visiting)
+        try #when(phase == .expanding && visiting)
         phase = .done
         outcome = .evaluationFailure
         visiting = false
     }
 
     @Action mutating func recordEvaluationFailure() throws {
-        try require(phase != .done && !failureRecorded)
+        try #when(phase != .done && !failureRecorded)
         failureRecorded = true
     }
 
     @Action mutating func finishSource() throws {
-        try require(phase == .expanding && visiting)
+        try #when(phase == .expanding && visiting)
         visiting = false
     }
 
     @Action mutating func exhaust() throws {
-        try require(phase == .expanding && !visiting && head == discovered
+        try #when(phase == .expanding && !visiting && head == discovered
             && !failureRecorded)
         phase = .done
         outcome = .exhausted
     }
 
     @Action mutating func exhaustAfterFailure() throws {
-        try require(phase == .expanding && !visiting
+        try #when(phase == .expanding && !visiting
             && head == discovered && failureRecorded)
         phase = .done
         outcome = .evaluationFailure

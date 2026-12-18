@@ -13,7 +13,7 @@ struct SharedIdentityStateModel {
     ]
 
     @Action mutating func shift() throws {
-        try require(values[.first]! <= values[.second]!)
+        try #when(values[.first]! <= values[.second]!)
         values[.first] = values[.second]! + 1
         members[.first] = members[.second]!
     }

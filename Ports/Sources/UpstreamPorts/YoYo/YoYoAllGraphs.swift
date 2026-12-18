@@ -39,7 +39,7 @@ package struct YoYoAllGraphsModel {
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
         phases = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, Direction.down) })
-        incoming = anyOf(Self.orientations(for: nodeCount))
+        incoming = #anyOf(Self.orientations(for: nodeCount))
         outgoing = Self.reverse(incoming, count: nodeCount)
         mailbox = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, Set<Message>()) })
         active = Dictionary(uniqueKeysWithValues: (1...nodeCount).map { node in (node, true) })
@@ -85,11 +85,11 @@ package struct YoYoAllGraphsModel {
         Self.isDown(message) ? message.firstValue!.sndr : message.secondValue!.sndr
     }
     static func minimum(_ values: Set<Int>) -> Int {
-        choose(from: values) { value in values.allSatisfy { other in value <= other } }
+        #choose(from: values) { value in values.allSatisfy { other in value <= other } }
     }
 
     static func value(from sender: Int, in proposals: Set<Message>) -> Int {
-        let proposal = choose(from: proposals) { $0.firstValue!.sndr == sender }
+        let proposal = #choose(from: proposals) { $0.firstValue!.sndr == sender }
         return proposal.firstValue!.val
     }
 
@@ -100,28 +100,28 @@ package struct YoYoAllGraphsModel {
     }
 
     @TLAName("DownSource") @Action mutating func sendFromSource(@In(\Self.nodes) node: Int) throws {
-        try require(active[node]! && phases[node]! == .down)
-        try require(incoming[node]!.isEmpty && !outgoing[node]!.isEmpty)
+        try #when(active[node]! && phases[node]! == .down)
+        try #when(incoming[node]!.isEmpty && !outgoing[node]!.isEmpty)
         mailbox = Self.deliver(Self.downMessage(from: node, value: node), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
         phases[node] = .up
     }
 
     @TLAName("DownOther") @Action mutating func forwardDownstream(@In(\Self.nodes) node: Int) throws {
-        try require(active[node]! && phases[node]! == .down)
-        try require(!incoming[node]!.isEmpty)
+        try #when(active[node]! && phases[node]! == .down)
+        try #when(!incoming[node]!.isEmpty)
         let proposals = mailbox[node]!.filter { message in Self.isDown(message) }
-        try require(Set(proposals.map { $0.firstValue!.sndr }) == incoming[node]!)
+        try #when(Set(proposals.map { $0.firstValue!.sndr }) == incoming[node]!)
         let value = Self.minimum(Set(proposals.map { $0.firstValue!.val }))
         mailbox = Self.deliver(Self.downMessage(from: node, value: value), to: outgoing[node]!, mailbox: mailbox, nodes: nodes)
         phases[node] = .up
     }
 
     @TLAName("UpSource") @Action mutating func receiveAtSource(@In(\Self.nodes) node: Int) throws {
-        try require(active[node]! && phases[node]! == .up)
-        try require(incoming[node]!.isEmpty && !outgoing[node]!.isEmpty)
+        try #when(active[node]! && phases[node]! == .up)
+        try #when(incoming[node]!.isEmpty && !outgoing[node]!.isEmpty)
         let replies = mailbox[node]!.filter { $0.secondValue != nil }
         let rejected = Set(replies.filter { $0.secondValue!.reply == .no }.map { $0.secondValue!.sndr })
-        try require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
+        try #when(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
         let pruned = Set(replies.filter { $0.secondValue!.prune }.map { $0.secondValue!.sndr })
         outgoing[node] = outgoing[node]!.subtracting(rejected.union(pruned))
         incoming[node] = rejected.subtracting(pruned)
@@ -130,11 +130,11 @@ package struct YoYoAllGraphsModel {
     }
 
     @TLAName("UpOther") @Action mutating func replyUpstream(@In(\Self.nodes) node: Int) throws {
-        try require(active[node]! && phases[node]! == .up)
-        try require(!incoming[node]!.isEmpty)
+        try #when(active[node]! && phases[node]! == .up)
+        try #when(!incoming[node]!.isEmpty)
         let replies = mailbox[node]!.filter { $0.secondValue != nil }
         let rejected = Set(replies.filter { $0.secondValue!.reply == .no }.map { $0.secondValue!.sndr })
-        try require(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
+        try #when(Set(replies.map { $0.secondValue!.sndr }) == outgoing[node]!)
         let previous = incoming[node]!
         let proposals = mailbox[node]!.filter { message in Self.isDown(message) && previous.contains(Self.sender(of: message)) }
         let values = Set(proposals.map { $0.firstValue!.val })
@@ -142,7 +142,7 @@ package struct YoYoAllGraphsModel {
         let best = Set(proposals.filter { $0.firstValue!.val == minimum }.map { $0.firstValue!.sndr })
         let pruned = Set(replies.filter { $0.secondValue!.prune }.map { $0.secondValue!.sndr })
         let lone = outgoing[node]!.isEmpty && previous.count == 1
-        let keep = try oneOf(Dictionary.all(from: values, to: previous).filter { assignment in
+        let keep = try #oneOf(Dictionary.all(from: values, to: previous).filter { assignment in
             values.allSatisfy { value in proposals.contains(Self.downMessage(from: assignment[value]!, value: value)) }
         })
         let nextIncoming = rejected.isEmpty

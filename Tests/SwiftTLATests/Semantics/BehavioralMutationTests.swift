@@ -71,7 +71,7 @@ struct BehavioralMutationTests {
                 var limit = 9_223_372_036_854_775_807
 
                 @Action mutating func advance() throws {
-                    try require(count == 0)
+                    try #when(count == 0)
                     count = limit + 1
                     count = 7
                 }

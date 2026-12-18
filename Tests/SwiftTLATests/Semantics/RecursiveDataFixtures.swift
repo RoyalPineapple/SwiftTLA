@@ -74,7 +74,7 @@ enum RecursiveDataProbeSource {
             }
 
             @Action mutating func grow() throws {
-                try require(root.value < 3)
+                try #when(root.value < 3)
                 root = Node(value: root.value + 1, children: [root])
             }
 
@@ -144,12 +144,12 @@ struct NamedEventProbe {
     }
 
     @Action mutating func start() throws {
-        try require(Self.count(event) == 0)
+        try #when(Self.count(event) == 0)
         event = Event.named(label: "go", count: 1)
     }
 
     @Action mutating func repeatLast() throws {
-        try require(Self.count(event) > 0 && Self.count(event) < 3)
+        try #when(Self.count(event) > 0 && Self.count(event) < 3)
         event = Self.repeated(event)
     }
 

@@ -105,7 +105,7 @@ package struct PostOrderClosure {
     }
 
     @Action mutating func nextRoot() throws {
-        try require(pc == .nextRoot)
+        try #when(pc == .nextRoot)
         if rootsRead < roots.count {
             rootsRead += 1
             if discovered[roots[rootsRead - 1] - 1] == 0 {
@@ -118,12 +118,12 @@ package struct PostOrderClosure {
     }
 
     @Action mutating func finish() throws {
-        try require(pc == .finish)
+        try #when(pc == .finish)
         pc = .done
     }
 
     @Action mutating func enter() throws {
-        try require(pc == .enter)
+        try #when(pc == .enter)
         depth += 1
         stack[depth - 1] = candidate
         onStack[candidate - 1] = depth
@@ -134,7 +134,7 @@ package struct PostOrderClosure {
     }
 
     @Action mutating func scan() throws {
-        try require(pc == .scan)
+        try #when(pc == .scan)
         if cursor[stack[depth - 1] - 1] == offsets[stack[depth - 1]] {
             pc = .leave
         } else if onStack[targets[cursor[stack[depth - 1] - 1]] - 1] > 0 {
@@ -157,7 +157,7 @@ package struct PostOrderClosure {
     }
 
     @Action mutating func leave() throws {
-        try require(pc == .leave)
+        try #when(pc == .leave)
         order.append(stack[depth - 1])
         onStack[stack[depth - 1] - 1] = 0
         depth -= 1
@@ -169,7 +169,7 @@ package struct PostOrderClosure {
     }
 
     @Action mutating func copy() throws {
-        try require(pc == .copy)
+        try #when(pc == .copy)
         if copied <= depth {
             cycle.append(stack[copied - 1])
             copied += 1
@@ -182,7 +182,7 @@ package struct PostOrderClosure {
 
     // swiftlint:disable:next identifier_name
     @Action mutating func Terminating() throws {
-        try require(pc == .done)
+        try #when(pc == .done)
     }
 
     @Invariant var cursorsStayInRange: Bool {

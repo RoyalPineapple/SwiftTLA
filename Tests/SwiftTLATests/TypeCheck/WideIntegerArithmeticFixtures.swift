@@ -11,7 +11,7 @@ struct WideIntegerArithmeticModel {
     private(set) var computed: Bool = false
 
     @Action mutating func compute() throws {
-        try require(!computed)
+        try #when(!computed)
         product = input * input
         difference = negative - input
         computed = true
@@ -26,7 +26,7 @@ struct WideIntegerArithmeticModel {
 /// action runs as the author's Swift method, where an overflow stops the process.
 @TLAModel
 struct WideIntegerOverflowModel {
-    private(set) var operand: Int = anyOf(Set([Int.min, Int.max]))
+    private(set) var operand: Int = #anyOf(Set([Int.min, Int.max]))
     private(set) var minusOne: Int = -1
     private(set) var result: Int = 0
 
@@ -39,7 +39,7 @@ struct WideIntegerOverflowModel {
 /// Products at the signed limits: two starts reach `Int.min` and `Int.max - 7`, the other two overflow.
 @TLAModel
 struct WideProductLimitModel {
-    private(set) var operand: Int = anyOf(Set([
+    private(set) var operand: Int = #anyOf(Set([
         -1_152_921_504_606_846_977, -1_152_921_504_606_846_976,
         1_152_921_504_606_846_975, 1_152_921_504_606_846_976
     ]))
@@ -47,7 +47,7 @@ struct WideProductLimitModel {
     private(set) var computed: Bool = false
 
     @Action mutating func multiply() throws {
-        try require(!computed)
+        try #when(!computed)
         result = operand * 8
         computed = true
     }

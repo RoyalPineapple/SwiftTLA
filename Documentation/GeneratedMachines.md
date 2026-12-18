@@ -41,7 +41,7 @@ struct BoundedCounter {
     }
 
     @Step private mutating func advance() throws {
-        try require(value < 1)
+        try #when(value < 1)
         value += 1
     }
 }
@@ -54,7 +54,7 @@ after completion.
 
 - **Run once.** Await the method once in a `@Process`.
 - **Run whenever the guard holds.** Mark the method with `@Action`. A counter
-  starting at zero with `require(value < 5)` can advance five times.
+  starting at zero with `#when(value < 5)` can advance five times.
   See the [first counter](CounterAndClock.md#write-and-run-your-first-action).
 
 A method marked `@Process` is a `static async throws` function. Its body
@@ -208,9 +208,9 @@ at `(left: 1, right: 2)`. Copying right to left and then left to right yields
 either original value in a local `let` before writing that field. Both
 `swapSavingLeft` and `swapSavingRight` yield `(2, 1)`.
 
-The exercise uses `oneOf` and `require` for two possible successors. Public
+The exercise uses `#oneOf` and `#when` for two possible successors. Public
 `send` refuses that action when the destinations differ. Use `if` and `else if`
-when the first matching branch has priority. The final `require` in `refused`
+when the first matching branch has priority. The final `#when` in `refused`
 reads the preceding write. When that check fails, the whole snapshot stays at
 its starting value. The [exercise tests](../Tests/Fixtures/GeneratedMachineDocumentation/Tests/GeneratedMachineDocumentationTests/OrderedUpdateLessonTests.swift)
 send each action and compare the results.

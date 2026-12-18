@@ -29,10 +29,10 @@ package struct LockHSModel {
     var idle: Bool { Self.isIdle(acquisition) }
 
     @TLAName("NoStutter") @Action mutating func advanceOutsideAcquisition() throws {
-        try require(idle)
-        let process = try oneOf(1...2)
+        try #when(idle)
+        let process = try #oneOf(1...2)
         let location = locations[process]!
-        try require(location == "l0" || location == "cs" || location == "l2")
+        try #when(location == "l0" || location == "cs" || location == "l2")
         if location == "l0" {
             locations[process] = "l1"
         } else if location == "cs" {
@@ -45,13 +45,13 @@ package struct LockHSModel {
 
     @TLAName("l1HS") @Action mutating func acquireLockOrAdvanceHistory(@In(1...2) process: Int) throws {
         if idle {
-            try require(locations[process]! == "l1" && lock == 1)
+            try #when(locations[process]! == "l1" && lock == 1)
             lock = 0
             locations[process] = "cs"
             acquisition = OneOf<Idle, Pending>.second(Pending(id: HistoryTag.acquire, ctxt: process, val: 2))
         } else {
             let pending = acquisition.secondValue!
-            try require(pending.id == .acquire && pending.ctxt == process)
+            try #when(pending.id == .acquire && pending.ctxt == process)
             if pending.val == 1 {
                 acquisition = OneOf<Idle, Pending>.first(Idle(top: HistoryTag.idle))
             } else {

@@ -14,7 +14,7 @@ Write new and migrated models as plain Swift `@TLAModel` structs. A stored
 instance `let` declares a configuration input. A `static let` declares a model
 constant. A stored `var` declares state, and a computed property can derive a
 value from the current inputs and state. Set each starting value on its field
-or in an initializer that stores its configuration inputs. Use `oneOf(values)`
+or in an initializer that stores its configuration inputs. Use `#oneOf(values)`
 for a field with several possible starts.
 
 The compiler derives `State`, `Configuration`, `Action`, and `Machine` from the
@@ -46,7 +46,7 @@ struct Counter {
 
     @Fair @TLAName("Advance") @Action
     mutating func advance() throws {
-        try require(value < limit)
+        try #when(value < limit)
         value += 1
     }
 
@@ -105,11 +105,11 @@ process migration and its parity checks visible.
 | Shared or process-local state | Stored properties, with per-process values indexed by process ID and internal storage marked `@Control` |
 | Process or action argument | `@In(\Self.processes)` on the process or independent action parameter |
 | Labeled step | `@TLAName("Label")` on an awaited turn or on an independent `@Action` step |
-| PlusCal `await P` | `require(P)` inside a turn or action |
+| PlusCal `await P` | `#when(P)` inside a turn or action |
 | `x := e` | `x = e` or the appropriate Swift collection mutation |
 | `if` | Swift `if` or `switch` |
 | `either` | Choose a branch with `oneOf` and execute its guarded body |
-| `with x \in S` | `let x = oneOf(values)` inside the action |
+| `with x \in S` | `let x = #oneOf(values)` inside the action |
 | `SUBSET S` | `Set.all(subsetsOf: values)` |
 | Finite `Seq(S)` | `Array.all(of: values, counts: 0...limit)` when the published domain is bounded |
 | Sequence index and length | Swift's zero-based subscript and `sequence.count` |

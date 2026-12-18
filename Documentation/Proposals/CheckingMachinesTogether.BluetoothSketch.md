@@ -9,7 +9,7 @@ The device starts a connection by requesting a link.
 
 ```swift
 @Action mutating func connect() throws {
-    try require(phase == .disconnected)
+    try #when(phase == .disconnected)
     phase = .connecting
     effects.requestLink()
 }
@@ -27,7 +27,7 @@ The central handles the request and reports when its radio resets.
 }
 
 @Action mutating func resetting() throws {
-    try require(phase != .resetting)
+    try #when(phase != .resetting)
     phase = .resetting
     effects.connectionsLost()
 }

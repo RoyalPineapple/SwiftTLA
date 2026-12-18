@@ -69,13 +69,13 @@ struct OrderedCopyModel {
     private(set) var y = 0
 
     @Action mutating func copy() throws {
-        try require(x == 1)
+        try #when(x == 1)
         x += 1
         y = x
     }
 
     @Action mutating func repeatWrites() throws {
-        try require(x == 2)
+        try #when(x == 2)
         x += 1
         x += 1
     }
@@ -117,8 +117,8 @@ struct OrderedGuardModel {
 
     @Action mutating func choose() throws {
         value = 1
-        let candidate = try oneOf(1...2)
-        try require(candidate > value)
+        let candidate = try #oneOf(1...2)
+        try #when(candidate > value)
         value = candidate
         copied = value
     }
@@ -131,7 +131,7 @@ struct OrderedBlockedModel {
 
     @Action mutating func advance() throws {
         value = 1
-        try require(value == 0)
+        try #when(value == 0)
         value = 2
     }
 }

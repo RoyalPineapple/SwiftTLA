@@ -27,26 +27,26 @@ package struct LockModel {
 
     @TLAName("l0") @Action mutating func waitOutside(process: Process) throws {
         let number = Self.processNumber(process)
-        try require(pc[number]! == .outside)
+        try #when(pc[number]! == .outside)
         pc[number] = .waiting
     }
 
     @TLAName("l1") @Action mutating func acquireLock(process: Process) throws {
         let number = Self.processNumber(process)
-        try require(pc[number]! == .waiting && lock == 1)
+        try #when(pc[number]! == .waiting && lock == 1)
         lock = 0
         pc[number] = .critical
     }
 
     @TLAName("cs") @Action mutating func useCriticalSection(process: Process) throws {
         let number = Self.processNumber(process)
-        try require(pc[number]! == .critical)
+        try #when(pc[number]! == .critical)
         pc[number] = .releasing
     }
 
     @TLAName("l2") @Action mutating func releaseLock(process: Process) throws {
         let number = Self.processNumber(process)
-        try require(pc[number]! == .releasing)
+        try #when(pc[number]! == .releasing)
         lock = 1
         pc[number] = .outside
     }

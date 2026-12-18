@@ -12,7 +12,7 @@ struct ConcurrentSendCounter {
     }
 
     @Action mutating func claim() throws {
-        try require(claims == 0)
+        try #when(claims == 0)
         claims = 1
     }
 }

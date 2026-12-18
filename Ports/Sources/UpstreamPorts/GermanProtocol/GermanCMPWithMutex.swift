@@ -39,14 +39,14 @@ package struct GermanCMPWithMutexModel {
     @Assumption var validOther: Bool { !nodes.contains(other) && other != noNode }
 
     @TLAName("SendReq") @Action mutating func sendRequest(@In(\Self.nodes) node: Node) throws {
-        try require(requestChannel[node]! == .empty)
-        let command = try oneOf(Self.requests)
-        try require(cache[node]! == .invalid || (command == .requestExclusive && cache[node]! == .shared))
+        try #when(requestChannel[node]! == .empty)
+        let command = try #oneOf(Self.requests)
+        try #when(cache[node]! == .invalid || (command == .requestExclusive && cache[node]! == .shared))
         requestChannel[node] = command
     }
 
     @TLAName("RecvReq") @Action mutating func receiveRequest(@In(\Self.nodes) node: Node) throws {
-        try require(currentCommand == .empty && Self.requests.contains(requestChannel[node]!))
+        try #when(currentCommand == .empty && Self.requests.contains(requestChannel[node]!))
         currentCommand = requestChannel[node]!
         requester = node
         requestChannel[node] = .empty
@@ -54,29 +54,29 @@ package struct GermanCMPWithMutexModel {
     }
 
     @TLAName("SendInv") @Action mutating func sendInvalidation(@In(\Self.nodes) node: Node) throws {
-        try require(responseChannel[node]! == .empty && awaitingInvalidation.contains(node))
-        try require(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
+        try #when(responseChannel[node]! == .empty && awaitingInvalidation.contains(node))
+        try #when(currentCommand == .requestExclusive || (currentCommand == .requestShared && exclusiveGranted))
         responseChannel[node] = .invalidate
         awaitingInvalidation.remove(node)
     }
 
     @TLAName("SendInvAck") @Action mutating func acknowledgeInvalidation(@In(\Self.nodes) node: Node) throws {
-        try require(responseChannel[node]! == .invalidate && acknowledgementChannel[node]! == .empty)
+        try #when(responseChannel[node]! == .invalidate && acknowledgementChannel[node]! == .empty)
         responseChannel[node] = .empty
         acknowledgementChannel[node] = .acknowledge
         cache[node] = .invalid
     }
 
     @TLAName("RecvInvAck") @Action mutating func receiveAcknowledgement(@In(\Self.nodes) node: Node) throws {
-        try require(acknowledgementChannel[node]! == .acknowledge && currentCommand != .empty)
+        try #when(acknowledgementChannel[node]! == .acknowledge && currentCommand != .empty)
         acknowledgementChannel[node] = .empty
         sharers.remove(node)
         exclusiveGranted = false
     }
 
     @TLAName("SendGnt") @Action mutating func sendGrant(@In(\Self.nodes) node: Node) throws {
-        try require(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]! == .empty)
-        try require(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
+        try #when(Self.requests.contains(currentCommand) && requester == node && responseChannel[node]! == .empty)
+        try #when(!exclusiveGranted && (currentCommand != .requestExclusive || sharers.isEmpty))
         responseChannel[node] = currentCommand == .requestShared ? Command.grantShared : Command.grantExclusive
         sharers.insert(node)
         exclusiveGranted = currentCommand == .requestExclusive
@@ -85,30 +85,30 @@ package struct GermanCMPWithMutexModel {
     }
 
     @TLAName("RecvGnt") @Action mutating func receiveGrant(@In(\Self.nodes) node: Node) throws {
-        try require(Self.grants.contains(responseChannel[node]!))
+        try #when(Self.grants.contains(responseChannel[node]!))
         cache[node] = responseChannel[node]! == .grantShared ? CacheState.shared : CacheState.exclusive
         responseChannel[node] = .empty
     }
 
     @TLAName("ABS_RecvReq") @Action mutating func receiveAbstractRequest() throws {
-        try require(currentCommand == .empty)
-        let command = try oneOf(Self.requests)
+        try #when(currentCommand == .empty)
+        let command = try #oneOf(Self.requests)
         currentCommand = command
         requester = other
         awaitingInvalidation = sharers
     }
 
     @TLAName("ABS_SendGnt") @Action mutating func grantAbstractRequest() throws {
-        try require(Self.requests.contains(currentCommand) && requester == other && !exclusiveGranted)
-        try require(currentCommand != .requestExclusive || sharers.isEmpty)
+        try #when(Self.requests.contains(currentCommand) && requester == other && !exclusiveGranted)
+        try #when(currentCommand != .requestExclusive || sharers.isEmpty)
         exclusiveGranted = currentCommand == .requestExclusive
         currentCommand = .empty
         requester = noNode
     }
 
     @TLAName("ABS_RecvInvAck") @Action mutating func receiveAbstractAcknowledgement() throws {
-        try require(currentCommand != .empty && exclusiveGranted)
-        try require(nodes.allSatisfy { peer in
+        try #when(currentCommand != .empty && exclusiveGranted)
+        try #when(nodes.allSatisfy { peer in
             cache[peer]! != .exclusive && responseChannel[peer]! != .grantExclusive && acknowledgementChannel[peer]! != .acknowledge
         })
         exclusiveGranted = false

@@ -116,7 +116,7 @@ package struct MultiPaxosSMRModel {
             return .completed()
         } else {
             let current = node[replica]!
-            let turn = try oneOf(Turn.allCases)
+            let turn = try #oneOf(Turn.allCases)
             switch turn {
             case .becomeLeader: try becomeLeader(replica, current: current)
             case .handlePrepare: try handlePrepare(replica, current: current)
@@ -130,10 +130,10 @@ package struct MultiPaxosSMRModel {
     }
 
     private mutating func becomeLeader(_ replica: Atom, current: Node) throws {
-        try require(current.leader != Value.second(replica))
-        let ballot = try oneOf(ballots)
-        try require(ballot > current.balMaxKnown)
-        try require(!replicas.contains { source in messages.contains(Self.prepare(source, ballot: ballot)) })
+        try #when(current.leader != Value.second(replica))
+        let ballot = try #oneOf(ballots)
+        try #when(ballot > current.balMaxKnown)
+        try #when(!replicas.contains { source in messages.contains(Self.prepare(source, ballot: ballot)) })
         let reset = Self.resetSlots(current.insts)
         node[replica] = Node(leader: Value.second(replica), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
             balPrepared: 0, balMaxKnown: ballot, insts: reset)
@@ -142,10 +142,10 @@ package struct MultiPaxosSMRModel {
     }
 
     private mutating func handlePrepare(_ replica: Atom, current: Node) throws {
-        let source = try oneOf(replicas)
-        let ballot = try oneOf(ballots)
-        try require(messages.contains(Self.prepare(source, ballot: ballot)))
-        try require(ballot > current.balMaxKnown)
+        let source = try #oneOf(replicas)
+        let ballot = try #oneOf(ballots)
+        try #when(messages.contains(Self.prepare(source, ballot: ballot)))
+        try #when(ballot > current.balMaxKnown)
         let reset = Self.resetSlots(current.insts)
         node[replica] = Node(leader: Value.second(source), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
             balPrepared: current.balPrepared, balMaxKnown: ballot, insts: reset)
@@ -153,10 +153,10 @@ package struct MultiPaxosSMRModel {
     }
 
     private mutating func handlePrepareReplies(_ replica: Atom, current: Node) throws {
-        try require(current.leader == Value.second(replica) && current.balPrepared == 0)
+        try #when(current.leader == Value.second(replica) && current.balPrepared == 0)
         let received = Set(messages.filter { message in Self.isPrepareReply(message) }.map { message in message.firstValue!.secondValue! })
         let replies = received.filter { reply in reply.bal == current.balMaxKnown }
-        try require(replies.count >= majority)
+        try #when(replies.count >= majority)
         let recovered = Self.recover(replies, count: slotCount)
         let prepared = Self.preparedSlots(current.insts, recovered: recovered, count: slotCount)
         node[replica] = Node(leader: current.leader, kvalue: current.kvalue, commitUpTo: current.commitUpTo,
@@ -168,14 +168,14 @@ package struct MultiPaxosSMRModel {
     }
 
     private mutating func takeRequest(_ replica: Atom, current: Node) throws {
-        try require(current.leader == Value.second(replica) && current.balPrepared == current.balMaxKnown)
+        try #when(current.leader == Value.second(replica) && current.balPrepared == current.balMaxKnown)
         let emptySlots = Set(slots).filter { index in current.insts[index - 1].status == "Empty" }
         let unseen = Set(0..<pending.count).filter { index in
             current.insts.allSatisfy { slot in slot.cmd != Value.second(pending[index]) }
         }
-        try require(!emptySlots.isEmpty && !unseen.isEmpty)
-        let index = choose(from: emptySlots) { candidate in emptySlots.allSatisfy { other in candidate <= other } }
-        let first = choose(from: unseen) { candidate in unseen.allSatisfy { other in candidate <= other } }
+        try #when(!emptySlots.isEmpty && !unseen.isEmpty)
+        let index = #choose(from: emptySlots) { candidate in emptySlots.allSatisfy { other in candidate <= other } }
+        let first = #choose(from: unseen) { candidate in unseen.allSatisfy { other in candidate <= other } }
         let command = pending[first]
         let value = Value.second(command)
         let updated = Slot(status: "Accepting", cmd: value, voted: Vote(bal: current.balPrepared, cmd: value))
@@ -190,8 +190,8 @@ package struct MultiPaxosSMRModel {
 
     private mutating func handleAccept(_ replica: Atom, current: Node) throws {
         let accepts = Set(messages.filter { message in Self.isAccept(message) }.map { message in message.secondValue!.firstValue! })
-        let accept = try oneOf(accepts)
-        try require(accept.bal >= current.balMaxKnown && accept.bal > current.insts[accept.slot - 1].voted.bal)
+        let accept = try #oneOf(accepts)
+        try #when(accept.bal >= current.balMaxKnown && accept.bal > current.insts[accept.slot - 1].voted.bal)
         let updated = Slot(status: "Accepting", cmd: accept.cmd, voted: Vote(bal: accept.bal, cmd: accept.cmd))
         let insts = Self.replaceSlot(current.insts, slot: accept.slot, with: updated, count: slotCount)
         node[replica] = Node(leader: Value.second(accept.src), kvalue: current.kvalue, commitUpTo: current.commitUpTo,
@@ -200,21 +200,21 @@ package struct MultiPaxosSMRModel {
     }
 
     private mutating func commitNextSlot(_ replica: Atom, current: Node) throws {
-        try require(current.commitUpTo < slotCount)
+        try #when(current.commitUpTo < slotCount)
         let index = current.commitUpTo + 1
         let slot = current.insts[index - 1]
-        try require(slot.status == "Accepting")
+        try #when(slot.status == "Accepting")
         let notice = Self.commitNotice(index)
         if current.leader == Value.second(replica) {
-            try require(current.balPrepared == current.balMaxKnown)
+            try #when(current.balPrepared == current.balMaxKnown)
             let replies = replicas.filter { source in messages.contains(Self.acceptReply(source, ballot: current.balPrepared, slot: index)) }
-            try require(replies.count >= majority)
+            try #when(replies.count >= majority)
             let ack = Event.second(Ack(type: "Ack", cmd: slot.cmd.secondValue!, val: current.kvalue))
             if !observed.contains(ack) { observed.append(ack) }
             pending = pending.filter { command in Value.second(command) != slot.cmd }
             messages.insert(notice)
         } else {
-            try require(messages.contains(notice))
+            try #when(messages.contains(notice))
         }
         let committed = Slot(status: "Committed", cmd: slot.cmd, voted: slot.voted)
         let insts = Self.replaceSlot(current.insts, slot: index, with: committed, count: slotCount)
@@ -279,7 +279,7 @@ package struct MultiPaxosSMRModel {
 
     private static func recoveredCommand(_ replies: Set<PrepareReply>, slot: Int) -> Value {
         replies.allSatisfy { reply in reply.votes[slot - 1].bal == 0 } ? Value.first("nil") :
-            choose(from: replies) { candidate in replies.allSatisfy { other in other.votes[slot - 1].bal <= candidate.votes[slot - 1].bal } }
+            #choose(from: replies) { candidate in replies.allSatisfy { other in other.votes[slot - 1].bal <= candidate.votes[slot - 1].bal } }
                 .votes[slot - 1].cmd
     }
 
@@ -378,7 +378,7 @@ package struct MultiPaxosSMRModel {
     }
 
     private static func matchesReplay(_ order: [Atom], at position: Int, observed: [Event], writes: Set<Atom>, reads: Set<Atom>) -> Bool {
-        let previous = choose(from: Set(0..<position)) { candidate in
+        let previous = #choose(from: Set(0..<position)) { candidate in
             (candidate == 0 || writes.contains(order[candidate - 1]))
                 && ((candidate + 1)..<position).allSatisfy { subsequent in reads.contains(order[subsequent - 1]) }
         }
@@ -388,14 +388,14 @@ package struct MultiPaxosSMRModel {
     }
 
     private static func ackPosition(_ command: Atom, in observed: [Event]) -> Int {
-        choose(from: Set(1...observed.count)) { index in
+        #choose(from: Set(1...observed.count)) { index in
             (observed[index - 1].secondValue != nil) && observed[index - 1].secondValue!.type == "Ack"
                 && observed[index - 1].secondValue!.cmd == command
         }
     }
 
     private static func requestPosition(_ command: Atom, in observed: [Event]) -> Int {
-        choose(from: Set(1...observed.count)) { index in observed[index - 1] == Event.first(Request(type: "Req", cmd: command)) }
+        #choose(from: Set(1...observed.count)) { index in observed[index - 1] == Event.first(Request(type: "Req", cmd: command)) }
     }
 }
 

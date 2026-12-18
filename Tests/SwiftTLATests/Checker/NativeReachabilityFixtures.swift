@@ -14,7 +14,7 @@ struct BranchingControl {
     @TLAName("enter") @Step private mutating func enter() {}
 
     @TLAName("choose") @Step private mutating func choose() throws {
-        let selection = try oneOf(1...2)
+        let selection = try #oneOf(1...2)
         value = selection
     }
 
@@ -31,7 +31,7 @@ struct BlockedControl {
     }
 
     @TLAName("wait") @Step private mutating func wait() throws {
-        try require(value == 1)
+        try #when(value == 1)
         value = 2
     }
 }

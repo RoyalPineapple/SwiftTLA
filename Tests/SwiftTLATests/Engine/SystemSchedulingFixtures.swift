@@ -13,7 +13,7 @@ struct Splitter {
     fileprivate(set) var acknowledged = 0
 
     @Action mutating func split() throws {
-        try require(sent < 2)
+        try #when(sent < 2)
         sent += 1
         effects.left()
         effects.right()

@@ -39,12 +39,12 @@ struct EnabledTicketModel {
     var tickets: Set<Int> { Set([1, 2]) }
 
     @TLAName("Take") @Action mutating func take(@In(\Self.tickets) ticket: Int) throws {
-        try require(!taken.contains(ticket))
+        try #when(!taken.contains(ticket))
         taken.insert(ticket)
     }
 
     @TLAName("Watch") @Action mutating func watch() throws {
-        try require(watched < 2 && isEnabled(.action(.take(ticket: 1))) && !isEnabled(.action(.take(ticket: 3))))
+        try #when(watched < 2 && isEnabled(.action(.take(ticket: 1))) && !isEnabled(.action(.take(ticket: 3))))
         watched += 1
     }
 }

@@ -29,7 +29,7 @@ package struct BlockDAGAssumptions {
     static func Round(_ vertex: Vertex) -> Int { vertex.isEmpty ? 0 : vertex[1] }
     static func LeaderVertex(_ round: Int, _ genesis: Vertex) -> Vertex { round > 0 ? [Leader(round), round] : genesis }
 
-    static func ChosenVertex(_ group: Set<Vertex>) -> Vertex { choose(from: group) { _ in true } }
+    static func ChosenVertex(_ group: Set<Vertex>) -> Vertex { #choose(from: group) { _ in true } }
 
     static func OrderSet(_ input: Set<Vertex>) -> [Vertex] {
         func Order(_ rest: Set<Vertex>) -> [Vertex] {
@@ -54,7 +54,7 @@ package struct BlockDAGAssumptions {
     }
 
     static func Latest(_ earlier: Set<Int>) -> Int {
-        choose(from: earlier) { candidate in earlier.allSatisfy { other in other <= candidate } }
+        #choose(from: earlier) { candidate in earlier.allSatisfy { other in other <= candidate } }
     }
 
     static func PreviousLeader(_ graph: Set<Vertex>, _ round: Int, _ genesis: Vertex) -> Vertex {

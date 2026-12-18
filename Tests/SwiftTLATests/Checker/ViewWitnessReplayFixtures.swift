@@ -7,7 +7,7 @@ struct ViewLassoCounter {
     private(set) var history: Int = 0
 
     @Fair(on: \Self.history) @Action mutating func advance() throws {
-        try require(history < 2)
+        try #when(history < 2)
         phase = 1 - phase
         history += 1
     }
@@ -26,13 +26,13 @@ struct RepeatableViewedCycle {
     private(set) var history: Int = 0
 
     @Fair(on: \Self.history) @Action mutating func advance() throws {
-        try require(history < 2)
+        try #when(history < 2)
         phase = 1 - phase
         history = 1 - history
     }
 
     @Action mutating func abandon() throws {
-        try require(history == 1)
+        try #when(history == 1)
         phase = 0
         history = 2
     }

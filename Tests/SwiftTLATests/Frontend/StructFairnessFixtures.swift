@@ -13,7 +13,7 @@ struct FairGroup {
 
     @TLAName("Drop") @Action
     mutating func drop(@In(\Self.seats) seat: Int) throws {
-        try require(value == seat)
+        try #when(value == seat)
         value = 0
     }
 

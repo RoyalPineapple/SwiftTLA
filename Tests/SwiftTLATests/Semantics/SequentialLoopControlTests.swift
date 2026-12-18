@@ -39,7 +39,7 @@ struct SequentialLoopControlTests {
     @Test("A disabled loop step retains only failures reached before its guard")
     func retainsOverflowBeforeDisabledGuard() throws {
         let assignment = "value += 9_223_372_036_854_775_807"
-        let disabled = "require(false)"
+        let disabled = "#when(false)"
 
         for captureFirst in [true, false] {
             let first = captureFirst ? assignment : disabled

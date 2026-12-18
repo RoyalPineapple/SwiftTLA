@@ -61,7 +61,7 @@ struct FingerprintCollisionModel {
     private(set) var value = 0
 
     @Action mutating func advance() throws {
-        try require(value < 2)
+        try #when(value < 2)
         value += 1
     }
 

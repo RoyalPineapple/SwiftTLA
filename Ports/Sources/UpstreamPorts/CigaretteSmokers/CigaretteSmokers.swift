@@ -35,11 +35,11 @@ package struct CigaretteSmokersModel {
         self.ingredients = ingredients
         self.offers = offers
         smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in (ingredient, Smoker(smoking: false)) })
-        offered = anyOf(offers)
+        offered = #anyOf(offers)
     }
 
     @Action mutating func startSmoking() throws {
-        try require(!offered.isEmpty)
+        try #when(!offered.isEmpty)
         smokers = Dictionary(uniqueKeysWithValues: ingredients.map { ingredient in
             (ingredient, Smoker(smoking: Set([ingredient]).union(offered) == ingredients))
         })
@@ -47,11 +47,11 @@ package struct CigaretteSmokersModel {
     }
 
     @Action mutating func stopSmoking() throws {
-        try require(offered.isEmpty)
-        let ingredient = choose(from: ingredients) { ingredient in
+        try #when(offered.isEmpty)
+        let ingredient = #choose(from: ingredients) { ingredient in
             smokers[ingredient]!.smoking && ingredients.allSatisfy { other in !smokers[other]!.smoking || other == ingredient }
         }
-        let offer = try oneOf(offers)
+        let offer = try #oneOf(offers)
         smokers[ingredient]!.smoking = false
         offered = offer
     }

@@ -30,18 +30,18 @@ struct AuthoredStorageModel {
     var tags: Set<Tag> { Set([Tag(name: "t")]) }
 
     @Action mutating func write(@In(\Self.notes) note written: Note) throws {
-        try require(note.count == 0)
+        try #when(note.count == 0)
         note = written
         counts[written.count] = counts[written.count]! + 1
     }
 
     @Action mutating func link(from: Node) throws {
-        try require(links[from]!.isEmpty)
+        try #when(links[from]!.isEmpty)
         links[from] = Set([Node.b])
     }
 
     @Action mutating func mark(@In(\Self.tags) tag: Tag) throws {
-        try require(note.count == 0 && tag.name == "t")
+        try #when(note.count == 0 && tag.name == "t")
         note = Note(label: tag.name, count: 3)
     }
 

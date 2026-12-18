@@ -10,7 +10,7 @@ struct ReachabilityExportModel {
     }
 
     @TLAName("advance") @Step private mutating func advance() throws {
-        try require(value < 2)
+        try #when(value < 2)
         value += 1
     }
 
@@ -25,10 +25,10 @@ struct ReachabilityExportModel {
 
 @TLAModel(named: "FailingExport")
 struct FailingExportModel {
-    private(set) var value: Int = anyOf(0...1)
+    private(set) var value: Int = #anyOf(0...1)
 
     @Action mutating func advance() throws {
-        try require(value == 1)
+        try #when(value == 1)
         value = 2
     }
 

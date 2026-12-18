@@ -8,7 +8,7 @@ enum ValidationSliceFixture {
         private(set) var value: Int = 0
 
         @Action mutating func advance() throws {
-            try require(value == 0)
+            try #when(value == 0)
             value = 1
         }
 
@@ -28,7 +28,7 @@ enum LongerValidationOwner {
             private(set) var value: Int = 0
 
             @Action mutating func advance() throws {
-                try require(value == 0)
+                try #when(value == 0)
                 value = 1
             }
 

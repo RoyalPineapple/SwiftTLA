@@ -60,7 +60,7 @@ struct EnumDomainTests {
         enum Mode: Int, CaseIterable { case idle = 0, active = 1 }
         var phase: Mode = .idle
 
-        @Action mutating func noop() throws { try require(phase == .idle) }
+        @Action mutating func noop() throws { try #when(phase == .idle) }
       }
       """, declarationNamed: "EnumStays").render().tlaBundle.tla
     #expect(tla.contains("UNCHANGED phase"))

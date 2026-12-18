@@ -30,23 +30,23 @@ package struct ForkOrdering {
     // A seat's number is also the number of its left fork.
     @TLAName("TakeLeft") @Action mutating func takeLeft(@In(\Self.seats) seat: Int) throws {
         let right = seat % seatCount + 1
-        try require(seat % 2 != 0 || held[seat]! == Set([right]))
-        try require(available.contains(seat))
+        try #when(seat % 2 != 0 || held[seat]! == Set([right]))
+        try #when(available.contains(seat))
         available.remove(seat)
         held[seat] = held[seat]!.union(Set([seat]))
     }
 
     @TLAName("TakeRight") @Action mutating func takeRight(@In(\Self.seats) seat: Int) throws {
         let right = seat % seatCount + 1
-        try require(seat % 2 != 1 || held[seat]! == Set([seat]))
-        try require(available.contains(right))
+        try #when(seat % 2 != 1 || held[seat]! == Set([seat]))
+        try #when(available.contains(right))
         available.remove(right)
         held[seat] = held[seat]!.union(Set([right]))
     }
 
     @TLAName("Release") @Action mutating func release(@In(\Self.seats) seat: Int) throws {
         let both = Set([seat, seat % seatCount + 1])
-        try require(held[seat]! == both)
+        try #when(held[seat]! == both)
         available.formUnion(both)
         held[seat] = Set<Int>()
     }

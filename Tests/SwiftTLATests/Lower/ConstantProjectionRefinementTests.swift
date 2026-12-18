@@ -122,7 +122,7 @@ struct ConstantProjectionRefinement {
     private(set) var stage: Int = 0
 
     @Fair @Action mutating func advance() throws {
-        try require(stage == 0)
+        try #when(stage == 0)
         stage = 1
     }
 

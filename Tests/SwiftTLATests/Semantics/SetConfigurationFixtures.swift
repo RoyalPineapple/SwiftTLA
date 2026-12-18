@@ -15,7 +15,7 @@ struct SetConfiguredMachine {
     }
 
     @Step private mutating func adopt() throws {
-        try require(selected.isEmpty)
+        try #when(selected.isEmpty)
         selected = nodes
     }
 

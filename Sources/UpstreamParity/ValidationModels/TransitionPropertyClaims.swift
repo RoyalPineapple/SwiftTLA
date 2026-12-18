@@ -7,15 +7,15 @@ package struct TransitionPropertyClaims {
     package struct Value: Hashable, Sendable { package let count: Int; package let marker: Int }
 
     package let limit: Int
-    private(set) package var value: Value = anyOf(Set((0...1).map { count in Value(count: count, marker: 7) }))
+    private(set) package var value: Value = #anyOf(Set((0...1).map { count in Value(count: count, marker: 7) }))
 
     @Action mutating func advance() throws {
-        try require(value.count < limit)
+        try #when(value.count < limit)
         value = Value(count: value.count + 1, marker: value.marker)
     }
 
     @Action mutating func stay() throws {
-        try require(value.count == limit)
+        try #when(value.count == limit)
     }
 
     @Temporal var increases: TemporalProperty {

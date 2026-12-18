@@ -15,9 +15,9 @@ package struct EWD998TerminationModel {
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount
-        active = anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
+        active = #anyOf(Dictionary.all(from: 0..<nodeCount, to: [true, false]))
         pendingMessages = Dictionary(uniqueKeysWithValues: (0..<nodeCount).map { node in (node, 0) })
-        terminationDetected = anyOf([false, active.values.allSatisfy { !$0 }])
+        terminationDetected = #anyOf([false, active.values.allSatisfy { !$0 }])
     }
 
     var nodes: Range<Int> { 0..<nodeCount }
@@ -27,25 +27,25 @@ package struct EWD998TerminationModel {
     @Constraint var boundedPendingMessages: Bool { nodes.allSatisfy { node in pendingMessages[node]! <= 3 } }
 
     @TLAName("Terminate") @Action mutating func deactivateNode(@In(\Self.nodes) node: Int) throws {
-        try require(active[node]!)
+        try #when(active[node]!)
         active[node] = false
-        let detected = try oneOf([terminationDetected, terminated])
+        let detected = try #oneOf([terminationDetected, terminated])
         terminationDetected = detected
     }
 
     @TLAName("SendMsg") @Action mutating func sendMessage(@In(\Self.nodes) sender: Int, @In(\Self.nodes) receiver: Int) throws {
-        try require(active[sender]!)
+        try #when(active[sender]!)
         pendingMessages[receiver] = pendingMessages[receiver]! + 1
     }
 
     @TLAName("RcvMsg") @Action mutating func receiveMessage(@In(\Self.nodes) node: Int) throws {
-        try require(pendingMessages[node]! > 0)
+        try #when(pendingMessages[node]! > 0)
         active[node] = true
         pendingMessages[node] = pendingMessages[node]! - 1
     }
 
     @Fair @TLAName("DetectTermination") @Action mutating func detectTermination() throws {
-        try require(terminated)
+        try #when(terminated)
         terminationDetected = true
     }
 

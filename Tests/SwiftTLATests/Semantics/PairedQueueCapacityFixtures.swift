@@ -13,7 +13,7 @@ struct CapacityOne {
         fileprivate(set) var pushes: Int = 0
 
         @Action mutating func push() throws {
-            try require(pushes < 3)
+            try #when(pushes < 3)
             pushes += 1
             effects.message()
         }
@@ -24,7 +24,7 @@ struct CapacityOne {
         fileprivate(set) var deliveries: Int = 0
 
         @Action mutating func receive() throws {
-            try require(deliveries < 3)
+            try #when(deliveries < 3)
             deliveries += 1
         }
     }
@@ -45,7 +45,7 @@ struct CapacityTwo {
         fileprivate(set) var pushes: Int = 0
 
         @Action mutating func push() throws {
-            try require(pushes < 3)
+            try #when(pushes < 3)
             pushes += 1
             effects.message()
         }
@@ -56,7 +56,7 @@ struct CapacityTwo {
         fileprivate(set) var deliveries: Int = 0
 
         @Action mutating func receive() throws {
-            try require(deliveries < 3)
+            try #when(deliveries < 3)
             deliveries += 1
         }
     }
@@ -77,7 +77,7 @@ struct CapacityThree {
         fileprivate(set) var pushes: Int = 0
 
         @Action mutating func push() throws {
-            try require(pushes < 3)
+            try #when(pushes < 3)
             pushes += 1
             effects.message()
         }
@@ -88,7 +88,7 @@ struct CapacityThree {
         fileprivate(set) var deliveries: Int = 0
 
         @Action mutating func receive() throws {
-            try require(deliveries < 3)
+            try #when(deliveries < 3)
             deliveries += 1
         }
     }

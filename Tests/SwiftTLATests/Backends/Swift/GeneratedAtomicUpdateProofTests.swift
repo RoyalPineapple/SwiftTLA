@@ -30,7 +30,7 @@ struct GeneratedAtomicUpdateProofTests {
             .replacingOccurrences(of: originalName, with: modelName)
             .replacingOccurrences(of: field, with: """
                 \(field)
-                    package var increment: Int = anyOf(Set([-2, 0, 9223372036854775807]))
+                    package var increment: Int = #anyOf(Set([-2, 0, 9223372036854775807]))
                 """)
             .replacingOccurrences(of: "            " + trueWrite, with: """
                             right = 9223372036854775807 + right
@@ -250,7 +250,7 @@ struct GeneratedAtomicUpdateProofTests {
         try #require(authored.components(separatedBy: selectedField).count == 2)
         authored = authored.replacingOccurrences(of: selectedField, with: """
             \(selectedField)
-                package var increment: Int = anyOf(Set([0, 1]))
+                package var increment: Int = #anyOf(Set([0, 1]))
             """)
         for (flag, prefix, local, target, expression) in [
             ("true", ["left = 13"], "left", "right", "left + increment"),

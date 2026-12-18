@@ -61,7 +61,7 @@ struct ConfiguredWideIntegerParameterModel {
     private(set) var value: Int = 2_147_483_647
 
     @Action mutating func add() throws {
-        try require(value == 2_147_483_647)
+        try #when(value == 2_147_483_647)
         value += increment
     }
 

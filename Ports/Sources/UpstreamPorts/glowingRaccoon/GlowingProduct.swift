@@ -36,7 +36,7 @@ package struct GlowingProductModel {
     var doubles: Int { longLongDouble + shortLongDouble + tinyShortDouble + product }
 
     @Fair @Action mutating func heat() throws {
-        try require(tee == "Hot" && (stage == "init" || stage == "extended"))
+        try #when(tee == "Hot" && (stage == "init" || stage == "extended"))
         stage = "denatured"
         tee = "TooHot"
         primer += hybrids
@@ -53,18 +53,18 @@ package struct GlowingProductModel {
     }
 
     @Fair @Action mutating func cool() throws {
-        try require(tee == "TooHot" && stage == "denatured")
+        try #when(tee == "TooHot" && stage == "denatured")
         tee = "Hot"
         stage = "ready"
     }
 
     @Fair @Action mutating func anneal() throws {
-        try require(tee == "Hot" && stage == "ready")
-        let long = try oneOf(0...longTemplate)
-        let short = try oneOf(0...shortTemplate)
-        let tiny = try oneOf(0...tinyTemplate)
+        try #when(tee == "Hot" && stage == "ready")
+        let long = try #oneOf(0...longTemplate)
+        let short = try #oneOf(0...shortTemplate)
+        let tiny = try #oneOf(0...tinyTemplate)
         let count = long + short + tiny
-        try require(count >= 1 && count <= primer)
+        try #when(count >= 1 && count <= primer)
         tee = "Warm"
         stage = "annealed"
         primer = primer - count
@@ -77,7 +77,7 @@ package struct GlowingProductModel {
     }
 
     @Fair @Action mutating func extend() throws {
-        try require(tee == "Warm" && stage == "annealed")
+        try #when(tee == "Warm" && stage == "annealed")
         stage = "extended"
         cycle += 1
         tee = "Hot"

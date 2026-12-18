@@ -7,12 +7,12 @@ struct ScheduledItems {
     private(set) var batch: [Int] = [7, 7]
 
     @TLAName("Remove") @Action mutating func remove(@In(0...2) index: Int) throws {
-        try require(index < items.count)
+        try #when(index < items.count)
         items.remove(at: index)
     }
 
     @TLAName("Append") @Action mutating func append() throws {
-        try require(items.count <= 3)
+        try #when(items.count <= 3)
         items.append(contentsOf: batch)
     }
 }

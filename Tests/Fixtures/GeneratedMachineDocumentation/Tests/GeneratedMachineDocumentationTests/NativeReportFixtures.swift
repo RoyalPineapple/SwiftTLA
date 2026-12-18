@@ -7,7 +7,7 @@ struct ViewedHistoryReport {
     private(set) var history = 0
 
     @Action mutating func advance() throws {
-        try require(history < 2)
+        try #when(history < 2)
         phase = 1 - phase
         history += 1
     }
@@ -27,15 +27,15 @@ extension ViewedHistoryReport {
 
 @TLAModel
 struct ConstraintReport {
-    private(set) var value: Int = anyOf(0...1)
+    private(set) var value: Int = #anyOf(0...1)
 
     @Action mutating func stateExcluded() throws {
-        try require(value == 0)
+        try #when(value == 0)
         value = 2
     }
 
     @Action mutating func actionExcluded() throws {
-        try require(value == 0)
+        try #when(value == 0)
         value = 3
     }
 
@@ -50,7 +50,7 @@ struct BrokenMidnightReport {
     private(set) var second: Int = 59
 
     @Action mutating func tick() throws {
-        try require(minute == 59 && second == 59)
+        try #when(minute == 59 && second == 59)
         hour = 23
         minute = 0
         second = 0

@@ -16,7 +16,7 @@ struct EnumEffectDelivery {
     private(set) var stage: Int = 0
 
     @Action mutating func begin() throws {
-        try require(stage == 0)
+        try #when(stage == 0)
         effects.open(channel: stage)
         stage = 1
         effects.label(name: "ready", urgent: true)
@@ -24,13 +24,13 @@ struct EnumEffectDelivery {
     }
 
     @Action mutating func reply() throws {
-        try require(stage == 1)
+        try #when(stage == 1)
         stage = 2
         effects.close()
     }
 
     @Action mutating func split() throws {
-        let close = try oneOf(Set<Bool>([false, true]))
+        let close = try #oneOf(Set<Bool>([false, true]))
         if close {
             effects.close()
         } else {
@@ -44,8 +44,8 @@ struct AlternativeEffectCommit {
     private(set) var count: Int = 0
 
     @Action mutating func duplicate() throws {
-        try require(count == 0)
-        let first = try oneOf(Set<Bool>([false, true]))
+        try #when(count == 0)
+        let first = try #oneOf(Set<Bool>([false, true]))
         if first {
             count = 7
             effects.open(channel: count)

@@ -18,7 +18,7 @@ struct SelectedRecordAction {
     }
 
     @Action mutating func probe() throws {
-        try require(isEnabled(.action(.write(packet: query))))
+        try #when(isEnabled(.action(.write(packet: query))))
         seen = true
     }
 

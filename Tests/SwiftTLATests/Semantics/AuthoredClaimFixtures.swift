@@ -8,7 +8,7 @@ struct AuthoredClaimCounter {
     private(set) var count = 0
 
     @TLAName("Bump") @Action mutating func bump() throws {
-        try require(count < 3)
+        try #when(count < 3)
         count += 1
     }
 

@@ -1653,7 +1653,7 @@ extension SwiftEmitter {
 
     /// The author's struct `type` built with its loading initializer from `arguments`. Swift runs a stored property's
     /// written start in every initializer, the loading one too, and the initializer then replaces the value. A start
-    /// that calls `anyOf` runs with a choice to take.
+    /// that calls `#anyOf` runs with a choice to take.
     func authoredLoad(_ type: String, arguments: [String], defaultsChoose: Bool) -> String {
         // A label in an argument list is never escaped, whatever word it is.
         let plain = arguments.map { argument -> String in

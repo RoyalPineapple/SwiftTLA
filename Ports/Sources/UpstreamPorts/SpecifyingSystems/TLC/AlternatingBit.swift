@@ -27,15 +27,15 @@ package struct AlternatingBitModel {
         self.dataValues = dataValues
         self.messageQueueLimit = messageQueueLimit
         self.acknowledgementQueueLimit = acknowledgementQueueLimit
-        senderBit = anyOf(0...1)
+        senderBit = #anyOf(0...1)
         acknowledgedBit = senderBit
         receiverBit = senderBit
-        sent = anyOf(dataValues)
-        receivedValue = anyOf(dataValues)
+        sent = #anyOf(dataValues)
+        receivedValue = #anyOf(dataValues)
     }
 
     @TLAName("SndNewValue") @Action mutating func send(@In(\Self.dataValues) value: Datum) throws {
-        try require(acknowledgedBit == senderBit)
+        try #when(acknowledgedBit == senderBit)
         let nextBit = 1 - senderBit
         messageQueue.append(Pair(first: nextBit, second: value))
         sent = value
@@ -43,12 +43,12 @@ package struct AlternatingBitModel {
     }
 
     @Fair @TLAName("ReSndMsg") @Action mutating func resend() throws {
-        try require(acknowledgedBit != senderBit)
+        try #when(acknowledgedBit != senderBit)
         messageQueue.append(Pair(first: senderBit, second: sent))
     }
 
     @Fair(.strong) @TLAName("RcvMsg") @Action mutating func receive() throws {
-        try require(!messageQueue.isEmpty)
+        try #when(!messageQueue.isEmpty)
         let message = messageQueue[0]
         receiverBit = message.first
         receivedValue = message.second
@@ -60,18 +60,18 @@ package struct AlternatingBitModel {
     }
 
     @Fair(.strong) @TLAName("RcvAck") @Action mutating func receiveAck() throws {
-        try require(!acknowledgementQueue.isEmpty)
+        try #when(!acknowledgementQueue.isEmpty)
         acknowledgedBit = acknowledgementQueue[0]
         acknowledgementQueue = Array(acknowledgementQueue.dropFirst())
     }
 
     @TLAName("LoseMsg") @Action mutating func loseMsg() throws {
-        let index = try oneOf(0..<messageQueue.count)
+        let index = try #oneOf(0..<messageQueue.count)
         messageQueue.remove(at: index)
     }
 
     @TLAName("LoseAck") @Action mutating func loseAck() throws {
-        let index = try oneOf(0..<acknowledgementQueue.count)
+        let index = try #oneOf(0..<acknowledgementQueue.count)
         acknowledgementQueue.remove(at: index)
     }
 

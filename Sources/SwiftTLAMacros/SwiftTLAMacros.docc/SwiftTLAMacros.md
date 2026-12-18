@@ -33,7 +33,7 @@ struct Counter {
     }
 
     @Step private mutating func advance() throws {
-        try require(count < 1)
+        try #when(count < 1)
         count += 1
     }
 
@@ -47,7 +47,7 @@ try counter.send(.advance)
 
 A successful turn commits its writes and next position together. In a process
 condition, a turn's Boolean result selects the continuation. A false
-`require` throws and refuses that candidate. `Progress.pending` commits the
+`#when` throws and refuses that candidate. `Progress.pending` commits the
 turn's writes and keeps its position. `Progress.completed` commits the writes
 and follows the selected continuation. A process family declares a finite
 population with one `@In` parameter and passes its member ID as the first

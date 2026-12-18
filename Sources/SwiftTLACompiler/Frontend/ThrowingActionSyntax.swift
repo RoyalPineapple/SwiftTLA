@@ -1,11 +1,11 @@
 import SwiftSyntax
 import SwiftTLACompilerSupport
 
-/// An `@Action` may be written as a throwing method that marks `require` and `oneOf` with `try`:
+/// An `@Action` may be written as a throwing method that marks `#when` and `#oneOf` with `try`:
 ///
 ///     @Action mutating func begin() throws {
-///         try require(seats > 0)
-///         let buyer = try oneOf(buyers)
+///         try #when(seats > 0)
+///         let buyer = try #oneOf(buyers)
 ///     }
 ///
 /// The same holds for every other method of the model: a turn, a helper, or a process function written
@@ -14,6 +14,10 @@ import SwiftTLACompilerSupport
 /// `try` and `throws` say how Swift leaves the method. They add nothing to the step's formal meaning, so the model
 /// is read without them. Each removed word leaves blank space of its own length, which keeps every source offset,
 /// and `original(of:)` gives the authored node for a location that the compiler reports.
+///
+/// The model words are macros: `#when(c)`, `#oneOf(s)`, `#anyOf(s)` and `#choose(from: s) { test }`. The model is
+/// read with each word as a call whose callee is named `#when`, `#oneOf`, `#anyOf` or `#choose`, with the same text
+/// at the same offsets. No Swift declaration can take such a name, so a word cannot be mistaken for the author's own.
 struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
     /// The declaration with every plain `try` and `throws` of its methods blanked.
     let declaration: Declaration
@@ -28,8 +32,10 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
         collector.walk(authored.memberBlock)
         let methods = collector.found
         let blanking = Blanking(methods: methods)
-        let root = blanking.rewrite(authored.root)
-        guard blanking.changed, let declaration = Self.node(in: root, matching: Syntax(authored))?.as(Declaration.self) else { return nil }
+        let words = ModelWordCalls(viewMode: .sourceAccurate)
+        let root = words.rewrite(blanking.rewrite(authored.root))
+        guard blanking.changed || words.changed,
+              let declaration = Self.node(in: root, matching: Syntax(authored))?.as(Declaration.self) else { return nil }
         self.declaration = declaration
         self.authored = authored
         throwingMethods = blanking.throwing
@@ -53,7 +59,9 @@ struct ThrowingActionSyntax<Declaration: DeclGroupSyntax> {
         let start = target.positionAfterSkippingLeadingTrivia, end = target.endPositionBeforeTrailingTrivia
         var candidate = root.token(at: start).map(Syntax.init)
         while let current = candidate, current.endPositionBeforeTrailingTrivia <= end {
-            if current.kind == target.kind, current.endPositionBeforeTrailingTrivia == end,
+            // A model word is read as a call of the same text.
+            let sameKind = current.kind == target.kind || current.kind == .macroExpansionExpr && target.kind == .functionCallExpr
+            if sameKind, current.endPositionBeforeTrailingTrivia == end,
                current.tokens(viewMode: .sourceAccurate).prefix(while: { $0.positionAfterSkippingLeadingTrivia < start })
                    .allSatisfy({ $0.tokenKind == .keyword(.try) }) {
                 return current

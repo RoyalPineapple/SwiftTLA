@@ -7,7 +7,7 @@ struct SetChoiceMachine {
     private(set) var selected: Int = 0
 
     @Action mutating func pick() throws {
-        let member = try oneOf(members)
+        let member = try #oneOf(members)
         selected = member
     }
 }

@@ -38,7 +38,7 @@ public macro Action() = #externalMacro(module: "SwiftTLAModelPlugin", type: "For
 
 /// Marks a step of the model's `@Process`: a private synchronous instance method that the process function, or an
 /// async procedure it awaits, awaits. Each await is one atomic turn. Only the process and its procedures may call a
-/// step: `@Step private mutating func take() throws { try require(!inbox.isEmpty); current = inbox.removeFirst() }`.
+/// step: `@Step private mutating func take() throws { try #when(!inbox.isEmpty); current = inbox.removeFirst() }`.
 /// `@TLAName("Name")` gives the step another TLA+ label, and `@Unfair @Step` leaves it out of a fair family's fairness.
 @attached(peer)
 public macro Step() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
@@ -140,6 +140,45 @@ public macro TLAName(label: StaticString) = #externalMacro(module: "SwiftTLAMode
 /// Binds a model's computed property to a linked formal module or to one typed instance of it.
 @attached(peer)
 public macro TLAInstance() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+
+// MARK: - The model words
+//
+// Each word is a macro, so it stands out from plain Swift, and each expands to one call of a SwiftTLA function, so a
+// check or a machine runs it inside the author's compiled method. The macro also refuses a word in a place where it
+// has no meaning, such as `#when` in a claim.
+
+/// Enables the step only when `condition` holds: PlusCal's `when`. Write it with `try`: `try #when(seats > 0)`.
+///
+/// A false condition stops the step, and none of its writes lands. Use it in an `@Action`, a `@Step`, or a helper func
+/// they call; not in a claim, an `init`, or the `@Process` function.
+@freestanding(expression)
+public macro when(_ condition: Bool) = #externalMacro(module: "SwiftTLAModelPlugin", type: "WhenMacro")
+
+/// Any one element of `elements`: `let buyer = try #oneOf(buyers)`. A check runs the step once for each element, so
+/// the order of `elements` does not change its result. Use it where `#when` may stand.
+@freestanding(expression)
+public macro oneOf<Elements: Collection>(_ elements: Elements) -> Elements.Element =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "OneOfMacro")
+
+/// The values a state property starts from: `private(set) var ready = #anyOf(0...1)`, or `ready = #anyOf(0...1)` in
+/// the model's `init`. A check starts from each of them.
+@freestanding(expression)
+public macro anyOf<Elements: Collection>(_ elements: Elements) -> Elements.Element =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "AnyOfMacro")
+
+/// A starting sequence from the finite arrays over an alphabet, TLA+ `Seq(S)`: `#anyOf(Array.all(of: alphabet))`.
+/// The domain has no end, so only a supplied initial state can start from it.
+@freestanding(expression)
+public macro anyOf<Element: Hashable & Sendable>(_ domain: Array<Element>.UnboundedDomain) -> [Element] =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "AnyOfMacro")
+
+/// One fixed member of `members` that passes `test`, TLA+'s `CHOOSE x \in members : test`:
+/// `leader = #choose(from: nodes) { $0 > 1 }`. Equal collections give the same member in every run: the passing member
+/// that comes first in the order of the formal values. Write this instead of `.first` on a `Set` or a `Dictionary`,
+/// whose order can change between runs.
+@freestanding(expression)
+public macro choose<Members: Sequence>(from members: Members, _ test: (Members.Element) -> Bool) -> Members.Element =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "ChooseMacro") where Members.Element: TLAValueType
 
 /// The values a configuration field may be given: `@In(0...2) let route: Int`, `@In(["a", "b"]) let name: String`, or an
 /// earlier configuration field by key path, `@In(\Self.nodes) let leader: Int`. A parameter takes the same spelling

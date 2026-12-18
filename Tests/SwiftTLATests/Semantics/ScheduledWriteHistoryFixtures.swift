@@ -14,7 +14,7 @@ struct ScheduledWriteHistoryMatrix {
         y = x
         let divisor = y == 7 ? 0 : 1
         result = y / divisor
-        try require(false)
+        try #when(false)
     }
 
     @Action mutating func parameterUnique(@In(7...8) delta: Int) throws {
@@ -23,7 +23,7 @@ struct ScheduledWriteHistoryMatrix {
         y = x
         let divisor = y == delta ? 0 : 1
         result = y / divisor
-        try require(false)
+        try #when(false)
     }
 
     @Action mutating func literalRepeated() throws {
@@ -33,7 +33,7 @@ struct ScheduledWriteHistoryMatrix {
         y = x
         let divisor = y == 7 ? 0 : 1
         result = y / divisor
-        try require(false)
+        try #when(false)
     }
 
     @Action mutating func parameterRepeated(@In(7...8) delta: Int) throws {
@@ -43,26 +43,26 @@ struct ScheduledWriteHistoryMatrix {
         y = x
         let divisor = y == delta ? 0 : 1
         result = y / divisor
-        try require(false)
+        try #when(false)
     }
 
     @Action mutating func nested() throws {
-        try require(!unread)
+        try #when(!unread)
         x = 4
         unread = true
-        let route = try oneOf(0...2)
+        let route = try #oneOf(0...2)
         if route < 2 {
             if route == 0 {
                 y = 1
                 let divisor = y == 1 ? 0 : 1
                 result = y / divisor
-                try require(false)
+                try #when(false)
             } else {
                 y = 2
                 result = 23
             }
         } else {
-            try require(false)
+            try #when(false)
             result = y / (x - x)
         }
     }

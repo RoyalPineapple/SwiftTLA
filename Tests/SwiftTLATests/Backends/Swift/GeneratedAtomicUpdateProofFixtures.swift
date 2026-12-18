@@ -50,7 +50,7 @@ struct GeneratedBooleanEqualityProofModel {
 /// `left + 1` overflows from the `Int.max` start; the export keeps its guard for that start.
 @TLAModel
 struct GeneratedCheckedEqualityProofModel {
-    private(set) var left: Int = anyOf(Set([2, 9_223_372_036_854_775_807]))
+    private(set) var left: Int = #anyOf(Set([2, 9_223_372_036_854_775_807]))
     private(set) var right: Int = 3
     private(set) var matched: Bool = false
 
@@ -74,24 +74,24 @@ struct GeneratedPredicateCaptureProofModel {
 
 @TLAModel
 struct GeneratedScalarGuardProofModel {
-    private(set) var left: Int = anyOf(Set([2, 4]))
+    private(set) var left: Int = #anyOf(Set([2, 4]))
     private(set) var right: Int = 3
     private(set) var advanced: Bool = false
 
     @Action mutating func advance() throws {
-        try require(left < right)
+        try #when(left < right)
         advanced = true
     }
 }
 
 @TLAModel
 struct GeneratedStringGuardProofModel {
-    private(set) var left: String = anyOf(Set(["alpha", "beta"]))
+    private(set) var left: String = #anyOf(Set(["alpha", "beta"]))
     private(set) var right: String = "alpha"
     private(set) var advanced: Bool = false
 
     @Action mutating func advance() throws {
-        try require((left == right) && (left == "alpha") && (left != "beta"))
+        try #when((left == right) && (left == "alpha") && (left != "beta"))
         advanced = true
     }
 }

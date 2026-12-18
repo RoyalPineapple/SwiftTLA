@@ -132,7 +132,7 @@ struct OwnStateModelTests {
         // (left, right, quiet) is one of five: neither muted, only the left, only the right, both with the right first
         // (not quiet), both with the left first (quiet). The level is 0, 1 or 2 in each, independently: 5 * 3 = 15.
         // Transitions: `mute` (the left's, passed through) in the 2 of the five where the left is not muted, 2 * 3 = 6;
-        // `muteRight` in the 2 where the right is not muted (the right speaker's `require` refuses it otherwise),
+        // `muteRight` in the 2 where the right is not muted (the right speaker's `#when` refuses it otherwise),
         // 2 * 3 = 6; `turnRight` where the level is 0, once for each of the knob's two choices, 5 * 2 = 10. 22 in all.
         guard let stereo = try graph(Stereo.Interleaving.makeMachine()),
               let flat = try graph(FlatStereo.Machine.makeMachine()) else { return }

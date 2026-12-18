@@ -8,12 +8,12 @@ struct SearchAgreementDiamond {
     private(set) var right: Int = 0
 
     @Action mutating func raiseLeft() throws {
-        try require(left == 0)
+        try #when(left == 0)
         left = 1
     }
 
     @Action mutating func raiseRight() throws {
-        try require(right == 0)
+        try #when(right == 0)
         right = 1
     }
 }
@@ -24,12 +24,12 @@ struct SearchAgreementLimitBeforeViolation {
     private(set) var value: Int = 0
 
     @Action mutating func stepToOne() throws {
-        try require(value == 0)
+        try #when(value == 0)
         value = 1
     }
 
     @Action mutating func stepToTwo() throws {
-        try require(value == 0)
+        try #when(value == 0)
         value = 2
     }
 
@@ -56,7 +56,7 @@ struct SearchAgreementRepeatedGoal {
     private(set) var value: Int = 0
 
     @Action mutating func advance() throws {
-        try require(value < 2)
+        try #when(value < 2)
         value += 1
     }
 
@@ -70,7 +70,7 @@ struct SearchAgreementViewedCounter {
     private(set) var history: Int = 0
 
     @Action mutating func advance() throws {
-        try require(history < 2)
+        try #when(history < 2)
         phase = 1 - phase
         history += 1
     }
@@ -90,7 +90,7 @@ struct SearchAgreementViewedInvariants {
     private(set) var history: Int = 0
 
     @Action mutating func advance() throws {
-        try require(history < 2)
+        try #when(history < 2)
         phase = 1 - phase
         history += 1
     }

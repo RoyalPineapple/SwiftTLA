@@ -10,7 +10,7 @@ struct QuantifiedDictionaryReadModel {
 
     var keys: ClosedRange<Int> { 0...1 }
 
-    @Action mutating func stay() throws { try require(true) }
+    @Action mutating func stay() throws { try #when(true) }
 
     @Invariant var guarded: Bool {
         (0...2).allSatisfy { k in k == 2 || (values[k]! >= 0 && values[k]! == k) }
@@ -29,7 +29,7 @@ struct QuantifiedDictionaryReadModel {
 struct QualifiedFieldRead {
     private(set) var value: Int = 2
 
-    @Action mutating func stay() throws { try require(true) }
+    @Action mutating func stay() throws { try #when(true) }
 
     @Invariant var separateBindings: Bool {
         Set<Int>([1]).contains { value in self.value > value }

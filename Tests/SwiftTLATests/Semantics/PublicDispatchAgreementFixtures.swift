@@ -3,12 +3,12 @@ import SwiftTLAMacros
 
 @TLAModel
 struct DispatchChoiceMatrix {
-    private(set) var mode: Int = anyOf(0...3)
+    private(set) var mode: Int = #anyOf(0...3)
     private(set) var receipt = 0
     private(set) var unchanged = 17
 
     @Action mutating func choose() throws {
-        let branch = try oneOf(1...2)
+        let branch = try #oneOf(1...2)
         try record(branch)
     }
 
@@ -17,11 +17,11 @@ struct DispatchChoiceMatrix {
     }
 
     private mutating func record(_ branch: Int) throws {
-        try require(mode > 0 && receipt == 0)
+        try #when(mode > 0 && receipt == 0)
         if branch == 1 {
             receipt = 6
         } else {
-            try require(mode != 1)
+            try #when(mode != 1)
             receipt = mode == 2 ? 6 : 8
         }
     }
@@ -34,13 +34,13 @@ struct DispatchWithFrozenSearch {
     private(set) var unchanged = 17
 
     @Action mutating func recordGoal() throws {
-        try require(stage == 0)
+        try #when(stage == 0)
         bins.updateValue(1, forKey: "only")
         stage = 1
     }
 
     @Action mutating func changeAfterGoal() throws {
-        try require(stage == 1)
+        try #when(stage == 1)
         bins.updateValue(2, forKey: "only")
         stage = 2
     }

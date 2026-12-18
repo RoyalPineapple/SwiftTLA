@@ -106,7 +106,7 @@ struct GuardedStepExecutionTests {
 
     private func checkBooleanProcedureGuard(in declaration: StructDeclSyntax) throws {
         let booleanSource = declaration.description
-            .replacingOccurrences(of: "var bodyReady: Int = anyOf(0...1)", with: "var bodyReady = true")
+            .replacingOccurrences(of: "var bodyReady: Int = #anyOf(0...1)", with: "var bodyReady = true")
             .replacingOccurrences(of: "_ divisor: Int", with: "_ divisor: Bool")
             .replacingOccurrences(of: "choose(1)", with: "choose(true)")
             .replacingOccurrences(of: "bodyReady == 1", with: "bodyReady")

@@ -26,7 +26,7 @@ struct IntegerBoundComparisonTests {
                 } else if value > Self.maximum {
                     value = 0
                 } else {
-                    try require(false)
+                    try #when(false)
                 }
             }
         }

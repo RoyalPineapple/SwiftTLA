@@ -39,14 +39,14 @@ package struct StaleShrink {
     @Assumption var validRule: Bool { isPatient || rule == "tb" }
 
     @TLAName("Announce") @Action mutating func announce(@In(\Self.nodes) node: Int) throws {
-        try require(now < announcementWindow && holds.contains(node) && !announced.contains(node))
+        try #when(now < announcementWindow && holds.contains(node) && !announced.contains(node))
         intent[node] = now + waitTicks
         announced.insert(node)
     }
 
     @TLAName("Recheck") @Action mutating func recheck(@In(\Self.nodes) node: Int) throws {
-        try require(holds.contains(node) && intent[node]! == now && intent[node]! != 0)
-        let age = try oneOf(1...maximumLag)
+        try #when(holds.contains(node) && intent[node]! == now && intent[node]! != 0)
+        let age = try #oneOf(1...maximumLag)
         let view = now >= age ? snapshots[snapshots.count - age] : Pair(first: nodes, second: Set<Int>())
         let holders = view.first.subtracting(Set([node]))
         let announcers = view.second
@@ -61,15 +61,15 @@ package struct StaleShrink {
     }
 
     @TLAName("AdvanceTime") @Action mutating func advanceTime() throws {
-        try require(now < horizon)
-        try require(holds.allSatisfy { node in intent[node]! != now || intent[node]! == 0 })
+        try #when(now < horizon)
+        try #when(holds.allSatisfy { node in intent[node]! != now || intent[node]! == 0 })
         let announcers = nodes.filter { node in intent[node]! != 0 }
         snapshots.append(Pair(first: holds, second: announcers))
         if snapshots.count > maximumLag { snapshots = Array(snapshots.dropFirst()) }
         now += 1
     }
 
-    @TLAName("Done") @Action mutating func done() throws { try require(now == horizon) }
+    @TLAName("Done") @Action mutating func done() throws { try #when(now == horizon) }
 
     @TLAName("TypeOK") @Invariant var typeOK: Bool {
         now >= 0 && now <= horizon && holds.isSubset(of: nodes) && announced.isSubset(of: nodes)

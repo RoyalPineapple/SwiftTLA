@@ -20,7 +20,7 @@ package struct MixedStepComposition {
     }
 
     @TLAName("advance") @Step private mutating func advance(_ process: Process) throws {
-        try require(value < 2)
+        try #when(value < 2)
         if advanced[process]! {
             value = 2
         } else {
@@ -30,7 +30,7 @@ package struct MixedStepComposition {
     }
 
     @Action mutating func reset() throws {
-        try require(value == 1)
+        try #when(value == 1)
         value = 0
     }
 

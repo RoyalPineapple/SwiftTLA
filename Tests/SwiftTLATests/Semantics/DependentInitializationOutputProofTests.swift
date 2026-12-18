@@ -31,7 +31,7 @@ struct DependentInitializationOutputProofTests {
         // Each probe changes how the fixture starts `choice`, so the start can overflow at seed 1.
         let authoredSource = try String(contentsOf: testSourceFile("DependentInitializationOutputProofFixtures.swift"), encoding: .utf8)
         func probe(_ start: String) throws -> (compiled: MacroCompilation, model: CompiledModel) {
-            let original = "choice = anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([0, 1]))"
+            let original = "choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([0, 1]))"
             try #require(authoredSource.contains(original))
             let source = authoredSource.replacingOccurrences(of: original, with: start)
             let declaration = try #require(Parser.parse(source: source).statements.compactMap {
@@ -41,7 +41,7 @@ struct DependentInitializationOutputProofTests {
                 try CompiledModel(fixtureSource: source, declarationNamed: "DependentInitializationOutputProofModel"))
         }
 
-        let fallible = try probe("choice = anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([seed, seed + 9_223_372_036_854_775_807]))")
+        let fallible = try probe("choice = #anyOf(seed == 0 ? Set<Int>([0]) : Set<Int>([seed, seed + 9_223_372_036_854_775_807]))")
         let fallibleProgram = fallible.compiled.program
         #expect(fallibleProgram.layout.variables.contains { $0.declaration.name == "seed" })
         let choiceID = try #require(fallibleProgram.layout.variables.first { $0.declaration.name == "choice" }).id
@@ -63,7 +63,7 @@ struct DependentInitializationOutputProofTests {
         }
 
         for (label, start) in [
-            ("plainSet", "choice = anyOf(Set<Int>([seed, seed + 9_223_372_036_854_775_807]))"),
+            ("plainSet", "choice = #anyOf(Set<Int>([seed, seed + 9_223_372_036_854_775_807]))"),
             ("afterRange", "choice = seed + 9_223_372_036_854_775_807")
         ] {
             let specification = try probe(start)
@@ -91,9 +91,9 @@ struct DependentInitializationOutputProofTests {
         let authoredSource = try String(contentsOf: fixture, encoding: .utf8)
         let namedSource = authoredSource
             .replacingOccurrences(of: "var seed: Int", with: "enum Seed: Int, CaseIterable { case zero = 0, one = 1 }\n    var seed: Seed")
-            .replacingOccurrences(of: "seed = anyOf(0...1)", with: "seed = anyOf(Set<Seed>([.zero, .one]))")
+            .replacingOccurrences(of: "seed = #anyOf(0...1)", with: "seed = #anyOf(Set<Seed>([.zero, .one]))")
             .replacingOccurrences(of: "seed == 0 ?", with: "seed == Seed.zero ?")
-        try #require(namedSource.contains("anyOf(Set<Seed>") && namedSource.contains("seed == Seed.zero ?"))
+        try #require(namedSource.contains("#anyOf(Set<Seed>") && namedSource.contains("seed == Seed.zero ?"))
         let namedDeclaration = try #require(Parser.parse(source: namedSource).statements.compactMap {
             $0.item.as(StructDeclSyntax.self)
         }.first { $0.name.text == "DependentInitializationOutputProofModel" })
@@ -106,8 +106,8 @@ struct DependentInitializationOutputProofTests {
         var namedEmitter = SwiftEmitter(model: named)
         _ = try namedEmitter.machineMembers()
 
-        let mathematicalSource = authoredSource.replacingOccurrences(of: "seed = anyOf(0...1)",
-            with: "seed = anyOf(Int.all)")
+        let mathematicalSource = authoredSource.replacingOccurrences(of: "seed = #anyOf(0...1)",
+            with: "seed = #anyOf(Int.all)")
         try #require(mathematicalSource != authoredSource)
         let mathematicalDeclaration = try #require(Parser.parse(source: mathematicalSource)
             .statements.compactMap { $0.item.as(StructDeclSyntax.self) }

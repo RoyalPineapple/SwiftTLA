@@ -30,9 +30,9 @@ From booked: [], pending: [] [snapshot 0]
 The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat while she pays. [Ticket Office model](Examples/ApplePlatformExamples/Sources/TicketBooking/TicketOffice.swift#L13-L18)
 
 ```diff
- try require(booked.isEmpty)
- try require(!pending.contains(buyer))
-+try require(!reserveFirst || pending.isEmpty)
+ try #when(booked.isEmpty)
+ try #when(!pending.contains(buyer))
++try #when(!reserveFirst || pending.isEmpty)
  pending.insert(buyer)
 ```
 

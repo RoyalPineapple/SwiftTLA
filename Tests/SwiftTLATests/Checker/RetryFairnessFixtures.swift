@@ -14,7 +14,7 @@ struct RetryFairnessFamily {
     }
 
     @Step private mutating func attempt(_ worker: Int) throws -> Progress<Void> {
-        let choice = try oneOf(0...1)
+        let choice = try #oneOf(0...1)
         if choice == 1 {
             pulsing.insert(worker)
             finished.insert(worker)
@@ -60,13 +60,13 @@ struct IntermittentRetryFairness {
 
     @Fair @Action
     mutating func finishWeak() throws {
-        try require(strong == 0 && eligible && !completed)
+        try #when(strong == 0 && eligible && !completed)
         completed = true
     }
 
     @Fair(.strong) @Action
     mutating func finishStrong() throws {
-        try require(strong == 1 && eligible && !completed)
+        try #when(strong == 1 && eligible && !completed)
         completed = true
     }
 

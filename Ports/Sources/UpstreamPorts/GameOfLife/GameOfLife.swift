@@ -16,7 +16,7 @@ package struct GameOfLifeModel {
 
     init(gridSize: Int) {
         self.gridSize = gridSize
-        grid = anyOf(Dictionary.all(from: Self.boardPositions(gridSize), to: [false, true]))
+        grid = #anyOf(Dictionary.all(from: Self.boardPositions(gridSize), to: [false, true]))
     }
 
     static func boardPositions(_ size: Int) -> Set<Position> {

@@ -31,21 +31,21 @@ package struct SimpleAllocatorModel {
 
     @TLAName("Request") @Action
     mutating func request(@In(\Self.clients) client: Client, @In(\Self.choices) requested: Set<Resource>) throws {
-        try require(unsat[client]!.isEmpty && alloc[client]!.isEmpty && !requested.isEmpty)
+        try #when(unsat[client]!.isEmpty && alloc[client]!.isEmpty && !requested.isEmpty)
         unsat[client] = requested
     }
 
     @TLAName("Allocate") @Action
     mutating func allocate(@In(\Self.clients) client: Client, @In(\Self.choices) granted: Set<Resource>) throws {
-        try require(!granted.isEmpty && granted.isSubset(of: unsat[client]!))
-        try require(clients.allSatisfy { other in alloc[other]!.intersection(granted).isEmpty })
+        try #when(!granted.isEmpty && granted.isSubset(of: unsat[client]!))
+        try #when(clients.allSatisfy { other in alloc[other]!.intersection(granted).isEmpty })
         alloc[client] = alloc[client]!.union(granted)
         unsat[client] = unsat[client]!.subtracting(granted)
     }
 
     @TLAName("Return") @Action
     mutating func giveBack(@In(\Self.clients) client: Client, @In(\Self.choices) returned: Set<Resource>) throws {
-        try require(!returned.isEmpty && returned.isSubset(of: alloc[client]!))
+        try #when(!returned.isEmpty && returned.isSubset(of: alloc[client]!))
         alloc[client] = alloc[client]!.subtracting(returned)
     }
 

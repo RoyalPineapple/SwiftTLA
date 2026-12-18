@@ -13,7 +13,7 @@ struct FormalUnicodeKeyTransition {
     }
 
     @Action mutating func update() throws {
-        try require(!updated)
+        try #when(!updated)
         values["e\u{301}"] = 21
         updated = true
     }

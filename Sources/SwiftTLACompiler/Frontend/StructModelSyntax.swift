@@ -265,7 +265,9 @@ package struct StructModelSyntax {
 
     package static func read(_ declaration: some DeclGroupSyntax) throws -> Self? {
         guard let model = declaration.as(StructDeclSyntax.self), recognizes(model) else { return nil }
-        // Every reader of a model reads it without `throws` and `try`, whichever entry it came through.
+        // Every reader of a model reads it without `throws` and `try`, and with its model words as calls, whichever
+        // entry it came through.
+        try ModelWordSyntax.rejectOldSpellings(in: model)
         if let throwing = ThrowingActionSyntax(model) {
             var read = try read(throwing.declaration)
             read?.throwingMethods = throwing.throwingMethods
@@ -414,7 +416,7 @@ package struct StructModelSyntax {
     }
 
     /// An `init` takes each configuration input by name and sets each state property it does not declare a value for:
-    /// `self.limit = limit` stores an input; `tokens = Dictionary(...)` or `ballot = anyOf(values)` is a start.
+    /// `self.limit = limit` stores an input; `tokens = Dictionary(...)` or `ballot = #anyOf(values)` is a start.
     private static func initialValues(
         _ initializer: InitializerDeclSyntax, configuration: [MemberBlockItemSyntax]
     ) throws -> [String: ExprSyntax] {

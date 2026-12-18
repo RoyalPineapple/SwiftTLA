@@ -6,11 +6,11 @@ import SwiftTLAMacros
 @TLAModel
 struct InPlaceSetSteps {
     private(set) var members: Set<Int> = Set<Int>([])
-    private(set) var cursor: Int = anyOf(0...2)
-    private(set) var stride: Int = anyOf(Set<Int>([1, 9223372036854775807]))
+    private(set) var cursor: Int = #anyOf(0...2)
+    private(set) var stride: Int = #anyOf(Set<Int>([1, 9223372036854775807]))
 
     @Action mutating func insert() throws {
-        try require(cursor < 6)
+        try #when(cursor < 6)
         members.insert(cursor)
         cursor = cursor + 1
     }
@@ -18,14 +18,14 @@ struct InPlaceSetSteps {
     @Action mutating func remove() { members.remove(cursor) }
 
     @Action mutating func removePresent() throws {
-        try require(members.contains(cursor))
+        try #when(members.contains(cursor))
         members.remove(cursor)
     }
 
     @Action mutating func insertSum() { members.insert(cursor + stride) }
 
     @Action mutating func rewind() throws {
-        try require(cursor > 0)
+        try #when(cursor > 0)
         cursor = cursor - 1
     }
 }

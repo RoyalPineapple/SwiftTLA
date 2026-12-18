@@ -9,11 +9,11 @@ import SwiftTLAMacros
 struct DictionaryKeySteps {
     private(set) var table: [Int: Int] = [1: 100]
     private(set) var flags: [Bool: Int] = [:]
-    private(set) var cursor: Int = anyOf(0...2)
-    private(set) var stride: Int = anyOf(Set([1, 2]))
+    private(set) var cursor: Int = #anyOf(0...2)
+    private(set) var stride: Int = #anyOf(Set([1, 2]))
 
     @Action mutating func put() throws {
-        try require(cursor < 5)
+        try #when(cursor < 5)
         table.updateValue(cursor + 10, forKey: cursor)
         cursor += 1
     }
@@ -28,7 +28,7 @@ struct DictionaryKeySteps {
     }
 
     @Action mutating func dropPresent() throws {
-        try require(table.keys.contains(cursor))
+        try #when(table.keys.contains(cursor))
         table.removeValue(forKey: cursor)
     }
 
@@ -52,14 +52,14 @@ struct DictionaryKeySteps {
 
     // Two dictionaries change in one step: a key moves from one to the other.
     @Action mutating func move() throws {
-        try require(table.keys.contains(cursor))
+        try #when(table.keys.contains(cursor))
         flags.updateValue(table[cursor]!, forKey: cursor > 1)
         table.removeValue(forKey: cursor)
     }
 
     // A removal and then an insertion of the same dictionary: the value moves to the next key.
     @Action mutating func shift() throws {
-        try require(table.keys.contains(cursor))
+        try #when(table.keys.contains(cursor))
         let value = table[cursor]!
         table.removeValue(forKey: cursor)
         table.updateValue(value, forKey: cursor + 1)
@@ -76,7 +76,7 @@ struct DictionaryKeySteps {
     }
 
     @Action mutating func rewind() throws {
-        try require(cursor > 0)
+        try #when(cursor > 0)
         cursor -= 1
     }
 }
@@ -90,24 +90,24 @@ struct GrowingDictionary {
     private(set) var count: Int = 0
 
     @Action mutating func add(@In(0...2) key: Int) throws {
-        try require(!entries.keys.contains(key))
+        try #when(!entries.keys.contains(key))
         entries.updateValue(0, forKey: key)
         count += 1
     }
 
     @Action mutating func replace(@In(0...2) key: Int, @In(0...1) value: Int) throws {
-        try require(entries.keys.contains(key))
+        try #when(entries.keys.contains(key))
         entries.updateValue(value, forKey: key)
     }
 
     @Action mutating func drop(@In(0...2) key: Int) throws {
-        try require(entries.keys.contains(key))
+        try #when(entries.keys.contains(key))
         entries.removeValue(forKey: key)
         count -= 1
     }
 
     @Action mutating func dropAbsent(@In(0...2) key: Int) throws {
-        try require(!entries.keys.contains(key))
+        try #when(!entries.keys.contains(key))
         entries.removeValue(forKey: key)
     }
 

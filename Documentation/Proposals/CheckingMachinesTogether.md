@@ -141,7 +141,7 @@ One pair, main actor only, payloads `Int`, `String` and `Bool`. A state field of
 - **Receivers.** `connect` takes a tuple with one receiver for each role: `(central: { effect in … }, device: driver)`. A model without effects has `()`. Only unwired effects reach a receiver.
 - **A wire with arguments** uses a generated delivery reference such as `as: Log.Action.Delivery.record`. The reference identifies the receiver's authored action and checks the payload types in their declared order. Use `as: .name` for a receiving action with no arguments.
 - **`Always("Name") { … }`** in a pair is an invariant, like `Invariant`. A failure gives the short trace.
-- **A wired action checks its condition before any update.** Put `require` checks at the beginning of a struct action. A conditional update can use `if`.
+- **A wired action checks its condition before any update.** Put `#when` checks at the beginning of a struct action. A conditional update can use `if`.
 - **One method for each action.** The central's `linkRequested` action uses a Swift `if` to choose between opening the connection and delivering a loss notice.
 - **The outside world may send any action of either model at any time**, also a wired one (owner question 4). A rule of the form "the receiver's state implies the sender's state" therefore fails unless the receiver's step is harmless when sent alone.
 - **A step from an empty queue never waits**, so that `NoQueueOverfill` can report a step that issues more than the queue holds.
@@ -269,7 +269,7 @@ struct Worker {
         try await start()                             // inside steps: only the system takes them
         try await finish()
     }
-    @Step private mutating func start() throws { try require(jobs > 0); jobs -= 1 }
+    @Step private mutating func start() throws { try #when(jobs > 0); jobs -= 1 }
     @Step private mutating func finish() { done += 1 }
 }
 
@@ -311,13 +311,13 @@ struct AlarmHome {
     private(set) var siren = HomeSiren()
 
     @Action mutating func batteryWarning() throws {
-        try require(level == 0)
+        try #when(level == 0)
         level = 1
         effects.alarm()
     }
 
     @Action mutating func reset() throws {
-        try require(level == 1)
+        try #when(level == 1)
         level = 2
     }
 
@@ -366,8 +366,8 @@ struct Stereo {
 
 - **One step.** `muteRight` is one step of the model. The own state and the right speaker change together. The step is reported as the own action: `muteRight`, also in a trace.
 - **The members are real.** The step runs the author's method on the whole struct: the own state, and each member at its state. After the method, each box is stored back from the struct, all at once (`SystemSpecification.ownSteps`).
-- **A refusal refuses the whole step.** When `right.mute()` fails its `require`, `muteRight` is not enabled.
-- **A choice is a choice of the step.** A `oneOf` inside the member's action gives one step for each value, like any choice in the method.
+- **A refusal refuses the whole step.** When `right.mute()` fails its `#when`, `muteRight` is not enabled.
+- **A choice is a choice of the step.** A `#oneOf` inside the member's action gives one step for each value, like any choice in the method.
 - **A request is the member's.** A request that the member makes inside the call is routed as if the member took the action alone: a wired one waits on its wire, a passed-through one leaves the model in the same step under its public name, an ignored one is dropped. A step that would overfill a queue is not a step, by the same `SystemScheduling.admits` as every step.
 - **How a request knows its member.** Each model with effects has a hidden mark, `_swiftTLARequester`, which its `effects` member passes with each request. A step of an own action marks the own part and each member with its box (`_systemRequesting`). A model's own machine never sets it.
 - **What Swift checks.** Own code that names a member (`left`, `self.left`, `\.left`), itself or through another helper, is left out of the own part's model: its helpers are blanked, and its actions keep their signatures and lose their bodies. Swift checks that code. Own stored state and initializers cannot use a member.

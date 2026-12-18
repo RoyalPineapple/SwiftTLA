@@ -66,19 +66,19 @@ package struct BackupTransactionManagerModel {
     @Fair(.each) @TLAName("RS") @Action
     mutating func prepareDecideOrFail(@In(\Self.resourceManagers) process: Manager) throws {
         let key: Process = Process.first(process)
-        try require(locations[key]! == .rs)
+        try #when(locations[key]! == .rs)
         let phase = resourceManagerStates[process]!
         if phase == .working || phase == .prepared {
-            let move = try oneOf(ManagerMove.allCases)
+            let move = try #oneOf(ManagerMove.allCases)
             switch move {
             case .prepare:
-                try require(phase == .working)
+                try #when(phase == .working)
                 resourceManagerStates[process] = .prepared
             case .commit:
-                try require(coordinatorDecision == .commit)
+                try #when(coordinatorDecision == .commit)
                 resourceManagerStates[process] = .committed
             case .abort:
-                try require(phase == .working || coordinatorDecision == .abort)
+                try #when(phase == .working || coordinatorDecision == .abort)
                 resourceManagerStates[process] = .aborted
             case .fail:
                 if resourceManagersMayFail && !resourceManagers.contains(where: { manager in resourceManagerStates[manager]! == .failed }) {
@@ -91,56 +91,56 @@ package struct BackupTransactionManagerModel {
     }
 
     @TLAName("TS") @Action mutating func choosePrimaryDecision() throws {
-        try require(locations[Process.second(0)]! == .ts)
-        let commit = try oneOf([false, true])
-        try require(commit ? canCommit : canAbort)
+        try #when(locations[Process.second(0)]! == .ts)
+        let commit = try #oneOf([false, true])
+        try #when(commit ? canCommit : canAbort)
         locations[Process.second(0)] = commit ? Location.tc : Location.ta
     }
 
     @TLAName("TC") @Action mutating func recordPrimaryCommit() throws {
-        try require(locations[Process.second(0)]! == .tc)
+        try #when(locations[Process.second(0)]! == .tc)
         coordinatorDecision = .commit
         locations[Process.second(0)] = .f1
     }
 
     @TLAName("F1") @Action mutating func finishAfterCommit() throws {
-        try require(locations[Process.second(0)]! == .f1)
+        try #when(locations[Process.second(0)]! == .f1)
         if transactionManagerMayFail { coordinatorDecision = .hidden }
         locations[Process.second(0)] = .done
     }
 
     @TLAName("TA") @Action mutating func recordPrimaryAbort() throws {
-        try require(locations[Process.second(0)]! == .ta)
+        try #when(locations[Process.second(0)]! == .ta)
         coordinatorDecision = .abort
         locations[Process.second(0)] = .f2
     }
 
     @TLAName("F2") @Action mutating func finishAfterAbort() throws {
-        try require(locations[Process.second(0)]! == .f2)
+        try #when(locations[Process.second(0)]! == .f2)
         if transactionManagerMayFail { coordinatorDecision = .hidden }
         locations[Process.second(0)] = .done
     }
 
     @TLAName("BTS") @Action mutating func recoverHiddenDecision() throws {
-        try require(locations[Process.second(10)]! == .bts && coordinatorDecision == .hidden)
-        let commit = try oneOf([false, true])
-        try require(commit ? canCommit : canAbort)
+        try #when(locations[Process.second(10)]! == .bts && coordinatorDecision == .hidden)
+        let commit = try #oneOf([false, true])
+        try #when(commit ? canCommit : canAbort)
         locations[Process.second(10)] = commit ? Location.btc : Location.bta
     }
 
     @TLAName("BTC") @Action mutating func recordBackupCommit() throws {
-        try require(locations[Process.second(10)]! == .btc)
+        try #when(locations[Process.second(10)]! == .btc)
         coordinatorDecision = .commit
         locations[Process.second(10)] = .done
     }
 
     @TLAName("BTA") @Action mutating func recordBackupAbort() throws {
-        try require(locations[Process.second(10)]! == .bta)
+        try #when(locations[Process.second(10)]! == .bta)
         coordinatorDecision = .abort
         locations[Process.second(10)] = .done
     }
 
-    @TLAName("Terminating") @Action mutating func terminating() throws { try require(finished) }
+    @TLAName("Terminating") @Action mutating func terminating() throws { try #when(finished) }
 
     @Fairness var primaryProgress: FairnessRule<Action> {
         .weak(anyOf: [.choosePrimaryDecision, .recordPrimaryCommit, .finishAfterCommit, .recordPrimaryAbort, .finishAfterAbort])

@@ -29,8 +29,8 @@ package struct AbstractGraphChecker {
     }
 
     @TLAName("InitCheck") @Action mutating func initial() throws {
-        try require(!done && successors.isEmpty)
-        let node = try oneOf(s.subtracting(c))
+        try #when(!done && successors.isEmpty)
+        let node = try #oneOf(s.subtracting(c))
         c.insert(node)
         levels.updateValue(0, forKey: node)
         done = violations.contains(node)
@@ -38,8 +38,8 @@ package struct AbstractGraphChecker {
     }
 
     @TLAName("Explore") @Action mutating func explore() throws {
-        try require(!done && successors.isEmpty && s.isSubset(of: c))
-        let node = try oneOf(s)
+        try #when(!done && successors.isEmpty && s.isSubset(of: c))
+        let node = try #oneOf(s)
         // Node names remain one-based even though Swift arrays start at zero.
         let neighbors = graph[node - 1].subtracting(Set([node]))
         let fresh = neighbors.subtracting(c)
@@ -51,8 +51,8 @@ package struct AbstractGraphChecker {
     }
 
     @TLAName("Each") @Action mutating func each() throws {
-        try require(!done)
-        let item = try oneOf(successors)
+        try #when(!done)
+        let item = try #oneOf(successors)
         let node = item.second
         successors.remove(item)
         c.insert(node)
@@ -63,12 +63,12 @@ package struct AbstractGraphChecker {
     }
 
     @TLAName("Trc") @Action mutating func trace() throws {
-        try require(done && !counterexample.isEmpty && !initials.contains(counterexample[0]))
-        let parent = choose(from: tree) { edge in edge.second == counterexample[0] }
+        try #when(done && !counterexample.isEmpty && !initials.contains(counterexample[0]))
+        let parent = #choose(from: tree) { edge in edge.second == counterexample[0] }
         counterexample = [parent.first] + counterexample
     }
 
-    @TLAName("Terminating") @Action mutating func stop() throws { try require(done) }
+    @TLAName("Terminating") @Action mutating func stop() throws { try #when(done) }
 
     @TLAName("Termination") @Temporal var termination: TemporalProperty {
         .eventually(done || (s.isEmpty && successors.isEmpty))

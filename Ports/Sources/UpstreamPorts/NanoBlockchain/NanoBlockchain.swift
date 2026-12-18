@@ -76,12 +76,12 @@ package struct NanoBlockchainModel {
 
     private var balances: ClosedRange<Int> { 0...Self.genesisBalance }
     private var keyPair: [Atom: Atom] {
-        choose(from: Dictionary<Atom, Atom>.all(from: Self.privateKeys, to: Self.publicKeys)) { mapping in
+        #choose(from: Dictionary<Atom, Atom>.all(from: Self.privateKeys, to: Self.publicKeys)) { mapping in
             Self.publicKeys.allSatisfy { key in Self.privateKeys.contains { signer in mapping[signer]! == key } }
         }
     }
     private var ownership: [Atom: Atom] {
-        choose(from: Dictionary<Atom, Atom>.all(from: Self.nodes, to: Self.privateKeys)) { mapping in
+        #choose(from: Dictionary<Atom, Atom>.all(from: Self.nodes, to: Self.privateKeys)) { mapping in
             Self.privateKeys.allSatisfy { key in Self.nodes.contains { node in mapping[node]! == key } }
         }
     }
@@ -151,8 +151,8 @@ package struct NanoBlockchainModel {
     private func hashOf(_ b: Block) -> Atom {
         let entry: HashEntry = HashEntry.second(b)
         return hash.contains(where: { h in hashFunction[h]! == entry })
-            ? choose(from: hash) { h in hashFunction[h]! == entry }
-            : choose(from: freeHashes) { _ in true }
+            ? #choose(from: hash) { h in hashFunction[h]! == entry }
+            : #choose(from: freeHashes) { _ in true }
     }
 
     private mutating func broadcast(_ b: Block, _ signer: Atom) {
@@ -166,7 +166,7 @@ package struct NanoBlockchainModel {
     }
 
     private mutating func createGenesisBlock() throws {
-        let key = try oneOf(Self.privateKeys)
+        let key = try #oneOf(Self.privateKeys)
         let genesis = Genesis(type: "genesis", account: keyPair[key]!, balance: Self.genesisBalance)
         let account: AccountBlock = AccountBlock.first(genesis)
         let b: Block = Block.first(account)
@@ -182,40 +182,40 @@ package struct NanoBlockchainModel {
     }
 
     private mutating func createBlock() throws {
-        let node = try oneOf(Self.nodes)
+        let node = try #oneOf(Self.nodes)
         let ledger = distributedLedger[node]!
         let signer = ownership[node]!
         let account = keyPair[signer]!
-        let openAccount = try oneOf([0, 1])
+        let openAccount = try #oneOf([0, 1])
         if openAccount == 0 {
-            let rep = try oneOf(Self.publicKeys)
-            let src = try oneOf(hash)
-            try require(ledger[src]! != Self.absent)
+            let rep = try #oneOf(Self.publicKeys)
+            let src = try #oneOf(hash)
+            try #when(ledger[src]! != Self.absent)
             let send = Self.blockAt(ledger, src)
-            try require(send.secondValue != nil && send.secondValue!.firstValue != nil
+            try #when(send.secondValue != nil && send.secondValue!.firstValue != nil
                 && send.secondValue!.firstValue!.destination == account)
             broadcast(Block.first(AccountBlock.second(Open(type: "open", account: account, source: src, rep: rep))), signer)
         } else {
-            let prev = try oneOf(hash)
-            try require(ledger[prev]! != Self.absent && Self.publicKeyOf(ledger, prev) == account)
-            let kind = try oneOf([0, 1, 2])
+            let prev = try #oneOf(hash)
+            try #when(ledger[prev]! != Self.absent && Self.publicKeyOf(ledger, prev) == account)
+            let kind = try #oneOf([0, 1, 2])
             switch kind {
             case 0:
-                let recipient = try oneOf(Self.publicKeys)
-                let amount = try oneOf(balances)
-                try require(amount <= Self.balanceAt(ledger, prev))
+                let recipient = try #oneOf(Self.publicKeys)
+                let amount = try #oneOf(balances)
+                try #when(amount <= Self.balanceAt(ledger, prev))
                 broadcast(Block.second(PreviousBlock.first(Send(type: "send", previous: prev, balance: amount,
                     destination: recipient))), signer)
             case 1:
-                let src = try oneOf(hash)
-                try require(ledger[src]! != Self.absent)
+                let src = try #oneOf(hash)
+                try #when(ledger[src]! != Self.absent)
                 let send = Self.blockAt(ledger, src)
-                try require(send.secondValue != nil && send.secondValue!.firstValue != nil
+                try #when(send.secondValue != nil && send.secondValue!.firstValue != nil
                     && send.secondValue!.firstValue!.destination == account)
                 broadcast(Block.second(PreviousBlock.second(Continuation.first(Receive(type: "receive", previous: prev,
                     source: src)))), signer)
             default:
-                let rep = try oneOf(Self.publicKeys)
+                let rep = try #oneOf(Self.publicKeys)
                 broadcast(Block.second(PreviousBlock.second(Continuation.second(Change(type: "change", previous: prev,
                     rep: rep)))), signer)
             }
@@ -223,42 +223,42 @@ package struct NanoBlockchainModel {
     }
 
     private mutating func processReceivedBlock() throws {
-        let node = try oneOf(Self.nodes)
-        let message = try oneOf(received[node]!)
+        let node = try #oneOf(Self.nodes)
+        let message = try #oneOf(received[node]!)
         let b = message.block
         let ledger = distributedLedger[node]!
         let h = hashOf(b)
         let signer = keyPair[message.signature.signedWith]!
-        try require(message.signature.data == h)
+        try #when(message.signature.data == h)
         if b.firstValue != nil {
-            try require(b.firstValue!.secondValue != nil)
+            try #when(b.firstValue!.secondValue != nil)
             let opened = b.firstValue!.secondValue!
-            try require(ledger[opened.source]! != Self.absent)
+            try #when(ledger[opened.source]! != Self.absent)
             let send = Self.blockAt(ledger, opened.source)
-            try require(send.secondValue != nil && send.secondValue!.firstValue != nil
+            try #when(send.secondValue != nil && send.secondValue!.firstValue != nil
                 && send.secondValue!.firstValue!.destination == opened.account)
-            try require(signer == opened.account)
+            try #when(signer == opened.account)
             let accountAlreadyOpen = hash.contains(where: { x in
                 ledger[x]! != Self.absent && Self.blockAt(ledger, x).firstValue != nil
                     && Self.accountOf(Self.blockAt(ledger, x)) == opened.account
             })
-            try require(!accountAlreadyOpen)
+            try #when(!accountAlreadyOpen)
         } else {
             let prev = Self.parentHash(b)
-            try require(ledger[prev]! != Self.absent && Self.publicKeyOf(ledger, prev) == signer)
+            try #when(ledger[prev]! != Self.absent && Self.publicKeyOf(ledger, prev) == signer)
             if b.secondValue!.firstValue != nil {
-                try require(b.secondValue!.firstValue!.balance <= Self.balanceAt(ledger, prev))
+                try #when(b.secondValue!.firstValue!.balance <= Self.balanceAt(ledger, prev))
             } else if b.secondValue!.secondValue!.firstValue != nil {
                 let src = b.secondValue!.secondValue!.firstValue!.source
-                try require(ledger[src]! != Self.absent)
+                try #when(ledger[src]! != Self.absent)
                 let send = Self.blockAt(ledger, src)
-                try require(send.secondValue != nil && send.secondValue!.firstValue != nil
+                try #when(send.secondValue != nil && send.secondValue!.firstValue != nil
                     && send.secondValue!.firstValue!.destination == signer)
                 let sourceAlreadyReceived = hash.contains(where: { x in
                     ledger[x]! != Self.absent && Self.hasSource(Self.blockAt(ledger, x))
                         && Self.sourceHash(Self.blockAt(ledger, x)) == src
                 })
-                try require(!sourceAlreadyReceived)
+                try #when(!sourceAlreadyReceived)
             }
         }
         distributedLedger[node]![h] = LedgerEntry.second(message)
@@ -275,10 +275,10 @@ package struct NanoBlockchainModel {
     @TLAName("Next") @Action
     package mutating func next() throws {
         if !freeHashes.isEmpty {
-            let kind = try oneOf([0, 1, 2])
+            let kind = try #oneOf([0, 1, 2])
             switch kind {
             case 0:
-                try require(lastHash == Atom.noHash)
+                try #when(lastHash == Atom.noHash)
                 try createGenesisBlock()
             case 1:
                 try createBlock()

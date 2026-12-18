@@ -28,16 +28,16 @@ package struct DieHardestParallelModel {
     }
 
     @TLAName("NextParallel") @Action mutating func nextParallel() throws {
-        try require(!freeze)
-        let c1Jug = try oneOf(Set(firstCapacities.keys))
-        let c1Operation = try oneOf([0, 1, 2])
+        try #when(!freeze)
+        let c1Jug = try #oneOf(Set(firstCapacities.keys))
+        let c1Operation = try #oneOf([0, 1, 2])
         if c1Operation == 0 {
             c1[c1Jug] = firstCapacities[c1Jug]!
         } else if c1Operation == 1 {
             c1[c1Jug] = 0
         } else {
-            let destination = try oneOf(Set(firstCapacities.keys))
-            try require(c1Jug != destination)
+            let destination = try #oneOf(Set(firstCapacities.keys))
+            try #when(c1Jug != destination)
             let space = firstCapacities[destination]! - c1[destination]!
             if c1[c1Jug]! < space {
                 let amount = c1[c1Jug]!
@@ -49,15 +49,15 @@ package struct DieHardestParallelModel {
             }
         }
 
-        let c2Jug = try oneOf(Set(secondCapacities.keys))
-        let c2Operation = try oneOf([0, 1, 2])
+        let c2Jug = try #oneOf(Set(secondCapacities.keys))
+        let c2Operation = try #oneOf([0, 1, 2])
         if c2Operation == 0 {
             c2[c2Jug] = secondCapacities[c2Jug]!
         } else if c2Operation == 1 {
             c2[c2Jug] = 0
         } else {
-            let destination = try oneOf(Set(secondCapacities.keys))
-            try require(c2Jug != destination)
+            let destination = try #oneOf(Set(secondCapacities.keys))
+            try #when(c2Jug != destination)
             let space = secondCapacities[destination]! - c2[destination]!
             if c2[c2Jug]! < space {
                 let amount = c2[c2Jug]!
@@ -71,17 +71,17 @@ package struct DieHardestParallelModel {
     }
 
     @TLAName("NextParallelFreeze") @Action mutating func nextParallelFreeze() throws {
-        try require(freeze)
+        try #when(freeze)
         if !c1.values.contains(goal) {
-            let c1Jug = try oneOf(Set(firstCapacities.keys))
-            let c1Operation = try oneOf([0, 1, 2])
+            let c1Jug = try #oneOf(Set(firstCapacities.keys))
+            let c1Operation = try #oneOf([0, 1, 2])
             if c1Operation == 0 {
                 c1[c1Jug] = firstCapacities[c1Jug]!
             } else if c1Operation == 1 {
                 c1[c1Jug] = 0
             } else {
-                let destination = try oneOf(Set(firstCapacities.keys))
-                try require(c1Jug != destination)
+                let destination = try #oneOf(Set(firstCapacities.keys))
+                try #when(c1Jug != destination)
                 let space = firstCapacities[destination]! - c1[destination]!
                 if c1[c1Jug]! < space {
                     let amount = c1[c1Jug]!
@@ -94,15 +94,15 @@ package struct DieHardestParallelModel {
             }
         }
         if !c2.values.contains(goal) {
-            let c2Jug = try oneOf(Set(secondCapacities.keys))
-            let c2Operation = try oneOf([0, 1, 2])
+            let c2Jug = try #oneOf(Set(secondCapacities.keys))
+            let c2Operation = try #oneOf([0, 1, 2])
             if c2Operation == 0 {
                 c2[c2Jug] = secondCapacities[c2Jug]!
             } else if c2Operation == 1 {
                 c2[c2Jug] = 0
             } else {
-                let destination = try oneOf(Set(secondCapacities.keys))
-                try require(c2Jug != destination)
+                let destination = try #oneOf(Set(secondCapacities.keys))
+                try #when(c2Jug != destination)
                 let space = secondCapacities[destination]! - c2[destination]!
                 if c2[c2Jug]! < space {
                     let amount = c2[c2Jug]!

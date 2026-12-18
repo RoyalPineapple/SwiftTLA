@@ -11,15 +11,15 @@ struct ReachedChoiceModel {
 
     @Action
     mutating func prepare(@In(Set([false, true])) populated: Bool) throws {
-        try require(allowsPreparation)
+        try #when(allowsPreparation)
         ready = true
         if populated { choices = [false, true] }
     }
 
     @Action
     mutating func step() throws {
-        try require(count == 0)
-        if ready, try SwiftTLA.oneOf(choices) {
+        try #when(count == 0)
+        if ready, try #oneOf(choices) {
             count += 1
         } else {
             count += 2
@@ -52,10 +52,10 @@ struct ChainedChoiceModel {
 
     @Action
     mutating func step() throws {
-        try require(count == 0)
+        try #when(count == 0)
         if preferred {
             count = 10
-        } else if 1 / divisor > 0, try oneOf(first), try SwiftTLA.oneOf(second) {
+        } else if 1 / divisor > 0, try #oneOf(first), try #oneOf(second) {
             count = 20
         } else {
             count = 30

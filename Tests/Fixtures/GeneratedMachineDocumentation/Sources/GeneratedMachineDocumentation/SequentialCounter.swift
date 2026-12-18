@@ -10,7 +10,7 @@ struct SequentialCounter {
     }
 
     @Step private mutating func advance() throws {
-        try require(value < 5)
+        try #when(value < 5)
         value += 1
     }
 }

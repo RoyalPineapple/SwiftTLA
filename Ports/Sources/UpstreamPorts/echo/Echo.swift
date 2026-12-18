@@ -96,7 +96,7 @@ package struct EchoModel {
     @TLAName("n1")
     @Step private mutating func receiveUntilAllNeighborsReply(_ id: NodeID) throws -> Progress<Void> {
         if received[id]! < neighbors[id]!.count {
-            let message = try oneOf(inbox[id]!)
+            let message = try #oneOf(inbox[id]!)
             let networkAfterReceive = Dictionary(uniqueKeysWithValues: inbox.keys.map { node in
                 (node, node == id ? inbox[node]!.subtracting(Set([message])) : inbox[node]!)
             })

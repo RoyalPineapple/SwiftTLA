@@ -10,7 +10,7 @@ package struct AtomicCounter {
     private(set) package var counter = 0
 
     @TLAName("Next") @Action mutating func increment(@In(1...2) thread: Int) throws {
-        try require(phase[thread]! == "start")
+        try #when(phase[thread]! == "start")
         phase[thread] = "done"
         counter += 1
     }

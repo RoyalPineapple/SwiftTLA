@@ -8,13 +8,13 @@ struct ThreeArgumentActionModel {
     @Action
     mutating func transfer(@In(Set([2])) source: Int, @In(Set([10, 20])) destination: Int,
                            @In(Set([100, 200, 300])) amount: Int) throws {
-        try require(value == 0)
+        try #when(value == 0)
         value = amount - destination + source
     }
 
     @Action
     mutating func blocked(@In(Set([2])) source: Int, @In(Set<Bool>([])) admitted: Bool) throws {
-        try require(admitted)
+        try #when(admitted)
         value = source
     }
 }

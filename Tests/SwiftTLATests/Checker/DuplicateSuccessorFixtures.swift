@@ -19,7 +19,7 @@ package struct DuplicateUnionSuccessorModel {
 
     // A choice over a range runs its values in order, so the arms run first to fifth.
     @Action mutating func pick() throws {
-        let arm = try oneOf(1...5)
+        let arm = try #oneOf(1...5)
         if arm == 1 {
             slot = OneOf<Mark, Tag>.first(Mark(label: "a", weight: 1))
             marks = [1: OneOf<Mark, Tag>.first(Mark(label: "a", weight: 1)), 2: OneOf<Mark, Tag>.first(Mark(label: "b", weight: 2))]

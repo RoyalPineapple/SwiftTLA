@@ -20,49 +20,48 @@ struct PrimitiveChoiceProcessBindingTests {
         #expect(module.actions.contains { $0.sourceName == "choose" })
     }
 
-    @Test(arguments: ["let choice = oneOf([2, 4]); value = choice", "if oneOf([false, true]) { value = 7 }"])
-    func aVisibleChoiceMethodDoesNotBecomeNondeterministic(_ body: String) throws {
+    @Test(arguments: ["let choice = try #oneOf([2, 4]); value = choice", "if try #oneOf([false, true]) { value = 7 }"])
+    func anOwnFunctionNamedOneOfLeavesTheWordAlone(_ body: String) throws {
         let element = body.hasPrefix("let") ? "Int" : "Bool"
         let result = element == "Int" ? "7" : "true"
         let source = """
-        @TLAModel struct ShadowedChoice {
+        @TLAModel struct OwnChoiceName {
             var value: Int = 0
             private func oneOf(_ values: [\(element)]) -> \(element) { \(result) }
-            @Action mutating func choose() { \(body) }
+            @Action mutating func choose() throws { \(body) }
         }
         """
-        try requiresRejection(source, model: "ShadowedChoice", token: "oneOf", reason: "'oneOf' is declared in this scope.")
+        let module = try CompiledModel(source: source, declarationNamed: "OwnChoiceName").render()
+        #expect(module.actions.contains { $0.sourceName == "choose" })
     }
 
-    @Test func aLocalNamedSwiftTLADoesNotQualifyTheChoicePrimitive() throws {
+    @Test(arguments: [
+        ("let choice = try oneOf([2, 4]); value = choice", "oneOf", "`oneOf` is now `#oneOf`: write `try #oneOf(values)`."),
+        ("let choice = try SwiftTLA.oneOf([2, 4]); value = choice", "SwiftTLA.oneOf",
+         "`oneOf` is now `#oneOf`: write `try #oneOf(values)`."),
+        ("try require(value == 0); value = 1", "require", "`require` is now `#when`: write `try #when(condition)`."),
+        ("value = choose(from: Set([1, 2])) { $0 > 1 }", "choose",
+         "`choose` is now `#choose`: write `#choose(from: members) { test }`.")
+    ])
+    func anOldFunctionSpellingNamesItsWord(_ body: String, _ token: String, _ reason: String) throws {
         let source = """
-        extension Array where Element == Int {
-            fileprivate func oneOf(_ values: [Int]) -> Int { 7 }
-        }
-        @TLAModel struct LocalChoiceOwner {
+        @TLAModel struct OldChoiceSpelling {
             var value: Int = 0
-            @Action mutating func choose() throws {
-                let SwiftTLA = [0]
-                let choice = try SwiftTLA.oneOf([2, 4])
-                value = choice
-            }
+            @Action mutating func step() throws { \(body) }
         }
         """
-        try requiresRejection(source, model: "LocalChoiceOwner", token: "SwiftTLA.oneOf", reason: "'SwiftTLA' is declared in this scope.")
+        try requiresRejection(source, model: "OldChoiceSpelling", token: token, reason: reason)
     }
 
-    @Test func aTypeAliasNamedSwiftTLADoesNotCreateAnInitialDomain() throws {
+    @Test func anOldStartingValueSpellingNamesItsWord() throws {
         let source = """
-        @TLAModel struct InitialChoiceOwner {
-            enum Other {
-                static func anyOf(_ values: [Int]) -> Int { 7 }
-            }
-            typealias SwiftTLA = Other
-            var value: Int = SwiftTLA.anyOf([0, 1])
-            @Action mutating func choose() { value = 2 }
+        @TLAModel struct OldStartSpelling {
+            var value: Int = anyOf([0, 1])
+            @Action mutating func step() { value = 2 }
         }
         """
-        try requiresRejection(source, model: "InitialChoiceOwner", token: "SwiftTLA.anyOf", reason: "'SwiftTLA' is declared in this scope.")
+        try requiresRejection(source, model: "OldStartSpelling", token: "anyOf",
+            reason: "`anyOf` is now `#anyOf`: write `#anyOf(values)`.")
     }
 
     @Test func aliasedLibraryProgressPreservesPendingAndCompletion() throws {

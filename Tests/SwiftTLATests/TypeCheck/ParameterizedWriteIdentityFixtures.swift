@@ -33,7 +33,7 @@ struct ParameterizedWrites {
         x = 1
         y = x
         x = y + delta
-        try require(false)
+        try #when(false)
         x = 99
     }
 

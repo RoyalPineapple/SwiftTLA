@@ -197,7 +197,7 @@ struct PendingDeliveriesAndIdleTests {
     func actionReadsObservation() {
         expectDiagnostic(WiredSystemSourceFixture.source(
             stored: WiredSystemSourceFixture.stored + "\nprivate(set) var count = 0",
-            extra: "@Action mutating func reset() throws { try require(isIdle); count = 0 }"),
+            extra: "@Action mutating func reset() throws { try #when(isIdle); count = 0 }"),
             "The action 'reset' reads pendingDeliveries or isIdle")
     }
 }

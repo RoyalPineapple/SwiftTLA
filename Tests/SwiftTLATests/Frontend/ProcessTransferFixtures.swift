@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct ProcessTransfer {
     private(set) var prepared = 0
     private(set) var debit = 8
-    private(set) var credit: Int = anyOf(Set<Int>([41, 9_223_372_036_854_775_807]))
+    private(set) var credit: Int = #anyOf(Set<Int>([41, 9_223_372_036_854_775_807]))
     private(set) var settled = 0
 
     @Process("Payment")

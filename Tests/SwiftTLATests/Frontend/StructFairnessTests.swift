@@ -265,7 +265,7 @@ struct StructFairnessTests {
         @TLAModel struct OneAction {
             var n = 0
             \(mark)\(attribute) mutating func inc(@In(1...2) by: Int) throws {
-                try require(n < 2)
+                try #when(n < 2)
                 n += by
             }
             \(extra)
@@ -340,7 +340,7 @@ struct StructFairnessTests {
             }
             var counter: Counter = Counter(value: 0)
             @TLAName("Inc") @Action mutating func inc() throws {
-                try require(counter.value < 2)
+                try #when(counter.value < 2)
                 counter.value += 1
             }
             @Fairness var progress: FairnessRule<Action> { .weak(.inc, on: counter.value) }

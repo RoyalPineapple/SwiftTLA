@@ -55,7 +55,7 @@ package struct BufferedRandomAccessFileModel {
     var bufferedOffsets: Range<Int> { bufferStart..<(flushEnd >= bufferStart ? flushEnd : bufferStart) }
 
     @TLAName("FlushBuffer") @Action mutating func flush() throws {
-        try require(dirty)
+        try #when(dirty)
         if length > bufferStart {
             file = overlaid
             pointer = flushEnd
@@ -66,7 +66,7 @@ package struct BufferedRandomAccessFileModel {
 
     @TLAName("Seek") @Action mutating func seek(@In(\Self.offsets) offset: Int) throws {
         if offset < bufferStart || offset >= bufferEnd {
-            try require(!dirty)
+            try #when(!dirty)
             bufferStart = (offset / bufferSize) * bufferSize
             buffer = FileArray(elems: (0..<bufferSize).map { index in
                 bufferStart + index < file.elems.count ? file.elems[bufferStart + index] : Byte.arbitrary
@@ -78,8 +78,8 @@ package struct BufferedRandomAccessFileModel {
     }
 
     @TLAName("SetLength") @Action mutating func setLength(@In(\Self.offsets) newLength: Int) throws {
-        let nextPointer = try oneOf(offsets)
-        try require(file.elems.count <= newLength || pointer <= newLength || nextPointer == newLength)
+        let nextPointer = try #oneOf(offsets)
+        try #when(file.elems.count <= newLength || pointer <= newLength || nextPointer == newLength)
         file = FileArray(elems: (0..<newLength).map { index in
             index < file.elems.count ? file.elems[index] : Byte.arbitrary
         })
@@ -93,13 +93,13 @@ package struct BufferedRandomAccessFileModel {
     }
 
     @TLAName("Read1") @Action mutating func readByte(@In(\Self.bytes) byte: Byte) throws {
-        try require(inBuffer && cursor < length)
-        try require(byte == buffer.elems[cursor - bufferStart])
+        try #when(inBuffer && cursor < length)
+        try #when(byte == buffer.elems[cursor - bufferStart])
         cursor += 1
     }
 
     @TLAName("Write1") @Action mutating func writeByte(@In(\Self.bytes) byte: Byte) throws {
-        try require(inBuffer && cursor + 1 <= maxOffset)
+        try #when(inBuffer && cursor + 1 <= maxOffset)
         buffer = FileArray(elems: (0..<bufferSize).map { index in
             index == cursor - bufferStart ? byte : buffer.elems[index]
         })
@@ -109,19 +109,19 @@ package struct BufferedRandomAccessFileModel {
     }
 
     @TLAName("Read") @Action mutating func read(@In(\Self.arguments) data: FileArray) throws {
-        try require(inBuffer)
-        try require(data.elems.count <= length - cursor && data.elems.count <= bufferEnd - cursor)
-        try require((0..<data.elems.count).allSatisfy { index in
+        try #when(inBuffer)
+        try #when(data.elems.count <= length - cursor && data.elems.count <= bufferEnd - cursor)
+        try #when((0..<data.elems.count).allSatisfy { index in
             data.elems[index] == buffer.elems[cursor - bufferStart + index]
         })
         cursor += data.elems.count
     }
 
     @TLAName("WriteAtMost") @Action mutating func write(@In(\Self.arguments) data: FileArray) throws {
-        try require(inBuffer)
+        try #when(inBuffer)
         let room = bufferEnd - cursor
         let written = room < data.elems.count ? room : data.elems.count
-        try require(cursor + written <= maxOffset)
+        try #when(cursor + written <= maxOffset)
         buffer = FileArray(elems: (0..<bufferSize).map { index in
             index >= cursor - bufferStart && index < cursor - bufferStart + written
                 ? data.elems[index - (cursor - bufferStart)] : buffer.elems[index]

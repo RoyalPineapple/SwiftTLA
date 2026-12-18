@@ -19,7 +19,7 @@ package struct ConfiguredCounter {
 
     @TLAName("advance")
     @Step private mutating func advance(_ id: Process) throws -> Progress<Void> {
-        try require(value < limit)
+        try #when(value < limit)
         let saved = value
         value += 1
         previous = saved
