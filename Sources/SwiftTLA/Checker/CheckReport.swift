@@ -856,7 +856,8 @@ public struct CheckReport<Machine: StateMachine>: Sendable, CustomStringConverti
         lines.append("Traversal · native graph · \(behavior == .specification ? "specification" : "initial and next")")
         func named(_ names: [String]) -> String { names.isEmpty ? "enabled" : names.joined(separator: ", ") }
         let actionConstraint = context.hasActionConstraint ? named(context.actionConstraintNames) : "absent"
-        let stateConstraint = context.hasStateConstraint.map { $0 ? named(context.stateConstraintNames) : "absent" }
+        let stateConstraintNames = context.stateConstraintNames
+        let stateConstraint = context.hasStateConstraint.map { $0 ? named(stateConstraintNames) : "absent" }
             ?? "declaration unavailable"
         lines.append("Constraints · action constraint \(actionConstraint) · state constraint \(stateConstraint)")
         if let traversal {

@@ -29,10 +29,14 @@
 ///   takes the front message when it accepts it. When it refuses, a `.discard` wire drops the message and every other
 ///   wire keeps it waiting. A refused message on a `.fail` wire is a failure of the system's built-in claim
 ///   `NoUnacceptedMessage` (`isUnaccepted(queued:accepted:fails:)`).
-/// - `admits(before:after:capacity:)`: a step that appends to a queue is refused (it is not a step) when that queue
-///   held a message before the step and holds more than `capacity` after it. A step may fill an empty queue past the
-///   capacity; the built-in claim `NoQueueOverfill` (`withinCapacity(_:capacity:)`) then reports it. The rule is the
+/// - `admits(before:after:capacities:)`: each wire has a capacity of its own (`Wire(..., capacity: 3)`, 1 when the
+///   wire does not say). A step that appends to a queue is refused (it is not a step) when that queue held a message
+///   before the step and holds more than its wire's capacity after it. A step may fill an empty queue past the
+///   capacity; the built-in claim `NoQueueOverfill` (`withinCapacity(_:capacities:)`) then reports it. The rule is the
 ///   same for every step that sends: an outside input, a delivery whose receiver answers, and a process step.
+/// - `isIdle(length:enabled:membersIdle:)`: a system is idle when no message waits on any of its wires, no inside step
+///   is enabled, and every member is idle (no message waits inside it either). A system can be quiet and not idle: a
+///   message waits that its receiver refuses.
 /// - `nextToRun(order:enabled:oldestFirst:)` and `afterRunning(_:in:)`: the scheduler of a running system, below.
 ///
 /// Checking and running. A check takes every enabled outside input and every enabled inside step from every state:
@@ -61,10 +65,10 @@
 /// - Round robin does not bound overtaking from three steps on: the environment can disable a step exactly at the
 ///   picks that would reach it. So round robin gives weak fairness, not strong.
 ///
-/// A queue is a window of sequence numbers counted modulo `capacity + 1`: the messages sent and not yet removed. A push
-/// gives the next number `sent`, a pop takes the oldest number `removed`. `firstInFirstOut` says the window is the
-/// queue. `ran`, `outcome`, `ranAccepted`, `ranSent` and `overtaken` exist for the claims; a running system keeps only
-/// `order`.
+/// A queue is a window of sequence numbers counted modulo its wire's capacity plus one: the messages sent and not yet
+/// removed. A push gives the next number `sent`, a pop takes the oldest number `removed`. `firstInFirstOut` says the
+/// window is the queue. `ran`, `outcome`, `ranAccepted`, `ranSent` and `overtaken` exist for the claims; a running
+/// system keeps only `order`.
 struct SystemScheduling {
     /// What a delivery on a wire does now.
     enum Delivery: String, CaseIterable, Sendable {
@@ -178,8 +182,8 @@ struct SystemScheduling {
     let discarding: Set<Int>
     /// The wires on which a refused message is a failure (`unaccepted: .fail`). Every other wire waits.
     let failing: Set<Int>
-    /// The number of messages one queue holds.
-    let capacity: Int
+    /// For each wire, the number of messages its queue holds.
+    let capacities: [Int]
     /// The scheduler's rule: oldest first (strong fairness) when true, round robin (weak fairness) when false.
     let oldestFirst: Bool
 
@@ -191,9 +195,10 @@ struct SystemScheduling {
 
     /// The number of messages waiting on each wire.
     private(set) var length: [Int]
-    /// For each wire, the messages sent on it, modulo `capacity + 1`: the number the next message gets.
+    /// For each wire, the messages sent on it, modulo its capacity plus one: the number the next message gets.
     private(set) var sent: [Int]
-    /// For each wire, the messages removed from it, modulo `capacity + 1`: the number of the oldest waiting message.
+    /// For each wire, the messages removed from it, modulo its capacity plus one: the number of the oldest waiting
+    /// message.
     private(set) var removed: [Int]
     /// The wires whose receiver takes the message at the front now.
     private(set) var accepting: Set<Int> = []
@@ -218,14 +223,14 @@ struct SystemScheduling {
     private(set) var overtaken: [Int]
 
     init(boxes: Int, senders: [Int], receivers: [Int], processes: Int, discarding: Set<Int>, failing: Set<Int>,
-         capacity: Int, oldestFirst: Bool) {
+         capacities: [Int], oldestFirst: Bool) {
         self.boxes = boxes
         self.senders = senders
         self.receivers = receivers
         self.processes = processes
         self.discarding = discarding
         self.failing = failing
-        self.capacity = capacity
+        self.capacities = capacities
         self.oldestFirst = oldestFirst
         length = Array(repeating: 0, count: senders.count)
         sent = Array(repeating: 0, count: senders.count)
@@ -243,10 +248,10 @@ struct SystemScheduling {
     }
 
     /// Whether a step that leaves the queue lengths `after`, from `before`, is a step. A queue that held a message
-    /// before the step may not hold more than `capacity` after it.
-    static func admits(before: [Int], after: [Int], capacity: Int) -> Bool {
+    /// before the step may not hold more than its wire's capacity after it.
+    static func admits(before: [Int], after: [Int], capacities: [Int]) -> Bool {
         (0..<before.count).allSatisfy { wire in
-            after[wire] <= before[wire] || before[wire] == 0 || after[wire] <= capacity
+            after[wire] <= before[wire] || before[wire] == 0 || after[wire] <= capacities[wire]
         }
     }
 
@@ -256,9 +261,15 @@ struct SystemScheduling {
         fails && queued > 0 && !accepted
     }
 
-    /// Whether every queue holds at most `capacity` messages: the built-in claim `NoQueueOverfill`.
-    static func withinCapacity(_ length: [Int], capacity: Int) -> Bool {
-        length.allSatisfy { queued in queued <= capacity }
+    /// Whether every queue holds at most its wire's capacity: the built-in claim `NoQueueOverfill`.
+    static func withinCapacity(_ length: [Int], capacities: [Int]) -> Bool {
+        (0..<length.count).allSatisfy { wire in length[wire] <= capacities[wire] }
+    }
+
+    /// Whether a system is idle: no message waits on any of its wires, none of its inside steps is enabled, and each
+    /// of its members is idle. `enabled` lists the enabled inside steps.
+    static func isIdle(length: [Int], enabled: [Int], membersIdle: Bool) -> Bool {
+        membersIdle && enabled.isEmpty && length.allSatisfy { queued in queued == 0 }
     }
 
     /// The scheduler's first order of `count` inside steps: in order of number.
@@ -298,50 +309,51 @@ struct SystemScheduling {
         (0..<left.count).map { wire in left[wire] - right[wire] }
     }
 
-    /// Each counter advanced by `change`, modulo `modulus`.
-    static func counted(_ counters: [Int], _ change: [Int], modulus: Int) -> [Int] {
-        (0..<counters.count).map { wire in (counters[wire] + change[wire]) % modulus }
+    /// Each wire's counter advanced by `change`, modulo the wire's capacity plus one.
+    static func counted(_ counters: [Int], _ change: [Int], capacities: [Int]) -> [Int] {
+        (0..<counters.count).map { wire in (counters[wire] + change[wire]) % (capacities[wire] + 1) }
     }
 
     /// Whether the delivery on `wire` is a step: it drops the front message, or the receiver takes it and the reply
     /// on wire `reply` (zero: none) is admitted after the front message left.
     static func deliveryRuns(_ wire: Int, length: [Int], accepted: Bool, reply: Int, discards: Bool,
-                             capacity: Int) -> Bool {
+                             capacities: [Int]) -> Bool {
         let decision = delivery(queued: length[wire - 1], accepted: accepted, discards: discards)
         let rest = minus(length, one(on: wire, wires: length.count))
         return decision == Delivery.discard
             || (decision == Delivery.deliver
-                && admits(before: rest, after: plus(rest, one(on: reply, wires: length.count)), capacity: capacity))
+                && admits(before: rest, after: plus(rest, one(on: reply, wires: length.count)), capacities: capacities))
     }
 
     /// Whether a process step that can run is a step: the message it sends on wire `reply` (zero: none) is admitted.
-    static func processRuns(length: [Int], reply: Int, capacity: Int) -> Bool {
-        admits(before: length, after: plus(length, one(on: reply, wires: length.count)), capacity: capacity)
+    static func processRuns(length: [Int], reply: Int, capacities: [Int]) -> Bool {
+        admits(before: length, after: plus(length, one(on: reply, wires: length.count)), capacities: capacities)
     }
 
     /// The inside steps that are enabled, in order of number. `replies` holds the wire each inside step sends on.
     static func enabledSteps(length: [Int], accepting: Set<Int>, replies: [Int], discarding: Set<Int>,
-                             ready: Set<Int>, processes: Int, capacity: Int) -> [Int] {
+                             ready: Set<Int>, processes: Int, capacities: [Int]) -> [Int] {
         (1..<length.count + processes + 1).map { step in step }.filter { step in
             step > length.count
-                ? ready.contains(step) && processRuns(length: length, reply: replies[step - 1], capacity: capacity)
+                ? ready.contains(step) && processRuns(length: length, reply: replies[step - 1], capacities: capacities)
                 : deliveryRuns(step, length: length, accepted: accepting.contains(step), reply: replies[step - 1],
-                               discards: discarding.contains(step), capacity: capacity)
+                               discards: discarding.contains(step), capacities: capacities)
         }
     }
 
     /// The inside steps enabled now.
     var enabledNow: [Int] {
         Self.enabledSteps(length: length, accepting: accepting, replies: replies, discarding: discarding,
-                          ready: ready, processes: processes, capacity: capacity)
+                          ready: ready, processes: processes, capacities: capacities)
     }
 
     /// The step a running system takes next, or zero when it is quiet.
     var nextStep: Int { Self.nextToRun(order: order, enabled: enabledNow, oldestFirst: oldestFirst) }
 
     var wellFormed: Bool {
-        boxes > 0 && capacity > 0 && processes >= 0 && senders.count + processes > 0
-            && receivers.count == senders.count
+        boxes > 0 && processes >= 0 && senders.count + processes > 0
+            && receivers.count == senders.count && capacities.count == senders.count
+            && capacities.allSatisfy { capacity in capacity > 0 }
             && senders.allSatisfy { box in box >= 1 && box <= boxes }
             && receivers.allSatisfy { box in box >= 1 && box <= boxes }
             && discarding.allSatisfy { wire in wireNumbers.contains(wire) && !failing.contains(wire) }
@@ -356,9 +368,9 @@ struct SystemScheduling {
         try require(first == 0 || senders[first - 1] == box)
         try require(second == 0 || senders[second - 1] == box)
         let added = Self.plus(Self.one(on: first, wires: senders.count), Self.one(on: second, wires: senders.count))
-        try require(Self.admits(before: length, after: Self.plus(length, added), capacity: capacity))
+        try require(Self.admits(before: length, after: Self.plus(length, added), capacities: capacities))
         length = Self.plus(length, added)
-        sent = Self.counted(sent, added, modulus: capacity + 1)
+        sent = Self.counted(sent, added, capacities: capacities)
     }
 
     mutating func accept(@In(\Self.wireNumbers) wire: Int) throws {
@@ -407,8 +419,8 @@ struct SystemScheduling {
         let sending = (chosen > wires || decision == Delivery.deliver) ? replies[chosen - 1] : 0
         let added = Self.one(on: sending, wires: wires)
         length = Self.plus(Self.minus(length, taken), added)
-        sent = Self.counted(sent, added, modulus: capacity + 1)
-        removed = Self.counted(removed, taken, modulus: capacity + 1)
+        sent = Self.counted(sent, added, capacities: capacities)
+        removed = Self.counted(removed, taken, capacities: capacities)
         overtaken = oldestFirst
             ? (1..<wires + processes + 1).map { step in
                 step == chosen ? 0
@@ -448,14 +460,22 @@ struct SystemScheduling {
         !oldestFirst || overtaken.allSatisfy { times in times < senders.count + processes }
     }
 
-    // Holds while no single step sends more than `capacity` messages on one wire; an outside input here sends two.
+    // An idle system takes no inside step: a running system stops when it is idle, and may stop before, when a
+    // message waits that its receiver refuses.
+    var idleSystemIsQuiet: Bool {
+        !Self.isIdle(length: length, enabled: enabledNow, membersIdle: true) || nextStep == 0
+    }
+
+    // Holds while no single step sends more than a wire's capacity on it; an outside input here sends two.
     var queueWithinCapacity: Bool {
-        Self.withinCapacity(length, capacity: capacity)
+        Self.withinCapacity(length, capacities: capacities)
     }
 
     // The messages waiting on a wire are those sent and not removed, and a pop takes the oldest.
     var firstInFirstOut: Bool {
-        (0..<senders.count).allSatisfy { wire in (removed[wire] + length[wire]) % (capacity + 1) == sent[wire] }
+        (0..<senders.count).allSatisfy { wire in
+            (removed[wire] + length[wire]) % (capacities[wire] + 1) == sent[wire]
+        }
     }
 
     // A message leaves its queue only when its receiver takes it, or when its receiver refuses it on a discarding wire.
@@ -466,10 +486,11 @@ struct SystemScheduling {
 
     // An inside step sends only when its receiver takes the message or it is a process step, and only what the
     // capacity admits: a delivery's reply and a process step's message obey the rule an outside input obeys. Like
-    // `queueWithinCapacity`, it holds while no outside input sends more than `capacity` messages on one wire.
+    // `queueWithinCapacity`, it holds while no outside input sends more than a wire's capacity on it.
     var insideSendsAreAdmitted: Bool {
         ranSent == 0
-            || ((outcome == Outcome.delivered || outcome == Outcome.processTurn) && length[ranSent - 1] <= capacity)
+            || ((outcome == Outcome.delivered || outcome == Outcome.processTurn)
+                && length[ranSent - 1] <= capacities[ranSent - 1])
     }
 
     // Weak fairness of each wire and process: a step that stays enabled runs. Needs weak fairness of `pick`.
@@ -524,21 +545,21 @@ struct SystemScheduling {
         let processes: Int
         let discarding: Set<Int>
         let failing: Set<Int>
-        let capacity: Int
+        let capacities: [Int]
         let oldestFirst: Bool
 
         public static var displayNames: [PartialKeyPath<Self>: SwiftTLA.TLAValue.StringLiteralType] {
-            [\Configuration.boxes: "boxes", \Configuration.senders: "senders", \Configuration.receivers: "receivers", \Configuration.processes: "processes", \Configuration.discarding: "discarding", \Configuration.failing: "failing", \Configuration.capacity: "capacity", \Configuration.oldestFirst: "oldestFirst"]
+            [\Configuration.boxes: "boxes", \Configuration.senders: "senders", \Configuration.receivers: "receivers", \Configuration.processes: "processes", \Configuration.discarding: "discarding", \Configuration.failing: "failing", \Configuration.capacities: "capacities", \Configuration.oldestFirst: "oldestFirst"]
         }
 
-        public init(`boxes`: Int, `senders`: [Int], `receivers`: [Int], `processes`: Int, `discarding`: Set<Int>, `failing`: Set<Int>, `capacity`: Int, `oldestFirst`: Bool)  {
+        public init(`boxes`: Int, `senders`: [Int], `receivers`: [Int], `processes`: Int, `discarding`: Set<Int>, `failing`: Set<Int>, `capacities`: [Int], `oldestFirst`: Bool)  {
             self.`boxes` = `boxes`
             self.`senders` = `senders`
             self.`receivers` = `receivers`
             self.`processes` = `processes`
             self.`discarding` = `discarding`
             self.`failing` = `failing`
-            self.`capacity` = `capacity`
+            self.`capacities` = `capacities`
             self.`oldestFirst` = `oldestFirst`
          }
 
@@ -632,8 +653,7 @@ struct SystemScheduling {
         SwiftTLA._checkModelReadType(\Self.processes, SwiftTLA.TLAValue.IntegerLiteralType.self)
         SwiftTLA._checkModelReadTypes(\Self.discarding, \Configuration.discarding)
         SwiftTLA._checkModelReadTypes(\Self.failing, \Configuration.failing)
-        SwiftTLA._checkModelReadTypes(\Self.capacity, \Configuration.capacity)
-        SwiftTLA._checkModelReadType(\Self.capacity, SwiftTLA.TLAValue.IntegerLiteralType.self)
+        SwiftTLA._checkModelReadTypes(\Self.capacities, \Configuration.capacities)
         SwiftTLA._checkModelReadTypes(\Self.oldestFirst, \Configuration.oldestFirst)
         SwiftTLA._checkModelReadType(\Self.oldestFirst, SwiftTLA.TLAValue.BooleanLiteralType.self)
     }
@@ -643,7 +663,7 @@ struct SystemScheduling {
         public typealias Action = SystemScheduling.Action
         public typealias Configuration = SystemScheduling.Configuration
         fileprivate static var _configurationIdentity: String {
-            "6a39c1530576f9c1d347da7813dfe4fa18ba777da6db798c7c0d2a59294ea43c"
+            "a30d16a296dd4f3bd94b218a947a82991225200085b780e1a0e8e5dbaa2bffcc"
         }
         fileprivate static var _configurationFields: [PartialKeyPath<Configuration>: GeneratedModelFieldIdentity] {
             [\Configuration.`boxes`: .init(swiftName: "boxes", formalName: "boxes"),
@@ -652,7 +672,7 @@ struct SystemScheduling {
                 \Configuration.`processes`: .init(swiftName: "processes", formalName: "processes"),
                 \Configuration.`discarding`: .init(swiftName: "discarding", formalName: "discarding"),
                 \Configuration.`failing`: .init(swiftName: "failing", formalName: "failing"),
-                \Configuration.`capacity`: .init(swiftName: "capacity", formalName: "capacity"),
+                \Configuration.`capacities`: .init(swiftName: "capacities", formalName: "capacities"),
                 \Configuration.`oldestFirst`: .init(swiftName: "oldestFirst", formalName: "oldestFirst")]
         }
         fileprivate static func _projectConfiguration(_ input: Configuration) throws -> SwiftTLA.TLAStateProjection {
@@ -662,7 +682,7 @@ struct SystemScheduling {
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "processes")!, value: SwiftTLA._nativeFormalInt(input.`processes`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "discarding")!, value: try SystemScheduling.Machine._nativeFormalValue1(input.`discarding`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "failing")!, value: try SystemScheduling.Machine._nativeFormalValue1(input.`failing`)),
-                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "capacity")!, value: SwiftTLA._nativeFormalInt(input.`capacity`)),
+                    .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "capacities")!, value: try SystemScheduling.Machine._nativeFormalValue0(input.`capacities`)),
                     .init(token: SwiftTLA._nativeFormalProjectionToken(validating: "oldestFirst")!, value: SwiftTLA.TLAValue.bool(input.`oldestFirst`))])
         }
         public let configuration: Configuration
@@ -675,6 +695,7 @@ struct SystemScheduling {
             case quietExactlyWhenNothingIsEnabled
             case lastToRunEndsTheOrder
             case boundedOvertaking
+            case idleSystemIsQuiet
             case queueWithinCapacity
             case firstInFirstOut
             case removedOnlyByAcceptanceOrDiscard
@@ -687,6 +708,7 @@ struct SystemScheduling {
                 .quietExactlyWhenNothingIsEnabled: "quietExactlyWhenNothingIsEnabled",
                 .lastToRunEndsTheOrder: "lastToRunEndsTheOrder",
                 .boundedOvertaking: "boundedOvertaking",
+                .idleSystemIsQuiet: "idleSystemIsQuiet",
                 .queueWithinCapacity: "queueWithinCapacity",
                 .firstInFirstOut: "firstInFirstOut",
                 .removedOnlyByAcceptanceOrDiscard: "removedOnlyByAcceptanceOrDiscard",
@@ -699,6 +721,7 @@ struct SystemScheduling {
                 .quietExactlyWhenNothingIsEnabled: "quietExactlyWhenNothingIsEnabled",
                 .lastToRunEndsTheOrder: "lastToRunEndsTheOrder",
                 .boundedOvertaking: "boundedOvertaking",
+                .idleSystemIsQuiet: "idleSystemIsQuiet",
                 .queueWithinCapacity: "queueWithinCapacity",
                 .firstInFirstOut: "firstInFirstOut",
                 .removedOnlyByAcceptanceOrDiscard: "removedOnlyByAcceptanceOrDiscard",
@@ -706,15 +729,16 @@ struct SystemScheduling {
                 .enabledStepRuns: "enabledStepRuns"]
         }
         public static var authoredInvariantLocations: [Property: SwiftTLA.AuthoredBranchLocation] {
-            [.orderIsPermutation: .init(file: "SystemScheduling.swift", line: 344, column: 5, endLine: 346, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .onlyAnEnabledStepIsPicked: .init(file: "SystemScheduling.swift", line: 350, column: 5, endLine: 352, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .quietExactlyWhenNothingIsEnabled: .init(file: "SystemScheduling.swift", line: 354, column: 5, endLine: 356, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .lastToRunEndsTheOrder: .init(file: "SystemScheduling.swift", line: 358, column: 5, endLine: 360, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .boundedOvertaking: .init(file: "SystemScheduling.swift", line: 362, column: 5, endLine: 364, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .queueWithinCapacity: .init(file: "SystemScheduling.swift", line: 367, column: 5, endLine: 369, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .firstInFirstOut: .init(file: "SystemScheduling.swift", line: 372, column: 5, endLine: 374, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .removedOnlyByAcceptanceOrDiscard: .init(file: "SystemScheduling.swift", line: 377, column: 5, endLine: 380, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
-                .insideSendsAreAdmitted: .init(file: "SystemScheduling.swift", line: 385, column: 5, endLine: 388, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
+            [.orderIsPermutation: .init(file: "SystemScheduling.swift", line: 356, column: 5, endLine: 358, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .onlyAnEnabledStepIsPicked: .init(file: "SystemScheduling.swift", line: 362, column: 5, endLine: 364, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .quietExactlyWhenNothingIsEnabled: .init(file: "SystemScheduling.swift", line: 366, column: 5, endLine: 368, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .lastToRunEndsTheOrder: .init(file: "SystemScheduling.swift", line: 370, column: 5, endLine: 372, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .boundedOvertaking: .init(file: "SystemScheduling.swift", line: 374, column: 5, endLine: 376, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .idleSystemIsQuiet: .init(file: "SystemScheduling.swift", line: 380, column: 5, endLine: 382, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .queueWithinCapacity: .init(file: "SystemScheduling.swift", line: 385, column: 5, endLine: 387, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .firstInFirstOut: .init(file: "SystemScheduling.swift", line: 390, column: 5, endLine: 394, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .removedOnlyByAcceptanceOrDiscard: .init(file: "SystemScheduling.swift", line: 397, column: 5, endLine: 400, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift"),
+                .insideSendsAreAdmitted: .init(file: "SystemScheduling.swift", line: 405, column: 5, endLine: 409, endColumn: 6, fileID: "SwiftTLA/SystemScheduling.swift")]
         }
         public struct ValidationScenario: ModelValidationScenario {
             public typealias Machine = SystemScheduling.Machine
@@ -723,7 +747,7 @@ struct SystemScheduling {
             }
             public typealias Property = SystemScheduling.Machine.Property
             public var compilationIdentity: SwiftTLA.TLAValue.StringLiteralType {
-                "6a39c1530576f9c1d347da7813dfe4fa18ba777da6db798c7c0d2a59294ea43c"
+                "a30d16a296dd4f3bd94b218a947a82991225200085b780e1a0e8e5dbaa2bffcc"
             }
             public let name: SwiftTLA.TLAValue.StringLiteralType
             public let displayName: SwiftTLA.TLAValue.StringLiteralType
@@ -1925,22 +1949,26 @@ struct SystemScheduling {
         }
         private static func _invariant5(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
-            return _model.`queueWithinCapacity`
+            return _model.`idleSystemIsQuiet`
         }
         private static func _invariant6(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
-            return _model.`firstInFirstOut`
+            return _model.`queueWithinCapacity`
         }
         private static func _invariant7(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
-            return _model.`removedOnlyByAcceptanceOrDiscard`
+            return _model.`firstInFirstOut`
         }
         private static func _invariant8(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+            let _model = try Self._authoredModel(state, configuration: configuration)
+            return _model.`removedOnlyByAcceptanceOrDiscard`
+        }
+        private static func _invariant9(in state: Snapshot, atLevel level: SwiftTLA.TLAValue.IntegerLiteralType, configuration: Configuration) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             let _model = try Self._authoredModel(state, configuration: configuration)
             return _model.`insideSendsAreAdmitted`
         }
         public static var invariantProperties: [Property] {
-            [.orderIsPermutation, .onlyAnEnabledStepIsPicked, .quietExactlyWhenNothingIsEnabled, .lastToRunEndsTheOrder, .boundedOvertaking, .queueWithinCapacity, .firstInFirstOut, .removedOnlyByAcceptanceOrDiscard, .insideSendsAreAdmitted]
+            [.orderIsPermutation, .onlyAnEnabledStepIsPicked, .quietExactlyWhenNothingIsEnabled, .lastToRunEndsTheOrder, .boundedOvertaking, .idleSystemIsQuiet, .queueWithinCapacity, .firstInFirstOut, .removedOnlyByAcceptanceOrDiscard, .insideSendsAreAdmitted]
         }
         public func violatedInvariants(checking: Set<Property> = Set(Property.allCases), atLevel level: SwiftTLA.TLAValue.IntegerLiteralType) throws -> [Property] {
             var result: [Property] = []
@@ -1959,16 +1987,19 @@ struct SystemScheduling {
             if SwiftTLA._nativeSetContains(checking, .boundedOvertaking), try !Self._invariant4(in: _execution, atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .boundedOvertaking)
             }
-            if SwiftTLA._nativeSetContains(checking, .queueWithinCapacity), try !Self._invariant5(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .idleSystemIsQuiet), try !Self._invariant5(in: _execution, atLevel: level, configuration: configuration) {
+                SwiftTLA._appendNativeOutcome(&result, .idleSystemIsQuiet)
+            }
+            if SwiftTLA._nativeSetContains(checking, .queueWithinCapacity), try !Self._invariant6(in: _execution, atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .queueWithinCapacity)
             }
-            if SwiftTLA._nativeSetContains(checking, .firstInFirstOut), try !Self._invariant6(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .firstInFirstOut), try !Self._invariant7(in: _execution, atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .firstInFirstOut)
             }
-            if SwiftTLA._nativeSetContains(checking, .removedOnlyByAcceptanceOrDiscard), try !Self._invariant7(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .removedOnlyByAcceptanceOrDiscard), try !Self._invariant8(in: _execution, atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .removedOnlyByAcceptanceOrDiscard)
             }
-            if SwiftTLA._nativeSetContains(checking, .insideSendsAreAdmitted), try !Self._invariant8(in: _execution, atLevel: level, configuration: configuration) {
+            if SwiftTLA._nativeSetContains(checking, .insideSendsAreAdmitted), try !Self._invariant9(in: _execution, atLevel: level, configuration: configuration) {
                 SwiftTLA._appendNativeOutcome(&result, .insideSendsAreAdmitted)
             }
             return result
@@ -1979,13 +2010,13 @@ struct SystemScheduling {
         public func matchedReachabilityProperties(checking: Set<Property> = Set(Property.allCases)) throws -> [Property] {
             return []
         }
-        private static func _temporal9_0(in state: Snapshot, nextState: Snapshot, configuration: Configuration, ___binder_4_1_60_0_4_0_1_0_s0_81: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _temporal10_0(in state: Snapshot, nextState: Snapshot, configuration: Configuration, ___binder_4_1_62_0_4_0_1_0_s0_81: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             (try { (___sequence_82: [SwiftTLA.TLAValue.IntegerLiteralType]) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     (try { (___element_83: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                             (try SwiftTLA._nativeContains(___sequence_82, where: { (_arrayElement: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                         (SwiftTLA._nativeEqual(_arrayElement, ___element_83))
                                     }))
-                        }(___binder_4_1_60_0_4_0_1_0_s0_81))
+                        }(___binder_4_1_62_0_4_0_1_0_s0_81))
                 }((try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             let _nativeDepth = _OperatorDepth();
                             return (try SystemScheduling.Machine._nativeOperatorBody4({
@@ -2001,17 +2032,17 @@ struct SystemScheduling {
                                     }, {
                                         configuration.`processes`
                                     }, {
-                                        configuration.`capacity`
+                                        configuration.`capacities`
                                     }, _nativeDepth))
                         }())))
         }
-        private static func _temporal9_1(in state: Snapshot, nextState: Snapshot, configuration: Configuration, ___binder_4_1_60_0_4_0_1_0_s0_81: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _temporal10_1(in state: Snapshot, nextState: Snapshot, configuration: Configuration, ___binder_4_1_62_0_4_0_1_0_s0_81: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     func _predicate2() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return try _predicate0() || _predicate1()
                     }
                     func _predicate0() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
-                        return (SwiftTLA._nativeEqual(state.state.ran, ___binder_4_1_60_0_4_0_1_0_s0_81))
+                        return (SwiftTLA._nativeEqual(state.state.ran, ___binder_4_1_62_0_4_0_1_0_s0_81))
                     }
                     func _predicate1() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
                         return try !_predicate3()
@@ -2022,7 +2053,7 @@ struct SystemScheduling {
                                         (try SwiftTLA._nativeContains(___sequence_85, where: { (_arrayElement: SwiftTLA.TLAValue.IntegerLiteralType) throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                                                     (SwiftTLA._nativeEqual(_arrayElement, ___element_86))
                                                 }))
-                                    }(___binder_4_1_60_0_4_0_1_0_s0_81))
+                                    }(___binder_4_1_62_0_4_0_1_0_s0_81))
                             }((try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                                         let _nativeDepth = _OperatorDepth();
                                         return (try SystemScheduling.Machine._nativeOperatorBody4({
@@ -2038,7 +2069,7 @@ struct SystemScheduling {
                                                 }, {
                                                     configuration.`processes`
                                                 }, {
-                                                    configuration.`capacity`
+                                                    configuration.`capacities`
                                                 }, _nativeDepth))
                                     }())))
                     }
@@ -2049,21 +2080,21 @@ struct SystemScheduling {
 
             var result: [Property: TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = [:]
             if SwiftTLA._nativeSetContains(checking, .enabledStepRuns) {
-                var _temporalMembers9: [TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = []
-                for ___binder_4_1_60_0_4_0_1_0_s0_81 in (try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                var _temporalMembers10: [TemporalCondition<@Sendable (Snapshot, Snapshot) throws -> SwiftTLA.TLAValue.BooleanLiteralType>] = []
+                for ___binder_4_1_62_0_4_0_1_0_s0_81 in (try SwiftTLA._nativeIntegerRange(1, (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
                     let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = SwiftTLA._nativeCount(configuration.`senders`)
                                 let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = configuration.`processes`
                                 let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
                     return _arithmetic2
                             }()))) {
-                    SwiftTLA._appendNativeOutcome(&_temporalMembers9, .leadsTo({ [configuration, ___binder_4_1_60_0_4_0_1_0_s0_81] state, nextState in
-                                try Self._temporal9_0(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_60_0_4_0_1_0_s0_81: ___binder_4_1_60_0_4_0_1_0_s0_81)
-                            }, { [configuration, ___binder_4_1_60_0_4_0_1_0_s0_81] state, nextState in
-                                try Self._temporal9_1(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_60_0_4_0_1_0_s0_81: ___binder_4_1_60_0_4_0_1_0_s0_81)
+                    SwiftTLA._appendNativeOutcome(&_temporalMembers10, .leadsTo({ [configuration, ___binder_4_1_62_0_4_0_1_0_s0_81] state, nextState in
+                                try Self._temporal10_0(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_62_0_4_0_1_0_s0_81: ___binder_4_1_62_0_4_0_1_0_s0_81)
+                            }, { [configuration, ___binder_4_1_62_0_4_0_1_0_s0_81] state, nextState in
+                                try Self._temporal10_1(in: state, nextState: nextState, configuration: configuration, ___binder_4_1_62_0_4_0_1_0_s0_81: ___binder_4_1_62_0_4_0_1_0_s0_81)
                             }))
                 }
 
-                result[.enabledStepRuns] = .all(_temporalMembers9)
+                result[.enabledStepRuns] = .all(_temporalMembers10)
             }
             return result
         }
@@ -2358,7 +2389,7 @@ struct SystemScheduling {
                         }())
                 }())
         }
-        private static func _nativeOperatorBody2(_ _input88: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input89: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input90: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _nativeDepth: _OperatorDepth) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _nativeOperatorBody2(_ _input88: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input89: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input90: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _nativeDepth: _OperatorDepth) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _nativeDepth.value < SwiftTLA._nativeMaximumRecursiveDepth() else {
                 throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._nativeMaximumRecursiveDepth())
             }
@@ -2368,7 +2399,7 @@ struct SystemScheduling {
             }
             let _before_88 = try _input88()
                     let _after_89 = try _input89()
-                    let _capacity_1_90 = try _input90()
+                    let _capacities_1_90 = try _input90()
 
             return (try SwiftTLA._nativeAllSatisfy((try { () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType> in
                             var ___rangeStart_92Value: SwiftTLA.TLAValue.IntegerLiteralType?
@@ -2448,13 +2479,22 @@ struct SystemScheduling {
                                 return _arithmetic2
                                                 }())
                                 return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
-                                        }()), _capacity_1_90)
+                                        }()), (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                let _sequenceValue = _capacities_1_90
+                                let _sequenceIndex = (try { () throws -> SwiftTLA.TLAValue.IntegerLiteralType in
+                                let _arithmetic0: SwiftTLA.TLAValue.IntegerLiteralType = _wire_91
+                                                    let _arithmetic1: SwiftTLA.TLAValue.IntegerLiteralType = 1
+                                                    let _arithmetic2: SwiftTLA.TLAValue.IntegerLiteralType = try SwiftTLA._nativeIntAdd(_arithmetic0, _arithmetic1)
+                                return _arithmetic2
+                                                }())
+                                return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
+                                        }()))
                             }
                             return try _predicate17()
                         }())
                 })
         }
-        private static func _nativeOperatorBody4(_ _input126: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input127: @escaping () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ _input128: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input129: @escaping () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ _input130: @escaping () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ _input131: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _input132: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _nativeDepth: _OperatorDepth) throws -> [SwiftTLA.TLAValue.IntegerLiteralType] {
+        private static func _nativeOperatorBody4(_ _input126: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input127: @escaping () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ _input128: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input129: @escaping () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ _input130: @escaping () throws -> Set<SwiftTLA.TLAValue.IntegerLiteralType>, _ _input131: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _input132: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _nativeDepth: _OperatorDepth) throws -> [SwiftTLA.TLAValue.IntegerLiteralType] {
             guard _nativeDepth.value < SwiftTLA._nativeMaximumRecursiveDepth() else {
                 throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._nativeMaximumRecursiveDepth())
             }
@@ -2468,7 +2508,7 @@ struct SystemScheduling {
                     let _discarding_1_129 = try _input129()
                     let _ready_1_130 = try _input130()
                     let _processes_1_131 = try _input131()
-                    let _capacity_1_132 = try _input132()
+                    let _capacities_1_132 = try _input132()
 
             return (try SwiftTLA._nativeFilter((try { () throws -> [SwiftTLA.TLAValue.IntegerLiteralType] in
                             var ___rangeStart_134Value: SwiftTLA.TLAValue.IntegerLiteralType?
@@ -2556,7 +2596,7 @@ struct SystemScheduling {
                                                 return try SwiftTLA._nativeSequenceElement(_sequenceValue, at: _sequenceIndex)
                                                 }())
                                         }, {
-                                            _capacity_1_132
+                                            _capacities_1_132
                                         }, _nativeDepth))
                             }
                             func _predicate6() throws -> SwiftTLA.TLAValue.BooleanLiteralType {
@@ -2582,14 +2622,14 @@ struct SystemScheduling {
                                         }, {
                                             SwiftTLA._nativeSetContains(_discarding_1_129, _step_133)
                                         }, {
-                                            _capacity_1_132
+                                            _capacities_1_132
                                         }, _nativeDepth))
                             }
                             return try _predicate7()
                         }())
                 })
         }
-        private static func _nativeOperatorBody5(_ _input106: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input107: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _input108: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _nativeDepth: _OperatorDepth) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _nativeOperatorBody5(_ _input106: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input107: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _input108: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _nativeDepth: _OperatorDepth) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _nativeDepth.value < SwiftTLA._nativeMaximumRecursiveDepth() else {
                 throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._nativeMaximumRecursiveDepth())
             }
@@ -2599,7 +2639,7 @@ struct SystemScheduling {
             }
             let _length_1_106 = try _input106()
                     let _reply_107 = try _input107()
-                    let _capacity_1_108 = try _input108()
+                    let _capacities_1_108 = try _input108()
 
             return (try SystemScheduling.Machine._nativeOperatorBody2({
                         _length_1_106
@@ -2614,10 +2654,10 @@ struct SystemScheduling {
                                             }, _nativeDepth))
                                 }, _nativeDepth))
                     }, {
-                        _capacity_1_108
+                        _capacities_1_108
                     }, _nativeDepth))
         }
-        private static func _nativeOperatorBody6(_ _input118: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _input119: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input120: @escaping () throws -> SwiftTLA.TLAValue.BooleanLiteralType, _ _input121: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _input122: @escaping () throws -> SwiftTLA.TLAValue.BooleanLiteralType, _ _input123: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _nativeDepth: _OperatorDepth) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
+        private static func _nativeOperatorBody6(_ _input118: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _input119: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _input120: @escaping () throws -> SwiftTLA.TLAValue.BooleanLiteralType, _ _input121: @escaping () throws -> SwiftTLA.TLAValue.IntegerLiteralType, _ _input122: @escaping () throws -> SwiftTLA.TLAValue.BooleanLiteralType, _ _input123: @escaping () throws -> [SwiftTLA.TLAValue.IntegerLiteralType], _ _nativeDepth: _OperatorDepth) throws -> SwiftTLA.TLAValue.BooleanLiteralType {
             guard _nativeDepth.value < SwiftTLA._nativeMaximumRecursiveDepth() else {
                 throw NativeMachineEvaluationError.recursionDepthExceeded(SwiftTLA._nativeMaximumRecursiveDepth())
             }
@@ -2630,7 +2670,7 @@ struct SystemScheduling {
                     let _accepted_120 = try _input120()
                     let _reply_121 = try _input121()
                     let _discards_122 = try _input122()
-                    let _capacity_1_123 = try _input123()
+                    let _capacities_1_123 = try _input123()
 
             return (try { () throws -> SwiftTLA.TLAValue.BooleanLiteralType in
                     let _decision_124: Delivery = (try SystemScheduling.Machine._nativeOperatorBody7({
@@ -2704,7 +2744,7 @@ struct SystemScheduling {
                                                                         }, _nativeDepth))
                                                             }, _nativeDepth))
                                                 }, {
-                                                    _capacity_1_123
+                                                    _capacities_1_123
                                                 }, _nativeDepth))
                                     }
                                     return try _predicate12()
@@ -2848,7 +2888,7 @@ extension SystemScheduling {
         self.`processes` = _swiftTLAConfiguration.`processes`
         self.`discarding` = _swiftTLAConfiguration.`discarding`
         self.`failing` = _swiftTLAConfiguration.`failing`
-        self.`capacity` = _swiftTLAConfiguration.`capacity`
+        self.`capacities` = _swiftTLAConfiguration.`capacities`
         self.`oldestFirst` = _swiftTLAConfiguration.`oldestFirst`
     }
 }
