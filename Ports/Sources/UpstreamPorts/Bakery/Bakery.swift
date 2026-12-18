@@ -31,7 +31,7 @@ package struct BakeryModel {
     @Assumption var validMaximum: Bool { maximumNatural >= 0 }
     @Assumption var validPopulation: Bool { tickets.contains(processCount) }
 
-    @Process("Bakery", fairness: .weak)
+    @Fair @Process("Bakery")
     static func baker(@In(\Self.processes) id: Int) async throws {
         while true {
             try await outside(id)

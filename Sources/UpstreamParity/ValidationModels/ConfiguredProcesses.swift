@@ -48,7 +48,7 @@ package struct WeaklyFairConfiguredProcessMachine {
         selected = Set<Int>()
     }
 
-    @Process("Visits", fairness: .weak)
+    @Fair @Process("Visits")
     static func visits(@In(\Self.nodes) member: Int) async throws {
         while true { try await visit(member) }
     }
@@ -78,7 +78,7 @@ package struct StronglyFairConfiguredProcessMachine {
         selected = Set<Int>()
     }
 
-    @Process("Visits", fairness: .strong)
+    @Fair(.strong) @Process("Visits")
     static func visits(@In(\Self.nodes) member: Int) async throws {
         while true { try await visit(member) }
     }

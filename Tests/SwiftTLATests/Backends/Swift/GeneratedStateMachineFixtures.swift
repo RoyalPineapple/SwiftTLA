@@ -48,7 +48,7 @@ struct GeneratedAlgorithmCounter {
 
     var count: Int = 0
 
-    @Process("generatedAlgorithmCounter", label: "GeneratedAlgorithmCounter", fairness: .weak)
+    @Fair @Process("generatedAlgorithmCounter", label: "GeneratedAlgorithmCounter")
     static func run(@In(Node.allCases) process: Node) async throws {
         while try await increment(process) {}
     }

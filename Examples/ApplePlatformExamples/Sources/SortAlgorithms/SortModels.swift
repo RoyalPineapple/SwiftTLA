@@ -5,6 +5,7 @@ import SwiftTLAMacros
 // A step converts a cursor to a Swift array index only at the actual subscript or swap.
 
 /// Bubble sort. Each pass moves the largest unsettled value to position `unsettled`.
+@Fair
 @TLAModel
 public struct BubbleSort {
     public let input: [Int]
@@ -49,8 +50,6 @@ public struct BubbleSort {
         cursor += 1
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
     @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
         unsettled >= 0 && unsettled <= items.count && cursor >= 1 && (cursor <= unsettled || cursor == 1)
     }
@@ -75,6 +74,7 @@ public struct BubbleSort {
 }
 
 /// Insertion sort. The value at `next` slides left until it reaches its position.
+@Fair
 @TLAModel
 public struct InsertionSort {
     public let input: [Int]
@@ -115,8 +115,6 @@ public struct InsertionSort {
         cursor -= 1
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
     @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
         next >= 2 && cursor >= 1 && cursor <= next && (next <= items.count + 1 || next == 2)
     }
@@ -141,6 +139,7 @@ public struct InsertionSort {
 }
 
 /// Selection sort. Each pass finds the smallest value from `start` and places it there.
+@Fair
 @TLAModel
 public struct SelectionSort {
     public let input: [Int]
@@ -186,8 +185,6 @@ public struct SelectionSort {
         start += 1
     }
 
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
     @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
         start >= 1 && smallest >= start && smallest < cursor
             && (cursor <= items.count + 1 || cursor == start + 1)
@@ -211,6 +208,7 @@ public struct SelectionSort {
 }
 
 /// Bottom-up merge sort. Merge two neighbouring runs, copy the output back, then double the run width after each pass.
+@Fair
 @TLAModel
 public struct MergeSort {
     public let input: [Int]
@@ -319,8 +317,6 @@ public struct MergeSort {
         items[copied - 1] = output[copied - low]
         copied += 1
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("cursorsStayInRange") var cursorsStayInRange: Bool {
         low >= 1 && low <= left && left <= middle && middle <= right && right <= high

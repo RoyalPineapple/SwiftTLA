@@ -48,14 +48,3 @@ struct ProgressAliasBindingModel {
     private mutating func finish() { value = 2 }
 }
 
-@TLAModel
-struct QualifiedFairnessBindingModel {
-    typealias Rule = SwiftTLA.FairnessRule<Action>
-
-    var flag: Bool = false
-
-    @Action("flip", fairness: SwiftTLA.ActionFairness.weak)
-    mutating func flip() { flag = !flag }
-
-    @Fairness var schedule: Rule { Rule.strong(.next) }
-}

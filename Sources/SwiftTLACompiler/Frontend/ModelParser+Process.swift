@@ -42,7 +42,7 @@ extension ParserSession {
         }
         let instructions = steps.map(AlgorithmComponentModel.step)
         if let population, let parameter = process.parameter {
-            let (fairness, excluded) = try processFairness(process, model: model)
+            let (fairness, excluded) = processFairness(process, model: model)
             declarationLocations.processDomains.append((parameter.domain?.positionAfterSkippingLeadingTrivia
                 ?? parameter.syntax.positionAfterSkippingLeadingTrivia).utf8Offset)
             let family = AlgorithmProcessModel(typeName: population.element.swiftType, population: .family(population.domain),

@@ -21,9 +21,9 @@ package struct StructModelSyntax {
         let formalName: String
         let swiftName: String
         let parameters: [Parameter]
-        /// `fairness:` on the attribute: `weak`, `strong`, `weakForEach` or `strongForEach`.
+        /// `@Fair` on the method: `weak`, `strong`, `weakForEach` or `strongForEach`.
         let fairness: String?
-        /// `on: \Self.value`: fair only to steps that change the value.
+        /// `@Fair(on: \Self.value)`: fair only to steps that change the value.
         let fairnessProjection: ExprSyntax?
         var isProcessTurn = false
         var turnResult = ProcessTurnResult.unit
@@ -78,6 +78,8 @@ package struct StructModelSyntax {
     let effectDeclaration: String?
     let actions: [ActionMethod]
     let properties: [CheckingProperty]
+    /// `@Fair` on the model struct: weak or strong fairness of the whole next step.
+    let nextFairness: FairnessCondition?
     /// The start of each state property that `init` sets, by name.
     let initialValues: [String: ExprSyntax]
     /// State declarations whose initializers call the model choice primitive.
@@ -175,6 +177,8 @@ package struct StructModelSyntax {
         let members = model.memberBlock.members
         let primitives = ModelPrimitiveBindings(model: model)
         let process = try processMethod(in: model)
+        try validateFairnessMarks(in: model, process: process)
+        let nextFairness = try modelFairness(model)
         let procedures = try procedureMethods(in: model, process: process)
         let effects = try effectDeclaration(in: model)
         if let effects, process != nil {
@@ -205,7 +209,7 @@ package struct StructModelSyntax {
                         throw SourceParseDiagnostic(message: "Remove @Action from process steps. Use @TLAName for a formal label.",
                             source: attribute)
                     }
-                    actions.append(try actionMethod(function, attribute: attribute, primitives: primitives))
+                    actions.append(try actionMethod(function, attribute: attribute))
                 } else if let process, process.names.contains(function.name.sourceIdentifierName) {
                     actions.append(try process.turn(function, primitives: primitives))
                 }
@@ -282,7 +286,7 @@ package struct StructModelSyntax {
         }
         return Self(model: model, stateFields: state, configurationFields: configuration, constants: constants,
             derived: derived, process: process, procedures: procedures, effectDeclaration: effects?.name,
-            actions: actions, properties: properties,
+            actions: actions, properties: properties, nextFairness: nextFairness,
             initialValues: initialValues, initialDomains: initialDomains)
     }
 
@@ -333,22 +337,6 @@ package struct StructModelSyntax {
             }
         }
         return values
-    }
-
-    /// The kind a fairness argument names: `.weak`, `.strong`, `.weakForEach` or `.strongForEach`.
-    private static func fairnessKind(_ expression: ExprSyntax, primitives: ModelPrimitiveBindings) throws(SourceParseDiagnostic) -> String {
-        guard let kind = expression.as(MemberAccessExprSyntax.self), kind.declName.argumentNames == nil,
-              ["weak", "strong", "weakForEach", "strongForEach"].contains(kind.declName.baseName.text) else {
-            throw SourceParseDiagnostic(message: "Fairness is `.weak`, `.strong`, `.weakForEach` or `.strongForEach`.",
-                source: expression)
-        }
-        if let base = kind.base {
-            guard let reference = ModelPrimitive.actionFairness.call(in: base), reference.qualified else {
-                throw SourceParseDiagnostic(message: "Qualify an action's fairness with `SwiftTLA.ActionFairness`.", source: base)
-            }
-            try primitives.validate(reference, at: base)
-        }
-        return kind.declName.baseName.text
     }
 
     private static func assignment(_ item: CodeBlockItemSyntax) -> (target: ExprSyntax, value: ExprSyntax)? {
@@ -471,7 +459,7 @@ package struct StructModelSyntax {
     }
 
     private static func actionMethod(
-        _ function: FunctionDeclSyntax, attribute: AttributeSyntax, primitives: ModelPrimitiveBindings
+        _ function: FunctionDeclSyntax, attribute: AttributeSyntax
     ) throws -> ActionMethod {
         guard function.modifiers.contains(where: { $0.name.text == "mutating" }),
               !function.modifiers.contains(where: { $0.name.text == "static" }),
@@ -485,16 +473,25 @@ package struct StructModelSyntax {
               let formalName = first.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !formalName.isEmpty else {
             throw SourceParseDiagnostic(message: "Name the action's TLA+ operator first: @Action(\"Name\").", source: attribute)
         }
-        let extras = Array(arguments.dropFirst())
-        guard extras.map({ $0.label?.text }) == [] || extras.map({ $0.label?.text }) == ["fairness"]
-                || extras.map({ $0.label?.text }) == ["fairness", "on"] else {
-            throw SourceParseDiagnostic(message: "After its name an @Action takes only `fairness: .weak` and, to be fair only "
-                + "to steps that change a value, `on: \\Self.value`; write a parameter's domain on the parameter: "
-                + "`@In(0...2) ballot: Int`.", source: extras[0])
+        if let extra = arguments.dropFirst().first {
+            if ["fairness", "on"].contains(extra.label?.text) {
+                throw oldFairnessArgument(in: attribute, kind: "Action", what: "the action")
+            }
+            throw SourceParseDiagnostic(message: "After its name an @Action takes nothing; write a parameter's domain on the "
+                + "parameter, `@In(0...2) ballot: Int`, and fairness as a mark, `@Fair @Action(\"Name\")`.", source: extra)
         }
-        let fairness = try extras.first.map { try fairnessKind($0.expression, primitives: primitives) }
-        let fairnessProjection = extras.dropFirst().first?.expression
         let parameters = try parameters(of: function)
+        var fairness: String?
+        var fairnessProjection: ExprSyntax?
+        if let mark = try fairMark(in: function.attributes) {
+            // `.each` quantifies over the parameters. Without any it would say the same as `@Fair`, so it is a second spelling.
+            if mark.each, parameters.isEmpty {
+                throw SourceParseDiagnostic(message: "`.each` makes an action fair to each choice of its parameters, and "
+                    + "this action has none. Write `@Fair\(mark.strong ? "(.strong)" : "")`.", source: mark.attribute)
+            }
+            fairness = (mark.strong ? "strong" : "weak") + (mark.each ? "ForEach" : "")
+            fairnessProjection = mark.projection
+        }
         return ActionMethod(function: function, formalName: formalName, swiftName: function.name.text, parameters: parameters,
             fairness: fairness, fairnessProjection: fairnessProjection)
     }

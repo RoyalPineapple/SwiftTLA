@@ -105,7 +105,7 @@ package struct DisruptorMPMCModel {
         published[slotIndex] = !published[slotIndex]!
     }
 
-    @Action("BeginRead", fairness: .weakForEach) mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
+    @Fair(.each) @Action("BeginRead") mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
         try require(phase[reader]! == .advance && Self.isPublished(sequence, size: bufferSize, bits: published))
@@ -114,7 +114,7 @@ package struct DisruptorMPMCModel {
         consumed[reader]!.append(buffer.slots[slotIndex]!.firstValue!)
     }
 
-    @Action("EndRead", fairness: .weakForEach) mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
+    @Fair(.each) @Action("EndRead") mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = Self.indexOf(sequence, size: bufferSize)
         try require(phase[reader]! == .access)

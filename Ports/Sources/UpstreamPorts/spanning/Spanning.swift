@@ -4,6 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel(named: "Spanning")
 package struct SpanningModel {
     package enum MissingParent: CaseIterable {
@@ -67,8 +68,6 @@ package struct SpanningModel {
             }
         }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeOK") var typeOK: Bool {
         processes.allSatisfy { node in

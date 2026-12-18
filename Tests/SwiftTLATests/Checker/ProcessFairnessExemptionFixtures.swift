@@ -6,7 +6,7 @@ import SwiftTLAMacros
 struct ProcessFairnessExemptionModel {
     var entered = false
 
-    @Process("processFairnessExemption", label: "ProcessFairnessExemption", fairness: .weak)
+    @Fair @Process("processFairnessExemption", label: "ProcessFairnessExemption")
     static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await ncs(member)
@@ -28,7 +28,7 @@ struct ProcessFairnessExemptionModel {
 struct ProcessFairnessGroupModel {
     var count: Int = 0
 
-    @Process("processFairnessGroup", label: "ProcessFairnessGroup", fairness: .weak)
+    @Fair @Process("processFairnessGroup", label: "ProcessFairnessGroup")
     static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await first(member)
@@ -51,7 +51,7 @@ struct ProcessFairnessGroupModel {
 struct ScenarioFairnessSelectionModel {
     var entered: Bool = false
 
-    @Process("algorithm", label: "ScenarioFairnessSelection", fairness: .weak)
+    @Fair @Process("algorithm", label: "ScenarioFairnessSelection")
     static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await ncs(member)
@@ -84,7 +84,7 @@ struct ScenarioFairnessSelectionModel {
 struct WaitingLockModel {
     var bobOwns: Bool = false
 
-    @Process("serveWaitingClient", fairness: .weak)
+    @Fair @Process("serveWaitingClient")
     static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await grantBob(member)

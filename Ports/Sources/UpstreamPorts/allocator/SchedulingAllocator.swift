@@ -60,7 +60,7 @@ package struct SchedulingAllocatorModel {
         alloc[client] = alloc[client]!.subtracting(returned)
     }
 
-    @Action("Schedule", fairness: .weak)
+    @Fair @Action("Schedule")
     mutating func schedule() throws {
         try require(!waiting.isEmpty)
         let order = try oneOf(Array.all(of: waiting, counts: waiting.count...waiting.count))

@@ -121,7 +121,7 @@ struct ConstantProjectionRefinementTests {
 struct ConstantProjectionRefinement {
     var stage: Int = 0
 
-    @Action("advance", fairness: .weak) mutating func advance() throws {
+    @Fair @Action("advance") mutating func advance() throws {
         try require(stage == 0)
         stage = 1
     }

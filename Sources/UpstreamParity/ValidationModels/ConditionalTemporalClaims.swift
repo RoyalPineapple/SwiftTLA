@@ -8,7 +8,7 @@ package struct ConditionalTemporalClaims {
     package var value: Int = anyOf(0...1)
     @Control var pc: Location = .converge
 
-    @Action("converge", fairness: .weak) mutating func converge() throws {
+    @Fair @Action("converge") mutating func converge() throws {
         try require(pc == .converge)
         value = 2
     }

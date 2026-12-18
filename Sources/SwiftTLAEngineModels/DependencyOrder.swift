@@ -29,6 +29,7 @@ import SwiftTLAMacros
 ///         positions[variable] = path.count; path.append(variable)  -> `enterPath`
 ///         current = declarationOrder.first { remaining.contains($0)
 ///             && dependencies[variable].contains($0) }         -> `follow`, one dependency a step
+@Fair
 @TLAModel
 package struct DependencyOrder {
     package enum Location: String, CaseIterable, Sendable {
@@ -81,8 +82,6 @@ package struct DependencyOrder {
                 targets[position] >= 1 && targets[position] <= count
             }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Action("scan") mutating func scan() throws {
         try require(pc == .scan)

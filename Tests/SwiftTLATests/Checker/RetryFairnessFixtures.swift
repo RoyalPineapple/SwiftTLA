@@ -1,13 +1,14 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel
 struct RetryFairnessFamily {
     var pulsing: Set<Int> = []
     var finished: Set<Int> = []
     var workers: ClosedRange<Int> { 1...2 }
 
-    @Process("RetryFamily", fairness: .weak)
+    @Fair @Process("RetryFamily")
     static func serve(@In(\Self.workers) worker: Int) async throws {
         try await attempt(worker)
     }
@@ -28,7 +29,6 @@ struct RetryFairnessFamily {
         }
     }
 
-    @Fairness var globalScheduling: FairnessRule<Action> { .weak(.next) }
     @Fairness var globalOnly: FairnessRule<Action> { .excluding([.attempt]) }
 
     @Temporal("RightPulses") var rightPulses: TemporalProperty { .eventually(pulsing.contains(2)) }
@@ -58,13 +58,13 @@ struct IntermittentRetryFairness {
         }
     }
 
-    @Action("finishWeak", fairness: .weak)
+    @Fair @Action("finishWeak")
     mutating func finishWeak() throws {
         try require(strong == 0 && eligible && !completed)
         completed = true
     }
 
-    @Action("finishStrong", fairness: .strong)
+    @Fair(.strong) @Action("finishStrong")
     mutating func finishStrong() throws {
         try require(strong == 1 && eligible && !completed)
         completed = true

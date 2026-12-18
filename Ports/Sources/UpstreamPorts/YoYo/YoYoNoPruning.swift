@@ -4,6 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel(named: "MCYoYoNoPruning")
 package struct YoYoNoPruningModel {
     package enum Direction: String, CaseIterable, Sendable {
@@ -138,8 +139,6 @@ package struct YoYoNoPruningModel {
         outgoing[node] = nextOutgoing
         phases[node] = .down
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeOK") var typeOK: Bool {
         Set(phases.keys) == nodes && Set(incoming.keys) == nodes

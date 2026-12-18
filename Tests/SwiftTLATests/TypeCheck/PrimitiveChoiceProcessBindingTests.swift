@@ -86,33 +86,6 @@ struct PrimitiveChoiceProcessBindingTests {
         try requiresRejection(source, model: "ProgressAliasBindingModel", token: written, reason: "'Progress' is declared in this scope.")
     }
 
-    @Test func qualifiedAndAliasedFairnessReachTheConfiguredModule() throws {
-        let source = try fixture()
-        let explicit = source.replacingOccurrences(of: "Rule.strong(.next)", with: "SwiftTLA.FairnessRule<Action>.strong(.next)")
-        let implicit = source.replacingOccurrences(of: "SwiftTLA.ActionFairness.weak", with: ".weak")
-            .replacingOccurrences(of: "schedule: Rule { Rule.strong", with: "schedule: FairnessRule<Action> { .strong")
-        let modules = try [source, explicit, implicit].map {
-            try CompiledModel(source: $0, declarationNamed: "QualifiedFairnessBindingModel").render().tlaBundle.root.tla
-        }
-        #expect(modules[0] == modules[1])
-        #expect(modules[0] == modules[2])
-        // The action's own fairness is weak; the aliased `@Fairness` rule adds strong fairness of the next step.
-        let lines = modules[0].split(separator: "\n")
-        #expect(lines.filter { $0.contains("(flip)") }.contains { $0.contains("WF_") })
-        #expect(lines.filter { $0.contains("(Next)") }.contains { $0.contains("SF_") })
-    }
-
-    @Test func anotherQualifierCannotSelectActionFairness() throws {
-        let source = """
-        @TLAModel struct ForeignFairnessOwner {
-            enum Other { static let weak: ActionFairness = .strong }
-            var flag: Bool = false
-            @Action("flip", fairness: Other.weak) mutating func flip() { flag = !flag }
-        }
-        """
-        try requiresRejection(source, model: "ForeignFairnessOwner", token: "Other", reason: "Qualify an action's fairness")
-    }
-
     @Test("The original merge comparison advances on true, false and absent without changing the array frame")
     func mergeSortOptionalContinuations() throws {
         let cases: [([Int], MergeSort.Action, MergeSort.Action)] = [

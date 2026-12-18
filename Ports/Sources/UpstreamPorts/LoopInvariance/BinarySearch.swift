@@ -10,6 +10,7 @@ import SwiftTLAMacros
 /// The input is an assumption: `seq` is selected from the finite set of
 /// nondecreasing sequences. Each midpoint probe and the final exit use the
 /// published label `a`.
+@Fair
 @TLAModel(named: "BinarySearch")
 package struct BinarySearchModel {
     @TLAName("Values") package let values: Set<Int>
@@ -65,8 +66,6 @@ package struct BinarySearchModel {
             return .completed()
         }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeOK") var typeOK: Bool { wellTyped }
 

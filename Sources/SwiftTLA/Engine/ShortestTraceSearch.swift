@@ -183,8 +183,6 @@ package struct ShortestTraceSearch {
         return hasValidStarts && goal >= 0 && goal <= stateCount
     }
 
-    var progress: FairnessRule<Action> { .weak(.next) }
-
     mutating func admit() throws {
         try require(pc == .admit)
         if admitted < initial.count {

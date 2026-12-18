@@ -6,6 +6,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The upstream proof example's unbounded sequence-summing algorithm.
+@Fair
 @TLAModel(named: "SumSequence")
 package struct SumSequenceModel {
     @TLAName("Values") package let values: Set<Int>
@@ -43,8 +44,6 @@ package struct SumSequenceModel {
             return .completed()
         }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeOK") var typeOK: Bool { wellTyped }
 

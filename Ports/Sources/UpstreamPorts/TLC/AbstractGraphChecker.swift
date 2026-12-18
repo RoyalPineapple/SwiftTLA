@@ -3,6 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel(named: "TestMCReachability")
 package struct AbstractGraphChecker {
     package typealias Edge = Pair<Int, Int>
@@ -68,8 +69,6 @@ package struct AbstractGraphChecker {
     }
 
     @Action("Terminating") mutating func stop() throws { try require(done) }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Temporal("Termination") var termination: TemporalProperty {
         .eventually(done || (s.isEmpty && successors.isEmpty))

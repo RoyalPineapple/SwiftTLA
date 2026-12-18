@@ -40,6 +40,7 @@ import SwiftTLAMacros
 /// `TLAModuleBundle.validateDeclaredClosure` is the same search over module names, and the order of
 /// variable initializations in `Lowerer` is the search from every variable in declaration
 /// order over their dependencies.
+@Fair
 @TLAModel
 package struct PostOrderClosure {
     package enum Location: String, CaseIterable, Sendable {
@@ -102,8 +103,6 @@ package struct PostOrderClosure {
                 roots[position] >= 1 && roots[position] <= count
             }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Action("nextRoot") mutating func nextRoot() throws {
         try require(pc == .nextRoot)

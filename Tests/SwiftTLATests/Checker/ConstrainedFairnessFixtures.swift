@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct ConstrainedFairIncrement {
     var x: Int = 0
 
-    @Action("inc", fairness: .weak) mutating func inc() {
+    @Fair @Action("inc") mutating func inc() {
         x += 1
     }
 

@@ -48,6 +48,7 @@ import SwiftTLAMacros
 ///
 /// So the machine discovers the states in the same order, finishes the same components in the same
 /// order, and the caller lists them in that order.
+@Fair
 @TLAModel
 package struct StronglyConnectedComponents {
     package enum Location: String, CaseIterable, Sendable {
@@ -112,8 +113,6 @@ package struct StronglyConnectedComponents {
                 targets[position] >= 1 && targets[position] <= count
             }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Action("nextRoot") mutating func nextRoot() throws {
         try require(pc == .nextRoot)

@@ -136,8 +136,6 @@ package struct DependencyOrder {
             }
     }
 
-    var progress: FairnessRule<Action> { .weak(.next) }
-
     mutating func scan() throws {
         try require(pc == .scan)
         if order.count < count {

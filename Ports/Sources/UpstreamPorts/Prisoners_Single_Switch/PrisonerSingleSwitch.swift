@@ -34,7 +34,7 @@ package struct PrisonerSingleSwitchModel {
         light = anyOf(initialLightIsUnknown ? Set<Light>([.off, .on]) : Set<Light>([.off]))
     }
 
-    @Action("WardenAction", fairness: .weakForEach)
+    @Fair(.each) @Action("WardenAction")
     mutating func visitSwitchRoom(@In(\Self.prisoners) prisoner: String) {
         if prisoner == designatedCounter {
             if light == .on {

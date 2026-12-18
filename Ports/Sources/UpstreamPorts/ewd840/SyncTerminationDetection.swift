@@ -33,7 +33,7 @@ package struct SyncTerminationDetectionModel {
         active[destination] = true
     }
 
-    @Action("DetectTermination", fairness: .weak) mutating func detectTermination() throws {
+    @Fair @Action("DetectTermination") mutating func detectTermination() throws {
         try require(terminated)
         terminationDetected = true
     }

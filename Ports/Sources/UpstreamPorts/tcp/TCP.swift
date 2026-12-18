@@ -75,7 +75,7 @@ package struct TCPModel {
         hasControlBlock[local] = true
     }
 
-    @Action("CLOSE_SYN_SENT", fairness: .weak)
+    @Fair @Action("CLOSE_SYN_SENT")
     mutating func closeSynSent(@In(\Self.peers) local: Peer, @In(\Self.peers) remote: Peer) throws {
         try require(local != remote && phase[local]! == Phase.synSent)
         phase[local] = Phase.closed

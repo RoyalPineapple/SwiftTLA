@@ -47,12 +47,12 @@ struct BoundStepEnabledness {
 
     var count: Int = 0
 
-    @Action("advance", fairness: .weak) mutating func advance(@In(\Self.choices) amount: Int) throws {
+    @Fair @Action("advance") mutating func advance(@In(\Self.choices) amount: Int) throws {
         try require(count < 2)
         count += amount
     }
 
-    @Action("finish", fairness: .strong) mutating func finish() throws {
+    @Fair(.strong) @Action("finish") mutating func finish() throws {
         try require(count >= 2)
     }
 

@@ -34,7 +34,7 @@ struct NativeTemporalCheckingTests {
 struct UnreachableCounter {
     var count: Int = 0
 
-    @Action("advance", fairness: .weak) mutating func advance() {
+    @Fair @Action("advance") mutating func advance() {
         count = 1 - count
     }
 

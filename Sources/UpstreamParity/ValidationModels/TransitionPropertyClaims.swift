@@ -1,6 +1,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel
 package struct TransitionPropertyClaims {
     package struct Value: Hashable, Sendable { package let count: Int; package let marker: Int }
@@ -16,8 +17,6 @@ package struct TransitionPropertyClaims {
     @Action("stay") mutating func stay() throws {
         try require(value.count == limit)
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Temporal("increases") var increases: TemporalProperty {
         .alwaysStep(on: value) { before, after in

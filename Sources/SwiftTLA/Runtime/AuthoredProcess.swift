@@ -201,16 +201,25 @@ public final class _AuthoredProcessControl: Sendable {
         }
         let run = _AuthoredProcessRun(feeding: results)
         let outcome = Guarded<Result<Void, any Error>?>(nil)
-        _ = _AuthoredProcessRun.$current.withValue(run) {
-            Task(executorPreference: InPlaceExecutor()) {
-                do {
-                    try await function()
-                    outcome.withLock { $0 = .success(()) }
-                } catch {
-                    outcome.withLock { $0 = .failure(error) }
+        // The function runs on a thread of its own. A job that runs in place leaves the thread it ran on without a
+        // current task, so the caller would lose its task-local values: the choices of the step that asked, and the
+        // test that runs the check.
+        let done = DispatchSemaphore(value: 0)
+        let thread = Thread {
+            _ = _AuthoredProcessRun.$current.withValue(run) {
+                Task(executorPreference: InPlaceExecutor()) {
+                    do {
+                        try await function()
+                        outcome.withLock { $0 = .success(()) }
+                    } catch {
+                        outcome.withLock { $0 = .failure(error) }
+                    }
                 }
             }
+            done.signal()
         }
+        thread.start()
+        done.wait()
         switch outcome.withLock({ $0 }) {
         case .success: return finished
         case .failure(is _AuthoredProcessFrontier): return run.reached!

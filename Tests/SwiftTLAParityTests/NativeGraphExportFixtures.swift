@@ -46,12 +46,12 @@ struct FailingExportModel {
     @Temporal("ReachesThree") var reachesThree: TemporalProperty { .eventually(value == 3) }
 }
 
+@Fair
 @TLAModel(named: "CyclicExport")
 struct CyclicExportModel {
     var value = 0
 
     @Action("advance") mutating func advance() { value = 1 - value }
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
     @Temporal("ReachesTwo") var reachesTwo: TemporalProperty { .eventually(value == 2) }
 }
 

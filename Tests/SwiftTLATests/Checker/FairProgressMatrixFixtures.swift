@@ -14,12 +14,12 @@ struct FairProgressMatrix {
         position += 1
     }
 
-    @Action("weakStep", fairness: .weak) mutating func weakStep() throws {
+    @Fair @Action("weakStep") mutating func weakStep() throws {
         try require(rule == 1 && position < 3)
         position += 1
     }
 
-    @Action("strongStep", fairness: .strong) mutating func strongStep() throws {
+    @Fair(.strong) @Action("strongStep") mutating func strongStep() throws {
         try require(rule == 2 && position < 3)
         position += 1
     }

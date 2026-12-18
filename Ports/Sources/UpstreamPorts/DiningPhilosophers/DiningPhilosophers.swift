@@ -33,7 +33,7 @@ package struct DiningPhilosophersModel {
 
     @Assumption var validTableSize: Bool { tableSize > 0 }
 
-    @Process("DiningPhilosophers", fairness: .weak)
+    @Fair @Process("DiningPhilosophers")
     static func philosopherAtSeat(@In(\Self.seats) process: Int) async throws {
         while true {
             if try await takeTurn(process) {

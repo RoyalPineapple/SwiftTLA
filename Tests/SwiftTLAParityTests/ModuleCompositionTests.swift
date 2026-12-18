@@ -4,9 +4,10 @@ import Testing
 
 @Suite(.serialized) struct ModuleCompositionTests {
   private func renderedCounter(
-    named name: String = "Test", action: String = "advance", bound: Int = 3, declarations: String
+    named name: String = "Test", action: String = "advance", bound: Int = 3, fair: Bool = false, declarations: String = ""
   ) throws -> RenderedSpecification {
     try CompiledModel(source: """
+      \(fair ? "@Fair" : "")
       @TLAModel(named: "\(name)")
       struct Counter {
         var x = 0
@@ -35,15 +36,14 @@ import Testing
   }
 
   @Test func fairnessWF() throws {
-    let tla = try renderedCounter(declarations: "@Fairness var fairTurns: FairnessRule<Action> { .weak(.next) }").tlaBundle.tla
+    let tla = try renderedCounter(fair: true).tlaBundle.tla
     #expect(tla.contains("WF_x(Next)"))  // single var → no tuple brackets
   }
 
   @Test func generatedCfgReferencesNamedDefinitions() throws {
-    let cfg = try renderedCounter(named: "Config", bound: 2, declarations: """
+    let cfg = try renderedCounter(named: "Config", bound: 2, fair: true, declarations: """
       @Invariant("TypeOK") var typeOK: Bool { x >= 0 }
       @Constraint var admitted: Bool { x <= 2 }
-      @Fairness var fairTurns: FairnessRule<Action> { .weak(.next) }
       """).tlaBundle.cfg
     #expect(cfg.contains("CONSTRAINT StateConstraint"))
     #expect(!cfg.contains("CONSTRAINT ("))

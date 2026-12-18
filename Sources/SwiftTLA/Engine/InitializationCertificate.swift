@@ -148,8 +148,6 @@ package struct InitializationCertificate {
             }
     }
 
-    var progress: FairnessRule<Action> { .weak(.next) }
-
     mutating func admit() throws {
         try require(pc == .admit)
         if admitted == entries.count {

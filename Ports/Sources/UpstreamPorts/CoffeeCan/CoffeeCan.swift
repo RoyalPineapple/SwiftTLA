@@ -5,6 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel(named: "CoffeeCan")
 package struct CoffeeCanModel {
     package struct Can: Hashable, Sendable {
@@ -51,8 +52,6 @@ package struct CoffeeCanModel {
     @Action("Termination") mutating func termination() throws {
         try require(beanCount == 1)
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeInvariant") var typeInvariant: Bool {
         can.black >= 0 && can.black <= maximumBeans && can.white >= 0 && can.white <= maximumBeans

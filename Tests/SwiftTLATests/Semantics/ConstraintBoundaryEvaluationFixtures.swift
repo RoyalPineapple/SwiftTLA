@@ -41,7 +41,7 @@ struct DivisionAdmission {
 struct TemporalSafetyAtBoundary {
     var x: Int = 0
 
-    @Action("inc", fairness: .weak) mutating func inc() { x += 1 }
+    @Fair @Action("inc") mutating func inc() { x += 1 }
 
     @Constraint var admitted: Bool { x < 3 }
     @Temporal("BoundedState") var boundedState: TemporalProperty { .always(x < 3) }

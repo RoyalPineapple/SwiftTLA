@@ -63,7 +63,7 @@ package struct BackupTransactionManagerModel {
         process == Process.second(0) ? Location.ts : (process == Process.second(10) ? Location.bts : Location.rs)
     }
 
-    @Action("RS", fairness: .weakForEach)
+    @Fair(.each) @Action("RS")
     mutating func prepareDecideOrFail(@In(\Self.resourceManagers) process: Manager) throws {
         let key: Process = Process.first(process)
         try require(locations[key]! == .rs)

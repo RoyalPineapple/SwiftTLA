@@ -42,12 +42,12 @@ package struct AlternatingBitModel {
         senderBit = nextBit
     }
 
-    @Action("ReSndMsg", fairness: .weak) mutating func resend() throws {
+    @Fair @Action("ReSndMsg") mutating func resend() throws {
         try require(acknowledgedBit != senderBit)
         messageQueue.append(Pair(first: senderBit, second: sent))
     }
 
-    @Action("RcvMsg", fairness: .strong) mutating func receive() throws {
+    @Fair(.strong) @Action("RcvMsg") mutating func receive() throws {
         try require(!messageQueue.isEmpty)
         let message = messageQueue[0]
         receiverBit = message.first
@@ -55,11 +55,11 @@ package struct AlternatingBitModel {
         messageQueue = Array(messageQueue.dropFirst())
     }
 
-    @Action("SndAck", fairness: .weak) mutating func sendAck() {
+    @Fair @Action("SndAck") mutating func sendAck() {
         acknowledgementQueue.append(receiverBit)
     }
 
-    @Action("RcvAck", fairness: .strong) mutating func receiveAck() throws {
+    @Fair(.strong) @Action("RcvAck") mutating func receiveAck() throws {
         try require(!acknowledgementQueue.isEmpty)
         acknowledgedBit = acknowledgementQueue[0]
         acknowledgementQueue = Array(acknowledgementQueue.dropFirst())

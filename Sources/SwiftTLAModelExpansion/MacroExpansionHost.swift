@@ -96,6 +96,8 @@ package enum MacroExpansionHost {
         "ActionConstraint": MacroSpec(type: FormalNameMacro.self),
         "Temporal": MacroSpec(type: FormalNameMacro.self),
         "Fairness": MacroSpec(type: FormalNameMacro.self),
+        "Fair": MacroSpec(type: FormalNameMacro.self),
+        "Unfair": MacroSpec(type: FormalNameMacro.self),
         "TLADomain": MacroSpec(type: ConfigurationDomainMacro.self),
         "TLAEffects": MacroSpec(type: EffectsMacro.self),
         "TLAShared": MacroSpec(type: SharedTypeMacro.self, conformances: [

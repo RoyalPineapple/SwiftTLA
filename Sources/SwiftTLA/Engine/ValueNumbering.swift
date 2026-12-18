@@ -138,8 +138,6 @@ package struct ValueNumbering {
             }
     }
 
-    var progress: FairnessRule<Action> { .weak(.next) }
-
     mutating func admit() throws {
         try require(pc == .admit)
         if admitted < roots.count {

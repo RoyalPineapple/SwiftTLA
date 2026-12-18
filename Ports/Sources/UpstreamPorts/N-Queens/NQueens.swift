@@ -5,6 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The upstream N-Queens PlusCal algorithm with its published FourQueens scenario.
+@Fair
 @TLAModel(named: "QueensPluscal")
 package struct NQueensModel {
     @TLAName("N") package let boardSize: Int
@@ -54,8 +55,6 @@ package struct NQueensModel {
             return .pending
         }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeInvariant") var typeInvariant: Bool {
         pending.allSatisfy { placement in

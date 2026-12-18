@@ -4,6 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel(named: "SpanTreeTest")
 package struct AllGraphSpanTreesModel {
     package enum Node: CaseIterable {
@@ -37,8 +38,6 @@ package struct AllGraphSpanTreesModel {
         distanceFromRoot[node] = distance
         parent[node] = neighbor
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeOK") var typeOK: Bool {
         Dictionary.all(from: nodes, to: nodes).contains(parent)

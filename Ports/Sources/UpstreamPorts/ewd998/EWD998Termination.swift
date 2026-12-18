@@ -44,7 +44,7 @@ package struct EWD998TerminationModel {
         pendingMessages[node] = pendingMessages[node]! - 1
     }
 
-    @Action("DetectTermination", fairness: .weak) mutating func detectTermination() throws {
+    @Fair @Action("DetectTermination") mutating func detectTermination() throws {
         try require(terminated)
         terminationDetected = true
     }

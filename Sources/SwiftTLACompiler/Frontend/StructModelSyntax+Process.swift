@@ -10,7 +10,7 @@ extension StructModelSyntax {
         let parameter: Parameter?
         let names: Set<String>
         var displayLabel: String?
-        /// `fairness:` on the family's `@Process`.
+        /// `@Fair` on the family's `@Process` function.
         var fairness: Fairness?
 
         /// One obligation per member over its turns, without the turns marked `@Unfair`.
@@ -159,17 +159,16 @@ extension StructModelSyntax {
             }
             var name = method.name.sourceIdentifierName
             var displayLabel: String?
-            var fairness: ProcessMethod.Fairness?
             var seen: Set<String> = []
             for argument in marker.arguments?.as(LabeledExprListSyntax.self) ?? [] {
                 let key = argument.label?.text ?? ""
-                guard ["", "label", "fairness"].contains(key), seen.insert(key).inserted else {
-                    throw SourceParseDiagnostic(message: "Give @Process one formal name, one display label and one fairness.",
-                        source: argument)
-                }
                 if key == "fairness" {
-                    fairness = try processFairness(argument.expression)
-                    continue
+                    let strong = argument.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "strong"
+                    throw parameters.isEmpty ? singleProcessFairness(strong: strong, model: model, source: argument)
+                        : oldFairnessArgument(in: marker, kind: "Process", what: "the process")
+                }
+                guard ["", "label"].contains(key), seen.insert(key).inserted else {
+                    throw SourceParseDiagnostic(message: "Give @Process one formal name and one display label.", source: argument)
                 }
                 if argument.expression.is(NilLiteralExprSyntax.self) { continue }
                 guard let literal = argument.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue, !literal.isEmpty else {
@@ -183,11 +182,7 @@ extension StructModelSyntax {
                 }
                 return Parameter(label: "process", name: id.name, type: id.type, domain: domain, syntax: id.syntax)
             }
-            // A single process has no members to be fair to one by one; only a family lowers this to a `fair process`.
-            if fairness != nil, parameter == nil {
-                throw SourceParseDiagnostic(message: "Only a process family takes fairness: give its ID an @In population. "
-                    + "For one process, write `@Fairness` with `.weak(.next)`.", source: marker)
-            }
+            let fairness = try processFairness(method, family: parameter != nil, model: model)
             let names = ProcessFlow.stepNames(in: body.statements)
             guard !names.isEmpty else {
                 throw SourceParseDiagnostic(message: "A process needs at least one awaited step.", source: body)
@@ -198,15 +193,26 @@ extension StructModelSyntax {
         return result
     }
 
-    /// `.weak` or `.strong`. A turn where a member may stop forever carries `@Unfair` itself: Swift cannot name a turn
-    /// from inside the attribute, because the `Position` enum is written by the macro.
-    private static func processFairness(_ expression: ExprSyntax) throws -> ProcessMethod.Fairness {
-        guard let kind = expression.as(MemberAccessExprSyntax.self), kind.base == nil, kind.declName.argumentNames == nil,
-              ["weak", "strong"].contains(kind.declName.baseName.text) else {
-            throw SourceParseDiagnostic(message: "Process fairness is `.weak` or `.strong`. "
-                + "Mark a turn where a member may stop forever with `@Unfair`.", source: expression)
+    /// `@Fair` or `@Fair(.strong)` on a family's `@Process` function: one obligation per member over its steps, like a
+    /// PlusCal `fair process` or `fair+ process`. A step where a member may stop forever carries `@Unfair` itself.
+    private static func processFairness(
+        _ method: FunctionDeclSyntax, family: Bool, model: StructDeclSyntax
+    ) throws(SourceParseDiagnostic) -> ProcessMethod.Fairness? {
+        guard let mark = try fairMark(in: method.attributes) else { return nil }
+        guard !mark.each, mark.projection == nil else {
+            throw SourceParseDiagnostic(message: "On a @Process function, @Fair takes nothing or `.strong`: a family is "
+                + "already fair to each member, and `on:` belongs to an action.", source: mark.attribute)
         }
-        return .init(strong: kind.declName.baseName.text == "strong")
+        // A single process has no members to be fair to one by one; only a family lowers this to a `fair process`.
+        guard family else { throw singleProcessFairness(strong: mark.strong, model: model, source: mark.attribute) }
+        return .init(strong: mark.strong)
+    }
+
+    private static func singleProcessFairness(
+        strong: Bool, model: StructDeclSyntax, source: some SyntaxProtocol
+    ) -> SourceParseDiagnostic {
+        SourceParseDiagnostic(message: "A single process cannot be fair by itself. Put @Fair on the model struct for "
+            + "fairness of every step: `@Fair\(strong ? "(.strong)" : "") @TLAModel struct \(model.name.text)`.", source: source)
     }
 }
 

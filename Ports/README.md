@@ -23,7 +23,7 @@ This directory is a Swift package. It depends on SwiftTLA’s library, macros, a
 Start with the [model authoring guide](../Documentation/ModelAuthoring.md) and the [port conventions](Sources/UpstreamPorts/AGENTS.md). In a `@TLAModel` struct, use stored variables for state and uninitialized stored constants for configuration inputs. Keep property selection in the peer scenario so several runs can share one model.
 
 - Use `@Action("Label")` on an independent action or `@TLAName("Label")` on a process turn to preserve the reference label. In Readers–Writers, `.enqueueReadRequest(actor: 2)` appears as `TryRead` in TLA+.
-- Use `@Action("TryRead", fairness: .weakForEach)` to require weak fairness for each actor's `TryRead` action. The action's `@In` parameter declares that domain.
+- Use `@Fair(.each) @Action("TryRead")` to require weak fairness for each actor's `TryRead` action. The action's `@In` parameter declares that domain.
 - Let `@TLAModel` derive a finite enum’s cases and first-case default. Declare a different default explicitly when the model needs one.
 - Express a single update at its target. For example, [Paxos Voting](Sources/UpstreamPorts/Paxos/TuringVoting.swift) inserts a vote with `votes[a]!.insert(Pair(first: b, second: v))`.
 - Name the steps you write. SwiftTLA supplies the terminal stuttering step when the algorithm can finish. Keep an explicit name when the reference assigns it a different label.

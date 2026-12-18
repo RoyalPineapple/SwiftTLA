@@ -158,8 +158,6 @@ struct BipartiteMatching {
             }
     }
 
-    var progress: FairnessRule<Action> { .weak(.next) }
-
     mutating func nextLeft() throws {
         try require(pc == .nextLeft)
         if root < leftCount && !failed {

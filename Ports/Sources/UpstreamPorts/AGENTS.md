@@ -44,7 +44,7 @@ struct Counter {
 
     @Assumption var validLimit: Bool { limit >= 0 }
 
-    @Action("Advance", fairness: .weak)
+    @Fair @Action("Advance")
     mutating func advance() throws {
         try require(value < limit)
         value += 1
@@ -115,9 +115,9 @@ process migration and its parity checks visible.
 | Sequence index and length | Swift's zero-based subscript and `sequence.count` |
 | Control location queries | `position(of: id) == .turnName` for a process family, or compare the explicit `@Control` location |
 | Inductive starts | `@SwiftTLAMacros.Initial` on the selected `@Invariant`, with domains for every initial field |
-| Fairness per action argument | `@Action("Label", fairness: .weakForEach)` or `.strongForEach` |
+| Fairness per action argument | `@Fair(.each) @Action("Label")` or `@Fair(.strong, .each) @Action("Label")` |
 | Fairness for a disjunction of actions | `@Fairness` with `.weak(anyOf: [.take, .release])` or `.strong(anyOf: ...)` |
-| Weak fairness per process | `@Process("Bakery", fairness: .weak)` for a process family; `@Unfair` on a turn where a member may stop forever |
+| Weak fairness per process | `@Fair @Process("Bakery")` for a process family; `@Unfair` on a turn where a member may stop forever |
 | TLA+ `ASSUME` / TLC `CONSTRAINT` | `@Assumption` / `@Constraint` Boolean properties |
 | Safety or liveness claim | `@Invariant("Name")` or `@Temporal("Name")` |
 

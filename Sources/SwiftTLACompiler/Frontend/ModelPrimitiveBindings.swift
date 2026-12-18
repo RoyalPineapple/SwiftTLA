@@ -5,7 +5,6 @@ import SwiftTLACompilerSupport
 enum ModelPrimitive: String {
     case require, assert, oneOf, anyOf
     case progress = "Progress"
-    case actionFairness = "ActionFairness"
     case fairnessRule = "FairnessRule"
 
     var module: String { self == .assert ? "Swift" : "SwiftTLA" }

@@ -86,7 +86,7 @@ package struct DisruptorSPMCModel {
         published = sequence
     }
 
-    @Action("BeginRead", fairness: .weakForEach) mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
+    @Fair(.each) @Action("BeginRead") mutating func beginRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = sequence % bufferSize
         try require(phase[reader]! == .advance && published >= sequence)
@@ -95,7 +95,7 @@ package struct DisruptorSPMCModel {
         consumed[reader]!.append(buffer.slots[slotIndex]!.firstValue!)
     }
 
-    @Action("EndRead", fairness: .weakForEach) mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
+    @Fair(.each) @Action("EndRead") mutating func endRead(@In(\Self.readers) reader: ThreadID) throws {
         let sequence = readPosition[reader]! + 1
         let slotIndex = sequence % bufferSize
         try require(phase[reader]! == .access)

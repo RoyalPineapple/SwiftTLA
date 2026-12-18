@@ -30,7 +30,7 @@ struct ProjectedStuttering {
     var progress: Int = 0
     var noise: Int = 0
 
-    @Action("toggle", fairness: .weak, on: \Self.progress) mutating func toggle() {
+    @Fair(on: \Self.progress) @Action("toggle") mutating func toggle() {
         noise = 1 - noise
     }
 
@@ -43,7 +43,7 @@ struct StronglyProjectedStuttering {
     var progress: Int = 0
     var noise: Int = 0
 
-    @Action("toggle", fairness: .strong, on: \Self.progress) mutating func toggle() {
+    @Fair(.strong, on: \Self.progress) @Action("toggle") mutating func toggle() {
         noise = 1 - noise
     }
 

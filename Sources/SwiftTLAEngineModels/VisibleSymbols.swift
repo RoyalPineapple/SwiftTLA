@@ -40,6 +40,7 @@ import SwiftTLAMacros
 ///
 /// The hand-written code reported the first clashing symbol in the iteration order of a `Set`, which
 /// is not fixed; this one reports the first in the order the related module added its symbols.
+@Fair
 @TLAModel
 package struct VisibleSymbols {
     package enum Location: String, CaseIterable, Sendable {
@@ -131,8 +132,6 @@ package struct VisibleSymbols {
                 edgeChains[position] >= 1 && edgeChains[position] < chainOffsets.count
             }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Action("nextModule") mutating func nextModule() throws {
         try require(pc == .nextModule)

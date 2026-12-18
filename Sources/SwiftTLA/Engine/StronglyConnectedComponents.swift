@@ -161,8 +161,6 @@ package struct StronglyConnectedComponents {
             }
     }
 
-    var progress: FairnessRule<Action> { .weak(.next) }
-
     mutating func nextRoot() throws {
         try require(pc == .nextRoot)
         if root < count {

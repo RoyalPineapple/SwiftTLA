@@ -149,6 +149,19 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @ActionConstraint on a method of a @TLAModel struct.", source: node)
             }
             return []
+        // The model reader decides which method may carry the mark; here it only has to sit in or on a model.
+        case "Fair":
+            guard isModelStruct(Syntax(declaration))
+                    || declaration.is(FunctionDeclSyntax.self) && isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Fair on an @Action method, the @Process function or the "
+                    + "@TLAModel struct.", source: node)
+            }
+            return []
+        case "Unfair":
+            guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Unfair on a step of a @Fair process family.", source: node)
+            }
+            return []
         case "Temporal", "Fairness":
             guard declaration.is(VariableDeclSyntax.self) || declaration.is(FunctionDeclSyntax.self),
                   isModelStruct(context.lexicalContext.first) else {

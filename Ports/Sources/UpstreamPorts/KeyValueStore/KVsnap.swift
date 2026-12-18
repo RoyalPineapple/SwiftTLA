@@ -80,7 +80,7 @@ package struct KVsnapModel {
         return (1..<end).map { position in ordering[position]! }
     }
 
-    @Process("KVsnap", fairness: .weak)
+    @Fair @Process("KVsnap")
     static func transaction(@In(\Self.transactions) id: Transaction) async throws {
         try await start(id)
         try await read(id)

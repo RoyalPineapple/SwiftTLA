@@ -190,6 +190,9 @@ extension ParserSession {
             }
             components.fairness.append(condition)
         }
+        // `@Fair` on the struct comes after the actions' marks, where the `@Fairness` property it replaces stood when it was
+        // the model's first one, so the TLA+ text keeps its order.
+        if let next = model.nextFairness { components.fairness.append(next) }
         for property in model.properties {
             do {
                 try registerCheckingProperty(property, model: model, into: &components)

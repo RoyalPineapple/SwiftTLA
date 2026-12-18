@@ -26,20 +26,20 @@ package struct ReadersWritersModel {
     var actors: ClosedRange<Int> { 1...actorCount }
 
     // TryRead puts the actor in line. ReadOrWrite records when access begins.
-    @Action("TryRead", fairness: .weakForEach) mutating func enqueueReadRequest(@In(\Self.actors) actor: Int) throws {
+    @Fair(.each) @Action("TryRead") mutating func enqueueReadRequest(@In(\Self.actors) actor: Int) throws {
         let request = Request(kind: RequestKind.read, actor: actor)
         try require(!requestQueue.contains(request))
         requestQueue.append(request)
     }
 
-    @Action("TryWrite", fairness: .weakForEach) mutating func enqueueWriteRequest(@In(\Self.actors) actor: Int) throws {
+    @Fair(.each) @Action("TryWrite") mutating func enqueueWriteRequest(@In(\Self.actors) actor: Int) throws {
         let request = Request(kind: RequestKind.write, actor: actor)
         try require(!requestQueue.contains(request))
         requestQueue.append(request)
     }
 
     // Only the head can advance. A writer waiting for the last reader also blocks readers queued behind it.
-    @Action("ReadOrWrite", fairness: .weak) mutating func grantNextRequest() throws {
+    @Fair @Action("ReadOrWrite") mutating func grantNextRequest() throws {
         try require(!requestQueue.isEmpty && writers.isEmpty)
         let request = requestQueue[0]
         if request.kind == .read {
@@ -51,7 +51,7 @@ package struct ReadersWritersModel {
         requestQueue = Array(requestQueue.dropFirst())
     }
 
-    @Action("Stop", fairness: .weak) mutating func releaseAnyActiveActor() throws {
+    @Fair @Action("Stop") mutating func releaseAnyActiveActor() throws {
         try require(!exposeStoppingActor)
         let actor = try oneOf(readers.union(writers))
         if readers.contains(actor) { readers.remove(actor) } else { writers.remove(actor) }

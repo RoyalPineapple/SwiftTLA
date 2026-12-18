@@ -3,6 +3,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel(named: "TestGraphs")
 package struct OrderedGraphChecker {
     package enum Null: CaseIterable {
@@ -116,8 +117,6 @@ package struct OrderedGraphChecker {
     }
 
     @Action("Terminating") mutating func stop() throws { try require(pc == "Done") }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Temporal("Termination") var termination: TemporalProperty { .eventually(pc == "Done") }
 

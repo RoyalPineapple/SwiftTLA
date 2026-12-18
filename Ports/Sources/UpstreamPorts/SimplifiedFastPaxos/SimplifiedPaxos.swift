@@ -125,7 +125,7 @@ package struct SimplifiedPaxosModel {
         messages.insert(Message.second(PhaseTwo.second(Vote(type: .vote, ballot: ballot, acceptor: acceptor, value: value))))
     }
 
-    @Action("PaxosDecide", fairness: .strong) mutating func decide() throws {
+    @Fair(.strong) @Action("PaxosDecide") mutating func decide() throws {
         let ballot = try oneOf(Self.ballots)
         let quorum = try oneOf(quorums)
         let replies = votes.filter { vote in vote.ballot == ballot && quorum.contains(vote.acceptor) }

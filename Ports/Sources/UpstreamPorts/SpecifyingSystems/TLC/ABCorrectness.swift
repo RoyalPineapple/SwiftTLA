@@ -34,13 +34,13 @@ package struct ABCorrectnessModel {
         senderBit = 1 - senderBit
     }
 
-    @Action("CRcvMsg", fairness: .weak) mutating func receive() throws {
+    @Fair @Action("CRcvMsg") mutating func receive() throws {
         try require(receiverBit != senderBit)
         receiverBit = senderBit
         receivedValue = sent
     }
 
-    @Action("CRcvAck", fairness: .weak) mutating func acknowledge() throws {
+    @Fair @Action("CRcvAck") mutating func acknowledge() throws {
         try require(receiverBit != acknowledgedBit)
         acknowledgedBit = receiverBit
     }

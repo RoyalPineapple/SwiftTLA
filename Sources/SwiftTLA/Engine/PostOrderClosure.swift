@@ -151,8 +151,6 @@ package struct PostOrderClosure {
             }
     }
 
-    var progress: FairnessRule<Action> { .weak(.next) }
-
     mutating func nextRoot() throws {
         try require(pc == .nextRoot)
         if rootsRead < roots.count {

@@ -37,6 +37,7 @@ import SwiftTLAMacros
 ///             remaining.contains, hasIndependentReadSet,
 ///             variables.isDisjoint(with: remaining) }       -> `compare`, one candidate a step, reason 4
 ///         remaining.remove(entry.variable)                  -> `compare` moves `cursor` on
+@Fair
 @TLAModel
 package struct InitializationCertificate {
     package enum Location: String, CaseIterable, Sendable {
@@ -101,8 +102,6 @@ package struct InitializationCertificate {
                 reads[read] >= 1 && reads[read] <= count
             }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Action("admit") mutating func admit() throws {
         try require(pc == .admit)

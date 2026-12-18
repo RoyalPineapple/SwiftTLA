@@ -68,7 +68,7 @@ package struct SingleLaneBridgeModel {
         firstPosition < bridgeStart && lastPosition > bridgeEnd && bridge.count < positions.count
     }
 
-    @Action("MoveOutsideBridge", fairness: .weakForEach)
+    @Fair(.each) @Action("MoveOutsideBridge")
     mutating func moveOutsideBridge(@In(\Self.cars) car: Car) throws {
         let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
         try require(!bridge.contains(next))
@@ -78,7 +78,7 @@ package struct SingleLaneBridgeModel {
         location[car] = next
     }
 
-    @Action("MoveInsideBridge", fairness: .weakForEach)
+    @Fair(.each) @Action("MoveInsideBridge")
     mutating func moveInsideBridge(@In(\Self.cars) car: Car) throws {
         let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)
         try require(carsOnBridge.contains(car) && cars.allSatisfy { other in location[other]! != next })
@@ -88,7 +88,7 @@ package struct SingleLaneBridgeModel {
         location[car] = next
     }
 
-    @Action("EnterBridge", fairness: .weak) mutating func enterBridge() throws {
+    @Fair @Action("EnterBridge") mutating func enterBridge() throws {
         try require(!waiting.isEmpty)
         let car = waiting[0]
         let next = Self.nextPosition(location[car]!, rightLane.contains(car), firstPosition, lastPosition)

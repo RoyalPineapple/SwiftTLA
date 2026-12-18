@@ -55,6 +55,7 @@ struct FingerprintWitnessSafetyTests {
     }
 }
 
+@Fair
 @TLAModel
 struct FingerprintCollisionModel {
     var value = 0
@@ -68,7 +69,6 @@ struct FingerprintCollisionModel {
     @Invariant("BeforeTerminal") var beforeTerminal: Bool { value < 2 }
     @Reachable("Terminal") var terminal: Bool { value == 2 }
     @Temporal("EventuallyTerminal") var eventuallyTerminal: TemporalProperty { .eventually(value == 2) }
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 }
 
 /// The test changes the fingerprint only. Snapshot equality, actions, and checks all use the generated machine.

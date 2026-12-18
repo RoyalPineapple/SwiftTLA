@@ -5,6 +5,7 @@ import SwiftTLAMacros
 /// count of the next value before a guard and the branches, and both read the element it wrote.
 /// A count above `limit` disables the step and leaves every variable as it was. A repeat that reaches a count of
 /// three divides by zero, which traps in the authored method, so the tests keep every count of three above `limit`.
+@Fair
 @TLAModel
 struct ElementWriteBeforeBranch {
     /// The values are `1` through `width`.
@@ -58,6 +59,4 @@ struct ElementWriteBeforeBranch {
 
     // The process ends after one turn that changes no variable.
     func finish() {}
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 }

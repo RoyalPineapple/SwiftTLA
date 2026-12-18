@@ -33,18 +33,44 @@ public macro TLATag(_ field: StaticString) = #externalMacro(module: "SwiftTLAMod
 /// `@Action("Phase2a") mutating func propose(@In(1...1) ballot: Int, manager: Manager)`.
 @attached(peer)
 public macro Action(_ name: StaticString) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-/// An action the behaviours must be fair to: `@Action("Receive", fairness: .weak)`.
+
+/// Makes the thing it marks fair. With no mark there is no fairness.
+///
+/// - On an `@Action` method: `@Fair @Action("Receive")` is TLA+ `WF_vars(Receive)`.
+/// - On the `@Process` function of a family: `@Fair @Process("Bakery")` is a PlusCal `fair process`.
+/// - On the `@TLAModel` struct: `@Fair @TLAModel struct M` is `WF_vars(Next)`.
 @attached(peer)
-public macro Action(_ name: StaticString, fairness: ActionFairness) =
+public macro Fair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// Strong fairness: `@Fair(.strong)` is `SF_vars(...)`, or a PlusCal `fair+ process` on a family.
+@attached(peer)
+public macro Fair(_ strength: FairStrength) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// Fair to each choice of an action's parameters: `@Fair(.each)` is `\A p: WF_vars(A(p))`.
+@attached(peer)
+public macro Fair(_ scope: FairScope) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// Strongly fair to each choice of an action's parameters: `@Fair(.strong, .each)` is `\A p: SF_vars(A(p))`.
+@attached(peer)
+public macro Fair(_ strength: FairStrength, _ scope: FairScope) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-/// Fair only to steps that change `value`: `@Action("Get", fairness: .weak, on: \Self.op)`, TLA+ `WF_op(Get)`.
+/// An action fair only to steps that change `value`: `@Fair(on: \Self.op)` is TLA+ `WF_op(Get)`.
 @attached(peer)
-public macro Action(_ name: StaticString, fairness: ActionFairness, on value: AnyKeyPath) =
+public macro Fair(on value: AnyKeyPath) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// `@Fair(.strong, on: \Self.op)` is TLA+ `SF_op(Get)`.
+@attached(peer)
+public macro Fair(_ strength: FairStrength, on value: AnyKeyPath) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// `@Fair(.each, on: \Self.op)`: fair to each choice of the parameters, counting only steps that change `value`.
+@attached(peer)
+public macro Fair(_ scope: FairScope, on value: AnyKeyPath) =
+    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
+/// `@Fair(.strong, .each, on: \Self.op)`: strongly fair to each choice, counting only steps that change `value`.
+@attached(peer)
+public macro Fair(_ strength: FairStrength, _ scope: FairScope, on value: AnyKeyPath) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A fairness obligation that is not one action or one process: the whole next step, a group of actions taken
-/// together, or a selectable profile, optionally quantified over one method parameter.
-/// `@Fairness var progress: FairnessRule<Action> { .weak(.next) }`
+/// A fairness obligation that no single declaration carries: a group of actions taken together, a selectable
+/// profile, or the next step counted only by a projection, optionally quantified over one method parameter.
+/// `@Fairness var serve: FairnessRule<Action> { .weak(anyOf: [.request, .reply]) }`. Fairness of one action, one
+/// process family or the whole model is `@Fair` on that declaration.
 @attached(peer)
 public macro Fairness() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
@@ -137,7 +163,6 @@ public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String
 public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String] = []) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredConfigurationMacro")
 
-
 /// Declares one family of transition effects using protocol methods or enum cases.
 @attached(peer, names: suffixed(Requests))
 public macro TLAEffects() = #externalMacro(module: "SwiftTLAModelPlugin", type: "EffectsMacro")
@@ -152,13 +177,9 @@ public macro Refinement(_ name: StaticString? = nil, behavior: ModelBehavior = .
 /// An explicit algorithm name preserves the spelling in an existing PlusCal specification.
 @attached(peer)
 public macro Process(_ name: StaticString? = nil, label: StaticString? = nil) = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
-/// A process family whose every member is fair: `@Process("Bakery", fairness: .weak)`.
-@attached(peer)
-public macro Process(_ name: StaticString? = nil, label: StaticString? = nil, fairness: ProcessFamilyFairness) =
-    #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 
-/// A turn of a fair process where a member may stop forever, like PlusCal's `ncs:-` label. The process's fairness does
-/// not promise that this turn is taken.
+/// A step of a `@Fair` process family where a member may stop forever, like PlusCal's `ncs:-` label:
+/// `@Unfair func outside(_ id: ID) {}`. The family's fairness does not promise that this step is taken.
 @attached(peer)
 public macro Unfair() = #externalMacro(module: "SwiftTLAModelPlugin", type: "FormalNameMacro")
 

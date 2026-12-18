@@ -175,7 +175,7 @@ package struct InnerSerialModel {
         try selectOrderExtension()
     }
 
-    @Action("Internal", fairness: .weak)
+    @Fair @Action("Internal")
     mutating func extendOperationOrder() throws { try selectOrderExtension() }
 
     @Fairness func responseProgress(@In(\Self.processes) proc: Atom) -> FairnessRule<Action> {

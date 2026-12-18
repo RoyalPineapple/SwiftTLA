@@ -4,6 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel(named: "YoYoAllGraphs")
 package struct YoYoAllGraphsModel {
     package enum Direction: String, CaseIterable, Sendable {
@@ -163,8 +164,6 @@ package struct YoYoAllGraphsModel {
         active[node] = !lone
         phases[node] = .down
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeOK") var typeOK: Bool {
         Set(active.keys) == nodes && Set(phases.keys) == nodes && Set(incoming.keys) == nodes

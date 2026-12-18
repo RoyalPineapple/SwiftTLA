@@ -5,6 +5,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel(named: "APSpanTree")
 package struct APSpanTreeModel {
     @TLAName("Nodes") package let nodes: Set<String>
@@ -35,8 +36,6 @@ package struct APSpanTreeModel {
         distanceFromRoot[node] = distance
         parent[node] = neighbor
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeOK") var typeOK: Bool {
         Dictionary.all(from: nodes, to: nodes).contains(parent)

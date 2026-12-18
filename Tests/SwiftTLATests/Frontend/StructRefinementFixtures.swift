@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct UnitCounter {
     var count = 0
 
-    @Action("Increment", fairness: .weak)
+    @Fair @Action("Increment")
     mutating func increment() throws {
         try require(count < 2)
         count += 1

@@ -4,6 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel
 package struct PublishedSpanTreeModel {
     package enum Node: CaseIterable {
@@ -52,8 +53,6 @@ package struct PublishedSpanTreeModel {
                     && distanceFromRoot[n]! == distanceFromRoot[parent[n]!]! + 1)
         }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Temporal("Safety") var safety: TemporalProperty { .always(isEnabled(.next) || postCondition) }
     @Temporal("Liveness") var liveness: TemporalProperty { .eventually(!isEnabled(.next)) }

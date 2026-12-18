@@ -15,6 +15,12 @@ public func require(_ condition: Bool) throws {
 
 /// Chooses any element of `elements`: `let x = try oneOf(s)` is `with (x \in s)`, one successor for each element.
 @inlinable
+public func oneOf<Elements: RandomAccessCollection>(_ elements: Elements) throws -> Elements.Element {
+    try SwiftTLADirect.oneOf(elements)
+}
+
+/// `oneOf` for elements without an order of their own, such as the members of a `Set`.
+@inlinable
 public func oneOf<Elements: Collection>(_ elements: Elements) throws -> Elements.Element {
     try SwiftTLADirect.oneOf(elements)
 }
@@ -47,22 +53,18 @@ public struct In<Value> {
 
 extension In: Sendable where Value: Sendable {}
 
-/// The fairness an `@Action` asks for: `@Action("Receive", fairness: .weak)`. `.weak` and `.strong` are fair to the
-/// action as a whole (TLA+ `WF_vars(\E p: A(p))`); `.weakForEach` and `.strongForEach` to each choice of its
-/// parameters (`\A p: WF_vars(A(p))`).
-public enum ActionFairness: Sendable {
-    case weak, strong, weakForEach, strongForEach
+/// The strength argument of `@Fair`: `@Fair(.strong)`. Without it the mark asks for weak fairness.
+/// The compiler reads the attribute's source; the value is never used. It has one case so that Swift rejects a
+/// repeated or misplaced argument, such as `@Fair(.each, .strong)`.
+public enum FairStrength: Sendable {
+    case strong
 }
 
-/// The fairness a process family asks for, one obligation per member over its turns:
-/// `@Process("Bakery", fairness: .weak)`, like a PlusCal `fair process`.
-/// A turn where a member may stop forever carries `@Unfair`, like PlusCal's `ncs:-` label.
+/// The scope argument of `@Fair`: `@Fair(.each)` is fair to each choice of an action's parameters, TLA+
+/// `\A p: WF_vars(A(p))`, instead of to the action as a whole, `WF_vars(\E p: A(p))`.
 /// The compiler reads the attribute's source; the value is never used.
-public struct ProcessFamilyFairness: Sendable {
-    private init() {}
-
-    public static var weak: Self { Self() }
-    public static var strong: Self { Self() }
+public enum FairScope: Sendable {
+    case each
 }
 
 /// A temporal property of a struct model: `@Temporal("Liveness") var liveness: TemporalProperty { .leadsTo(a, b) }`.

@@ -103,7 +103,7 @@ package struct MultiCarElevator {
         riders[person]!.destination = floor
     }
 
-    @Action("CallElevator", fairness: .weakForEach)
+    @Fair(.each) @Action("CallElevator")
     mutating func callElevator(@In(\Self.people) person: PersonID) throws {
         let rider = riders[person]!
         try require(!rider.waiting && rider.location != Location.first(rider.destination))
@@ -115,7 +115,7 @@ package struct MultiCarElevator {
         riders[person]!.waiting = true
     }
 
-    @Action("OpenElevatorDoors", fairness: .weakForEach)
+    @Fair(.each) @Action("OpenElevatorDoors")
     mutating func openElevatorDoors(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         try require(!current.doorsOpen && (calls.contains { call in Self.canService(current, call) }
@@ -125,7 +125,7 @@ package struct MultiCarElevator {
         cars[car]!.doorsOpen = true
     }
 
-    @Action("EnterElevator", fairness: .weakForEach)
+    @Fair(.each) @Action("EnterElevator")
     mutating func enterElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let gettingOn = Self.waitingRiders(people, riders, current.floor, current.direction)
@@ -139,7 +139,7 @@ package struct MultiCarElevator {
         })
     }
 
-    @Action("ExitElevator", fairness: .weakForEach)
+    @Fair(.each) @Action("ExitElevator")
     mutating func exitElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let gettingOff = people.filter { person in
@@ -153,7 +153,7 @@ package struct MultiCarElevator {
         })
     }
 
-    @Action("CloseElevatorDoors", fairness: .strongForEach)
+    @Fair(.strong, .each) @Action("CloseElevatorDoors")
     mutating func closeElevatorDoors(@In(\Self.carIDs) car: CarID) throws {
         try require(cars[car]!.doorsOpen)
         try require(!isEnabled(.action(.enterElevator(car: car))))
@@ -161,7 +161,7 @@ package struct MultiCarElevator {
         cars[car]!.doorsOpen = false
     }
 
-    @Action("MoveElevator", fairness: .strongForEach)
+    @Fair(.strong, .each) @Action("MoveElevator")
     mutating func moveElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let next = current.direction == .up ? current.floor + 1 : current.floor - 1
@@ -173,7 +173,7 @@ package struct MultiCarElevator {
         cars[car]!.floor = next
     }
 
-    @Action("StopElevator", fairness: .weakForEach)
+    @Fair(.each) @Action("StopElevator")
     mutating func stopElevator(@In(\Self.carIDs) car: CarID) throws {
         let current = cars[car]!
         let next = current.direction == .up ? current.floor + 1 : current.floor - 1
@@ -181,7 +181,7 @@ package struct MultiCarElevator {
         cars[car]!.direction = Direction.stationary
     }
 
-    @Action("DispatchElevator", fairness: .strongForEach)
+    @Fair(.strong, .each) @Action("DispatchElevator")
     mutating func dispatchElevator(@In(\Self.possibleCalls) call: Call) throws {
         try require(calls.contains(call))
         let stationary = carIDs.filter { car in cars[car]!.direction == .stationary }

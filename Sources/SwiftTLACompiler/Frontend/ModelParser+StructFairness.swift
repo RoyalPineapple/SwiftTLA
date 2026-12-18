@@ -52,12 +52,11 @@ extension ParserSession {
         let written = Self.singleExpression(in: property.body)?.as(FunctionCallExprSyntax.self)
         var resolved: DeclReferenceExprSyntax?
         if let written { resolved = try primitives.fairnessOperation(in: written) }
-        // Fairness is written on the thing that is fair. A process family's fairness belongs on its `@Process`.
+        // Fairness is written on the thing that is fair. A process family's fairness is `@Fair` on its `@Process`.
         if let written, let kind = resolved?.baseName.text, ["weakForEachProcess", "strongForEachProcess"].contains(kind) {
-            let strength = kind == "strongForEachProcess" ? "strong" : "weak"
-            throw SourceParseDiagnostic(message: "Write a process family's fairness on the process: "
-                + "`@Process(\"Name\", fairness: .\(strength))`, and mark a turn that is left out with `@Unfair`.",
-                source: written)
+            let mark = kind == "strongForEachProcess" ? "@Fair(.strong)" : "@Fair"
+            throw SourceParseDiagnostic(message: "Write a process family's fairness as a mark on the process: "
+                + "`\(mark) @Process(\"Name\")`, and mark a step that is left out with `@Unfair`.", source: written)
         }
         guard let call = written, let operation = resolved, ["weak", "strong"].contains(operation.baseName.text),
               call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty, let target = call.arguments.first else {
@@ -83,6 +82,11 @@ extension ParserSession {
         } else if !labels.isEmpty && labels != ["on"] {
             throw SourceParseDiagnostic(message: "Only weak fairness of .next supports preserving:.", source: call)
         } else if name == "next" {
+            // Fairness of the whole model is `@Fair` on the struct. A projection or a parameter still needs this property.
+            if labels.isEmpty, property.parameters.isEmpty {
+                throw SourceParseDiagnostic(message: "Write fairness of the whole model as a mark on the model struct: "
+                    + "`@Fair\(strong ? "(.strong)" : "") @TLAModel struct \(model.typeName)`.", source: call)
+            }
             base = strong ? .strongFairnessNext : .weakFairnessNext
         } else if let action = model.actions.first(where: { $0.function.name.sourceIdentifierName == name }) {
             try rejectFairnessOfOneAction(action, strong: strong, projection: arguments.dropFirst().first?.expression,
@@ -124,21 +128,22 @@ extension ParserSession {
         return conditions
     }
 
-    /// Fairness is written on the thing that is fair. `@Action(fairness:)` lowers one action's rule, and `on:` a model
-    /// property, to the same condition, so a property that says only that is a second spelling. A process turn has no
-    /// `@Action`, a parameter quantifies the rule, and `@Action(on:)` names only a model property: those stay here.
+    /// Fairness is written on the thing that is fair. `@Fair` on an action lowers one action's rule, and `on:` a model
+    /// property, to the same condition, so a property that says only that is a second spelling. A process turn takes no
+    /// `@Fair`, a parameter quantifies the rule, and `@Fair(on:)` names only a model property: those stay here.
     private func rejectFairnessOfOneAction(
         _ action: StructModelSyntax.ActionMethod, strong: Bool, projection: ExprSyntax?, parameterized: Bool,
         source: FunctionCallExprSyntax
     ) throws(SourceParseDiagnostic) {
         guard !action.isProcessTurn, !parameterized else { return }
-        var replacement = "fairness: .\(strong ? "strong" : "weak")"
+        var options = strong ? [".strong"] : []
         if let projection {
             guard let property = projection.as(DeclReferenceExprSyntax.self), property.argumentNames == nil else { return }
-            replacement += ", on: \\Self.\(property.baseName.text)"
+            options.append("on: \\Self.\(property.baseName.text)")
         }
-        throw SourceParseDiagnostic(message: "Write the fairness of one action on the action: "
-            + "`@Action(\(String(reflecting: action.formalName)), \(replacement))`.", source: source)
+        let mark = "@Fair" + (options.isEmpty ? "" : "(" + options.joined(separator: ", ") + ")")
+        throw SourceParseDiagnostic(message: "Write the fairness of one action as a mark on the action: "
+            + "`\(mark) @Action(\(String(reflecting: action.formalName)))`.", source: source)
     }
 
     /// The existing process-group rule quantifies the first argument and existentially

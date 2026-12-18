@@ -104,7 +104,7 @@ package struct BoundedBTree {
         })
     }
 
-    @Action("GetReq", fairness: .weak, on: \Self.op) mutating func get(@In(\Self.keys) k: Int) throws {
+    @Fair(on: \Self.op) @Action("GetReq") mutating func get(@In(\Self.keys) k: Int) throws {
         try require(state == .ready)
         op = Reply.first("get")
         args = Argument.first([Entry.first(k)])

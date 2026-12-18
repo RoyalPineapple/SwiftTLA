@@ -3,6 +3,7 @@ import SwiftTLAMacros
 
 /// One turn flips `chooseFirst`, then branches on the flipped value: the branch reads the write made earlier in the
 /// same atomic step.
+@Fair
 @TLAModel
 struct ConditionalStepProofModel {
     var chooseFirst: Bool = anyOf(Set([false, true]))
@@ -23,6 +24,4 @@ struct ConditionalStepProofModel {
             value = 2
         }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 }

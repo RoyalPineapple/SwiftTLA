@@ -5,6 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// The upstream direct-TLA Queens model with its published FourQueens scenario.
+@Fair
 @TLAModel(named: "Queens")
 package struct QueensModel {
     @TLAName("N") package let boardSize: Int
@@ -43,8 +44,6 @@ package struct QueensModel {
             pending = pending.subtracting(Set([queens])).union(extensions)
         }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeInvariant") var typeInvariant: Bool {
         pending.allSatisfy { placement in

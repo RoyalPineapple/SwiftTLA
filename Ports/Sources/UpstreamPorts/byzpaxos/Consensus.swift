@@ -19,7 +19,7 @@ package struct ConsensusModel {
     @Assumption var nonemptyValues: Bool { !choices.isEmpty }
 
     // The published translation has one repeating label and no program counter.
-    @Action("Next", fairness: .weak) mutating func choose() throws {
+    @Fair @Action("Next") mutating func choose() throws {
         try require(chosen.isEmpty)
         let value = try oneOf(choices)
         chosen.insert(value)

@@ -28,6 +28,7 @@ import SwiftTLAMacros
 ///     if let existing = numbers[key] ... else { number = groups.count ... } -> `number`
 ///     costs.append(children.reduce(...) { min(4, $0 + costs[$1]) })         -> `price`, one child a step
 ///     values[node] = number; groups[number].append(node); counts[number] += 1 -> `record`
+@Fair
 @TLAModel
 package struct ValueNumbering {
     package enum Location: String, CaseIterable, Sendable {
@@ -89,8 +90,6 @@ package struct ValueNumbering {
                 roots[position] >= 1 && roots[position] <= count
             }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Action("admit") mutating func admit() throws {
         try require(pc == .admit)

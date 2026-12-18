@@ -47,6 +47,7 @@ import SwiftTLAMacros
 ///
 /// A step that branches writes its array elements inside the branches: the generated run changes an
 /// array's own buffer for an element write in a branch or in a step without branches.
+@Fair
 @TLAModel
 struct BipartiteMatching {
     enum Location: String, CaseIterable, Sendable {
@@ -111,8 +112,6 @@ struct BipartiteMatching {
                 targets[position] >= 1 && targets[position] <= rightCount
             }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Action("nextLeft") mutating func nextLeft() throws {
         try require(pc == .nextLeft)

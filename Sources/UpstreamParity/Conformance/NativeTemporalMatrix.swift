@@ -39,7 +39,7 @@ private struct UnfairTemporalMatrix {
 private struct WeaklyFairTemporalMatrix {
     var x: Int = 0
 
-    @Action("A", fairness: .weak) mutating func reachTwo() throws {
+    @Fair @Action("A") mutating func reachTwo() throws {
         try require(x == 0)
         x = 2
     }
@@ -71,7 +71,7 @@ private struct WeaklyFairTemporalMatrix {
 private struct StronglyFairTemporalMatrix {
     var x: Int = 0
 
-    @Action("A", fairness: .strong) mutating func reachTwo() throws {
+    @Fair(.strong) @Action("A") mutating func reachTwo() throws {
         try require(x == 0)
         x = 2
     }

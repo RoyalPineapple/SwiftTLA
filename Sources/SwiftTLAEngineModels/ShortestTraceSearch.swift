@@ -51,6 +51,7 @@ import SwiftTLAMacros
 ///
 /// Each `@Action` that writes an array element first checks its program counter.
 /// The generated machine then updates the array in place.
+@Fair
 @TLAModel
 package struct ShortestTraceSearch {
     package enum Location: String, CaseIterable, Sendable {
@@ -126,8 +127,6 @@ package struct ShortestTraceSearch {
         }
         return hasValidStarts && goal >= 0 && goal <= stateCount
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Action("admit") mutating func admit() throws {
         try require(pc == .admit)

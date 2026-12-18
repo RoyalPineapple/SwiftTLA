@@ -12,7 +12,7 @@ package struct RecurringPopulation {
         visited = Dictionary(uniqueKeysWithValues: members.map { member in (member, false) })
     }
 
-    @Process("Toggle", fairness: .weak)
+    @Fair @Process("Toggle")
     static func toggler(@In(\Self.members) member: Int) async throws {
         while true { try await toggle(member) }
     }

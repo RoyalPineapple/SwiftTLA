@@ -5,7 +5,7 @@ import SwiftTLAMacros
 package struct ActionReferencesModel {
     package var count: Int = 0
 
-    @Action("Advance", fairness: .weak) mutating func advance(@In(1...2) amount: Int) throws {
+    @Fair @Action("Advance") mutating func advance(@In(1...2) amount: Int) throws {
         try require(count == 0)
         count = amount
     }

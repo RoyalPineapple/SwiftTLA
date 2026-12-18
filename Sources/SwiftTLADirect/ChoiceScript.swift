@@ -8,6 +8,13 @@ package final class ChoiceScript: Sendable {
         var script: [Int] = []
         var taken: [Int] = []
         var sizes: [Int] = []
+        /// For each choice among values without an order of their own, the order this step gave them.
+        var orders: [Order?] = []
+    }
+
+    /// The values of one choice, as an array of the values' own type.
+    private struct Order: @unchecked Sendable {
+        let values: Any
     }
 
     private let run = Locked(Run())
@@ -22,6 +29,8 @@ package final class ChoiceScript: Sendable {
     package func start(_ script: [Int]) {
         run.withLock {
             $0.script = script
+            // An order holds for as long as the choices before it stay the same: the same run then asks the same question.
+            if $0.orders.count > script.count { $0.orders.removeSubrange(script.count...) }
             $0.taken.removeAll(keepingCapacity: true)
             $0.sizes.removeAll(keepingCapacity: true)
         }
@@ -39,6 +48,30 @@ package final class ChoiceScript: Sendable {
             $0.sizes.append(count)
             return index
         }
+    }
+
+    /// The next choice from `values`, which have no order of their own, such as the members of a `Set`.
+    ///
+    /// Two equal sets can list their members in different orders, and each run of a step builds its sets again. So the
+    /// first run that asks keeps the order it saw, and the later runs of the step take their member from that order.
+    @usableFromInline
+    package func choose<Values: Collection>(from values: Values) throws -> Values.Element {
+        let count = values.count
+        let index = try choose(among: count)
+        let position = run.withLock { $0.taken.count - 1 }
+        if let known = run.withLock({ position < $0.orders.count ? $0.orders[position] : nil }) {
+            guard let order = known.values as? [Values.Element], order.count == count else {
+                preconditionFailure("A run of the action asks for a different choice than the run before it with the same choices.")
+            }
+            return order[index]
+        }
+        let order = Array(values)
+        let kept = Order(values: order)
+        run.withLock {
+            while $0.orders.count <= position { $0.orders.append(nil) }
+            $0.orders[position] = kept
+        }
+        return order[index]
     }
 
     /// The choices the last run took, in order.

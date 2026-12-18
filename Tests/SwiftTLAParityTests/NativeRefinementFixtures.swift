@@ -51,6 +51,7 @@ struct InvalidNativeRefinement {
     @Refinement("Refines") var counter: NativeCounterTarget.State { .init(value: count) }
 }
 
+@Fair
 @TLAModel(refinementTarget: true, named: "FairAbstractCounter")
 struct FairNativeCounterTarget {
     var value = 0
@@ -59,8 +60,6 @@ struct FairNativeCounterTarget {
         try require(value < 2)
         value += 1
     }
-
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
 }
 
 @TLAModel
@@ -75,6 +74,7 @@ struct FairNativeRefinement {
     @Refinement("Refines") var counter: FairNativeCounterTarget.State { .init(value: count) }
 }
 
+@Fair
 @TLAModel
 struct FairConcreteRefinement {
     var count = 0
@@ -84,10 +84,10 @@ struct FairConcreteRefinement {
         count += 1
     }
 
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
     @Refinement("Refines") var counter: FairNativeCounterTarget.State { .init(value: count) }
 }
 
+@Fair
 @TLAModel
 struct StoppedConcreteRefinement {
     var count = 0
@@ -97,10 +97,10 @@ struct StoppedConcreteRefinement {
         count += 1
     }
 
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
     @Refinement("Refines") var counter: FairNativeCounterTarget.State { .init(value: count) }
 }
 
+@Fair
 @TLAModel(refinementTarget: true, named: "EnablednessAbstract")
 struct EnablednessCounterTarget {
     var enabled = true
@@ -109,10 +109,9 @@ struct EnablednessCounterTarget {
         try require(enabled)
         enabled = false
     }
-
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
 }
 
+@Fair
 @TLAModel
 struct EnablednessNativeRefinement {
     var count = 0
@@ -127,7 +126,6 @@ struct EnablednessNativeRefinement {
         count += 1
     }
 
-    @Fairness var fairProgress: FairnessRule<Action> { .weak(.next) }
     @Refinement("Refines") var counter: EnablednessCounterTarget.State {
         .init(enabled: isEnabled(.action(.advance)))
     }

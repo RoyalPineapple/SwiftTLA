@@ -2,6 +2,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// A fair process with one guarded turn. The compiler adds the `Terminating` case for the finished process.
+@Fair
 @TLAModel
 struct ImplicitTerminationCounter {
     var value: Int = 0
@@ -15,6 +16,4 @@ struct ImplicitTerminationCounter {
         try require(value < 5)
         value += 1
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 }

@@ -4,6 +4,7 @@
 import SwiftTLA
 import SwiftTLAMacros
 
+@Fair
 @TLAModel(named: "Quicksort")
 package struct QuicksortModel {
     @TLAName("Values") package let values: Set<Int>
@@ -86,8 +87,6 @@ package struct QuicksortModel {
             return .pending
         }
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeOK") var typeOK: Bool { wellTyped }
 

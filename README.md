@@ -42,7 +42,7 @@ The fix is one guard in `begin`. Turn on `reserveFirst` and Alice holds the seat
 
 ### Check that a loop finishes
 
-The `SumSequence` port adds one item per turn. Its process awaits `accumulate()`. A pending turn commits the sum and keeps the process there. A completed turn advances it to the end of the process. [SumSequence model](Ports/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift#L30-L55)
+The `SumSequence` port adds one item per turn. Its process awaits `accumulate()`. A pending turn commits the sum and keeps the process there. A completed turn advances it to the end of the process. [SumSequence model](Ports/Sources/UpstreamPorts/LoopInvariance/SumSequence.swift#L32-L55)
 
 ```swift
 @Process("SumSequence")
@@ -61,11 +61,10 @@ mutating func accumulate() -> Progress<Void> {
     }
 }
 
-@Fairness var progress: FairnessRule<Action> { .weak(.next) }
 @Temporal("Termination") var termination: TemporalProperty { .eventually(isFinished) }
 ```
 
-`@TLAName("a")` keeps the published TLA+ action label. The fairness rule supplies the scheduling assumption for the termination check.
+`@TLAName("a")` keeps the published TLA+ action label. The model struct is marked `@Fair` (weak fairness of the whole next step). This mark supplies the scheduling assumption for the termination check.
 
 How does an app drive a process? In the [customer example](Documentation/ModelAuthoring.md#sending-process-actions),
 `try await collect()` followed by `try await finish()` makes the order part of the machine.

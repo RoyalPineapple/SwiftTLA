@@ -184,8 +184,6 @@ package struct VisibleSymbols {
             }
     }
 
-    var progress: FairnessRule<Action> { .weak(.next) }
-
     mutating func nextModule() throws {
         try require(pc == .nextModule)
         if module < moduleCount {

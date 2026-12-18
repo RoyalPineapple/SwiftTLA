@@ -74,7 +74,7 @@ A caller uses three value types.
 - `Action` contains declared actions and their typed parameters.
 
 The method name determines the generated action case. Readers–Writers marks
-`enqueueReadRequest` with `@Action("TryRead", fairness: .weakForEach)` to retain
+`enqueueReadRequest` with `@Fair(.each) @Action("TryRead")` to retain
 the published TLC label.
 
 | Swift machine call | TLC trace |

@@ -5,6 +5,7 @@ import SwiftTLA
 import SwiftTLAMacros
 
 /// Boyer–Moore majority voting, with the upstream MCMajority configuration.
+@Fair
 @TLAModel(named: "Majority")
 package struct MajorityModel {
     package enum Element: CaseIterable {
@@ -41,8 +42,6 @@ package struct MajorityModel {
         }
         nextVote += 1
     }
-
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
 
     @Invariant("TypeOK") var typeOK: Bool {
         votes.count <= maximumLength && nextVote >= 1 && nextVote <= votes.count + 1 && balance >= 0

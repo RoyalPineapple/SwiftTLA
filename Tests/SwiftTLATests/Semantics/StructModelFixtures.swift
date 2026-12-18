@@ -107,7 +107,7 @@ struct StructCountdown {
         count = anyOf(0...start)
     }
 
-    @Action("Tick", fairness: .weak) mutating func tick() throws {
+    @Fair @Action("Tick") mutating func tick() throws {
         try require(count > 0)
         count = count - 1
     }
@@ -138,10 +138,9 @@ struct StructUnfairCountdown {
 }
 
 /// The countdown with weak fairness on the whole model (TLA+ `WF_vars(Next)`): `Done` holds again.
+@Fair
 @TLAModel
 struct StructNextFairCountdown {
-    @Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
     let start: Int
     var count: Int
 
@@ -158,10 +157,8 @@ struct StructNextFairCountdown {
     @Temporal("Done") var done: TemporalProperty { .eventually(count == 0) }
 }
 
-@TLAModel
+@SwiftTLAMacros.Fair @TLAModel
 struct QualifiedNextFairCountdown {
-    @SwiftTLAMacros.Fairness var progress: FairnessRule<Action> { .weak(.next) }
-
     let start: Int
     var count: Int
 

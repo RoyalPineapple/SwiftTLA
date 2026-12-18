@@ -32,7 +32,7 @@ package struct PrisonersModel {
 
     @Assumption var validPopulation: Bool { prisoners.contains(designatedCounter) && prisoners.count > 1 }
 
-    @Action("CounterStep", fairness: .weak) mutating func countSignalOrFlipSwitchB() {
+    @Fair @Action("CounterStep") mutating func countSignalOrFlipSwitchB() {
         if switchAUp {
             switchAUp = false
             count += 1
@@ -41,7 +41,7 @@ package struct PrisonersModel {
         }
     }
 
-    @Action("NonCounterStep", fairness: .weakForEach)
+    @Fair(.each) @Action("NonCounterStep")
     mutating func signalCounterOrFlipSwitchB(@In(\Self.otherPrisoners) prisoner: PrisonerID) {
         if !switchAUp && timesSwitched[prisoner]! < 2 {
             switchAUp = true

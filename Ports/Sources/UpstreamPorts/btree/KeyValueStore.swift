@@ -102,7 +102,7 @@ package struct KeyValueStoreModel {
         phase = .ready
     }
 
-    @Action("DeleteReq", fairness: .weak, on: \Self.operation) mutating func deleteRequest(@In(\Self.keys) key: Atom) throws {
+    @Fair(on: \Self.operation) @Action("DeleteReq") mutating func deleteRequest(@In(\Self.keys) key: Atom) throws {
         try require(phase == .ready)
         operation = .delete
         arguments = Arguments.second([key])

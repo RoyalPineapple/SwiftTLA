@@ -35,7 +35,7 @@ package struct GlowingProductModel {
     var hybrids: Int { longHybrid + shortHybrid + tinyHybrid }
     var doubles: Int { longLongDouble + shortLongDouble + tinyShortDouble + product }
 
-    @Action("heat", fairness: .weak) mutating func heat() throws {
+    @Fair @Action("heat") mutating func heat() throws {
         try require(tee == "Hot" && (stage == "init" || stage == "extended"))
         stage = "denatured"
         tee = "TooHot"
@@ -52,13 +52,13 @@ package struct GlowingProductModel {
         product = 0
     }
 
-    @Action("cool", fairness: .weak) mutating func cool() throws {
+    @Fair @Action("cool") mutating func cool() throws {
         try require(tee == "TooHot" && stage == "denatured")
         tee = "Hot"
         stage = "ready"
     }
 
-    @Action("anneal", fairness: .weak) mutating func anneal() throws {
+    @Fair @Action("anneal") mutating func anneal() throws {
         try require(tee == "Hot" && stage == "ready")
         let long = try oneOf(0...longTemplate)
         let short = try oneOf(0...shortTemplate)
@@ -76,7 +76,7 @@ package struct GlowingProductModel {
         tinyHybrid += tiny
     }
 
-    @Action("extend", fairness: .weak) mutating func extend() throws {
+    @Fair @Action("extend") mutating func extend() throws {
         try require(tee == "Warm" && stage == "annealed")
         stage = "extended"
         cycle += 1
