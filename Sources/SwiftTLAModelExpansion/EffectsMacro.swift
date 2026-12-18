@@ -155,10 +155,11 @@ extension EffectsExpansion {
                 private init() {}
                 \(wireNames.map { "\(access)static var `\($0)`: Effect { Effect() }" }.joined(separator: "\n"))
             }
-            /// Every effect of the family, one requirement each. A system declares a type of this protocol for each
-            /// member, with a member for each effect its wiring names, so Swift names an effect the wiring leaves out.
+            /// Every effect of the family, one associated type each. A system declares a type of this protocol for
+            /// each member, with `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member, so
+            /// Swift names an effect the wiring leaves out.
             \(access)protocol _EveryEffect {
-                \(wireNames.map { "static var `\($0)`: Swift.Void { get }" }.joined(separator: "\n"))
+                \(wireNames.map { "associatedtype `\($0)`: SwiftTLA.SystemNameMark" }.joined(separator: "\n"))
             }
             /// The values each effect carries, in order, for the wires of a system.
             @dynamicMemberLookup

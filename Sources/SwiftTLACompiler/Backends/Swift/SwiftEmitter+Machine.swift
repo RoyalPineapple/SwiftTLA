@@ -212,6 +212,7 @@ extension SwiftEmitter {
         return try nativeDeclarations("""
         public typealias SystemModel = \(model.typeName)
         public typealias SystemEffects = \(effects)
+        \(try systemActionsSource())
         @_documentation(visibility: internal)
         public func _systemStep() throws -> (member: Self, requests: [SwiftTLA.TransitionEffectObservation]) {
             \(step)
@@ -221,6 +222,59 @@ extension SwiftEmitter {
             try Self._authoredModel(_execution)
         }
         """)
+    }
+
+    /// The model's actions, as a model holding it names them (`SystemMemberMachine.SystemActions`): a `SystemAction`
+    /// for each action without arguments, and for each action with arguments a call type with the action's own labels
+    /// and types, which a wired model holding the model lifts into its own `Action`, and a static name that a
+    /// `Passthrough` line finds.
+    private func systemActionsSource() throws -> String {
+        var entries: [String] = [], names: [String] = [], calls: [String] = []
+        for api in model.api.actions {
+            let name = api.swiftIdentifier
+            let bindings = api.bindings.filter(\.isPublic)
+            guard !bindings.isEmpty else {
+                entries.append("public var \(name): SwiftTLA.SystemAction<Action> { .init(Action.\(name)) }")
+                continue
+            }
+            let call = "_SystemCall_" + name.replacingOccurrences(of: "`", with: "")
+            var parameters: [String] = [], arguments: [String] = []
+            for (position, binding) in bindings.enumerated() {
+                let type = try swiftType(program.bindingTypes[binding.binder]!)
+                parameters.append("\(binding.swiftIdentifier) _a\(position): \(type)")
+                arguments.append("\(binding.argumentPrefix)_a\(position)")
+            }
+            entries.append("""
+            public var \(name): \(call)<Action> {
+                .init(_lift: SwiftTLA.SystemLift(matching: { if case .\(name) = $0 { true } else { false } }))
+            }
+            """)
+            names.append("public static var \(name): Self { Self() }")
+            calls.append("""
+            /// `\(name)` with its arguments, as the action of a model that holds this one.
+            public struct \(call)<Result>: SwiftTLA.SystemActionCall {
+                public let _lift: SwiftTLA.SystemLift<Action, Result>
+                public func callAsFunction(\(parameters.joined(separator: ", "))) -> Result {
+                    _lift.wrap(Action.\(name)(\(arguments.joined(separator: ", "))))
+                }
+                public func _lifted<Outer>(_ wrap: @escaping @Sendable (Result) -> Outer,
+                                           _ unwrap: @escaping @Sendable (Outer) -> Result?) -> \(call)<Outer> {
+                    .init(_lift: _lift.lifted(wrap, unwrap))
+                }
+            }
+            """)
+        }
+        return """
+        /// The model's actions, as a model holding it names them.
+        @dynamicMemberLookup
+        public struct SystemActions: Sendable {
+            public init() {}
+            \(entries.joined(separator: "\n"))
+            public subscript(dynamicMember _: Swift.String) -> SwiftTLA.SystemNoAction { SwiftTLA.SystemNoAction() }
+            \(names.joined(separator: "\n"))
+        }
+        \(calls.joined(separator: "\n"))
+        """
     }
 
     private mutating func machineBody(nested: Bool) throws -> [DeclSyntax] {

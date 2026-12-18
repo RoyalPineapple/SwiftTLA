@@ -194,4 +194,132 @@ struct NestedWiredModelTests {
         #expect(result.status == 0, "\(result.output)")
         #expect(result.output.contains("states: "), "\(result.output)")
     }
+
+    // MARK: - A passed-through action with arguments
+
+    /// The states and transitions of a checked machine whose only field is the recorder's `last`.
+    private func countStatesAndTransitions<Machine: StateMachine>(_ machine: Machine) throws -> (states: Int, transitions: Int) {
+        let report = try machine.checkReport(properties: [], checkDeadlock: false, maximumStates: 1_000)
+        guard case .exhausted(let graph) = report.outcome else {
+            Issue.record("exploration did not finish:\n\(report)")
+            return (0, 0)
+        }
+        return (graph.transitions.count, graph.transitions.values.reduce(0) { $0 + $1.count })
+    }
+
+    @Test("A passed-through action keeps its arguments: sent from outside, checked over the member's own domain")
+    func passthroughWithArguments() throws {
+        // The hand count. The recorder's only field `last` starts at 0, and `record(value:)` sets it to a value of
+        // 0...2 from any state: three states (last = 0, 1, 2), and from each three transitions, one for each value,
+        // a self-loop included: nine. The box adds no state and no step: it has no wire.
+        let alone = try countStatesAndTransitions(Recorder.Machine.makeMachine())
+        let boxed = try countStatesAndTransitions(RecorderBox.Interleaving.makeMachine())
+        #expect(alone.states == 3 && alone.transitions == 9)
+        #expect(boxed.states == 3 && boxed.transitions == 9)
+
+        var box = try RecorderBox.Interleaving.makeMachine()
+        #expect(try box.isEnabled(.record(value: 2)))
+        #expect(try !box.isEnabled(.record(value: 3)))
+        try box.send(.record(value: 2))
+        #expect(try box._systemModel().recorder.last == 2)
+        #expect(try box.formalCall(for: .record(value: 2)) == FormalActionCall(name: "record", arguments: [.int(2)]))
+        #expect(try box.actionCandidates().count == 3)
+        // A trace shows the public name and the arguments.
+        #expect("\(RecorderBox.Interleaving.Action.record(value: 1))" == "record(value: 1)")
+    }
+
+    @Test("A passed-through action with arguments takes the name as: gives it")
+    func renamedPassthroughWithArguments() throws {
+        var box = try RenamedRecorderBox.Interleaving.makeMachine()
+        try box.send(.store(value: 1))
+        #expect(try box._systemModel().recorder.last == 1)
+        #expect(try box.formalCall(for: .store(value: 1)) == FormalActionCall(name: "store", arguments: [.int(1)]))
+        #expect("\(RenamedRecorderBox.Interleaving.Action.store(value: 1))" == "store(value: 1)")
+        let renamed = try countStatesAndTransitions(RenamedRecorderBox.Interleaving.makeMachine())
+        #expect(renamed.states == 3 && renamed.transitions == 9)
+    }
+
+    @Test("A passed-through action with arguments crosses two walls with its arguments")
+    func passthroughWithArgumentsTwoWallsOut() throws {
+        // The same three states and nine transitions: neither wall adds a state or a step.
+        let shelved = try countStatesAndTransitions(RecorderShelf.Interleaving.makeMachine())
+        #expect(shelved.states == 3 && shelved.transitions == 9)
+
+        var shelf = try RecorderShelf.Interleaving.makeMachine()
+        try shelf.send(.keep(value: 2))
+        #expect(try shelf._systemModel().box.recorder.last == 2)
+        #expect(try shelf.formalCall(for: .keep(value: 2)) == FormalActionCall(name: "keep", arguments: [.int(2)]))
+        #expect("\(RecorderShelf.Interleaving.Action.keep(value: 0))" == "keep(value: 0)")
+        #expect(RecorderShelf.Interleaving.Action.keep(value: 0)
+            == ._input_keep(._input_record(.record(value: 0))))
+    }
+
+    // MARK: - Every passed-through effect of a wired member is named
+
+    /// The members of `Home` in a file of their own: a wired `Handset` that passes the phone's request out as
+    /// `request`, and passes the phone's actions `tapPair` and `paired` through.
+    private static let handsetMembers = """
+        import SwiftTLA
+        import SwiftTLAMacros
+
+        @Effects enum PhoneOut: Hashable, Sendable { case pairRequest }
+        @Effects enum DeviceOut: Hashable, Sendable { case accepted }
+
+        \(WiredSystemSourceFixture.phone)
+
+        \(WiredSystemSourceFixture.device)
+
+        @TLAModel
+        struct Handset {
+            private(set) var phone = Phone()
+
+            @Wiring var wires: Wires<Self> {
+                Passthrough(\\.phone, .tapPair)
+                Passthrough(\\.phone, .pairRequest, as: "request")
+                Passthrough(\\.phone, .paired)
+            }
+        }
+        """
+
+    /// Compiles `Home`, holding the handset and the device, with `wires`.
+    private func typeCheckHome(wires: String) throws -> (status: Int32, output: String) {
+        let system = """
+            import SwiftTLA
+            import SwiftTLAMacros
+
+            @TLAModel
+            struct Home {
+                private(set) var handset = Handset()
+                private(set) var device = Device()
+
+                @Wiring var wires: Wires<Self> {
+                    \(wires)
+                }
+            }
+            """
+        return try runExternalGeneratedConsumer(files: [("Members.swift", Self.handsetMembers), ("System.swift", system),
+            ("Client.swift", "@main struct Client { static func main() {} }")], run: false)
+    }
+
+    @Test("Checked by Swift: a model names every effect that a wired member passes out, and need not name its actions")
+    func forgottenEffectOfWiredMember() throws {
+        let forgotten = try typeCheckHome(wires: """
+            Wire(\\.device, .accepted, to: \\.handset, .paired)
+            Passthrough(\\.handset, .tapPair)
+            """)
+        #expect(forgotten.status != 0, "\(forgotten.output)")
+        #expect(forgotten.output.contains("error:") && forgotten.output.contains("_EveryEffect")
+            && forgotten.output.contains("'request'"), "\(forgotten.output)")
+        // Each of the three words names it. The handset's action `paired` is named by the wire into it, and its
+        // action `tapPair` by a passthrough; neither is an effect the model must name.
+        for word in ["Wire(\\.handset, .request, to: \\.device, .pairRequested)", "Passthrough(\\.handset, .request)",
+                     "Ignored(\\.handset, .request)"] {
+            let named = try typeCheckHome(wires: """
+                \(word)
+                Wire(\\.device, .accepted, to: \\.handset, .paired)
+                Passthrough(\\.handset, .tapPair)
+                """)
+            #expect(named.status == 0, "\(word)\n\(named.output)")
+        }
+    }
 }

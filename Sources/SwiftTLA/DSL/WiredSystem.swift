@@ -92,6 +92,12 @@ public struct Passthrough<System>: Sendable {
     public init<Member: SystemMemberModel>(_ member: KeyPath<System, Member>, _ action: Member.Machine.Action,
                                            as name: String? = nil) {}
 
+    /// Passes the member's action with arguments through: `Passthrough(\.meter, .record)`. The system's action takes
+    /// the same arguments: `.record(value: 2)`. Swift finds `.record` among the member's `SystemActions`, which name
+    /// only its actions with arguments.
+    public init<Member: SystemMemberModel>(_ member: KeyPath<System, Member>, _ action: Member.Machine.SystemActions,
+                                           as name: String? = nil) {}
+
     /// Passes the member's effect through: `Passthrough(\.device, .accepted)` or with `as: "paired"`.
     public init<Member: SystemMemberModel>(_ member: KeyPath<System, Member>, _ effect: Member.Machine.SystemEffects.Effect,
                                            as name: String? = nil) {}
@@ -117,22 +123,85 @@ public enum WiringBuilder<System> {
     public static func buildBlock(_: Wires<System>...) -> Wires<System> { Wires() }
 }
 
-/// What a `Passthrough` line names, as the generated `Action` of a system declares it: the system's action `input`
-/// for a member's action. `@TLAModel` writes `public static let name = _systemInput(...)` for every passthrough, and
-/// Swift picks this overload or the one for an effect, so only a passed-through action is an `Action`.
-@_documentation(visibility: internal)
-public func _systemInput<Action: Hashable & Sendable, Member: SystemMemberModel>(
-    _ input: Action, _: Member.Type, _: Member.Machine.Action
-) -> Action {
-    input
+/// What a model's member names for each of its actions, as `SystemMemberMachine.SystemActions` declares them, for a
+/// model holding it: a member's action, without arguments, is a `SystemAction`; an action with arguments is a call that
+/// takes them (`SystemActionCall`); any other name, such as an effect, is `SystemNoAction`. A wired model lifts the
+/// entry of each `Passthrough` line into its own `Action`, so that the name works the same at every depth.
+///
+/// `@TLAModel` writes, for each passthrough, `Member.Machine.SystemActions().name._lifted(...)`, and Swift picks what it
+/// is: the macro reads only the wired model's own syntax.
+public struct SystemAction<Action: Sendable>: Sendable {
+    /// The action of the model that holds the table.
+    public let action: Action
+
+    public init(_ action: Action) {
+        self.action = action
+    }
+
+    /// The same action, as the case `wrap` of a model holding it.
+    public func _lifted<Outer>(_ wrap: @escaping @Sendable (Action) -> Outer,
+                               _: @escaping @Sendable (Outer) -> Action?) -> SystemAction<Outer> {
+        SystemAction<Outer>(wrap(action))
+    }
+
+    /// What a wired model's `Action` declares for the name: the action itself.
+    public var _value: Action { action }
 }
 
-/// What a `Passthrough` line names when it is a member's effect: an effect of the system, not one of its actions.
-@_documentation(visibility: internal)
-public func _systemInput<Action: Hashable & Sendable, Member: SystemMemberModel>(
-    _: Action, _: Member.Type, _: Member.Machine.SystemEffects.Effect
-) -> SystemEffectName {
-    SystemEffectName()
+/// An action with arguments, as a model's `SystemActions` names it: called with the arguments, it gives the action
+/// of the model that holds the table. The member's macro writes one type of it for each such action, with the action's
+/// own argument labels and types; `_lift` carries it to the `Action` of each model that passes it through.
+public protocol SystemActionCall: Sendable {
+    /// The action type of the model that declares the action.
+    associatedtype Base
+    /// The action type of the model that holds the table.
+    associatedtype Result
+    var _lift: SystemLift<Base, Result> { get }
+}
+
+extension SystemActionCall {
+    /// What a wired model's `Action` declares for the name: the call itself, `.record(value: 2)`.
+    public var _value: Self { self }
+}
+
+/// How an action of the model that declares it becomes an action of a model that holds it, any number of walls out,
+/// and which actions of the holder are of that kind: `record(value:)` at every value.
+public struct SystemLift<Base, Result>: Sendable {
+    /// The holder's action for the declaring model's action.
+    public let wrap: @Sendable (Base) -> Result
+    /// Whether the holder's action is one of this kind.
+    public let matches: @Sendable (Result) -> Bool
+
+    /// The declaring model's own actions of one kind: those `matching` accepts.
+    public init(matching: @escaping @Sendable (Base) -> Bool) where Base == Result {
+        wrap = { $0 }
+        matches = matching
+    }
+
+    private init(wrap: @escaping @Sendable (Base) -> Result, matches: @escaping @Sendable (Result) -> Bool) {
+        self.wrap = wrap
+        self.matches = matches
+    }
+
+    /// The same kind, one wall further out: `wrap` puts a holder's action in the outer model's, `unwrap` takes it out.
+    public func lifted<Outer>(_ outer: @escaping @Sendable (Result) -> Outer,
+                              _ unwrap: @escaping @Sendable (Outer) -> Result?) -> SystemLift<Base, Outer> {
+        let wrap = self.wrap, matches = self.matches
+        return SystemLift<Base, Outer>(wrap: { outer(wrap($0)) }, matches: { unwrap($0).map(matches) ?? false })
+    }
+}
+
+/// A name that is no action of the model whose `SystemActions` is asked: an effect, as a wired model's `Passthrough`
+/// line may name.
+public struct SystemNoAction: Sendable {
+    public init() {}
+
+    /// No action, one wall further out.
+    public func _lifted<Inner, Outer>(_: @escaping @Sendable (Inner) -> Outer,
+                                      _: @escaping @Sendable (Outer) -> Inner?) -> SystemNoAction { self }
+
+    /// What a wired model's `Action` declares for the name: no action, which the outside cannot send.
+    public var _value: SystemEffectName { SystemEffectName() }
 }
 
 /// A passed-through effect, as the system's `Action` names it: an output of the system, which the outside cannot send.
@@ -140,26 +209,91 @@ public struct SystemEffectName: Hashable, Sendable {
     fileprivate init() {}
 }
 
-/// What a `Passthrough` line names, as the generated effect family of a wired model declares it: the family's effect
-/// `output` for a member's effect. `@TLAModel` writes `public static let name = _systemOutput(Effect(), ...)` for every
-/// passthrough, and Swift picks this overload or the one for an action, so only a passed-through effect is an `Effect`
-/// of the wired model, which a model holding it can wire, pass through or ignore.
+/// The name of a passthrough that is an action with arguments, as a wired model's `SystemActions` declares it: `.name`
+/// in a `Passthrough` line of a model holding it. Only an action with arguments is a `SystemActions` value: a name
+/// without arguments is the member's `Action`, and an effect its `Effect`.
 @_documentation(visibility: internal)
-public func _systemOutput<Effect: Sendable, Member: SystemMemberModel>(
-    _ output: Effect, _: Member.Type, _: Member.Machine.SystemEffects.Effect
-) -> Effect {
+public func _systemActionName<Table, Call: SystemActionCall>(_ table: Table, _: Call) -> Table {
+    table
+}
+
+/// A passthrough of an action without arguments is named by the member's `Action`: no `SystemActions` value.
+@_documentation(visibility: internal)
+public func _systemActionName<Table, Action>(_: Table, _: SystemAction<Action>) -> SystemNoAction {
+    SystemNoAction()
+}
+
+/// A passthrough of an effect is named by the member's `Effect`: no `SystemActions` value.
+@_documentation(visibility: internal)
+public func _systemActionName<Table>(_: Table, _: SystemNoAction) -> SystemNoAction {
+    SystemNoAction()
+}
+
+/// What a `Passthrough` line names, as the generated effect family of a wired model declares it: the family's effect
+/// `output` when the member's `SystemActions` has no action of the name. `@TLAModel` writes
+/// `public static let name = _systemOutput(Effect(), Member.Machine.SystemActions().name)` for every passthrough, so
+/// only a passed-through effect is an `Effect` of the wired model, which a model holding it can wire, pass through or
+/// ignore.
+@_documentation(visibility: internal)
+public func _systemOutput<Effect>(_ output: Effect, _: SystemNoAction) -> Effect {
     output
 }
 
 /// What a `Passthrough` line names when it is a member's action: an action of the wired model, not one of its effects.
 @_documentation(visibility: internal)
-public func _systemOutput<Effect: Sendable, Member: SystemMemberModel>(
-    _: Effect, _: Member.Type, _: Member.Machine.Action
-) -> SystemInputName {
+public func _systemOutput<Effect, Action>(_: Effect, _: SystemAction<Action>) -> SystemInputName {
     SystemInputName()
 }
 
-/// A passed-through action, as the effect family of a wired model names it: an input, which no wire can carry.
-public struct SystemInputName: Hashable, Sendable {
+/// What a `Passthrough` line names when it is a member's action with arguments.
+@_documentation(visibility: internal)
+public func _systemOutput<Effect, Call: SystemActionCall>(_: Effect, _: Call) -> SystemInputName {
+    SystemInputName()
+}
+
+/// A passed-through action, as the effect family of a wired model names it: an input, which no wire can carry, and
+/// which a model holding it need not name in its wiring.
+public struct SystemInputName: Hashable, Sendable, SystemOutputKind {
+    public typealias _Unnamed = SystemNamed
+
     fileprivate init() {}
+}
+
+// The check that a model names every effect of its members (`_EveryEffect`). The family of a member declares a
+// protocol with one associated type for each name, and a model holding it declares a type of that protocol with
+// `typealias name = SwiftTLA.SystemNamed` for each name its wiring gives the member. A name the holder leaves out
+// takes the protocol's default: `SystemNamed` for a passed-through action, which the holder need not name, and
+// `SystemUnnamedEffect` for an effect, which is no `SystemNameMark`, so Swift reports the missing name. The family of
+// a model of `@Action` steps lists only its effects, with no default.
+
+/// A name that a model's wiring gives a member.
+public protocol SystemNameMark {}
+
+/// What a model holding a member declares for each name its wiring gives the member.
+public enum SystemNamed: SystemNameMark {}
+
+/// The default of a wired model's passed-through effect: not a `SystemNameMark`, so a model holding it must name it.
+public enum SystemUnnamedEffect {}
+
+/// What a passthrough of a wired model is, as its effect family declares it: an effect (the family's `Effect`) or an
+/// action (`SystemInputName`). `_Unnamed` is the default of the name in `_EveryEffect`.
+public protocol SystemOutputKind {
+    associatedtype _Unnamed
+}
+
+/// Tells Swift what a passthrough of a wired model is, from the type of its `Effect` member: `@TLAModel` writes one
+/// type of it for each passthrough, `static let value = Effect.name`, and the default of the name in `_EveryEffect` is
+/// `Probe.Kind._Unnamed`.
+public protocol _SystemOutputProbe {
+    associatedtype Kind: SystemOutputKind
+    static var value: Kind { get }
+}
+
+/// How the trace of a system shows a passed-through action: its public name with the member's arguments,
+/// `record(value: 2)`.
+@_documentation(visibility: internal)
+public func _systemPassthroughDescription(_ name: String, _ action: some Sendable) -> String {
+    let text = String(describing: action)
+    guard let open = text.firstIndex(of: "(") else { return name }
+    return name + text[open...]
 }

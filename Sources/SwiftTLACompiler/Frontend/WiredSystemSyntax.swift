@@ -89,7 +89,9 @@ package enum WiredSystemSyntax {
     }
 
     /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
-    private static let generatedNames: Set<String> = ["Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem"]
+    private static let generatedNames: Set<String> = [
+        "Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem", "SystemActions"
+    ]
 
     /// The names of the checks every system with wires has.
     package static let builtInCheckNames: Set<String> = [PairedMachines.overfillCheckName, PairedMachines.unacceptedCheckName]
@@ -190,9 +192,9 @@ package enum WiredSystemSyntax {
             [PairedMachines.deliveryStepName(from: wire.senderHandle, effect: wire.effect)]
                 + (wire.unaccepted == .discard ? [PairedMachines.discardStepName(from: wire.senderHandle, effect: wire.effect)] : [])
         })
-        publicNames.insert(inputCaseName)
         publicNames.formUnion(members.map { insideCaseName($0.handle) })
-        for line in passthroughs where !publicNames.insert(line.publicName).inserted {
+        for line in passthroughs where !publicNames.insert(line.publicName).inserted
+            || !publicNames.insert(inputCaseName(line.publicName)).inserted {
             throw SourceParseDiagnostic(message: "The name '\(line.publicName)' is used twice in '\(system.name.text)'. "
                 + "Give the passthrough another name with as: \"name\".", source: line.call)
         }
@@ -200,8 +202,8 @@ package enum WiredSystemSyntax {
             source: Syntax(wiring))
     }
 
-    /// The case of a system's `Action` that holds a passed-through action, by the number of its passthrough line.
-    package static let inputCaseName = "_input"
+    /// The case of a system's `Action` that holds the member's action that the passthrough `publicName` passes through.
+    package static func inputCaseName(_ publicName: String) -> String { "_input_" + publicName }
 
     /// The case of a system's `Action` that holds an inside step of the member `handle`, as the member's own action.
     package static func insideCaseName(_ handle: String) -> String { "_inside_" + handle }

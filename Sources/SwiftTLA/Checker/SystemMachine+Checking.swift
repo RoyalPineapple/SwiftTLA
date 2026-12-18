@@ -70,9 +70,13 @@ extension SystemMachine {
         return try successors(checking: &context)
     }
 
-    /// Each passed-through action, then each delivery and discard, then the actions of each member's inside steps.
+    /// Each passed-through action, at each of the member's arguments, then each delivery and discard, then the actions
+    /// of each member's inside steps.
     public func actionCandidates() throws -> [Action] {
-        var result = Spec.passthroughs.compactMap { $0.input?.action }
+        var result: [Action] = []
+        for passthrough in Spec.passthroughs {
+            result += try passthrough.input?.candidates(snapshot.members[passthrough.member]) ?? []
+        }
         for wire in Spec.wires {
             result.append(wire.delivery)
             if let discard = wire.discard { result.append(discard) }
@@ -94,8 +98,10 @@ extension SystemMachine {
                 return FormalActionCall(name: PairedMachines.discardStepName(from: sender, effect: wire.effect))
             }
         }
-        if let passthrough = Spec.passthroughs.first(where: { $0.input?.action == action }) {
-            return FormalActionCall(name: passthrough.name)
+        for passthrough in Spec.passthroughs {
+            if let arguments = try passthrough.input?.arguments(snapshot.members[passthrough.member], action) {
+                return FormalActionCall(name: passthrough.name, arguments: arguments)
+            }
         }
         for (index, member) in members.enumerated() {
             if let call = try member.formalCall(snapshot.members[index], action) { return call }
@@ -301,6 +307,7 @@ extension SystemMachine {
 extension SystemMachine: SystemMemberMachine {
     public typealias SystemModel = Spec.Model
     public typealias SystemEffects = Spec.SystemEffects
+    public typealias SystemActions = Spec.SystemActions
 
     /// A system's state holds no requests: the requests of its steps are their outputs.
     public func _systemStep() throws -> (member: Self, requests: [TransitionEffectObservation]) {

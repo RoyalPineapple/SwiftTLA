@@ -84,3 +84,43 @@ struct TickBox {
         Passthrough(\.counting, .advance)
     }
 }
+
+/// A model whose one action takes an argument from a domain of three values.
+@TLAModel
+struct Recorder {
+    fileprivate(set) var last = 0
+
+    @Action mutating func record(@In(0...2) value: Int) {
+        last = value
+    }
+}
+
+/// Passes the recorder's action with its argument through: the box's action is `.record(value:)`.
+@TLAModel
+struct RecorderBox {
+    private(set) var recorder = Recorder()
+
+    @Wiring var wires: Wires<Self> {
+        Passthrough(\.recorder, .record)
+    }
+}
+
+/// The same, under another name: `.store(value:)`.
+@TLAModel
+struct RenamedRecorderBox {
+    private(set) var recorder = Recorder()
+
+    @Wiring var wires: Wires<Self> {
+        Passthrough(\.recorder, .record, as: "store")
+    }
+}
+
+/// The box's passed-through action, passed through once more and renamed: `.keep(value:)`, two walls out.
+@TLAModel
+struct RecorderShelf {
+    private(set) var box = RecorderBox()
+
+    @Wiring var wires: Wires<Self> {
+        Passthrough(\.box, .record, as: "keep")
+    }
+}

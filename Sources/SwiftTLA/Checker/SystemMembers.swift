@@ -22,6 +22,10 @@ public protocol SystemMemberMachine: StateMachine {
     /// The model's effect family, as `@Effects` writes it, `NoWiredEffects`, or a wired model's passed-through
     /// effects. A wire names its effects here.
     associatedtype SystemEffects: WiredEffects
+    /// The model's actions, as a model holding it names them: an instance member for each action (`SystemAction`, or a
+    /// `SystemActionCall` for an action with arguments) and a static member of its own type for each action with
+    /// arguments, which a `Passthrough` line names.
+    associatedtype SystemActions
     static func initialMachines() throws -> [Self]
     /// The number of the member's inside steps, numbered from 1.
     @_documentation(visibility: internal)
@@ -72,6 +76,8 @@ public protocol SystemSpecification: Sendable {
     associatedtype Model
     /// The system's effects: one for each passed-through effect. A model holding the system wires them.
     associatedtype SystemEffects: WiredEffects
+    /// The system's passed-through actions, as a model holding the system names them.
+    associatedtype SystemActions
     /// The system's actions: one for each passed-through action, the deliveries and discards of its wires, and the
     /// inside steps of each member, under the member's role.
     associatedtype Action: Hashable & Sendable
@@ -94,14 +100,15 @@ extension SystemSpecification {
     /// Every claim of every member, under its role. A member without claims adds none.
     public static var memberProperties: [Property] { members.flatMap(\.properties) }
 
-    /// The outside inputs of the system at `states`: each step of each passed-through action, with the box it steps.
+    /// The outside inputs of the system at `states`: each step of each passed-through action, at each of the
+    /// member's arguments, with the box it steps.
     static func inputs(at states: [SystemMemberState]) throws
         -> [(action: Action, box: Int, step: SystemMemberStep)] {
         var result: [(action: Action, box: Int, step: SystemMemberStep)] = []
         for passthrough in passthroughs {
             guard let input = passthrough.input else { continue }
-            for step in try input.steps(states[passthrough.member]) {
-                result.append((action: input.action, box: passthrough.member, step: step))
+            for (action, step) in try input.steps(states[passthrough.member]) {
+                result.append((action: action, box: passthrough.member, step: step))
             }
         }
         return result
@@ -109,8 +116,8 @@ extension SystemSpecification {
 
     /// `queues` with each of `requests`, made by a step of the member at `box`, at the end of its wire's queue, and
     /// the passed-through requests, under their public names, as the step's outputs. A request no line carries is an
-    /// ignored effect, and is dropped: Swift checks that the wiring names every effect of a model of `@Action` steps.
-    /// It does not yet for a wired member's passed-through effects (see CheckingMachinesTogether.md, "Nesting").
+    /// ignored effect, and is dropped: Swift checks that the wiring names every effect of every member, also the
+    /// passed-through effects of a wired member (`_EveryEffect`).
     static func route(_ requests: [TransitionEffectObservation], from box: Int,
                       onto queues: [[TransitionEffectObservation]])
         -> (queues: [[TransitionEffectObservation]], outputs: [TransitionEffectObservation]) {
@@ -318,8 +325,8 @@ public struct SystemMember<Spec: SystemSpecification>: Sendable {
             /// the system's action passes through.
             @Sendable func memberStep(_ selected: Spec.Action) -> Machine.Action? {
                 if let inside = memberAction(selected) { return inside }
-                return Spec.passthroughs.first { $0.member == index && $0.input?.action == selected }?.input?
-                    .memberAction as? Machine.Action
+                return Spec.passthroughs.lazy.filter { $0.member == index }
+                    .compactMap { $0.input?.memberAction(selected) as? Machine.Action }.first
             }
             return try state.machine(as: Machine.self).fairnessConditions().map { condition -> Condition in
                 let matches = condition.matches
@@ -444,11 +451,14 @@ public struct SystemWire<Spec: SystemSpecification>: Sendable {
 /// One `Passthrough` line of a system: an action of a member that is an outside input of the system, or an effect of
 /// a member that leaves the system. Neither waits in a queue.
 public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
-    /// A passed-through action: the system's action, the member's action, and the member's steps for it.
+    /// A passed-through action: the system's actions for it at a state of the member, each with the member's step,
+    /// and the member's action in one of them.
     struct Input: Sendable {
-        let action: Spec.Action
-        let memberAction: any Hashable & Sendable
-        let steps: @Sendable (SystemMemberState) throws -> [SystemMemberStep]
+        let steps: @Sendable (SystemMemberState) throws -> [(action: Spec.Action, step: SystemMemberStep)]
+        let candidates: @Sendable (SystemMemberState) throws -> [Spec.Action]
+        let memberAction: @Sendable (Spec.Action) -> (any Hashable & Sendable)?
+        /// The member's arguments of the system's action, for its formal call. Nil for another action.
+        let arguments: @Sendable (SystemMemberState, Spec.Action) throws -> [TLAValue]?
     }
 
     let member: Int
@@ -459,27 +469,66 @@ public struct SystemPassthrough<Spec: SystemSpecification>: Sendable {
     /// The outside input, or nil for an effect.
     let input: Input?
 
-    /// Passes the action `action` of the member at `member` through as the system's action `input`.
+    /// Passes the action of the member at `member` without arguments through as the system's action `action(entry)`.
+    /// `memberAction` takes the member's action out of the system's.
     public init<Model: SystemMemberModel>(
-        member: Int, _: Model.Type, _ action: Model.Machine.Action, written _: String, name: String, input: Spec.Action
+        member: Int, _: Model.Type, _ entry: SystemAction<Model.Machine.Action>, written _: String, name: String,
+        action: @escaping @Sendable (Model.Machine.Action) -> Spec.Action,
+        memberAction: @escaping @Sendable (Spec.Action) -> Model.Machine.Action?
     ) {
         self.member = member
         self.name = name
         effect = nil
-        self.input = Input(action: input, memberAction: action, steps: { state in
-            try memberSteps(of: state.machine(as: Model.Machine.self), for: action)
-        })
+        let own = entry.action, system = action(own)
+        input = Input(steps: { state in
+            try memberSteps(of: state.machine(as: Model.Machine.self), for: own).map { (action: system, step: $0) }
+        }, candidates: { _ in [system] }, memberAction: memberAction, arguments: Self.arguments(Model.self, memberAction))
+    }
+
+    /// Passes the action with arguments of the member at `member` through as the system's actions `action(_:)`: one
+    /// for each of the member's own candidates of the kind, so the system explores the member's argument domain.
+    public init<Model: SystemMemberModel, Call: SystemActionCall>(
+        member: Int, _: Model.Type, _ entry: Call, written _: String, name: String,
+        action: @escaping @Sendable (Model.Machine.Action) -> Spec.Action,
+        memberAction: @escaping @Sendable (Spec.Action) -> Model.Machine.Action?
+    ) where Call.Result == Model.Machine.Action {
+        self.member = member
+        self.name = name
+        effect = nil
+        let matches = entry._lift.matches
+        @Sendable func candidates(_ machine: Model.Machine) throws -> [Model.Machine.Action] {
+            try machine.actionCandidates().filter(matches)
+        }
+        input = Input(steps: { state in
+            let machine = try state.machine(as: Model.Machine.self)
+            return try candidates(machine).flatMap { own in
+                try memberSteps(of: machine, for: own).map { (action: action(own), step: $0) }
+            }
+        }, candidates: { state in
+            try candidates(state.machine(as: Model.Machine.self)).map(action)
+        }, memberAction: memberAction, arguments: Self.arguments(Model.self, memberAction))
     }
 
     /// Passes the effect written `written` of the member at `member` through as the system's effect `name`.
     public init<Model: SystemMemberModel>(
-        member: Int, _: Model.Type, _: Model.Machine.SystemEffects.Effect, written: String, name: String,
-        input _: Spec.Action
+        member: Int, _: Model.Type, _: SystemNoAction, written: String, name: String,
+        action _: @escaping @Sendable (Model.Machine.Action) -> Spec.Action,
+        memberAction _: @escaping @Sendable (Spec.Action) -> Model.Machine.Action?
     ) {
         self.member = member
         self.name = name
         effect = written
         input = nil
+    }
+
+    /// The member's arguments of a system's action that passes one of its actions through.
+    private static func arguments<Model: SystemMemberModel>(
+        _: Model.Type, _ memberAction: @escaping @Sendable (Spec.Action) -> Model.Machine.Action?
+    ) -> @Sendable (SystemMemberState, Spec.Action) throws -> [TLAValue]? {
+        { state, action in
+            guard let own = memberAction(action) else { return nil }
+            return try state.machine(as: Model.Machine.self).formalCall(for: own).arguments
+        }
     }
 }
 
