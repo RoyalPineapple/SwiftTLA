@@ -149,6 +149,20 @@ public func _authoredPositions<Locations: Sequence, Member: Hashable, Location, 
     return positions
 }
 
+/// `_authoredPositions` for a family whose members the machine stores in a type of its own, such as an enum with no raw
+/// type. `key` gives the stored key of a member, as a step computes it.
+@_documentation(visibility: internal)
+@inlinable
+public func _authoredPositions<Stored: Hashable, Member: FiniteTLAValueDomain, Location, Position>(
+    _ locations: [Stored: Location], _ position: (Location) -> Position, key: (Member) -> Stored
+) -> [Member: Position] {
+    var positions: [Member: Position] = [:]
+    for member in Member.finiteValues {
+        if let location = locations[key(member)] { positions[member] = position(location) }
+    }
+    return positions
+}
+
 /// `_authoredPositions` for a family whose members are an enum that the machine stores by raw value.
 @_documentation(visibility: internal)
 @inlinable
@@ -265,20 +279,20 @@ public func _authoredEffectText(_ text: String) -> _NativeString { _NativeString
 @_documentation(visibility: internal)
 @inlinable
 public func _authoredOneOf<StoredFirst, StoredSecond, First: TLAValueType, Second: TLAValueType>(
-    _ parts: (StoredFirst?, StoredSecond?), _ first: (StoredFirst) throws -> First, _ second: (StoredSecond) throws -> Second
-) rethrows -> OneOf<First, Second> {
-    if let part = parts.0 { return .first(try first(part)) }
-    return .second(try second(parts.1!))
+    _ parts: (StoredFirst?, StoredSecond?), _ first: (StoredFirst) -> First, _ second: (StoredSecond) -> Second
+) -> OneOf<First, Second> {
+    if let part = parts.0 { return .first(first(part)) }
+    return .second(second(parts.1!))
 }
 
 /// A generated union from the author's `OneOf`.
 @_documentation(visibility: internal)
 @inlinable
 public func _storedOneOf<First: TLAValueType, Second: TLAValueType, Stored>(
-    _ value: OneOf<First, Second>, _ first: (First) throws -> Stored, _ second: (Second) throws -> Stored
-) rethrows -> Stored {
+    _ value: OneOf<First, Second>, _ first: (First) -> Stored, _ second: (Second) -> Stored
+) -> Stored {
     switch value {
-    case .first(let part): try first(part)
-    case .second(let part): try second(part)
+    case .first(let part): first(part)
+    case .second(let part): second(part)
     }
 }

@@ -388,10 +388,10 @@ struct SwiftEmitter {
         case .oneOf(let first, let second):
             let parts = "{ (union: \(try swiftType(type))) -> (\(try swiftType(first))?, \(try swiftType(second))?) in "
                 + "switch union { case .first(let part): return (part, nil); case .second(let part): return (nil, part) } }(\(value))"
-            return "(try SwiftTLA._authoredOneOf(\(parts), { \(try authoredUnionValue("$0", type: first)) }, "
+            return "(SwiftTLA._authoredOneOf(\(parts), { \(try authoredUnionValue("$0", type: first)) }, "
                 + "{ \(try authoredUnionValue("$0", type: second)) }))"
         case .dictionary(let key, let element) where !storesUnion(key):
-            return "(try \(value).mapValues { \(try authoredUnionValue("$0", type: element)) })"
+            return "(\(value).mapValues { \(try authoredUnionValue("$0", type: element)) })"
         default:
             throw unsupported("a control field that holds a OneOf inside this collection")
         }
@@ -403,10 +403,10 @@ struct SwiftEmitter {
         switch type {
         case .oneOf(let first, let second):
             let name = try swiftType(type)
-            return "(try SwiftTLA._storedOneOf(\(value), { \(name).first(\(try storedUnionValue("$0", type: first))) }, "
+            return "(SwiftTLA._storedOneOf(\(value), { \(name).first(\(try storedUnionValue("$0", type: first))) }, "
                 + "{ \(name).second(\(try storedUnionValue("$0", type: second))) }))"
         case .dictionary(let key, let element) where !storesUnion(key):
-            return "(try \(value).mapValues { \(try storedUnionValue("$0", type: element)) })"
+            return "(\(value).mapValues { \(try storedUnionValue("$0", type: element)) })"
         default:
             throw unsupported("a control field that holds a OneOf inside this collection")
         }

@@ -1455,7 +1455,7 @@ extension SwiftEmitter {
 
     /// Builds the author's struct for one configuration and loads one state into it: its stored properties and, in a
     /// process model, where the process stands. A step and a claim both start from it, so `position` reads the same in both.
-    func authoredModelFunction(configurationParameters: String) throws -> String? {
+    mutating func authoredModelFunction(configurationParameters: String) throws -> String? {
         guard stepsThroughAuthoredMethods, !model.isPair, let authored = model.surface.authoredStruct else { return nil }
         let inputs = authored.inputs.map { "\($0): configuration.`\($0)`" }.joined(separator: ", ")
         // State holds the author's own types, so each property moves as it is.
@@ -1468,8 +1468,18 @@ extension SwiftEmitter {
         if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
            let process = authored.process {
             let slot = "state." + variable(counter.id)
+            // A family whose members the machine stores in another type than the author's finds each member's entry the way
+            // a step does: with the key its position guard reads.
+            var key = ""
+            if process.hasParameter, let turn = process.turns.first,
+               let action = emittedActions.first(where: { authoredMethod(of: $0.id)?.0 == turn.name }) {
+                if let member = action.bindings.first.map({ binder($0.binder) }),
+                   let read = try processKey(of: action, counter: counter.id), read != member {
+                    key = ", key: { \(member) in \(read) }"
+                }
+            }
             load.append("_model._swiftTLAPosition = " + (process.hasParameter
-                ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition)" : "Self._authoredPosition(\(slot))"))
+                ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition\(key))" : "Self._authoredPosition(\(slot))"))
         }
         return """
         private static func _authoredModel(_ state: Snapshot\(configurationParameters)) throws -> \(model.surface.typeName) {
