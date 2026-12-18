@@ -107,7 +107,7 @@ package struct PaxosCommitModel {
         })
         try require(quorum.allSatisfy { acceptor in replies.contains { $0.acc == acceptor } })
         let value = replies.allSatisfy { $0.bal == -1 } ? Outcome.aborted
-            : replies.first { r in replies.allSatisfy { $0.bal <= r.bal } }!.val
+            : choose(from: replies) { r in replies.allSatisfy { $0.bal <= r.bal } }.val
         msgs.insert(.proposal(ins: manager, bal: ballot, val: value))
     }
 

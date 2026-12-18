@@ -39,14 +39,14 @@ package struct SingleLaneBridgeModel {
     }
 
     static func first(_ positions: Set<Int>) -> Int {
-        positions.first(where: { candidate in positions.allSatisfy { position in candidate <= position } })!
+        choose(from: positions) { candidate in positions.allSatisfy { position in candidate <= position } }
     }
 
     static func last(_ positions: Set<Int>) -> Int {
-        positions.first(where: { candidate in positions.allSatisfy { position in candidate >= position } })!
+        choose(from: positions) { candidate in positions.allSatisfy { position in candidate >= position } }
     }
 
-    static func FirstWaitingCar(_ set: Set<Car>) -> Car { set.first(where: { _ in true })! }
+    static func FirstWaitingCar(_ set: Set<Car>) -> Car { choose(from: set) { _ in true } }
 
     static func SeqFromSet(_ set: Set<Car>) -> [Car] {
         func queue(_ remaining: Set<Car>) -> [Car] {

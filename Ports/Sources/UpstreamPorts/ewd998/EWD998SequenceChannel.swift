@@ -117,7 +117,7 @@ package struct EWD998SequenceChannel {
             }
     }
 
-    var tokenPosition: Pair<Int, Int> { tokenPositions.first { _ in true }! }
+    var tokenPosition: Pair<Int, Int> { choose(from: tokenPositions) { _ in true } }
     var token: Token { inbox[tokenPosition.first]![tokenPosition.second].secondValue! }
     var projectedToken: RingToken { RingToken(pos: tokenPosition.first, q: token.q, color: token.color) }
 

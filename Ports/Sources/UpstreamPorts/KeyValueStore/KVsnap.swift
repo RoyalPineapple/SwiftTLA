@@ -74,9 +74,9 @@ package struct KVsnapModel {
 
     private static func sequence(of operations: Set<Operation>) -> [Operation] {
         let end = operations.count + 1
-        let ordering = Dictionary.all(from: 1..<end, to: operations).first(where: { candidate in
+        let ordering = choose(from: Dictionary.all(from: 1..<end, to: operations)) { candidate in
             Set(candidate.values).count == operations.count
-        })!
+        }
         return (1..<end).map { position in ordering[position]! }
     }
 

@@ -67,9 +67,9 @@ package struct ChameneosModel {
             let waiting = meetingPlace.firstValue!
             let myColor = chameneoses[creature]!.first.firstValue!
             let otherColor = chameneoses[waiting]!.first.firstValue!
-            let newColor = myColor == otherColor ? myColor : Self.initialColors.first(where: { color in
+            let newColor = myColor == otherColor ? myColor : choose(from: Self.initialColors) { color in
                 color != myColor && color != otherColor
-            })!
+            }
             meetingPlace = emptyPlace
             chameneoses[creature] = Pair(first: Color.first(newColor), second: chameneoses[creature]!.second + 1)
             chameneoses[waiting] = Pair(first: Color.first(newColor), second: chameneoses[waiting]!.second + 1)

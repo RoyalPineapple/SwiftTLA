@@ -85,11 +85,11 @@ package struct YoYoAllGraphsModel {
         Self.isDown(message) ? message.firstValue!.sndr : message.secondValue!.sndr
     }
     static func minimum(_ values: Set<Int>) -> Int {
-        values.first { value in values.allSatisfy { other in value <= other } }!
+        choose(from: values) { value in values.allSatisfy { other in value <= other } }
     }
 
     static func value(from sender: Int, in proposals: Set<Message>) -> Int {
-        let proposal = proposals.first { $0.firstValue!.sndr == sender }!
+        let proposal = choose(from: proposals) { $0.firstValue!.sndr == sender }
         return proposal.firstValue!.val
     }
 

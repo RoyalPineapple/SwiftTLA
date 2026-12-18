@@ -191,9 +191,9 @@ package struct MultiCarElevator {
         }
         let eligible = stationary.union(approaching)
         try require(!eligible.isEmpty)
-        let closest = eligible.first(where: { car in eligible.allSatisfy { other in
+        let closest = choose(from: eligible) { car in eligible.allSatisfy { other in
             Self.distance(cars[car]!.floor, call.floor) <= Self.distance(cars[other]!.floor, call.floor)
-        } })!
+        } }
         if stationary.contains(closest) {
             cars[closest]!.floor = call.floor
             cars[closest]!.direction = call.direction

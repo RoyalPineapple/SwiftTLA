@@ -75,7 +75,7 @@ package struct CheckpointCoordinationModel {
             index > replicatedLog[n]!.count || replicatedLog[n]![index - 1] == .noNode
         } })
     }
-    var firstOpen: Int { openIndices.first(where: { i in openIndices.allSatisfy { other in i <= other } })! }
+    var firstOpen: Int { choose(from: openIndices) { i in openIndices.allSatisfy { other in i <= other } } }
     var logValues: Set<Member> { node.union(Set([Member.noNode])) }
 
     init(node: Set<Member>, majority: Int, maxLog: Int, maxNat: Int, incorrectlyReplaceLeaderLease: Bool) {

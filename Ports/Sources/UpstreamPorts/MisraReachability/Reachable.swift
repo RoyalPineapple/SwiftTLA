@@ -32,7 +32,7 @@ package struct ReachableModel {
 
     var root: Set<Node> { Set([start]) }
     var successors: [Node: Set<Node>] {
-        Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 }).first { _ in true }!
+        choose(from: Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 })) { _ in true }
     }
 
     static func followsEdges(_ path: [Node], in graph: [Node: Set<Node>]) -> Bool {

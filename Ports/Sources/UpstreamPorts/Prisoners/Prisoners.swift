@@ -59,7 +59,7 @@ package struct PrisonersModel {
     static func sum(_ counts: [PrisonerID: Int], _ members: Set<PrisonerID>) -> Int {
         func total(_ remaining: Set<PrisonerID>) -> Int {
             guard !remaining.isEmpty else { return 0 }
-            let prisoner = remaining.first(where: { _ in true })!
+            let prisoner = choose(from: remaining) { _ in true }
             return counts[prisoner]! + total(remaining.subtracting(Set([prisoner])))
         }
         return total(members)

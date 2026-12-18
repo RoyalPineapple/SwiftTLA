@@ -76,14 +76,14 @@ package struct NanoBlockchainModel {
 
     private var balances: ClosedRange<Int> { 0...Self.genesisBalance }
     private var keyPair: [Atom: Atom] {
-        Dictionary<Atom, Atom>.all(from: Self.privateKeys, to: Self.publicKeys).first { mapping in
+        choose(from: Dictionary<Atom, Atom>.all(from: Self.privateKeys, to: Self.publicKeys)) { mapping in
             Self.publicKeys.allSatisfy { key in Self.privateKeys.contains { signer in mapping[signer]! == key } }
-        }!
+        }
     }
     private var ownership: [Atom: Atom] {
-        Dictionary<Atom, Atom>.all(from: Self.nodes, to: Self.privateKeys).first { mapping in
+        choose(from: Dictionary<Atom, Atom>.all(from: Self.nodes, to: Self.privateKeys)) { mapping in
             Self.privateKeys.allSatisfy { key in Self.nodes.contains { node in mapping[node]! == key } }
-        }!
+        }
     }
     private var freeHashes: Set<Atom> { hash.filter { h in hashFunction[h]! == Self.unused } }
 
@@ -151,8 +151,8 @@ package struct NanoBlockchainModel {
     private func hashOf(_ b: Block) -> Atom {
         let entry: HashEntry = HashEntry.second(b)
         return hash.contains(where: { h in hashFunction[h]! == entry })
-            ? hash.first { h in hashFunction[h]! == entry }!
-            : freeHashes.first { _ in true }!
+            ? choose(from: hash) { h in hashFunction[h]! == entry }
+            : choose(from: freeHashes) { _ in true }
     }
 
     private mutating func broadcast(_ b: Block, _ signer: Atom) {

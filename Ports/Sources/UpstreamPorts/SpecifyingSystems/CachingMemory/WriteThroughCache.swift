@@ -51,7 +51,7 @@ package struct WriteThroughCacheModel {
             (p, Dictionary(uniqueKeysWithValues: addresses.map { a in (a, noValue) }))
         })
         queue = []
-        memoryInterface = Pair(first: processes.first(where: { _ in true })!, second: Message.second(noValue))
+        memoryInterface = Pair(first: choose(from: processes) { _ in true }, second: Message.second(noValue))
     }
 
     var reads: Set<Request> {
@@ -80,9 +80,9 @@ package struct WriteThroughCacheModel {
         let writesToAddress = Set((0..<queue.count).filter { index in
             written.contains(queue[index].second) && queue[index].second.secondValue!.adr == address
         })
-        return writesToAddress.isEmpty ? memory[address]! : queue[writesToAddress.first(where: { index in
+        return writesToAddress.isEmpty ? memory[address]! : queue[choose(from: writesToAddress) { index in
             writesToAddress.allSatisfy { other in other <= index }
-        })!].second.secondValue!.val
+        }].second.secondValue!.val
     }
 
     // Applying the queued writes in order leaves the last write at each address.

@@ -64,7 +64,7 @@ package struct AbstractGraphChecker {
 
     @TLAName("Trc") @Action mutating func trace() throws {
         try require(done && !counterexample.isEmpty && !initials.contains(counterexample[0]))
-        let parent = tree.first(where: { edge in edge.second == counterexample[0] })!
+        let parent = choose(from: tree) { edge in edge.second == counterexample[0] }
         counterexample = [parent.first] + counterexample
     }
 

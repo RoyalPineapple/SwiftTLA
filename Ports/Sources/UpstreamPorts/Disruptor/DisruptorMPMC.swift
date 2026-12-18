@@ -146,18 +146,18 @@ package struct DisruptorMPMCModel {
     var claimedSequences: Set<Int> { Set(writers.map { writer in claimedSequence[writer]! }) }
 
     var minimumClaim: Int {
-        claimedSequences.first(where: { sequence in
+        choose(from: claimedSequences) { sequence in
             writers.allSatisfy { writer in sequence <= claimedSequence[writer]! }
-        })!
+        }
     }
 
     var availableSequence: Int {
-        claimedSequences.union(Set([minimumClaim - 1])).first(where: { candidate in
+        choose(from: claimedSequences.union(Set([minimumClaim - 1]))) { candidate in
             !Self.isPublished(candidate, size: bufferSize, bits: published) || !writers.contains { writer in
                 claimedSequence[writer]! == candidate + 1
                     && Self.isPublished(claimedSequence[writer]!, size: bufferSize, bits: published)
             }
-        })!
+        }
     }
 
     @TLAName("Liveliness") @Temporal func liveliness(@In(\Self.subjects) position: ReadPosition) -> TemporalProperty {

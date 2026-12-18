@@ -84,7 +84,7 @@ package struct SlushModel {
 
     static func hosts(_ processes: Set<ID>, _ nodes: Set<ID>, _ mapping: Set<Set<ID>>) -> [ID: ID] {
         Dictionary(uniqueKeysWithValues: processes.map { pid in
-            (pid, nodes.first(where: { host in mapping.contains { group in group.contains(host) && group.contains(pid) } })!)
+            (pid, choose(from: nodes) { host in mapping.contains { group in group.contains(host) && group.contains(pid) } })
         })
     }
     var finished: Set<Message> {

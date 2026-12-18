@@ -62,7 +62,7 @@ package struct BoundedBTree {
         lastOf = Dictionary(uniqueKeysWithValues: (1...maxNode).map { n in (n, Self.noNode) })
         valOf = Dictionary(uniqueKeysWithValues: Self.allIndices(maxNode, maxKey).map { index in (index, Atom.absent) })
         // Every node starts as an empty leaf, so every node is eligible to become the root.
-        root = Set(1...maxNode).first(where: { _ in true })!
+        root = choose(from: Set(1...maxNode)) { _ in true }
     }
 
     static func allIndices(_ maxNode: Int, _ maxKey: Int) -> Set<Index> {
@@ -70,7 +70,7 @@ package struct BoundedBTree {
     }
 
     static func ClosestLarger(_ keys: Set<Int>, _ key: Int) -> Int {
-        keys.first(where: { i in i > key && keys.allSatisfy { j in j <= key || i <= j } })!
+        choose(from: keys) { i in i > key && keys.allSatisfy { j in j <= key || i <= j } }
     }
 
     static func FindLeafNode(
@@ -87,12 +87,12 @@ package struct BoundedBTree {
     }
 
     static func ParentOf(_ n: Int, _ nodes: Set<Int>, _ keys: Set<Int>, _ lastOf: [Int: Node], _ childOf: [Index: Node]) -> Int {
-        nodes.first(where: { p in lastOf[p]! == Node.first(n)
-            || keys.contains { k in childOf[Pair(first: p, second: k)]! == Node.first(n) } })!
+        choose(from: nodes) { p in lastOf[p]! == Node.first(n)
+            || keys.contains { k in childOf[Pair(first: p, second: k)]! == Node.first(n) } }
     }
 
     static func PivotOf(_ keys: Set<Int>) -> Int {
-        keys.first(where: { k in keys.filter { x in x < k }.count == keys.count / 2 })!
+        choose(from: keys) { k in keys.filter { x in x < k }.count == keys.count / 2 }
     }
 
     static func splitValues(_ indices: Set<Index>, _ values: [Index: Atom], _ oldKeys: Set<Int>, _ left: Int, _ right: Int, _ pivot: Int)
@@ -191,14 +191,14 @@ package struct BoundedBTree {
     @TLAName("SplitLeaf") @Action mutating func leaf() throws {
         try require(state == .splitLeaf)
         let left = toSplit[0]
-        let right = free.first(where: { _ in true })!
+        let right = choose(from: free) { _ in true }
         let parent = Self.ParentOf(left, nodes, Set(keys), lastOf, childOf)
         let oldKeys = keysOf[left]!
         let pivot = Self.PivotOf(oldKeys)
         let wasLast = lastOf[parent]! == Node.first(left)
-        let parentKey = wasLast ? pivot : keysOf[parent]!.first(where: { key in
+        let parentKey = wasLast ? pivot : choose(from: keysOf[parent]!) { key in
             childOf[Pair(first: parent, second: key)]! == Node.first(left)
-        })!
+        }
         if wasLast {
             lastOf[parent] = Node.first(right)
         } else {
@@ -217,8 +217,8 @@ package struct BoundedBTree {
     @TLAName("SplitRootLeaf") @Action mutating func rootLeaf() throws {
         try require(state == .rootLeaf)
         let left = toSplit[0]
-        let right = free.first(where: { _ in true })!
-        let parent = free.subtracting(Set([right])).first(where: { _ in true })!
+        let right = choose(from: free) { _ in true }
+        let parent = choose(from: free.subtracting(Set([right]))) { _ in true }
         let oldKeys = keysOf[left]!
         let pivot = Self.PivotOf(oldKeys)
         root = parent
@@ -237,8 +237,8 @@ package struct BoundedBTree {
     @TLAName("SplitRootInner") @Action mutating func rootInner() throws {
         try require(state == .rootInner)
         let left = toSplit[0]
-        let right = free.first(where: { _ in true })!
-        let parent = free.subtracting(Set([right])).first(where: { _ in true })!
+        let right = choose(from: free) { _ in true }
+        let parent = choose(from: free.subtracting(Set([right]))) { _ in true }
         let oldKeys = keysOf[left]!
         let pivot = Self.PivotOf(oldKeys)
         let oldChildren = childOf

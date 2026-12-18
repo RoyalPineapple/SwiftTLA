@@ -48,9 +48,9 @@ package struct CigaretteSmokersModel {
 
     @Action mutating func stopSmoking() throws {
         try require(offered.isEmpty)
-        let ingredient = ingredients.first(where: { ingredient in
+        let ingredient = choose(from: ingredients) { ingredient in
             smokers[ingredient]!.smoking && ingredients.allSatisfy { other in !smokers[other]!.smoking || other == ingredient }
-        })!
+        }
         let offer = try oneOf(offers)
         smokers[ingredient]!.smoking = false
         offered = offer

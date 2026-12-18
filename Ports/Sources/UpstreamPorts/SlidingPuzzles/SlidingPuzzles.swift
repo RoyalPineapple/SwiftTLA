@@ -46,11 +46,11 @@ package struct SlidingPuzzlesModel {
             second: emptySquare.second + offsetToPiece.second
         )
         try require(positions.contains(occupiedSquare) && !empty.contains(occupiedSquare))
-        let piece = board.first { candidate in
+        let piece = choose(from: board) { candidate in
             candidate.contains(occupiedSquare) && board.allSatisfy { other in
                 !other.contains(occupiedSquare) || other == candidate
             }
-        }!
+        }
         let movedPiece = Set(piece.map { point in
             Pair(first: point.first - offsetToPiece.first, second: point.second - offsetToPiece.second)
         })

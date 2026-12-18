@@ -76,7 +76,7 @@ package struct YoYoNoPruningModel {
         Self.isDown(message) ? message.firstValue!.sndr : message.secondValue!.sndr
     }
     static func minimum(_ values: Set<Int>) -> Int {
-        values.first { value in values.allSatisfy { other in value <= other } }!
+        choose(from: values) { value in values.allSatisfy { other in value <= other } }
     }
 
     static func deliver(_ message: Message, to targets: Set<Int>, mailbox: [Int: Set<Message>], nodes: Set<Int>) -> [Int: Set<Message>] {

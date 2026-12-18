@@ -15,7 +15,7 @@ package struct PrisonerSingleSwitchModel {
     @TLAName("Light_Unknown") package let initialLightIsUnknown: Bool
 
     /// Upstream `Counter == CHOOSE p \in Prisoner : TRUE`.
-    var designatedCounter: String { prisoners.first(where: { _ in true })! }
+    var designatedCounter: String { choose(from: prisoners) { _ in true } }
     var otherPrisoners: Set<String> { prisoners.subtracting(Set<String>([designatedCounter])) }
     var signalLimit: Int { initialLightIsUnknown ? 2 : 1 }
     var victoryThreshold: Int { initialLightIsUnknown ? 2 * prisoners.count - 1 : prisoners.count }
@@ -29,7 +29,7 @@ package struct PrisonerSingleSwitchModel {
     init(prisoners: Set<String>, initialLightIsUnknown: Bool) {
         self.prisoners = prisoners
         self.initialLightIsUnknown = initialLightIsUnknown
-        signalled = Dictionary(uniqueKeysWithValues: prisoners.subtracting(Set<String>([prisoners.first(where: { _ in true })!]))
+        signalled = Dictionary(uniqueKeysWithValues: prisoners.subtracting(Set<String>([choose(from: prisoners) { _ in true }]))
             .map { prisoner in (prisoner, 0) })
         light = anyOf(initialLightIsUnknown ? Set<Light>([.off, .on]) : Set<Light>([.off]))
     }

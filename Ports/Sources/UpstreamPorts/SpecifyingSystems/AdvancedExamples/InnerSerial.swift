@@ -97,7 +97,7 @@ package struct InnerSerialModel {
         entry.secondValue != nil ? entry.secondValue!.reg : entry.firstValue!.reg
     }
 
-    var initialValue: Atom { values.first { _ in true }! }
+    var initialValue: Atom { choose(from: values) { _ in true } }
     var completedReads: Set<OperationID> {
         operationIDs.filter { id in operationQueues[id.proc]![id.idx - 1].secondValue != nil }
     }
@@ -145,9 +145,9 @@ package struct InnerSerialModel {
     mutating func completeWrite(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) throws {
         let current = registerFile[proc]![reg]!
         try require(current.op == "Wr")
-        let offset = Set(0..<operationQueues[proc]!.count).first { offset in
+        let offset = choose(from: Set(0..<operationQueues[proc]!.count)) { offset in
             registerAt[OperationID(proc: proc, idx: offset + 1)]! == reg
-        }!
+        }
         let id = OperationID(proc: proc, idx: offset + 1)
         let done = QueueEntry.first(Operation(req: requestAt[id]!, reg: Atom.done))
         registerFile[proc]![reg] = RegisterValue(adr: current.adr, val: current.val, op: "Free")
@@ -159,15 +159,15 @@ package struct InnerSerialModel {
     mutating func completeRead(@In(\Self.processes) proc: Atom, @In(\Self.registers) reg: Atom) throws {
         let req = registerFile[proc]![reg]!
         try require(req.op == "Rd")
-        let offset = Set(0..<operationQueues[proc]!.count).first { offset in
+        let offset = choose(from: Set(0..<operationQueues[proc]!.count)) { offset in
             registerAt[OperationID(proc: proc, idx: offset + 1)]! == reg
-        }!
+        }
         let writes = operationIDs.filter { write in requestAt[write]!.op == "Wr" && requestAt[write]!.adr == req.adr }
         let sources = Set(writes.map { write in Origin.first(write) }).union(Set([Origin.second(initialWrite)]))
         let source = try oneOf(sources)
-        let value = source == Origin.second(initialWrite) ? initialValue : requestAt[writes.first { write in
+        let value = source == Origin.second(initialWrite) ? initialValue : requestAt[choose(from: writes) { write in
             write == source.firstValue!
-        }!]!.val
+        }]!.val
         let reply = RegisterValue(adr: req.adr, val: value, op: "Rd")
         let done = QueueEntry.second(ReadOperation(req: reply, reg: Atom.done, source: source))
         registerFile[proc]![reg] = RegisterValue(adr: req.adr, val: value, op: "Free")

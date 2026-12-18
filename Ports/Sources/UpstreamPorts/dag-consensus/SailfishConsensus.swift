@@ -71,7 +71,7 @@ package struct SailfishConsensus {
         return above(5)
     }
 
-    static func chosenVertex(_ group: Set<Vertex>) -> Vertex { group.first(where: { _ in true })! }
+    static func chosenVertex(_ group: Set<Vertex>) -> Vertex { choose(from: group) { _ in true } }
 
     static func orderSet(_ input: Set<Vertex>) -> [Vertex] {
         func order(_ rest: Set<Vertex>) -> [Vertex] {
@@ -87,7 +87,7 @@ package struct SailfishConsensus {
         let earlier = Set((0..<vertexRound(vertex)).filter { candidate in
             ancestry.contains(leaderVertex(candidate, schedule))
         })
-        let latest = earlier.first(where: { candidate in earlier.allSatisfy { other in other <= candidate } })!
+        let latest = choose(from: earlier) { candidate in earlier.allSatisfy { other in other <= candidate } }
         return leaderVertex(latest, schedule)
     }
 

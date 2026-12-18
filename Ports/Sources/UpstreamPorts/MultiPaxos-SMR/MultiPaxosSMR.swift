@@ -174,8 +174,8 @@ package struct MultiPaxosSMRModel {
             current.insts.allSatisfy { slot in slot.cmd != Value.second(pending[index]) }
         }
         try require(!emptySlots.isEmpty && !unseen.isEmpty)
-        let index = emptySlots.first { candidate in emptySlots.allSatisfy { other in candidate <= other } }!
-        let first = unseen.first { candidate in unseen.allSatisfy { other in candidate <= other } }!
+        let index = choose(from: emptySlots) { candidate in emptySlots.allSatisfy { other in candidate <= other } }
+        let first = choose(from: unseen) { candidate in unseen.allSatisfy { other in candidate <= other } }
         let command = pending[first]
         let value = Value.second(command)
         let updated = Slot(status: "Accepting", cmd: value, voted: Vote(bal: current.balPrepared, cmd: value))
@@ -279,7 +279,7 @@ package struct MultiPaxosSMRModel {
 
     private static func recoveredCommand(_ replies: Set<PrepareReply>, slot: Int) -> Value {
         replies.allSatisfy { reply in reply.votes[slot - 1].bal == 0 } ? Value.first("nil") :
-            replies.first { candidate in replies.allSatisfy { other in other.votes[slot - 1].bal <= candidate.votes[slot - 1].bal } }!
+            choose(from: replies) { candidate in replies.allSatisfy { other in other.votes[slot - 1].bal <= candidate.votes[slot - 1].bal } }
                 .votes[slot - 1].cmd
     }
 
@@ -378,24 +378,24 @@ package struct MultiPaxosSMRModel {
     }
 
     private static func matchesReplay(_ order: [Atom], at position: Int, observed: [Event], writes: Set<Atom>, reads: Set<Atom>) -> Bool {
-        let previous = Set(0..<position).first { candidate in
+        let previous = choose(from: Set(0..<position)) { candidate in
             (candidate == 0 || writes.contains(order[candidate - 1]))
                 && ((candidate + 1)..<position).allSatisfy { subsequent in reads.contains(order[subsequent - 1]) }
-        }!
+        }
         let ack = Self.ackPosition(order[position - 1], in: observed)
         let result = observed[ack - 1].secondValue!.val
         return previous == 0 ? result == Value.first("nil") : result == Value.second(order[previous - 1])
     }
 
     private static func ackPosition(_ command: Atom, in observed: [Event]) -> Int {
-        Set(1...observed.count).first { index in
+        choose(from: Set(1...observed.count)) { index in
             (observed[index - 1].secondValue != nil) && observed[index - 1].secondValue!.type == "Ack"
                 && observed[index - 1].secondValue!.cmd == command
-        }!
+        }
     }
 
     private static func requestPosition(_ command: Atom, in observed: [Event]) -> Int {
-        Set(1...observed.count).first { index in observed[index - 1] == Event.first(Request(type: "Req", cmd: command)) }!
+        choose(from: Set(1...observed.count)) { index in observed[index - 1] == Event.first(Request(type: "Req", cmd: command)) }
     }
 }
 

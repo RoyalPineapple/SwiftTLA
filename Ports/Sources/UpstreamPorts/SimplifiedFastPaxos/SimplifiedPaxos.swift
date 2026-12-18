@@ -109,7 +109,7 @@ package struct SimplifiedPaxosModel {
         try require(quorum.allSatisfy { acceptor in replies.contains { reply in reply.acceptor == acceptor } })
         let value = try oneOf(values)
         try require(replies.allSatisfy { reply in reply.maxValue == .none }
-            || replies.first(where: { reply in replies.allSatisfy { other in other.maxVBallot <= reply.maxVBallot } })!.maxValue == value)
+            || choose(from: replies) { reply in replies.allSatisfy { other in other.maxVBallot <= reply.maxVBallot } }.maxValue == value)
         messages.insert(Message.second(PhaseTwo.first(Proposal(type: .proposal, ballot: ballot, value: value))))
     }
 
