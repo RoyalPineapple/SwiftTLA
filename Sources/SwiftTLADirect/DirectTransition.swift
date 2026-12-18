@@ -61,8 +61,9 @@ public func forEachSuccessor<Model>(
     }
 }
 
-/// Runs `body` with every choice at its first value. A generated machine builds the author's struct this way
-/// before it sets the state: the starting values that `anyOf` picks are replaced at once.
+/// Runs `body` with every choice at its first value. A generated machine loads a state into the author's struct this
+/// way when a stored property starts at `anyOf`: Swift takes that start in every initializer, and the loading one
+/// replaces it at once.
 @inlinable
 public func withFirstChoices<Output>(_ body: () throws -> Output) rethrows -> Output {
     let script = ChoiceScript()

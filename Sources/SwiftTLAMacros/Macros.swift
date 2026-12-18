@@ -10,7 +10,7 @@ import SwiftTLA
 /// A struct with independent actions can declare its `@Effects` family with `effects:`.
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, names: named(init))
 public macro TLAModel(refinementTarget: Bool = false, named: StaticString? = nil, effects: Any.Type? = nil) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "ModelMacro")
 

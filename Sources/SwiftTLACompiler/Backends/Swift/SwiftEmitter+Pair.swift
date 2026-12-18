@@ -57,16 +57,20 @@ extension SwiftEmitter {
         return (effects.id, requests, row, lanes)
     }
 
-    /// `_model`: the author's struct of `member`, with its fields read from the state.
-    private func pairedModelLoad(_ member: PairedModelSurface.Member) -> String {
-        let own = Dictionary(uniqueKeysWithValues: member.fields.map { ($0.variable, $0.name) })
-        let load = model.api.variables.compactMap { field in
-            own[program.layout.variables[field.id.ordinal].declaration.name].map {
-                "_model.`\($0)` = state.state.\(field.swiftIdentifier)"
-            }
+    /// `_model`: the author's struct of `member`, built with its loading initializer from the member's fields in the state.
+    private func pairedModelLoad(_ member: PairedModelSurface.Member) throws -> String {
+        guard let authored = member.authored else { throw unsupported("a model of a pair without its own struct") }
+        let own = Dictionary(uniqueKeysWithValues: member.fields.map { ($0.name, $0.variable) })
+        // The member's own State, field by field, in the order its initializer takes them.
+        let fields = try authored.state.map { name -> String in
+            guard let variable = own[name], let field = model.api.variables.first(where: {
+                program.layout.variables[$0.id.ordinal].declaration.name == variable
+            }) else { throw unsupported("field '\(name)' of '\(member.typeName)' outside the pair's State") }
+            return "\(name): state.state.\(field.swiftIdentifier)"
         }
-        return ([(load.isEmpty ? "let" : "var") + " _model = SwiftTLA._buildAuthoredModel { \(member.typeName)() }"] + load)
-            .joined(separator: "\n")
+        let state = "\(member.typeName).\(member.stateType)(\(fields.joined(separator: ", ")))"
+        return "let _model = " + authoredLoad(member.typeName, arguments: ["_swiftTLALoading: " + state],
+            defaultsChoose: authored.defaultsChoose)
     }
 
     /// The successor's fields outside State. `values` holds those the step changes: a queue it takes from or adds to,
@@ -157,7 +161,7 @@ extension SwiftEmitter {
         let visitor = member.hasEffects ? ", effects: { _next, _effects in" : ") { _next in"
         return """
         \(entry)
-        \(pairedModelLoad(member))
+        \(try pairedModelLoad(member))
         var emitted = SwiftTLA._nativeCandidateSet(Snapshot.self)
         var yields = SwiftTLA._nativeBranchYieldBuffer(context)
         defer { SwiftTLA._nativePublishBranchYields(&context, yields) }
@@ -227,7 +231,7 @@ extension SwiftEmitter {
                 kept: [delivery.queue: "_rest"])
         }
         // The runs only ask whether the method completes; the receiver's state stays as it is.
-        let refused = pairedModelLoad(receiver)
+        let refused = try pairedModelLoad(receiver)
             + "\nguard try !SwiftTLA._authoredRunCompletes(of: _model, { \(call) }) else { return [] }"
         lines.append(tests.isEmpty ? refused : "if \(condition) {\n\(refused)\n}")
         return """

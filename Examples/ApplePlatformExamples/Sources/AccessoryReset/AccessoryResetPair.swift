@@ -4,7 +4,7 @@ import SwiftTLAMacros
 
 @attached(member, names: arbitrary)
 @attached(memberAttribute)
-@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel)
+@attached(extension, conformances: ModelDefinition, StateMachine, ConfiguredGeneratedModel, names: named(init))
 macro AccessoryModel() = #externalMacro(module: "AccessoryModelPlugin", type: "AccessoryModelPlugin.ModelMacro")
 
 @Effects

@@ -56,8 +56,13 @@ package struct GeneratedSurface: Sendable {
 
         /// The configuration inputs in the order the struct's initializer takes them.
         package var inputs: [String]
-        /// The stored state properties.
+        /// The stored state properties that `State` holds, in the order `State`'s initializer takes them.
         package var state: [String]
+        /// The stored `@Control` properties, in the order the loading initializer takes them.
+        package var controls: [String] = []
+        /// Whether a stored property's written start calls `anyOf`. Swift evaluates that start in every initializer of
+        /// the struct, the loading one too, so the machine gives it a value to choose.
+        package var defaultsChoose = false
         /// The `@Action` methods by Swift name.
         package var actions: [String: Method]
         /// No action calls a word that only the machine can answer, such as `isEnabled`.
@@ -169,6 +174,8 @@ package final class MacroCompilation: Sendable {
     /// Whether the machine steps by calling the author's own methods: a struct model whose whole state is its
     /// stored properties, or a pair of such models.
     let stepsThroughAuthoredMethods: Bool
+    /// Whether the machine loads each state into the author's struct through its loading initializer.
+    package var loadsAuthoredState: Bool { stepsThroughAuthoredMethods && !isPair && surface.authoredStruct != nil }
     let fieldIdentityPlans: [ActionID: NativeFieldIdentityPlan]
     package let fieldIdentityProjections: [FieldIdentityProjection]
     let api: GeneratedMachineAPI

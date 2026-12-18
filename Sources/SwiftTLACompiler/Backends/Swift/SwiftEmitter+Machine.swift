@@ -1453,16 +1453,23 @@ extension SwiftEmitter {
 
     var stepsThroughAuthoredMethods: Bool { model.stepsThroughAuthoredMethods }
 
-    /// Builds the author's struct for one configuration and loads one state into it: its stored properties and, in a
-    /// process model, where the process stands. A step and a claim both start from it, so `position` reads the same in both.
+    /// The author's struct holding one state of one configuration: its stored properties and, in a process model, where
+    /// the process stands. A step and a claim both start from it, so `position` reads the same in both. It is built with
+    /// the loading initializer the model's extension declares, which runs nothing of the author's `init`.
     mutating func authoredModelFunction(configurationParameters: String) throws -> String? {
-        guard stepsThroughAuthoredMethods, !model.isPair, let authored = model.surface.authoredStruct else { return nil }
-        let inputs = authored.inputs.map { "\($0): configuration.`\($0)`" }.joined(separator: ", ")
-        // State holds the author's own types, so each property moves as it is.
-        // A control field is the author's stored property too. The snapshot keeps it outside State, in the type generated code computes with.
+        guard model.loadsAuthoredState, let authored = model.surface.authoredStruct else { return nil }
+        // State and Configuration hold the author's own types, so each moves as it is.
+        var arguments = ["_swiftTLALoading: state.state"]
+        if !authored.inputs.isEmpty { arguments.append("configuration: configuration") }
+        // A control field is the author's stored property too. The snapshot keeps it outside State, in the type generated
+        // code computes with.
         let control = program.layout.variables.filter { stateMemberNames[$0.id] == nil && $0.declaration.origin == .source }
-        var load = try model.api.variables.map { "_model.\($0.swiftIdentifier) = state.state.\($0.swiftIdentifier)" } + control.map {
-            "_model.`\($0.declaration.name)` = \(try authoredControlValue($0.id, from: "state." + variable($0.id)))"
+        guard control.map(\.declaration.name).sorted() == authored.controls.sorted() else {
+            throw unsupported("a stored field outside State that is no @Control property")
+        }
+        for field in authored.controls.compactMap({ name in control.first { $0.declaration.name == name } }) {
+            let value = try authoredControlValue(field.id, from: "state." + variable(field.id))
+            arguments.append("`\(field.declaration.name)`: \(value)")
         }
         // `position` in the author's struct reads where the process stands in this state.
         if let counter = program.layout.variables.first(where: { $0.declaration.origin == .programCounter }),
@@ -1478,23 +1485,37 @@ extension SwiftEmitter {
                     key = ", key: { \(member) in \(read) }"
                 }
             }
-            load.append("_model._swiftTLAPosition = " + (process.hasParameter
+            arguments.append("position: " + (process.hasParameter
                 ? "SwiftTLA._authoredPositions(\(slot), Self._authoredPosition\(key))" : "Self._authoredPosition(\(slot))"))
         }
+        let load = authoredLoad(model.surface.typeName, arguments: arguments, defaultsChoose: authored.defaultsChoose)
         return """
         private static func _authoredModel(_ state: Snapshot\(configurationParameters)) throws -> \(model.surface.typeName) {
-            \(load.isEmpty ? "let" : "var") _model = SwiftTLA._buildAuthoredModel { \(model.surface.typeName)(\(inputs)) }
-            \(load.joined(separator: "\n"))
-            return _model
+            return \(load)
         }
         """
+    }
+
+    /// The author's struct `type` built with its loading initializer from `arguments`. Swift runs a stored property's
+    /// written start in every initializer, the loading one too, and the initializer then replaces the value. A start
+    /// that calls `anyOf` runs with a choice to take.
+    func authoredLoad(_ type: String, arguments: [String], defaultsChoose: Bool) -> String {
+        // A label in an argument list is never escaped, whatever word it is.
+        let plain = arguments.map { argument -> String in
+            guard argument.hasPrefix("`"), let end = argument.dropFirst().firstIndex(of: "`"),
+                  argument[argument.index(after: end)...].hasPrefix(":") else { return argument }
+            return String(argument[argument.index(after: argument.startIndex)..<end]) + argument[argument.index(after: end)...]
+        }
+        let build = "\(type)(\(plain.joined(separator: ", ")))"
+        guard defaultsChoose else { return build }
+        return "\(build.contains("try ") ? "try " : "")SwiftTLA._buildAuthoredModel { \(build) }"
     }
 
     /// A claim that reads the author's own property: the generated machine loads the state into the author's struct and
     /// returns the property. Nil when the claim keeps its generated evaluation: a model that does not step through its
     /// methods, a pair, or a claim the reader did not record (one that reads `Checking.level` or `isEnabled(.next)`).
     func authoredClaimBody(property: String?, enabledActions: Set<ActionID>, configurationArguments: String) -> String? {
-        guard stepsThroughAuthoredMethods, !model.isPair, model.surface.authoredStruct != nil, let property else { return nil }
+        guard model.loadsAuthoredState, let property else { return nil }
         let read = "_model.`\(property)`"
         // A claim that asks `isEnabled(.action(...))` gets the machine's answer for the same state.
         let value = enabledActions.isEmpty ? read : "try SwiftTLA._withAuthoredEnabledness({ (_action: Action) in "

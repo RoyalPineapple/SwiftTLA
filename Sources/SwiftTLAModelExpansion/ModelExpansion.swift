@@ -61,6 +61,8 @@ private struct DeclarationFacts {
     let actionIdentityPayloads: [(name: String, positions: [Int])]
     let deliveryPayloadActions: [String]
     let terminalActionName: String?
+    /// The machine builds the author's struct with `init(_swiftTLALoading:)` for each step and claim.
+    let loadsAuthoredState: Bool
 
     init(_ model: MacroCompilation, types: NativeTypeDeclarations) {
         records = Set(types.nominalRecords.compactMap {
@@ -79,6 +81,7 @@ private struct DeclarationFacts {
         actionIdentityPayloads = model.authoredActionIdentityPayloads
         deliveryPayloadActions = model.authoredDeliveryPayloadActions
         terminalActionName = model.terminalActionName
+        loadsAuthoredState = model.loadsAuthoredState
     }
 }
 
@@ -526,22 +529,32 @@ extension ModelExpansion {
         conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        guard !protocols.isEmpty, let declaration = try? AuthoredSwiftSource.complete(original),
+        guard let declaration = try? AuthoredSwiftSource.complete(original),
               (try? ModelSourceCompiler.requireStructAuthoring(declaration)) != nil else { return [] }
-        return try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type)
+        return try expandModelExtensions(attachedTo: declaration, providingExtensionsOf: type, conforming: !protocols.isEmpty)
     }
 
+    /// The model's conformance, when `conforming` (Swift asks for none the type already has), and the initializer the
+    /// machine loads a state into the author's struct with.
     package static func expandModelExtensions(
-        attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol
+        attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
+        conforming: Bool = true
     ) throws -> [ExtensionDeclSyntax] {
         guard let facts = declarationFacts(declaration) else { return [] }
-        if declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration), facts.hasMachine {
-            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition {}")]
+        var extensions: [ExtensionDeclSyntax] = []
+        // The loading initializer goes in an extension: one in the struct's body would take away its memberwise initializer.
+        if facts.loadsAuthoredState, let loading = try StructModelSyntax.read(declaration)?.loadingInitializer {
+            extensions.append(try ExtensionDeclSyntax("extension \(type) {\n\(raw: loading)\n}"))
         }
-        guard declaration.is(StructDeclSyntax.self), facts.hasState else { return [] }
+        guard conforming else { return extensions }
+        if declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration), facts.hasMachine {
+            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.ModelDefinition {}")] + extensions
+        }
+        guard declaration.is(StructDeclSyntax.self), facts.hasState else { return extensions }
         if !facts.configured {
-            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine {}")]
+            return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine {}")] + extensions
         }
         return [try ExtensionDeclSyntax("extension \(type): SwiftTLA.StateMachine, SwiftTLA.ConfiguredGeneratedModel {}")]
+            + extensions
     }
 }

@@ -17,11 +17,13 @@ public func _forEachAuthoredSuccessor<Model>(
     }
 }
 
-/// Builds the author's struct with every `anyOf` at its first value. The machine then sets the state.
+/// Runs `load`, the loading initializer of an author's struct, with every `anyOf` at its first value. Swift runs a stored
+/// property's written start, such as `var ready = anyOf(0...1)`, in every initializer; the loading initializer then
+/// replaces the value it took. The author's `init` does not run.
 @_documentation(visibility: internal)
 @inlinable
-public func _buildAuthoredModel<Model>(_ build: () throws -> Model) rethrows -> Model {
-    try SwiftTLADirect.withFirstChoices(build)
+public func _buildAuthoredModel<Model>(_ load: () throws -> Model) rethrows -> Model {
+    try SwiftTLADirect.withFirstChoices(load)
 }
 
 /// The value of an action argument that the machine holds with its declaration.

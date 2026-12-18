@@ -89,9 +89,10 @@ package struct StructModelSyntax {
 
     /// What the generated machine needs to build the author's struct and call its `@Action` methods.
     var generatedMachineFacts: GeneratedSurface.AuthoredStruct {
-        func name(_ field: MemberBlockItemSyntax) -> String? {
-            field.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+        func identifier(_ field: MemberBlockItemSyntax) -> TokenSyntax? {
+            field.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier
         }
+        func name(_ field: MemberBlockItemSyntax) -> String? { identifier(field)?.text }
         let initializer = model.memberBlock.members.lazy.compactMap { $0.decl.as(InitializerDeclSyntax.self) }.first
         let inputs = initializer.map { $0.signature.parameterClause.parameters.map(\.firstName.text) }
             ?? configurationFields.compactMap(name)
@@ -105,9 +106,51 @@ package struct StructModelSyntax {
         let plain = !importsFormalModule && (actions + procedures.flatMap(\.turns)).compactMap(\.function.body).allSatisfy { body in
             !body.tokens(viewMode: .sourceAccurate).contains { $0.text == "Checking" }
         }
-        return .init(inputs: inputs, state: stateFields.compactMap(name), actions: Dictionary(methods) { first, _ in first },
-            readsOnlyItsState: plain, process: processFacts, invariants: claimProperties(.invariant),
-            reachable: claimProperties(.reachable))
+        let control = stateFields.filter { Self.controlAttribute(in: $0.decl) != nil }
+        let shown = stateFields.filter { Self.controlAttribute(in: $0.decl) == nil }
+        var facts = GeneratedSurface.AuthoredStruct(inputs: inputs, state: shown.compactMap { identifier($0)?.sourceIdentifierName },
+            actions: Dictionary(methods) { first, _ in first }, readsOnlyItsState: plain, process: processFacts,
+            invariants: claimProperties(.invariant), reachable: claimProperties(.reachable))
+        facts.controls = control.compactMap { identifier($0)?.sourceIdentifierName }
+        facts.defaultsChoose = stateFields.contains { field in
+            field.decl.as(VariableDeclSyntax.self)?.bindings.first?.initializer?.tokens(viewMode: .sourceAccurate)
+                .contains { $0.text == ModelPrimitive.anyOf.rawValue } == true
+        }
+        return facts
+    }
+
+    /// The initializer the generated machine builds the author's struct with: it stores one state the machine holds and
+    /// runs nothing of the author's. The author's `init` sets where the model starts; a state the machine already holds
+    /// needs none of it, and running it again for every step would also run each of its failures again.
+    ///
+    /// It lives in an extension, so the struct keeps the memberwise initializer Swift gives it. It takes `State` and
+    /// `Configuration` whole: they hold each field with the author's own type. A `@Control` property is outside State, so
+    /// it comes as its own parameter, and so does where the process stands. Their types can be private to the struct,
+    /// and then the initializer is too.
+    package var loadingInitializer: String? {
+        guard !actions.isEmpty, let fields = try? AuthoredStateField.read(members: stateFields, ownerName: typeName,
+            source: Syntax(model), allowsControl: true, initialType: Self.stateTypeName) else { return nil }
+        var parameters = ["_swiftTLALoading _swiftTLAState: \(Self.stateTypeName)"]
+        var assignments = fields.filter { !$0.isControl }.map { "self.`\($0.name)` = _swiftTLAState.`\($0.name)`" }
+        if !configurationFields.isEmpty {
+            parameters.append("configuration _swiftTLAConfiguration: \(Self.configurationTypeName)")
+            assignments += configurationFields.compactMap {
+                $0.decl.as(VariableDeclSyntax.self)?.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier
+            }.map { "self.`\($0.sourceIdentifierName)` = _swiftTLAConfiguration.`\($0.sourceIdentifierName)`" }
+        }
+        let controls = fields.filter(\.isControl)
+        for (index, field) in controls.enumerated() {
+            parameters.append("`\(field.name)` _swiftTLAControl\(index): \(field.emittedType)")
+            assignments.append("self.`\(field.name)` = _swiftTLAControl\(index)")
+        }
+        // A process whose machine keeps no position, a loop of one turn, stands where it starts.
+        if let process {
+            let type = process.parameter.map { "[\($0.type.trimmedDescription): Position]" } ?? "Position"
+            parameters.append("position _swiftTLALoadedPosition: \(type)? = nil")
+            assignments.append("if let _swiftTLALoadedPosition { self._swiftTLAPosition = _swiftTLALoadedPosition }")
+        }
+        let access = controls.isEmpty && process == nil ? "" : "private "
+        return "\(access)init(\(parameters.joined(separator: ", "))) {\n\(assignments.joined(separator: "\n"))\n}"
     }
 
     /// The Swift name of each `@Invariant` or `@Reachable` property, by its formal name: the machine reads the property itself.
