@@ -2,7 +2,7 @@ import AVFoundation
 @preconcurrency import AVPipeline
 
 @MainActor
-final class CameraDriver: CameraEffects {
+final class CameraDriver {
     typealias EventSender = @MainActor (CameraWorkflow.Action) throws -> Void
     private let output = AVCaptureMovieFileOutput()
     private let media: CameraMedia
@@ -13,6 +13,21 @@ final class CameraDriver: CameraEffects {
     init(media: CameraMedia, send: @escaping EventSender) {
         self.media = media
         self.send = send
+    }
+
+    /// Does the work one request of the camera's machine asks for.
+    func perform(_ effect: CameraEffects) {
+        switch effect {
+        case .startCapture: startCapture()
+        case .capturePhoto: capturePhoto()
+        case .showPreview(let item): showPreview(item: item)
+        case .dismissPreview: dismissPreview()
+        case .removeItem(let item): removeItem(item: item)
+        case .startWriter(let attempt): startWriter(attempt: attempt)
+        case .stopWriter(let attempt): stopWriter(attempt: attempt)
+        case .keepClip(let attempt): keepClip(attempt: attempt)
+        case .discardClip(let attempt): discardClip(attempt: attempt)
+        }
     }
 
     func startCapture() {

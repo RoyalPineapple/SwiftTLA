@@ -2,7 +2,7 @@ import Foundation
 import SwiftTLA
 import SwiftTLAMacros
 
-@TLAModel(effects: DeviceEffects.self)
+@TLAModel(effects: DeviceCommand.self)
 public struct Recorder {
     private(set) public var attempt: Int = 7
 
@@ -29,36 +29,16 @@ public struct Recorder {
     }
 }
 
-@TLAModel(effects: DeviceCommand.self)
-public struct CommandRecorder {
-    private(set) public var attempt: Int = 7
-
-    @Action public mutating func cancel() throws {
-        try require(attempt == 7)
-        effects.stopWriter(attempt: attempt)
-        attempt = 8
-        effects.mark(name: "finished", enabled: true)
-    }
-
-    @Action public mutating func finished() throws {
-        try require(attempt == 8)
-        effects.flush()
-    }
-}
-
+/// Keeps the requests a session hands to its handler.
 @MainActor
-final class Driver: DeviceEffects {
+final class Driver {
     var received: [DeviceCommand] = []
     var onCommand: ((DeviceCommand) -> Void)?
 
-    private func record(_ command: DeviceCommand) {
+    func record(_ command: DeviceCommand) {
         received.append(command)
         onCommand?(command)
     }
-
-    func stopWriter(attempt: Int) { record(.stopWriter(attempt: attempt)) }
-    func mark(name: String, enabled: Bool) { record(.mark(name: name, enabled: enabled)) }
-    func flush() { record(.flush) }
 }
 
 enum ContractError: Error { case failed }
@@ -76,9 +56,9 @@ func exercise() async throws {
     var callback: (@Sendable (Recorder.Action) async throws -> Void)?
     let session = try Recorder.Machine.makeMachine().connect { send in
         callback = send
-        return driver
+        return { command in driver.record(command) }
     }
-    let initial: Recorder.State = try checkTypes(Recorder.self, session.machine, action: .cancel, configuration: .init(), effects: (any DeviceEffects).self)
+    let initial: Recorder.State = try checkTypes(Recorder.self, session.machine, action: .cancel, configuration: .init(), effects: DeviceCommand.self)
     guard initial.attempt == 7 else { throw ContractError.failed }
     guard try session.machine.isEnabled(.cancel), driver.received.isEmpty else { throw ContractError.failed }
     do {
@@ -104,36 +84,7 @@ func exercise() async throws {
     try await callback(.finished)
     guard driver.received == expectedRecorderRequests + [.flush] else { throw ContractError.failed }
 }
-@MainActor
-func exerciseEnum() async throws {
-    var received: [DeviceCommand] = []
-    var callback: (@Sendable (CommandRecorder.Action) async throws -> Void)?
-    let session = try CommandRecorder.Machine.makeMachine().connect { send in
-        callback = send
-        return { command in received.append(command) }
-    }
-    let initial: CommandRecorder.State = try checkTypes(CommandRecorder.self, session.machine, action: .cancel, configuration: .init(), effects: DeviceCommand.self)
-    guard initial.attempt == 7 else { throw ContractError.failed }
-    guard try session.machine.isEnabled(.cancel), received.isEmpty else { throw ContractError.failed }
-    try session.send(.cancel)
-    guard let callback else { throw ContractError.failed }
-    try await callback(.finished)
-    guard session.machine.state.attempt == 8,
-          received == [.stopWriter(attempt: 7), .mark(name: "finished", enabled: true), .flush]
-    else { throw ContractError.failed }
-}
-switch CommandLine.arguments.dropFirst().first {
-case nil:
-    try await exercise()
-    try await exerciseEnum()
-    try await exercisePaired()
-    try await RecorderWorker().exerciseActorNeutral()
-case "single-worker":
-    let driver = await makeTracingDriver()
-    try await RecorderWorker().exerciseSingle(driver: driver)
-case "paired-worker":
-    let driver = await makeTracingDriver()
-    try await RecorderWorker().exercisePair(driver: driver)
-default:
-    throw ContractError.failed
-}
+guard CommandLine.arguments.count == 1 else { throw ContractError.failed }
+try await exercise()
+try await exercisePaired()
+try await RecorderWorker().exerciseActorNeutral()

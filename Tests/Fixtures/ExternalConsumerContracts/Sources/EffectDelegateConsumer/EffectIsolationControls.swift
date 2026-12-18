@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 import SwiftTLA
 import SwiftTLAMacros
 
@@ -17,7 +16,7 @@ struct RecorderPair {
         }
     }
 
-    @TLAModel(effects: DeviceEffects.self)
+    @TLAModel(effects: DeviceCommand.self)
     struct Receiver {
         fileprivate(set) var attempt: Int = 7
 
@@ -46,19 +45,12 @@ func recordBoundary(_ message: String) {
 }
 
 @MainActor
-func makeTracingDriver() async -> any DeviceEffects {
-    let driver = Driver()
-    driver.onCommand = { _ in recordBoundary("isolated receiver called") }
-    return driver
-}
-
-@MainActor
 func exercisePaired() throws {
     let driver = Driver()
     var expected = try RecorderPair.Machine.makeMachine()
     var observed: [DeviceCommand] = []
     let session = expected.connect { _ in
-        (sender: { observed.append($0) }, receiver: driver)
+        (sender: { observed.append($0) }, receiver: { driver.record($0) })
     }
     try expected.send(.sender(.cancel))
     var callbackSnapshots: [RecorderPair.Interleaving.Snapshot] = []
@@ -77,61 +69,16 @@ func exercisePaired() throws {
 }
 
 actor RecorderWorker {
-    func exerciseSingle(driver: any DeviceEffects) throws {
-        let session = try Recorder.Machine.makeMachine().connect { _ in driver }
-        let before = session.machine.snapshot
-        withObservationTracking {
-            _ = session.machine.snapshot
-        } onChange: {
-            recordBoundary("single-worker machine will change")
-        }
-        recordBoundary("single-worker connected")
-        do {
-            try session.send(.cancel)
-        } catch is TransitionEffectIsolationMismatch {
-            guard session.machine.snapshot == before else { throw ContractError.failed }
-            recordBoundary("single-worker refused before commit")
-            return
-        }
-        throw ContractError.failed
-    }
-
-    func exercisePair(driver: any DeviceEffects) throws {
-        var received: [DeviceCommand] = []
-        let session = try RecorderPair.Machine.makeMachine().connect { _ in
-            (sender: { command in
-                received.append(command)
-                recordBoundary("neutral receiver called")
-            }, receiver: driver)
-        }
-        let before = session.machine.interleaving.snapshot
-        withObservationTracking {
-            _ = session.machine.interleaving.snapshot
-        } onChange: {
-            recordBoundary("paired-worker machine will change")
-        }
-        recordBoundary("paired-worker connected")
-        do {
-            try session.send(.sender(.cancel))
-        } catch is TransitionEffectIsolationMismatch {
-            guard received.isEmpty, session.machine.interleaving.snapshot == before else { throw ContractError.failed }
-            recordBoundary("paired-worker refused before commit")
-            return
-        }
-        throw ContractError.failed
-    }
-
     func exerciseActorNeutral() throws {
         var observed: [DeviceCommand] = []
-        let session = try CommandRecorder.Machine.makeMachine().connect { _ in
+        let session = try Recorder.Machine.makeMachine().connect { _ in
             { command in
                 self.preconditionIsolated()
                 observed.append(command)
             }
         }
         try session.send(.cancel)
-        guard observed == [.stopWriter(attempt: 7), .mark(name: "finished", enabled: true)],
-              session.machine.state.attempt == 8
+        guard observed == expectedRecorderRequests, session.machine.state.attempt == 8
         else { throw ContractError.failed }
         recordBoundary("neutral-worker delivered in order")
     }

@@ -159,7 +159,7 @@ export can contain several behavior operators even when a run selects one.
 
 The [camera effects comparison](../Tests/SwiftTLATests/Semantics/TransitionEffectDeliveryTests.swift)
 is an application-only control. It checks `discardClip` against the authored
-invariant for the protocol and enum receivers. It also checks the legitimate
+invariant for the camera's enum of effects. It also checks the legitimate
 `keepClip` request substituted at the same destination and requires the
 resulting violation. This comparison uses generated execution and pinned TLC.
 Its scope ends at the modeled request. The application and failure-history

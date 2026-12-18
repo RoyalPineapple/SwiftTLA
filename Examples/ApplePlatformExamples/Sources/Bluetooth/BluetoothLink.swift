@@ -11,12 +11,10 @@ public enum CentralEffect: Sendable {
 }
 
 @Effects
-@MainActor
-public protocol DeviceEffects: Sendable {
+public enum DeviceEffect: Sendable {
     /// Asks the central to open a connection. Wired to the central.
-    func requestLink()
-    func closeConnection()
-    func discoverServices()
+    case requestLink
+    case closeConnection, discoverServices
 }
 
 /// The central (the radio) and one device, checked together.
@@ -94,7 +92,7 @@ public struct BluetoothLink {
         @Reachable var canScan: Bool { phase == .scanning }
     }
 
-    @TLAModel(effects: DeviceEffects.self)
+    @TLAModel(effects: DeviceEffect.self)
     public struct Device {
         public enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case disconnected, connecting, connected, discovering, ready, disconnecting

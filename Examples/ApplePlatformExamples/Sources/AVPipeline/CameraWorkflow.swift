@@ -2,17 +2,14 @@ import SwiftTLA
 import SwiftTLAMacros
 
 @Effects
-@MainActor
-public protocol CameraEffects: Sendable {
-    func startCapture()
-    func capturePhoto()
-    func showPreview(item: Int)
-    func dismissPreview()
-    func removeItem(item: Int)
-    func startWriter(attempt: Int)
-    func stopWriter(attempt: Int)
-    func keepClip(attempt: Int)
-    func discardClip(attempt: Int)
+public enum CameraEffects: Sendable {
+    case startCapture, capturePhoto, dismissPreview
+    case showPreview(item: Int)
+    case removeItem(item: Int)
+    case startWriter(attempt: Int)
+    case stopWriter(attempt: Int)
+    case keepClip(attempt: Int)
+    case discardClip(attempt: Int)
 }
 
 @TLAModel(effects: CameraEffects.self)

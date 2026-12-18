@@ -82,15 +82,15 @@ struct EffectSessionOnActorTests {
         #expect(await worker.records.isEmpty)
     }
 
-    @Test("a protocol receiver with no actor of its own is called on the session's actor, in issue order")
-    func protocolReceiverIsCalledOnTheActor() async throws {
+    @Test("a session connected by hand hands each prepared request to its handler on the session's actor, in issue order")
+    func preparedRequestsArriveOnTheActorInIssueOrder() async throws {
         let worker = DeliveryWorker()
         await worker.connectSignals()
 
         try await worker.sendSignals(.begin)
         try await worker.sendSignals(.begin)
 
-        // The forwarder traps when a request arrives off the worker.
+        // `record` traps when a request arrives off the worker.
         #expect(await worker.records.map(\.command) == [1, 2, 2, 3].map { .open(channel: $0) })
     }
 

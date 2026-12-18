@@ -5,7 +5,7 @@ import UpstreamParity
 import Testing
 
 struct TransitionEffectDeliveryTests {
-    @Test("external protocol and enum receivers handle committed requests and return events")
+    @Test("external enum handlers receive committed requests and return events")
     func deliversSelectedRequests() throws {
         let run = try runExternalConsumer("EffectDelegateConsumer")
         try #require(run.status == 0, "\(run.output)")
@@ -14,19 +14,7 @@ struct TransitionEffectDeliveryTests {
         #expect(run.output.contains("Recorder boundary · neutral-worker delivered in order"))
     }
 
-    @Test("an isolated receiver on a different actor is refused before commit or any callback",
-          arguments: ["single-worker", "paired-worker"])
-    func refusesWrongActorReceiver(route: String) throws {
-        let run = try runExternalConsumer("EffectDelegateConsumer", arguments: [route])
-        let trace = run.output.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("Recorder boundary · ") }
-        try #require(trace.first == "Recorder boundary · \(route) connected", "\(run.output)")
-        #expect(trace.map(String.init) == [
-            "Recorder boundary · \(route) connected", "Recorder boundary · \(route) refused before commit"
-        ], "\(run.output)")
-        #expect(run.status == 0, "\(run.output)")
-    }
-
-    @Test("a model cannot register two effect declarations or expose a protocol request enum")
+    @Test("a model cannot register two effect declarations, and @Effects on a protocol is an error")
     func rejectsInvalidEffectSurfaces() throws {
         let fixture = packageRoot().appendingPathComponent(
             "Tests/Fixtures/ExternalConsumerContracts/Sources/InvalidEffectRegistration/main.swift")
@@ -38,7 +26,7 @@ struct TransitionEffectDeliveryTests {
         }
         let build = try buildExternalConsumer("InvalidEffectRegistration")
         #expect(build.status != 0)
-        #expect(build.output.contains("'Request' is inaccessible"), "\(build.output)")
+        #expect(build.output.contains("@Effects goes on an enum; each case is one output."), "\(build.output)")
         #expect(build.output.contains("has no member 'connect'"), "\(build.output)")
     }
 
@@ -70,9 +58,8 @@ struct TransitionEffectDeliveryTests {
     }
 
     @Test("native and pinned TLC identify a wrong writer request with the same destination",
-          .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil),
-          arguments: ["protocol", "enum"])
-    func cameraRequestParity(receiver: String) throws {
+          .enabled(if: ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"] != nil))
+    func cameraRequestParity() throws {
         let project = packageRoot()
         let root = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FINITE_GRAPH_TOOL_ROOT"]))
         let lock = try JSONDecoder().decode(PinnedTLCToolchain.self, from: Data(contentsOf:
@@ -87,23 +74,6 @@ struct TransitionEffectDeliveryTests {
         var source = try String(contentsOf: project.appendingPathComponent(
             "Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift"), encoding: .utf8)
         source += try "\n" + String(contentsOf: project.appendingPathComponent("Examples/ApplePlatformExamples/Sources/AVPipeline/CameraChecks.swift"), encoding: .utf8)
-        if receiver == "enum" {
-            let start = try #require(source.range(of: "@Effects")).lowerBound
-            let end = try #require(source.range(of: "@TLAModel", range: start..<source.endIndex)).lowerBound
-            source.replaceSubrange(start..<end, with: """
-            @Effects
-            public enum CameraEffects: Sendable {
-                case startCapture, capturePhoto, dismissPreview
-                case showPreview(item: Int)
-                case removeItem(item: Int)
-                case startWriter(attempt: Int)
-                case stopWriter(attempt: Int)
-                case keepClip(attempt: Int)
-                case discardClip(attempt: Int)
-            }
-
-            """ + "\n")
-        }
         let original = "phase = .discarding\n            effects.discardClip(attempt: attempt)"
         try #require(source.components(separatedBy: original).count == 2)
         for corrupt in [false, true] {
@@ -163,7 +133,7 @@ struct TransitionEffectDeliveryTests {
                 invocation: .propertyCheck, renderedActions: [], process: TLCProcessAdapter())
             let stdout = try String(contentsOf: retained.appendingPathComponent("logs/tlc.stdout.log"), encoding: .utf8)
             try #require(outcome == (corrupt ? .safetyViolation : .completed), "\(stdout)")
-            if !corrupt && receiver == "protocol" {
+            if !corrupt {
                 let goals = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
                     .filter { $0.pathExtension == "cfg" && $0.lastPathComponent != "model.cfg" }
                 try #require(goals.count == 5)
@@ -204,7 +174,7 @@ struct TransitionEffectDeliveryTests {
                 #expect((action["name"] as? String)?.contains("writerFinished") == true, "\(action)")
                 print("TLC:", action, "requested", requests)
             }
-            print("Camera discard check · \(receiver) · corrupt=\(corrupt) · TLC=\(outcome)")
+            print("Camera discard check · corrupt=\(corrupt) · TLC=\(outcome)")
         }
     }
 }

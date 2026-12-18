@@ -19,7 +19,7 @@ Declare the wires and checks in the pair's typed `@PairBuilder` method.
 @TLAModel
 public struct BluetoothLink {
     @TLAModel(effects: CentralEffect.self) public struct Central { /* actions and state */ }
-    @TLAModel(effects: DeviceEffects.self) public struct Device { /* actions and state */ }
+    @TLAModel(effects: DeviceEffect.self) public struct Device { /* actions and state */ }
 
     @PairBuilder
     static func pair(central: MachineInPair<Central>, device: MachineInPair<Device>, link: PairLink) -> [any PairComponent] {

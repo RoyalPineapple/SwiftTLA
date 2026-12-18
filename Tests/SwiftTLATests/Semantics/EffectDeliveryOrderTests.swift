@@ -7,10 +7,9 @@ struct EffectDeliveryOrderTests {
     private let begun: [DeliveryCommand] = [.open(channel: 0), .label(name: "ready", urgent: true), .close]
     private let initial = DeliveryState(stage: 0)
 
-    @Test("a rejected step leaves the machine unchanged and delivers no request",
-          arguments: EffectReceiverForm.allCases)
-    func rejectedStepCommitsNothing(form: EffectReceiverForm) throws {
-        let session = try form.connect()
+    @Test("a rejected step leaves the machine unchanged and delivers no request")
+    func rejectedStepCommitsNothing() throws {
+        let session = try EffectDeliverySession.connect()
 
         #expect(throws: GeneratedMachineError.noMatchingSuccessor) { try session.send(.reply) }
         #expect(throws: GeneratedMachineError.ambiguousAction) { try session.send(.split) }
@@ -81,10 +80,9 @@ struct EffectDeliveryOrderTests {
         #expect(commands == [.open(channel: 7)])
     }
 
-    @Test("one step's requests arrive in issue order, after the commit and before send returns",
-          arguments: EffectReceiverForm.allCases)
-    func requestsArriveInIssueOrderAfterTheCommit(form: EffectReceiverForm) throws {
-        let session = try form.connect()
+    @Test("one step's requests arrive in issue order, after the commit and before send returns")
+    func requestsArriveInIssueOrderAfterTheCommit() throws {
+        let session = try EffectDeliverySession.connect()
 
         try session.send(.begin)
 
@@ -95,10 +93,9 @@ struct EffectDeliveryOrderTests {
         #expect(try session.state() == DeliveryState(stage: 1))
     }
 
-    @Test("an action a handler sends back runs after all of the step's requests were delivered",
-          arguments: EffectReceiverForm.allCases)
-    func handlerResponseRunsAfterTheDeliveryLoop(form: EffectReceiverForm) async throws {
-        let session = try form.connect()
+    @Test("an action a handler sends back runs after all of the step's requests were delivered")
+    func handlerResponseRunsAfterTheDeliveryLoop() async throws {
+        let session = try EffectDeliverySession.connect()
         let respond = session.respond
         var responses: [Task<Void, any Error>] = []
         // A handler is synchronous and the closure is async, so a handler cannot await it.
@@ -121,10 +118,9 @@ struct EffectDeliveryOrderTests {
         #expect(try session.state().stage == 2)
     }
 
-    @Test("requests are delivered on the main actor, also for an action sent from another executor",
-          arguments: EffectReceiverForm.allCases)
-    func deliveryRunsOnTheMainActor(form: EffectReceiverForm) async throws {
-        let session = try form.connect()
+    @Test("requests are delivered on the main actor, also for an action sent from another executor")
+    func deliveryRunsOnTheMainActor() async throws {
+        let session = try EffectDeliverySession.connect()
         let respond = session.respond
 
         try session.send(.begin)
@@ -160,10 +156,9 @@ struct EffectDeliveryOrderTests {
     }
 
     // Documents a limit: a response the machine cannot accept is dropped unless the caller handles the error.
-    @Test("a response the machine cannot accept throws to its sender and changes nothing",
-          arguments: EffectReceiverForm.allCases)
-    func unacceptedResponseThrowsAndChangesNothing(form: EffectReceiverForm) async throws {
-        let session = try form.connect()
+    @Test("a response the machine cannot accept throws to its sender and changes nothing")
+    func unacceptedResponseThrowsAndChangesNothing() async throws {
+        let session = try EffectDeliverySession.connect()
         let respond = session.respond
         try session.send(.begin)
         try await respond(.reply)
@@ -176,10 +171,9 @@ struct EffectDeliveryOrderTests {
     }
 
     // Documents a limit: a receiver that outlives its session cannot send; its closure throws CancellationError.
-    @Test("the receiver's send closure throws a cancellation error after the session is released",
-          arguments: EffectReceiverForm.allCases)
-    func sendClosureThrowsCancellationAfterRelease(form: EffectReceiverForm) async throws {
-        let session = try form.connect()
+    @Test("the receiver's send closure throws a cancellation error after the session is released")
+    func sendClosureThrowsCancellationAfterRelease() async throws {
+        let session = try EffectDeliverySession.connect()
         let respond = session.respond
 
         session.release()

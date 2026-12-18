@@ -40,16 +40,10 @@ final class GeneratedAppleModelTests: XCTestCase {
 
     @MainActor
     func testTheLivePairDeliversTheMessagesBetweenTheTwoMachines() throws {
-        final class Radio: DeviceEffects {
-            var commands: [String] = []
-            func requestLink() { commands.append("requestLink") }
-            func closeConnection() { commands.append("closeConnection") }
-            func discoverServices() { commands.append("discoverServices") }
-        }
-        let radio = Radio()
+        var commands: [String] = []
         var requests: [CentralEffect] = []
         let session = try BluetoothLink.Machine.makeMachine().connect { _ in
-            (central: { requests.append($0) }, device: radio)
+            (central: { requests.append($0) }, device: { commands.append("\($0)") })
         }
 
         // The radio is off: the central refuses the request, and the refusal disconnects the device.
@@ -65,7 +59,7 @@ final class GeneratedAppleModelTests: XCTestCase {
         XCTAssertEqual(session.machine.state.device.phase, .disconnected)
         // Only the unwired effect reached a receiver. `requestLink` and `connectionsLost` are wired.
         XCTAssertEqual(requests, [.openConnection])
-        XCTAssertEqual(radio.commands, [])
+        XCTAssertEqual(commands, [])
     }
 
     func testCommandLineWalkthroughRunsWithoutOpeningBluetooth() throws {
@@ -126,17 +120,11 @@ final class GeneratedAppleModelTests: XCTestCase {
 
     @MainActor
     func testUnsolicitedDisconnectEntersThroughTheLiveEventSender() async throws {
-        final class Radio: DeviceEffects {
-            var commands: [String] = []
-            func requestLink() { commands.append("requestLink") }
-            func closeConnection() { commands.append("closeConnection") }
-            func discoverServices() { commands.append("discoverServices") }
-        }
-        let radio = Radio()
+        var commands: [String] = []
         var event: (@Sendable (BluetoothLink.Device.Action) async throws -> Void)?
         let session = try BluetoothLink.Device.Machine.makeMachine().connect { send in
             event = send
-            return radio
+            return { commands.append("\($0)") }
         }
         let receive = try XCTUnwrap(event)
         try session.send(.connect)
@@ -144,7 +132,7 @@ final class GeneratedAppleModelTests: XCTestCase {
         try await receive(.disconnect)
         XCTAssertEqual(session.machine.state.phase, .disconnected)
         XCTAssertEqual(try session.machine.describeEffects(arrivingAt: session.machine.snapshot), [])
-        XCTAssertEqual(radio.commands, ["requestLink"])
+        XCTAssertEqual(commands, ["requestLink"])
     }
 
     func testPeripheralGeneratedLifecycle() async throws {

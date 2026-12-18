@@ -23,17 +23,21 @@ final class LiveConfigurationSessionTests: XCTestCase {
 
     /// Records what the camera's machine asks of its driver.
     @MainActor
-    private final class CameraRequests: CameraEffects {
+    private final class CameraRequests {
         var log: [String] = []
-        func startCapture() { log.append("startCapture") }
-        func capturePhoto() { log.append("capturePhoto") }
-        func showPreview(item: Int) { log.append("showPreview \(item)") }
-        func dismissPreview() { log.append("dismissPreview") }
-        func removeItem(item: Int) { log.append("removeItem \(item)") }
-        func startWriter(attempt: Int) { log.append("startWriter \(attempt)") }
-        func stopWriter(attempt: Int) { log.append("stopWriter \(attempt)") }
-        func keepClip(attempt: Int) { log.append("keepClip \(attempt)") }
-        func discardClip(attempt: Int) { log.append("discardClip \(attempt)") }
+        func record(_ effect: CameraEffects) {
+            switch effect {
+            case .startCapture: log.append("startCapture")
+            case .capturePhoto: log.append("capturePhoto")
+            case .showPreview(let item): log.append("showPreview \(item)")
+            case .dismissPreview: log.append("dismissPreview")
+            case .removeItem(let item): log.append("removeItem \(item)")
+            case .startWriter(let attempt): log.append("startWriter \(attempt)")
+            case .stopWriter(let attempt): log.append("stopWriter \(attempt)")
+            case .keepClip(let attempt): log.append("keepClip \(attempt)")
+            case .discardClip(let attempt): log.append("discardClip \(attempt)")
+            }
+        }
     }
 
     private func label(of action: CameraWorkflow.Action) -> CameraWorkflow.Action.Label {
@@ -116,7 +120,7 @@ final class LiveConfigurationSessionTests: XCTestCase {
         let requests = CameraRequests()
         let clock = ContinuousClock()
         let start = clock.now
-        let session = try CameraWorkflow.Machine.live().connect { _ in requests }
+        let session = try CameraWorkflow.Machine.live().connect { _ in { effect in requests.record(effect) } }
         XCTAssertEqual(session.machine.configuration, .init(attemptLimit: .max, mediaLimit: .max))
         for (index, step) in Self.cameraSession.enumerated() {
             let name = "step \(index + 1), \(step.action)"
@@ -156,9 +160,9 @@ final class LiveConfigurationSessionTests: XCTestCase {
     /// `requestLink` arrives at the central as `linkRequested`, and the central's `connectionsLost`
     /// disconnects a device that is not disconnected.
     @MainActor
-    private final class BluetoothApp: DeviceEffects {
+    private final class BluetoothApp {
         var central: TransitionEffectSession<BluetoothLink.Central.Machine, BluetoothLink.Central.Action, CentralEffectRequests>!
-        var device: TransitionEffectSession<BluetoothLink.Device.Machine, BluetoothLink.Device.Action, DeviceEffectsRequests>!
+        var device: TransitionEffectSession<BluetoothLink.Device.Machine, BluetoothLink.Device.Action, DeviceEffectRequests>!
         var log: [String] = []
         var sent: (central: Set<BluetoothLink.Central.Action>, device: Set<BluetoothLink.Device.Action>) = ([], [])
 
@@ -171,15 +175,13 @@ final class LiveConfigurationSessionTests: XCTestCase {
                     }
                 }
             }
-            device = try BluetoothLink.Device.Machine.live().connect { _ in self }
+            device = try BluetoothLink.Device.Machine.live().connect { _ in
+                { [unowned self] effect in
+                    self.log.append("\(effect)")
+                    if effect == .requestLink { self.send(.linkRequested) }
+                }
+            }
         }
-
-        func requestLink() {
-            log.append("requestLink")
-            send(.linkRequested)
-        }
-        func closeConnection() { log.append("closeConnection") }
-        func discoverServices() { log.append("discoverServices") }
 
         func send(_ action: BluetoothLink.Central.Action, file: StaticString = #filePath, line: UInt = #line) {
             sent.central.insert(action)

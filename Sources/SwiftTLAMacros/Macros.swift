@@ -173,7 +173,8 @@ public macro _TLAState(effectsType: String? = nil, formalIdentityFields: [String
 public macro _TLAConfiguration(_ owner: Any.Type, formalIdentityFields: [String] = []) =
     #externalMacro(module: "SwiftTLAModelPlugin", type: "AuthoredConfigurationMacro")
 
-/// Declares one family of transition effects using protocol methods or enum cases.
+/// Declares one family of transition effects on an enum: each case is one output. A session hands each output
+/// to one handler, which receives the enum value. On any other declaration, such as a protocol, it is an error.
 @attached(peer, names: suffixed(Requests))
 public macro Effects() = #externalMacro(module: "SwiftTLAModelPlugin", type: "EffectsMacro")
 

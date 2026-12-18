@@ -134,27 +134,26 @@ final class CameraAdoptionProofTests: XCTestCase {
 
     @MainActor
     func testCancelDeliversAfterCommitAndLateWriterCannotFinishANewerRecording() async throws {
-        final class Writer: CameraEffects {
+        final class Writer {
             var stopped: [Int] = []
             var discarded: [Int] = []
             var kept: [Int] = []
             var phaseWhenStopped: CameraWorkflow.Phase?
             var phase: () -> CameraWorkflow.Phase? = { nil }
-            func startCapture() {}
-            func capturePhoto() {}
-            func showPreview(item: Int) {}
-            func dismissPreview() {}
-            func removeItem(item: Int) {}
-            func startWriter(attempt: Int) {}
-            func stopWriter(attempt: Int) { stopped.append(attempt); phaseWhenStopped = phase() }
-            func keepClip(attempt: Int) { kept.append(attempt) }
-            func discardClip(attempt: Int) { discarded.append(attempt) }
+            func handle(_ effect: CameraEffects) {
+                switch effect {
+                case .stopWriter(let attempt): stopped.append(attempt); phaseWhenStopped = phase()
+                case .keepClip(let attempt): kept.append(attempt)
+                case .discardClip(let attempt): discarded.append(attempt)
+                default: break
+                }
+            }
         }
         let writer = Writer()
         var callback: (@Sendable (CameraWorkflow.Action) async throws -> Void)?
         let session = try CameraWorkflow.Machine.makeMachine(configuration: .init(attemptLimit: 8, mediaLimit: 2)).connect { send in
             callback = send
-            return writer
+            return { effect in writer.handle(effect) }
         }
         writer.phase = { [weak session] in session?.machine.state.phase }
         let send = try XCTUnwrap(callback)

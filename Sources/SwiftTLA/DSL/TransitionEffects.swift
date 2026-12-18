@@ -1,6 +1,6 @@
 import Observation
 
-/// The builder namespace for one protocol or enum declared with @Effects.
+/// The builder namespace for one enum declared with @Effects.
 public protocol TransitionEffects: Sendable {
     associatedtype Declaration = Self
     init()
@@ -10,23 +10,10 @@ public protocol TransitionEffects: Sendable {
     static func describe(_ row: TransitionEffectObservation) throws -> String
     /// One request, ready to deliver. A session calls the result on its own actor.
     static func prepare(_ row: TransitionEffectObservation) throws -> @Sendable (Receiver) -> Void
-    /// Validates delivery on the session's actor before returning a request.
-    static func prepare(_ row: TransitionEffectObservation, isolation: any Actor) throws -> @Sendable (Receiver) -> Void
-}
-
-extension TransitionEffects {
-    public static func prepare(_ row: TransitionEffectObservation, isolation _: any Actor) throws -> @Sendable (Receiver) -> Void {
-        try prepare(row)
-    }
 }
 
 public enum TransitionEffectError: Error, Sendable {
     case invalidRequest
-}
-
-/// The connected session's actor cannot deliver a reached effect to its receiver.
-public struct TransitionEffectIsolationMismatch: Error, Sendable {
-    public init() {}
 }
 
 /// A validated trace value. Labels are part of the method signature.
@@ -206,7 +193,7 @@ public final class TransitionEffectSession<Machine: Sendable, Action: Sendable, 
         isolation: isolated any Actor = #isolation
     ) -> TransitionEffectSession {
         connect(machine: machine, performing: { candidate, action in
-            try observing(&candidate, action).map { try Effects.prepare($0, isolation: isolation) }
+            try observing(&candidate, action).map { try Effects.prepare($0) }
         }, receiving: makeReceiver, isolation: isolation)
     }
 

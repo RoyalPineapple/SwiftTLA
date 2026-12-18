@@ -313,11 +313,11 @@ Platform handles, received data, diagnostics, and animation are presentation
 data.
 
 In the camera, sending `.cancelRecording` commits the cancelling phase. The
-session then delivers `stopWriter(attempt:)` to the connected receiver.
+session then hands `.stopWriter(attempt:)` to the connected handler.
 AVFoundation's callback sends `.writerFinished(attempt:)` with the original
 writer's attempt ID. The machine selects whether to discard or keep the clip.
 The file URL stays in the camera adapter. The Bluetooth example uses the same
-pattern with an enum receiver. [Apple example apps](../Examples/ApplePlatformExamples/README.md)
+pattern. [Apple example apps](../Examples/ApplePlatformExamples/README.md)
 
 ### Send to a pair with a typed wire
 

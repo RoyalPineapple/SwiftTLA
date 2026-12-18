@@ -95,7 +95,7 @@ Start in [BluetoothLink.swift](Sources/Bluetooth/BluetoothLink.swift), at the mo
 }
 ```
 
-The button in [Device.swift](Sources/Bluetooth/Device.swift) sends one action. Its connected effects implementation calls CoreBluetooth after the machine enters discovery:
+The button in [Device.swift](Sources/Bluetooth/Device.swift) sends one action. Its connected effect handler calls CoreBluetooth after the machine enters discovery:
 
 ```swift
 try session.send(.beginDiscovery)

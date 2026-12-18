@@ -357,7 +357,8 @@ struct PairedMachineCheckingTests {
     func liveSessionRoutesEffects() throws {
         let log = LendingLog()
         let session = try LendingDesk.Machine.makeMachine().connect { _ in
-            (desk: { command in log.events.append("desk.\(command)") }, borrower: BorrowerDriver(log: log))
+            (desk: { command in log.events.append("desk.\(command)") },
+             borrower: { command in log.events.append("borrower.\(command)") })
         }
 
         try session.send(.desk(.open))
@@ -386,8 +387,7 @@ struct PairedMachineCheckingTests {
         sendable(LendingDesk.State.self)
         sendable(LendingDesk.Action.self)
         // The receiver of an enum of effects is a closure that stays on the session's actor, so the pair's
-        // receiver tuple is not Sendable. A protocol receiver still is.
-        sendable(LendingDesk.Borrower.State.Effects.Receiver.self)
+        // receiver tuple is not Sendable.
         sendable(LendingDesk.Interleaving.self)
     }
 }

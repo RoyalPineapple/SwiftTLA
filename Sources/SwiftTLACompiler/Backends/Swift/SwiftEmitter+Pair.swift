@@ -345,20 +345,8 @@ extension SwiftEmitter {
                     throw SwiftTLA.TransitionEffectError.invalidRequest
                 }
                 public static func prepare(_ row: SwiftTLA.TransitionEffectObservation) throws -> @Sendable (Receiver) -> Void {
-                    try _prepare(row, isolation: nil)
-                }
-                public static func prepare(_ row: SwiftTLA.TransitionEffectObservation,
-                                           isolation: any _Concurrency.Actor) throws -> @Sendable (Receiver) -> Void {
-                    try _prepare(row, isolation: isolation)
-                }
-                private static func _prepare(_ row: SwiftTLA.TransitionEffectObservation,
-                                             isolation: (any _Concurrency.Actor)?) throws -> @Sendable (Receiver) -> Void {
                     \(routes { member, _ in """
-                        let request = if let isolation {
-                            try \(family(member)).prepare(own, isolation: isolation)
-                        } else {
-                            try \(family(member)).prepare(own)
-                        }
+                        let request = try \(family(member)).prepare(own)
                         return { receiver in request(receiver.\(member.role)) }
                         """
                     })

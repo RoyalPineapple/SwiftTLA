@@ -82,17 +82,16 @@ struct PayloadFreeDeliveryTests {
         """
         import SwiftTLA
 
-        @MainActor final class Calls: BorrowerEffects {
+        @MainActor final class Calls {
             var events: [String] = []
-            func request() { events.append("borrower.request") }
-            func dropOff() { events.append("borrower.dropOff") }
         }
 
         @main struct Check {
             @MainActor static func main() throws {
                 let calls = Calls()
                 let session = try LendingDesk.Machine.makeMachine().connect { _ in
-                    (desk: { command in calls.events.append("desk.\\(command)") }, borrower: calls)
+                    (desk: { command in calls.events.append("desk.\\(command)") },
+                     borrower: { command in calls.events.append("borrower.\\(command)") })
                 }
                 try session.send(.desk(.open))
                 precondition(calls.events.isEmpty)

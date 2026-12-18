@@ -1,10 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-@Effects protocol Commands: Sendable { func stop() }
+// Invalid: @Effects goes on an enum.
+@Effects protocol Signals: Sendable { func stop() }
+@Effects enum Commands: Sendable { case stop }
 @Effects enum Message: Sendable { case stop }
-
-typealias LeakedRequest = CommandsRequests.Request
 
 @TLAModel(effects: Commands.self, effects: Message.self)
 struct Mixed {

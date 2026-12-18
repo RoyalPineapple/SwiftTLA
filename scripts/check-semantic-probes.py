@@ -65,10 +65,9 @@ def cases():
         yield (f"AssignmentFamilyTests/{method}", f"Semantic probe · assignment-family-{probe} · TLC={result}")
     yield ("GraphMutationTests/waterJugMutationsPreserveAllOtherGraphFacts",
            "Semantic probe · jug-graph · mutations=rejected")
-    for receiver in ("protocol", "enum"):
-        for corrupt, result in (("false", "completed"), ("true", "safetyViolation")):
-            yield ("TransitionEffectDeliveryTests/cameraRequestParity",
-                   f"Camera discard check · {receiver} · corrupt={corrupt} · TLC={result}")
+    for corrupt, result in (("false", "completed"), ("true", "safetyViolation")):
+        yield ("TransitionEffectDeliveryTests/cameraRequestParity",
+               f"Camera discard check · corrupt={corrupt} · TLC={result}")
     for wire, outcome in (("requested", "completed"), ("close", "safetyViolation")):
         yield ("PayloadFreeDeliveryTests/formalReceiver",
                f"Semantic probe · loan-wire-{wire} · TLC={outcome}")

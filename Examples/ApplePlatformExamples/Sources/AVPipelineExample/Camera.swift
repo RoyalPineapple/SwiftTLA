@@ -12,8 +12,9 @@ final class Camera {
         let media = try CameraMedia()
         let callbacks = CameraCallbacks()
         self.media = media
+        let driver = CameraDriver(media: media, send: callbacks.send)
         workflow = try CameraWorkflow.Machine.live()
-            .connect { _ in CameraDriver(media: media, send: callbacks.send) }
+            .connect { _ in { effect in driver.perform(effect) } }
         callbacks.camera = self
     }
 

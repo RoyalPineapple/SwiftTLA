@@ -3,22 +3,10 @@ import CoreBluetooth
 import SwiftTLA
 
 @MainActor
-private struct PeripheralDriver: DeviceEffects {
-    let central: CBCentralManager
-    let peripheral: CBPeripheral
-    /// Passes the request to the central's machine, which opens the connection or refuses.
-    let link: @MainActor @Sendable (CBPeripheral) -> Void
-
-    func requestLink() { link(peripheral) }
-    func closeConnection() { central.cancelPeripheralConnection(peripheral) }
-    func discoverServices() { peripheral.discoverServices(nil) }
-}
-
-@MainActor
 public final class Device: NSObject, ObservableObject, Identifiable, @preconcurrency CBPeripheralDelegate {
     public nonisolated let id: UUID
     private let peripheral: CBPeripheral
-    private let session: TransitionEffectSession<BluetoothLink.Device.Machine, BluetoothLink.Device.Action, DeviceEffectsRequests>
+    private let session: TransitionEffectSession<BluetoothLink.Device.Machine, BluetoothLink.Device.Action, DeviceEffectRequests>
     @Published public private(set) var services: [CBUUID] = []
     @Published public private(set) var diagnostic: String?
 
@@ -26,7 +14,14 @@ public final class Device: NSObject, ObservableObject, Identifiable, @preconcurr
         id = peripheral.identifier
         self.peripheral = peripheral
         session = try BluetoothLink.Device.Machine.live().connect { _ in
-            PeripheralDriver(central: central, peripheral: peripheral, link: requestLink)
+            { effect in
+                switch effect {
+                // Passes the request to the central's machine, which opens the connection or refuses.
+                case .requestLink: requestLink(peripheral)
+                case .closeConnection: central.cancelPeripheralConnection(peripheral)
+                case .discoverServices: peripheral.discoverServices(nil)
+                }
+            }
         }
         super.init()
         peripheral.delegate = self

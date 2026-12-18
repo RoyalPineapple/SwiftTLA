@@ -1,17 +1,10 @@
 import SwiftTLA
 import SwiftTLAMacros
 
-/// A receiver protocol with no actor of its own. A session calls it on the session's actor.
+/// The effects of a session that a worker connects by hand. Its handler runs on the session's actor.
 @Effects
-protocol SignalEffects: Sendable {
-    func raise(level: Int)
-}
-
-/// Passes a request to the worker without a hop. `assumeIsolated` traps when the caller is not on the worker.
-struct SignalForwarder: SignalEffects {
-    let worker: DeliveryWorker
-
-    func raise(level: Int) { worker.assumeIsolated { $0.record(.open(channel: level)) } }
+enum SignalEffect: Hashable, Sendable {
+    case raise(level: Int)
 }
 
 /// An actor that connects sessions and keeps them. A session cannot leave it.
@@ -20,7 +13,7 @@ actor DeliveryWorker {
 
     private var session: TransitionEffectSession<EnumEffectDelivery.Machine, EnumEffectDelivery.Action, DeliveryCommandRequests>?
     private var counter: TransitionEffectSession<Int, DeliveryStep, DeliveryCommandRequests>?
-    private var signals: TransitionEffectSession<Int, DeliveryStep, SignalEffectsRequests>?
+    private var signals: TransitionEffectSession<Int, DeliveryStep, SignalEffectRequests>?
     private(set) var records: [DeliveryRecord] = []
     private(set) var steps = 0
 
@@ -55,17 +48,23 @@ actor DeliveryWorker {
         return respond
     }
 
-    /// Connects a session whose receiver is a protocol value. Each step raises its own number, then the next.
+    /// Connects a session by hand with prepared requests. Each step raises its own number, then the next.
     func connectSignals() {
         signals = .connect(
             machine: 0,
             performing: { count, _ in
                 count += 1
                 return try [count, count + 1].map { level in
-                    try SignalEffectsRequests.prepare(.init(signature: "raise(level:)", arguments: [.integer(level)]))
+                    try SignalEffectRequests.prepare(.init(signature: "raise(level:)", arguments: [.integer(level)]))
                 }
             },
-            receiving: { _ in SignalForwarder(worker: self) })
+            receiving: { _ in
+                return { signal in
+                    switch signal {
+                    case .raise(let level): self.record(.open(channel: level))
+                    }
+                }
+            })
     }
 
     func send(_ action: EnumEffectDelivery.Action) throws {

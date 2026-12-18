@@ -6,10 +6,9 @@ import Testing
 struct ReentrantEffectSendTests {
     private let begun: [DeliveryCommand] = [.open(channel: 0), .label(name: "ready", urgent: true), .close]
 
-    @Test("a handler that sends directly gets the nested step's requests before the outer step's next request",
-          arguments: EffectReceiverForm.allCases)
-    func nestedSendDeliversInsideTheOuterDelivery(form: EffectReceiverForm) throws {
-        let session = try form.connect()
+    @Test("a handler that sends directly gets the nested step's requests before the outer step's next request")
+    func nestedSendDeliversInsideTheOuterDelivery() throws {
+        let session = try EffectDeliverySession.connect()
         let send = session.send
         var nested: [Result<Void, any Error>] = []
         // The handler holds the session's own synchronous `send`, not the async closure it was given.
@@ -32,10 +31,9 @@ struct ReentrantEffectSendTests {
         #expect(session.log.records.count == 4)
     }
 
-    @Test("a nested send the machine rejects throws to the handler, and the outer send delivers the rest",
-          arguments: EffectReceiverForm.allCases)
-    func rejectedNestedSendLeavesTheOuterDeliveryWhole(form: EffectReceiverForm) throws {
-        let session = try form.connect()
+    @Test("a nested send the machine rejects throws to the handler, and the outer send delivers the rest")
+    func rejectedNestedSendLeavesTheOuterDeliveryWhole() throws {
+        let session = try EffectDeliverySession.connect()
         let send = session.send
         var nested: [Result<Void, any Error>] = []
         // `begin` is not enabled once the outer `begin` is committed. Every delivery tries it.
@@ -52,10 +50,9 @@ struct ReentrantEffectSendTests {
         #expect(try session.state().stage == 1)
     }
 
-    @Test("a session closed inside a delivery delivers the rest of that send and refuses every later send",
-          arguments: EffectReceiverForm.allCases)
-    func closeInsideADeliveryRefusesLaterSends(form: EffectReceiverForm) throws {
-        let session = try form.connect()
+    @Test("a session closed inside a delivery delivers the rest of that send and refuses every later send")
+    func closeInsideADeliveryRefusesLaterSends() throws {
+        let session = try EffectDeliverySession.connect()
         let send = session.send
         let close = session.close
         var nested: [Result<Void, any Error>] = []

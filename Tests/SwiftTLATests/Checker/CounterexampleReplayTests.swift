@@ -260,7 +260,7 @@ struct PublicReplayCounter {
 
     private(set) var value = 0
 
-    @Process("advanceValue") static func process() async throws {
+    @Process("advanceValue") private static func process() async throws {
         try await enter()
         while true {
             if try await advance() {
@@ -269,10 +269,10 @@ struct PublicReplayCounter {
         }
     }
 
-    func enter() {}
+    private func enter() {}
 
     /// Returns whether control goes to `alternate`.
-    mutating func advance() throws -> Bool {
+    private mutating func advance() throws -> Bool {
         try require(value < 2)
         let arm = try oneOf(1...2)
         if arm == 1 {
@@ -285,7 +285,7 @@ struct PublicReplayCounter {
         }
     }
 
-    func alternate() {}
+    private func alternate() {}
 
     @TLAName("Safe") @Invariant var safe: Bool { value < 2 }
 }

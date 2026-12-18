@@ -348,11 +348,13 @@ A synchronous mutating helper called by the turn runs within that same
 transition and shares its staged writes. It has no return value and cannot
 recurse. A value helper computes an expression without writing model state.
 
-Register effects with `@TLAModel(effects: CameraEffects.self)`. The methods on
-`effects` take the declared payload types and observe the values at the request
+Declare effects as an `@Effects` enum: each case is one output. `@Effects` on
+anything else, such as a protocol, is an error. Register effects with
+`@TLAModel(effects: CameraEffects.self)`. The methods on `effects` take the declared payload types and observe the values at the request
 site. A connected session delivers requests in issue order after a successful
-commit. The checker and formal export observe request values without invoking
-a receiver. A paired model uses a typed `@PairBuilder` method to bind a
+commit, each to the one handler the application gave it, which receives the
+enum value. The checker and formal export observe request values without
+invoking a handler. A paired model uses a typed `@PairBuilder` method to bind a
 sender's effect to the receiving model's action. For a payload wire use the
 receiver's generated `Action.Delivery` member.
 [Camera model](../Examples/ApplePlatformExamples/Sources/AVPipeline/CameraWorkflow.swift) · [Paired models](Proposals/CheckingMachinesTogether.md)

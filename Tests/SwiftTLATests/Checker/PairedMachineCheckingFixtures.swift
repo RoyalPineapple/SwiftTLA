@@ -11,13 +11,12 @@ enum DeskEffect: Hashable, Sendable {
     case notice
 }
 
-@MainActor
 @Effects
-protocol BorrowerEffects: Sendable {
+enum BorrowerEffect: Hashable, Sendable {
     /// Asks the desk for the book. Wired to the desk.
-    func request()
+    case request
     /// Puts the book in the return box. Not wired.
-    func dropOff()
+    case dropOff
 }
 
 /// A borrower asks a lending desk for a book. The desk lends while it is open and recalls the book when it closes.
@@ -58,7 +57,7 @@ struct LendingDesk {
         @Reachable var canOpen: Bool { phase == .open }
     }
 
-    @TLAModel(effects: BorrowerEffects.self)
+    @TLAModel(effects: BorrowerEffect.self)
     struct Borrower {
         enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case idle, waiting, holding
@@ -143,7 +142,7 @@ struct LendingDeskWithoutRecall {
         @Reachable var canOpen: Bool { phase == .open }
     }
 
-    @TLAModel(effects: BorrowerEffects.self)
+    @TLAModel(effects: BorrowerEffect.self)
     struct Borrower {
         enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case idle, waiting, holding
@@ -224,7 +223,7 @@ struct LendingDeskReportingUnaccepted {
         @Reachable var canOpen: Bool { phase == .open }
     }
 
-    @TLAModel(effects: BorrowerEffects.self)
+    @TLAModel(effects: BorrowerEffect.self)
     struct Borrower {
         enum Phase: String, CaseIterable, FiniteTLAValueDomain {
             case idle, waiting, holding
@@ -446,12 +445,4 @@ struct EndlessRally {
 @MainActor
 final class LendingLog {
     var events: [String] = []
-}
-
-@MainActor
-struct BorrowerDriver: BorrowerEffects {
-    let log: LendingLog
-
-    func request() { log.events.append("borrower.request") }
-    func dropOff() { log.events.append("borrower.dropOff") }
 }
