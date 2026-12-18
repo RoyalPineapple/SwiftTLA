@@ -136,7 +136,7 @@ struct SequentialBlockedStep {
 
 /// Each step reads one script entry and changes a collection in one arm of a condition. An entry past the
 /// end of `items` traps in its arm, and a large entry overflows `total` after the arms.
-@TLAModel
+@Fair @TLAModel
 struct ConditionalCollectionWrites {
     let script: [Int]
 
@@ -146,7 +146,7 @@ struct ConditionalCollectionWrites {
     private(set) var cursor = 0
     private(set) var total = 0
 
-    @Fair @TLAName("ConditionalCollectionWrites") @Process
+    @TLAName("ConditionalCollectionWrites") @Process
     private static func run() async throws {
         while try await apply() {}
     }
