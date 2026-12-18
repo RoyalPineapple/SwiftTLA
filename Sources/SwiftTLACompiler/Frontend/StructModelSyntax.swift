@@ -236,8 +236,8 @@ package struct StructModelSyntax {
     /// members in different orders. `name(contains:)` decides whether a sent argument is a member with the collection's own
     /// `contains`, so a range is never walked to test one value.
     ///
-    /// The methods live in the extension that holds the loading initializer, so `Self` is the author's struct and a name
-    /// the domain reads resolves as it does where the author wrote it.
+    /// The methods are members of the author's struct, so `Self` is that struct and a name the domain reads resolves as
+    /// it does where the author wrote it.
     package var domainFunctions: [String] {
         func function(_ name: String, _ parameter: Parameter) -> String? {
             guard let domain = parameter.domain else { return nil }

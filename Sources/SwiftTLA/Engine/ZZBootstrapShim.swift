@@ -25,7 +25,7 @@ extension BipartiteMatching.Machine {
 }
 
 extension DependencyOrder.Machine {
-    mutating func step(_ action: Action) throws { try send(action) }
+    package mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension EffectDelivery.Machine {
@@ -37,15 +37,15 @@ extension ExplorationControl.Machine {
 }
 
 extension InitializationCertificate.Machine {
-    mutating func step(_ action: Action) throws { try send(action) }
+    package mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension PostOrderClosure.Machine {
-    mutating func step(_ action: Action) throws { try send(action) }
+    package mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension ShortestTraceSearch.Machine {
-    mutating func step(_ action: Action) throws { try send(action) }
+    package mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension SimulationControl.Machine {
@@ -53,7 +53,7 @@ extension SimulationControl.Machine {
 }
 
 extension StronglyConnectedComponents.Machine {
-    mutating func step(_ action: Action) throws { try send(action) }
+    package mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension SystemScheduling.Machine {
@@ -61,9 +61,9 @@ extension SystemScheduling.Machine {
 }
 
 extension ValueNumbering.Machine {
-    mutating func step(_ action: Action) throws { try send(action) }
+    package mutating func step(_ action: Action) throws { try send(action) }
 }
 
 extension VisibleSymbols.Machine {
-    mutating func step(_ action: Action) throws { try send(action) }
+    package mutating func step(_ action: Action) throws { try send(action) }
 }

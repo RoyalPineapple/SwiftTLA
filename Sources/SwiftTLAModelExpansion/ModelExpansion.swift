@@ -251,6 +251,21 @@ extension ModelExpansion {
             }
         }
         return try emitMembers(of: node, declaration: declaration, original: original, includeSurface: true, in: host)
+            + domainMembers(of: declaration)
+    }
+
+    /// The methods that return the values of each `@In` domain. They are members of the author's struct, so `Self` and a
+    /// name the domain reads resolve as they do where the author wrote them. The machine calls them on the loaded struct.
+    private static func domainMembers(of declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
+        let view: any DeclGroupSyntax
+        if WiredSystemSyntax.recognizes(declaration) {
+            guard let own = (try? WiredSystemSyntax.read(declaration))?.own else { return [] }
+            view = own.view
+        } else {
+            view = declaration
+        }
+        guard declarationFacts(view)?.loadsAuthoredState == true, let syntax = try StructModelSyntax.read(view) else { return [] }
+        return syntax.domainFunctions.map { DeclSyntax(stringLiteral: $0) }
     }
 
     package static func expandMembers(
@@ -259,6 +274,7 @@ extension ModelExpansion {
     ) throws -> [DeclSyntax] {
         let declaration = try AuthoredSwiftSource.complete(original)
         return try emitMembers(of: node, declaration: declaration, original: original, includeSurface: includeSurface, in: host)
+            + domainMembers(of: declaration)
     }
 
     private static func emitMembers(
@@ -580,16 +596,15 @@ extension ModelExpansion {
             var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
             if let own = (try? WiredSystemSyntax.read(declaration))?.own, declarationFacts(own.view)?.loadsAuthoredState == true,
                let syntax = try StructModelSyntax.read(own.view), let loading = syntax.loadingInitializer {
-                extensions.append(try loadingExtension(of: type, members: [loading] + syntax.domainFunctions))
+                extensions.append(try loadingExtension(of: type, members: [loading]))
             }
             return extensions
         }
         guard let facts = declarationFacts(declaration) else { return [] }
         var extensions: [ExtensionDeclSyntax] = []
         // The loading initializer goes in an extension: one in the struct's body would take away its memberwise initializer.
-        // The methods that return the values of each `@In` domain go with it: the machine calls them on the loaded struct.
         if facts.loadsAuthoredState, let syntax = try StructModelSyntax.read(declaration), let loading = syntax.loadingInitializer {
-            extensions.append(try loadingExtension(of: type, members: [loading] + syntax.domainFunctions))
+            extensions.append(try loadingExtension(of: type, members: [loading]))
         }
         guard conforming else { return extensions }
         if declaration.is(EnumDeclSyntax.self) || ModelSourceCompiler.isStructModel(declaration), facts.hasMachine {
