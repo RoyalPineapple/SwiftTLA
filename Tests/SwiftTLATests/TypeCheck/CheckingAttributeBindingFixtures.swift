@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct QualifiedCheckingAttributeControl {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @SwiftTLAMacros.Invariant("AtMostZero")
     var atMostZero: Bool { value == 0 }

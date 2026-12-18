@@ -12,7 +12,7 @@ package struct TuringConsensusModel {
 
     @TLAName("Value") package let choices: Set<Choice>
 
-    package var chosen: Set<Choice> = []
+    private(set) package var chosen: Set<Choice> = []
 
     @Action("Next") mutating func choose() throws {
         try require(chosen.isEmpty)

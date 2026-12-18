@@ -157,7 +157,8 @@ struct PrimitiveChoiceProcessBindingTests {
 
         let opaque = source.replacingOccurrences(of: ".some(flags[key]!)", with: "flags[key]")
         let escaped = source.replacingOccurrences(of: "await takeLeft()", with: "await takeLeft()\n                await observe(left)")
-            .replacingOccurrences(of: "    func finish() {}", with: "    func observe(_ result: Bool) {}\n    func finish() {}")
+            .replacingOccurrences(of: "    private func finish() {}",
+                                  with: "    private func observe(_ result: Bool) {}\n    private func finish() {}")
         let controls = [
             (opaque, "flags[key]", "Return `nil`, a Boolean expression, or `.some(value)`"),
             (escaped, "left", "Use the result 'left' only in its immediate process condition")

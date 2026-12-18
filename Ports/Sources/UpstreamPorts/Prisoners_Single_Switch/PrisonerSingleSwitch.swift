@@ -20,11 +20,11 @@ package struct PrisonerSingleSwitchModel {
     var signalLimit: Int { initialLightIsUnknown ? 2 : 1 }
     var victoryThreshold: Int { initialLightIsUnknown ? 2 * prisoners.count - 1 : prisoners.count }
 
-    package var count: Int = 1
-    package var announced: Bool = false
-    package var signalled: [String: Int]
-    package var light: Light
-    @TLAName("has_visited") package var visitedPrisoners: Set<String> = Set<String>()
+    private(set) package var count: Int = 1
+    private(set) package var announced: Bool = false
+    private(set) package var signalled: [String: Int]
+    private(set) package var light: Light
+    @TLAName("has_visited") private(set) package var visitedPrisoners: Set<String> = Set<String>()
 
     init(prisoners: Set<String>, initialLightIsUnknown: Bool) {
         self.prisoners = prisoners

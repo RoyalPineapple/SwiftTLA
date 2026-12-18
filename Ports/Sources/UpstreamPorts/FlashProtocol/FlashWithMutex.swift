@@ -53,23 +53,23 @@ package struct FlashWithMutexModel {
     @TLADomain(Set<Set<Atom>>([Set<Atom>([Atom.first(Symbol.d1), Atom.first(Symbol.d2)]), Set<Atom>([Atom.second(Text.d1), Atom.second(Text.d2)])])) package let data: Set<Atom>
     @TLADomain(Set<Atom>([Atom.first(Symbol.undefined), Atom.second(Text.undefined)])) package let undefined: Atom
 
-    @TLAName("Home") package var home: Atom
-    @TLAName("Proc") package var proc: [Atom: Processor]
-    @TLAName("Dir") package var dir: Directory
-    @TLAName("MemData") package var memData: Atom
-    @TLAName("UniMsg") package var uniMsg: [Atom: Message]
-    @TLAName("InvMsg") package var invMsg: [Atom: Signal]
-    @TLAName("RpMsg") package var rpMsg: [Atom: Signal]
-    @TLAName("WbMsg") package var wbMsg: Message
-    @TLAName("ShWbMsg") package var shWbMsg: Message
-    @TLAName("NakcMsg") package var nakcMsg: Signal
-    @TLAName("CurrData") package var currData: Atom
-    @TLAName("PrevData") package var prevData: Atom
-    @TLAName("PendReqSrc") package var pendReqSrc: Atom
-    @TLAName("PendReqCmd") package var pendReqCmd: Atom
-    @TLAName("Collecting") package var collecting: Bool = false
-    @TLAName("FwdCmd") package var fwdCmd: String
-    @TLAName("FwdSrc") package var fwdSrc: Atom
+    @TLAName("Home") private(set) package var home: Atom
+    @TLAName("Proc") private(set) package var proc: [Atom: Processor]
+    @TLAName("Dir") private(set) package var dir: Directory
+    @TLAName("MemData") private(set) package var memData: Atom
+    @TLAName("UniMsg") private(set) package var uniMsg: [Atom: Message]
+    @TLAName("InvMsg") private(set) package var invMsg: [Atom: Signal]
+    @TLAName("RpMsg") private(set) package var rpMsg: [Atom: Signal]
+    @TLAName("WbMsg") private(set) package var wbMsg: Message
+    @TLAName("ShWbMsg") private(set) package var shWbMsg: Message
+    @TLAName("NakcMsg") private(set) package var nakcMsg: Signal
+    @TLAName("CurrData") private(set) package var currData: Atom
+    @TLAName("PrevData") private(set) package var prevData: Atom
+    @TLAName("PendReqSrc") private(set) package var pendReqSrc: Atom
+    @TLAName("PendReqCmd") private(set) package var pendReqCmd: Atom
+    @TLAName("Collecting") private(set) package var collecting: Bool = false
+    @TLAName("FwdCmd") private(set) package var fwdCmd: String
+    @TLAName("FwdSrc") private(set) package var fwdSrc: Atom
 
     init(nodes: Set<Atom>, data: Set<Atom>, undefined: Atom) {
         self.nodes = nodes

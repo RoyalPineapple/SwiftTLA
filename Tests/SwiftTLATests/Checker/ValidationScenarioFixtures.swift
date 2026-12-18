@@ -5,7 +5,7 @@ import SwiftTLAMacros
 struct ScenarioExpectations {
     @TLADomain(IntRange(1, through: 2)) let limit: Int
 
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(value < limit)

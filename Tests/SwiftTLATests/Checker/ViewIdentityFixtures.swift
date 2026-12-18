@@ -5,8 +5,8 @@ import SwiftTLAMacros
 /// is `__SwiftTLAView0` in the export.
 @TLAModel
 struct ViewIdentityCounter {
-    var phase: Int = 0
-    var history: Int = 0
+    private(set) var phase: Int = 0
+    private(set) var history: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(history < 2)

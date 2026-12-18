@@ -7,14 +7,14 @@ import SwiftTLAMacros
 /// A process with one turn: `advance` counts once, then the process finishes.
 @TLAModel(named: "ActorCounter")
 struct ActorCounter {
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     @Process("actorCounter", label: "ActorCounter")
-    static func run() async throws {
+    private static func run() async throws {
         try await advance()
     }
 
-    mutating func advance() throws {
+    private mutating func advance() throws {
         try require(count < 1)
         count += 1
     }

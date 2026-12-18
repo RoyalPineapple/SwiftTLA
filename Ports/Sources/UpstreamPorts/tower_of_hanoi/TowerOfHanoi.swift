@@ -8,7 +8,7 @@ import SwiftTLAMacros
 package struct TowerOfHanoiModel {
     @TLAName("D") package let diskCount: Int
     @TLAName("N") package let pegCount: Int
-    package var towers: [Int]
+    private(set) package var towers: [Int]
 
     var pegs: ClosedRange<Int> { 1...pegCount }
     var diskRanks: ClosedRange<Int> { 1...diskCount }

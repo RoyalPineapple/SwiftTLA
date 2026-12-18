@@ -16,14 +16,14 @@ package struct GuerraouiAtomicCommitModel {
 
     @TLAName("N") package let processCount: Int
 
-    @TLAName("nSntYes") package var yesVotesSent = 0
-    @TLAName("nSntNo") package var noVotesSent = 0
-    @TLAName("nSntYesF") package var faultyYesVotes = 0
-    @TLAName("nSntNoF") package var faultyNoVotes = 0
-    @TLAName("nRcvdYes") package var yesVotesReceived: [Int: Int]
-    @TLAName("nRcvdNo") package var noVotesReceived: [Int: Int]
-    @TLAName("pc") package var phases: [Int: Phase]
-    @TLAName("someFail") package var suspectsFailure: [Int: Bool]
+    @TLAName("nSntYes") private(set) package var yesVotesSent = 0
+    @TLAName("nSntNo") private(set) package var noVotesSent = 0
+    @TLAName("nSntYesF") private(set) package var faultyYesVotes = 0
+    @TLAName("nSntNoF") private(set) package var faultyNoVotes = 0
+    @TLAName("nRcvdYes") private(set) package var yesVotesReceived: [Int: Int]
+    @TLAName("nRcvdNo") private(set) package var noVotesReceived: [Int: Int]
+    @TLAName("pc") private(set) package var phases: [Int: Phase]
+    @TLAName("someFail") private(set) package var suspectsFailure: [Int: Bool]
 
     var processes: ClosedRange<Int> { 1...processCount }
     var crashed: Set<Int> { Set(processes.filter { process in phases[process]! == .byz }) }

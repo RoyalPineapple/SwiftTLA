@@ -16,8 +16,8 @@ package struct SingleLaneBridgeModel {
     @TLAName("Bridge") package let bridge: Set<Int>
     @TLAName("Positions") package let positions: Set<Int>
 
-    @TLAName("Location") package var location: [Car: Int]
-    @TLAName("WaitingBeforeBridge") package var waiting: [Car]
+    @TLAName("Location") private(set) package var location: [Car: Int]
+    @TLAName("WaitingBeforeBridge") private(set) package var waiting: [Car]
 
     var cars: Set<Car> { rightLane.union(leftLane) }
     var firstPosition: Int { Self.first(positions) }

@@ -55,27 +55,27 @@ package struct PostOrderClosure {
     package let roots: [Int]
 
     /// The position of each node in `preorder`, or zero for a node not entered.
-    package var discovered: [Int]
+    private(set) package var discovered: [Int]
     /// The position of each node on the stack, or zero for a node not on it.
-    package var onStack: [Int]
+    private(set) package var onStack: [Int]
     /// The position in `targets` of the edge each node read last.
-    package var cursor: [Int]
+    private(set) package var cursor: [Int]
     /// The position in `targets` of the edge each node was entered by; zero for the root.
-    package var foundBy: [Int]
+    private(set) package var foundBy: [Int]
     /// The nodes entered and not finished: positions 1 through `depth`.
-    package var stack: [Int]
-    package var depth: Int = 0
-    package var preorder: [Int] = []
-    package var order: [Int] = []
-    package var edges: [Int] = []
+    private(set) package var stack: [Int]
+    private(set) package var depth: Int = 0
+    private(set) package var preorder: [Int] = []
+    private(set) package var order: [Int] = []
+    private(set) package var edges: [Int] = []
     /// Roots read so far. The one read last is `roots[rootsRead]`.
-    package var rootsRead: Int = 0
+    private(set) package var rootsRead: Int = 0
     /// The node being entered, or the node a closing edge leads to.
-    package var candidate: Int = 0
+    private(set) package var candidate: Int = 0
     /// The position on the stack copied next into `cycle`.
-    package var copied: Int = 0
-    package var cycle: [Int] = []
-    package var pc: Location = .nextRoot
+    private(set) package var copied: Int = 0
+    private(set) package var cycle: [Int] = []
+    private(set) package var pc: Location = .nextRoot
 
     init(count: Int, offsets: [Int], targets: [Int], roots: [Int]) {
         self.count = count

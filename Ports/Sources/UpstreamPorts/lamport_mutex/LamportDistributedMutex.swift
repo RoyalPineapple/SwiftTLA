@@ -19,11 +19,11 @@ package struct LamportDistributedMutexModel {
     @TLAName("maxClock") package let maximumClock: Int
     @TLAName("MaxNat") package let maximumNatural: Int
 
-    @TLAName("clock") package var clocks: [Int: Int]
-    @TLAName("req") package var requests: [Int: [Int: Int]]
-    @TLAName("ack") package var acknowledgements: [Int: Set<Int>]
-    package var network: [Int: [Int: [Message]]]
-    @TLAName("crit") package var inCriticalSection: Set<Int> = []
+    @TLAName("clock") private(set) package var clocks: [Int: Int]
+    @TLAName("req") private(set) package var requests: [Int: [Int: Int]]
+    @TLAName("ack") private(set) package var acknowledgements: [Int: Set<Int>]
+    private(set) package var network: [Int: [Int: [Message]]]
+    @TLAName("crit") private(set) package var inCriticalSection: Set<Int> = []
 
     init(processCount: Int, maximumClock: Int, maximumNatural: Int) {
         self.processCount = processCount

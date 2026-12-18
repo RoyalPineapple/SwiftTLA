@@ -4,13 +4,13 @@ import UpstreamParity
 
 @TLAModel
 struct DeadlockScenarios {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("blocked", label: "Blocked") static func run() async throws {
+    @Process("blocked", label: "Blocked") private static func run() async throws {
         while true { try await wait() }
     }
 
-    @TLAName("wait") mutating func wait() throws { try require(value < 0) }
+    @TLAName("wait") private mutating func wait() throws { try require(value < 0) }
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [
@@ -39,16 +39,16 @@ struct IncompleteCounterScenario: ModelValidationScenario {
 
 @TLAModel
 struct InitialFailureWithSiblingModel {
-    var divisor: Int = anyOf(Set([0, 1]))
-    var quotient: Int
+    private(set) var divisor: Int = anyOf(Set([0, 1]))
+    private(set) var quotient: Int
 
     init() { quotient = 1 / divisor }
 
-    @Process("algorithm", label: "InitialFailureWithSiblingModel") static func run() async throws {
+    @Process("algorithm", label: "InitialFailureWithSiblingModel") private static func run() async throws {
         try await stay()
     }
 
-    @TLAName("stay") mutating func stay() {}
+    @TLAName("stay") private mutating func stay() {}
 
     static func scenarios() -> [Machine.ValidationScenario] {
         [.run("validation", label: "Initial outcomes", checking: [])]

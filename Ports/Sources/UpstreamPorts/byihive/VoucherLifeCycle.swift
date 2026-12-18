@@ -14,8 +14,8 @@ package struct VoucherLifeCycleModel {
     package enum Phase: String, CaseIterable { case initial = "init", working, done }
     @TLAName("V") package let vouchers: Set<Voucher>
 
-    @TLAName("vState") package var voucherStatus: [Voucher: Status]
-    @TLAName("vlcState") package var lifecyclePhase: [Voucher: Phase]
+    @TLAName("vState") private(set) package var voucherStatus: [Voucher: Status]
+    @TLAName("vlcState") private(set) package var lifecyclePhase: [Voucher: Phase]
 
     init(vouchers: Set<Voucher>) {
         self.vouchers = vouchers

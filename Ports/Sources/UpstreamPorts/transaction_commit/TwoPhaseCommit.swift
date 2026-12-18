@@ -30,10 +30,10 @@ package struct TwoPhaseCommitModel {
 
     @TLAName("RM") package let resourceManagers: Set<Manager>
 
-    @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
-    @TLAName("tmState") package var coordinatorState: Coordinator = .undecided
-    @TLAName("tmPrepared") package var preparedManagers: Set<Manager> = []
-    @TLAName("msgs") package var messages: Set<Message> = []
+    @TLAName("rmState") private(set) package var resourceManagerStates: [Manager: Phase]
+    @TLAName("tmState") private(set) package var coordinatorState: Coordinator = .undecided
+    @TLAName("tmPrepared") private(set) package var preparedManagers: Set<Manager> = []
+    @TLAName("msgs") private(set) package var messages: Set<Message> = []
 
     init(resourceManagers: Set<Manager>) {
         self.resourceManagers = resourceManagers

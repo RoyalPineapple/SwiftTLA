@@ -33,17 +33,17 @@ struct StructuredCarModel {
         var door: Door
     }
 
-    var cars: FormalDictionary<Car, CarState> = [
+    private(set) var cars: FormalDictionary<Car, CarState> = [
         Car.north: CarState(floor: 1, door: .closed),
         Car.south: CarState(floor: 2, door: .closed)
     ]
 
     @Process("structuredCar", label: "StructuredCar")
-    static func run(@In(Set<Car>([.north, .south])) process: Car) async throws {
+    private static func run(@In(Set<Car>([.north, .south])) process: Car) async throws {
         try await open(process)
     }
 
-    mutating func open(_ car: Car) throws {
+    private mutating func open(_ car: Car) throws {
         try require(cars[car]!.door == Door.closed)
         cars[car]!.door = Door.open
     }

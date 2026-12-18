@@ -8,8 +8,8 @@ struct AuthoredStringModel {
     @TLADomain(Set<String>(["é"])) let needle: Text
 
     // The initial label is the decomposed spelling; the guard compares it with the composed one.
-    var label: Text = "e\u{301}"
-    var advanced: Bool = false
+    private(set) var label: Text = "e\u{301}"
+    private(set) var advanced: Bool = false
 
     @Action("advance") mutating func advance() throws {
         try require(label == needle && label == "é" && !advanced)

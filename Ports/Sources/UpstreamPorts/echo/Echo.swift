@@ -37,11 +37,11 @@ package struct EchoModel {
     })
     package let edges: Set<Pair<NodeID, NodeID>>
 
-    package var inbox: [NodeID: Set<Message>]
-    @Control var parent: [NodeID: Parent]
-    @Control var children: [NodeID: Set<NodeID>]
-    @Control @TLAName("rcvd") var received: [NodeID: Int]
-    @Control @TLAName("nbrs") var neighbors: [NodeID: Set<NodeID>]
+    private(set) package var inbox: [NodeID: Set<Message>]
+    @Control private(set) var parent: [NodeID: Parent]
+    @Control private(set) var children: [NodeID: Set<NodeID>]
+    @Control @TLAName("rcvd") private(set) var received: [NodeID: Int]
+    @Control @TLAName("nbrs") private(set) var neighbors: [NodeID: Set<NodeID>]
 
     init(nodes: Set<NodeID>, initiator: NodeID, edges: Set<Pair<NodeID, NodeID>>) {
         self.nodes = nodes
@@ -85,14 +85,14 @@ package struct EchoModel {
     }
 
     @Process("Echo")
-    static func echo(@In(\Self.nodes) id: NodeID) async throws {
+    private static func echo(@In(\Self.nodes) id: NodeID) async throws {
         try await startBroadcast(id)
         try await receiveUntilAllNeighborsReply(id)
         try await acknowledgeParent(id)
     }
 
     @TLAName("n0")
-    mutating func startBroadcast(_ id: NodeID) {
+    private mutating func startBroadcast(_ id: NodeID) {
         if id == initiator {
             let message = Message(kind: MessageKind.message, sndr: id)
             inbox = Self.multicast(message, to: neighbors[id]!, in: inbox)
@@ -100,7 +100,7 @@ package struct EchoModel {
     }
 
     @TLAName("n1")
-    mutating func receiveUntilAllNeighborsReply(_ id: NodeID) throws -> Progress<Void> {
+    private mutating func receiveUntilAllNeighborsReply(_ id: NodeID) throws -> Progress<Void> {
         if received[id]! < neighbors[id]!.count {
             let message = try oneOf(inbox[id]!)
             let networkAfterReceive = Dictionary(uniqueKeysWithValues: inbox.keys.map { node in
@@ -126,7 +126,7 @@ package struct EchoModel {
     }
 
     @TLAName("n2")
-    mutating func acknowledgeParent(_ id: NodeID) {
+    private mutating func acknowledgeParent(_ id: NodeID) {
         if id != initiator {
             assert(parent[id]! != Parent.second(NoNode.value) && neighbors[id]!.contains(parent[id]!.firstValue!))
             let destination = parent[id]!.firstValue!

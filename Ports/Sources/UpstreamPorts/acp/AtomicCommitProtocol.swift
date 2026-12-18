@@ -63,8 +63,8 @@ package struct AtomicCommitProtocolModel {
     package let participants: Set<Member>
     package let stringTags: Bool
 
-    package var participant: [Member: Participant]
-    package var coordinator: Coordinator
+    private(set) package var participant: [Member: Participant]
+    private(set) package var coordinator: Coordinator
 
     var yes: Vote { Self.yesVote(stringTags) }
     var no: Vote { Self.noVote(stringTags) }

@@ -20,8 +20,8 @@ package struct LockModel {
         case releasing = "l2"
     }
 
-    package var lock = 1
-    @Control(refinementLabels: true) package var pc: [Int: Location] = [1: Location.outside, 2: Location.outside]
+    private(set) package var lock = 1
+    @Control(refinementLabels: true) private(set) package var pc: [Int: Location] = [1: Location.outside, 2: Location.outside]
 
     static func processNumber(_ process: Process) -> Int { process == .one ? 1 : 2 }
 

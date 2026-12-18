@@ -5,10 +5,10 @@ import SwiftTLAMacros
 struct RangeMapping {
     let start: Int
     let end: Int
-    var closed: [Int]
-    var halfOpen: [Int]
-    var image: Set<Int>
-    var refreshed = false
+    private(set) var closed: [Int]
+    private(set) var halfOpen: [Int]
+    private(set) var image: Set<Int>
+    private(set) var refreshed = false
 
     init(start: Int, end: Int) {
         self.start = start
@@ -34,8 +34,8 @@ struct RangeMapping {
 @TLAModel
 struct CollectionImages {
     let count: Int
-    var items: [Int]
-    var sums: Set<Int>
+    private(set) var items: [Int]
+    private(set) var sums: Set<Int>
 
     init(count: Int) {
         self.count = count

@@ -22,7 +22,7 @@ struct TripleHistoryTests {
 
 @TLAModel(named: "TripleHistory")
 struct TripleHistoryModel {
-    var history: Triple<Int, Int, String> = Triple(first: 0, second: 0, third: "init")
+    private(set) var history: Triple<Int, Int, String> = Triple(first: 0, second: 0, third: "init")
 
     @Action("record") mutating func record() {
         history = Triple(first: history.first + 1, second: history.second, third: "recorded")

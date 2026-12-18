@@ -115,7 +115,7 @@ struct ExactExplorationEvidenceTests {
 
 @TLAModel
 struct ExactExplorationCounter {
-    var value: Int = anyOf(0...1)
+    private(set) var value: Int = anyOf(0...1)
 
     @Action("advance") mutating func advance() throws {
         try require(value < 2)

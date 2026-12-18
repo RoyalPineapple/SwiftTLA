@@ -28,8 +28,8 @@ package struct CigaretteSmokersModel {
     @TLAName("Ingredients") package let ingredients: Set<Ingredient>
     @TLAName("Offers") package let offers: Set<Set<Ingredient>>
 
-    package var smokers: [Ingredient: Smoker]
-    @TLAName("dealer") package var offered: Set<Ingredient>
+    private(set) package var smokers: [Ingredient: Smoker]
+    @TLAName("dealer") private(set) package var offered: Set<Ingredient>
 
     init(ingredients: Set<Ingredient>, offers: Set<Set<Ingredient>>) {
         self.ingredients = ingredients

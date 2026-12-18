@@ -3,13 +3,13 @@ import SwiftTLAMacros
 
 @TLAModel(named: "ReachabilityExport")
 struct ReachabilityExportModel {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("counter", label: "Counter") static func run() async throws {
+    @Process("counter", label: "Counter") private static func run() async throws {
         while true { try await advance() }
     }
 
-    @TLAName("advance") mutating func advance() throws {
+    @TLAName("advance") private mutating func advance() throws {
         try require(value < 2)
         value += 1
     }
@@ -34,7 +34,7 @@ struct ReachabilityExportModel {
 
 @TLAModel(named: "FailingExport")
 struct FailingExportModel {
-    var value: Int = anyOf(0...1)
+    private(set) var value: Int = anyOf(0...1)
 
     @Action("advance") mutating func advance() throws {
         try require(value == 1)
@@ -49,7 +49,7 @@ struct FailingExportModel {
 @Fair
 @TLAModel(named: "CyclicExport")
 struct CyclicExportModel {
-    var value = 0
+    private(set) var value = 0
 
     @Action("advance") mutating func advance() { value = 1 - value }
     @Temporal("ReachesTwo") var reachesTwo: TemporalProperty { .eventually(value == 2) }

@@ -104,7 +104,7 @@ struct NominalSequenceMachine {
     package let members: FormalSet<Choice>
     @TLADomain(IntRange(0, through: 2)) package let limit: Int
 
-    var row: [Choice]
+    private(set) var row: [Choice]
 
     init(members: FormalSet<Choice>, limit: Int) {
         self.members = members

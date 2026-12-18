@@ -32,11 +32,11 @@ package struct DisruptorSPMCModel {
     @TLAName("MaxPublished") package let maxPublished: Int
     @TLAName("NULL_1") package let emptySlot: Empty
 
-    @TLAName("ringbuffer") package var buffer: Buffer
-    package var published: Int = -1
-    @TLAName("read") package var readPosition: [ThreadID: Int]
-    package var consumed: [ThreadID: [Int]]
-    @TLAName("pc") package var phase: [ThreadID: Phase]
+    @TLAName("ringbuffer") private(set) package var buffer: Buffer
+    private(set) package var published: Int = -1
+    @TLAName("read") private(set) package var readPosition: [ThreadID: Int]
+    private(set) package var consumed: [ThreadID: [Int]]
+    @TLAName("pc") private(set) package var phase: [ThreadID: Phase]
 
     var indices: Range<Int> { 0..<bufferSize }
     var threads: Set<ThreadID> { writers.union(readers) }

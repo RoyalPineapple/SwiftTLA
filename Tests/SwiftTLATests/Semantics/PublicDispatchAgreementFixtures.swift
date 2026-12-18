@@ -3,9 +3,9 @@ import SwiftTLAMacros
 
 @TLAModel
 struct DispatchChoiceMatrix {
-    var mode: Int = anyOf(0...3)
-    var receipt = 0
-    var unchanged = 17
+    private(set) var mode: Int = anyOf(0...3)
+    private(set) var receipt = 0
+    private(set) var unchanged = 17
 
     @Action("choose") mutating func choose() throws {
         let branch = try oneOf(1...2)
@@ -29,9 +29,9 @@ struct DispatchChoiceMatrix {
 
 @TLAModel
 struct DispatchWithFrozenSearch {
-    var stage = 0
-    var bins: [String: Int] = ["only": 0]
-    var unchanged = 17
+    private(set) var stage = 0
+    private(set) var bins: [String: Int] = ["only": 0]
+    private(set) var unchanged = 17
 
     @Action("recordGoal") mutating func recordGoal() throws {
         try require(stage == 0)

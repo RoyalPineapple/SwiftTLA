@@ -3,13 +3,13 @@ import SwiftTLAMacros
 
 @TLAModel
 struct OptionalLookupTurn {
-    var key: Int = anyOf(1...3)
-    var flags: [Int: Bool] = [1: true, 2: false]
-    var choices = 0
-    var total = 0
+    private(set) var key: Int = anyOf(1...3)
+    private(set) var flags: [Int: Bool] = [1: true, 2: false]
+    private(set) var choices = 0
+    private(set) var total = 0
 
     @Process("Lookup")
-    static func run() async throws {
+    private static func run() async throws {
         while let left = try await choose() {
             if left {
                 try await takeLeft()
@@ -20,7 +20,7 @@ struct OptionalLookupTurn {
         try await finish()
     }
 
-    mutating func choose() -> Bool? {
+    private mutating func choose() -> Bool? {
         if choices == 0 {
             total = 4
             return .some(flags[key]!)
@@ -31,15 +31,15 @@ struct OptionalLookupTurn {
         }
     }
 
-    mutating func takeLeft() {
+    private mutating func takeLeft() {
         choices += 1
         total += 1
     }
 
-    mutating func takeRight() {
+    private mutating func takeRight() {
         choices += 1
         total += 2
     }
 
-    func finish() {}
+    private func finish() {}
 }

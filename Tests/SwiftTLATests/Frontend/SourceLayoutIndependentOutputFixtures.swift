@@ -5,24 +5,24 @@ import SwiftTLAMacros
 /// a choice, an immutable step value and a predicate all retain their lexical scope.
 @TLAModel
 struct SourceLayoutModel {
-    var cursor = 0
-    var total = 0
+    private(set) var cursor = 0
+    private(set) var total = 0
 
     @Assumption var validSequence: Bool { [1, 2].map { $0 * 2 } == [2, 4] }
 
-    @Process("sourceLayoutModel", label: "SourceLayoutModel") static func run() async throws {
+    @Process("sourceLayoutModel", label: "SourceLayoutModel") private static func run() async throws {
         try await advance()
         try await adjust()
     }
 
-    @TLAName("advance") mutating func advance() throws {
+    @TLAName("advance") private mutating func advance() throws {
         let selected = try oneOf(1...2)
         let doubled = selected + selected
         let allowed = try oneOf([1, 2, 3, 4].filter { $0 <= doubled })
         cursor = allowed
     }
 
-    @TLAName("adjust") mutating func adjust() throws {
+    @TLAName("adjust") private mutating func adjust() throws {
         if try oneOf([true, false]) {
             try require(total < 3)
             total += 1

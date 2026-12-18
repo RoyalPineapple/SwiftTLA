@@ -15,9 +15,9 @@ package struct AllGraphSpanTreesModel {
     @TLAName("Root") package let root: Node
     @TLAName("MaxCardinality") package let maxCardinality: Int
 
-    @TLAName("Edges") package var edges: Set<Set<Node>>
-    @TLAName("mom") package var parent: [Node: Node]
-    @TLAName("dist") package var distanceFromRoot: [Node: Int]
+    @TLAName("Edges") private(set) package var edges: Set<Set<Node>>
+    @TLAName("mom") private(set) package var parent: [Node: Node]
+    @TLAName("dist") private(set) package var distanceFromRoot: [Node: Int]
 
     init(nodes: Set<Node>, root: Node, maxCardinality: Int) {
         self.nodes = nodes

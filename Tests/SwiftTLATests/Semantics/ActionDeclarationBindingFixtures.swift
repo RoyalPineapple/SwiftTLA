@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ActionDeclarationBindingModel {
-    var value = 0
+    private(set) var value = 0
 
     @Action("putFirst") mutating func putFirst() { value = 1 }
     @Fair @Action("putSecond") mutating func putSecond() { value = 2 }

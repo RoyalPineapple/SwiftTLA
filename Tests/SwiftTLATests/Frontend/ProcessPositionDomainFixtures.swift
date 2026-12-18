@@ -3,14 +3,14 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ProcessPositionDomainFixture {
-    var observed: Set<Int> = []
+    private(set) var observed: Set<Int> = []
     var members: Range<Int> { 0..<2 }
 
-    @Process static func record(@In(\Self.members) id: Int) async throws {
+    @Process private static func record(@In(\Self.members) id: Int) async throws {
         try await mark(id)
     }
 
-    mutating func mark(_ id: Int) {
+    private mutating func mark(_ id: Int) {
         observed.insert(id)
     }
 

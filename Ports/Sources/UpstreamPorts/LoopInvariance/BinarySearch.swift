@@ -16,11 +16,11 @@ package struct BinarySearchModel {
     @TLAName("Values") package let values: Set<Int>
     @TLAName("MaxSeqLen") package let maximumSequenceLength: Int
 
-    @TLAName("seq") package var sortedValues: [Int]
-    @TLAName("val") package var searchValue: Int
-    package var low = 1
-    package var high: Int
-    package var result = 0
+    @TLAName("seq") private(set) package var sortedValues: [Int]
+    @TLAName("val") private(set) package var searchValue: Int
+    private(set) package var low = 1
+    private(set) package var high: Int
+    private(set) package var result = 0
 
     var containsValue: Bool { sortedValues.contains(searchValue) }
     var wellTyped: Bool {
@@ -45,12 +45,12 @@ package struct BinarySearchModel {
     @Assumption var validLength: Bool { maximumSequenceLength >= 0 }
 
     @Process("BinarySearch")
-    static func search() async throws {
+    private static func search() async throws {
         try await probeMidpointOrFinish()
     }
 
     @TLAName("a")
-    mutating func probeMidpointOrFinish() -> Progress<Void> {
+    private mutating func probeMidpointOrFinish() -> Progress<Void> {
         if low <= high && result == 0 {
             let mid = (low + high) / 2
             let middleValue = sortedValues[mid - 1]

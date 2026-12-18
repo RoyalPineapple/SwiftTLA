@@ -6,15 +6,15 @@ import SwiftTLAMacros
 @Fair
 @TLAModel
 struct ConditionalStepProofModel {
-    var chooseFirst: Bool = anyOf(Set([false, true]))
-    var value: Int = 0
+    private(set) var chooseFirst: Bool = anyOf(Set([false, true]))
+    private(set) var value: Int = 0
 
     @Process("algorithm", label: "ConditionalStepProofModel")
-    static func run() async throws {
+    private static func run() async throws {
         try await choose()
     }
 
-    mutating func choose() {
+    private mutating func choose() {
         // Ports write the negation as an assignment; `toggle()` has no compiling example in a model.
         // swiftlint:disable:next toggle_bool
         chooseFirst = !chooseFirst

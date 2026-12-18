@@ -84,7 +84,7 @@ struct GeneratedBooleanOperatorTests {
 /// Each invariant guards or exposes a quotient by `divisor`, which is 0 or 1.
 @TLAModel
 struct InvariantOperandFailureModel {
-    var divisor: Int = anyOf(0...1)
+    private(set) var divisor: Int = anyOf(0...1)
 
     // The action changes nothing, so every start is its own successor.
     @Action("stay") mutating func stay() throws {

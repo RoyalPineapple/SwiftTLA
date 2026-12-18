@@ -6,8 +6,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct DieHardModel {
-    package var big = 0
-    package var small = 0
+    private(set) package var big = 0
+    private(set) package var small = 0
 
     @Action("FillSmallJug") mutating func fillSmallJug() { small = 3 }
     @Action("FillBigJug") mutating func fillBigJug() { big = 5 }

@@ -29,8 +29,8 @@ let nativeReportCommandCatalog = withPublishedPorts {
 
 @TLAModel
 struct ReportCommandHistory {
-    var phase = 0
-    var history = 0
+    private(set) var phase = 0
+    private(set) var history = 0
 
     @Action("advance") mutating func advance() throws {
         try require(history < 2)
@@ -46,9 +46,9 @@ struct ReportCommandHistory {
 
 @TLAModel
 struct ReportCommandClock {
-    var hour = 23
-    var minute = 59
-    var second = 59
+    private(set) var hour = 23
+    private(set) var minute = 59
+    private(set) var second = 59
 
     @Action("tick") mutating func tick() throws {
         try require(minute == 59 && second == 59)

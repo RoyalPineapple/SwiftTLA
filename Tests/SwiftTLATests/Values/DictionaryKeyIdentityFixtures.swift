@@ -6,8 +6,8 @@ struct AuthoredDictionaryKeyIdentityModel {
     enum Key: Int, CaseIterable, FormalCollectionElement { case first = 1, second = 2 }
     typealias Values = FormalDictionary<Key, Int>
 
-    var values: Values = [.first: 1, .second: 2]
-    var formal: FormalDictionary<Key, Int> = [.first: 1, .second: 2]
+    private(set) var values: Values = [.first: 1, .second: 2]
+    private(set) var formal: FormalDictionary<Key, Int> = [.first: 1, .second: 2]
 
     @Action("update") mutating func update() {
         values[.first] = values[.second]!
@@ -29,7 +29,7 @@ struct DictionarySnapshotIdentityModel {
         static func == (lhs: Self, rhs: [Self]) -> Bool { rhs.contains { $0.id == lhs.id } }
     }
 
-    var values: [Key: Int] = anyOf(Set([
+    private(set) var values: [Key: Int] = anyOf(Set([
         [Key(id: 1, group: false): 7],
         [Key(id: 2, group: false): 7],
         [Key(id: 1, group: false): 7, Key(id: 3, group: true): 7]
@@ -46,8 +46,8 @@ struct AuthoredStringDictionaryModel {
     typealias Text = Swift.String
     typealias Values = [Text: Int]
 
-    var values: Values = ["é": 1, "spare": 9]
-    var marked = false
+    private(set) var values: Values = ["é": 1, "spare": 9]
+    private(set) var marked = false
 
     @Action("update") mutating func update() {
         values["é"] = 2

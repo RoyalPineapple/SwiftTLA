@@ -1,0 +1,291 @@
+import SwiftDiagnostics
+import SwiftParser
+import SwiftSyntax
+import Testing
+@testable import SwiftTLAModelExpansion
+
+@Suite("The @TLAModel macro rejects a model the shipped machine could run differently from the checked one")
+struct AuthoringRestrictionTests {
+    private func diagnostics(_ source: String, nestedInModel: Bool = false) throws -> [Diagnostic] {
+        let file = Parser.parse(source: source)
+        let model = try #require(file.statements.compactMap { $0.item.as(StructDeclSyntax.self) }.first)
+        return AuthoringRestrictions.diagnostics(in: model, nestedInModel: nestedInModel)
+    }
+
+    private func rules(_ source: String) throws -> [String] {
+        try diagnostics(source).map { ($0.diagMessage as? AuthoringRestrictions.Message)?.rule.rawValue ?? $0.message }
+    }
+
+    /// The source after the first Fix-It of each diagnostic, applied from the end so earlier offsets stay valid.
+    private func fixed(_ source: String, nestedInModel: Bool = false) throws -> String {
+        let edits = try diagnostics(source, nestedInModel: nestedInModel).compactMap(\.fixIts.first).flatMap(\.edits)
+        var bytes = Array(source.utf8)
+        for edit in edits.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
+            bytes.replaceSubrange(edit.range.lowerBound.utf8Offset..<edit.range.upperBound.utf8Offset, with: edit.replacementBytes)
+        }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    private static let accepted = """
+        @TLAModel struct Counter {
+            static let limit = 3
+            let start: Int
+            private(set) var count = 0
+            fileprivate(set) var seen: Set<Int> = []
+            private var log: [Int] = []
+            var doubled: Int { count * 2 }
+
+            init(start: Int) { self.start = start }
+
+            @Action("Increment") mutating func increment(@In(0...1) by step: Int) throws {
+                try require(count < Self.limit)
+                bump(step)
+                let pick = randomElement(from: [1, 2])
+                let other = SwiftTLA.randomElement(from: [1, 2])
+                for value in seen.sorted() { log.append(value + pick + other) }
+                _ = printValue(count)
+            }
+
+            private mutating func bump(_ step: Int) { count += step }
+            func peek() -> Int { count }
+        }
+        """
+
+    @Test("A model that keeps every rule has no diagnostics")
+    func acceptsModelThatKeepsTheRules() throws {
+        #expect(try diagnostics(Self.accepted).isEmpty)
+    }
+
+    @Test("Only an @Action may be a mutating method that is not private")
+    func mutatingMethodAccess() throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var n = 0
+                @Action("A") mutating func a() { n += 1 }
+                mutating func reset() { n = 0 }
+                public mutating func clear() { n = 0 }
+            }
+            """
+        #expect(try rules(source) == ["mutating-method-access", "mutating-method-access"])
+        let result = try fixed(source)
+        #expect(result.contains("private mutating func reset()"))
+        #expect(result.contains("private mutating func clear()"))
+        #expect(try rules(result).isEmpty)
+    }
+
+    @Test("A stored var is private or has a private setter", arguments: [
+        ("var n = 0", "private(set) var n = 0"),
+        ("@Control var n = 0", "@Control private(set) var n = 0"),
+        ("internal(set) var n = 0", "private(set) var n = 0"),
+        ("public var n = 0", "private(set) public var n = 0"),
+        ("var n: Int { get { 0 } set { } }", "private(set) var n: Int { get { 0 } set { } }")
+    ])
+    func settableState(written: String, fixedSpelling: String) throws {
+        let source = "@TLAModel struct M {\n    \(written)\n    @Action(\"A\") mutating func a() {}\n}"
+        #expect(try rules(source) == ["settable-state"])
+        let result = try fixed(source)
+        #expect(result.contains(fixedSpelling))
+        #expect(try rules(result).isEmpty)
+    }
+
+    @Test("A model nested in a pair gets fileprivate(set), so the pair's machine can still load its state")
+    func nestedModelSetter() throws {
+        let source = "@TLAModel struct M {\n    var n = 0\n    @Action(\"A\") mutating func a() {}\n}"
+        #expect(try fixed(source, nestedInModel: true).contains("fileprivate(set) var n = 0"))
+    }
+
+    @Test("A static stored var is a hidden input")
+    func staticStoredVar() throws {
+        let source = """
+            @TLAModel struct M {
+                static var limit = 3
+                static var derived: Int { 3 }
+                @Action("A") mutating func a() {}
+            }
+            """
+        #expect(try rules(source) == ["static-stored-var"])
+        #expect(try fixed(source).contains("static let limit = 3"))
+    }
+
+    @Test("Stored state holds no closures and no references", arguments: [
+        ("private(set) var onChange: () -> Void = {}", "reference-type-state"),
+        ("private(set) var handlers: [Int: @Sendable (Int) -> Int] = [:]", "reference-type-state"),
+        ("private(set) var callback = { 1 }", "reference-type-state"),
+        ("let owner: AnyObject", "reference-type-state"),
+        ("private(set) var node: Node? = nil\n    final class Node {}", "nested-reference-type"),
+        ("actor Box {}", "nested-reference-type")
+    ])
+    func referenceState(written: String, rule: String) throws {
+        let source = "@TLAModel struct M {\n    \(written)\n    @Action(\"A\") mutating func a() {}\n}"
+        #expect(try rules(source).contains(rule))
+    }
+
+    @Test("A stored class instance is rejected at the property and at the class")
+    func storedNestedClass() throws {
+        let source = """
+            @TLAModel struct M {
+                final class Node {}
+                struct Entry { var node: Node }
+                private(set) var entry: Entry? = nil
+                @Action("A") mutating func a() {}
+            }
+            """
+        #expect(try rules(source) == ["nested-reference-type", "reference-type-state"])
+    }
+
+    @Test("A struct or enum value in state is accepted")
+    func valueState() throws {
+        let source = """
+            @TLAModel struct M {
+                struct Entry { var id: Int }
+                enum Phase { case idle, busy(Entry) }
+                private(set) var phase = Phase.idle
+                @Action("A") mutating func a() {}
+            }
+            """
+        #expect(try rules(source).isEmpty)
+    }
+
+    private static let process = """
+        @TLAModel struct M {
+            private(set) var n = 0
+
+            @Process("run") static func run() async throws {
+                try await start()
+                try await finish()
+            }
+
+            mutating func start() async { await outer() }
+
+            @Procedure
+            mutating func outer() async { await enter() }
+
+            mutating func enter() { n += 1 }
+
+            func finish() {}
+        }
+        """
+
+    @Test("The process function, its steps and its procedures are private")
+    func processAccess() throws {
+        #expect(try rules(Self.process) == Array(repeating: "process-access", count: 5))
+        #expect(try diagnostics(Self.process).first?.message.contains("process function `run`") == true)
+        let result = try fixed(Self.process)
+        #expect(result.contains("@Process(\"run\") private static func run()"))
+        #expect(result.contains("private mutating func enter()"))
+        #expect(result.contains("private func finish()"))
+        #expect(try rules(result).isEmpty)
+    }
+
+    @Test("An action does not call an action, and a step does not either")
+    func actionCallsAction() throws {
+        let rejected = """
+            @TLAModel struct M {
+                private(set) var n = 0
+                @Action("A") mutating func a() { n += 1 }
+                @Action("B") mutating func b() { a(); self.a() }
+                @Process("run") private static func run() async throws { try await step() }
+                private mutating func step() { a() }
+            }
+            """
+        #expect(try rules(rejected) == Array(repeating: "action-calls-action", count: 3))
+        let accepted = """
+            @TLAModel struct M {
+                private(set) var n = 0
+                @Action("A") mutating func a() { bump() }
+                @Action("B") mutating func b() { bump() }
+                private mutating func bump() { n += 1 }
+            }
+            """
+        #expect(try rules(accepted).isEmpty)
+    }
+
+    @Test("Unsafe pointers and unchecked references are rejected", arguments: [
+        "private(set) var raw: UnsafeMutablePointer<Int>? = nil",
+        "private(set) var handle: Unmanaged<AnyObject>? = nil",
+        "private func f() { var x = 0; withUnsafeMutablePointer(to: &x) { _ in } }",
+        "nonisolated(unsafe) private static let shared = 0",
+        "private func g() { let f = { [unowned box = Box()] in _ = box } }"
+    ])
+    func unsafeConstruct(written: String) throws {
+        let source = "@TLAModel struct M {\n    \(written)\n    @Action(\"A\") mutating func a() {}\n}"
+        #expect(try rules(source).contains("unsafe-construct"))
+    }
+
+    @Test("A hidden input is rejected", arguments: [
+        "let now = Date()",
+        "let id = UUID()",
+        "let roll = Int.random(in: 0...3)",
+        "let pick = [1, 2].randomElement()",
+        "let order = [1, 2].shuffled()",
+        "let home = ProcessInfo.processInfo.environment",
+        "print(n)",
+        "Task { }",
+        "let at = time(nil)"
+    ])
+    func hiddenInput(statement: String) throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var n = 0
+                @Action("A") mutating func a() { \(statement) }
+            }
+            """
+        #expect(try rules(source) == ["hidden-input"])
+    }
+
+    @Test("The author's own names and SwiftTLA's choice words are not hidden inputs")
+    func ownNamesAreNotHiddenInputs() throws {
+        let source = """
+            @TLAModel struct M {
+                enum Task { case idle, random }
+                private(set) var time = 0
+                private(set) var task = Task.idle
+                @Action("A") mutating func a() {
+                    time += 1
+                    task = .random
+                    let next = Task.idle
+                    _ = next
+                    let pick = SwiftTLA.randomElement(from: Set([1, 2]))
+                    _ = printValue(pick)
+                }
+            }
+            """
+        #expect(try rules(source).isEmpty)
+    }
+
+    @Test("A loop over a stored Set or Dictionary walks a sorted copy", arguments: [
+        ("for x in seen { n += x }", true),
+        ("for x in self.seen { n += x }", true),
+        ("for key in table.keys { n += key }", true),
+        ("for x in seen.sorted() { n += x }", false),
+        ("for key in table.keys.sorted() { n += key }", false),
+        ("for x in list { n += x }", false)
+    ])
+    func unorderedIteration(loop: String, rejected: Bool) throws {
+        let source = """
+            @TLAModel struct M {
+                private(set) var n = 0
+                let seen: Set<Int>
+                let table: [Int: Int]
+                let list: [Int]
+                @Action("A") mutating func a() { \(loop) }
+            }
+            """
+        #expect(try rules(source) == (rejected ? ["unordered-iteration"] : []))
+    }
+
+    @Test("A model nested in another model is left to its own expansion")
+    func nestedModelsAreSkipped() throws {
+        let source = """
+            @TLAModel struct Pair {
+                @TLAModel struct Inner {
+                    var n = 0
+                    mutating func reset() { n = Int.random(in: 0...1) }
+                    @Action("A") mutating func a() {}
+                }
+                @Action("A") mutating func a() {}
+            }
+            """
+        #expect(try rules(source).isEmpty)
+    }
+}

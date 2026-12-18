@@ -8,7 +8,7 @@ struct ProjectedProgress {
         var noise: Int
     }
 
-    var position: Position = Position(progress: 0, noise: 0)
+    private(set) var position: Position = Position(progress: 0, noise: 0)
 
     @Action("toggle") mutating func toggle() {
         position.noise = 1 - position.noise
@@ -27,8 +27,8 @@ struct ProjectedProgress {
 
 @TLAModel
 struct ProjectedStuttering {
-    var progress: Int = 0
-    var noise: Int = 0
+    private(set) var progress: Int = 0
+    private(set) var noise: Int = 0
 
     @Fair(on: \Self.progress) @Action("toggle") mutating func toggle() {
         noise = 1 - noise
@@ -40,8 +40,8 @@ struct ProjectedStuttering {
 // One action carries one fairness, so strong fairness on the same unchanged projection is its own model.
 @TLAModel
 struct StronglyProjectedStuttering {
-    var progress: Int = 0
-    var noise: Int = 0
+    private(set) var progress: Int = 0
+    private(set) var noise: Int = 0
 
     @Fair(.strong, on: \Self.progress) @Action("toggle") mutating func toggle() {
         noise = 1 - noise

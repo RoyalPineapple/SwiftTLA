@@ -50,13 +50,13 @@ package struct VoucherTransferModel {
     @TLAName("SH") package let sourceHolders: Set<Participant>
     @TLAName("DH") package let destinationHolders: Set<Participant>
 
-    @TLAName("vState") package var voucherStatus: [Voucher: VoucherStatus]
-    @TLAName("vlcState") package var lifecyclePhase: [Voucher: LifecyclePhase]
-    @TLAName("shState") package var sourceHolderState: [Participant: ParticipantPhase]
-    @TLAName("dhState") package var destinationHolderState: [Participant: ParticipantPhase]
-    @TLAName("vtpState") package var transactionProviderState: ProviderPhase = ProviderPhase.initial
-    @TLAName("vtpTPrepared") package var preparedParticipants: Set<Participant> = []
-    @TLAName("msgs") package var messages: Set<Message> = []
+    @TLAName("vState") private(set) package var voucherStatus: [Voucher: VoucherStatus]
+    @TLAName("vlcState") private(set) package var lifecyclePhase: [Voucher: LifecyclePhase]
+    @TLAName("shState") private(set) package var sourceHolderState: [Participant: ParticipantPhase]
+    @TLAName("dhState") private(set) package var destinationHolderState: [Participant: ParticipantPhase]
+    @TLAName("vtpState") private(set) package var transactionProviderState: ProviderPhase = ProviderPhase.initial
+    @TLAName("vtpTPrepared") private(set) package var preparedParticipants: Set<Participant> = []
+    @TLAName("msgs") private(set) package var messages: Set<Message> = []
 
     init(vouchers: Set<Voucher>, sourceHolders: Set<Participant>, destinationHolders: Set<Participant>) {
         self.vouchers = vouchers

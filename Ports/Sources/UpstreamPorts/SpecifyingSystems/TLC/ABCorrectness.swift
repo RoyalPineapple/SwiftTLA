@@ -12,11 +12,11 @@ package struct ABCorrectnessModel {
 
     @TLAName("Data") package let dataValues: Set<Datum>
 
-    @TLAName("sBit") package var senderBit: Int
-    @TLAName("sAck") package var acknowledgedBit: Int
-    @TLAName("rBit") package var receiverBit: Int
-    package var sent: Datum
-    @TLAName("rcvd") package var receivedValue: Datum
+    @TLAName("sBit") private(set) package var senderBit: Int
+    @TLAName("sAck") private(set) package var acknowledgedBit: Int
+    @TLAName("rBit") private(set) package var receiverBit: Int
+    private(set) package var sent: Datum
+    @TLAName("rcvd") private(set) package var receivedValue: Datum
 
     init(dataValues: Set<Datum>) {
         self.dataValues = dataValues

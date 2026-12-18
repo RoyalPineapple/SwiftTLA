@@ -3,11 +3,11 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ImmediateOptionalProcess {
-    var choices = 0
-    var total = 0
+    private(set) var choices = 0
+    private(set) var total = 0
 
     @Process("ImmediateOptional")
-    static func run() async throws {
+    private static func run() async throws {
         while let left = try await choose() {
             if left {
                 try await takeLeft()
@@ -18,7 +18,7 @@ struct ImmediateOptionalProcess {
         try await finish()
     }
 
-    mutating func choose() -> Bool? {
+    private mutating func choose() -> Bool? {
         choices += 1
         if choices == 1 {
             return .some(choices > 0)
@@ -29,7 +29,7 @@ struct ImmediateOptionalProcess {
         }
     }
 
-    mutating func takeLeft() { total += 1 }
-    mutating func takeRight() { total += 2 }
-    func finish() {}
+    private mutating func takeLeft() { total += 1 }
+    private mutating func takeRight() { total += 2 }
+    private func finish() {}
 }

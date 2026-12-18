@@ -4,17 +4,17 @@ import SwiftTLAMacros
 
 @TLAModel(named: "Clock")
 public struct ClockModel {
-    public var hour: Int = anyOf(0...23)
-    public var minute: Int = anyOf(0...59)
-    public var second: Int = anyOf(0...59)
+    private(set) public var hour: Int = anyOf(0...23)
+    private(set) public var minute: Int = anyOf(0...59)
+    private(set) public var second: Int = anyOf(0...59)
 
     public static var initial: State { .init(hour: 0, minute: 0, second: 0) }
 
-    @Process("clock") static func clock() async throws {
+    @Process("clock") private static func clock() async throws {
         while true { try await tick() }
     }
 
-    mutating func tick() {
+    private mutating func tick() {
         if second < 59 {
             second += 1
         } else {

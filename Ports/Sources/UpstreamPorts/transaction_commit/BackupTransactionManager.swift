@@ -31,9 +31,9 @@ package struct BackupTransactionManagerModel {
     @TLAName("RMMAYFAIL") package let resourceManagersMayFail: Bool
     @TLAName("TMMAYFAIL") package let transactionManagerMayFail: Bool
 
-    @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
-    @TLAName("tmState") package var coordinatorDecision: Decision = .undecided
-    @TLAName("pc") package var locations: [Process: Location]
+    @TLAName("rmState") private(set) package var resourceManagerStates: [Manager: Phase]
+    @TLAName("tmState") private(set) package var coordinatorDecision: Decision = .undecided
+    @TLAName("pc") private(set) package var locations: [Process: Location]
 
     var anyCommitted: Bool { resourceManagers.contains { manager in resourceManagerStates[manager]! == .committed } }
     var canCommit: Bool { resourceManagers.allSatisfy { manager in resourceManagerStates[manager]! == .prepared } || anyCommitted }

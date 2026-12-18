@@ -21,9 +21,9 @@ package struct AsynchInterfaceModel {
 
     @TLAName("Data") package let dataValues: Set<Datum>
 
-    @TLAName("val") package var value: Datum
-    @TLAName("rdy") package var ready: Int
-    @TLAName("ack") package var acknowledged: Int
+    @TLAName("val") private(set) package var value: Datum
+    @TLAName("rdy") private(set) package var ready: Int
+    @TLAName("ack") private(set) package var acknowledged: Int
 
     init(dataValues: Set<Datum>) {
         self.dataValues = dataValues

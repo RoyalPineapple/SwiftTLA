@@ -15,10 +15,10 @@ package struct SailfishConsensus {
 
     @TLADomain(Sequences(of: Set<Member>([.n1, .n2, .n3, .n4]))) package let schedule: [Member]
 
-    package var vs: Set<Vertex>
-    package var es: Set<Edge>
-    package var round: [Member: Int]
-    package var log: [Member: [Vertex]]
+    private(set) package var vs: Set<Vertex>
+    private(set) package var es: Set<Edge>
+    private(set) package var round: [Member: Int]
+    private(set) package var log: [Member: [Vertex]]
 
     init(schedule: [Member]) {
         self.schedule = schedule

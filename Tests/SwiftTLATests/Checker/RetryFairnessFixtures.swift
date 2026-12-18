@@ -4,16 +4,16 @@ import SwiftTLAMacros
 @Fair
 @TLAModel
 struct RetryFairnessFamily {
-    var pulsing: Set<Int> = []
-    var finished: Set<Int> = []
+    private(set) var pulsing: Set<Int> = []
+    private(set) var finished: Set<Int> = []
     var workers: ClosedRange<Int> { 1...2 }
 
     @Fair @Process("RetryFamily")
-    static func serve(@In(\Self.workers) worker: Int) async throws {
+    private static func serve(@In(\Self.workers) worker: Int) async throws {
         try await attempt(worker)
     }
 
-    mutating func attempt(_ worker: Int) throws -> Progress<Void> {
+    private mutating func attempt(_ worker: Int) throws -> Progress<Void> {
         let choice = try oneOf(0...1)
         if choice == 1 {
             pulsing.insert(worker)
@@ -41,15 +41,15 @@ struct RetryFairnessFamily {
 struct IntermittentRetryFairness {
     @TLADomain(IntRange(0, through: 1)) let strong: Int
 
-    var eligible = false
-    var completed = false
+    private(set) var eligible = false
+    private(set) var completed = false
 
     @Process("IntermittentRetry")
-    static func serve() async throws {
+    private static func serve() async throws {
         try await retry()
     }
 
-    mutating func retry() -> Progress<Void> {
+    private mutating func retry() -> Progress<Void> {
         if completed {
             return .completed()
         } else {

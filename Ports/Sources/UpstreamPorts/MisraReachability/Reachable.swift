@@ -18,9 +18,9 @@ package struct ReachableModel {
     @TLAName("Nodes") package let nodes: Set<Node>
     @TLAName("Root") package let start: Node
 
-    package var marked: Set<Node> = []
-    @TLAName("vroot") package var frontier: Set<Node>
-    @TLAName("pc") package var location: Location = .explore
+    private(set) package var marked: Set<Node> = []
+    @TLAName("vroot") private(set) package var frontier: Set<Node>
+    @TLAName("pc") private(set) package var location: Location = .explore
 
     init(nodes: Set<Node>, start: Node) {
         self.nodes = nodes

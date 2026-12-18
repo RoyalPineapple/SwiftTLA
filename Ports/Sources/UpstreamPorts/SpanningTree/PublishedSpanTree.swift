@@ -16,8 +16,8 @@ package struct PublishedSpanTreeModel {
     @TLAName("MaxCardinality") package let maxCardinality: Int
     @TLAName("Edges") package let edges: Set<Set<Node>>
 
-    @TLAName("mom") package var parent: [Node: Node]
-    @TLAName("dist") package var distanceFromRoot: [Node: Int]
+    @TLAName("mom") private(set) package var parent: [Node: Node]
+    @TLAName("dist") private(set) package var distanceFromRoot: [Node: Int]
 
     init(nodes: Set<Node>, root: Node, maxCardinality: Int, edges: Set<Set<Node>>) {
         self.nodes = nodes

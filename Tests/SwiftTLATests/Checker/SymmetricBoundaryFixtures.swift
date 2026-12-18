@@ -11,8 +11,8 @@ struct SymmetricBoundary {
         static let finiteValues: [Self] = [.a, .b]
     }
 
-    var owner: Member = anyOf(Member.allCases)
-    var stage: Int = 0
+    private(set) var owner: Member = anyOf(Member.allCases)
+    private(set) var stage: Int = 0
 
     @Action("advance") mutating func advance(member: Member) throws {
         try require(owner == member && stage == 0)

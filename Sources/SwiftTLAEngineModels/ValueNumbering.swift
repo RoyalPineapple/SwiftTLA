@@ -43,26 +43,26 @@ package struct ValueNumbering {
     package let targets: [Int]
     package let roots: [Int]
 
-    package var visited: [Bool]
+    private(set) package var visited: [Bool]
     /// Each node's class, or zero.
-    package var value: [Int]
+    private(set) package var value: [Int]
     /// The nodes being walked, the last one deepest, and the position in `targets` of the child
     /// each one read last.
-    package var frames: [Int] = []
-    package var cursors: [Int] = []
+    private(set) package var frames: [Int] = []
+    private(set) package var cursors: [Int] = []
     /// Roots read so far.
-    package var admitted: Int = 0
+    private(set) package var admitted: Int = 0
     /// The class of each key.
-    package var classes: [[Int]: Int] = [:]
-    package var counts: [Int] = []
-    package var costs: [Int] = []
+    private(set) package var classes: [[Int]: Int] = [:]
+    private(set) package var counts: [Int] = []
+    private(set) package var costs: [Int] = []
     /// Numbered nodes in the order they were numbered.
-    package var order: [Int] = []
+    private(set) package var order: [Int] = []
     /// The node being numbered, its class, and the position in `targets` of the child priced last.
-    package var node: Int = 0
-    package var number: Int = 0
-    package var edge: Int = 0
-    package var pc: Location = .admit
+    private(set) package var node: Int = 0
+    private(set) package var number: Int = 0
+    private(set) package var edge: Int = 0
+    private(set) package var pc: Location = .admit
 
     init(count: Int, code: [Int], offsets: [Int], targets: [Int], roots: [Int]) {
         self.count = count

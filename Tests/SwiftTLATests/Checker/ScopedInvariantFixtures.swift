@@ -6,8 +6,8 @@ import SwiftTLAMacros
 struct ScopedInvariantMachine {
     @TLADomain(Set<Set<Int>>([Set<Int>([1, 2])])) let nodes: Set<Int>
 
-    var value: Int = 0
-    @Control var visited: [Int: Bool]
+    private(set) var value: Int = 0
+    @Control private(set) var visited: [Int: Bool]
 
     init(nodes: Set<Int>) {
         self.nodes = nodes
@@ -15,11 +15,11 @@ struct ScopedInvariantMachine {
     }
 
     @Process("visits", label: "Visits")
-    static func run(@In(\Self.nodes) member: Int) async throws {
+    private static func run(@In(\Self.nodes) member: Int) async throws {
         while true { try await visit(member) }
     }
 
-    @TLAName("visit") mutating func visit(_ member: Int) {
+    @TLAName("visit") private mutating func visit(_ member: Int) {
         visited[member] = true
     }
 

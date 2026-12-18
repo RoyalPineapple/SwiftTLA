@@ -18,10 +18,10 @@ package struct RaynalAtomicCommitModel {
 
     @TLAName("N") package let processCount: Int
 
-    @TLAName("pc") package var phases: [Int: Phase]
-    package var sent: Set<Message> = []
-    @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
-    @TLAName("fd") package var suspectsFailure: [Int: Bool]
+    @TLAName("pc") private(set) package var phases: [Int: Phase]
+    private(set) package var sent: Set<Message> = []
+    @TLAName("rcvd") private(set) package var inboxes: [Int: Set<Message>]
+    @TLAName("fd") private(set) package var suspectsFailure: [Int: Bool]
 
     init(processCount: Int) {
         self.processCount = processCount

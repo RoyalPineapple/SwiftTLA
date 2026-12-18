@@ -55,18 +55,18 @@ struct EffectDelivery {
     let maximumRequests: Int
     let maximumNesting: Int
 
-    var phase: Phase = .idle
-    var outcome: Outcome = .none
+    private(set) var phase: Phase = .idle
+    private(set) var outcome: Outcome = .none
     /// Requests the innermost send's step has issued.
-    var issued: Int = 0
+    private(set) var issued: Int = 0
     /// Requests of the innermost send that were handed to the receiver. The next one is number `delivered + 1`.
-    var delivered: Int = 0
+    private(set) var delivered: Int = 0
     /// The two counters of the send that ended last, as they were when it ended.
-    var lastIssued: Int = 0
-    var lastDelivered: Int = 0
+    private(set) var lastIssued: Int = 0
+    private(set) var lastDelivered: Int = 0
     /// The counters of each send that waits for a nested send to return, the outermost first.
-    var outerIssued: [Int] = []
-    var outerDelivered: [Int] = []
+    private(set) var outerIssued: [Int] = []
+    private(set) var outerDelivered: [Int] = []
 
     @Assumption var positiveMaximumRequests: Bool { maximumRequests > 0 }
     @Assumption var nonnegativeMaximumNesting: Bool { maximumNesting >= 0 }

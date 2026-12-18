@@ -18,14 +18,14 @@ package struct BufferedRandomAccessFileModel {
     @TLAName("BuffSz") package let bufferSize: Int
     @TLAName("Symbols") @TLADomain(Set<Set<Byte>>([[.a, .b]])) package let symbols: Set<Byte>
 
-    package var dirty = false
-    package var length = 0
-    @TLAName("curr") package var cursor = 0
-    @TLAName("lo") package var bufferStart = 0
-    @TLAName("buff") package var buffer: FileArray
-    @TLAName("diskPos") package var diskPosition = 0
-    @TLAName("file_content") package var file: FileArray = FileArray(elems: [])
-    @TLAName("file_pointer") package var pointer = 0
+    private(set) package var dirty = false
+    private(set) package var length = 0
+    @TLAName("curr") private(set) package var cursor = 0
+    @TLAName("lo") private(set) package var bufferStart = 0
+    @TLAName("buff") private(set) package var buffer: FileArray
+    @TLAName("diskPos") private(set) package var diskPosition = 0
+    @TLAName("file_content") private(set) package var file: FileArray = FileArray(elems: [])
+    @TLAName("file_pointer") private(set) package var pointer = 0
 
     init(maxOffset: Int, bufferSize: Int, symbols: Set<Byte>) {
         self.maxOffset = maxOffset

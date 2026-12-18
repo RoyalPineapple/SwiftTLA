@@ -8,8 +8,8 @@ import SwiftTLAMacros
 /// array from 0. The entries only grow, so a settled balance never exceeds their total.
 @TLAModel
 struct RecursiveHelperLedger {
-    var entries: [Int] = [2, 1]
-    var balance: Int = 0
+    private(set) var entries: [Int] = [2, 1]
+    private(set) var balance: Int = 0
 
     /// The sum of the entries, the first entry first.
     static func total(_ values: [Int]) -> Int {
@@ -56,9 +56,9 @@ struct RecursiveHelperLedger {
 /// differ decides, and a prefix comes first. The recursive call is last, with the index moving up.
 @TLAModel
 struct LexicographicOrderHelper {
-    var left: [Int] = [1, 2]
-    var right: [Int] = [1, 3, 0]
-    var ordered: Bool = false
+    private(set) var left: [Int] = [1, 2]
+    private(set) var right: [Int] = [1, 3, 0]
+    private(set) var ordered: Bool = false
 
     static func isLexLeq(_ lhs: [Int], _ rhs: [Int], _ index: Int) -> Bool {
         index == lhs.count || index == rhs.count

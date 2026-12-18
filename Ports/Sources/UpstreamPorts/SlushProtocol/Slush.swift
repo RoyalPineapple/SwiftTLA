@@ -72,11 +72,11 @@ package struct SlushModel {
     @TLAName("NoColor") @TLADomain(Set<Color>([.none])) package let noColor: Color
     @TLAName("NoMessage") @TLADomain(Set<MissingMessage>([.none])) package let noMessage: MissingMessage
 
-    package var pick: [ID: Color]
-    package var message: Set<Message> = Set<Message>()
-    package var sampleSet: [ID: Set<ID>]
-    package var loopVariant: [ID: Int]
-    @TLAName("pc") package var locations: [ID: Location]
+    private(set) package var pick: [ID: Color]
+    private(set) package var message: Set<Message> = Set<Message>()
+    private(set) package var sampleSet: [ID: Set<ID>]
+    private(set) package var loopVariant: [ID: Int]
+    @TLAName("pc") private(set) package var locations: [ID: Location]
 
     static let colors = Set([Color.red, Color.blue])
     var processes: Set<ID> { slushQueryProcess.union(slushLoopProcess).union(Set([ID.client])) }

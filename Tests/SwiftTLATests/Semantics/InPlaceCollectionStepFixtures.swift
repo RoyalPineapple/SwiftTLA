@@ -5,9 +5,9 @@ import SwiftTLAMacros
 /// One-member set changes. `cursor` walks up and down so a long walk revisits every case.
 @TLAModel
 struct InPlaceSetSteps {
-    var members: Set<Int> = Set<Int>([])
-    var cursor: Int = anyOf(0...2)
-    var stride: Int = anyOf(Set<Int>([1, 9223372036854775807]))
+    private(set) var members: Set<Int> = Set<Int>([])
+    private(set) var cursor: Int = anyOf(0...2)
+    private(set) var stride: Int = anyOf(Set<Int>([1, 9223372036854775807]))
 
     @Action("insert") mutating func insert() throws {
         try require(cursor < 6)

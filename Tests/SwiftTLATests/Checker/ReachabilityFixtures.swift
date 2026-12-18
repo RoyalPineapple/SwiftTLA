@@ -7,7 +7,7 @@ struct ReachabilityCounter {
     @TLADomain(IntRange(0, through: 3)) let target: Int
     @TLADomain(IntRange(1, through: 2)) let exploredThrough: Int
 
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(count < 2)

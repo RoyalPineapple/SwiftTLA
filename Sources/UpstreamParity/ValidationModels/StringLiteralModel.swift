@@ -4,7 +4,7 @@ import SwiftTLAMacros
 /// Exercises string serialization through the same complete-graph comparison as corpus models.
 @TLAModel(named: "StringLiterals")
 package struct StringLiteralModel {
-    package var text: FormalString = "plain"
+    private(set) package var text: FormalString = "plain"
 
     @Action("Escape") mutating func escape() throws {
         try require(text == "plain")

@@ -23,9 +23,9 @@ package struct SpanningModel {
     @TLADomain(keys: \Self.processes, values: Subsets(of: Int.all))
     package let neighbors: [Int: Set<Int>]
 
-    @TLAName("prnt") package var parent: [Int: Parent]
-    @TLAName("rpt") package var reported: [Int: Bool]
-    @TLAName("msg") package var messages: Set<Pair<Int, Int>> = []
+    @TLAName("prnt") private(set) package var parent: [Int: Parent]
+    @TLAName("rpt") private(set) package var reported: [Int: Bool]
+    @TLAName("msg") private(set) package var messages: Set<Pair<Int, Int>> = []
 
     init(processes: Set<Int>, noParent: MissingParent, root: Int, neighbors: [Int: Set<Int>]) {
         self.processes = processes

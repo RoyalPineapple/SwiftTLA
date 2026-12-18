@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct IndependentAtomicSteps {
-    package var value: Int = 0
-    package var copied: Int = 0
+    private(set) package var value: Int = 0
+    private(set) package var copied: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(value < 2)

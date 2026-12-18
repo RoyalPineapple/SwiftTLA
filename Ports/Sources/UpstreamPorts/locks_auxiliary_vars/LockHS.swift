@@ -21,10 +21,10 @@ package struct LockHSModel {
     }
     package typealias Stutter = OneOf<Idle, Pending>
 
-    @TLAName("pc") package var locations: [Int: String] = [1: "l0", 2: "l0"]
-    package var lock = 1
-    @TLAName("h_turn") package var turnHistory = 1
-    @TLAName("s") package var acquisition: Stutter = OneOf<Idle, Pending>.first(Idle(top: HistoryTag.idle))
+    @TLAName("pc") private(set) package var locations: [Int: String] = [1: "l0", 2: "l0"]
+    private(set) package var lock = 1
+    @TLAName("h_turn") private(set) package var turnHistory = 1
+    @TLAName("s") private(set) package var acquisition: Stutter = OneOf<Idle, Pending>.first(Idle(top: HistoryTag.idle))
 
     var idle: Bool { Self.isIdle(acquisition) }
 

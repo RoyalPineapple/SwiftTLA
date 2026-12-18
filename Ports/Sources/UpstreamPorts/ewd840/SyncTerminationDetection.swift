@@ -10,8 +10,8 @@ package struct SyncTerminationDetectionModel {
     @TLAName("N") package let nodeCount: Int
     var nodes: Range<Int> { 0..<nodeCount }
 
-    package var active: [Int: Bool]
-    package var terminationDetected: Bool
+    private(set) package var active: [Int: Bool]
+    private(set) package var terminationDetected: Bool
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount

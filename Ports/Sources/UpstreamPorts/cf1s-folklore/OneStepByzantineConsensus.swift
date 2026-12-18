@@ -18,14 +18,14 @@ package struct OneStepByzantineConsensusModel {
     @TLAName("T") @TLADomain(IntRange(0, through: 1)) package let faultTolerance: Int
     @TLAName("F") @TLADomain(IntRange(0, through: 1)) package let faultCount: Int
 
-    package var pc: [Int: Phase]
-    package var nSnt0 = 0
-    package var nSnt1 = 0
-    package var nSnt0F = 0
-    package var nSnt1F = 0
-    package var nFaulty = 0
-    package var nRcvd0: [Int: Int]
-    package var nRcvd1: [Int: Int]
+    private(set) package var pc: [Int: Phase]
+    private(set) package var nSnt0 = 0
+    private(set) package var nSnt1 = 0
+    private(set) package var nSnt0F = 0
+    private(set) package var nSnt1F = 0
+    private(set) package var nFaulty = 0
+    private(set) package var nRcvd0: [Int: Int]
+    private(set) package var nRcvd1: [Int: Int]
 
     init(processCount: Int, faultTolerance: Int, faultCount: Int) {
         self.processCount = processCount

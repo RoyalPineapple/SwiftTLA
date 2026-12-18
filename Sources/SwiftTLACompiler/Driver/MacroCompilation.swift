@@ -65,19 +65,74 @@ package struct GeneratedSurface: Sendable {
         package var readsOnlyItsState: Bool
         /// The process function, when the machine can run it to learn which turn follows a turn.
         package var process: Process?
+        /// The Swift name of each `@Invariant` and `@Reachable` property the machine checks by reading it, by formal name.
+        /// A claim missing here keeps its generated evaluation.
+        package var invariants: [String: String] = [:]
+        package var reachable: [String: String] = [:]
 
         package struct Process: Sendable {
             /// The static process function and the argument label of its process identifier, `nil` for `_` or no parameter.
             package var name: String
             package var hasParameter: Bool
             package var label: String?
-            /// The turns in the order the macro numbers their twins.
-            package var turns: [(name: String, result: ProcessTurnKind)]
+            /// The turns in the order the macro numbers their twins: the process function's own turns, then the turns
+            /// inside each procedure.
+            package var turns: [ProcessTurn]
             /// For each turn that takes a value an earlier turn returned, by turn name: one entry per parameter of the
             /// author's method, the field that holds the value, or nil for a parameter the machine fills itself.
             /// The parser reads this from the program it lowers; the syntax alone does not say where a value waits.
             package var handed: [String: [HandedValue?]] = [:]
+            /// Where the calls stand at each turn inside a procedure. Nil for a process without procedures, and for one
+            /// whose calls the parser could not follow, which keeps the generated step.
+            package var procedures: ProcedureCalls?
         }
+    }
+
+    /// One turn of a process function: an awaited synchronous method of the author's struct.
+    package struct ProcessTurn: Sendable {
+        /// The author's method.
+        package var name: String
+        package var result: ProcessTurnKind
+        /// The formal name of the turn's action: the step's label, or `procedure.<name>.<label>` inside a procedure.
+        package var action: String
+        /// The argument label of each parameter of the author's method, `nil` for `_`.
+        package var labels: [String?]
+    }
+
+    /// The calls of a process with procedures. Each procedure is awaited at one place and each step too, so the turn a
+    /// process stands at says which calls it is inside, and what each frame and parameter slot holds.
+    package struct ProcedureCalls: Sendable {
+        /// Each parameter slot, by the name of its state variable, with the value it holds outside every call.
+        package var initialSlots: [String: ProcedureValue]
+        /// For each turn inside a procedure, by the formal name of its action.
+        package var contexts: [String: ProcedureContext]
+    }
+
+    /// Where a process stands in its calls while it waits at one turn inside a procedure.
+    package struct ProcedureContext: Sendable {
+        /// The frames of the calls, the newest first.
+        package var frames: [ProcedureFrame]
+        /// What each parameter slot holds.
+        package var slots: [String: ProcedureValue]
+        /// What the turn passes to each parameter of the author's method.
+        package var arguments: [ProcedureValue]
+    }
+
+    /// The frame a call pushes: the procedure, where it returns to, and the slots before the call.
+    package struct ProcedureFrame: Sendable {
+        /// The formal name of the called procedure.
+        package var procedure: String
+        /// The formal name of the action of the step the call returns to, or nil when it returns to the end.
+        package var returnAction: String?
+        package var slots: [String: ProcedureValue]
+    }
+
+    /// A value a procedure call passes: the process identifier, or a literal.
+    package enum ProcedureValue: Sendable, Equatable {
+        case process
+        case int(Int)
+        case bool(Bool)
+        case string(String)
     }
 
     /// Where a value waits between the turn that returns it and the turn that takes it: a `@Control` field the
@@ -168,6 +223,7 @@ package final class MacroCompilation: Sendable {
             surface.authoredStruct?.readsOnlyItsState == true && program.layout.variables.allSatisfy {
                 $0.declaration.origin == .source || $0.declaration.name == TransitionEffectOperand.root
                     || ($0.declaration.origin == .programCounter && surface.authoredStruct?.process != nil)
+                    || Self.isProcedureVariable($0, program: program, calls: surface.authoredStruct?.process?.procedures)
             }
         }
         // A machine that runs the author's methods has no generated step to check against the authored fields.
@@ -178,6 +234,27 @@ package final class MacroCompilation: Sendable {
         (swiftCollections, formalCollections, zeroBasedCollections) = try Self.collectionSpellings(program: program, surface: surface)
         try Self.rejectCustomEquality(program: program, surface: surface)
         try Self.rejectFormalCollisions(program: program, surface: surface)
+    }
+
+    /// Whether `variable` is the procedure stack or a parameter slot that the authored step sets from the turn it reaches.
+    /// The step builds the frames as records, so the stack must hold a sequence of records, one for each process or alone.
+    private static func isProcedureVariable(
+        _ variable: CompiledVariableLayout, program: IRProgram, calls: GeneratedSurface.ProcedureCalls?
+    ) -> Bool {
+        guard let calls else { return false }
+        switch variable.declaration.origin {
+        case .procedureStack:
+            var type = program.variableTypes[variable.id]
+            if case .dictionary(_, let value)? = type { type = value }
+            guard case .array(let frame)? = type, let fields = frame.recordFields else { return false }
+            let names = fields.map(\.name)
+            return Set(names) == Set([CompilerControlSymbol.procedure.rawValue, CompilerControlSymbol.programCounter.rawValue])
+                .union(calls.initialSlots.keys) && names.count == Set(names).count
+        case .compiler:
+            return calls.initialSlots[variable.declaration.name] != nil
+        default:
+            return false
+        }
     }
 
     /// A pair steps each model through its own methods when the machine can build both structs with nothing to pass,

@@ -9,9 +9,9 @@ package struct FindHighestModel {
     @TLAName("MaxLength") package let maxLength: Int
     @TLAName("MaxNat") package let maxNat: Int
 
-    @TLAName("f") package var values: [Int]
-    @TLAName("h") package var highest = -1
-    @TLAName("i") package var nextIndex = 1
+    @TLAName("f") private(set) package var values: [Int]
+    @TLAName("h") private(set) package var highest = -1
+    @TLAName("i") private(set) package var nextIndex = 1
 
     init(maxLength: Int, maxNat: Int) {
         self.maxLength = maxLength
@@ -23,12 +23,12 @@ package struct FindHighestModel {
     @Constraint var boundedLength: Bool { values.count <= maxLength }
 
     @Process("Highest")
-    static func findHighest() async throws {
+    private static func findHighest() async throws {
         while try await scanNextValue() {}
     }
 
     @TLAName("lb")
-    mutating func scanNextValue() -> Bool {
+    private mutating func scanNextValue() -> Bool {
         if nextIndex <= values.count {
             let current = values[nextIndex - 1]
             highest = highest >= current ? highest : current

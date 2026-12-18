@@ -5,8 +5,8 @@ import SwiftTLAMacros
 @TLAModel
 public struct TicketOffice {
     public let reserveFirst: Bool
-    public var pending: Set<Int> = []
-    public var booked: Set<Int> = []
+    private(set) public var pending: Set<Int> = []
+    private(set) public var booked: Set<Int> = []
 
     static let buyers = 1...2
 

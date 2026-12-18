@@ -4,13 +4,13 @@ import SwiftTLAMacros
 @TLAModel
 package struct ConstantStateClaims {
     package let enabled: Bool
-    package var value = 0
+    private(set) package var value = 0
 
-    @Process("Loop") static func loop() async throws {
+    @Process("Loop") private static func loop() async throws {
         while true { try await stay() }
     }
 
-    @TLAName("stay") func stay() {}
+    @TLAName("stay") private func stay() {}
 
     @Invariant("trueInvariant") var trueInvariant: Bool { true }
     @Invariant("falseInvariant") var falseInvariant: Bool { false }

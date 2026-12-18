@@ -19,15 +19,15 @@ package struct OrderedGraphChecker {
     @TLADomain(Subsets(of: Sequences(of: Int.all).assuming(Set<[Int]>.self))) package let witnesses: Set<[Int]>
     @TLAName("K") package let workers: Int
 
-    package var pc: String = "init"
-    @TLAName("S") package var s: [Int]
-    @TLAName("C") package var c: Set<Int> = []
-    package var state: Current = Current.first(Null.null)
-    package var successors: Set<Int> = []
-    package var i: Int = 1
-    package var counterexample: [Int] = []
-    @TLAName("T") package var tree: [Edge] = []
-    @TLAName("L") package var levels: [Int: Int] = [:]
+    private(set) package var pc: String = "init"
+    @TLAName("S") private(set) package var s: [Int]
+    @TLAName("C") private(set) package var c: Set<Int> = []
+    private(set) package var state: Current = Current.first(Null.null)
+    private(set) package var successors: Set<Int> = []
+    private(set) package var i: Int = 1
+    private(set) package var counterexample: [Int] = []
+    @TLAName("T") private(set) package var tree: [Edge] = []
+    @TLAName("L") private(set) package var levels: [Int: Int] = [:]
 
     init(initials: Set<Int>, violations: Set<Int>, graph: [Set<Int>], witnesses: Set<[Int]>, workers: Int) {
         self.initials = initials

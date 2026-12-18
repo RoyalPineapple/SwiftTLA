@@ -17,9 +17,9 @@ package struct APSpanningModel {
     @TLADomain(keys: \Self.processes, values: Subsets(of: String.all))
     package let neighbors: [String: Set<String>]
 
-    @TLAName("prnt") package var parent: [String: String]
-    @TLAName("rpt") package var reported: [String: Bool]
-    @TLAName("msg") package var messages: Set<Pair<String, String>> = []
+    @TLAName("prnt") private(set) package var parent: [String: String]
+    @TLAName("rpt") private(set) package var reported: [String: Bool]
+    @TLAName("msg") private(set) package var messages: Set<Pair<String, String>> = []
 
     init(processes: Set<String>, noParent: String, root: String, neighbors: [String: Set<String>]) {
         self.processes = processes

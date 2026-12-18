@@ -18,11 +18,11 @@ package struct APParallelReachabilityModel {
     @TLAName("Succ") @TLADomain(keys: \Self.nodes, values: Subsets(of: String.all))
     package let successors: [String: Set<String>]
 
-    package var marked: Set<String> = []
-    @TLAName("vroot") package var frontier: Set<String>
-    @TLAName("u") package var current: [String: String]
-    @TLAName("toVroot") package var pending: [String: Set<String>]
-    @TLAName("pc") package var locations: [String: Location]
+    private(set) package var marked: Set<String> = []
+    @TLAName("vroot") private(set) package var frontier: Set<String>
+    @TLAName("u") private(set) package var current: [String: String]
+    @TLAName("toVroot") private(set) package var pending: [String: Set<String>]
+    @TLAName("pc") private(set) package var locations: [String: Location]
 
     init(nodes: Set<String>, workers: Set<String>, root: String, successors: [String: Set<String>]) {
         self.nodes = nodes

@@ -4,9 +4,9 @@ import SwiftTLAMacros
 
 @TLAModel
 struct SwiftOperandFailureOrderModel: Sendable {
-    var numerator: Int = 9_223_372_036_854_775_807
-    var divisor: Int = 0
-    var quotient: Int = 0
+    private(set) var numerator: Int = 9_223_372_036_854_775_807
+    private(set) var divisor: Int = 0
+    private(set) var quotient: Int = 0
 
     @Action("compute")
     mutating func compute() { quotient = (numerator + 1) / (1 / divisor) }
@@ -14,11 +14,11 @@ struct SwiftOperandFailureOrderModel: Sendable {
 
 @TLAModel
 struct SwiftSignedMatrixModel: Sendable {
-    var dividend: Int = anyOf(Set([-7, -1, 7]))
-    var divisor: Int = anyOf(Set([-3, 3]))
-    var quotient: Int = 0
-    var remainder: Int = 0
-    var computed: Bool = false
+    private(set) var dividend: Int = anyOf(Set([-7, -1, 7]))
+    private(set) var divisor: Int = anyOf(Set([-3, 3]))
+    private(set) var quotient: Int = 0
+    private(set) var remainder: Int = 0
+    private(set) var computed: Bool = false
 
     @Action("compute")
     mutating func compute() throws {
@@ -37,9 +37,9 @@ struct SwiftSignedMatrixModel: Sendable {
 
 @TLAModel
 struct SwiftHelperDivisionFailureModel: Sendable {
-    var dividend: Int = 7
-    var divisor: Int = 0
-    var result: Int = 0
+    private(set) var dividend: Int = 7
+    private(set) var divisor: Int = 0
+    private(set) var result: Int = 0
 
     static func quotient(_ numerator: Int, by denominator: Int) -> Int {
         numerator / denominator

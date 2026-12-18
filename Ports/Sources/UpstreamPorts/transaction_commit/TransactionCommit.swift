@@ -23,7 +23,7 @@ package struct TransactionCommitModel {
 
     @TLAName("RM") package let resourceManagers: Set<Manager>
 
-    @TLAName("rmState") package var resourceManagerStates: [Manager: Phase]
+    @TLAName("rmState") private(set) package var resourceManagerStates: [Manager: Phase]
 
     init(resourceManagers: Set<Manager>) {
         self.resourceManagers = resourceManagers

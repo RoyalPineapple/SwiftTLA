@@ -40,8 +40,8 @@ package struct NonBlockingAtomicCommitModel {
     package let participants: Set<Member>
     package let decideBeforeForwarding: Bool
 
-    package var participant: [Member: Participant]
-    package var coordinator: Coordinator
+    private(set) package var participant: [Member: Participant]
+    private(set) package var coordinator: Coordinator
 
     var collecting: Bool { coordinator.alive && coordinator.decision == .undecided }
     var allRequested: Bool { participants.allSatisfy { member in coordinator.request[member]! } }

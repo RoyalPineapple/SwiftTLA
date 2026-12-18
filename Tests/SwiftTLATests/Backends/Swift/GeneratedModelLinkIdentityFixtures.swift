@@ -5,7 +5,7 @@ enum ValidationSliceFixture {
     /// The counter steps once, from 0 to 1.
     @TLAModel(named: "SliceValidation")
     struct Counter {
-        var value: Int = 0
+        private(set) var value: Int = 0
 
         @Action("advance") mutating func advance() throws {
             try require(value == 0)
@@ -25,7 +25,7 @@ enum LongerValidationOwner {
         /// The same counter under a longer owner path.
         @TLAModel(named: "SliceValidation")
         struct Counter {
-            var value: Int = 0
+            private(set) var value: Int = 0
 
             @Action("advance") mutating func advance() throws {
                 try require(value == 0)

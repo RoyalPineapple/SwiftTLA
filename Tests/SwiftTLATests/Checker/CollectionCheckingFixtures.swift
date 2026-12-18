@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct SetStepMachine {
-    var seen: Set<Int> = []
+    private(set) var seen: Set<Int> = []
 
     @Action("add") mutating func add() {
         seen.insert(1)
@@ -19,7 +19,7 @@ struct SetStepMachine {
 
 @TLAModel
 struct ArrayStepMachine {
-    var values: [Int] = []
+    private(set) var values: [Int] = []
 
     @Action("append") mutating func append() throws {
         try require(values.count < 2)
@@ -31,8 +31,8 @@ struct ArrayStepMachine {
 
 @TLAModel
 struct SequenceConcatenationMachine {
-    var front: [Int] = [1]
-    var back: [Int] = [2, 2]
+    private(set) var front: [Int] = [1]
+    private(set) var back: [Int] = [2, 2]
 
     @Action("combine") mutating func combine() throws {
         try require(front.count == 1)
@@ -44,10 +44,10 @@ struct SequenceConcatenationMachine {
 
 @TLAModel
 struct FallibleSequenceConcatenationMachine {
-    var front: [Int] = [1]
-    var back: [Int] = [2, 2]
-    var frontLength: Int = anyOf(1...2)
-    var backLength: Int = anyOf(2...3)
+    private(set) var front: [Int] = [1]
+    private(set) var back: [Int] = [2, 2]
+    private(set) var frontLength: Int = anyOf(1...2)
+    private(set) var backLength: Int = anyOf(2...3)
 
     @Action("combine") mutating func combine() {
         front = front.prefix(length: frontLength) + back.prefix(length: backLength)
@@ -57,8 +57,8 @@ struct FallibleSequenceConcatenationMachine {
 /// The prefix of `values` through `length`, then 3. A length beyond the array is invalid: only length 1 runs.
 @TLAModel
 struct FallibleSequenceAppendMachine {
-    var values: [Int] = [1]
-    var length: Int = anyOf(1...2)
+    private(set) var values: [Int] = [1]
+    private(set) var length: Int = anyOf(1...2)
 
     @Action("append") mutating func append() {
         values = values.prefix(length: length)
@@ -68,9 +68,9 @@ struct FallibleSequenceAppendMachine {
 
 @TLAModel
 struct FallibleSequenceLengthMachine {
-    var values: [Int] = [1]
-    var length: Int = anyOf(1...2)
-    var result: Int = 0
+    private(set) var values: [Int] = [1]
+    private(set) var length: Int = anyOf(1...2)
+    private(set) var result: Int = 0
 
     @Action("measure") mutating func measure() {
         result = values.prefix(length: length).count
@@ -81,9 +81,9 @@ struct FallibleSequenceLengthMachine {
 /// array, so only length 1 runs.
 @TLAModel
 struct FallibleSequenceHeadMachine {
-    var values: [Int] = [1]
-    var length: Int = anyOf(0...2)
-    var result: Int = 0
+    private(set) var values: [Int] = [1]
+    private(set) var length: Int = anyOf(0...2)
+    private(set) var result: Int = 0
 
     static func firstEntry(_ entries: [Int]) -> Int {
         entries[0]
@@ -96,7 +96,7 @@ struct FallibleSequenceHeadMachine {
 
 @TLAModel
 struct FiniteInitialStepMachine {
-    var phase: Int = anyOf(Set<Int>([1, 2]))
+    private(set) var phase: Int = anyOf(Set<Int>([1, 2]))
 
     @Action("prepare") mutating func prepare() throws {
         try require(phase == 1)

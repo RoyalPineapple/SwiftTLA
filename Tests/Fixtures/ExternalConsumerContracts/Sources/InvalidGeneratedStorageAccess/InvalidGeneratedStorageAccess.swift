@@ -3,13 +3,13 @@ import SwiftTLAMacros
 
 @TLAModel
 struct GeneratedStorageAccess {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("generatedStorageAccess") static func run() async throws {
+    @Process("generatedStorageAccess") private static func run() async throws {
         try await advance()
     }
 
-    @TLAName("advance") mutating func advance() throws {
+    @TLAName("advance") private mutating func advance() throws {
         try require(value < 1)
         value += 1
     }

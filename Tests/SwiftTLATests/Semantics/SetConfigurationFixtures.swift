@@ -7,14 +7,14 @@ struct SetConfiguredMachine {
     @TLADomain(Set<Set<Int>>([Set<Int>([1]), Set<Int>([1, 2, 3])])) let nodes: Set<Int>
     @TLADomain(from: \Self.nodes, { nodes in IntRange(1, through: nodes.cardinality) }) let quorum: Int
 
-    var selected: Set<Int> = []
+    private(set) var selected: Set<Int> = []
 
     @Process("selection", label: "Selection")
-    static func run() async throws {
+    private static func run() async throws {
         while true { try await adopt() }
     }
 
-    mutating func adopt() throws {
+    private mutating func adopt() throws {
         try require(selected.isEmpty)
         selected = nodes
     }

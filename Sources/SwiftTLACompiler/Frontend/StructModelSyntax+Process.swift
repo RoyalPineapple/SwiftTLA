@@ -46,9 +46,8 @@ extension StructModelSyntax {
             _ turns: [ActionMethod], procedureTurns: [ActionMethod], procedures: [FunctionDeclSyntax], throwing: Set<String>
         ) -> String {
             var source = "\n"
-            // A model with procedures still steps through the generated step. A procedure is an instance method that
-            // awaits steps, and the static process function awaits procedures. Both need a declaration that
-            // type-checks: an async instance overload per step, and a static one per procedure.
+            // A procedure is an instance method that awaits steps. Swift type-checks it as written, so each step gets an async
+            // instance overload. The machine never runs these: the process function calls the static twins below.
             if !procedures.isEmpty {
                 for turn in turns + procedureTurns {
                     let function = turn.function
@@ -62,12 +61,15 @@ extension StructModelSyntax {
 
                     """
                 }
+                // The static process function awaits the static twin of each procedure. The twin has the procedure's own
+                // body, so in it each `await` of a step calls that step's static twin, in the order the procedure awaits them.
                 for function in procedures {
                     let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
                     let result = function.signature.returnClause?.trimmedDescription ?? ""
+                    let body = function.body.map { AwaitsWithTry().rewrite($0.statements).trimmedDescription } ?? ""
                     source += """
                     private static func \(head) async throws \(result) {
-                        Swift.preconditionFailure("Execute the process through its generated Machine.")
+                        \(body)
                     }
 
                     """
@@ -78,9 +80,12 @@ extension StructModelSyntax {
             // A value that a turn returns for the next turn waits in the state, and the next turn's step reads it there. The
             // process function only passes it on, so it gets a `SwiftTLA._Handed` token in its place, and every parameter
             // after the process identifier takes whatever the function passes. The reader checks the real types.
-            let immediate = function.body.map { ProcessFlow.immediateBooleanResultSteps(in: $0.statements) } ?? []
-            for (index, turn) in turns.enumerated() {
+            // A turn inside a procedure returns nothing for a later turn, and takes the procedure's own parameters, so its
+            // twin keeps the method's parameters. Its number follows the numbers of the process function's own turns.
+            let immediate = StructModelSyntax.immediateBooleanResultSteps(process: function, procedures: procedures)
+            for (index, turn) in (turns + procedureTurns).enumerated() {
                 let function = turn.function
+                let inProcedure = index >= turns.count
                 let returned: String? = switch turn.resultKind {
                 case .value, .progressValue: "SwiftTLA._Handed"
                 case .optional where !immediate.contains(turn.swiftName): "SwiftTLA._Handed?"
@@ -88,7 +93,7 @@ extension StructModelSyntax {
                 }
                 let result = returned.map { " -> " + $0 } ?? ""
                 let inputs = Array(function.signature.parameterClause.parameters)
-                let handedInputs = inputs.indices.dropFirst(parameter == nil ? 0 : 1)
+                let handedInputs = inProcedure ? [] : Array(inputs.indices.dropFirst(parameter == nil ? 0 : 1))
                 let parameters = inputs.enumerated().map { position, input in
                     let type = handedInputs.contains(position) ? "Handed\(position)" : input.type.trimmedDescription
                     return input.firstName.text + (input.secondName.map { " " + $0.text } ?? "") + ": " + type
@@ -103,20 +108,10 @@ extension StructModelSyntax {
 
                 """
             }
-            for turn in procedureTurns {
-                let function = turn.function
-                let result = turn.payloadType.map { " -> " + $0.trimmedDescription } ?? ""
-                let head = function.name.trimmedDescription + function.signature.parameterClause.trimmedDescription
-                source += """
-                private static func \(head) async throws\(result) {
-                    Swift.preconditionFailure("Execute the process through its generated Machine.")
-                }
-
-                """
-            }
-            // The positions in the order a reader meets their awaits in the process function, top to bottom.
-            let order = function.body.map { ProcessFlow.stepOrder(in: $0.statements) } ?? []
-            let positions = turns.sorted { first, second in
+            // The positions in the order a reader meets their awaits in the process function, top to bottom, with the body
+            // of each procedure read where the procedure is awaited.
+            let order = function.body.map { Self.stepOrder(in: $0.statements, procedures: procedures, entered: []) } ?? []
+            let positions = (turns + procedureTurns).sorted { first, second in
                 (order.firstIndex(of: first.swiftName) ?? order.count) < (order.firstIndex(of: second.swiftName) ?? order.count)
             }
             // `finished` is the last case: the process function has returned.
@@ -146,6 +141,28 @@ extension StructModelSyntax {
                 """
             }
             return source
+        }
+
+        /// The awaited names in reading order, with each awaited procedure replaced by the names its body awaits.
+        private static func stepOrder(
+            in statements: CodeBlockItemListSyntax, procedures: [FunctionDeclSyntax], entered: Set<String>
+        ) -> [String] {
+            ProcessFlow.stepOrder(in: statements).flatMap { name -> [String] in
+                guard !entered.contains(name),
+                      let body = procedures.first(where: { $0.name.sourceIdentifierName == name })?.body else { return [name] }
+                return stepOrder(in: body.statements, procedures: procedures, entered: entered.union([name]))
+            }
+        }
+    }
+
+    /// Writes `try` before each `await` that has none. A procedure's body awaits steps that cannot throw, and the static
+    /// twins it awaits in its copy can.
+    private final class AwaitsWithTry: SyntaxRewriter {
+        override func visit(_ node: AwaitExprSyntax) -> ExprSyntax {
+            let visited = super.visit(node)
+            if node.parent?.is(TryExprSyntax.self) == true { return visited }
+            return ExprSyntax(TryExprSyntax(tryKeyword: .keyword(.try, leadingTrivia: node.leadingTrivia, trailingTrivia: .space),
+                expression: visited.with(\.leadingTrivia, [])))
         }
     }
 

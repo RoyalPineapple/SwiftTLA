@@ -14,7 +14,7 @@ package struct CoffeeCanModel {
     }
 
     @TLAName("MaxBeanCount") package let maximumBeans: Int
-    package var can: Can
+    private(set) package var can: Can
 
     var beanCount: Int { can.black + can.white }
 

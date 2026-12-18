@@ -5,22 +5,22 @@ import SwiftTLAMacros
 /// records `true` only if the machine loaded where the process stands. The invariant reads `position == .finished`.
 @TLAModel
 struct FinishedPositionModel {
-    var count = 0
-    var closedAtClose = false
+    private(set) var count = 0
+    private(set) var closedAtClose = false
 
     @Process
-    static func run() async throws {
+    private static func run() async throws {
         while try await tick() {}
         try await close()
     }
 
-    mutating func tick() -> Bool {
+    private mutating func tick() -> Bool {
         let more = count < 2
         if more { count += 1 }
         return more
     }
 
-    mutating func close() {
+    private mutating func close() {
         closedAtClose = position == .close
     }
 
@@ -33,8 +33,8 @@ struct FinishedPositionModel {
 /// because 3 is not in `take`'s domain.
 @TLAModel
 struct EnabledTicketModel {
-    var taken: Set<Int> = []
-    var watched = 0
+    private(set) var taken: Set<Int> = []
+    private(set) var watched = 0
 
     var tickets: Set<Int> { Set([1, 2]) }
 

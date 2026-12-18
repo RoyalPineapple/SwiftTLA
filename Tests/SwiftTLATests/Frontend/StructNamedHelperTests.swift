@@ -5,9 +5,9 @@ import SwiftTLAMacros
 
 @TLAModel
 struct NamedStateHelperCounter {
-    var input = 2
-    var output = 0
-    var toggled = false
+    private(set) var input = 2
+    private(set) var output = 0
+    private(set) var toggled = false
 
     @TLAName("ReadInput")
     private func readInput(_ delta: Int) -> Int { input + delta }

@@ -62,31 +62,31 @@ struct BipartiteMatching {
     let targets: [Int]
 
     /// The right vertex matched to each left vertex; zero for a left vertex with no partner.
-    var partner: [Int]
+    private(set) var partner: [Int]
     /// The left vertex matched to each right vertex; zero for a free right vertex.
-    var owner: [Int]
+    private(set) var owner: [Int]
     /// The root of the last round that read each right vertex as a candidate; zero for one never read.
-    var seen: [Int]
+    private(set) var seen: [Int]
     /// The left vertex each left vertex was last entered from; zero for one never entered from another.
-    var from: [Int]
+    private(set) var from: [Int]
     /// The right vertex each left vertex was last entered through; zero where `from` is zero.
-    var via: [Int]
+    private(set) var via: [Int]
     /// The position in `targets` of the last candidate each left vertex has read in the round that
     /// entered it last.
-    var cursor: [Int]
+    private(set) var cursor: [Int]
     /// The left vertex of the current round. Every left vertex before it has a partner.
-    var root: Int = 0
+    private(set) var root: Int = 0
     /// The left vertex whose candidates are being read; zero between two rounds.
-    var current: Int = 0
+    private(set) var current: Int = 0
     /// The candidate read last.
-    var candidate: Int = 0
+    private(set) var candidate: Int = 0
     /// While a path is augmented: the left vertex that takes `gift`. Zero otherwise.
-    var walker: Int = 0
+    private(set) var walker: Int = 0
     /// While a path is augmented: the right vertex `walker` takes. Zero otherwise.
-    var gift: Int = 0
+    private(set) var gift: Int = 0
     /// The root has no augmenting path.
-    var failed: Bool = false
-    var pc: Location = .nextLeft
+    private(set) var failed: Bool = false
+    private(set) var pc: Location = .nextLeft
 
     init(leftCount: Int, rightCount: Int, offsets: [Int], targets: [Int]) {
         self.leftCount = leftCount

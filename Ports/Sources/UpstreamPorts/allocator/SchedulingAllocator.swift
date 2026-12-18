@@ -17,9 +17,9 @@ package struct SchedulingAllocatorModel {
     @TLAName("Clients") @TLADomain(Set<Set<Client>>([Set<Client>([.c1, .c2, .c3])])) package let clients: Set<Client>
     @TLAName("Resources") @TLADomain(Set<Set<Resource>>([Set<Resource>([.r1, .r2])])) package let resources: Set<Resource>
 
-    package var unsat: [Client: Set<Resource>]
-    package var alloc: [Client: Set<Resource>]
-    package var sched: [Client] = [Client]()
+    private(set) package var unsat: [Client: Set<Resource>]
+    private(set) package var alloc: [Client: Set<Resource>]
+    private(set) package var sched: [Client] = [Client]()
 
     init(clients: Set<Client>, resources: Set<Resource>) {
         self.clients = clients

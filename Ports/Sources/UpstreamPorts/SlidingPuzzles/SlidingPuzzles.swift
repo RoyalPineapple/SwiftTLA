@@ -15,7 +15,7 @@ package struct SlidingPuzzlesModel {
     // D E E F
     // D G H F
     // I . . J
-    package var board: Set<Piece> = Set<Piece>([
+    private(set) package var board: Set<Piece> = Set<Piece>([
         [Pair(first: 0, second: 0), Pair(first: 0, second: 1)],
         [Pair(first: 1, second: 0), Pair(first: 2, second: 0), Pair(first: 1, second: 1), Pair(first: 2, second: 1)],
         [Pair(first: 3, second: 0), Pair(first: 3, second: 1)],

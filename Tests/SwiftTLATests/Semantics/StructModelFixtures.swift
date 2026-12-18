@@ -7,8 +7,8 @@ import SwiftTLAMacros
 /// consumer only when they differ, so the reachable pairs are (0,0), (1,0), (1,1), (0,1): 4 states, 4 transitions.
 @TLAModel
 struct StructHandshake {
-    var p = 0
-    var c = 0
+    private(set) var p = 0
+    private(set) var c = 0
 
     @Action("ProducerStep") mutating func produce() throws {
         try require(p == c)
@@ -39,7 +39,7 @@ struct StructTokens {
     let limit: Int
     static let amounts = 1...2
 
-    var tokens: [Holder: Int] = [.left: 0, .right: 0]
+    private(set) var tokens: [Holder: Int] = [.left: 0, .right: 0]
 
     @Action("Give") mutating func give(from giver: Holder) throws {
         try require(tokens[giver]! > 0)
@@ -74,7 +74,7 @@ struct StructBallots {
     let maxBallot: Int
     var laterBallots: ClosedRange<Int> { 1...maxBallot }
 
-    var ballot = 0
+    private(set) var ballot = 0
 
     @Action("Raise") mutating func raise(@In(\Self.laterBallots) to next: Int) throws {
         try require(next > ballot)
@@ -100,7 +100,7 @@ struct StructBallots {
 @TLAModel
 struct StructCountdown {
     let start: Int
-    var count: Int
+    private(set) var count: Int
 
     init(start: Int) {
         self.start = start
@@ -122,7 +122,7 @@ struct StructCountdown {
 @TLAModel
 struct StructUnfairCountdown {
     let start: Int
-    var count: Int
+    private(set) var count: Int
 
     init(start: Int) {
         self.start = start
@@ -142,7 +142,7 @@ struct StructUnfairCountdown {
 @TLAModel
 struct StructNextFairCountdown {
     let start: Int
-    var count: Int
+    private(set) var count: Int
 
     init(start: Int) {
         self.start = start
@@ -160,7 +160,7 @@ struct StructNextFairCountdown {
 @SwiftTLAMacros.Fair @TLAModel
 struct QualifiedNextFairCountdown {
     let start: Int
-    var count: Int
+    private(set) var count: Int
 
     init(start: Int) {
         self.start = start
@@ -177,7 +177,7 @@ struct QualifiedNextFairCountdown {
 
 @TLAModel
 struct HashCollisionCounter {
-    var value = 0
+    private(set) var value = 0
 
     @Action("Advance") mutating func advance() throws {
         try require(value < 2)
@@ -193,7 +193,7 @@ struct HashCollisionCounter {
 @TLAModel
 struct StructCanonicalChoice {
     let members: Set<Int>
-    var chosen = 0
+    private(set) var chosen = 0
 
     @Action("Choose") mutating func choose() throws {
         try require(chosen == 0)
@@ -206,7 +206,7 @@ struct StructCanonicalChoice {
 @TLAModel
 struct StructCanonicalPick {
     let members: Set<Int>
-    var picked = 0
+    private(set) var picked = 0
 
     @Action("Pick") mutating func pick() throws {
         try require(picked == 0)

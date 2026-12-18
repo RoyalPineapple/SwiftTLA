@@ -5,7 +5,7 @@ import UpstreamParity
 
 @TLAModel
 struct TraceReplayCounter {
-    var x = 0
+    private(set) var x = 0
 
     @Action("Next") mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
     @Invariant("BelowThree") var belowThree: Bool { x < 3 }
@@ -17,7 +17,7 @@ struct TraceReplayCounter {
 
 @TLAModel
 struct TraceReplayInitialFailure {
-    var x = 3
+    private(set) var x = 3
 
     @Action("Next") mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
     @Invariant("BelowThree") var belowThree: Bool { x < 3 }
@@ -35,7 +35,7 @@ struct TraceReplayInitialFailure {
 @TLAModel
 struct TraceReplaySampledConstraints {
     let includeBoundary: Bool
-    var x = 0
+    private(set) var x = 0
 
     @Action("advance") mutating func advance() throws {
         try require(x < 4)
@@ -55,7 +55,7 @@ struct TraceReplaySampledConstraints {
 
 @TLAModel
 struct TraceReplayDeadlock {
-    var x = 0
+    private(set) var x = 0
 
     @Action("Next") mutating func Next() throws { // swiftlint:disable:this identifier_name
         try require(x < 0)
@@ -69,7 +69,7 @@ struct TraceReplayDeadlock {
 
 @TLAModel
 struct TraceReplayQueries {
-    var x = 0
+    private(set) var x = 0
 
     @Action("Next") mutating func Next() { x += 1 } // swiftlint:disable:this identifier_name
     @Invariant("BelowThree") var belowThree: Bool { x < 3 }

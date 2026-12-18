@@ -33,7 +33,7 @@ struct LendingDesk {
             static let finiteValues = allCases
         }
 
-        var phase: Phase = .closed
+        fileprivate(set) var phase: Phase = .closed
 
         @Action("open") mutating func open() throws {
             try require(phase == .closed)
@@ -66,7 +66,7 @@ struct LendingDesk {
             static let finiteValues = allCases
         }
 
-        var phase: Phase = .idle
+        fileprivate(set) var phase: Phase = .idle
 
         @Action("request") mutating func request() throws {
             try require(phase == .idle)
@@ -117,7 +117,7 @@ struct LendingDeskWithoutRecall {
             static let finiteValues = allCases
         }
 
-        var phase: Phase = .closed
+        fileprivate(set) var phase: Phase = .closed
 
         @Action("open") mutating func open() throws {
             try require(phase == .closed)
@@ -151,7 +151,7 @@ struct LendingDeskWithoutRecall {
             static let finiteValues = allCases
         }
 
-        var phase: Phase = .idle
+        fileprivate(set) var phase: Phase = .idle
 
         @Action("request") mutating func request() throws {
             try require(phase == .idle)
@@ -199,7 +199,7 @@ struct LendingDeskReportingUnaccepted {
             static let finiteValues = allCases
         }
 
-        var phase: Phase = .closed
+        fileprivate(set) var phase: Phase = .closed
 
         @Action("open") mutating func open() throws {
             try require(phase == .closed)
@@ -232,7 +232,7 @@ struct LendingDeskReportingUnaccepted {
             static let finiteValues = allCases
         }
 
-        var phase: Phase = .idle
+        fileprivate(set) var phase: Phase = .idle
 
         @Action("request") mutating func request() throws {
             try require(phase == .idle)
@@ -273,7 +273,7 @@ enum MeterEffect: Hashable, Sendable {
 struct MeterAndLog {
     @TLAModel(effects: MeterEffect.self)
     struct Meter {
-        var ticks: Int = 0
+        fileprivate(set) var ticks: Int = 0
 
         @Action("tick") mutating func tick() throws {
             try require(ticks < 2)
@@ -285,8 +285,8 @@ struct MeterAndLog {
 
     @TLAModel
     struct Log {
-        var previous: Int = 0
-        var last: Int = 0
+        fileprivate(set) var previous: Int = 0
+        fileprivate(set) var last: Int = 0
 
         @Action("record") mutating func record(@In(1...22) value: Int) {
             previous = last
@@ -305,7 +305,7 @@ struct MeterAndLog {
 struct MisleadingMeterAndLog {
     @TLAModel(effects: MeterEffect.self)
     struct Meter {
-        var ticked: Bool = false
+        fileprivate(set) var ticked: Bool = false
 
         @Action("tick") mutating func tick() throws {
             try require(!ticked)
@@ -317,8 +317,8 @@ struct MisleadingMeterAndLog {
 
     @TLAModel
     struct Log {
-        var previous: Int = 0
-        var last: Int = 0
+        fileprivate(set) var previous: Int = 0
+        fileprivate(set) var last: Int = 0
 
         @Action("StoreReading") mutating func record(@In(11...12) value: Int) {
             previous = last
@@ -358,7 +358,7 @@ enum PriorityReceiverEffect: Hashable, Sendable {
 struct QueuePriorityPair {
     @TLAModel(effects: PrioritySenderEffect.self)
     struct Sender {
-        var started: Bool = false
+        fileprivate(set) var started: Bool = false
 
         @Action("begin") mutating func begin() throws {
             try require(!started)
@@ -374,8 +374,8 @@ struct QueuePriorityPair {
 
     @TLAModel(effects: PriorityReceiverEffect.self)
     struct Receiver {
-        var latest: Int = 0
-        var acceptsSecond: Bool = true
+        fileprivate(set) var latest: Int = 0
+        fileprivate(set) var acceptsSecond: Bool = true
 
         @Action("refuseSecond") mutating func refuseSecond() throws {
             try require(acceptsSecond)
@@ -410,7 +410,7 @@ enum RallyEffect: Hashable, Sendable {
 struct EndlessRally {
     @TLAModel(effects: RallyEffect.self)
     struct Server {
-        var serves: Int = 0
+        fileprivate(set) var serves: Int = 0
 
         @Action("serve") mutating func serve() throws {
             try require(serves < 1)
@@ -425,7 +425,7 @@ struct EndlessRally {
 
     @TLAModel(effects: RallyEffect.self)
     struct Returner {
-        var ready: Bool = true
+        fileprivate(set) var ready: Bool = true
 
         @Action("hit") mutating func hit() throws {
             try require(ready)

@@ -3,10 +3,10 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ScheduledWriteHistoryMatrix {
-    var x: Int = 0
-    var y: Int = 0
-    var unread: Bool = false
-    var result: Int = 0
+    private(set) var x: Int = 0
+    private(set) var y: Int = 0
+    private(set) var unread: Bool = false
+    private(set) var result: Int = 0
 
     @Action("literalUnique") mutating func literalUnique() throws {
         x = 7

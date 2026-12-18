@@ -4,11 +4,11 @@ import SwiftTLAMacros
 /// Products and differences beyond 32 bits, computed once.
 @TLAModel
 struct WideIntegerArithmeticModel {
-    var input: Int = 65_535
-    var negative: Int = -4_294_901_760
-    var product: Int = 0
-    var difference: Int = 0
-    var computed: Bool = false
+    private(set) var input: Int = 65_535
+    private(set) var negative: Int = -4_294_901_760
+    private(set) var product: Int = 0
+    private(set) var difference: Int = 0
+    private(set) var computed: Bool = false
 
     @Action("compute") mutating func compute() throws {
         try require(!computed)
@@ -26,9 +26,9 @@ struct WideIntegerArithmeticModel {
 /// action runs as the author's Swift method, where an overflow stops the process.
 @TLAModel
 struct WideIntegerOverflowModel {
-    var operand: Int = anyOf(Set([Int.min, Int.max]))
-    var minusOne: Int = -1
-    var result: Int = 0
+    private(set) var operand: Int = anyOf(Set([Int.min, Int.max]))
+    private(set) var minusOne: Int = -1
+    private(set) var result: Int = 0
 
     @Action("compute") mutating func compute() {
         result = operand - minusOne
@@ -39,12 +39,12 @@ struct WideIntegerOverflowModel {
 /// Products at the signed limits: two starts reach `Int.min` and `Int.max - 7`, the other two overflow.
 @TLAModel
 struct WideProductLimitModel {
-    var operand: Int = anyOf(Set([
+    private(set) var operand: Int = anyOf(Set([
         -1_152_921_504_606_846_977, -1_152_921_504_606_846_976,
         1_152_921_504_606_846_975, 1_152_921_504_606_846_976
     ]))
-    var result: Int = 0
-    var computed: Bool = false
+    private(set) var result: Int = 0
+    private(set) var computed: Bool = false
 
     @Action("multiply") mutating func multiply() throws {
         try require(!computed)

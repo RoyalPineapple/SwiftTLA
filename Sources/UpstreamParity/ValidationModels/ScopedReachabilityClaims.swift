@@ -4,8 +4,8 @@ import SwiftTLAMacros
 @TLAModel
 package struct ScopedReachabilityClaims {
     @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([0, 1])])) package let members: Set<Int>
-    package var owner = 0
-    @Control var visited: [Int: Bool]
+    private(set) package var owner = 0
+    @Control private(set) var visited: [Int: Bool]
 
     init(members: Set<Int>) {
         self.members = members
@@ -13,11 +13,11 @@ package struct ScopedReachabilityClaims {
     }
 
     @Process("Ownership")
-    static func ownership(@In(\Self.members) member: Int) async throws {
+    private static func ownership(@In(\Self.members) member: Int) async throws {
         while true { try await visit(member) }
     }
 
-    @TLAName("visit") mutating func visit(_ member: Int) {
+    @TLAName("visit") private mutating func visit(_ member: Int) {
         owner = member
         visited[member] = true
     }

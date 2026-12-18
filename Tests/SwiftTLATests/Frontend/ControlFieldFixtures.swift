@@ -8,8 +8,8 @@ struct ControlFieldModel {
         case waiting = "l1"
     }
 
-    var held: Bool = false
-    @Control @TLAName("pc") var location: [Int: Location] = [1: Location.outside, 2: Location.outside]
+    private(set) var held: Bool = false
+    @Control @TLAName("pc") private(set) var location: [Int: Location] = [1: Location.outside, 2: Location.outside]
 
     @Action("Enter") mutating func enter(@In(1...2) process: Int) throws {
         try require(location[process]! == .outside)
@@ -25,8 +25,8 @@ struct ControlFieldModel {
 @TLAModel
 struct ConfiguredControlFieldModel {
     let initiallyEnabled: Bool
-    var count: Int = 0
-    @Control var enabled: Bool
+    private(set) var count: Int = 0
+    @Control private(set) var enabled: Bool
 
     init(initiallyEnabled: Bool) {
         self.initiallyEnabled = initiallyEnabled

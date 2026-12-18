@@ -5,10 +5,10 @@ import SwiftTLAMacros
 /// `Int.max`: the authored method then traps, while the export keeps the ordered failure history.
 @TLAModel
 struct SupersededAssignmentModel {
-    var count: Int = 0
-    var note: Int = 0
-    var flagged: Bool = false
-    var limit: Int = anyOf(Set([9_223_372_036_854_775_806, 9_223_372_036_854_775_807]))
+    private(set) var count: Int = 0
+    private(set) var note: Int = 0
+    private(set) var flagged: Bool = false
+    private(set) var limit: Int = anyOf(Set([9_223_372_036_854_775_806, 9_223_372_036_854_775_807]))
 
     // Independent steps permit repeated writes. A PlusCal label assigns each target only once.
     @Action("advance") mutating func advance() {

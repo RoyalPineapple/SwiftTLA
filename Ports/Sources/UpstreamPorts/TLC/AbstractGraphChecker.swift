@@ -13,13 +13,13 @@ package struct AbstractGraphChecker {
     package let violations: Set<Int>
     package let graph: [Set<Int>]
 
-    @TLAName("S") package var s: Set<Int>
-    @TLAName("C") package var c: Set<Int> = []
-    package var successors: Set<Pending> = []
-    package var done: Bool = false
-    @TLAName("T") package var tree: Set<Edge> = []
-    package var counterexample: [Int] = []
-    @TLAName("L") package var levels: [Int: Int] = [:]
+    @TLAName("S") private(set) package var s: Set<Int>
+    @TLAName("C") private(set) package var c: Set<Int> = []
+    private(set) package var successors: Set<Pending> = []
+    private(set) package var done: Bool = false
+    @TLAName("T") private(set) package var tree: Set<Edge> = []
+    private(set) package var counterexample: [Int] = []
+    @TLAName("L") private(set) package var levels: [Int: Int] = [:]
 
     init(initials: Set<Int>, violations: Set<Int>, graph: [Set<Int>]) {
         self.initials = initials

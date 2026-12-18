@@ -59,32 +59,32 @@ package struct VisibleSymbols {
     package let edgeChains: [Int]
 
     /// Where each module's visible symbols start in `members`: `start[m] + 1` is the first.
-    package var start: [Int]
-    package var members: [Int] = []
+    private(set) package var start: [Int]
+    private(set) package var members: [Int] = []
     /// The intern table: entry `k` is the symbol `atomCount + k`, the atom `pairAtoms[k]` joined to the
     /// symbol `pairSymbols[k]`.
-    package var pairAtoms: [Int] = []
-    package var pairSymbols: [Int] = []
+    private(set) package var pairAtoms: [Int] = []
+    private(set) package var pairSymbols: [Int] = []
     /// The module being folded.
-    package var module: Int = 0
+    private(set) package var module: Int = 0
     /// The position in `locals` of the local symbol read last.
-    package var local: Int = 0
+    private(set) package var local: Int = 0
     /// The position in `edgeTargets` of the relationship read last.
-    package var edge: Int = 0
+    private(set) package var edge: Int = 0
     /// The position in `members` of the related module's symbol read last.
-    package var member: Int = 0
+    private(set) package var member: Int = 0
     /// Whether the symbol being added came from a relationship.
-    package var fromEdge: Bool = false
+    private(set) package var fromEdge: Bool = false
     /// The symbol being formed, and the positions in `chainAtoms` still to apply: `low` through
     /// `position`, from the last to the first.
-    package var value: Int = 0
-    package var position: Int = 0
-    package var low: Int = 0
+    private(set) package var value: Int = 0
+    private(set) package var position: Int = 0
+    private(set) package var low: Int = 0
     /// The entry of the intern table compared last.
-    package var probe: Int = 0
+    private(set) package var probe: Int = 0
     /// The first symbol the module showed twice, or zero.
-    package var clash: Int = 0
-    package var pc: Location = .nextModule
+    private(set) package var clash: Int = 0
+    private(set) package var pc: Location = .nextModule
 
     init(atomCount: Int, chainOffsets: [Int], chainAtoms: [Int], moduleCount: Int, localOffsets: [Int], locals: [Int],
          edgeOffsets: [Int], edgeTargets: [Int], edgeChains: [Int]) {

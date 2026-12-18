@@ -4,7 +4,7 @@ import SwiftTLAMacros
 @TLAModel
 struct FairGroup {
     @TLADomain(Set<Set<Int>>([Set<Int>([1, 2])])) let seats: Set<Int>
-    var value = 0
+    private(set) var value = 0
 
     @Action("Take")
     mutating func take(@In(\Self.seats) seat: Int, active: Bool) {
@@ -29,8 +29,8 @@ struct FairGroup {
 struct FairProjection {
     enum Client: CaseIterable, Sendable { case left, right }
 
-    var done: [Client: Bool] = [.left: false, .right: false]
-    var crashed = false
+    private(set) var done: [Client: Bool] = [.left: false, .right: false]
+    private(set) var crashed = false
 
     @Action("Return") mutating func giveBack(client: Client) { done[client] = true }
     @Action("Crash") mutating func crash() {

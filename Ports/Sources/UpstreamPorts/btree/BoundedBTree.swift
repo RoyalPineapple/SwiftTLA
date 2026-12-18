@@ -29,18 +29,18 @@ package struct BoundedBTree {
     @TLAName("MaxOccupancy") package let capacity: Int
     @TLAName("Vals") package let values: Set<Atom>
 
-    package var isLeaf: [Int: Bool]
-    package var keysOf: [Int: Set<Int>]
-    package var childOf: [Index: Node]
-    package var lastOf: [Int: Node]
-    package var valOf: [Index: Atom]
-    package var root: Int
-    package var focus: Node = Node.second(Atom.absent)
-    package var toSplit: [Int] = [Int]()
-    package var op: Reply = Reply.second(Atom.absent)
-    package var args: Argument = Argument.second(Atom.absent)
-    package var ret: Reply = Reply.second(Atom.absent)
-    package var state: Atom = .ready
+    private(set) package var isLeaf: [Int: Bool]
+    private(set) package var keysOf: [Int: Set<Int>]
+    private(set) package var childOf: [Index: Node]
+    private(set) package var lastOf: [Int: Node]
+    private(set) package var valOf: [Index: Atom]
+    private(set) package var root: Int
+    private(set) package var focus: Node = Node.second(Atom.absent)
+    private(set) package var toSplit: [Int] = [Int]()
+    private(set) package var op: Reply = Reply.second(Atom.absent)
+    private(set) package var args: Argument = Argument.second(Atom.absent)
+    private(set) package var ret: Reply = Reply.second(Atom.absent)
+    private(set) package var state: Atom = .ready
 
     static let noNode: Node = Node.second(Atom.absent)
     static let noReply: Reply = Reply.second(Atom.absent)

@@ -12,9 +12,9 @@ struct RecordArgumentOverConfiguredRange {
     }
 
     let limit: Int
-    var current = 1
-    var accepted = 0
-    var rejected = 0
+    private(set) var current = 1
+    private(set) var accepted = 0
+    private(set) var rejected = 0
 
     var attempts: ClosedRange<Int> { 1...limit }
 
@@ -55,7 +55,7 @@ struct RecordAlternativesOverConfiguredRange {
     }
 
     let limit: Int
-    var last: Report = Report(attempt: 0, verdict: Verdict.notOffered)
+    private(set) var last: Report = Report(attempt: 0, verdict: Verdict.notOffered)
 
     var attempts: ClosedRange<Int> { 1...limit }
 
@@ -96,7 +96,7 @@ struct ArgumentDomainShapes {
     let skip: Int
     let wide: Bool
 
-    var last = 0
+    private(set) var last = 0
 
     var attempts: ClosedRange<Int> { 1...limit }
     var belowOne: ClosedRange<Int> { -2...0 }

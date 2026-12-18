@@ -3,11 +3,11 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ScheduledBranchHistoryMatrix {
-    var mode: Int = anyOf(0...5)
-    var x: Int = 0
-    var y: Int = 0
-    var result: Int = 0
-    var zero: Int = 0
+    private(set) var mode: Int = anyOf(0...5)
+    private(set) var x: Int = 0
+    private(set) var y: Int = 0
+    private(set) var result: Int = 0
+    private(set) var zero: Int = 0
 
     @Action("pick") mutating func pick() {
         prefix()

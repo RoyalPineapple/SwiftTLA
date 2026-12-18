@@ -13,7 +13,7 @@ struct DeviceContract {
 
     @TLADomain(NonEmptySubsets(of: Set<DeviceID>([.east, .west]).assuming(Set<DeviceID>.self)))
     let devices: Set<DeviceID>
-    var phase: [DeviceID: Int]
+    private(set) var phase: [DeviceID: Int]
 
     init(devices: Set<DeviceID>) {
         self.devices = devices
@@ -21,11 +21,11 @@ struct DeviceContract {
     }
 
     @Process("advance")
-    static func advanceDevices(@In(\Self.devices) device: DeviceID) async throws {
+    private static func advanceDevices(@In(\Self.devices) device: DeviceID) async throws {
         while true { try await advance(device) }
     }
 
-    @TLAName("advance") mutating func advance(_ device: DeviceID) {
+    @TLAName("advance") private mutating func advance(_ device: DeviceID) {
         phase[device] = phase[device]! + 1
     }
 

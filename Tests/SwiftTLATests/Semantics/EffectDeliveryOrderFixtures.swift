@@ -21,7 +21,7 @@ enum DeliveryCommand: Hashable, Sendable {
 /// `split` has two successors.
 @TLAModel(effects: DeliveryEffects.self)
 struct ProtocolEffectDelivery {
-    var stage: Int = 0
+    private(set) var stage: Int = 0
 
     @Action("begin") mutating func begin() throws {
         try require(stage == 0)
@@ -49,7 +49,7 @@ struct ProtocolEffectDelivery {
 
 @TLAModel(effects: DeliveryCommand.self)
 struct EnumEffectDelivery {
-    var stage: Int = 0
+    private(set) var stage: Int = 0
 
     @Action("begin") mutating func begin() throws {
         try require(stage == 0)
@@ -77,7 +77,7 @@ struct EnumEffectDelivery {
 
 @TLAModel(effects: DeliveryCommand.self)
 struct AlternativeEffectCommit {
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     @Action("duplicate") mutating func duplicate() throws {
         try require(count == 0)

@@ -22,8 +22,8 @@ package struct PublishedVoteProofModel {
             Set<Set<Voter>>([[.a1, .a2], [.a1, .a3], [.a2, .a3], [.a1, .a2, .a3]])
         ])) package let quorum: Set<Set<Voter>>
 
-    package var votes: [Voter: Set<Pair<Int, Proposal>>]
-    package var maxBal: [Voter: Int]
+    private(set) package var votes: [Voter: Set<Pair<Int, Proposal>>]
+    private(set) package var maxBal: [Voter: Int]
 
     init(value: Set<Proposal>, acceptor: Set<Voter>, ballot: Set<Int>, quorum: Set<Set<Voter>>) {
         self.value = value

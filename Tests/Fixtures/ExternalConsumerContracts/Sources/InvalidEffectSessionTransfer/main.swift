@@ -8,7 +8,7 @@ enum LampCommand: Hashable, Sendable {
 
 @TLAModel(effects: LampCommand.self)
 struct Lamp {
-    var level: Int = 0
+    private(set) var level: Int = 0
 
     @Action("brighten") mutating func brighten() {
         level += 1

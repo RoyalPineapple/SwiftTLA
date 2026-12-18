@@ -6,7 +6,7 @@ struct NativeReportOutcomeModel {
     @TLADomain(Set<Bool>([false, true])) package let allowsRun: Bool
     @TLADomain(IntRange(0, through: 1)) package let safeThrough: Int
 
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Assumption var validRun: Bool { allowsRun }
 

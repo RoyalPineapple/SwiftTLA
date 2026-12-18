@@ -6,8 +6,8 @@ import SwiftTLAMacros
 /// and each evaluation reads it several times.
 @TLAModel
 struct ProjectedStatePerEvaluationModel {
-    var values: [String: Int] = ["a": 0, "b": 1]
-    var rounds: Int = 0
+    private(set) var values: [String: Int] = ["a": 0, "b": 1]
+    private(set) var rounds: Int = 0
 
     @Action("shift") mutating func shift() throws {
         try require(rounds < 3 && values["a"]! <= values["b"]!)

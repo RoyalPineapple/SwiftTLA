@@ -16,7 +16,7 @@ package struct TokenRingModel {
     var nodes: Range<Int> { 0..<nodeCount }
     var passers: Range<Int> { 1..<nodeCount }
 
-    @TLAName("c") package var counters: [Int: Int]
+    @TLAName("c") private(set) package var counters: [Int: Int]
 
     init(nodeCount: Int, counterModulus: Int) {
         self.nodeCount = nodeCount

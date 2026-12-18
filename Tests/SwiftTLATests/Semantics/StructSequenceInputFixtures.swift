@@ -4,9 +4,9 @@ import SwiftTLAMacros
 @TLAModel
 struct SortedSequenceInput {
     let alphabet: Set<Int>
-    var row: [Int]
-    var difference = 0
-    var repeatedProduct = 1
+    private(set) var row: [Int]
+    private(set) var difference = 0
+    private(set) var repeatedProduct = 1
 
     init(alphabet: Set<Int>) {
         self.alphabet = alphabet
@@ -24,7 +24,7 @@ struct SortedSequenceInput {
 @TLAModel
 struct UnboundedSequenceInput {
     let alphabet: Set<Int>
-    var row: [Int]
+    private(set) var row: [Int]
 
     init(alphabet: Set<Int>) {
         self.alphabet = alphabet

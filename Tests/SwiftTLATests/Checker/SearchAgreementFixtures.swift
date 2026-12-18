@@ -4,8 +4,8 @@ import SwiftTLAMacros
 /// Four states and four edges; nothing to violate, fail or reach.
 @TLAModel
 struct SearchAgreementDiamond {
-    var left: Int = 0
-    var right: Int = 0
+    private(set) var left: Int = 0
+    private(set) var right: Int = 0
 
     @Action("raiseLeft") mutating func raiseLeft() throws {
         try require(left == 0)
@@ -21,7 +21,7 @@ struct SearchAgreementDiamond {
 /// The initial state has a harmless first successor and a violating second successor.
 @TLAModel
 struct SearchAgreementLimitBeforeViolation {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Action("stepToOne") mutating func stepToOne() throws {
         try require(value == 0)
@@ -41,7 +41,7 @@ struct SearchAgreementLimitBeforeViolation {
 /// A two-state cycle returns to the initial state at behavior length three.
 @TLAModel
 struct SearchAgreementLevelBoundedCycle {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Action("flip") mutating func flip() {
         value = 1 - value
@@ -53,7 +53,7 @@ struct SearchAgreementLevelBoundedCycle {
 /// Two of the three states match the reachability goal.
 @TLAModel
 struct SearchAgreementRepeatedGoal {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(value < 2)
@@ -66,8 +66,8 @@ struct SearchAgreementRepeatedGoal {
 /// Three complete states that a view on `phase` merges into two.
 @TLAModel
 struct SearchAgreementViewedCounter {
-    var phase: Int = 0
-    var history: Int = 0
+    private(set) var phase: Int = 0
+    private(set) var history: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(history < 2)
@@ -86,8 +86,8 @@ struct SearchAgreementViewedCounter {
 /// `historyBelowTwo` is therefore never a new view state; `phaseStaysZero` breaks in the second state.
 @TLAModel
 struct SearchAgreementViewedInvariants {
-    var phase: Int = 0
-    var history: Int = 0
+    private(set) var phase: Int = 0
+    private(set) var history: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(history < 2)

@@ -7,7 +7,7 @@ struct CheckedViewInvariantMachine {
     struct Entry: Hashable, Sendable { let id: Int; let limit: Int }
     typealias Slot = OneOf<Int, Entry>
 
-    var slot: Slot = OneOf<Int, Entry>.second(Entry(id: 1, limit: 2))
+    private(set) var slot: Slot = OneOf<Int, Entry>.second(Entry(id: 1, limit: 2))
 
     @Action("replace") mutating func replace() {
         slot = OneOf<Int, Entry>.first(0)

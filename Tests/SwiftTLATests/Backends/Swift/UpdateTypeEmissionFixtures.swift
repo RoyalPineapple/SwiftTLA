@@ -4,9 +4,9 @@ import SwiftTLAMacros
 /// Each action has one outcome at most. The hidden gate keeps both steps on the ordinary step body.
 @TLAModel
 struct UpdateTypeTurnstile {
-    var passes = 0
-    var fare = 3
-    @Control var gate = 0
+    private(set) var passes = 0
+    private(set) var fare = 3
+    @Control private(set) var gate = 0
 
     @Action("Pay") mutating func pay() throws {
         try require(gate == 0 && passes < 2)
@@ -23,9 +23,9 @@ struct UpdateTypeTurnstile {
 /// `restock` has one outcome. `serve` has one outcome for each amount it can choose.
 @TLAModel
 struct UpdateTypeDispenser {
-    var stock = 2
-    var served = 0
-    var serial = 40
+    private(set) var stock = 2
+    private(set) var served = 0
+    private(set) var serial = 40
 
     @Action("Restock") mutating func restock() throws {
         try require(stock == 0)

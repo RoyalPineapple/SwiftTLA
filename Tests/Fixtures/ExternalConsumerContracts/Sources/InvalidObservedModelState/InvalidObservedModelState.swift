@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct InvalidObservedModelState {
-    var count = 0 {
+    private(set) var count = 0 {
         didSet {}
     }
 

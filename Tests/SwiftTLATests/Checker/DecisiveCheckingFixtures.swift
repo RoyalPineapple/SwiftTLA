@@ -7,7 +7,7 @@ struct DecisiveCounter {
     @TLADomain(IntRange(0, through: 3)) let start: Int
     let unbounded: Bool
 
-    var value: Int
+    private(set) var value: Int
 
     init(start: Int, unbounded: Bool) {
         self.start = start
@@ -46,7 +46,7 @@ struct DecisiveCounter {
 /// The counter climbs without end; the constraint stops the search at 2, the first value that breaks `belowTwo`.
 @TLAModel
 struct DecisiveConstraintCounter {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Action("advance") mutating func advance() {
         value += 1

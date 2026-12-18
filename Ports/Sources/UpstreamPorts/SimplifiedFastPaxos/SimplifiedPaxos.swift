@@ -47,11 +47,11 @@ package struct SimplifiedPaxosModel {
     ]))
     package let quorums: Set<Set<Replica>>
 
-    package var messages: Set<Message> = Set<Message>()
-    package var decision: Value = .none
-    package var maxBallot: [Replica: Int]
-    @TLAName("maxVBallot") package var lastVoteBallot: [Replica: Int]
-    @TLAName("maxValue") package var lastVoteValue: [Replica: Value]
+    private(set) package var messages: Set<Message> = Set<Message>()
+    private(set) package var decision: Value = .none
+    private(set) package var maxBallot: [Replica: Int]
+    @TLAName("maxVBallot") private(set) package var lastVoteBallot: [Replica: Int]
+    @TLAName("maxValue") private(set) package var lastVoteValue: [Replica: Value]
 
     static let ballots = 0...2
     var prepares: Set<Prepare> { Set(messages.filter { message in

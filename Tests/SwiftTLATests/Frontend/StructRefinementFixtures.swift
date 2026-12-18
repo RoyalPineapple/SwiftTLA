@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct UnitCounter {
-    var count = 0
+    private(set) var count = 0
 
     @Fair @Action("Increment")
     mutating func increment() throws {
@@ -14,8 +14,8 @@ struct UnitCounter {
 
 @TLAModel
 struct DelayedCounter {
-    var count = 0
-    var pending = false
+    private(set) var count = 0
+    private(set) var pending = false
 
     @Action("Read") mutating func read() throws {
         try require(!pending && count < 2)
@@ -40,7 +40,7 @@ struct DelayedCounter {
 @TLAModel
 struct BoundedUnitCounter {
     let limit: Int
-    var value = 0
+    private(set) var value = 0
 
     @Action("Advance") mutating func advance() throws {
         try require(value < limit)
@@ -51,7 +51,7 @@ struct BoundedUnitCounter {
 @TLAModel
 struct ConfiguredProjection {
     let bound: Int
-    var number = 0
+    private(set) var number = 0
 
     @Action("Tick") mutating func tick() throws {
         try require(number < bound)
@@ -66,8 +66,8 @@ struct ConfiguredProjection {
 
 @TLAModel(refinementTarget: true)
 struct PhasedUnitCounter {
-    var count = 0
-    @Control var ready = false
+    private(set) var count = 0
+    @Control private(set) var ready = false
 
     @Action("Read") mutating func read() throws {
         try require(!ready && count < 2)
@@ -83,8 +83,8 @@ struct PhasedUnitCounter {
 
 @TLAModel
 struct MixedProjectionCounter {
-    var number = 0
-    var pending = false
+    private(set) var number = 0
+    private(set) var pending = false
 
     @Action("Tick") mutating func tick() throws {
         try require(number < 2)

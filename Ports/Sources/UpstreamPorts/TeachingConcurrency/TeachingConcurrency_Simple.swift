@@ -7,8 +7,8 @@ import SwiftTLAMacros
 @TLAModel(named: "Simple")
 package struct TeachingSimpleModel {
     @TLAName("N") package let processCount: Int
-    @TLAName("x") package var flags: [Int: Int]
-    @TLAName("y") package var observations: [Int: Int]
+    @TLAName("x") private(set) package var flags: [Int: Int]
+    @TLAName("y") private(set) package var observations: [Int: Int]
 
     var processes: Range<Int> { 0..<processCount }
     var everyoneFinished: Bool { processes.allSatisfy { process in position[process] == .finished } }
@@ -23,18 +23,18 @@ package struct TeachingSimpleModel {
     @Assumption var validPopulation: Bool { processCount > 0 }
 
     @Process("Simple")
-    static func run(@In(\Self.processes) process: Int) async throws {
+    private static func run(@In(\Self.processes) process: Int) async throws {
         try await raiseFlag(process)
         try await readPredecessor(process)
     }
 
     @TLAName("a")
-    mutating func raiseFlag(_ process: Int) {
+    private mutating func raiseFlag(_ process: Int) {
         flags[process] = 1
     }
 
     @TLAName("b")
-    mutating func readPredecessor(_ process: Int) {
+    private mutating func readPredecessor(_ process: Int) {
         let predecessor = process == 0 ? processCount - 1 : process - 1
         observations[process] = flags[predecessor]!
     }

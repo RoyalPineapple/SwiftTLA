@@ -20,11 +20,11 @@ package struct ByzantineBroadcastModel {
     @TLAName("F") package let faultLimit: Int
     package let noBroadcast: Bool
 
-    @TLAName("Corr") package var correct: Set<Int>
-    @TLAName("Faulty") package var faulty: Set<Int>
-    @TLAName("pc") package var phases: [Int: Phase]
-    @TLAName("rcvd") package var inboxes: [Int: Set<Message>]
-    package var sent: Set<Message> = Set<Message>()
+    @TLAName("Corr") private(set) package var correct: Set<Int>
+    @TLAName("Faulty") private(set) package var faulty: Set<Int>
+    @TLAName("pc") private(set) package var phases: [Int: Phase]
+    @TLAName("rcvd") private(set) package var inboxes: [Int: Set<Message>]
+    private(set) package var sent: Set<Message> = Set<Message>()
 
     var processes: Set<Int> { Set(1...processCount) }
     var messages: Set<Message> { Set(processes.map { process in Pair(first: process, second: "ECHO") }) }

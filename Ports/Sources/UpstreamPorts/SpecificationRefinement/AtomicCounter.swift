@@ -6,8 +6,8 @@ import SwiftTLAMacros
 
 @TLAModel(named: "abstract")
 package struct AtomicCounter {
-    @TLAName("pc") package var phase: [Int: String] = [1: "start", 2: "start"]
-    package var counter = 0
+    @TLAName("pc") private(set) package var phase: [Int: String] = [1: "start", 2: "start"]
+    private(set) package var counter = 0
 
     @Action("Next") mutating func increment(@In(1...2) thread: Int) throws {
         try require(phase[thread]! == "start")

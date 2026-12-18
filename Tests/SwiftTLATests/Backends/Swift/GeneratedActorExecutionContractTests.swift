@@ -68,8 +68,8 @@ struct GeneratedActorExecutionContractTests {
 /// The leader passes the turn to the other process, one round after another.
 @TLAModel
 struct ParameterizedActorModel {
-    var leader: Int = 1
-    var turn: Int = 0
+    private(set) var leader: Int = 1
+    private(set) var turn: Int = 0
 
     @Action("pass") mutating func pass(
         @In(Set<Int>([1, 2])) from: Int, @In(Set<Int>([1, 2])) to: Int, @In(Set<Int>([1, 2, 3])) round: Int

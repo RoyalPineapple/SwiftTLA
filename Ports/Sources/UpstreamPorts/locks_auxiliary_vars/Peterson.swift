@@ -22,9 +22,9 @@ package struct PetersonModel {
         case clearing = "a4"
     }
 
-    @TLAName("c") package var interested: [Process: Bool] = [Process.one: false, Process.two: false]
-    package var turn: Process = .one
-    @Control(refinementLabels: true) package var pc: [Int: Location] = [1: Location.outside, 2: Location.outside]
+    @TLAName("c") private(set) package var interested: [Process: Bool] = [Process.one: false, Process.two: false]
+    private(set) package var turn: Process = .one
+    @Control(refinementLabels: true) private(set) package var pc: [Int: Location] = [1: Location.outside, 2: Location.outside]
 
     static func processNumber(_ process: Process) -> Int { process == .one ? 1 : 2 }
 

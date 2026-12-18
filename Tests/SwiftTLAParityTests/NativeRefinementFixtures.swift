@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel(refinementTarget: true, named: "AbstractPairCounter")
 struct NativePairCounterTarget {
-    var value: Pair<Int, Int> = Pair(first: 0, second: 0)
+    private(set) var value: Pair<Int, Int> = Pair(first: 0, second: 0)
 
     @Action("advance") mutating func advance() throws {
         try require(value.first < 2)
@@ -15,7 +15,7 @@ struct NativePairCounterTarget {
 
 @TLAModel
 struct NativeRefinementCounter {
-    var count = 0
+    private(set) var count = 0
 
     @Action("advance") mutating func advance() throws {
         try require(count < 4)
@@ -29,7 +29,7 @@ struct NativeRefinementCounter {
 
 @TLAModel(refinementTarget: true, named: "AbstractCounter")
 struct NativeCounterTarget {
-    var value = 0
+    private(set) var value = 0
 
     @Action("advance") mutating func advance() throws {
         try require(value < 2)
@@ -39,7 +39,7 @@ struct NativeCounterTarget {
 
 @TLAModel
 struct InvalidNativeRefinement {
-    var count: Int = anyOf(0...1)
+    private(set) var count: Int = anyOf(0...1)
 
     @Action("advance") mutating func advance() throws {
         try require(count < 2)
@@ -54,7 +54,7 @@ struct InvalidNativeRefinement {
 @Fair
 @TLAModel(refinementTarget: true, named: "FairAbstractCounter")
 struct FairNativeCounterTarget {
-    var value = 0
+    private(set) var value = 0
 
     @Action("advance") mutating func advance() throws {
         try require(value < 2)
@@ -64,7 +64,7 @@ struct FairNativeCounterTarget {
 
 @TLAModel
 struct FairNativeRefinement {
-    var count = 0
+    private(set) var count = 0
 
     @Action("advance") mutating func advance() throws {
         try require(count < 2)
@@ -77,7 +77,7 @@ struct FairNativeRefinement {
 @Fair
 @TLAModel
 struct FairConcreteRefinement {
-    var count = 0
+    private(set) var count = 0
 
     @Action("advance") mutating func advance() throws {
         try require(count < 2)
@@ -90,7 +90,7 @@ struct FairConcreteRefinement {
 @Fair
 @TLAModel
 struct StoppedConcreteRefinement {
-    var count = 0
+    private(set) var count = 0
 
     @Action("advance") mutating func advance() throws {
         try require(count < 1)
@@ -103,7 +103,7 @@ struct StoppedConcreteRefinement {
 @Fair
 @TLAModel(refinementTarget: true, named: "EnablednessAbstract")
 struct EnablednessCounterTarget {
-    var enabled = true
+    private(set) var enabled = true
 
     @Action("advance") mutating func advance() throws {
         try require(enabled)
@@ -114,7 +114,7 @@ struct EnablednessCounterTarget {
 @Fair
 @TLAModel
 struct EnablednessNativeRefinement {
-    var count = 0
+    private(set) var count = 0
 
     @Action("ready") mutating func ready() throws {
         try require(count < 1)
@@ -133,7 +133,7 @@ struct EnablednessNativeRefinement {
 
 @TLAModel(refinementTarget: true, named: "RejectedAbstractAssumption")
 struct RejectedNativeCounterTarget {
-    var value = 0
+    private(set) var value = 0
 
     @Action("disabled") mutating func disabled() throws { try require(false) }
     @Assumption var valid: Bool { false }
@@ -141,7 +141,7 @@ struct RejectedNativeCounterTarget {
 
 @TLAModel
 struct RejectedAbstractAssumptionRefinement {
-    var count = 0
+    private(set) var count = 0
 
     @Action("disabled") mutating func disabled() throws { try require(false) }
     @Refinement("Refines") var counter: RejectedNativeCounterTarget.State { .init(value: count) }
@@ -149,14 +149,14 @@ struct RejectedAbstractAssumptionRefinement {
 
 @TLAModel(refinementTarget: true, named: "UnrestrictedAbstract")
 struct UnrestrictedNativeCounterTarget {
-    var value = 0
+    private(set) var value = 0
 
     @Action("disabled") mutating func disabled() throws { try require(false) }
 }
 
 @TLAModel
 struct RejectedConcreteAssumptionRefinement {
-    var count = 0
+    private(set) var count = 0
 
     @Action("disabled") mutating func disabled() throws { try require(false) }
     @Assumption var valid: Bool { false }

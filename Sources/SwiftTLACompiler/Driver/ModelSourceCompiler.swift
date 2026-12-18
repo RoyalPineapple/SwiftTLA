@@ -388,6 +388,7 @@ package enum ModelSourceCompiler {
         if let authored = try? StructModelSyntax.read(declaration) {
             surface.authoredStruct = authored.generatedMachineFacts
             surface.authoredStruct?.process?.handed = facts.processHandedValues
+            surface.authoredStruct?.process?.procedures = facts.processProcedureCalls
         }
         surface.constrainedConfigurationFields = Set(facts.configurationFields.filter(\.hasExplicitDomain).map(\.name))
         for field in facts.configurationFields {

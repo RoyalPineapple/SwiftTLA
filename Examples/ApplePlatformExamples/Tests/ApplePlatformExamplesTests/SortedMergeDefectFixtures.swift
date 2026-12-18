@@ -7,24 +7,24 @@ import SwiftTLAMacros
 struct TailDroppingMerge {
     let left: [Int]
     let right: [Int]
-    var leftTaken = 0
-    var rightTaken = 0
-    var candidate = 0
-    var merged: [Int] = []
+    private(set) var leftTaken = 0
+    private(set) var rightTaken = 0
+    private(set) var candidate = 0
+    private(set) var merged: [Int] = []
 
     @Assumption var sortedInputs: Bool {
         (0..<left.count).allSatisfy { index in index == 0 || left[index - 1] <= left[index] }
             && (0..<right.count).allSatisfy { index in index == 0 || right[index - 1] <= right[index] }
     }
 
-    @Process("TailDroppingMerge") static func merge() async throws {
+    @Process("TailDroppingMerge") private static func merge() async throws {
         while try await pick() {
             try await append()
         }
         try await finish()
     }
 
-    mutating func pick() -> Progress<Bool> {
+    private mutating func pick() -> Progress<Bool> {
         if leftTaken == left.count || rightTaken == right.count {
             return .completed(false)
         } else {
@@ -51,11 +51,11 @@ struct TailDroppingMerge {
         }
     }
 
-    mutating func append() {
+    private mutating func append() {
         merged.append(candidate)
     }
 
-    func finish() {}
+    private func finish() {}
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
 

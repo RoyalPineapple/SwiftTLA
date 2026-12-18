@@ -44,9 +44,9 @@ package struct MultiCarElevator {
     @TLAName("Elevator") package let carIDs: Set<CarID>
     @TLAName("FloorCount") @TLADomain(IntRange(1, through: 5)) package let floorCount: Int
 
-    @TLAName("PersonState") package var riders: [PersonID: Rider]
-    @TLAName("ActiveElevatorCalls") package var calls: Set<Call> = []
-    @TLAName("ElevatorState") package var cars: [CarID: Car]
+    @TLAName("PersonState") private(set) package var riders: [PersonID: Rider]
+    @TLAName("ActiveElevatorCalls") private(set) package var calls: Set<Call> = []
+    @TLAName("ElevatorState") private(set) package var cars: [CarID: Car]
 
     init(people: Set<PersonID>, carIDs: Set<CarID>, floorCount: Int) {
         self.people = people

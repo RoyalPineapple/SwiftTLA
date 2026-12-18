@@ -14,7 +14,7 @@ package struct ConsensusModel {
     }
 
     @TLAName("Value") package let choices: Set<Choice>
-    package var chosen: Set<Choice> = Set<Choice>()
+    private(set) package var chosen: Set<Choice> = Set<Choice>()
 
     @Assumption var nonemptyValues: Bool { !choices.isEmpty }
 

@@ -4,8 +4,8 @@ import SwiftTLAMacros
 @TLAModel
 package struct ScopedTemporalClaims {
     @TLADomain(Set<Set<Int>>([Set<Int>([0, 1])])) package let members: Set<Int>
-    package var value = 0
-    @Control var visited: [Int: Bool]
+    private(set) package var value = 0
+    @Control private(set) var visited: [Int: Bool]
 
     init(members: Set<Int>) {
         self.members = members
@@ -13,11 +13,11 @@ package struct ScopedTemporalClaims {
     }
 
     @Fair @Process("Toggle")
-    static func toggler(@In(\Self.members) member: Int) async throws {
+    private static func toggler(@In(\Self.members) member: Int) async throws {
         while true { try await toggle(member) }
     }
 
-    @TLAName("toggle") mutating func toggle(_ member: Int) {
+    @TLAName("toggle") private mutating func toggle(_ member: Int) {
         value = 1 - value
         visited[member] = true
     }

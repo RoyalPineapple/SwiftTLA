@@ -6,7 +6,7 @@ struct AliasedUnionActionDomain {
     enum Token: CaseIterable { case reference }
     typealias Entry = OneOf<Token, String>
 
-    var pending: Set<Entry> = []
+    private(set) var pending: Set<Entry> = []
     var tokens: Set<Entry> { Set(Set(Token.allCases).map { token in Entry.first(token) }) }
     var candidates: Set<Entry> { Set(tokens.map { entry in entry }) }
 
@@ -25,7 +25,7 @@ struct UnionResultInitialization {
     }
 
     let useString: Bool
-    var participants: [Int: Participant]
+    private(set) var participants: [Int: Participant]
 
     init(useString: Bool) {
         self.useString = useString
@@ -51,7 +51,7 @@ struct NestedUnionSequenceAssignment {
     typealias Entry = OneOf<Int, Token>
     typealias Arguments = OneOf<[Entry], Token>
 
-    var arguments: Arguments = Arguments.second(Token.reference)
+    private(set) var arguments: Arguments = Arguments.second(Token.reference)
 
     @Action("Insert") mutating func insert(@In(1...2) key: Int, token: Token) {
         arguments = Arguments.first([Entry.first(key), Entry.second(token)])
@@ -64,7 +64,7 @@ struct NestedUnionPresence {
     struct Empty: Hashable { let missing: Bool }
     typealias Entry = OneOf<Number, Empty>
 
-    var entry: Entry
+    private(set) var entry: Entry
 
     init() { entry = Entry.first(Number(value: 3)) }
 
@@ -89,7 +89,7 @@ struct AnnotatedVertexSet {
     typealias Coordinate = OneOf<Member, Int>
     typealias Vertex = [Coordinate]
 
-    var vertices: Set<Vertex> = []
+    private(set) var vertices: Set<Vertex> = []
 
     @Action("Insert") mutating func insert(member: Member) {
         let vertex: Vertex = [Coordinate.first(member), Coordinate.second(1)]

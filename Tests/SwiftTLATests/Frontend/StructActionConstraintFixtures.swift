@@ -4,8 +4,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct StructTransitionCounter {
-    var count = 0
-    var flipped = false
+    private(set) var count = 0
+    private(set) var flipped = false
     var observation: Pair<Int, Bool> { Pair(first: count, second: flipped) }
 
     @Action("Advance") mutating func advance() throws {

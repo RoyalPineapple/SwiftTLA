@@ -3,10 +3,10 @@ import SwiftTLAMacros
 
 @TLAModel
 struct LanguageExecutionBoundaryModel {
-    var limit: Int = anyOf(0...1)
-    var key: Int = anyOf(1...2)
-    var table: [Int: Int] = [1: 8]
-    var value = 0
+    private(set) var limit: Int = anyOf(0...1)
+    private(set) var key: Int = anyOf(1...2)
+    private(set) var table: [Int: Int] = [1: 8]
+    private(set) var value = 0
 
     @Action("pick") mutating func pick() throws {
         let selected = try oneOf(1...limit)

@@ -11,9 +11,9 @@ import SwiftTLAMacros
 package struct SumSequenceModel {
     @TLAName("Values") package let values: Set<Int>
 
-    package var seq: [Int]
-    package var sum = 0
-    package var n = 1
+    private(set) package var seq: [Int]
+    private(set) package var sum = 0
+    private(set) package var n = 1
 
     var wellTyped: Bool {
         Array.all(of: values).contains(seq) && n >= 1 && n <= seq.count + 1
@@ -30,12 +30,12 @@ package struct SumSequenceModel {
     }
 
     @Process("SumSequence")
-    static func sumSequence() async throws {
+    private static func sumSequence() async throws {
         try await accumulate()
     }
 
     @TLAName("a")
-    mutating func accumulate() -> Progress<Void> {
+    private mutating func accumulate() -> Progress<Void> {
         if n <= seq.count {
             sum += seq[n - 1]
             n += 1

@@ -5,7 +5,7 @@ import SwiftTLAMacros
 /// that passes its guard outside the domain and another inside it that fails the guard.
 @TLAModel
 struct EnablednessCounter {
-    var value = 0
+    private(set) var value = 0
 
     var canMove: Bool { isEnabled(.next) }
 
@@ -36,7 +36,7 @@ struct EnablednessCounter {
 struct EnablednessSignal {
     enum Signal: CaseIterable, Sendable { case ready, waiting }
 
-    var gate = false
+    private(set) var gate = false
 
     @Action("Accept") mutating func receive(from signal: Signal) throws {
         try require(signal == .ready && !gate)

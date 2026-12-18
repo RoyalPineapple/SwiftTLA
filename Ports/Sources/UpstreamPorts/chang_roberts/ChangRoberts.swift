@@ -17,9 +17,9 @@ package struct ChangRobertsModel {
     @TLAName("N") package let nodeCount: Int
     @TLAName("Id") package let nodeIDs: [Int]
 
-    @TLAName("msgs") package var messages: [Int: Set<Int>]
-    @TLAName("initiator") package var initiators: [Int: Bool]
-    @TLAName("state") package var status: [Int: ProcessState]
+    @TLAName("msgs") private(set) package var messages: [Int: Set<Int>]
+    @TLAName("initiator") private(set) package var initiators: [Int: Bool]
+    @TLAName("state") private(set) package var status: [Int: ProcessState]
 
     init(nodeCount: Int, nodeIDs: [Int]) {
         self.nodeCount = nodeCount
@@ -39,19 +39,19 @@ package struct ChangRobertsModel {
     }
 
     @Process("ChangRoberts")
-    static func electLeader(@In(\Self.nodes) process: Int) async throws {
+    private static func electLeader(@In(\Self.nodes) process: Int) async throws {
         try await sendIDIfInitiator(process)
         while true { try await processIncomingID(process) }
     }
 
-    @TLAName("n0") mutating func sendIDIfInitiator(_ process: Int) {
+    @TLAName("n0") private mutating func sendIDIfInitiator(_ process: Int) {
         if initiators[process]! {
             let successor = process == nodeCount ? 1 : process + 1
             messages[successor] = messages[successor]!.union([nodeIDs[process - 1]])
         }
     }
 
-    @TLAName("n1") mutating func processIncomingID(_ process: Int) throws {
+    @TLAName("n1") private mutating func processIncomingID(_ process: Int) throws {
         let candidate = try oneOf(messages[process]!)
         let ownID = nodeIDs[process - 1]
         let remaining = messages[process]!.subtracting(Set([candidate]))

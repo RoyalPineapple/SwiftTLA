@@ -7,7 +7,7 @@ import SwiftTLAMacros
 struct RecorderPair {
     @TLAModel(effects: DeviceCommand.self)
     struct Sender {
-        var sent: Bool = false
+        fileprivate(set) var sent: Bool = false
 
         @Action("cancel") mutating func cancel() throws {
             try require(!sent)
@@ -19,7 +19,7 @@ struct RecorderPair {
 
     @TLAModel(effects: DeviceEffects.self)
     struct Receiver {
-        var attempt: Int = 7
+        fileprivate(set) var attempt: Int = 7
 
         @Action("cancel") mutating func cancel() throws {
             try require(attempt == 7)

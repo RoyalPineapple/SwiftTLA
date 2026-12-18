@@ -17,8 +17,8 @@ package struct RandomAccessFileModel {
     @TLAName("MaxOffset") package let maxOffset: Int
     @TLAName("Symbols") @TLADomain(Set<Set<Byte>>([[.a, .b]])) package let symbols: Set<Byte>
 
-    @TLAName("file_content") package var content: FileArray = FileArray(elems: [])
-    @TLAName("file_pointer") package var pointer = 0
+    @TLAName("file_content") private(set) package var content: FileArray = FileArray(elems: [])
+    @TLAName("file_pointer") private(set) package var pointer = 0
 
     var bytes: Set<Byte> { symbols.union([Byte.arbitrary]) }
     var offsets: ClosedRange<Int> { 0...maxOffset }

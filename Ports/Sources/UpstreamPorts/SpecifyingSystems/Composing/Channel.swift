@@ -26,7 +26,7 @@ package struct ChannelModel {
 
     @TLAName("Data") package let dataValues: Set<Datum>
 
-    package var chan: Channel
+    private(set) package var chan: Channel
 
     init(dataValues: Set<Datum>) {
         self.dataValues = dataValues

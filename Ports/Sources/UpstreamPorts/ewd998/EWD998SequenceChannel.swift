@@ -15,10 +15,10 @@ package struct EWD998SequenceChannel {
     package struct RingToken: Hashable, Sendable { package let pos: Int; package let q: Int; package let color: Color }
     @TLAName("N") package let n: Int
 
-    package var active: [Int: Bool]
-    package var color: [Int: Color]
-    package var counter: [Int: Int]
-    package var inbox: [Int: [Message]]
+    private(set) package var active: [Int: Bool]
+    private(set) package var color: [Int: Color]
+    private(set) package var counter: [Int: Int]
+    private(set) package var inbox: [Int: [Message]]
 
     init(n: Int) {
         self.n = n

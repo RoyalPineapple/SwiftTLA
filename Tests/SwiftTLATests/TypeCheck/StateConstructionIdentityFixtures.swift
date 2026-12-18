@@ -7,14 +7,14 @@ struct StateConstructionIdentityModel {
         case ready
     }
 
-    var changed = 0
-    var untouched = 8
-    var decoy = 30
-    var status: Status? = .ready
-    var absent: Status? = nil
-    @Control var control = 7
-    @Control var otherControl = 19
-    @Control var queue: [Int] = [3, 5]
+    private(set) var changed = 0
+    private(set) var untouched = 8
+    private(set) var decoy = 30
+    private(set) var status: Status? = .ready
+    private(set) var absent: Status? = nil
+    @Control private(set) var control = 7
+    @Control private(set) var otherControl = 19
+    @Control private(set) var queue: [Int] = [3, 5]
 
     @Initial @Invariant("ValidStart") var validStart: Bool { untouched == 8 }
 

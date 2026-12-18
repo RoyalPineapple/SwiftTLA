@@ -50,13 +50,13 @@ package struct VoucherRedeemModel {
     @TLAName("H") package let holders: Set<Participant>
     @TLAName("C") package let collectors: Set<Participant>
 
-    @TLAName("vState") package var voucherStatus: [Voucher: VoucherStatus]
-    @TLAName("vlcState") package var lifecyclePhase: [Voucher: LifecyclePhase]
-    @TLAName("hState") package var holderState: [Participant: ParticipantPhase]
-    @TLAName("cState") package var collectorState: [Participant: ParticipantPhase]
-    @TLAName("vtpState") package var transactionProviderState: ProviderPhase = ProviderPhase.initial
-    @TLAName("vtpRPrepared") package var preparedParticipants: Set<Participant> = []
-    @TLAName("msgs") package var messages: Set<Message> = []
+    @TLAName("vState") private(set) package var voucherStatus: [Voucher: VoucherStatus]
+    @TLAName("vlcState") private(set) package var lifecyclePhase: [Voucher: LifecyclePhase]
+    @TLAName("hState") private(set) package var holderState: [Participant: ParticipantPhase]
+    @TLAName("cState") private(set) package var collectorState: [Participant: ParticipantPhase]
+    @TLAName("vtpState") private(set) package var transactionProviderState: ProviderPhase = ProviderPhase.initial
+    @TLAName("vtpRPrepared") private(set) package var preparedParticipants: Set<Participant> = []
+    @TLAName("msgs") private(set) package var messages: Set<Message> = []
 
     init(vouchers: Set<Voucher>, holders: Set<Participant>, collectors: Set<Participant>) {
         self.vouchers = vouchers

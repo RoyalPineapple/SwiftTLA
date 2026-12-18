@@ -43,21 +43,21 @@ package struct DependencyOrder {
     package let targets: [Int]
 
     /// The position of each declaration in `order`, or zero for a declaration not placed.
-    package var rank: [Int]
+    private(set) package var rank: [Int]
     /// Each declaration on the cycle walk: its position in `path`, or zero.
-    package var onPath: [Int]
-    package var order: [Int] = []
+    private(set) package var onPath: [Int]
+    private(set) package var order: [Int] = []
     /// The first declaration that is not placed, or `count + 1`, after each `advance`.
-    package var lowest: Int = 1
+    private(set) package var lowest: Int = 1
     /// The declaration being looked at.
-    package var candidate: Int = 0
+    private(set) package var candidate: Int = 0
     /// The position in `targets` of the dependency read last.
-    package var edge: Int = 0
-    package var path: [Int] = []
+    private(set) package var edge: Int = 0
+    private(set) package var path: [Int] = []
     /// The position in `path` copied next into `cycle`.
-    package var cursor: Int = 0
-    package var cycle: [Int] = []
-    package var pc: Location = .scan
+    private(set) package var cursor: Int = 0
+    private(set) package var cycle: [Int] = []
+    private(set) package var pc: Location = .scan
 
     init(count: Int, offsets: [Int], targets: [Int]) {
         self.count = count

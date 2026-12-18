@@ -14,7 +14,7 @@ package struct BarrierModel {
     @TLAName("N") package let processCount: Int
     var processes: ClosedRange<Int> { 1...processCount }
 
-    @TLAName("pc") package var locations: [Int: Location]
+    @TLAName("pc") private(set) package var locations: [Int: Location]
 
     init(processCount: Int) {
         self.processCount = processCount

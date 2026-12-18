@@ -31,12 +31,12 @@ package struct WriteThroughCacheModel {
     @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
     @TLAName("NoVal_1") @TLADomain(Set<Atom>([Atom.noVal])) package let noValue: Atom
 
-    @TLAName("wmem") package var memory: [Atom: Atom]
-    @TLAName("ctl") package var phase: [Atom: String]
-    @TLAName("buf") package var buffer: [Atom: Message]
-    package var cache: [Atom: [Atom: Atom]]
-    @TLAName("memQ") package var queue: [Pair<Atom, Request>]
-    @TLAName("memInt") package var memoryInterface: Pair<Atom, Message>
+    @TLAName("wmem") private(set) package var memory: [Atom: Atom]
+    @TLAName("ctl") private(set) package var phase: [Atom: String]
+    @TLAName("buf") private(set) package var buffer: [Atom: Message]
+    private(set) package var cache: [Atom: [Atom: Atom]]
+    @TLAName("memQ") private(set) package var queue: [Pair<Atom, Request>]
+    @TLAName("memInt") private(set) package var memoryInterface: Pair<Atom, Message>
 
     init(queueLimit: Int, processes: Set<Atom>, addresses: Set<Atom>, values: Set<Atom>, noValue: Atom) {
         self.queueLimit = queueLimit

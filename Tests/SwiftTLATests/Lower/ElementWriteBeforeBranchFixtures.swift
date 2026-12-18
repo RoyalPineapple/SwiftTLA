@@ -13,14 +13,14 @@ struct ElementWriteBeforeBranch {
     let input: [Int]
     let limit: Int
 
-    var counts: [Int]
-    var cursor: Int = 0
+    private(set) var counts: [Int]
+    private(set) var cursor: Int = 0
     /// How many values were seen for the first time.
-    var firsts: Int = 0
+    private(set) var firsts: Int = 0
     /// How many values were seen again.
-    var repeats: Int = 0
+    private(set) var repeats: Int = 0
     /// Twelve divided by three minus the count of the last repeated value, after it was counted.
-    var last: Int = 0
+    private(set) var last: Int = 0
 
     init(width: Int, input: [Int], limit: Int) {
         self.width = width
@@ -34,13 +34,13 @@ struct ElementWriteBeforeBranch {
     }
 
     @Process("ElementWriteBeforeBranch")
-    static func run() async throws {
+    private static func run() async throws {
         while try await tally() {}
         try await finish()
     }
 
     // Swift indexes from 0 and the values start at 1, so the value `v` counts at `counts[v - 1]`.
-    mutating func tally() throws -> Bool {
+    private mutating func tally() throws -> Bool {
         if cursor < input.count {
             cursor += 1
             counts[input[cursor - 1] - 1] += 1
@@ -58,5 +58,5 @@ struct ElementWriteBeforeBranch {
     }
 
     // The process ends after one turn that changes no variable.
-    func finish() {}
+    private func finish() {}
 }

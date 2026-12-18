@@ -27,8 +27,8 @@ package struct MissionariesAndCannibalsModel {
     @TLAName("Missionaries") package let missionaries: Set<Person>
     @TLAName("Cannibals") package let cannibals: Set<Person>
 
-    @TLAName("bank_of_boat") package var boat: Bank = .east
-    @TLAName("who_is_on_bank") package var people: [Bank: Set<Person>]
+    @TLAName("bank_of_boat") private(set) package var boat: Bank = .east
+    @TLAName("who_is_on_bank") private(set) package var people: [Bank: Set<Person>]
 
     init(missionaries: Set<Person>, cannibals: Set<Person>) {
         self.missionaries = missionaries

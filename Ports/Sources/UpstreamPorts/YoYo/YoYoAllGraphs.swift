@@ -30,11 +30,11 @@ package struct YoYoAllGraphsModel {
     package typealias Message = OneOf<Down, Up>
     @TLAName("N") package let nodeCount: Int
 
-    @TLAName("phase") package var phases: [Int: Direction]
-    package var incoming: [Int: Set<Int>]
-    package var outgoing: [Int: Set<Int>]
-    package var mailbox: [Int: Set<Message>]
-    package var active: [Int: Bool]
+    @TLAName("phase") private(set) package var phases: [Int: Direction]
+    private(set) package var incoming: [Int: Set<Int>]
+    private(set) package var outgoing: [Int: Set<Int>]
+    private(set) package var mailbox: [Int: Set<Message>]
+    private(set) package var active: [Int: Bool]
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount

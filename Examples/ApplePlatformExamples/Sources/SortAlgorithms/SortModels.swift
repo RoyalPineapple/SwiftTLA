@@ -10,9 +10,9 @@ import SwiftTLAMacros
 public struct BubbleSort {
     public let input: [Int]
 
-    public var items: [Int]
-    public var unsettled: Int
-    public var cursor: Int = 1
+    private(set) public var items: [Int]
+    private(set) public var unsettled: Int
+    private(set) public var cursor: Int = 1
 
     init(input: [Int]) {
         self.input = input
@@ -21,14 +21,14 @@ public struct BubbleSort {
     }
 
     @Process("BubbleSort")
-    static func sort() async throws {
+    private static func sort() async throws {
         while try await compare() {
             try await swap()
         }
         try await finish()
     }
 
-    mutating func compare() -> Progress<Bool> {
+    private mutating func compare() -> Progress<Bool> {
         if unsettled <= 1 {
             return .completed(false)
         } else if cursor >= unsettled {
@@ -43,9 +43,9 @@ public struct BubbleSort {
         }
     }
 
-    func finish() {}
+    private func finish() {}
 
-    mutating func swap() {
+    private mutating func swap() {
         items.swapAt(cursor - 1, cursor)
         cursor += 1
     }
@@ -79,9 +79,9 @@ public struct BubbleSort {
 public struct InsertionSort {
     public let input: [Int]
 
-    public var items: [Int]
-    public var next: Int = 2
-    public var cursor: Int = 2
+    private(set) public var items: [Int]
+    private(set) public var next: Int = 2
+    private(set) public var cursor: Int = 2
 
     init(input: [Int]) {
         self.input = input
@@ -89,14 +89,14 @@ public struct InsertionSort {
     }
 
     @Process("InsertionSort")
-    static func sort() async throws {
+    private static func sort() async throws {
         while try await compare() {
             try await slide()
         }
         try await finish()
     }
 
-    mutating func compare() -> Progress<Bool> {
+    private mutating func compare() -> Progress<Bool> {
         if next > items.count {
             return .completed(false)
         } else if cursor != 1 && items[cursor - 2] > items[cursor - 1] {
@@ -108,9 +108,9 @@ public struct InsertionSort {
         }
     }
 
-    func finish() {}
+    private func finish() {}
 
-    mutating func slide() {
+    private mutating func slide() {
         items.swapAt(cursor - 2, cursor - 1)
         cursor -= 1
     }
@@ -144,10 +144,10 @@ public struct InsertionSort {
 public struct SelectionSort {
     public let input: [Int]
 
-    public var items: [Int]
-    public var start: Int = 1
-    public var cursor: Int = 2
-    public var smallest: Int = 1
+    private(set) public var items: [Int]
+    private(set) public var start: Int = 1
+    private(set) public var cursor: Int = 2
+    private(set) public var smallest: Int = 1
 
     init(input: [Int]) {
         self.input = input
@@ -155,14 +155,14 @@ public struct SelectionSort {
     }
 
     @Process("SelectionSort")
-    static func sort() async throws {
+    private static func sort() async throws {
         while try await scan() {
             try await place()
         }
         try await finish()
     }
 
-    mutating func scan() -> Progress<Bool> {
+    private mutating func scan() -> Progress<Bool> {
         if start >= items.count {
             return .completed(false)
         } else if cursor > items.count {
@@ -176,9 +176,9 @@ public struct SelectionSort {
         }
     }
 
-    func finish() {}
+    private func finish() {}
 
-    mutating func place() {
+    private mutating func place() {
         items.swapAt(start - 1, smallest - 1)
         smallest = start + 1
         cursor = start + 2
@@ -213,15 +213,15 @@ public struct SelectionSort {
 public struct MergeSort {
     public let input: [Int]
 
-    public var items: [Int]
-    public var output: [Int] = [Int]()
-    public var width: Int = 1
-    public var low: Int = 1
-    public var middle: Int = 1
-    public var high: Int = 1
-    public var left: Int = 1
-    public var right: Int = 1
-    public var copied: Int = 1
+    private(set) public var items: [Int]
+    private(set) public var output: [Int] = [Int]()
+    private(set) public var width: Int = 1
+    private(set) public var low: Int = 1
+    private(set) public var middle: Int = 1
+    private(set) public var high: Int = 1
+    private(set) public var left: Int = 1
+    private(set) public var right: Int = 1
+    private(set) public var copied: Int = 1
 
     init(input: [Int]) {
         self.input = input
@@ -229,7 +229,7 @@ public struct MergeSort {
     }
 
     @Process("MergeSort")
-    static func sort() async throws {
+    private static func sort() async throws {
         while try await startMerge() {
             while let takeLeftNext = try await compare() {
                 if takeLeftNext {
@@ -245,7 +245,7 @@ public struct MergeSort {
         try await finish()
     }
 
-    mutating func startMerge() -> Bool {
+    private mutating func startMerge() -> Bool {
         if width >= items.count {
             return false
         } else if low + width > items.count {
@@ -266,9 +266,9 @@ public struct MergeSort {
         }
     }
 
-    func finish() {}
+    private func finish() {}
 
-    func compare() -> Bool? {
+    private func compare() -> Bool? {
         if left == middle && right == high {
             return nil
         } else if left == middle {
@@ -280,17 +280,17 @@ public struct MergeSort {
         }
     }
 
-    mutating func takeLeft() {
+    private mutating func takeLeft() {
         output.append(items[left - 1])
         left += 1
     }
 
-    mutating func takeRight() {
+    private mutating func takeRight() {
         output.append(items[right - 1])
         right += 1
     }
 
-    mutating func copyBack() -> Bool {
+    private mutating func copyBack() -> Bool {
         if copied < high {
             return true
         } else if high > items.count {
@@ -313,7 +313,7 @@ public struct MergeSort {
         }
     }
 
-    mutating func copyOne() {
+    private mutating func copyOne() {
         items[copied - 1] = output[copied - low]
         copied += 1
     }

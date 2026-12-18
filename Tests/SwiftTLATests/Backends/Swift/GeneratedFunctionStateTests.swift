@@ -35,7 +35,7 @@ struct GeneratedFunctionStateModel {
         static var defaultValue: Self { .one }
     }
 
-    var clock: [Key: Int] = [Key.one: 0, Key.two: 0]
+    private(set) var clock: [Key: Int] = [Key.one: 0, Key.two: 0]
 
     @Action("replace") mutating func replace() throws {
         try require(clock[Key.one]! == 0)

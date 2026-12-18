@@ -9,8 +9,8 @@ import SwiftTLAMacros
 @TLAModel(named: "Queens")
 package struct QueensModel {
     @TLAName("N") package let boardSize: Int
-    @TLAName("todo") package var pending: Set<[Int]> = Set<[Int]>([[]])
-    @TLAName("sols") package var solutions: Set<[Int]> = Set<[Int]>()
+    @TLAName("todo") private(set) package var pending: Set<[Int]> = Set<[Int]>([[]])
+    @TLAName("sols") private(set) package var solutions: Set<[Int]> = Set<[Int]>()
 
     var columns: ClosedRange<Int> { 1...boardSize }
     var completeSolutions: Set<[Int]> {

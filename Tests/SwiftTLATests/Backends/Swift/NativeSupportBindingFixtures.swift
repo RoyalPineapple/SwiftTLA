@@ -95,9 +95,9 @@ struct NativeSupportBindingModel {
         }
     }
 
-    var seed: Int
-    var count: Int
-    var minimum: Int
+    private(set) var seed: Int
+    private(set) var count: Int
+    private(set) var minimum: Int
 
     // `count` starts from the chosen seed.
     init() {
@@ -107,11 +107,11 @@ struct NativeSupportBindingModel {
     }
 
     @Process("algorithm", label: "NativeSupportBindingModel")
-    static func run() async throws {
+    private static func run() async throws {
         try await advance()
     }
 
-    mutating func advance() {
+    private mutating func advance() {
         count += 1
     }
 }

@@ -13,9 +13,9 @@ package struct CatModel {
     }
 
     @TLAName("Number_Of_Boxes") package let boxCount: Int
-    @TLAName("cat_box") package var catBox: Int
-    @TLAName("observed_box") package var observedBox: Int
-    package var direction: Direction
+    @TLAName("cat_box") private(set) package var catBox: Int
+    @TLAName("observed_box") private(set) package var observedBox: Int
+    private(set) package var direction: Direction
 
     var boxes: ClosedRange<Int> { 1...boxCount }
     var observedBoxes: ClosedRange<Int> { 2...(boxCount - 1) }

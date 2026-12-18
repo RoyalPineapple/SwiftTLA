@@ -58,7 +58,7 @@ struct FingerprintWitnessSafetyTests {
 @Fair
 @TLAModel
 struct FingerprintCollisionModel {
-    var value = 0
+    private(set) var value = 0
 
     @Action("advance") mutating func advance() throws {
         try require(value < 2)

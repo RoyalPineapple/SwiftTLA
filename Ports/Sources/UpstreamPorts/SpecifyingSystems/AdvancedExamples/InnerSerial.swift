@@ -43,9 +43,9 @@ package struct InnerSerialModel {
     @TLAName("InitWr_1") @TLADomain(Set<Atom>([Atom.initWr])) package let initialWrite: Atom
     @TLAName("MaxQLen") package let maxQueueLength: Int
 
-    @TLAName("regFile") package var registerFile: [Atom: [Atom: RegisterValue]]
-    @TLAName("opQ") package var operationQueues: [Atom: [QueueEntry]]
-    @TLAName("opOrder") package var operationOrder: Set<[OperationID]> = Set<[OperationID]>()
+    @TLAName("regFile") private(set) package var registerFile: [Atom: [Atom: RegisterValue]]
+    @TLAName("opQ") private(set) package var operationQueues: [Atom: [QueueEntry]]
+    @TLAName("opOrder") private(set) package var operationOrder: Set<[OperationID]> = Set<[OperationID]>()
 
     init(processes: Set<Atom>, registers: Set<Atom>, addresses: Set<Atom>, values: Set<Atom>, initialWrite: Atom, maxQueueLength: Int) {
         self.processes = processes

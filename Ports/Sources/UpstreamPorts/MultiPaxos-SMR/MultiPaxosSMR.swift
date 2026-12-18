@@ -68,10 +68,10 @@ package struct MultiPaxosSMRModel {
     @TLAName("Reads") @TLADomain(Set<Set<Atom>>([Set<Atom>([.r1])])) package let reads: Set<Atom>
     @TLAName("MaxBallot") package let maxBallot: Int
 
-    @TLAName("msgs") package var messages: Set<Message> = Set<Message>()
-    package var node: [Atom: Node]
-    package var pending: [Atom] = [Atom.w1, Atom.r1]
-    package var observed: [Event] = [Event]()
+    @TLAName("msgs") private(set) package var messages: Set<Message> = Set<Message>()
+    private(set) package var node: [Atom: Node]
+    private(set) package var pending: [Atom] = [Atom.w1, Atom.r1]
+    private(set) package var observed: [Event] = [Event]()
 
     init(replicas: Set<Atom>, writes: Set<Atom>, reads: Set<Atom>, maxBallot: Int) {
         self.replicas = replicas
@@ -106,12 +106,12 @@ package struct MultiPaxosSMRModel {
     @Symmetry("replicaSymmetry") var replicaSymmetry: Set<Atom> { replicas }
 
     @Process("MultiPaxos")
-    static func replicaLoop(@In(\Self.replicas) replica: Atom) async throws {
+    private static func replicaLoop(@In(\Self.replicas) replica: Atom) async throws {
         try await rloop(replica)
     }
 
     @TLAName("rloop")
-    mutating func rloop(_ replica: Atom) throws -> Progress<Void> {
+    private mutating func rloop(_ replica: Atom) throws -> Progress<Void> {
         if terminated {
             return .completed()
         } else {

@@ -8,7 +8,7 @@ _ = (dynamicArray, emptyArray, duplicateArray)
 
 @TLAModel
 struct InvalidActionDomainShape {
-    var selected = 0
+    private(set) var selected = 0
 
     @Action("select") mutating func select(@In(Set(["alice"])) person: Int) {
         selected = person
@@ -17,7 +17,7 @@ struct InvalidActionDomainShape {
 
 @TLAModel
 struct UnboundedActionDomain {
-    var selected = 0
+    private(set) var selected = 0
 
     @Action("select") mutating func select(person: Int) {
         selected = person

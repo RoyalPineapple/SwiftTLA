@@ -197,7 +197,7 @@ package struct AuthoredStateField {
         }
         let fields = try stored.map { member in
             guard let variable = member.decl.as(VariableDeclSyntax.self),
-                  variable.modifiers.allSatisfy({ ["public", "package", "internal"].contains($0.name.text) }),
+                  variable.modifiers.allSatisfy({ ["public", "package", "internal", "private", "fileprivate"].contains($0.name.text) }),
                   variable.bindingSpecifier.text == (configuration ? "let" : "var"), variable.bindings.count == 1,
                   let binding = variable.bindings.first, binding.accessorBlock == nil,
                   let identifier = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier else {

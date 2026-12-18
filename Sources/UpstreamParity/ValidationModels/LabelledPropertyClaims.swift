@@ -3,13 +3,13 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct LabelledPropertyClaims {
-    package var value = 0
+    private(set) package var value = 0
 
-    @Process("Loop") static func loop() async throws {
+    @Process("Loop") private static func loop() async throws {
         while true { try await stay() }
     }
 
-    @TLAName("stay") func stay() {}
+    @TLAName("stay") private func stay() {}
 
     @Invariant("safe") @TLAName(label: "Safety / progress") var safe: Bool { value == 1 }
     @Reachable("reachable") @TLAName(label: "Safety / progress") var reachable: Bool { value == 0 }

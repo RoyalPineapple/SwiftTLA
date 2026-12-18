@@ -4,7 +4,7 @@ import SwiftTLAMacros
 @TLAModel
 struct WithdrawalAccount {
     let shortDebit: Bool
-    var balance = 20
+    private(set) var balance = 20
 
     @Action("withdraw") mutating func withdraw(@In(9...10) amount: Int) throws {
         try require(balance >= amount)

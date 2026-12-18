@@ -9,18 +9,18 @@ import SwiftTLAMacros
 struct ConditionalScalarScan {
     @TLADomain(Sequences(of: IntRange(-1, through: 3))) package let input: [Int]
 
-    var cursor: Int = anyOf(0...1)
-    var total: Int = anyOf(Set([0, 3, 9_223_372_036_854_775_807]))
-    var bound: Int = anyOf(0...3)
-    var parked: Int = 0
+    private(set) var cursor: Int = anyOf(0...1)
+    private(set) var total: Int = anyOf(Set([0, 3, 9_223_372_036_854_775_807]))
+    private(set) var bound: Int = anyOf(0...3)
+    private(set) var parked: Int = 0
 
     @Process("scan", label: "ConditionalScalarScan")
-    static func run() async throws {
+    private static func run() async throws {
         while try await scan() {}
         try await settle()
     }
 
-    mutating func scan() -> Bool {
+    private mutating func scan() -> Bool {
         if cursor < bound {
             if input[cursor] < 0 {
                 total += total
@@ -38,7 +38,7 @@ struct ConditionalScalarScan {
         }
     }
 
-    mutating func settle() throws {
+    private mutating func settle() throws {
         try require(total > 0)
         total += total
         parked = input[bound - 1]

@@ -38,7 +38,8 @@ extension ModelParser {
             fieldIdentitySourceActions: parser.fieldIdentitySourceActions,
             processTransitionSource: ProcessTransitionSource(model: model),
             branchLocations: parser.branchLocations, invariantLocations: parser.invariantLocations,
-            declarationLocations: parser.declarationLocations, processHandedValues: parser.processHandedValues)
+            declarationLocations: parser.declarationLocations, processHandedValues: parser.processHandedValues,
+            processProcedureCalls: parser.processProcedureCalls)
     }
 }
 

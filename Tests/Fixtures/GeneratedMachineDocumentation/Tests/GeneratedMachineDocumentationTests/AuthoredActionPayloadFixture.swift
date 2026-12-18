@@ -10,7 +10,7 @@ struct SubmissionModel {
         var attempt: Int
     }
 
-    var lastAttempt = 0
+    private(set) var lastAttempt = 0
     var requests: Set<Request> {
         Set<Request>([Request(kind: .read, attempt: 7), Request(kind: .write, attempt: 7)])
     }

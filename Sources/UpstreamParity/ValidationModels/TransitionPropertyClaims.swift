@@ -7,7 +7,7 @@ package struct TransitionPropertyClaims {
     package struct Value: Hashable, Sendable { package let count: Int; package let marker: Int }
 
     @TLADomain(IntRange(2, through: 3)) package let limit: Int
-    package var value: Value = anyOf(Set((0...1).map { count in Value(count: count, marker: 7) }))
+    private(set) package var value: Value = anyOf(Set((0...1).map { count in Value(count: count, marker: 7) }))
 
     @Action("advance") mutating func advance() throws {
         try require(value.count < limit)

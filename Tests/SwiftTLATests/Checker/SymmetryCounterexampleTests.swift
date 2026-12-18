@@ -11,16 +11,16 @@ struct IdentitySensitiveSymmetryModel {
         static let finiteValues: [Self] = [.a, .b]
     }
 
-    var member: Member = .a
+    private(set) var member: Member = .a
 
     @Symmetry("members") var memberSymmetry: Set<Member> { Set(Member.allCases) }
 
     @Process("algorithm")
-    static func run() async throws {
+    private static func run() async throws {
         try await advance()
     }
 
-    mutating func advance() {
+    private mutating func advance() {
         member = .b
     }
 

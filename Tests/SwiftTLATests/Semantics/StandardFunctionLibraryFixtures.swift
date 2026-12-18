@@ -3,10 +3,10 @@ import SwiftTLAMacros
 
 @TLAModel
 struct PointwiseFunctionModel {
-    var left: [Int: Int] = [1: 10, 3: 30]
-    var right: [Int: Int] = [1: 2, 3: 4, 8: 8]
-    var result: [Int: Int] = [:]
-    var image: Set<Int> = Set<Int>([])
+    private(set) var left: [Int: Int] = [1: 10, 3: 30]
+    private(set) var right: [Int: Int] = [1: 2, 3: 4, 8: 8]
+    private(set) var result: [Int: Int] = [:]
+    private(set) var image: Set<Int> = Set<Int>([])
 
     @Action("combine") mutating func combine() {
         result = FunctionOperators.pointwise(left, right) { left, right in left - right }
@@ -19,11 +19,11 @@ struct PointwiseFunctionModel {
 /// `lastItem` is not named `last`: Swift does not allow a property and the `last` action method to share a name.
 @TLAModel
 struct StandardUtilityModel {
-    var items: [Int] = [1, 2, 2]
-    var image: Set<Int> = []
-    var lastItem: Int = 0
-    var empty: Bool = false
-    var overlaps: Bool = false
+    private(set) var items: [Int] = [1, 2, 2]
+    private(set) var image: Set<Int> = []
+    private(set) var lastItem: Int = 0
+    private(set) var empty: Bool = false
+    private(set) var overlaps: Bool = false
 
     @Action("inspect") mutating func inspect() {
         image = CollectionOperators.sequenceToSet(items)
@@ -38,9 +38,9 @@ struct StandardUtilityModel {
 
 @TLAModel
 struct LinkedLexicographicOrderModel {
-    var left: ZeroBasedSequence<Int> = [0: 1, 1: 2]
-    var right: ZeroBasedSequence<Int> = [0: 1, 1: 3, 2: 0]
-    var ordered: Bool = false
+    private(set) var left: ZeroBasedSequence<Int> = [0: 1, 1: 2]
+    private(set) var right: ZeroBasedSequence<Int> = [0: 1, 1: 3, 2: 0]
+    private(set) var ordered: Bool = false
 
     @Action("compare") mutating func compare() {
         ordered = ZeroBasedSequenceOperators.lexicographicallyPrecedesOrEquals(left, right)

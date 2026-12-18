@@ -5,10 +5,10 @@ import SwiftTLAMacros
 struct CompileOnlyModelFacts {
     typealias _swiftTLACheckStorage = Swift.Bool
 
-    var count: Int = 0
-    var ready: Bool = true
-    var seen: Set<Int> = [0]
-    var result: Int = 0
+    private(set) var count: Int = 0
+    private(set) var ready: Bool = true
+    private(set) var seen: Set<Int> = [0]
+    private(set) var result: Int = 0
 
     @Action("tick") mutating func tick() throws {
         try require(ready)

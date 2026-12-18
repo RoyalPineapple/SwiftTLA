@@ -10,7 +10,7 @@ package struct GameOfLifeModel {
     package typealias Position = Pair<Int, Int>
 
     @TLAName("N") package let gridSize: Int
-    package var grid: [Position: Bool]
+    private(set) package var grid: [Position: Bool]
 
     var positions: Set<Position> { Self.boardPositions(gridSize) }
 

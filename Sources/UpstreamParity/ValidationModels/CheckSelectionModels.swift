@@ -3,13 +3,13 @@ import SwiftTLAMacros
 
 @TLAModel(named: "SelectedChecks")
 struct SelectedChecksModel {
-    var value: Int = anyOf(Set([0, 1]))
+    private(set) var value: Int = anyOf(Set([0, 1]))
 
-    @Process("Advance") static func loop() async throws {
+    @Process("Advance") private static func loop() async throws {
         while true { try await advance() }
     }
 
-    @TLAName("advance") mutating func advance() throws {
+    @TLAName("advance") private mutating func advance() throws {
         try require(value == 0)
         value = 1
     }
@@ -35,8 +35,8 @@ struct SelectedChecksModel {
 struct UnselectedPredicateModel {
     enum Location: String, CaseIterable { case wait; case done = "Done" }
 
-    var divisor = 0
-    @Control var pc: Location = .wait
+    private(set) var divisor = 0
+    @Control private(set) var pc: Location = .wait
 
     @Action("wait") mutating func wait() throws {
         try require(pc == .wait && divisor < 0)

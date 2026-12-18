@@ -12,7 +12,7 @@ package struct DieHarderModel {
     package let capacities: [String: Int]
     @TLAName("Goal") package let goal: Int
 
-    package var contents: [String: Int]
+    private(set) package var contents: [String: Int]
 
     init(jugs: Set<String>, capacities: [String: Int], goal: Int) {
         self.jugs = jugs

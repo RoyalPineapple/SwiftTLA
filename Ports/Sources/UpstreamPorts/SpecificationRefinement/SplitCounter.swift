@@ -6,9 +6,9 @@ import SwiftTLAMacros
 
 @TLAModel(named: "bad")
 package struct SplitCounter {
-    @TLAName("pc") package var phase: [Int: String] = [1: "start", 2: "start"]
-    package var counter = 0
-    @TLAName("tmp") package var savedCounter: [Int: Int] = [1: 0, 2: 0]
+    @TLAName("pc") private(set) package var phase: [Int: String] = [1: "start", 2: "start"]
+    private(set) package var counter = 0
+    @TLAName("tmp") private(set) package var savedCounter: [Int: Int] = [1: 0, 2: 0]
 
     @Action("GetCounter") mutating func read(@In(1...2) thread: Int) throws {
         try require(phase[thread]! == "start")

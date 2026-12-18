@@ -8,17 +8,17 @@ package struct ConfiguredCounter {
     @TLADomain(IntRange(1, through: 100)) package let limit: Int
     package let stopAtLimit: Bool
 
-    package var value = 0
-    package var previous = 0
-    package var copied = 0
+    private(set) package var value = 0
+    private(set) package var previous = 0
+    private(set) package var copied = 0
 
     @SwiftTLAMacros.Process("Counter")
-    static func count(@In(Set<Process>([.only])) id: Process) async throws {
+    private static func count(@In(Set<Process>([.only])) id: Process) async throws {
         try await advance(id)
     }
 
     @TLAName("advance")
-    mutating func advance(_ id: Process) throws -> Progress<Void> {
+    private mutating func advance(_ id: Process) throws -> Progress<Void> {
         try require(value < limit)
         let saved = value
         value += 1

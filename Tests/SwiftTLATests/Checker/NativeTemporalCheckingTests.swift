@@ -32,7 +32,7 @@ struct NativeTemporalCheckingTests {
 /// The counter alternates between 0 and 1 forever, so a fair behaviour never reaches 2.
 @TLAModel
 struct UnreachableCounter {
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     @Fair @Action("advance") mutating func advance() {
         count = 1 - count

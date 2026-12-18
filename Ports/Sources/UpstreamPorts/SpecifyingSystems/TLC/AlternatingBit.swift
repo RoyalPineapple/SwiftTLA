@@ -15,13 +15,13 @@ package struct AlternatingBitModel {
     @TLAName("msgQLen") package let messageQueueLimit: Int
     @TLAName("ackQLen") package let acknowledgementQueueLimit: Int
 
-    @TLAName("msgQ") package var messageQueue: [Pair<Int, Datum>] = []
-    @TLAName("ackQ") package var acknowledgementQueue: [Int] = []
-    @TLAName("sBit") package var senderBit: Int
-    @TLAName("sAck") package var acknowledgedBit: Int
-    @TLAName("rBit") package var receiverBit: Int
-    package var sent: Datum
-    @TLAName("rcvd") package var receivedValue: Datum
+    @TLAName("msgQ") private(set) package var messageQueue: [Pair<Int, Datum>] = []
+    @TLAName("ackQ") private(set) package var acknowledgementQueue: [Int] = []
+    @TLAName("sBit") private(set) package var senderBit: Int
+    @TLAName("sAck") private(set) package var acknowledgedBit: Int
+    @TLAName("rBit") private(set) package var receiverBit: Int
+    private(set) package var sent: Datum
+    @TLAName("rcvd") private(set) package var receivedValue: Datum
 
     init(dataValues: Set<Datum>, messageQueueLimit: Int, acknowledgementQueueLimit: Int) {
         self.dataValues = dataValues

@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct CheckingPostconditionModel: Sendable {
-    package var count: Int = 0
+    private(set) package var count: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(count < 2)

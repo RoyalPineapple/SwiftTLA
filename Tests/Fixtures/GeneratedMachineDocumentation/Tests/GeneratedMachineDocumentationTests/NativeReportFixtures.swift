@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ViewedHistoryReport {
-    var phase = 0
-    var history = 0
+    private(set) var phase = 0
+    private(set) var history = 0
 
     @Action("advance") mutating func advance() throws {
         try require(history < 2)
@@ -27,7 +27,7 @@ extension ViewedHistoryReport {
 
 @TLAModel
 struct ConstraintReport {
-    var value: Int = anyOf(0...1)
+    private(set) var value: Int = anyOf(0...1)
 
     @Action("stateExcluded") mutating func stateExcluded() throws {
         try require(value == 0)
@@ -45,9 +45,9 @@ struct ConstraintReport {
 
 @TLAModel
 struct BrokenMidnightReport {
-    var hour: Int = 23
-    var minute: Int = 59
-    var second: Int = 59
+    private(set) var hour: Int = 23
+    private(set) var minute: Int = 59
+    private(set) var second: Int = 59
 
     @Action("tick") mutating func tick() throws {
         try require(minute == 59 && second == 59)

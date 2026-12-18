@@ -8,7 +8,7 @@ typealias LeakedRequest = CommandsRequests.Request
 
 @TLAModel(effects: Commands.self, effects: Message.self)
 struct Mixed {
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     @Action("stop") mutating func stop() {
         count = 1
@@ -18,7 +18,7 @@ struct Mixed {
 
 @TLAModel
 struct Plain {
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     @Action("stop") mutating func stop() {
         count = 1

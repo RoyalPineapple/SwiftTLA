@@ -3,9 +3,9 @@ import SwiftTLAMacros
 
 @TLAModel
 struct OrderedFieldCopyModel {
-    var x = 2
-    var y = 3
-    var z = 4
+    private(set) var x = 2
+    private(set) var y = 3
+    private(set) var z = 4
 
     // Independent steps compose their writes in order. A PlusCal label assigns each variable at most once.
     @Action("copy") mutating func copy() {

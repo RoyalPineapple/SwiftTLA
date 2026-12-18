@@ -69,35 +69,35 @@ package struct ShortestTraceSearch {
 
     /// One for an initial state, one more than the level of the state it was found from for any
     /// other visited state, zero for a state not visited.
-    package var level: [Int]
+    private(set) package var level: [Int]
     /// The state each state was found from. Zero for an initial state and for a state not visited.
-    package var parent: [Int]
+    private(set) package var parent: [Int]
     /// The position in `targets` of the edge each state was found by. Zero where `parent` is zero.
-    package var parentEdge: [Int]
+    private(set) package var parentEdge: [Int]
     /// Visited states in the order of discovery.
-    package var queue: [Int] = []
+    private(set) package var queue: [Int] = []
     /// Initial states read so far. The one read last is `initial[admitted]`.
-    package var admitted: Int = 0
+    private(set) package var admitted: Int = 0
     /// States taken from the queue so far. The one taken last is `queue[head]`.
-    package var head: Int = 0
+    private(set) package var head: Int = 0
     /// The state taken last, `queue[head]`: its edges are being read. Zero before the first is taken.
-    package var current: Int = 0
+    private(set) package var current: Int = 0
     /// The position in `targets` of the last edge of `current` that has been dealt with.
-    package var edge: Int = 0
+    private(set) package var edge: Int = 0
     /// The state being considered for a visit: the initial state read last, or the target of the edge
     /// after `edge`.
-    package var candidate: Int = 0
+    private(set) package var candidate: Int = 0
     /// The goal has a level.
-    package var found: Bool = false
+    private(set) package var found: Bool = false
     /// The next state to write into the trace, zero when there is none.
-    package var walker: Int = 0
+    private(set) package var walker: Int = 0
     /// The trace from an initial state to the goal. Empty until the goal is found; then one entry for each
     /// level of the goal, zero until written.
-    package var trace: [Int] = []
+    private(set) package var trace: [Int] = []
     /// For each entry of `trace`, the position in `targets` of the edge that leads to it. Zero for the
     /// initial state and for an entry not yet written.
-    package var traceEdges: [Int] = []
-    package var pc: Location = .admit
+    private(set) package var traceEdges: [Int] = []
+    private(set) package var pc: Location = .admit
 
     init(stateCount: Int, offsets: [Int], targets: [Int], initial: [Int], goal: Int) {
         self.stateCount = stateCount

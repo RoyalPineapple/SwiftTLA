@@ -7,8 +7,8 @@ import SwiftTLAMacros
 struct SharedIdentityStateModel {
     enum Key: Int, CaseIterable, FormalCollectionElement { case first = 1, second = 2 }
 
-    var values: FormalDictionary<Key, Int> = [.first: 0, .second: 1]
-    var members: FormalDictionary<Key, FormalSet<Key>> = [
+    private(set) var values: FormalDictionary<Key, Int> = [.first: 0, .second: 1]
+    private(set) var members: FormalDictionary<Key, FormalSet<Key>> = [
         Key.first: FormalSet<Key>([]), Key.second: FormalSet<Key>([Key.first]),
     ]
 

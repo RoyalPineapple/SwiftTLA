@@ -10,7 +10,7 @@ struct CapacityOne {
 
     @TLAModel(effects: CapacityEffect.self)
     struct Sender {
-        var pushes: Int = 0
+        fileprivate(set) var pushes: Int = 0
 
         @Action("push") mutating func push() throws {
             try require(pushes < 3)
@@ -21,7 +21,7 @@ struct CapacityOne {
 
     @TLAModel
     struct Receiver {
-        var deliveries: Int = 0
+        fileprivate(set) var deliveries: Int = 0
 
         @Action("receive") mutating func receive() throws {
             try require(deliveries < 3)
@@ -42,7 +42,7 @@ struct CapacityTwo {
 
     @TLAModel(effects: CapacityEffect.self)
     struct Sender {
-        var pushes: Int = 0
+        fileprivate(set) var pushes: Int = 0
 
         @Action("push") mutating func push() throws {
             try require(pushes < 3)
@@ -53,7 +53,7 @@ struct CapacityTwo {
 
     @TLAModel
     struct Receiver {
-        var deliveries: Int = 0
+        fileprivate(set) var deliveries: Int = 0
 
         @Action("receive") mutating func receive() throws {
             try require(deliveries < 3)
@@ -74,7 +74,7 @@ struct CapacityThree {
 
     @TLAModel(effects: CapacityEffect.self)
     struct Sender {
-        var pushes: Int = 0
+        fileprivate(set) var pushes: Int = 0
 
         @Action("push") mutating func push() throws {
             try require(pushes < 3)
@@ -85,7 +85,7 @@ struct CapacityThree {
 
     @TLAModel
     struct Receiver {
-        var deliveries: Int = 0
+        fileprivate(set) var deliveries: Int = 0
 
         @Action("receive") mutating func receive() throws {
             try require(deliveries < 3)

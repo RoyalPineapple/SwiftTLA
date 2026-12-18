@@ -9,8 +9,8 @@ import SwiftTLAMacros
 @TLAModel(named: "QueensPluscal")
 package struct NQueensModel {
     @TLAName("N") package let boardSize: Int
-    @TLAName("todo") package var pending: Set<[Int]> = [[]]
-    @TLAName("sols") package var solutions: Set<[Int]> = []
+    @TLAName("todo") private(set) package var pending: Set<[Int]> = [[]]
+    @TLAName("sols") private(set) package var solutions: Set<[Int]> = []
 
     var columns: ClosedRange<Int> { 1...boardSize }
     var completeSolutions: Set<[Int]> {
@@ -28,12 +28,12 @@ package struct NQueensModel {
     @Assumption var positiveBoardSize: Bool { boardSize > 0 }
 
     @Process("QueensPluscal")
-    static func placeQueens() async throws {
+    private static func placeQueens() async throws {
         try await nextQueen()
     }
 
     @TLAName("nxtQ")
-    mutating func nextQueen() throws -> Progress<Void> {
+    private mutating func nextQueen() throws -> Progress<Void> {
         if pending.isEmpty {
             return .completed()
         } else {

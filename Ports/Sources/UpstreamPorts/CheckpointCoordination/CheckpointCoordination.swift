@@ -32,17 +32,17 @@ package struct CheckpointCoordinationModel {
     @TLAName("MaxNat") package let maxNat: Int
     package let incorrectlyReplaceLeaderLease: Bool
 
-    @TLAName("IsNodeUp") package var isNodeUp: [Member: Bool]
-    @TLAName("NetworkPath") package var networkPath: [Link: Bool]
-    @TLAName("Leader") package var leader: Member = .noNode
-    @TLAName("ReplicatedLog") package var replicatedLog: [Member: [Member]]
-    @TLAName("ExecutionCounter") package var executionCounter: [Member: Int]
-    @TLAName("LastVotePayload") package var lastVotePayload: [Member: Int]
-    @TLAName("CurrentLease") package var currentLease: [Member: Lease]
-    @TLAName("CanTakeCheckpoint") package var canTakeCheckpoint: [Member: Bool]
-    @TLAName("IsTakingCheckpoint") package var isTakingCheckpoint: [Member: Bool]
-    @TLAName("TimeoutCounter") package var timeoutCounter = 1
-    @TLAName("LatestCheckpoint") package var latestCheckpoint: LogCheckpoint
+    @TLAName("IsNodeUp") private(set) package var isNodeUp: [Member: Bool]
+    @TLAName("NetworkPath") private(set) package var networkPath: [Link: Bool]
+    @TLAName("Leader") private(set) package var leader: Member = .noNode
+    @TLAName("ReplicatedLog") private(set) package var replicatedLog: [Member: [Member]]
+    @TLAName("ExecutionCounter") private(set) package var executionCounter: [Member: Int]
+    @TLAName("LastVotePayload") private(set) package var lastVotePayload: [Member: Int]
+    @TLAName("CurrentLease") private(set) package var currentLease: [Member: Lease]
+    @TLAName("CanTakeCheckpoint") private(set) package var canTakeCheckpoint: [Member: Bool]
+    @TLAName("IsTakingCheckpoint") private(set) package var isTakingCheckpoint: [Member: Bool]
+    @TLAName("TimeoutCounter") private(set) package var timeoutCounter = 1
+    @TLAName("LatestCheckpoint") private(set) package var latestCheckpoint: LogCheckpoint
 
     static let noLease: Lease = Lease.second(EmptyLease.none)
 

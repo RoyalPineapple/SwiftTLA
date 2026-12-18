@@ -32,13 +32,13 @@ package struct DisruptorMPMCModel {
     @TLAName("MaxPublished") package let maxPublished: Int
     @TLAName("NULL_1") package let emptySlot: Empty
 
-    @TLAName("ringbuffer") package var buffer: Buffer
-    @TLAName("next_sequence") package var nextSequence: Int = 0
-    @TLAName("claimed_sequence") package var claimedSequence: [ThreadID: Int]
-    package var published: [Int: Bool]
-    @TLAName("read") package var readPosition: [ThreadID: Int]
-    package var consumed: [ThreadID: [Int]]
-    @TLAName("pc") package var phase: [ThreadID: Phase]
+    @TLAName("ringbuffer") private(set) package var buffer: Buffer
+    @TLAName("next_sequence") private(set) package var nextSequence: Int = 0
+    @TLAName("claimed_sequence") private(set) package var claimedSequence: [ThreadID: Int]
+    private(set) package var published: [Int: Bool]
+    @TLAName("read") private(set) package var readPosition: [ThreadID: Int]
+    private(set) package var consumed: [ThreadID: [Int]]
+    @TLAName("pc") private(set) package var phase: [ThreadID: Phase]
 
     var indices: Range<Int> { 0..<bufferSize }
     var threads: Set<ThreadID> { writers.union(readers) }

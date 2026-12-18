@@ -3,9 +3,9 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ParameterizedWrites {
-    var x: Int = 0
-    var y: Int = 0
-    var z: Int = 0
+    private(set) var x: Int = 0
+    private(set) var y: Int = 0
+    private(set) var z: Int = 0
 
     @Action("advance") mutating func advance(@In(1...1) delta: Int) {
         x = 1
@@ -51,17 +51,17 @@ struct ParameterizedWrites {
 
 @TLAModel
 struct DirectCopyWrites {
-    var first: Int = 1
-    var second: Int = 1
-    var x: Int = 0
-    var y: Int = 0
+    private(set) var first: Int = 1
+    private(set) var second: Int = 1
+    private(set) var x: Int = 0
+    private(set) var y: Int = 0
 
     @Process("copies")
-    static func copies() async throws {
+    private static func copies() async throws {
         try await copy()
     }
 
-    mutating func copy() {
+    private mutating func copy() {
         x = second
         y = x
         first = y

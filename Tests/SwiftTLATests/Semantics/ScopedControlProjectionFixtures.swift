@@ -4,31 +4,31 @@ import SwiftTLAMacros
 @TLAModel
 struct ScopedControlProjectionMachine {
     @Process("algorithm")
-    static func run() async throws {
+    private static func run() async throws {
         try await start()
         try await outer()
         try await finish()
     }
 
-    func start() {}
+    private func start() {}
 
-    mutating func outer() async {
+    private mutating func outer() async {
         await outerEnter()
         await inner()
         await resume()
     }
 
     @TLAName("enter")
-    func outerEnter() {}
+    private func outerEnter() {}
 
-    func resume() {}
+    private func resume() {}
 
-    mutating func inner() async {
+    private mutating func inner() async {
         await innerEnter()
     }
 
     @TLAName("enter")
-    func innerEnter() {}
+    private func innerEnter() {}
 
-    func finish() {}
+    private func finish() {}
 }

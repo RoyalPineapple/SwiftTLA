@@ -12,10 +12,10 @@ package struct DieHardestModel {
     /// 0 fills a jug, 1 empties it, 2 pours it into another.
     static let operations = 0...2
 
-    package var c1: [String: Int]
-    package var c2: [String: Int]
-    package var s1: Int = 0
-    package var s2: Int = 0
+    private(set) package var c1: [String: Int]
+    private(set) package var c2: [String: Int]
+    private(set) package var s1: Int = 0
+    private(set) package var s2: Int = 0
 
     init(capacities: [[String: Int]], goal: Int) {
         self.capacities = capacities

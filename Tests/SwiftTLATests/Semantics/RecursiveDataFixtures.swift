@@ -16,7 +16,7 @@ struct SearchTreeProbe {
         case node(Tree, Int, Tree)
     }
 
-    var tree: Tree = Tree.leaf
+    private(set) var tree: Tree = Tree.leaf
 
     static func insert(_ tree: Tree, _ value: Int) -> Tree {
         switch tree {
@@ -96,7 +96,7 @@ struct SearchTreeGrowth {
         case node(Tree, Int, Tree)
     }
 
-    var tree: Tree = Tree.leaf
+    private(set) var tree: Tree = Tree.leaf
     var keyDomain: ClosedRange<Int> { 1...keys }
 
     static func insert(_ tree: Tree, _ value: Int) -> Tree {
@@ -123,7 +123,7 @@ struct NamedEventProbe {
         case named(label: String, count: Int)
     }
 
-    var event: Event = Event.none
+    private(set) var event: Event = Event.none
 
     static func label(_ event: Event) -> String {
         switch event {
@@ -168,7 +168,7 @@ struct NestedVariantTypeOKProbe {
         case nested(Payload)
     }
 
-    var envelope: Envelope = Envelope.empty
+    private(set) var envelope: Envelope = Envelope.empty
 
     @Action("store") mutating func store() { envelope = Envelope.nested(Payload.number(1)) }
 }

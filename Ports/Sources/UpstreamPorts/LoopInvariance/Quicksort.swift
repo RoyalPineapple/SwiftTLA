@@ -10,9 +10,9 @@ package struct QuicksortModel {
     @TLAName("Values") package let values: Set<Int>
     @TLAName("MaxSeqLen") package let maximumSequenceLength: Int
 
-    @TLAName("seq") package var sequence: [Int]
-    @TLAName("seq0") package var originalSequence: [Int]
-    @TLAName("U") package var pendingRanges: Set<Set<Int>>
+    @TLAName("seq") private(set) package var sequence: [Int]
+    @TLAName("seq0") private(set) package var originalSequence: [Int]
+    @TLAName("U") private(set) package var pendingRanges: Set<Set<Int>>
 
     var originalIndices: Set<Int> { Set(1...originalSequence.count) }
     var currentIndices: Set<Int> { Set(1...sequence.count) }
@@ -61,12 +61,12 @@ package struct QuicksortModel {
     }
 
     @Process("Quicksort")
-    static func sort() async throws {
+    private static func sort() async throws {
         try await partitionOrRemoveSingleton()
     }
 
     @TLAName("a")
-    mutating func partitionOrRemoveSingleton() throws -> Progress<Void> {
+    private mutating func partitionOrRemoveSingleton() throws -> Progress<Void> {
         if pendingRanges.isEmpty {
             return .completed()
         } else {

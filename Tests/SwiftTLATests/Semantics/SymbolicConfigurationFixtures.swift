@@ -9,7 +9,7 @@ struct SymbolicConfigurationModel {
     @TLADomain(from: \Self.members, { members in Sequences(of: members) }) let input: [Int]
     @TLADomain(IntRange(0, through: 1_000_000_000)) let limit: Int
 
-    var sequence: [Int]
+    private(set) var sequence: [Int]
 
     init(members: Set<Int>, input: [Int], limit: Int) {
         self.members = members
@@ -19,11 +19,11 @@ struct SymbolicConfigurationModel {
     }
 
     @Process("symbolicConfiguration", label: "SymbolicConfiguration")
-    static func run() async throws {
+    private static func run() async throws {
         try await append()
     }
 
-    mutating func append() throws {
+    private mutating func append() throws {
         try require(sequence.count < limit && members.contains(1))
         sequence.append(1)
     }

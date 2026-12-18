@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct QualifiedChoiceBindingModel {
-    var value: Int = SwiftTLA.anyOf([0, 1])
+    private(set) var value: Int = SwiftTLA.anyOf([0, 1])
 
     private func oneOf(named value: Int) -> Int { value }
 
@@ -28,10 +28,10 @@ struct ProgressAliasBindingModel {
 
     typealias Retry = SwiftTLA.Progress<Void>
 
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Process("retry")
-    static func run() async throws {
+    private static func run() async throws {
         try await advance()
         try await finish()
     }

@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ActionHelperMachine {
-    var input = 0
-    var output = 0
+    private(set) var input = 0
+    private(set) var output = 0
 
     @Action("Repeat") mutating func twice() throws {
         input += 1
@@ -53,9 +53,9 @@ struct ActionHelperUnionMachine {
     struct Send: Hashable, Sendable { let amount: Int }
     typealias Block = OneOf<Open, Send>
 
-    var count = 0
-    var block: Block = Block.first(Open(account: 0))
-    var signer = 0
+    private(set) var count = 0
+    private(set) var block: Block = Block.first(Open(account: 0))
+    private(set) var signer = 0
 
     @Action("Sign") mutating func sign() {
         count += 1

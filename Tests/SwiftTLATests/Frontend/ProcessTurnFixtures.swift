@@ -3,18 +3,18 @@ import SwiftTLAMacros
 
 @TLAModel
 struct PendingScan {
-    var count = 0
-    var total = 0
-    @Control var saved = 0
+    private(set) var count = 0
+    private(set) var total = 0
+    @Control private(set) var saved = 0
 
     @Process
-    static func countTwice() async throws {
+    private static func countTwice() async throws {
         let result = try await scan()
         try await record(result)
     }
 
     @TLAName("Scan")
-    mutating func scan() -> Progress<Int> {
+    private mutating func scan() -> Progress<Int> {
         if count < 2 {
             count += 1
             saved += count
@@ -25,7 +25,7 @@ struct PendingScan {
     }
 
     @TLAName("Record")
-    mutating func record(_ value: Int) {
+    private mutating func record(_ value: Int) {
         total = value
     }
 
@@ -34,25 +34,25 @@ struct PendingScan {
 
 @TLAModel
 struct InterleavedTurns {
-    var count = 0
-    var total = 0
-    @Control var saved: [Int: Int] = Dictionary(uniqueKeysWithValues: (1...2).map { ($0, 0) })
+    private(set) var count = 0
+    private(set) var total = 0
+    @Control private(set) var saved: [Int: Int] = Dictionary(uniqueKeysWithValues: (1...2).map { ($0, 0) })
 
     var participants: ClosedRange<Int> { 1...2 }
 
     @Process
-    static func collect(@In(\Self.participants) id: Int) async throws {
+    private static func collect(@In(\Self.participants) id: Int) async throws {
         let contribution = try await reserve(id)
         try await record(id, value: contribution)
     }
 
-    mutating func reserve(_ id: Int) -> Progress<Int> {
+    private mutating func reserve(_ id: Int) -> Progress<Int> {
         count += 1
         saved[id] = count
         return .completed(saved[id]!)
     }
 
-    mutating func record(_ id: Int, value: Int) {
+    private mutating func record(_ id: Int, value: Int) {
         total += value
     }
 }

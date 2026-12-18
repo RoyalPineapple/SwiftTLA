@@ -5,8 +5,8 @@ import SwiftTLAMacros
 package struct ParameterizedAtomicSteps: Sendable {
     @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([0]), Set<Int>([0, 1])])) package let members: Set<Int>
 
-    package var value: Int = 0
-    package var copied: Int = 0
+    private(set) package var value: Int = 0
+    private(set) package var copied: Int = 0
 
     @Action("select") mutating func select(@In(\Self.members) member: Int) {
         value = member

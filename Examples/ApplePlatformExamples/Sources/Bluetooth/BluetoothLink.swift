@@ -34,7 +34,7 @@ public struct BluetoothLink {
             public static let finiteValues = allCases
         }
 
-        public var phase: Phase = Phase.unknown
+        fileprivate(set) public var phase: Phase = Phase.unknown
 
         @Action("unknown") mutating func unknown() throws {
             try require(phase != .unknown)
@@ -102,7 +102,7 @@ public struct BluetoothLink {
             public static let finiteValues = allCases
         }
 
-        public var phase: Phase = Phase.disconnected
+        fileprivate(set) public var phase: Phase = Phase.disconnected
 
         @Action("connect") mutating func connect() throws {
             try require(phase == .disconnected)

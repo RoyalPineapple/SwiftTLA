@@ -11,7 +11,7 @@ struct RecordActionParameterModel {
         let ready: Bool
     }
 
-    var packet: Packet = Packet(count: 0, ready: false)
+    private(set) var packet: Packet = Packet(count: 0, ready: false)
 
     var inputs: Set<Packet> { Set([Packet(count: 1, ready: false), Packet(count: 2, ready: false)]) }
 
@@ -49,7 +49,7 @@ struct BoundedPacketActionModel {
     }
 
     @TLADomain(IntRange(1, through: 2)) package let limit: Int
-    var size: Int = 0
+    private(set) var size: Int = 0
 
     var lengths: ClosedRange<Int> { 1...limit }
     var sequences: Set<[Symbol]> { Array.all(of: Symbol.allCases, counts: lengths) }

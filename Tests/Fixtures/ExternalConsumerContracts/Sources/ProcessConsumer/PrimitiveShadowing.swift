@@ -8,9 +8,9 @@ private enum String { case local }
 
 @TLAModel
 private struct PrimitiveShadowingModel {
-    var count = 0
-    var ready = false
-    var note: Swift.String = "idle"
+    private(set) var count = 0
+    private(set) var ready = false
+    private(set) var note: Swift.String = "idle"
 
     @Action("advance") mutating func advance() throws {
         try require(!ready)

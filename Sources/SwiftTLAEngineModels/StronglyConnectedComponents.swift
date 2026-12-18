@@ -62,33 +62,33 @@ package struct StronglyConnectedComponents {
     package let targets: [Int]
 
     /// The position of each state in the order of discovery, from one; zero for a state not discovered.
-    package var index: [Int]
+    private(set) package var index: [Int]
     /// The smallest index of an open state that the search has found the state can reach, through
     /// the states discovered from it and one more edge. Zero for a state not discovered.
-    package var lowlink: [Int]
+    private(set) package var lowlink: [Int]
     /// The number of the finished component each state belongs to; zero while it is open or not
     /// discovered. A state popped from the stack carries the number of the component being finished,
     /// `components + 1`, until its last state is popped.
-    package var component: [Int]
+    private(set) package var component: [Int]
     /// The state each state was discovered from; zero for a root of the search and a state not discovered.
-    package var parent: [Int]
+    private(set) package var parent: [Int]
     /// The position in `targets` of the last edge of each discovered state that has been read.
-    package var cursor: [Int]
+    private(set) package var cursor: [Int]
     /// The open states in the order of discovery: positions one through `top`. Entries after `top`
     /// are stale.
-    package var stack: [Int]
-    package var top: Int = 0
+    private(set) package var stack: [Int]
+    private(set) package var top: Int = 0
     /// The number of states discovered so far, which is the index of the one discovered last.
-    package var discovered: Int = 0
+    private(set) package var discovered: Int = 0
     /// The number of finished components.
-    package var components: Int = 0
+    private(set) package var components: Int = 0
     /// The last state considered as a root of the search. Every state before it is discovered.
-    package var root: Int = 0
+    private(set) package var root: Int = 0
     /// The state whose edges are being read, zero between two searches.
-    package var current: Int = 0
+    private(set) package var current: Int = 0
     /// The state about to be discovered, the target of the edge read last, or the state popped last.
-    package var candidate: Int = 0
-    package var pc: Location = .nextRoot
+    private(set) package var candidate: Int = 0
+    private(set) package var pc: Location = .nextRoot
 
     init(count: Int, offsets: [Int], targets: [Int]) {
         self.count = count

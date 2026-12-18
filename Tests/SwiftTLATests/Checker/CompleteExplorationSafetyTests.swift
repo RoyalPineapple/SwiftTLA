@@ -38,7 +38,7 @@ struct CompleteExplorationSafetyTests {
 /// Two starts: 0 deadlocks at once, 10 counts up to 13 and breaks both invariants on the way.
 @TLAModel(named: "CompleteSafety")
 struct CompleteExplorationSafetyModel {
-    var value: Int = anyOf(Set<Int>([0, 10]))
+    private(set) var value: Int = anyOf(Set<Int>([0, 10]))
 
     @Action("advance") mutating func advance() throws {
         try require(value >= 10 && value < 13)

@@ -119,7 +119,7 @@ struct ConstantProjectionRefinementTests {
 /// is an abstract stutter: it satisfies the abstract initial predicate and next step, but not the abstract fairness.
 @TLAModel
 struct ConstantProjectionRefinement {
-    var stage: Int = 0
+    private(set) var stage: Int = 0
 
     @Fair @Action("advance") mutating func advance() throws {
         try require(stage == 0)

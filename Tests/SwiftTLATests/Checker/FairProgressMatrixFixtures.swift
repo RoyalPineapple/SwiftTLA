@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct FairProgressMatrix {
-    var position: Int = 0
+    private(set) var position: Int = 0
 
     @TLADomain(IntRange(0, through: 2)) let rule: Int
     @TLADomain(IntRange(2, through: 3)) let stateLimit: Int

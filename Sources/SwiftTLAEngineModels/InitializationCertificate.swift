@@ -54,17 +54,17 @@ package struct InitializationCertificate {
     package let complete: [Bool]
     package let independent: [Bool]
 
-    package var position: [Int]
+    private(set) package var position: [Int]
     /// Entries admitted so far.
-    package var admitted: Int = 0
+    private(set) package var admitted: Int = 0
     /// The entry whose tie-break is certified, or zero before that starts.
-    package var cursor: Int = 0
+    private(set) package var cursor: Int = 0
     /// The variable compared with the entry at `cursor`.
-    package var candidate: Int = 0
-    package var reason: Int = 0
-    package var offendingEntry: Int = 0
-    package var offender: Int = 0
-    package var pc: Location = .admit
+    private(set) package var candidate: Int = 0
+    private(set) package var reason: Int = 0
+    private(set) package var offendingEntry: Int = 0
+    private(set) package var offender: Int = 0
+    private(set) package var pc: Location = .admit
 
     init(count: Int, declared: Int, entries: [Int], offsets: [Int], reads: [Int], complete: [Bool], independent: [Bool]) {
         self.count = count

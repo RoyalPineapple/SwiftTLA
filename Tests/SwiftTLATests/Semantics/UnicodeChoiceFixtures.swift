@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct UnicodeChoice {
-    var candidates: Set<FormalString> = Set<FormalString>(["é", "z"])
-    var selected: FormalString = ""
+    private(set) var candidates: Set<FormalString> = Set<FormalString>(["é", "z"])
+    private(set) var selected: FormalString = ""
 
     @Action("pick") mutating func pick() throws {
         try require(selected == "")

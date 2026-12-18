@@ -9,8 +9,8 @@ struct ConditionalPhaseDomain {
     }
 
     let restricted: Bool
-    var processes: Set<Int> = Set(1...2)
-    var phases: [Int: Phase]
+    private(set) var processes: Set<Int> = Set(1...2)
+    private(set) var phases: [Int: Phase]
 
     init(restricted: Bool) {
         self.restricted = restricted

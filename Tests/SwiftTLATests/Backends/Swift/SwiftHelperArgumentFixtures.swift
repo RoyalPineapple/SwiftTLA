@@ -5,9 +5,9 @@ import SwiftTLAMacros
 /// parameter. The machine runs it as Swift, which traps, so only its export is tested.
 @TLAModel
 struct SwiftHelperArgumentsModel: Sendable {
-    var largest: Int = 9_223_372_036_854_775_807
-    var divisor: Int = 0
-    var result: Int = 0
+    private(set) var largest: Int = 9_223_372_036_854_775_807
+    private(set) var divisor: Int = 0
+    private(set) var result: Int = 0
 
     static func second(_ first: Int, _ second: Int) -> Int { second }
 

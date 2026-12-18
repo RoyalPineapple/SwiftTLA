@@ -4,19 +4,19 @@ import SwiftTLAMacros
 /// One process alternates between `ncs` and `cs`. Its weak fairness leaves out `ncs`, so it may stay there forever.
 @TLAModel(named: "ProcessFairnessExemption")
 struct ProcessFairnessExemptionModel {
-    var entered = false
+    private(set) var entered = false
 
     @Fair @Process("processFairnessExemption", label: "ProcessFairnessExemption")
-    static func run(@In(Set<Int>([0])) member: Int) async throws {
+    private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await ncs(member)
             try await cs(member)
         }
     }
 
-    @Unfair func ncs(_ member: Int) {}
+    @Unfair private func ncs(_ member: Int) {}
 
-    mutating func cs(_ member: Int) {
+    private mutating func cs(_ member: Int) {
         entered = member == 0
     }
 
@@ -26,21 +26,21 @@ struct ProcessFairnessExemptionModel {
 /// One weakly fair process with two turns that count up forever: one obligation covers both turns.
 @TLAModel(named: "ProcessFairnessGroup")
 struct ProcessFairnessGroupModel {
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     @Fair @Process("processFairnessGroup", label: "ProcessFairnessGroup")
-    static func run(@In(Set<Int>([0])) member: Int) async throws {
+    private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await first(member)
             try await second(member)
         }
     }
 
-    mutating func first(_ member: Int) {
+    private mutating func first(_ member: Int) {
         count += 1
     }
 
-    mutating func second(_ member: Int) {
+    private mutating func second(_ member: Int) {
         count += 1
     }
 }
@@ -49,19 +49,19 @@ struct ProcessFairnessGroupModel {
 /// or both turns, without changing a step.
 @TLAModel(named: "ScenarioFairnessSelection")
 struct ScenarioFairnessSelectionModel {
-    var entered: Bool = false
+    private(set) var entered: Bool = false
 
     @Fair @Process("algorithm", label: "ScenarioFairnessSelection")
-    static func run(@In(Set<Int>([0])) member: Int) async throws {
+    private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await ncs(member)
             try await cs(member)
         }
     }
 
-    func ncs(_ member: Int) {}
+    private func ncs(_ member: Int) {}
 
-    mutating func cs(_ member: Int) {
+    private mutating func cs(_ member: Int) {
         entered = true
     }
 
@@ -82,16 +82,16 @@ struct ScenarioFairnessSelectionModel {
 /// A client waits for its grant. Only weak fairness on `grantBob` makes the grant happen.
 @TLAModel
 struct WaitingLockModel {
-    var bobOwns: Bool = false
+    private(set) var bobOwns: Bool = false
 
     @Fair @Process("serveWaitingClient")
-    static func run(@In(Set<Int>([0])) member: Int) async throws {
+    private static func run(@In(Set<Int>([0])) member: Int) async throws {
         while true {
             try await grantBob(member)
         }
     }
 
-    mutating func grantBob(_ member: Int) throws {
+    private mutating func grantBob(_ member: Int) throws {
         try require(!bobOwns)
         bobOwns = true
     }

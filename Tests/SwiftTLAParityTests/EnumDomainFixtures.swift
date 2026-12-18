@@ -11,13 +11,13 @@ struct IntEnumToggleModel {
         static let finiteValues = allCases
     }
 
-    var mode: Mode = .idle
+    private(set) var mode: Mode = .idle
 
-    @Process("algorithm", label: "Toggle") static func run() async throws {
+    @Process("algorithm", label: "Toggle") private static func run() async throws {
         while true { try await toggle() }
     }
 
-    @TLAName("toggle") mutating func toggle() {
+    @TLAName("toggle") private mutating func toggle() {
         mode = mode == .idle ? .active : .idle
     }
 
@@ -33,13 +33,13 @@ struct StringEnumToggleModel {
         static let finiteValues: [Self] = [.on, .off]
     }
 
-    var status: Status = .on
+    private(set) var status: Status = .on
 
-    @Process("algorithm", label: "Toggle") static func run() async throws {
+    @Process("algorithm", label: "Toggle") private static func run() async throws {
         while true { try await toggle() }
     }
 
-    @TLAName("toggle") mutating func toggle() {
+    @TLAName("toggle") private mutating func toggle() {
         status = status == .on ? .off : .on
     }
 

@@ -13,8 +13,8 @@ struct RecordFieldAssignmentModel {
         let untouched: Int
     }
 
-    var envelope: Envelope = Envelope(packet: Packet(count: 0, ready: false), untouched: 7)
-    var savedCount: Int = -1
+    private(set) var envelope: Envelope = Envelope(packet: Packet(count: 0, ready: false), untouched: 7)
+    private(set) var savedCount: Int = -1
 
     // An independent step: its writes compose in order. A step of an Algorithm is a PlusCal
     // label, which assigns each variable, record fields included, at most once.

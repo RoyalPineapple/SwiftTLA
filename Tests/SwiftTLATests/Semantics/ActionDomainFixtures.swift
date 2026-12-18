@@ -8,8 +8,8 @@ struct SelectedRecordAction {
         let ready: Bool
     }
 
-    var query: Packet = Packet(count: 3, ready: false)
-    var seen: Bool = false
+    private(set) var query: Packet = Packet(count: 3, ready: false)
+    private(set) var seen: Bool = false
 
     var admissiblePackets: Set<Packet> { Set([Packet(count: 1, ready: false)]) }
 
@@ -28,7 +28,7 @@ struct SelectedRecordAction {
 @TLAModel
 struct NestedSetActionDomain {
     @TLADomain(IntRange(1, through: 3)) package let limit: Int
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     var base: Set<Int> { Set(1...limit) }
     var union4: Set<Int> { base.union(base).union(base).union(base).union(base) }

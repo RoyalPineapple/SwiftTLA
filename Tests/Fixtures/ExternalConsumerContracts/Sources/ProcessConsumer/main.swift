@@ -24,19 +24,19 @@ struct Counter {
         static let finiteValues: [CarID] = [.one, .two]
     }
 
-    var value = 0
-    var cars: [CarID: Car] = [
+    private(set) var value = 0
+    private(set) var cars: [CarID: Car] = [
         CarID.one: Car(floor: 1, doorsOpen: false),
         CarID.two: Car(floor: 2, doorsOpen: false)
     ]
-    @Control var visits: [Node: Int] = [Node.only: 0]
+    @Control private(set) var visits: [Node: Int] = [Node.only: 0]
 
     @Process("counterAlgorithm", label: "Counting algorithm")
-    static func count(@In(Set<Node>([.only])) node: Node) async throws {
+    private static func count(@In(Set<Node>([.only])) node: Node) async throws {
         try await advance(node)
     }
 
-    mutating func advance(_ node: Node) throws {
+    private mutating func advance(_ node: Node) throws {
         try require(value < 1)
         value += 1
         cars[CarID.one]!.floor = 2

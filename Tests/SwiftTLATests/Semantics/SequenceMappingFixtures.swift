@@ -15,9 +15,9 @@ struct ConfiguredSequenceMapping {
     let length: Int
     let scale: Int
 
-    var scaled: [Int]
-    var even: [Bool]
-    var total: Int = 0
+    private(set) var scaled: [Int]
+    private(set) var even: [Bool]
+    private(set) var total: Int = 0
 
     init(length: Int, scale: Int) {
         self.length = length
@@ -27,11 +27,11 @@ struct ConfiguredSequenceMapping {
     }
 
     @Process("ConfiguredSequenceMapping")
-    static func run() async throws {
+    private static func run() async throws {
         try await measure()
     }
 
-    mutating func measure() {
+    private mutating func measure() {
         total = scaled.count
     }
 }

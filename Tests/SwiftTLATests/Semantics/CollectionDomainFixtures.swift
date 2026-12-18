@@ -6,8 +6,8 @@ struct CollectionDomainModel {
     let alphabet: Set<Int>
     let lengths: Set<Int>
 
-    var row: [Int]
-    var chosen: Set<Int> = []
+    private(set) var row: [Int]
+    private(set) var chosen: Set<Int> = []
 
     init(alphabet: Set<Int>, lengths: Set<Int>) {
         self.alphabet = alphabet

@@ -51,13 +51,13 @@ package struct VoucherIssueModel {
     @TLAName("H") package let holders: Set<Participant>
     @TLAName("I") package let issuers: Set<Participant>
 
-    @TLAName("vState") package var voucherStatus: [Voucher: VoucherStatus]
-    @TLAName("vlcState") package var lifecyclePhase: [Voucher: LifecyclePhase]
-    @TLAName("hState") package var holderState: [Participant: ParticipantPhase]
-    @TLAName("iState") package var issuerState: [Participant: ParticipantPhase]
-    @TLAName("vtpState") package var transactionProviderState: ProviderPhase = ProviderPhase.initial
-    @TLAName("vtpIPrepared") package var preparedParticipants: Set<Participant> = []
-    @TLAName("msgs") package var messages: Set<Message> = []
+    @TLAName("vState") private(set) package var voucherStatus: [Voucher: VoucherStatus]
+    @TLAName("vlcState") private(set) package var lifecyclePhase: [Voucher: LifecyclePhase]
+    @TLAName("hState") private(set) package var holderState: [Participant: ParticipantPhase]
+    @TLAName("iState") private(set) package var issuerState: [Participant: ParticipantPhase]
+    @TLAName("vtpState") private(set) package var transactionProviderState: ProviderPhase = ProviderPhase.initial
+    @TLAName("vtpIPrepared") private(set) package var preparedParticipants: Set<Participant> = []
+    @TLAName("msgs") private(set) package var messages: Set<Message> = []
 
     init(vouchers: Set<Voucher>, holders: Set<Participant>, issuers: Set<Participant>) {
         self.vouchers = vouchers

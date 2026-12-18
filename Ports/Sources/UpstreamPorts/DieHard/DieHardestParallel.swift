@@ -11,10 +11,10 @@ package struct DieHardestParallelModel {
     @TLAName("Goal") package let goal: Int
     @TLAName("Freeze") package let freeze: Bool
 
-    package var c1: [String: Int]
-    package var c2: [String: Int]
-    package var s1: Int = 0
-    package var s2: Int = 0
+    private(set) package var c1: [String: Int]
+    private(set) package var c2: [String: Int]
+    private(set) package var s1: Int = 0
+    private(set) package var s2: Int = 0
 
     var firstCapacities: [String: Int] { capacities[0] }
     var secondCapacities: [String: Int] { capacities[1] }

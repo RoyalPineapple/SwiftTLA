@@ -5,7 +5,7 @@ import SwiftTLAMacros
 
 @TLAModel(named: "TemporalMatrix")
 private struct UnfairTemporalMatrix {
-    var x: Int = 0
+    private(set) var x: Int = 0
 
     @Action("A") mutating func reachTwo() throws {
         try require(x == 0)
@@ -37,7 +37,7 @@ private struct UnfairTemporalMatrix {
 
 @TLAModel(named: "TemporalMatrix")
 private struct WeaklyFairTemporalMatrix {
-    var x: Int = 0
+    private(set) var x: Int = 0
 
     @Fair @Action("A") mutating func reachTwo() throws {
         try require(x == 0)
@@ -69,7 +69,7 @@ private struct WeaklyFairTemporalMatrix {
 
 @TLAModel(named: "TemporalMatrix")
 private struct StronglyFairTemporalMatrix {
-    var x: Int = 0
+    private(set) var x: Int = 0
 
     @Fair(.strong) @Action("A") mutating func reachTwo() throws {
         try require(x == 0)

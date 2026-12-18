@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel(named: "UnitCounter")
 package struct RefinementUnitCounter {
-    package var value = 0
+    private(set) package var value = 0
 
     @Action("advance") mutating func advance() throws {
         try require(value < 2)
@@ -14,13 +14,13 @@ package struct RefinementUnitCounter {
 @TLAModel
 package struct RefinementScenarioCounter {
     @TLADomain(IntRange(1, through: 2)) package let stride: Int
-    package var count = 0
+    private(set) package var count = 0
 
-    @Process("Loop") static func loop() async throws {
+    @Process("Loop") private static func loop() async throws {
         while true { try await advance() }
     }
 
-    @TLAName("advance") mutating func advance() throws {
+    @TLAName("advance") private mutating func advance() throws {
         try require(count < 2)
         count += stride
     }

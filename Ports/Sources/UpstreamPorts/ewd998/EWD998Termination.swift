@@ -9,9 +9,9 @@ import SwiftTLAMacros
 package struct EWD998TerminationModel {
     @TLAName("N") package let nodeCount: Int
 
-    package var active: [Int: Bool]
-    @TLAName("pending") package var pendingMessages: [Int: Int]
-    package var terminationDetected: Bool
+    private(set) package var active: [Int: Bool]
+    @TLAName("pending") private(set) package var pendingMessages: [Int: Int]
+    private(set) package var terminationDetected: Bool
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount

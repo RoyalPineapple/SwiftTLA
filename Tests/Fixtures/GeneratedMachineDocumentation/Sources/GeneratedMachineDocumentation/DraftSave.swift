@@ -12,14 +12,14 @@ public struct DraftSave {
     @TLADomain(Set<Bool>([false, true]))
     public let acknowledgeEveryEdit: Bool
 
-    public var revision: Int = 0
-    public var savedRevision: Int = 0
-    public var looksSaved: Bool = true
-    public var nextRequest: Int = 1
-    public var firstRequest: Int = 0
-    public var firstRevision: Int = 0
-    public var secondRequest: Int = 0
-    public var secondRevision: Int = 0
+    private(set) public var revision: Int = 0
+    private(set) public var savedRevision: Int = 0
+    private(set) public var looksSaved: Bool = true
+    private(set) public var nextRequest: Int = 1
+    private(set) public var firstRequest: Int = 0
+    private(set) public var firstRevision: Int = 0
+    private(set) public var secondRequest: Int = 0
+    private(set) public var secondRevision: Int = 0
 
     @Action("edit") public mutating func edit() throws {
         try require(revision < 2)

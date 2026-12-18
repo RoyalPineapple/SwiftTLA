@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 public struct PreferredLevelStart {
-    @TLAName("Level") public var level: Int = anyOf(0...2)
-    public var enabled: Bool = false
+    @TLAName("Level") private(set) public var level: Int = anyOf(0...2)
+    private(set) public var enabled: Bool = false
 
     public static var initial: State { .init(level: 1, enabled: false) }
 

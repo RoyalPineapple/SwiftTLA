@@ -116,7 +116,7 @@ struct PairedSpecificationTests {
 
         @TLAModel struct TypedDeliveryPair {
             @TLAModel(effects: ReadingEffect.self) struct Meter {
-                var sent: Bool = false
+                fileprivate(set) var sent: Bool = false
 
                 @Action("tick") mutating func tick() throws {
                     try require(!sent)
@@ -126,7 +126,7 @@ struct PairedSpecificationTests {
             }
 
             @TLAModel struct Log {
-                var last: Int = 0
+                fileprivate(set) var last: Int = 0
 
                 @Action("record") mutating func record(@In(1...2) value: Int) { last = value }
                 @Action("discard") mutating func discard(@In(1...2) value: Int) { last = value + 10 }
@@ -351,7 +351,7 @@ struct PairedSpecificationTests {
 
             @TLAModel public struct IndexedLog {
                 public typealias Index = Int
-                public var value: Int = 0
+                public private(set) var value: Int = 0
 
                 @Action("StoreIndexed") public mutating func record(@In(1...2) index: Index) { value = index }
                 @Action("reset") public mutating func reset() { value = 0 }

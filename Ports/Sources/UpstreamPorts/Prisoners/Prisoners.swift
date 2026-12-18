@@ -14,10 +14,10 @@ package struct PrisonersModel {
     @TLAName("Prisoner") package let prisoners: Set<PrisonerID>
     @TLAName("Counter") package let designatedCounter: PrisonerID
 
-    package var switchAUp: Bool = anyOf([false, true])
-    package var switchBUp: Bool = anyOf([false, true])
-    package var timesSwitched: [PrisonerID: Int]
-    package var count = 0
+    private(set) package var switchAUp: Bool = anyOf([false, true])
+    private(set) package var switchBUp: Bool = anyOf([false, true])
+    private(set) package var timesSwitched: [PrisonerID: Int]
+    private(set) package var count = 0
 
     var otherPrisoners: Set<PrisonerID> { prisoners.subtracting(Set([designatedCounter])) }
     var done: Bool { count == 2 * (prisoners.count - 1) }

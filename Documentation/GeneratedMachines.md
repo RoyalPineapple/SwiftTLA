@@ -34,13 +34,13 @@ import SwiftTLAMacros
 
 @TLAModel
 struct BoundedCounter {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("boundedCounter") static func count() async throws {
+    @Process("boundedCounter") private static func count() async throws {
         try await advance()
     }
 
-    mutating func advance() throws {
+    private mutating func advance() throws {
         try require(value < 1)
         value += 1
     }

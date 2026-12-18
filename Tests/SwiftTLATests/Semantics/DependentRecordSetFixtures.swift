@@ -10,7 +10,7 @@ struct DependentRecordSetModel {
 
     @TLADomain(IntRange(0, through: 4)) package let maximum: Int
 
-    var pair: Pair
+    private(set) var pair: Pair
 
     init(maximum: Int) {
         self.maximum = maximum

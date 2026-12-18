@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ViewLassoCounter {
-    var phase: Int = 0
-    var history: Int = 0
+    private(set) var phase: Int = 0
+    private(set) var history: Int = 0
 
     @Fair(on: \Self.history) @Action("advance") mutating func advance() throws {
         try require(history < 2)
@@ -22,8 +22,8 @@ struct ViewLassoCounter {
 
 @TLAModel
 struct RepeatableViewedCycle {
-    var phase: Int = 0
-    var history: Int = 0
+    private(set) var phase: Int = 0
+    private(set) var history: Int = 0
 
     @Fair(on: \Self.history) @Action("advance") mutating func advance() throws {
         try require(history < 2)

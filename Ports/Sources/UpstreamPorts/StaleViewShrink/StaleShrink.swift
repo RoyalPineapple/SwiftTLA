@@ -14,11 +14,11 @@ package struct StaleShrink {
     @TLAName("D") package let waitTicks: Int
     @TLAName("Rule") package let rule: String
 
-    package var now = 0
-    package var holds: Set<Int>
-    package var intent: [Int: Int]
-    package var announced: Set<Int> = []
-    package var snapshots: [PastView] = []
+    private(set) package var now = 0
+    private(set) package var holds: Set<Int>
+    private(set) package var intent: [Int: Int]
+    private(set) package var announced: Set<Int> = []
+    private(set) package var snapshots: [PastView] = []
 
     init(nodes: Set<Int>, minimumHolders: Int, maximumLag: Int, waitTicks: Int, rule: String) {
         self.nodes = nodes

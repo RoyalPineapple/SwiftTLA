@@ -17,12 +17,12 @@ package struct DijkstraScholtenModel {
     package let edges: Set<[Node]>
     @TLAName("MaxCounter") package let counterLimit: Int
 
-    package var active: [Node: Bool]
-    @TLAName("msgs") package var messages: [[Node]: Int]
-    @TLAName("acks") package var acknowledgments: [[Node]: Int]
-    @TLAName("sentUnacked") package var awaitingAcknowledgment: [[Node]: Int]
-    @TLAName("rcvdUnacked") package var awaitingReply: [[Node]: Int]
-    @TLAName("upEdge") package var parentEdge: [Node: [Node]]
+    private(set) package var active: [Node: Bool]
+    @TLAName("msgs") private(set) package var messages: [[Node]: Int]
+    @TLAName("acks") private(set) package var acknowledgments: [[Node]: Int]
+    @TLAName("sentUnacked") private(set) package var awaitingAcknowledgment: [[Node]: Int]
+    @TLAName("rcvdUnacked") private(set) package var awaitingReply: [[Node]: Int]
+    @TLAName("upEdge") private(set) package var parentEdge: [Node: [Node]]
 
     init(processes: Set<Node>, leader: Node, edges: Set<[Node]>, counterLimit: Int) {
         self.processes = processes

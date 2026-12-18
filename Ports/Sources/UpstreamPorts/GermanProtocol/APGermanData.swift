@@ -37,17 +37,17 @@ package struct APGermanDataModel {
     @TLADomain(Set<Payload>([.noData, .apNoData]))
     package let noData: Payload
 
-    package var cache: [Node: Line]
-    @TLAName("chan1") package var requestChannel: [Node: Message]
-    @TLAName("chan2") package var responseChannel: [Node: Message]
-    @TLAName("chan3") package var acknowledgementChannel: [Node: Message]
-    @TLAName("invSet") package var awaitingInvalidation: Set<Node> = []
-    @TLAName("shrSet") package var sharers: Set<Node> = []
-    @TLAName("exGntd") package var exclusiveGranted: Bool = false
-    @TLAName("curCmd") package var currentCommand: Command = Command.empty
-    @TLAName("curPtr") package var requester: Node
-    @TLAName("memData") package var memoryData: Payload
-    @TLAName("auxData") package var latestData: Payload
+    private(set) package var cache: [Node: Line]
+    @TLAName("chan1") private(set) package var requestChannel: [Node: Message]
+    @TLAName("chan2") private(set) package var responseChannel: [Node: Message]
+    @TLAName("chan3") private(set) package var acknowledgementChannel: [Node: Message]
+    @TLAName("invSet") private(set) package var awaitingInvalidation: Set<Node> = []
+    @TLAName("shrSet") private(set) package var sharers: Set<Node> = []
+    @TLAName("exGntd") private(set) package var exclusiveGranted: Bool = false
+    @TLAName("curCmd") private(set) package var currentCommand: Command = Command.empty
+    @TLAName("curPtr") private(set) package var requester: Node
+    @TLAName("memData") private(set) package var memoryData: Payload
+    @TLAName("auxData") private(set) package var latestData: Payload
 
     static let requests = Set<Command>([.requestShared, .requestExclusive])
     static let grants = Set<Command>([.grantShared, .grantExclusive])

@@ -15,10 +15,10 @@ package struct MajorityModel {
     @TLAName("Value") package let choices: Set<Element>
     @TLAName("bound") package let maximumLength: Int
 
-    @TLAName("seq") package var votes: [Element]
-    @TLAName("i") package var nextVote = 1
-    @TLAName("cand") package var candidate: Element
-    @TLAName("cnt") package var balance = 0
+    @TLAName("seq") private(set) package var votes: [Element]
+    @TLAName("i") private(set) package var nextVote = 1
+    @TLAName("cand") private(set) package var candidate: Element
+    @TLAName("cnt") private(set) package var balance = 0
 
     init(choices: Set<Element>, maximumLength: Int) {
         self.choices = choices

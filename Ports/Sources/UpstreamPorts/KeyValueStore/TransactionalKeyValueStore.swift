@@ -20,11 +20,11 @@ package struct TransactionalKeyValueStoreModel {
     @TLAName("TxId") @TLADomain(Set<Set<Transaction>>([[.t1, .t2, .t3], [.t1, .t2], [.t2, .t3]]))
     package let transactions: Set<Transaction>
 
-    package var store: [Key: Value]
-    @TLAName("tx") package var openTransactions: Set<Transaction> = Set<Transaction>()
-    @TLAName("snapshotStore") package var snapshots: [Transaction: [Key: Value]]
-    package var written: [Transaction: Set<Key>]
-    package var missed: [Transaction: Set<Key>]
+    private(set) package var store: [Key: Value]
+    @TLAName("tx") private(set) package var openTransactions: Set<Transaction> = Set<Transaction>()
+    @TLAName("snapshotStore") private(set) package var snapshots: [Transaction: [Key: Value]]
+    private(set) package var written: [Transaction: Set<Key>]
+    private(set) package var missed: [Transaction: Set<Key>]
 
     var emptyStore: [Key: Value] { Self.initialStore(keys) }
     var stores: Set<[Key: Value]> { Dictionary.all(from: keys, to: values.union(Set([Value.absent]))) }

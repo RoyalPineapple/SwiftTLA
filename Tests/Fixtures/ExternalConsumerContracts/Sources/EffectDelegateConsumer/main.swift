@@ -4,7 +4,7 @@ import SwiftTLAMacros
 
 @TLAModel(effects: DeviceEffects.self)
 public struct Recorder {
-    public var attempt: Int = 7
+    private(set) public var attempt: Int = 7
 
     @Action("cancel") public mutating func cancel() throws {
         try require(attempt == 7)
@@ -31,7 +31,7 @@ public struct Recorder {
 
 @TLAModel(effects: DeviceCommand.self)
 public struct CommandRecorder {
-    public var attempt: Int = 7
+    private(set) public var attempt: Int = 7
 
     @Action("cancel") public mutating func cancel() throws {
         try require(attempt == 7)

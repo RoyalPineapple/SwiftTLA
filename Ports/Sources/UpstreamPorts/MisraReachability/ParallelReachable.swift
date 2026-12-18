@@ -25,11 +25,11 @@ package struct ParallelReachableModel {
     @TLAName("Root") package let start: Node
     @TLAName("Procs") package let workers: Set<Worker>
 
-    package var marked: Set<Node> = []
-    @TLAName("vroot") package var frontier: Set<Node>
-    @TLAName("u") package var current: [Worker: Node]
-    @TLAName("toVroot") package var pending: [Worker: Set<Node>]
-    @TLAName("pc") package var locations: [Worker: Location]
+    private(set) package var marked: Set<Node> = []
+    @TLAName("vroot") private(set) package var frontier: Set<Node>
+    @TLAName("u") private(set) package var current: [Worker: Node]
+    @TLAName("toVroot") private(set) package var pending: [Worker: Set<Node>]
+    @TLAName("pc") private(set) package var locations: [Worker: Location]
 
     init(nodes: Set<Node>, start: Node, workers: Set<Worker>) {
         self.nodes = nodes

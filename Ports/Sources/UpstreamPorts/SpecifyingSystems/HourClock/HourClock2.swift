@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel(named: "HourClock2")
 package struct HourClock2Model {
-    package var hr: Int = anyOf(1...12)
+    private(set) package var hr: Int = anyOf(1...12)
 
     @Action("HCnxt2") mutating func tick() {
         hr = hr % 12 + 1

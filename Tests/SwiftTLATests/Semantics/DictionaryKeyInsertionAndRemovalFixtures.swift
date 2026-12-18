@@ -7,10 +7,10 @@ import SwiftTLAMacros
 /// process instead of being reported.
 @TLAModel
 struct DictionaryKeySteps {
-    var table: [Int: Int] = [1: 100]
-    var flags: [Bool: Int] = [:]
-    var cursor: Int = anyOf(0...2)
-    var stride: Int = anyOf(Set([1, 2]))
+    private(set) var table: [Int: Int] = [1: 100]
+    private(set) var flags: [Bool: Int] = [:]
+    private(set) var cursor: Int = anyOf(0...2)
+    private(set) var stride: Int = anyOf(Set([1, 2]))
 
     @Action("put") mutating func put() throws {
         try require(cursor < 5)
@@ -86,8 +86,8 @@ struct DictionaryKeySteps {
 /// Each of the three keys is absent, or maps to 0 or 1: 27 reachable states.
 @TLAModel
 struct GrowingDictionary {
-    var entries: [Int: Int] = [:]
-    var count: Int = 0
+    private(set) var entries: [Int: Int] = [:]
+    private(set) var count: Int = 0
 
     @Action("add") mutating func add(@In(0...2) key: Int) throws {
         try require(!entries.keys.contains(key))
@@ -120,9 +120,9 @@ struct GrowingDictionary {
 struct SequentialTally {
     @TLADomain(Sequences(of: IntRange(0, through: 2))) package let input: [Int]
 
-    var pending: [Int]
-    var tally: [Int: Int] = [:]
-    var cursor: Int = 0
+    private(set) var pending: [Int]
+    private(set) var tally: [Int: Int] = [:]
+    private(set) var cursor: Int = 0
 
     init(input: [Int]) {
         self.input = input
@@ -130,12 +130,12 @@ struct SequentialTally {
     }
 
     @Process("tally", label: "SequentialTally")
-    static func run() async throws {
+    private static func run() async throws {
         while try await count() {}
         while try await prune() {}
     }
 
-    mutating func count() -> Bool {
+    private mutating func count() -> Bool {
         if pending.count > 0 {
             if tally.keys.contains(pending[0]) {
                 tally.updateValue(tally[pending[0]]! + 1, forKey: pending[0])
@@ -149,7 +149,7 @@ struct SequentialTally {
         }
     }
 
-    mutating func prune() -> Bool {
+    private mutating func prune() -> Bool {
         if cursor <= 2 {
             if tally.keys.contains(cursor) && tally[cursor]! == 1 {
                 tally.removeValue(forKey: cursor)

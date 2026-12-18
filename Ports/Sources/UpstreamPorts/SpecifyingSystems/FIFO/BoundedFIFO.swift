@@ -27,9 +27,9 @@ package struct BoundedFIFOModel {
     package let constrainQueue: Bool
     @TLAName("qLen") package let queueLimit: Int
 
-    @TLAName("in") package var input: Channel
-    @TLAName("out") package var output: Channel
-    @TLAName("q") package var queue: [Datum] = []
+    @TLAName("in") private(set) package var input: Channel
+    @TLAName("out") private(set) package var output: Channel
+    @TLAName("q") private(set) package var queue: [Datum] = []
 
     init(messages: Set<Datum>, constrainQueue: Bool, queueLimit: Int) {
         self.messages = messages

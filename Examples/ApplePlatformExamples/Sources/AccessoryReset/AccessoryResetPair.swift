@@ -22,8 +22,8 @@ enum ResetAccessoryEffect: Sendable {
 struct AccessoryResetPair {
     @TLAModel(effects: ResetHubEffect.self)
     struct Hub {
-        var powered = false
-        var sendsResetNotice = false
+        fileprivate(set) var powered = false
+        fileprivate(set) var sendsResetNotice = false
 
         @Action("installResetNotice") mutating func installResetNotice() throws {
             try require(!powered && !sendsResetNotice)
@@ -51,7 +51,7 @@ struct AccessoryResetPair {
 
     @TLAModel(effects: ResetAccessoryEffect.self)
     struct Accessory {
-        var connected = false
+        fileprivate(set) var connected = false
 
         @Action("connect") mutating func connect() throws {
             try require(!connected)

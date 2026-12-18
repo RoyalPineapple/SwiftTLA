@@ -24,11 +24,11 @@ package struct BarriersModel {
 
     @TLAName("N") package let processCount: Int
 
-    @TLAName("gate_2") package var secondGatePermits = 0
-    package var lock = 1
-    @TLAName("gate_1") package var firstGatePermits = 0
-    @TLAName("rdv") package var arrivalCount = 0
-    @TLAName("pc") package var locations: [Int: Location]
+    @TLAName("gate_2") private(set) package var secondGatePermits = 0
+    private(set) package var lock = 1
+    @TLAName("gate_1") private(set) package var firstGatePermits = 0
+    @TLAName("rdv") private(set) package var arrivalCount = 0
+    @TLAName("pc") private(set) package var locations: [Int: Location]
 
     var processes: ClosedRange<Int> { 1...processCount }
 

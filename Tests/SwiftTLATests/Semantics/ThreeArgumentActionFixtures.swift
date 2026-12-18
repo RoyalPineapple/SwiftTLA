@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ThreeArgumentActionModel {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Action("transfer")
     mutating func transfer(@In(Set([2])) source: Int, @In(Set([10, 20])) destination: Int,

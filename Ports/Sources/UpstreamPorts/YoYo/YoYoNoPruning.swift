@@ -30,10 +30,10 @@ package struct YoYoNoPruningModel {
     @TLAName("Nodes") package let nodes: Set<Int>
     @TLAName("Edges") package let edges: Set<Set<Int>>
 
-    @TLAName("phase") package var phases: [Int: Direction]
-    package var incoming: [Int: Set<Int>]
-    package var outgoing: [Int: Set<Int>]
-    package var mailbox: [Int: Set<Message>]
+    @TLAName("phase") private(set) package var phases: [Int: Direction]
+    private(set) package var incoming: [Int: Set<Int>]
+    private(set) package var outgoing: [Int: Set<Int>]
+    private(set) package var mailbox: [Int: Set<Message>]
 
     init(nodes: Set<Int>, edges: Set<Set<Int>>) {
         self.nodes = nodes

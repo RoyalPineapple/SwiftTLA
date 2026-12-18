@@ -13,8 +13,8 @@ package struct APSpanTreeModel {
     @TLAName("MaxCardinality") package let maxCardinality: Int
     @TLAName("Edges") package let edges: Set<Set<String>>
 
-    @TLAName("mom") package var parent: [String: String]
-    @TLAName("dist") package var distanceFromRoot: [String: Int]
+    @TLAName("mom") private(set) package var parent: [String: String]
+    @TLAName("dist") private(set) package var distanceFromRoot: [String: Int]
 
     init(nodes: Set<String>, root: String, maxCardinality: Int, edges: Set<Set<String>>) {
         self.nodes = nodes

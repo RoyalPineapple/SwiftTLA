@@ -6,22 +6,22 @@ import SwiftTLAMacros
 /// generated initial-state code.
 @TLAModel(named: "ManyVariableInitialState")
 struct ManyVariableInitialStateModel {
-    var c0: Int
-    var v0: Int = 0
-    var v1: Int = 0
-    var v2: Int = 0
-    var v3: Int = 0
-    var v4: Int = 0
-    var v5: Int = 0
-    var c1: Int
-    var v6: Int = 0
-    var v7: Int = 0
-    var v8: Int = 0
-    var v9: Int = 0
-    var v10: Int = 0
-    var v11: Int = 0
-    var c2: Int
-    var v12: Int = 0
+    private(set) var c0: Int
+    private(set) var v0: Int = 0
+    private(set) var v1: Int = 0
+    private(set) var v2: Int = 0
+    private(set) var v3: Int = 0
+    private(set) var v4: Int = 0
+    private(set) var v5: Int = 0
+    private(set) var c1: Int
+    private(set) var v6: Int = 0
+    private(set) var v7: Int = 0
+    private(set) var v8: Int = 0
+    private(set) var v9: Int = 0
+    private(set) var v10: Int = 0
+    private(set) var v11: Int = 0
+    private(set) var c2: Int
+    private(set) var v12: Int = 0
 
     init() {
         c0 = anyOf(0...1)
@@ -30,11 +30,11 @@ struct ManyVariableInitialStateModel {
     }
 
     @Process("manyVariableInitialState", label: "ManyVariableInitialState")
-    static func run() async throws {
+    private static func run() async throws {
         try await advance()
     }
 
-    mutating func advance() throws {
+    private mutating func advance() throws {
         try require(v0 < 1)
         v0 += 1
     }

@@ -3,14 +3,14 @@ import SwiftTLAMacros
 
 @TLAModel
 struct First {
-    var count = 0
+    private(set) var count = 0
     @Action("step") mutating func step() { count += 1 }
     @Invariant("Safe") var safe: Bool { count >= 0 }
 }
 
 @TLAModel
 struct Second {
-    var count = 0
+    private(set) var count = 0
     @Action("step") mutating func step() { count += 1 }
     @Invariant("Safe") var safe: Bool { count >= 0 }
 }
@@ -25,62 +25,62 @@ let wrongPredicate: TemporalProperty = .eventually(1)
 
 @TLAModel
 struct UndefinedTemporalProperty {
-    var count = 0
+    private(set) var count = 0
     @Action("step") mutating func step() { count += 1 }
-    @Temporal("Undefined") var temporal: TemporalProperty
+    @Temporal("Undefined") private(set) var temporal: TemporalProperty
 }
 
 @TLAModel
 struct WrongReachabilityPredicate {
-    var count = 0
+    private(set) var count = 0
     @Action("step") mutating func step() { count += 1 }
     @Reachable("WrongType") var reachable: Bool { 1 }
 }
 
 @TLAModel
 struct UndefinedReachability {
-    var count = 0
+    private(set) var count = 0
     @Action("step") mutating func step() { count += 1 }
-    @Reachable("Undefined") var reachable: Bool
+    @Reachable("Undefined") private(set) var reachable: Bool
 }
 
 @TLAModel
 struct EmptyInvariantLabel {
-    var count = 0
+    private(set) var count = 0
     @Action("step") mutating func step() { count += 1 }
     @TLAName(label: "") @Invariant("Empty") var empty: Bool { true }
 }
 
 @TLAModel
 struct InterpolatedReachabilityLabel {
-    var count = 0
+    private(set) var count = 0
     @Action("step") mutating func step() { count += 1 }
     @TLAName(label: "Goal \(1)") @Reachable("Interpolated") var interpolated: Bool { true }
 }
 
 @TLAModel(refinementTarget: true)
 struct AbstractLabelTarget {
-    var value = 0
+    private(set) var value = 0
     @Action("stay") mutating func stay() {}
 }
 
 @TLAModel
 struct EmptyRefinementLabel {
-    var count = 0
+    private(set) var count = 0
     @Action("step") mutating func step() { count += 1 }
     @TLAName(label: "") @Refinement("Empty") var abstract: AbstractLabelTarget.State { .init(value: count) }
 }
 
 @TLAModel
 struct InterpolatedRefinementLabel {
-    var count = 0
+    private(set) var count = 0
     @Action("step") mutating func step() { count += 1 }
     @TLAName(label: "Claim \(1)") @Refinement("Interpolated") var abstract: AbstractLabelTarget.State { .init(value: count) }
 }
 
 @TLAModel
 struct UndefinedComposedProperty {
-    var count = 0
+    private(set) var count = 0
     @Action("step") mutating func step() { count += 1 }
     @Temporal("Undefined") var temporal: TemporalProperty { .conditional(true, then: .always(true)) }
 }

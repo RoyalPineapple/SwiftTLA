@@ -195,8 +195,8 @@ struct RefinementViewWalk {
     @TLADomain(Set<Int>([0, 1, 2])) let limit: Int
     let includeTerminalStart: Bool
 
-    var phase: Int = 0
-    var history: Int
+    private(set) var phase: Int = 0
+    private(set) var history: Int
 
     init(limit: Int, includeTerminalStart: Bool) {
         self.limit = limit

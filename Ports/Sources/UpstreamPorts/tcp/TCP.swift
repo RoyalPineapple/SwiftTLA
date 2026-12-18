@@ -37,9 +37,9 @@ package struct TCPModel {
     }
 
     @TLAName("Peers") package let peers: Set<Peer>
-    @TLAName("tcb") package var hasControlBlock: [Peer: Bool]
-    @TLAName("connstate") package var phase: [Peer: Phase]
-    @TLAName("network") package var inbox: [Peer: [Segment]]
+    @TLAName("tcb") private(set) package var hasControlBlock: [Peer: Bool]
+    @TLAName("connstate") private(set) package var phase: [Peer: Phase]
+    @TLAName("network") private(set) package var inbox: [Peer: [Segment]]
 
     init(peers: Set<Peer>) {
         self.peers = peers

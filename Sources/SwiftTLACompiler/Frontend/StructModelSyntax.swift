@@ -102,19 +102,39 @@ package struct StructModelSyntax {
         // `Checking.level` is the level of the state in the checker's search. Only the generated step can answer it: it reads
         // the level from the checking context, which the author's struct does not have. A model that reads it in an action
         // keeps the generated step.
-        let plain = actions.compactMap(\.function.body).allSatisfy { body in
+        let plain = (actions + procedures.flatMap(\.turns)).compactMap(\.function.body).allSatisfy { body in
             !body.tokens(viewMode: .sourceAccurate).contains { $0.text == "Checking" }
         }
         return .init(inputs: inputs, state: stateFields.compactMap(name), actions: Dictionary(methods) { first, _ in first },
-            readsOnlyItsState: plain, process: processFacts)
+            readsOnlyItsState: plain, process: processFacts, invariants: claimProperties(.invariant),
+            reachable: claimProperties(.reachable))
     }
 
-    /// The process function as the machine runs it. Nil for a process with procedures.
+    /// The Swift name of each `@Invariant` or `@Reachable` property, by its formal name: the machine reads the property itself.
+    /// Only the machine can answer `Checking.level` and `isEnabled(.next)`, and the author's struct traps on both. A model
+    /// that writes either anywhere keeps all its claims in generated code, because a helper the claim calls may read it.
+    private func claimProperties(_ role: CheckingProperty.Role) -> [String: String] {
+        let tokens = model.memberBlock.tokens(viewMode: .sourceAccurate).map(\.text)
+        let asksNext = tokens.indices.contains { index in
+            tokens[index] == "isEnabled" && Array(tokens[(index + 1)...].prefix(3)) == ["(", ".", "next"]
+        }
+        guard !asksNext, !tokens.contains("Checking") else { return [:] }
+        let names = properties.filter { $0.role == role }.compactMap { property -> (String, String)? in
+            guard let variable = property.declaration.as(VariableDeclSyntax.self),
+                  let token = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return nil }
+            return (property.name, token.sourceIdentifierName)
+        }
+        return Dictionary(names) { first, _ in first }
+    }
+
+    /// The process function as the machine runs it. A turn inside a procedure follows the process function's own turns.
+    /// The parser adds where the calls stand at each of them.
     private var processFacts: GeneratedSurface.AuthoredStruct.Process? {
-        guard let process, procedures.isEmpty else { return nil }
-        let immediate = process.function.body.map { ProcessFlow.immediateBooleanResultSteps(in: $0.statements) } ?? []
-        var turns: [(name: String, result: GeneratedSurface.ProcessTurnKind)] = []
-        for turn in actions where turn.isProcessTurn {
+        guard let process else { return nil }
+        let immediate = Self.immediateBooleanResultSteps(process: process.function, procedures: procedures.map(\.function))
+        let owned: [(ActionMethod, String)] = actions.filter(\.isProcessTurn).map { ($0, $0.formalName) }
+            + procedures.flatMap { procedure in procedure.turns.map { ($0, procedure.actionName($0)) } }
+        let turns = owned.map { turn, action -> GeneratedSurface.ProcessTurn in
             let result: GeneratedSurface.ProcessTurnKind
             switch turn.resultKind {
             case .unit: result = .unit
@@ -125,11 +145,22 @@ package struct StructModelSyntax {
             case .optional: result = immediate.contains(turn.swiftName) ? .optionalBoolean : .optionalValue
             case .progressValue: result = .progressValue
             }
-            turns.append((turn.function.name.text, result))
+            let labels = turn.function.signature.parameterClause.parameters.map {
+                $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text
+            }
+            return .init(name: turn.function.name.text, result: result, action: action, labels: labels)
         }
         let parameter = process.function.signature.parameterClause.parameters.first
         return .init(name: process.function.name.text, hasParameter: parameter != nil,
             label: parameter.flatMap { $0.firstName.tokenKind == .wildcard ? nil : $0.firstName.text }, turns: turns)
+    }
+
+    /// The steps whose `Bool?` result the process function or a procedure tests at once. Each step has one name, so one
+    /// set serves the process function and every procedure.
+    static func immediateBooleanResultSteps(process: FunctionDeclSyntax, procedures: [FunctionDeclSyntax]) -> Set<String> {
+        ([process] + procedures).compactMap(\.body).reduce(into: []) {
+            $0.formUnion(ProcessFlow.immediateBooleanResultSteps(in: $1.statements))
+        }
     }
 
     /// Every part of the model the parser reads, for finding the helper functions it calls.
@@ -374,11 +405,25 @@ package struct StructModelSyntax {
     }
 
     private func generatedStateField(_ member: MemberBlockItemSyntax) -> DeclSyntax {
-        guard let variable = member.decl.as(VariableDeclSyntax.self), let binding = variable.bindings.first,
+        guard let variable = member.decl.as(VariableDeclSyntax.self) else { return member.decl }
+        let field = Self.withoutPrivateAccess(variable)
+        guard let binding = field.bindings.first,
               let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
-              binding.initializer != nil, initialDomains[name] != nil else { return member.decl }
+              binding.initializer != nil, initialDomains[name] != nil else { return DeclSyntax(field) }
         // Generated State stores the chosen value. Its Swift initializer must not execute the DSL choice.
-        return DeclSyntax(variable.with(\.bindings, PatternBindingListSyntax([binding.with(\.initializer, nil)])))
+        return DeclSyntax(field.with(\.bindings, PatternBindingListSyntax([binding.with(\.initializer, nil)])))
+    }
+
+    /// The author's field without `private`, `fileprivate`, `private(set)` or `fileprivate(set)`. The model keeps its
+    /// state private, but the generated State and Configuration are plain records that the machine builds and reads.
+    private static func withoutPrivateAccess(_ variable: VariableDeclSyntax) -> VariableDeclSyntax {
+        let kept = variable.modifiers.filter { !["private", "fileprivate"].contains($0.name.text) }
+        guard kept.count != variable.modifiers.count else { return variable }
+        return variable.with(\.modifiers, kept).with(\.leadingTrivia, variable.leadingTrivia)
+    }
+
+    private func generatedConfigurationField(_ member: MemberBlockItemSyntax) -> DeclSyntax {
+        member.decl.as(VariableDeclSyntax.self).map { DeclSyntax(Self.withoutPrivateAccess($0)) } ?? member.decl
     }
 
     /// The nested `State`, `Configuration` and `Action` declarations the generated machine runs on.
@@ -390,7 +435,7 @@ package struct StructModelSyntax {
         let publicState = stateFields.filter { Self.controlAttribute(in: $0.decl) == nil }.map(generatedStateField)
         var source = actions.isEmpty ? "" : "\(access)struct \(Self.stateTypeName) {\n\(members(publicState))\n}\n"
         if !configurationFields.isEmpty {
-            source += "\(access)struct \(Self.configurationTypeName) {\n\(members(configurationFields.map(\.decl)))\n}\n"
+            source += "\(access)struct \(Self.configurationTypeName) {\n\(members(configurationFields.map(generatedConfigurationField)))\n}\n"
         }
         let procedureCases = procedures.flatMap { procedure in
             procedure.turns.map { turn in

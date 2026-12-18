@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct OrderedUpdateLesson {
-    var left = 1
-    var right = 2
+    private(set) var left = 1
+    private(set) var right = 2
 
     @Action("copy") mutating func copy() {
         left = right

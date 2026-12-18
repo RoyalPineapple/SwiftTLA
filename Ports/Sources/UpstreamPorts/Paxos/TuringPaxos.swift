@@ -45,10 +45,10 @@ package struct TuringPaxosModel {
         ])) package let quorums: Set<Set<Atom>>
     @TLAName("None") @TLADomain(Set<Atom>([Atom.none])) package let none: Atom
 
-    package var maxBal: [Atom: Int]
-    package var maxVBal: [Atom: Int]
-    package var maxVal: [Atom: Atom]
-    package var msgs: Set<Message> = []
+    private(set) package var maxBal: [Atom: Int]
+    private(set) package var maxVBal: [Atom: Int]
+    private(set) package var maxVal: [Atom: Atom]
+    private(set) package var msgs: Set<Message> = []
 
     init(maxBallot: Int, values: Set<Atom>, acceptors: Set<Atom>, quorums: Set<Set<Atom>>, none: Atom) {
         self.maxBallot = maxBallot

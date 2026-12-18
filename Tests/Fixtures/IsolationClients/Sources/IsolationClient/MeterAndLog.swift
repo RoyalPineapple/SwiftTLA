@@ -10,7 +10,7 @@ enum MeterEffect: Hashable, Sendable {
 struct MeterAndLog {
     @TLAModel(effects: MeterEffect.self)
     struct Meter {
-        var sent: Bool = false
+        fileprivate(set) var sent: Bool = false
 
         @Action("tick") mutating func tick() throws {
             try require(!sent)
@@ -22,8 +22,8 @@ struct MeterAndLog {
 
     @TLAModel
     struct Log {
-        var previous: Int = 0
-        var last: Int = 0
+        fileprivate(set) var previous: Int = 0
+        fileprivate(set) var last: Int = 0
 
         @Action("record") mutating func record(@In(1...12) value: Int) {
             previous = last

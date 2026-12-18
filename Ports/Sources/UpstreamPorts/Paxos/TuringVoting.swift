@@ -17,8 +17,8 @@ package struct TuringVotingModel {
     @TLADomain(Set<Set<Set<Member>>>([[[.a1, .a2], [.a1, .a3], [.a2, .a3]], [[.a1]]]))
     package let quorums: Set<Set<Member>>
 
-    package var votes: [Member: Set<Pair<Int, Choice>>]
-    package var maxBal: [Member: Int]
+    private(set) package var votes: [Member: Set<Pair<Int, Choice>>]
+    private(set) package var maxBal: [Member: Int]
 
     var ballots: ClosedRange<Int> { 0...maxBallot }
 

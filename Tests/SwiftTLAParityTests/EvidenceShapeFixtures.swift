@@ -22,17 +22,17 @@ struct EvidenceShapesModel {
 
     typealias Event = OneOf<Tick, Mark>
 
-    var step = 0
-    var flag = false
-    var label: String = "start"
-    var color: Color = .red
-    var history: [Int] = []
-    var pair: Pair<Int, Bool> = Pair(first: 0, second: false)
-    var groups: Set<Set<Int>> = [[], [1]]
-    var byIndex: [Int: Bool] = [1: false, 2: false]
-    var byName: [String: Int] = ["a": 0, "b": 0]
-    var events: Set<Event> = []
-    var last: Event = .first(Tick(kind: "tick", at: 0))
+    private(set) var step = 0
+    private(set) var flag = false
+    private(set) var label: String = "start"
+    private(set) var color: Color = .red
+    private(set) var history: [Int] = []
+    private(set) var pair: Pair<Int, Bool> = Pair(first: 0, second: false)
+    private(set) var groups: Set<Set<Int>> = [[], [1]]
+    private(set) var byIndex: [Int: Bool] = [1: false, 2: false]
+    private(set) var byName: [String: Int] = ["a": 0, "b": 0]
+    private(set) var events: Set<Event> = []
+    private(set) var last: Event = .first(Tick(kind: "tick", at: 0))
 
     @Action("advance") mutating func advance() throws {
         try require(step < 3)

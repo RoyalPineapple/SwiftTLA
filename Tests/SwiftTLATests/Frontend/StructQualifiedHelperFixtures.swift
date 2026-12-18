@@ -4,7 +4,7 @@ import SwiftTLAMacros
 @TLAModel
 struct QualifiedHelperCounter {
     let limit: Int
-    var value: Int
+    private(set) var value: Int
 
     init(limit: Int) {
         self.limit = limit

@@ -48,14 +48,14 @@ package struct PaxosCommitModel {
     static let ballots = 0...1
     static let laterBallots = 1...1
 
-    package var rmState: [Manager: RMState] = [.r1: .working, .r2: .working]
-    package var aState: [Manager: [Acceptor: AcceptedState]] = [
+    private(set) package var rmState: [Manager: RMState] = [.r1: .working, .r2: .working]
+    private(set) package var aState: [Manager: [Acceptor: AcceptedState]] = [
         .r1: [.a1: AcceptedState(mbal: 0, bal: -1, val: .noValue), .a2: AcceptedState(mbal: 0, bal: -1, val: .noValue),
               .a3: AcceptedState(mbal: 0, bal: -1, val: .noValue)],
         .r2: [.a1: AcceptedState(mbal: 0, bal: -1, val: .noValue), .a2: AcceptedState(mbal: 0, bal: -1, val: .noValue),
               .a3: AcceptedState(mbal: 0, bal: -1, val: .noValue)]
     ]
-    package var msgs: Set<Message> = []
+    private(set) package var msgs: Set<Message> = []
 
     @Action("RMPrepare") mutating func prepare(manager: Manager) throws {
         try require(rmState[manager] == .working)

@@ -19,9 +19,9 @@ package struct ReadersWritersModel {
     // The AP instance exposes StopActivity(actor). MC observes the enclosing Stop action.
     package let exposeStoppingActor: Bool
 
-    package var readers: Set<Int> = []
-    package var writers: Set<Int> = []
-    @TLAName("waiting") package var requestQueue: [Request] = []
+    private(set) package var readers: Set<Int> = []
+    private(set) package var writers: Set<Int> = []
+    @TLAName("waiting") private(set) package var requestQueue: [Request] = []
 
     var actors: ClosedRange<Int> { 1...actorCount }
 

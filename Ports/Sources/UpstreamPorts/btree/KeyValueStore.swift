@@ -29,11 +29,11 @@ package struct KeyValueStoreModel {
     @TLAName("NIL") package let noResult: Atom
     @TLAName("MISSING") package let missingValue: Atom
 
-    @TLAName("op") package var operation: Atom
-    @TLAName("args") package var arguments: Arguments
-    @TLAName("ret") package var result: Atom
-    @TLAName("dict") package var entries: [Atom: Atom]
-    @TLAName("state") package var phase: Phase = .ready
+    @TLAName("op") private(set) package var operation: Atom
+    @TLAName("args") private(set) package var arguments: Arguments
+    @TLAName("ret") private(set) package var result: Atom
+    @TLAName("dict") private(set) package var entries: [Atom: Atom]
+    @TLAName("state") private(set) package var phase: Phase = .ready
 
     static let operations = Set([Atom.get, Atom.insert, Atom.delete, Atom.update])
 

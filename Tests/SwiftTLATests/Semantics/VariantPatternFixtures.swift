@@ -23,7 +23,7 @@ struct VariantPatternProbe {
         let bal: Int
         let val: Outcome
     }
-    var msgs: Set<Message> = Set<Message>([])
+    private(set) var msgs: Set<Message> = Set<Message>([])
     static let managers = Set<Manager>([.r1, .r2])
 
     static func replies(_ msgs: Set<Message>, _ i: Manager) -> Set<Reply> {

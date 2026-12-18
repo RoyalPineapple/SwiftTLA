@@ -14,9 +14,9 @@ public struct GeneratedTypedSurface: Sendable {
     case advance
   }
 
-  public var value = 0
-  public var packet: Packet = Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")
-  public var archive: Set<Packet> = Set<Packet>([
+  private(set) public var value = 0
+  private(set) public var packet: Packet = Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")
+  private(set) public var archive: Set<Packet> = Set<Packet>([
     Packet(count: 0, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}"),
     Packet(count: 1, ready: false, labels: Set<Step>([Step.advance]), text: "e\u{301}")
   ])
@@ -85,9 +85,9 @@ struct SparseDictionarySurface {
   typealias Slots = [Int: Int]
   typealias Flags = [Int: Bool]
 
-  var values: Slots = [0: 7, 2: 9]
-  var flags: Flags = [0: true, 2: false]
-  var value: Int = anyOf(1...2)
+  private(set) var values: Slots = [0: 7, 2: 9]
+  private(set) var flags: Flags = [0: true, 2: false]
+  private(set) var value: Int = anyOf(1...2)
 
   static var initial: State { .init(values: [0: 7, 2: 9], flags: [0: true, 2: false], value: 2) }
 

@@ -16,8 +16,8 @@ package struct DiningPhilosophersModel {
     }
 
     @TLAName("NP") package let tableSize: Int
-    package var forks: [Int: Fork]
-    package var philosopher: [Int: PhilosopherState]
+    private(set) package var forks: [Int: Fork]
+    private(set) package var philosopher: [Int: PhilosopherState]
 
     var seats: ClosedRange<Int> { 1...tableSize }
 
@@ -34,7 +34,7 @@ package struct DiningPhilosophersModel {
     @Assumption var validTableSize: Bool { tableSize > 0 }
 
     @Fair @Process("DiningPhilosophers")
-    static func philosopherAtSeat(@In(\Self.seats) process: Int) async throws {
+    private static func philosopherAtSeat(@In(\Self.seats) process: Int) async throws {
         while true {
             if try await takeTurn(process) {
                 try await think(process)
@@ -45,7 +45,7 @@ package struct DiningPhilosophersModel {
     }
 
     @TLAName("Loop")
-    mutating func takeTurn(_ process: Int) -> Progress<Bool> {
+    private mutating func takeTurn(_ process: Int) -> Progress<Bool> {
         let left = process == 1 ? tableSize : process - 1
         let right = process == tableSize ? 1 : process + 1
         let leftFork = forks[process]!
@@ -69,12 +69,12 @@ package struct DiningPhilosophersModel {
     }
 
     @TLAName("Think")
-    mutating func think(_ process: Int) {
+    private mutating func think(_ process: Int) {
         philosopher[process] = PhilosopherState(hungry: true)
     }
 
     @TLAName("Eat")
-    mutating func eat(_ process: Int) {
+    private mutating func eat(_ process: Int) {
         let right = process == tableSize ? 1 : process + 1
         philosopher[process] = PhilosopherState(hungry: false)
         forks = Dictionary(uniqueKeysWithValues: seats.map { seat in

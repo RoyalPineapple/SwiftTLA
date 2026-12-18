@@ -54,14 +54,14 @@ struct FairScheduling {
 
     /// Every process once: the one that ran longest ago first, the one that ran last at the end.
     /// It starts in order of number, so round robin starts at process 1.
-    var order: [Int]
+    private(set) var order: [Int]
     /// The processes whose step is enabled.
-    var enabled: Set<Int> = []
+    private(set) var enabled: Set<Int> = []
     /// The process the last pick chose, or zero before the first pick.
-    var ran: Int = 0
+    private(set) var ran: Int = 0
     /// For each process, the picks since it last ran at which it was enabled and another process ran,
     /// counted up to `count`.
-    var overtaken: [Int]
+    private(set) var overtaken: [Int]
 
     init(count: Int, oldestFirst: Bool) {
         self.count = count

@@ -4,8 +4,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct BoundaryDivision {
-    var x: Int = 0
-    var y: Int = 0
+    private(set) var x: Int = 0
+    private(set) var y: Int = 0
 
     @Action("inc") mutating func inc() { x += 1 }
     @Action("divide") mutating func divide() { y = 10 / (3 - x) }
@@ -19,8 +19,8 @@ struct DivisionAdmission {
     let limitActions: Bool
     let guardDivision: Bool
 
-    var x: Int = 0
-    var y: Int = 0
+    private(set) var x: Int = 0
+    private(set) var y: Int = 0
 
     @Action("inc") mutating func inc() { x += 1 }
 
@@ -39,7 +39,7 @@ struct DivisionAdmission {
 
 @TLAModel
 struct TemporalSafetyAtBoundary {
-    var x: Int = 0
+    private(set) var x: Int = 0
 
     @Fair @Action("inc") mutating func inc() { x += 1 }
 
@@ -81,7 +81,7 @@ struct TemporalSafetyAtBoundary {
 
 @TLAModel
 struct BoundaryProbeBeforeStop {
-    var x: Int = 0
+    private(set) var x: Int = 0
 
     @Action("probe") mutating func probe() throws {
         try require(x == 0)

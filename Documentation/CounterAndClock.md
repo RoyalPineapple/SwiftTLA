@@ -17,7 +17,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct IndependentCounter {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(value < 5)
@@ -38,13 +38,13 @@ import SwiftTLAMacros
 
 @TLAModel
 struct SequentialCounter {
-    var value = 0
+    private(set) var value = 0
 
-    @Process("counter") static func count() async throws {
+    @Process("counter") private static func count() async throws {
         try await advance()
     }
 
-    mutating func advance() throws {
+    private mutating func advance() throws {
         try require(value < 5)
         value += 1
     }
@@ -82,17 +82,17 @@ import SwiftTLAMacros
 
 @TLAModel(named: "Clock")
 public struct ClockModel {
-    public var hour: Int = anyOf(0...23)
-    public var minute: Int = anyOf(0...59)
-    public var second: Int = anyOf(0...59)
+    private(set) public var hour: Int = anyOf(0...23)
+    private(set) public var minute: Int = anyOf(0...59)
+    private(set) public var second: Int = anyOf(0...59)
 
     public static var initial: State { .init(hour: 0, minute: 0, second: 0) }
 
-    @Process("clock") static func clock() async throws {
+    @Process("clock") private static func clock() async throws {
         while true { try await tick() }
     }
 
-    mutating func tick() {
+    private mutating func tick() {
         if second < 59 {
             second += 1
         } else {

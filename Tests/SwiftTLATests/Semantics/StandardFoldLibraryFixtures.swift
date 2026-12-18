@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct StandardFoldLibraryModel {
-    var elements: Set<Int> = Set<Int>([1, 2, 3])
-    var total: Int = 0
+    private(set) var elements: Set<Int> = Set<Int>([1, 2, 3])
+    private(set) var total: Int = 0
 
     @Action("fold") mutating func fold() {
         total = FoldOperators.mapThenFoldSet(
@@ -34,8 +34,8 @@ struct StandardFoldLibraryModel {
 
 @TLAModel
 struct LocalFoldShadowModel {
-    var input = 3
-    var total = 0
+    private(set) var input = 3
+    private(set) var total = 0
 
     private static func iter(_ value: Int) -> Int {
         fatalError("The member helper is hidden by the local declaration")

@@ -3,8 +3,8 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ChainedDictionaryMapping {
-    var offset = 0
-    var copied: [Int: Bool] = [1: false, 2: false]
+    private(set) var offset = 0
+    private(set) var copied: [Int: Bool] = [1: false, 2: false]
 
     var shifted: [Int: Int] {
         Dictionary(uniqueKeysWithValues: (1...2).map { key in (key, key + offset) })

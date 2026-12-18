@@ -7,9 +7,9 @@ import SwiftTLAMacros
 // Upstream: specifications/TwoPhase/MCTwoPhase.tla
 @TLAModel
 package struct TwoPhaseModel {
-    package var p = 0
-    package var c = 0
-    package var x = 0
+    private(set) package var p = 0
+    private(set) package var c = 0
+    private(set) package var x = 0
 
     @Action("ProducerStep") mutating func produce() throws {
         try require(p == c)

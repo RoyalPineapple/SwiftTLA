@@ -18,8 +18,8 @@ package struct ForkOrdering {
         Set(seats.map { seat in seat % seatCount + 1 }) == Set(seats)
     }
 
-    @TLAName("philosophers") package var held: [Int: Set<Int>]
-    @TLAName("forks") package var available: Set<Int>
+    @TLAName("philosophers") private(set) package var held: [Int: Set<Int>]
+    @TLAName("forks") private(set) package var available: Set<Int>
 
     init(seatCount: Int) {
         self.seatCount = seatCount

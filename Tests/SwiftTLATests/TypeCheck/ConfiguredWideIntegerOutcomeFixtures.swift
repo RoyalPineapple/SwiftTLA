@@ -4,9 +4,9 @@ import SwiftTLAMacros
 /// One step writes values beyond 32 bits: `small` passes 2^31 and `maximum` reaches `Int.max` without overflowing.
 @TLAModel(refinementTarget: true, named: "ConfiguredWideIntegerSuccess")
 struct ConfiguredWideIntegerSuccessModel {
-    var small: Int = 0
-    var maximum: Int = 0
-    var committed: Bool = false
+    private(set) var small: Int = 0
+    private(set) var maximum: Int = 0
+    private(set) var committed: Bool = false
 
     // Each field is written twice; the second write reads the first, as in the order the statements are written.
     @Action("add") mutating func add() {
@@ -33,9 +33,9 @@ struct ConfiguredWideIntegerSuccessModel {
 /// `Int.max`), so the tests only compile and export this model; they never run it.
 @TLAModel
 struct ConfiguredWideIntegerRefinementSource {
-    var count: Int = 0
-    var flag: Bool = false
-    var limit: Int = 9_223_372_036_854_775_807
+    private(set) var count: Int = 0
+    private(set) var flag: Bool = false
+    private(set) var limit: Int = 9_223_372_036_854_775_807
 
     @Action("choose") mutating func choose() {
         if count < limit {
@@ -58,7 +58,7 @@ struct ConfiguredWideIntegerParameterModel {
     @TLADomain(IntRange(1, through: 2)) package let increment: Int
     @TLADomain(Set<Int>([9_223_372_036_854_775_807])) package let ceiling: Int
 
-    var value: Int = 2_147_483_647
+    private(set) var value: Int = 2_147_483_647
 
     @Action("add") mutating func add() throws {
         try require(value == 2_147_483_647)
@@ -76,11 +76,11 @@ struct ConfiguredWideIntegerParameterModel {
 /// the selected arm `limit + 2` overflows, so the tests never send `copy` after `arm`.
 @TLAModel(named: "ConditionalArithmetic")
 struct ConditionalArithmeticModel {
-    var start: Int = 1
-    var limit: Int = 9_223_372_036_854_775_807
-    var armed: Bool = false
-    var first: Int = 0
-    var second: Int = 0
+    private(set) var start: Int = 1
+    private(set) var limit: Int = 9_223_372_036_854_775_807
+    private(set) var armed: Bool = false
+    private(set) var first: Int = 0
+    private(set) var second: Int = 0
 
     @Action("copy") mutating func copy() {
         first = armed ? limit + 2 : (limit < start + 1 ? limit : start + 1)

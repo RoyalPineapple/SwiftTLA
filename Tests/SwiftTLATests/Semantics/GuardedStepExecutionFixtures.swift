@@ -3,42 +3,42 @@ import SwiftTLAMacros
 
 @TLAModel
 struct GuardedAlgorithm {
-    var ready: Int = anyOf(0...1)
-    var value = 0
+    private(set) var ready: Int = anyOf(0...1)
+    private(set) var value = 0
 
     @Process("guardedAlgorithm")
-    static func run() async throws {
+    private static func run() async throws {
         try await choose()
         try await finish()
     }
 
-    mutating func choose() throws {
+    private mutating func choose() throws {
         try require(ready == 1)
         let quotient = 1 / ready
         let choice = try oneOf(1...2)
         value = quotient * choice
     }
 
-    func finish() {}
+    private func finish() {}
 }
 
 @TLAModel
 struct GuardedProcesses {
     enum Node: String, CaseIterable, Sendable { case first, second }
 
-    var entryReady: Int = anyOf(0...1)
-    var bodyReady: Int = anyOf(0...1)
-    var value = 0
+    private(set) var entryReady: Int = anyOf(0...1)
+    private(set) var bodyReady: Int = anyOf(0...1)
+    private(set) var value = 0
     var nodes: Set<Node> { Set(Node.allCases) }
 
     @Process("guardedProcesses")
-    static func run(@In(\Self.nodes) node: Node) async throws {
+    private static func run(@In(\Self.nodes) node: Node) async throws {
         try await enter(node)
         try await choose(1)
         try await finish(node)
     }
 
-    mutating func enter(_ node: Node) throws {
+    private mutating func enter(_ node: Node) throws {
         try require(entryReady == 1)
         let quotient = 1 / entryReady
         let choice = try oneOf(0...1)
@@ -46,12 +46,12 @@ struct GuardedProcesses {
         try require(value == 1)
     }
 
-    mutating func choose(_ divisor: Int) async throws {
+    private mutating func choose(_ divisor: Int) async throws {
         while await prepare(divisor) {}
         try await body(divisor)
     }
 
-    mutating func prepare(_ divisor: Int) -> Bool {
+    private mutating func prepare(_ divisor: Int) -> Bool {
         if divisor > 0 && bodyReady == 1 && value == 1 {
             assert(divisor > 0 && value == 1)
             value = 3
@@ -61,7 +61,7 @@ struct GuardedProcesses {
         }
     }
 
-    mutating func body(_ divisor: Int) throws {
+    private mutating func body(_ divisor: Int) throws {
         try require(divisor > 0 && bodyReady == 1)
         let quotient = 1 / divisor
         let choice = try oneOf(0...2)
@@ -69,17 +69,17 @@ struct GuardedProcesses {
         try require(value > 0)
     }
 
-    func finish(_ node: Node) {}
+    private func finish(_ node: Node) {}
 }
 
 @TLAModel
 struct CheckedGuardOverflow {
-    var count: Int = anyOf(Set([1, 9_223_372_036_854_775_807]))
+    private(set) var count: Int = anyOf(Set([1, 9_223_372_036_854_775_807]))
 
     @Process("algorithm")
-    static func run() async throws { try await advance() }
+    private static func run() async throws { try await advance() }
 
-    mutating func advance() throws {
+    private mutating func advance() throws {
         try require(count + 1 > 0)
         count = 0
     }
@@ -87,8 +87,8 @@ struct CheckedGuardOverflow {
 
 @TLAModel
 struct PrioritizedStep {
-    var input: Int = anyOf(0...3)
-    var value = 0
+    private(set) var input: Int = anyOf(0...3)
+    private(set) var value = 0
 
     @Action("select") mutating func select() throws {
         if input == 0 {

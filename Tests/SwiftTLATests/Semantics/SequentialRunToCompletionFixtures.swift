@@ -39,9 +39,9 @@ enum ConditionalCapturedCollection {
 struct SequentialInputSum {
     @TLADomain(Array.all(of: -1...3)) package let input: [Int]
 
-    var pending: [Int]
-    var total = 0
-    var log: [Int] = []
+    private(set) var pending: [Int]
+    private(set) var total = 0
+    private(set) var log: [Int] = []
 
     init(input: [Int]) {
         self.input = input
@@ -49,12 +49,12 @@ struct SequentialInputSum {
     }
 
     @Process("sum", label: "SequentialInputSum")
-    static func run() async throws {
+    private static func run() async throws {
         while try await add() {}
         try await record()
     }
 
-    mutating func add() -> Bool {
+    private mutating func add() -> Bool {
         if pending.isEmpty {
             return false
         } else {
@@ -64,21 +64,21 @@ struct SequentialInputSum {
         }
     }
 
-    mutating func record() { log.append(total) }
+    private mutating func record() { log.append(total) }
 }
 
 /// Doubles `value` three times. The larger start overflows on the second doubling.
 @TLAModel
 struct SequentialDoubling {
-    var value: Int = anyOf(Set([1, 2_305_843_009_213_693_952]))
-    var rounds = 0
+    private(set) var value: Int = anyOf(Set([1, 2_305_843_009_213_693_952]))
+    private(set) var rounds = 0
 
     @Process("doubling", label: "SequentialDoubling")
-    static func run() async throws {
+    private static func run() async throws {
         while try await grow() {}
     }
 
-    mutating func grow() -> Bool {
+    private mutating func grow() -> Bool {
         if rounds < 3 {
             value += value
             rounds += 1
@@ -123,17 +123,17 @@ enum SequentialTwoArmStep {
 /// The second step chooses one of two members.
 @TLAModel
 struct SequentialTwoMemberChoice {
-    var value = 0
+    private(set) var value = 0
 
     @Process("algorithm", label: "SequentialTwoMemberChoice")
-    static func run() async throws {
+    private static func run() async throws {
         try await prepare()
         try await pick()
     }
 
-    mutating func prepare() { value = 1 }
+    private mutating func prepare() { value = 1 }
 
-    mutating func pick() throws {
+    private mutating func pick() throws {
         let selected = try oneOf(2...3)
         value = selected
     }
@@ -142,17 +142,17 @@ struct SequentialTwoMemberChoice {
 /// The second step waits for a value the first step never writes.
 @TLAModel
 struct SequentialBlockedStep {
-    var value = 0
+    private(set) var value = 0
 
     @Process("algorithm", label: "SequentialBlockedStep")
-    static func run() async throws {
+    private static func run() async throws {
         try await prepare()
         try await wait()
     }
 
-    mutating func prepare() { value = 1 }
+    private mutating func prepare() { value = 1 }
 
-    mutating func wait() throws {
+    private mutating func wait() throws {
         try require(value > 1)
         value = 0
     }

@@ -62,10 +62,10 @@ package struct NanoBlockchainModel {
     @TLAName("Hash") @TLADomain(Subsets(of: Set<Atom>([.h1, .h2, .h3, .h4, .h5])))
     package let hash: Set<Atom>
 
-    package var hashFunction: [Atom: HashEntry]
-    package var lastHash: Atom = Atom.noHash
-    package var distributedLedger: [Atom: Ledger]
-    package var received: [Atom: Set<SignedBlock>]
+    private(set) package var hashFunction: [Atom: HashEntry]
+    private(set) package var lastHash: Atom = Atom.noHash
+    private(set) package var distributedLedger: [Atom: Ledger]
+    private(set) package var received: [Atom: Set<SignedBlock>]
 
     private static let nodes = Set<Atom>([.n1, .n2])
     private static let privateKeys = Set<Atom>([.prv1, .prv2])

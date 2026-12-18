@@ -7,8 +7,8 @@ import SwiftTLAMacros
 @TLAModel(named: "SimpleRegular")
 package struct TeachingSimpleRegularModel {
     @TLAName("N") package let processCount: Int
-    @TLAName("x") package var flags: [Int: Set<Int>]
-    @TLAName("y") package var observations: [Int: Int]
+    @TLAName("x") private(set) package var flags: [Int: Set<Int>]
+    @TLAName("y") private(set) package var observations: [Int: Int]
 
     var processes: Range<Int> { 0..<processCount }
     var everyoneFinished: Bool { processes.allSatisfy { process in position[process] == .finished } }
@@ -23,24 +23,24 @@ package struct TeachingSimpleRegularModel {
     @Assumption var validPopulation: Bool { processCount > 0 }
 
     @Process("SimpleRegular")
-    static func run(@In(\Self.processes) process: Int) async throws {
+    private static func run(@In(\Self.processes) process: Int) async throws {
         try await beginWrite(process)
         try await finishWrite(process)
         try await readPredecessor(process)
     }
 
     @TLAName("a1")
-    mutating func beginWrite(_ process: Int) {
+    private mutating func beginWrite(_ process: Int) {
         flags[process] = Set([0, 1])
     }
 
     @TLAName("a2")
-    mutating func finishWrite(_ process: Int) {
+    private mutating func finishWrite(_ process: Int) {
         flags[process] = Set([1])
     }
 
     @TLAName("b")
-    mutating func readPredecessor(_ process: Int) throws {
+    private mutating func readPredecessor(_ process: Int) throws {
         let predecessor = process == 0 ? processCount - 1 : process - 1
         let observed = try oneOf(flags[predecessor]!)
         observations[process] = observed

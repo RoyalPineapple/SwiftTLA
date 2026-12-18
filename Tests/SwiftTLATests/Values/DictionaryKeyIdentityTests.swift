@@ -154,17 +154,17 @@ struct DictionaryKeyIdentityModel {
 
     typealias Links = [Key: Key]
 
-    var values: [Key: Int] = [Key.first: 1, Key.second: 2]
-    var links: Links = [Key.first: Key.second, Key.second: Key.first]
-    var labels: [Label: Key] = [Label.first: Key.first, Label.second: Key.second]
+    private(set) var values: [Key: Int] = [Key.first: 1, Key.second: 2]
+    private(set) var links: Links = [Key.first: Key.second, Key.second: Key.first]
+    private(set) var labels: [Label: Key] = [Label.first: Key.first, Label.second: Key.second]
 
     @Process("dictionaryKeyIdentity", label: "DictionaryKeyIdentity")
-    static func run() async throws {
+    private static func run() async throws {
         try await update()
     }
 
     // The cases are qualified because `Key` and `Label` both have `first` and `second`.
-    mutating func update() {
+    private mutating func update() {
         values[Key.first] = values[links[Key.first]!]!
         labels[Label.first] = links[Key.first]!
     }

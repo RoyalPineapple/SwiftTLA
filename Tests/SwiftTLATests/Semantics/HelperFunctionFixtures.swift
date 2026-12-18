@@ -9,9 +9,9 @@ import SwiftTLAMacros
 /// parameter shares a name with a state variable: TLA+ does not let a definition's parameter hide a variable.
 @TLAModel
 struct HelperFunctionWarehouse {
-    var shelves: [Int] = [1, 2]
-    var shipped: Int = 0
-    var counted: Int = 0
+    private(set) var shelves: [Int] = [1, 2]
+    private(set) var shipped: Int = 0
+    private(set) var counted: Int = 0
 
     /// The sum of `value` over the items, the first item first.
     static func total<Element>(_ items: [Element], of value: (Element) -> Int) -> Int {

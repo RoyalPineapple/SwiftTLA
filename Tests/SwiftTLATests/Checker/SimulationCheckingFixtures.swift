@@ -22,7 +22,7 @@ enum RevisitedStateCheckingLevelModel {
 
 @TLAModel(named: "CandidateSafetySimulation")
 struct CandidateSafetySimulationModel {
-    var value: Int = 2
+    private(set) var value: Int = 2
 
     @Action("choose") mutating func choose() throws {
         let selected = try oneOf(0...1)

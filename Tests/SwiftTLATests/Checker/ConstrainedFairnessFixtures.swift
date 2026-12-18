@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct ConstrainedFairIncrement {
-    var x: Int = 0
+    private(set) var x: Int = 0
 
     @Fair @Action("inc") mutating func inc() {
         x += 1

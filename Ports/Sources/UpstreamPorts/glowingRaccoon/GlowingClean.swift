@@ -9,11 +9,11 @@ package struct GlowingCleanModel {
     @TLAName("DNA") package let initialDNA: Int
     @TLAName("PRIMER") package let initialPrimer: Int
 
-    package var tee: String = "Hot"
-    package var primer: Int
-    package var dna: Int
-    package var template: Int = 0
-    package var hybrid: Int = 0
+    private(set) package var tee: String = "Hot"
+    private(set) package var primer: Int
+    private(set) package var dna: Int
+    private(set) package var template: Int = 0
+    private(set) package var hybrid: Int = 0
 
     init(initialDNA: Int, initialPrimer: Int) {
         self.initialDNA = initialDNA

@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel
 struct GroundedLasso {
-    var phase: Int = 0
+    private(set) var phase: Int = 0
 
     @Action("enter") mutating func enter() throws {
         try require(phase == 0)

@@ -6,7 +6,7 @@ import SwiftTLAMacros
 
 @TLAModel
 package struct AddTwoModel {
-    package var x = 0
+    private(set) package var x = 0
 
     @Action("Next") mutating func next() {
         x = x + 2

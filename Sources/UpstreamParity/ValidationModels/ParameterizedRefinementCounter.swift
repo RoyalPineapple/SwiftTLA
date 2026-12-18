@@ -4,7 +4,7 @@ import SwiftTLAMacros
 @TLAModel
 package struct ParameterizedAbstractCounter {
     @TLAName("Limit") package let limit: Int
-    package var abstractValue: Int
+    private(set) package var abstractValue: Int
 
     init(limit: Int) {
         self.limit = limit
@@ -20,7 +20,7 @@ package struct ParameterizedAbstractCounter {
 @TLAModel
 package struct ParameterizedRefinementCounter {
     @TLADomain(IntRange(1, through: 2)) package let limit: Int
-    package var count: Int
+    private(set) package var count: Int
 
     init(limit: Int) {
         self.limit = limit

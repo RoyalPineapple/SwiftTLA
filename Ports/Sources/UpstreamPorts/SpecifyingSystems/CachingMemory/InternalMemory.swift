@@ -30,10 +30,10 @@ package struct InternalMemoryModel {
     @TLAName("Val") @TLADomain(Subsets(of: Set<Atom>([Atom.v1, Atom.v2]))) package let values: Set<Atom>
     @TLAName("NoVal_1") @TLADomain(Set<Atom>([Atom.noVal])) package let noValue: Atom
 
-    @TLAName("mem") package var memory: [Atom: Atom]
-    @TLAName("ctl") package var requestPhase: [Atom: String]
-    @TLAName("buf") package var messageBuffer: [Atom: Message]
-    @TLAName("memInt") package var memoryInterface: Pair<Atom, Message>
+    @TLAName("mem") private(set) package var memory: [Atom: Atom]
+    @TLAName("ctl") private(set) package var requestPhase: [Atom: String]
+    @TLAName("buf") private(set) package var messageBuffer: [Atom: Message]
+    @TLAName("memInt") private(set) package var memoryInterface: Pair<Atom, Message>
 
     init(processes: Set<Atom>, addresses: Set<Atom>, values: Set<Atom>, noValue: Atom) {
         self.processes = processes

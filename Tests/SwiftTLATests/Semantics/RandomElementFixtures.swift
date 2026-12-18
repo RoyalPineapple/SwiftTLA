@@ -3,7 +3,7 @@ import SwiftTLAMacros
 
 @TLAModel(named: "CheckingLevelRandomElement")
 struct CheckingLevelRandomElementModel {
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(randomElement(from: Set(1...Checking.level)) == 1)
@@ -14,8 +14,8 @@ struct CheckingLevelRandomElementModel {
 /// Steps through the author's method: `randomElement` and `printValue` run as Swift under the checker.
 @TLAModel(named: "AuthoredRandomElement")
 struct AuthoredRandomElementModel {
-    var chosen: Int = 0
-    var drawn: Int = 0
+    private(set) var chosen: Int = 0
+    private(set) var drawn: Int = 0
 
     @Action("draw") mutating func draw() throws {
         try require(chosen == 0)

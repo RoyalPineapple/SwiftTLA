@@ -9,20 +9,20 @@ package struct GlowingProductModel {
     @TLAName("DNA") package let initialDNA: Int
     @TLAName("PRIMER") package let initialPrimer: Int
 
-    package var tee: String = "Hot"
-    package var primer: Int
-    package var longTemplate = 0
-    package var shortTemplate = 0
-    package var tinyTemplate = 0
-    package var longHybrid = 0
-    package var shortHybrid = 0
-    package var tinyHybrid = 0
-    package var longLongDouble: Int
-    package var shortLongDouble = 0
-    package var tinyShortDouble = 0
-    package var product = 0
-    package var stage: String = "init"
-    package var cycle = 0
+    private(set) package var tee: String = "Hot"
+    private(set) package var primer: Int
+    private(set) package var longTemplate = 0
+    private(set) package var shortTemplate = 0
+    private(set) package var tinyTemplate = 0
+    private(set) package var longHybrid = 0
+    private(set) package var shortHybrid = 0
+    private(set) package var tinyHybrid = 0
+    private(set) package var longLongDouble: Int
+    private(set) package var shortLongDouble = 0
+    private(set) package var tinyShortDouble = 0
+    private(set) package var product = 0
+    private(set) package var stage: String = "init"
+    private(set) package var cycle = 0
 
     init(initialDNA: Int, initialPrimer: Int) {
         self.initialDNA = initialDNA

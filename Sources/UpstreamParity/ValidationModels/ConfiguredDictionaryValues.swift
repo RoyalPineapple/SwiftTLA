@@ -7,7 +7,7 @@ package struct ConfiguredDictionaryValues: Sendable {
     package let jugs: Set<String>
     @TLADomain(keys: \Self.jugs, values: Set<Int>([3, 5])) package let capacity: [String: Int]
 
-    package var contents: [String: Int]
+    private(set) package var contents: [String: Int]
 
     init(jugs: Set<String>, capacity: [String: Int]) {
         self.jugs = jugs

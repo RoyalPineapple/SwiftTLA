@@ -5,8 +5,8 @@ import SwiftTLAMacros
 struct OrderedPairModel {
     typealias Coordinate = Pair<Int, Int>
 
-    var coordinates: Set<Coordinate> = Set([Pair(first: 2, second: 7)])
-    var encoded = 0
+    private(set) var coordinates: Set<Coordinate> = Set([Pair(first: 2, second: 7)])
+    private(set) var encoded = 0
 
     @Action("Encode") mutating func encode() throws {
         let coordinate = try oneOf(coordinates)

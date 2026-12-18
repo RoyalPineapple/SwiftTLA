@@ -28,9 +28,9 @@ package struct ChameneosModel {
     @TLAName("Faded") package let faded: FadedToken
     @TLAName("MeetingPlaceEmpty") package let empty: EmptyMeetingPlace
 
-    package var chameneoses: [Int: CreatureState]
-    package var meetingPlace: WaitingPlace
-    package var numMeetings: Int = 0
+    private(set) package var chameneoses: [Int: CreatureState]
+    private(set) package var meetingPlace: WaitingPlace
+    private(set) package var numMeetings: Int = 0
 
     static let initialColors = Set<Hue>([.blue, .red, .yellow])
     var creatureIDs: ClosedRange<Int> { 1...creatureCount }

@@ -31,11 +31,11 @@ package struct YoYoPruningModel {
     @TLAName("Nodes") package let nodes: Set<Int>
     @TLAName("Edges") package let edges: Set<Set<Int>>
 
-    @TLAName("phase") package var phases: [Int: Direction]
-    package var incoming: [Int: Set<Int>]
-    package var outgoing: [Int: Set<Int>]
-    package var mailbox: [Int: Set<Message>]
-    package var active: [Int: Bool]
+    @TLAName("phase") private(set) package var phases: [Int: Direction]
+    private(set) package var incoming: [Int: Set<Int>]
+    private(set) package var outgoing: [Int: Set<Int>]
+    private(set) package var mailbox: [Int: Set<Message>]
+    private(set) package var active: [Int: Bool]
 
     init(nodes: Set<Int>, edges: Set<Set<Int>>) {
         self.nodes = nodes

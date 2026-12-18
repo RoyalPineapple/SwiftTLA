@@ -7,7 +7,7 @@ import SwiftTLAMacros
 @TLAModel(named: "MCConsensus")
 package struct PaxosInductiveConsensusModel {
     @TLAName("Value") package let values: Set<String>
-    package var chosen: Set<String>
+    private(set) package var chosen: Set<String>
 
     init(values: Set<String>) {
         self.values = values

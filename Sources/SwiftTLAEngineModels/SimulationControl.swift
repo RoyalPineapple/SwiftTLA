@@ -25,15 +25,15 @@ struct SimulationControl {
     let traceCount: Int
     let maximumDepth: Int
 
-    var phase: Phase = .admitting
-    var outcome: Outcome = .running
-    var result: TraceResult = .none
+    private(set) var phase: Phase = .admitting
+    private(set) var outcome: Outcome = .running
+    private(set) var result: TraceResult = .none
     /// At least one initial state passed its checks and the state constraint.
-    var eligible: Bool = false
+    private(set) var eligible: Bool = false
     /// Walks that have ended with a result.
-    var tracesDone: Int = 0
+    private(set) var tracesDone: Int = 0
     /// Steps taken in the current walk.
-    var depth: Int = 0
+    private(set) var depth: Int = 0
 
     @Assumption var positiveTraceCount: Bool { traceCount > 0 }
     @Assumption var positiveMaximumDepth: Bool { maximumDepth > 0 }

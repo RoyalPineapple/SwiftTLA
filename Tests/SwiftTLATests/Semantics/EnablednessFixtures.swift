@@ -5,7 +5,7 @@ import SwiftTLAMacros
 // first state, which traps in the authored method, so the tests read only the guards that never ask about it there.
 @TLAModel
 struct GuardedEnabledness {
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     @Action("divide") mutating func divide() { count = 1 / count }
     @Action("stay") mutating func stay() throws { try require(true) }
@@ -31,7 +31,7 @@ struct GuardedEnabledness {
 struct BoundStepEnabledness {
     @TLADomain(Set<Set<Int>>([Set<Int>([]), Set<Int>([1, 2])])) package let choices: Set<Int>
 
-    var count: Int = 0
+    private(set) var count: Int = 0
 
     @Fair @Action("advance") mutating func advance(@In(\Self.choices) amount: Int) throws {
         try require(count < 2)

@@ -14,7 +14,7 @@ package struct SymmetryConformanceScope2: Sendable {
         }
     }
 
-    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
     @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
@@ -37,7 +37,7 @@ package struct SymmetryConformanceScope3: Sendable {
         }
     }
 
-    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
     @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
@@ -60,7 +60,7 @@ package struct SymmetryConformanceScope4: Sendable {
         }
     }
 
-    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
     @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 
@@ -83,7 +83,7 @@ package struct SymmetryConformanceScope5: Sendable {
         }
     }
 
-    package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
+    private(set) package var chosen: [Member: Int] = Dictionary(uniqueKeysWithValues: Member.all.map { member in (member, 0) })
 
     @Symmetry("memberSymmetry") var population: Set<Member> { Set(Member.all) }
 

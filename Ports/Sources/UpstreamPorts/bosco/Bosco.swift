@@ -27,9 +27,9 @@ package struct BoscoModel {
     @TLAName("T") package let tolerance: Int
     @TLAName("F") package let faultyCount: Int
 
-    @TLAName("pc") package var phase: [Int: Phase]
-    @TLAName("rcvd") package var received: [Int: Set<Vote>]
-    package var sent: Set<Vote> = []
+    @TLAName("pc") private(set) package var phase: [Int: Phase]
+    @TLAName("rcvd") private(set) package var received: [Int: Set<Vote>]
+    private(set) package var sent: Set<Vote> = []
 
     init(population: Int, tolerance: Int, faultyCount: Int) {
         self.population = population

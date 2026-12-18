@@ -81,7 +81,7 @@ enum ActionConstrainedMixedOutcomeModel {
 struct FirstStepBoundary {
     @TLADomain(Set<Bool>([false, true])) package let excludeAction: Bool
 
-    var value: Int = 0
+    private(set) var value: Int = 0
 
     @Action("advance") mutating func advance() throws {
         try require(value == 0)

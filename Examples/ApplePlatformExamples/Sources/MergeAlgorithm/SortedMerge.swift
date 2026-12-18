@@ -12,24 +12,24 @@ import SwiftTLAMacros
 public struct SortedMerge {
     public let left: [Int]
     public let right: [Int]
-    public var leftTaken = 0
-    public var rightTaken = 0
-    public var candidate = 0
-    public var merged: [Int] = []
+    private(set) public var leftTaken = 0
+    private(set) public var rightTaken = 0
+    private(set) public var candidate = 0
+    private(set) public var merged: [Int] = []
 
     @Assumption var sortedInputs: Bool {
         (0..<left.count).allSatisfy { index in index == 0 || left[index - 1] <= left[index] }
             && (0..<right.count).allSatisfy { index in index == 0 || right[index - 1] <= right[index] }
     }
 
-    @Process("SortedMerge") static func merge() async throws {
+    @Process("SortedMerge") private static func merge() async throws {
         while try await pick() {
             try await append()
         }
         try await finish()
     }
 
-    mutating func pick() -> Progress<Bool> {
+    private mutating func pick() -> Progress<Bool> {
         if leftTaken == left.count && rightTaken == right.count {
             return .completed(false)
         } else {
@@ -56,11 +56,11 @@ public struct SortedMerge {
         }
     }
 
-    mutating func append() {
+    private mutating func append() {
         merged.append(candidate)
     }
 
-    func finish() {}
+    private func finish() {}
 
     @Fairness var progress: FairnessRule<Action> { .weak(anyOf: [.pick, .finish, .append]) }
 

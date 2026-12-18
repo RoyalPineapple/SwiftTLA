@@ -28,11 +28,11 @@ package struct EWD840AnimationModel {
 
     @TLAName("N") package let nodeCount: Int
 
-    package var active: [Int: Bool]
-    package var color: [Int: Color]
-    package var tpos: Int
-    package var tcolor: Color = .black
-    package var history: AnimationHistory = AnimationHistory(lastSender: 0, lastRecipient: 0, action: .initial)
+    private(set) package var active: [Int: Bool]
+    private(set) package var color: [Int: Color]
+    private(set) package var tpos: Int
+    private(set) package var tcolor: Color = .black
+    private(set) package var history: AnimationHistory = AnimationHistory(lastSender: 0, lastRecipient: 0, action: .initial)
 
     init(nodeCount: Int) {
         self.nodeCount = nodeCount

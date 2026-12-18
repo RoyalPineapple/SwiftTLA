@@ -36,11 +36,11 @@ public struct CameraWorkflow {
     public let attemptLimit: Int
     public let mediaLimit: Int
 
-    public var phase: Phase = .starting
-    public var previewedItem = 0
-    public var currentAttempt = 0
-    public var lastSavedAttempt = 0
-    public var lastFailedAttempt = 0
+    private(set) public var phase: Phase = .starting
+    private(set) public var previewedItem = 0
+    private(set) public var currentAttempt = 0
+    private(set) public var lastSavedAttempt = 0
+    private(set) public var lastFailedAttempt = 0
 
     var media: ClosedRange<Int> { 1...mediaLimit }
     var attempts: ClosedRange<Int> { 1...attemptLimit }

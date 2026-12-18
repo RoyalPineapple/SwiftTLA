@@ -16,20 +16,20 @@ struct ExplorationControl {
     /// The most states a run may insert. A check instance binds a small value; the driver binds its own.
     let budget: Int
 
-    var phase: Phase = .admitting
-    var outcome: Outcome = .running
+    private(set) var phase: Phase = .admitting
+    private(set) var outcome: Outcome = .running
     /// States inserted so far. Each has an id below this count.
-    var discovered: Int = 0
+    private(set) var discovered: Int = 0
     /// The next state to expand.
-    var head: Int = 0
+    private(set) var head: Int = 0
     /// One past the last state of the current layer.
-    var layerEnd: Int = 0
+    private(set) var layerEnd: Int = 0
     /// Layers started. Initial states are at level one.
-    var level: Int = 0
+    private(set) var level: Int = 0
     /// A source has been taken and its successors are being visited.
-    var visiting: Bool = false
+    private(set) var visiting: Bool = false
     /// An evaluation failure was recorded and the run went on. It decides how an exhausted run ends.
-    var failureRecorded: Bool = false
+    private(set) var failureRecorded: Bool = false
 
     @Assumption var positiveBudget: Bool { budget > 0 }
 

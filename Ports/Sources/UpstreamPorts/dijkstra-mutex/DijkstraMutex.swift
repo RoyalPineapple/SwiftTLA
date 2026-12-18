@@ -23,10 +23,10 @@ package struct DijkstraMutexModel {
 
     @TLAName("Proc") package let processes: Set<Process>
 
-    @TLAName("b") package var outsideProtocol: [Process: Bool]
-    @TLAName("c") package var outsideFinalCheck: [Process: Bool]
-    @TLAName("k") package var preferredProcess: Process
-    @Control @TLAName("temp") package var temporary: [Process: Temporary]
+    @TLAName("b") private(set) package var outsideProtocol: [Process: Bool]
+    @TLAName("c") private(set) package var outsideFinalCheck: [Process: Bool]
+    @TLAName("k") private(set) package var preferredProcess: Process
+    @Control @TLAName("temp") private(set) package var temporary: [Process: Temporary]
 
     init(processes: Set<Process>) {
         self.processes = processes
@@ -39,7 +39,7 @@ package struct DijkstraMutexModel {
     }
 
     @Fair @Process("DijkstraMutex")
-    static func compete(@In(\Self.processes) process: Process) async throws {
+    private static func compete(@In(\Self.processes) process: Process) async throws {
         while true {
             try await announceIntent(process)
             while true {
@@ -62,42 +62,42 @@ package struct DijkstraMutexModel {
     }
 
     @TLAName("Li0")
-    mutating func announceIntent(_ process: Process) {
+    private mutating func announceIntent(_ process: Process) {
         outsideProtocol[process] = false
     }
 
     @TLAName("Li1")
-    func checkTurn(_ process: Process) -> Bool {
+    private func checkTurn(_ process: Process) -> Bool {
         preferredProcess != process
     }
 
     @TLAName("Li2")
-    mutating func withdrawClaim(_ process: Process) {
+    private mutating func withdrawClaim(_ process: Process) {
         outsideFinalCheck[process] = true
     }
 
     @TLAName("Li3a")
-    mutating func readOwner(_ process: Process) {
+    private mutating func readOwner(_ process: Process) {
         let owner: ActiveTemporary = OneOf<Process, Set<Process>>.first(preferredProcess)
         temporary[process] = OneOf<TemporaryInitial, ActiveTemporary>.second(owner)
     }
 
     @TLAName("Li3b")
-    func checkOwnerIntent(_ process: Process) -> Bool {
+    private func checkOwnerIntent(_ process: Process) -> Bool {
         let owner = temporary[process]!.secondValue!.firstValue!
         return outsideProtocol[owner]!
     }
 
     @TLAName("Li3c")
-    mutating func takeTurn(_ process: Process) {
+    private mutating func takeTurn(_ process: Process) {
         preferredProcess = process
     }
 
     @TLAName("Li3d")
-    func retryTurn(_ process: Process) {}
+    private func retryTurn(_ process: Process) {}
 
     @TLAName("Li4a")
-    mutating func beginPeerCheck(_ process: Process) {
+    private mutating func beginPeerCheck(_ process: Process) {
         outsideFinalCheck[process] = false
         let peers = processes.subtracting(Set([process]))
         let pending: ActiveTemporary = OneOf<Process, Set<Process>>.second(peers)
@@ -105,7 +105,7 @@ package struct DijkstraMutexModel {
     }
 
     @TLAName("Li4b")
-    mutating func checkNextPeer(_ process: Process) throws -> Progress<Bool> {
+    private mutating func checkNextPeer(_ process: Process) throws -> Progress<Bool> {
         let remaining = temporary[process]!.secondValue!.secondValue!
         if remaining.isEmpty {
             return .completed(true)
@@ -123,20 +123,20 @@ package struct DijkstraMutexModel {
     }
 
     @TLAName("cs")
-    func critical(_ process: Process) {}
+    private func critical(_ process: Process) {}
 
     @TLAName("Li5")
-    mutating func releaseClaim(_ process: Process) {
+    private mutating func releaseClaim(_ process: Process) {
         outsideFinalCheck[process] = true
     }
 
     @TLAName("Li6")
-    mutating func withdrawIntent(_ process: Process) {
+    private mutating func withdrawIntent(_ process: Process) {
         outsideProtocol[process] = true
     }
 
     @TLAName("ncs")
-    func nonCritical(_ process: Process) {}
+    private func nonCritical(_ process: Process) {}
 
     @Fairness var NonCriticalMayStutter: FairnessRule<Action> { .excluding([.nonCritical]) }
 

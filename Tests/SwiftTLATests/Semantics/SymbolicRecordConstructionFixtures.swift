@@ -14,7 +14,7 @@ struct SymbolicRecordConstructionModel {
             Payload(value: 0), Payload(value: 1), Payload(value: 2), Payload(value: 3)
         )) package let start: Payload
 
-    var packet: Packet
+    private(set) var packet: Packet
 
     init(start: Payload) {
         self.start = start

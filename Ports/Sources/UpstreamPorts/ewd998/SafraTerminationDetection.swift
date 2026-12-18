@@ -18,11 +18,11 @@ package struct SafraTerminationDetectionModel {
 
     @TLAName("N") package let n: Int
 
-    package var active: [Int: Bool]
-    package var color: [Int: Color]
-    package var counter: [Int: Int]
-    package var pending: [Int: Int]
-    package var token: Token
+    private(set) package var active: [Int: Bool]
+    private(set) package var color: [Int: Color]
+    private(set) package var counter: [Int: Int]
+    private(set) package var pending: [Int: Int]
+    private(set) package var token: Token
 
     init(n: Int) {
         self.n = n
