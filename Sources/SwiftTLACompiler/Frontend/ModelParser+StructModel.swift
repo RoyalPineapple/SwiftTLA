@@ -30,7 +30,8 @@ extension ModelParser {
         var specification = parser.parseStructModel(named: input.name, model, namedHelpers: helpers)
         specification.preferredStart = authoredState.preferredStart
         specification.observesTransitionEffects = input.observesTransitionEffects
-        if let diagnostic = parser.enablednessDiagnostic ?? parser.linkedLibraryDiagnostic ?? specification.diagnostics.first { throw diagnostic }
+        if let diagnostic = parser.unorderedFirstDiagnostic ?? parser.enablednessDiagnostic ?? parser.linkedLibraryDiagnostic
+            ?? specification.diagnostics.first { throw diagnostic }
         specification.moduleInstances += try parser.linkedLibraryInstances()
         return ParsedSource(specification: specification, authoredActionNames: parser.authoredActionNames,
             configurationFields: parser.configurationFields, configurationParameters: parser.configurationParameters,

@@ -53,9 +53,12 @@ package final class ChoiceScript: Sendable {
     /// The next choice from `values`, which have no order of their own, such as the members of a `Set`.
     ///
     /// Two equal sets can list their members in different orders, and each run of a step builds its sets again. So the
-    /// first run that asks keeps the order it saw, and the later runs of the step take their member from that order.
+    /// first run that asks keeps the order it saw, sorted by `areInIncreasingOrder` when the caller gives an order
+    /// that equal sets share, and the later runs of the step take their member from that order.
     @usableFromInline
-    package func choose<Values: Collection>(from values: Values) throws -> Values.Element {
+    package func choose<Values: Collection>(
+        from values: Values, by areInIncreasingOrder: ((Values.Element, Values.Element) -> Bool)? = nil
+    ) throws -> Values.Element {
         let count = values.count
         let index = try choose(among: count)
         let position = run.withLock { $0.taken.count - 1 }
@@ -65,7 +68,8 @@ package final class ChoiceScript: Sendable {
             }
             return order[index]
         }
-        let order = Array(values)
+        var order = Array(values)
+        if let areInIncreasingOrder { order.sort(by: areInIncreasingOrder) }
         let kept = Order(values: order)
         run.withLock {
             while $0.orders.count <= position { $0.orders.append(nil) }

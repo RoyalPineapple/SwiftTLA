@@ -104,6 +104,8 @@ package final class ParserSession {
     let structActions: [StructModelSyntax.ActionMethod]
     private let primitiveBindings: ModelPrimitiveBindings
     var enablednessDiagnostic: SourceParseDiagnostic?
+    /// The first `.first` read on a Swift Set or Dictionary in a model body; see `unorderedFirst`.
+    var unorderedFirstDiagnostic: SourceParseDiagnostic?
     var symmetryDeclarations: [SymmetrySetDecl] = []
     var authoredActionNames: [String: String] = [:]
     /// For each process turn that takes values earlier turns returned, by Swift name: where each parameter's value waits.
@@ -2013,11 +2015,15 @@ package final class ParserSession {
         if let constant = staticConstant(expression) { return decodeTypedFacadeValue(constant, scope: scope) }
         if let call = expression.as(FunctionCallExprSyntax.self),
            let collection = collectionDomain(call, scope: scope) { return collection.value }
-        if let chosen = chosenMember(expression) {
+        if let chosen = chooseCall(expression) {
             guard case .exists(let domain, let binder, let predicate)? = decodeQuantifier(chosen.contains, scope: scope) else {
                 return nil
             }
             return .choose(domain, binder, predicate)
+        }
+        if let diagnostic = unorderedFirst(expression, scope: scope) {
+            unorderedFirstDiagnostic = unorderedFirstDiagnostic ?? diagnostic
+            return nil
         }
         let expectedType = expectedType ?? expectedEnumType.flatMap { try? sourceTypeResolver.resolve($0) }
         let expectedEnumType = expectedType?.enumerationType ?? expectedEnumType
@@ -2080,30 +2086,8 @@ package final class ParserSession {
         }
     }
 
-    /// `xs.first(where: p)!` or `xs.first { p }!` over a set in plain Swift: some member that passes, TLA+'s CHOOSE.
-    /// Returned as the receiver and the same test spelled `xs.contains { p }`, which the quantifier decoder reads.
-    func chosenMember(_ expression: ExprSyntax) -> (receiver: ExprSyntax, contains: ExprSyntax)? {
-        if let chosen = chooseCall(expression) { return chosen }
-        guard decodesHelperBody, let unwrap = expression.as(ForceUnwrapExprSyntax.self),
-              let call = unwrap.expression.as(FunctionCallExprSyntax.self),
-              let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-              member.declName.baseName.text == "first", let receiver = member.base else { return nil }
-        let closure: ClosureExprSyntax
-        if let trailing = call.trailingClosure, call.arguments.isEmpty {
-            closure = trailing
-        } else if call.trailingClosure == nil, call.arguments.count == 1, call.arguments.first?.label?.text == "where",
-                  let written = call.arguments.first?.expression.as(ClosureExprSyntax.self) {
-            closure = written
-        } else {
-            return nil
-        }
-        let contains = FunctionCallExprSyntax(
-            calledExpression: ExprSyntax(member.with(\.declName, DeclReferenceExprSyntax(baseName: .identifier("contains")))),
-            leftParen: nil, arguments: [], rightParen: nil, trailingClosure: closure)
-        return (receiver, ExprSyntax(contains))
-    }
-
     /// `choose(from: xs) { p }` or `choose(from: xs, where: p)`: the library's CHOOSE, which picks the same member in every run.
+    /// Returned as the receiver and the same test spelled `xs.contains { p }`, which the quantifier decoder reads.
     private func chooseCall(_ expression: ExprSyntax) -> (receiver: ExprSyntax, contains: ExprSyntax)? {
         guard decodesHelperBody, let call = expression.as(FunctionCallExprSyntax.self),
               let name = call.calledExpression.as(DeclReferenceExprSyntax.self), name.baseName.text == "choose",
@@ -2768,7 +2752,6 @@ package final class ParserSession {
         if let member = expression.as(MemberAccessExprSyntax.self) {
             return typedMemberValueType(member, scope: scope)
         }
-        if let chosen = chosenMember(expression) { return typedFacadeValueType(chosen.receiver, scope: scope)?.selectedElement }
         // `dictionary[key]!` in plain Swift: the dictionary's value.
         if decodesHelperBody, let unwrap = expression.as(ForceUnwrapExprSyntax.self),
            unwrap.expression.is(SubscriptCallExprSyntax.self) {
@@ -4030,7 +4013,9 @@ package enum ModelParser {
         let parser = session(authoredState, configurationFields: configurationFields)
         let helpers = try parser.helperDefinitions(input.helperFunctions)
         var specification = parser.parseSpecClosure(named: input.name, input.closure)
-        if let diagnostic = parser.linkedLibraryDiagnostic ?? specification.diagnostics.first { throw diagnostic }
+        if let diagnostic = parser.unorderedFirstDiagnostic ?? parser.linkedLibraryDiagnostic ?? specification.diagnostics.first {
+            throw diagnostic
+        }
         try specification.addHelperDefinitions(helpers, declarations: input.helperFunctions)
         specification.moduleInstances += try parser.linkedLibraryInstances()
         specification.observesTransitionEffects = input.observesTransitionEffects
@@ -4252,7 +4237,7 @@ extension ParserSession {
         return disjunction ? .or(left, right) : .and(left, right)
     }
 
-    private func unparenthesized(_ expression: ExprSyntax) -> ExprSyntax {
+    func unparenthesized(_ expression: ExprSyntax) -> ExprSyntax {
         var expression = expression
         while let parentheses = expression.as(TupleExprSyntax.self),
               parentheses.elements.count == 1,

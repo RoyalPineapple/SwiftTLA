@@ -36,9 +36,25 @@ public func oneOf<Elements: RandomAccessCollection>(_ elements: Elements) throws
 }
 
 /// `oneOf` for elements without an order of their own, such as the members of a `Set`.
+///
+/// The step offers formal values in TLA+'s order of values, which equal sets share, so a choice by position, such as
+/// a seeded simulation's, gives the same member for every instance of the same set.
 @inlinable
 public func oneOf<Elements: Collection>(_ elements: Elements) throws -> Elements.Element {
-    try SwiftTLADirect.oneOf(elements)
+    guard let script = ChoiceScript.current else {
+        preconditionFailure("oneOf(_:) is only meaningful while a check or a machine runs the action.")
+    }
+    return try script.choose(from: elements, by: formalValueOrder(of: Elements.Element.self))
+}
+
+/// TLA+'s order of formal values when `Element` is a formal value type; `nil` for any other element.
+@usableFromInline
+func formalValueOrder<Element>(of _: Element.Type) -> ((Element, Element) -> Bool)? {
+    guard Element.self is any TLAValueType.Type else { return nil }
+    return { left, right in
+        guard let left = left as? any TLAValueType, let right = right as? any TLAValueType else { return false }
+        return left.tlaValue < right.tlaValue
+    }
 }
 
 /// The values a state property starts from: `var ready: Int = anyOf(0...1)`. A check starts from each of them.

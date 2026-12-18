@@ -373,6 +373,12 @@ receiver's generated `Action.Delivery` member.
 | An `async` method that awaits turns, and its turns | A formal procedure; awaiting it is a call and return with the procedure frame |
 | `Progress.pending` and `.completed` | Stay at the current turn or advance along the authored continuation |
 
+`choose(from:where:)` is the one way to pick a fixed member. Two equal Swift
+sets can list their members in different orders, so `.first`,
+`.first(where:)` and `.first { … }` on a `Set` or `Dictionary` field (or its
+`keys` or `values`) is an error in a model body. An `Array` or a range has a
+defined order, so this error does not apply to it.
+
 Comma-separated conditions run from left to right. In
 `if ready, try oneOf(choices) { … } else { … }`, a false `ready` takes the
 `else` branch once, even when `choices` is empty. If `ready` is true and
