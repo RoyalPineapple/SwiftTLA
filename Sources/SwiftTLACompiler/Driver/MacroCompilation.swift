@@ -45,6 +45,9 @@ package struct GeneratedSurface: Sendable {
     package var publicActionArguments: [String: String] = [:]
     /// Set when the model is a pair of machines. Its generated surface is the pair's, not a single model's.
     package var pair: PairedModelSurface?
+    /// Set when the model is the own part of a model with members: its machine is `OwnMachine`, the box `self` of the
+    /// model's `Machine`.
+    package var isOwnPart = false
     /// The author's struct, when the model is one: what the generated machine needs to build it and call its methods.
     package var authoredStruct: AuthoredStruct?
 
@@ -502,8 +505,19 @@ package final class MacroCompilation: Sendable {
     var machineTypeName: String {
         namespace && !(program.layout.variables.isEmpty && program.behavior.actions.isEmpty) ? typeName + "." + machineName : typeName
     }
-    /// A pair's `Machine` is the machine the application runs. The checked machine has its own name.
-    var machineName: String { pair == nil ? "Machine" : PairedModelSurface.interleavingName }
+    /// A pair's `Machine` is the machine the application runs. The checked machine has its own name. The own part of a
+    /// model with members runs inside the model's `Machine`.
+    var machineName: String {
+        if pair != nil { return PairedModelSurface.interleavingName }
+        return surface.isOwnPart ? SwiftBackend.ownMachineName : "Machine"
+    }
+
+    /// The same model as the own part of a model with members (`isOwnPart`).
+    package func ownPart() throws -> MacroCompilation {
+        var surface = surface
+        surface.isOwnPart = true
+        return try MacroCompilation(program: program, surface: surface)
+    }
     package func containsSourceNominal(_ type: CompiledValueType) -> Bool {
         var pending = [type]
         while let value = pending.popLast() {
@@ -603,7 +617,7 @@ package enum SwiftBackend {
             }
         }
         if header?.configuration == nil && !compilation.program.layout.parameters.isEmpty {
-            declarations.append("public typealias Configuration = Machine.Configuration")
+            declarations.append("public typealias Configuration = \(raw: compilation.machineName).Configuration")
         }
         if let effects = compilation.effectsType {
             declarations.append("public typealias Effects = \(raw: effects).Declaration")
@@ -612,7 +626,7 @@ package enum SwiftBackend {
         var conformance = compilation.isParameterlessRefinementTarget ? "SwiftTLA.ParameterlessGeneratedModel, \(machineConformance)" :
             (compilation.program.layout.parameters.isEmpty ? machineConformance : "SwiftTLA.ConfiguredGeneratedModel, \(machineConformance)")
         if compilation.isSystemMember { conformance += ", SwiftTLA.SystemMemberMachine" }
-        let machine = try StructDeclSyntax("public struct Machine: \(raw: conformance)") {
+        let machine = try StructDeclSyntax("public struct \(raw: compilation.machineName): \(raw: conformance)") {
             for alias in aliases { alias }
             for member in members { member }
         }
@@ -620,7 +634,7 @@ package enum SwiftBackend {
         // [Compiler invariants](../README.md#generated-swift-assumptions)
         try FieldIdentityProjection.validateMachine(machine, for: compilation)
         if compilation.hasPublicActionDeclarations {
-            declarations.append("typealias Expect = Machine.Expect")
+            declarations.append("typealias Expect = \(raw: compilation.machineName).Expect")
         }
         return try assumptionWitnessMembers(for: compilation) + [DeclSyntax(machine)] + declarations
     }

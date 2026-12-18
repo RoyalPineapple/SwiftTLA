@@ -323,8 +323,13 @@ package enum ModelSourceCompiler {
                 compile: compile)
         }
         // A system's members are named through their types, which only Swift resolves. `@TLAModel` composes the members'
-        // generated machines at run time; no pass combines a system into one formal model.
-        if try WiredSystemSyntax.read(declaration) != nil, let system = declaration.as(StructDeclSyntax.self) {
+        // generated machines at run time; no pass combines a system into one formal model. Its own part is a model of
+        // its own: compiling it reports what the own part gets wrong.
+        if let wired = try WiredSystemSyntax.read(declaration), let system = declaration.as(StructDeclSyntax.self) {
+            if let own = wired.own {
+                _ = try verifiedModel(own.view, linked: linked, armLocation: armLocation, invariantLocation: invariantLocation,
+                    compile: compile)
+            }
             throw SourceParseDiagnostic(message: "A system is checked through its generated machine "
                 + "`\(system.name.text).Interleaving`. Compiling a system to one formal model, such as its TLA+ export, "
                 + "is not supported yet.", source: system.name)

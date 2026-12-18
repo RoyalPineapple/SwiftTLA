@@ -10,26 +10,40 @@ import SwiftTLACompilerSupport
 /// tells a passed-through action from a passed-through effect, and names an effect the wiring leaves out.
 ///
 /// The system is a member of other systems: its `Machine` is its `Interleaving`, whose `SystemEffects` are the effects
-/// its `Passthrough` lines pass out.
+/// its `Passthrough` lines pass out, and the outputs of its own part.
+///
+/// A model's own state and `@Action` methods are one more box, the first, with the role `self`: its machine is the
+/// `OwnMachine` that the plain pipeline generates from the struct without its members (`ownPart`). Its actions and the
+/// effects it requests that no wire carries are passthroughs of that box under their own names.
 extension SwiftBackend {
     /// The name of the system's checked machine.
     static let systemMachineName = "Interleaving"
     /// The name of the generated specification type.
     static let systemSpecificationName = "_SwiftTLASystem"
+    /// The name of the machine of a model's own part, its box `self`.
+    static let ownMachineName = "OwnMachine"
 
-    /// The generated members of `declaration`, a system.
-    package static func systemMembers(of declaration: some DeclGroupSyntax) throws -> [DeclSyntax] {
-        guard let system = try WiredSystemSyntax.read(declaration), let host = declaration.as(StructDeclSyntax.self) else {
-            return []
+    /// The generated members of `system`, the model `typeName`. `own` is the compiled own part, when it has one: its
+    /// members are emitted next to the system's.
+    package static func systemMembers(_ system: WiredSystemSyntax.System, typeName: String, own: MacroCompilation?) throws
+        -> [DeclSyntax] {
+        guard let own else { return try nativeDeclarations(systemSource(system, typeName: typeName)) }
+        guard own.isSystemMember else {
+            throw SourceParseDiagnostic(message: "The own part of a model with members takes independent @Action steps: "
+                + "no Configuration, no @Process, and no read of `Checking.level`.", source: system.source)
         }
-        return try nativeDeclarations(systemSource(system, typeName: host.name.text))
+        return try members(for: own.ownPart()) + nativeDeclarations(systemSource(system, typeName: typeName))
     }
 
     static func systemSource(_ system: WiredSystemSyntax.System, typeName: String) -> String {
         let specification = systemSpecificationName, checked = systemMachineName
         func name(_ identifier: String) -> String { "`" + identifier + "`" }
-        let index = Dictionary(uniqueKeysWithValues: system.members.enumerated().map { ($0.element.handle, $0.offset) })
-        let typeOf = Dictionary(uniqueKeysWithValues: system.members.map { ($0.handle, $0.typeName) })
+        // The boxes: the own part first, then the members, each with the machine that a step of the box runs.
+        let ownRole = WiredSystemSyntax.ownRole
+        let boxes = (system.own == nil ? [] : [(handle: ownRole, machine: typeName + "." + ownMachineName)])
+            + system.members.map { (handle: $0.handle, machine: $0.typeName + ".Machine") }
+        let index = Dictionary(uniqueKeysWithValues: boxes.enumerated().map { ($0.element.handle, $0.offset) })
+        let machineOf = Dictionary(uniqueKeysWithValues: boxes.map { ($0.handle, $0.machine) })
 
         var actionCases: [String] = [], descriptions: [String] = []
         var wires: [String] = []
@@ -49,11 +63,11 @@ extension SwiftBackend {
             case .discard: ".discard"
             case .fail: ".fail"
             }
-            let sender = typeOf[wire.senderHandle] ?? wire.senderHandle
-            let receiver = typeOf[wire.receiverHandle] ?? wire.receiverHandle
+            let sender = machineOf[wire.senderHandle] ?? wire.senderHandle
+            let receiver = machineOf[wire.receiverHandle] ?? wire.receiverHandle
             wires.append("""
             SwiftTLA.SystemWire(from: \(index[wire.senderHandle] ?? 0), \(sender).self, effect: \(String(reflecting: wire.effect)),
-                payload: \(sender).Machine.SystemEffects._Payload().\(name(wire.effect)),
+                payload: \(sender).SystemEffects._Payload().\(name(wire.effect)),
                 to: \(index[wire.receiverHandle] ?? 0), \(receiver).self, action: \(wire.actionExpression.trimmedDescription),
                 unaccepted: \(policy), delivery: .\(name(delivery)), discard: \(discard))
             """)
@@ -63,10 +77,10 @@ extension SwiftBackend {
         // from the member's `SystemActions` entry: an action (a value), an action with arguments (a call that takes
         // them) or neither (an effect). The system's own `SystemActions` lift each entry into the system's `Action`, so
         // the name means the same to a model holding the system, and the system's `Action` declares the entry's value.
-        // The inside steps of a member, under its role. A member of `@Action` steps has none.
-        for member in system.members {
-            let inside = WiredSystemSyntax.insideCaseName(member.handle)
-            actionCases.append("case \(name(inside))(\(member.typeName).Machine.Action)")
+        // The inside steps of a box, under its role. A box of `@Action` steps has none.
+        for box in boxes {
+            let inside = WiredSystemSyntax.insideCaseName(box.handle)
+            actionCases.append("case \(name(inside))(\(box.machine).Action)")
             descriptions.append("case .\(name(inside))(let action): \"\(inside)(\\(action))\"")
         }
         var passthroughs: [String] = [], entries: [String] = []
@@ -75,12 +89,12 @@ extension SwiftBackend {
         // family's `_EveryEffect` whether the name is an effect, which a model holding the system must name.
         var effects: [String] = [], payloads: [String] = [], probes: [String] = [], everyName: [String] = []
         for (line, passthrough) in system.passthroughs.enumerated() {
-            let member = typeOf[passthrough.memberHandle] ?? passthrough.memberHandle
+            let member = machineOf[passthrough.memberHandle] ?? passthrough.memberHandle
             let input = WiredSystemSyntax.inputCaseName(passthrough.publicName)
-            let entry = "\(member).Machine.SystemActions().\(name(passthrough.name))"
+            let entry = "\(member).SystemActions().\(name(passthrough.name))"
             let unwrap = "{ if case .\(name(input))(let action) = $0 { action } else { nil } }"
             let publicName = name(passthrough.publicName), probe = "_Probe_\(line)_\(passthrough.publicName)"
-            actionCases.append("case \(name(input))(\(member).Machine.Action)")
+            actionCases.append("case \(name(input))(\(member).Action)")
             actionCases.append("public static let \(publicName) = SystemActions().\(publicName)._value")
             descriptions.append("""
             case .\(name(input))(let action): SwiftTLA._systemPassthroughDescription(\(String(reflecting: passthrough.publicName)), action)
@@ -96,7 +110,7 @@ extension SwiftBackend {
             """)
             effects.append("public static let \(publicName) = SwiftTLA._systemOutput(Effect(), \(entry))")
             payloads.append("""
-            public let \(publicName) = \(member).Machine.SystemEffects._Payload().\(name(passthrough.name))
+            public let \(publicName) = \(member).SystemEffects._Payload().\(name(passthrough.name))
             """)
             probes.append("public enum \(probe): SwiftTLA._SystemOutputProbe { public static let value = Effect.\(publicName) }")
             everyName.append("associatedtype \(publicName): SwiftTLA.SystemNameMark = \(probe).Kind._Unnamed")
@@ -104,13 +118,13 @@ extension SwiftBackend {
         // Every effect of every member is named once: a type of the member's `_EveryEffect` protocol with a type alias
         // for each name the wiring gives the member. Swift names an effect that it leaves out. A passed-through action
         // is one more alias, which the protocol does not ask for or has a default for.
-        let everyEffect = system.members.map { member in
+        let everyEffect = boxes.map { member in
             let names = system.wires.filter { $0.senderHandle == member.handle }.map(\.effect)
                 + system.passthroughs.filter { $0.memberHandle == member.handle }.map(\.name)
                 + system.ignored.filter { $0.memberHandle == member.handle }.flatMap(\.effects)
             return """
             /// Every effect of `\(member.handle)` is wired, passed through or ignored.
-            private enum \(name("_EveryEffectOf_" + member.handle)): \(member.typeName).Machine.SystemEffects._EveryEffect {
+            private enum \(name("_EveryEffectOf_" + member.handle)): \(member.machine).SystemEffects._EveryEffect {
                 \(names.map { "typealias \(name($0)) = SwiftTLA.SystemNamed" }.joined(separator: "\n"))
             }
             """
@@ -122,12 +136,12 @@ extension SwiftBackend {
         if overfill { ownProperties.append(PairedMachines.overfillCheckName) }
         if unaccepted { ownProperties.append(PairedMachines.unacceptedCheckName) }
         let propertyCases = ownProperties.map { "case \(name($0))" }
-            + system.members.map { "case \(name($0.handle))(\($0.typeName).Machine.Property)" }
+            + boxes.map { "case \(name($0.handle))(\($0.machine).Property)" }
 
-        let members = system.members.map { member in
+        let members = boxes.map { member in
             let role = name(member.handle), inside = name(WiredSystemSyntax.insideCaseName(member.handle))
             return """
-            SwiftTLA.SystemMember(\(member.typeName).self, role: \(String(reflecting: member.handle)),
+            SwiftTLA.SystemMember(\(member.machine).self, role: \(String(reflecting: member.handle)),
                 action: Action.\(inside),
                 memberAction: { action in
                     guard case .\(inside)(let memberAction) = action else { return nil }
@@ -145,9 +159,16 @@ extension SwiftBackend {
             return ".\(kind)(.\(name(claim.name)), name: \(String(reflecting: claim.name))) { $0.\(name(claim.name)) }"
         }
         func list(_ entries: [String]) -> String { entries.isEmpty ? "" : "\n" + entries.joined(separator: ",\n") + "\n" }
-        let loads = system.members.enumerated().map { position, member in
-            "_system.\(name(member.handle)) = try _models.model(\(position), as: \(member.typeName).self)"
+        // The author's struct: the own part's, with its own state, or a new one; then each member at its state.
+        let start = system.own == nil ? "\(typeName)()" : "try _models.model(0, as: \(typeName).\(ownMachineName).self)"
+        let loads = boxes.enumerated().filter { $0.element.handle != ownRole }.map { position, member in
+            "_system.\(name(member.handle)) = try _models.model(\(position), as: \(member.machine).self)"
         }
+        // The own part's actions and effects, as a `Wire` with an own end names them.
+        let ownTypes = system.own == nil ? "" : """
+            public typealias OwnAction = \(typeName).\(ownMachineName).Action
+            public typealias OwnEffect = \(typeName).\(ownMachineName).SystemEffects.Effect
+            """
 
         return """
         /// The machine of the system: checked, every order of its members' own steps and of the deliveries on its wires;
@@ -160,6 +181,7 @@ extension SwiftBackend {
         /// The system as `SystemMachine` runs it: its members, its wiring and its claims, in the order written.
         public enum \(specification): SwiftTLA.SystemSpecification {
             public typealias Model = \(typeName)
+            \(ownTypes)
 
             /// The system's effects, as a model holding it wires, passes through or ignores them: its passed-through
             /// effects, by their public names.
@@ -236,7 +258,7 @@ extension SwiftBackend {
 
             public static func load(_ _models: SwiftTLA.SystemModels) throws -> \(typeName) {
                 try SwiftTLA._buildAuthoredModel { () throws -> \(typeName) in
-                    var _system = \(typeName)()
+                    var _system = \(start)
                     \(loads.joined(separator: "\n"))
                     return _system
                 }

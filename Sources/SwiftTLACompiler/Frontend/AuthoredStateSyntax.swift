@@ -283,6 +283,11 @@ package struct AuthoredStateField {
                 type = .inferred(.int)
             } else if initial?.is(BooleanLiteralExprSyntax.self) == true {
                 type = .inferred(.bool)
+            } else if let call = initial?.as(FunctionCallExprSyntax.self), call.arguments.isEmpty {
+                // `var phone = Phone()` holds another model: a member, which only the wiring can hold.
+                throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type. "
+                    + "If '\(identifier.sourceIdentifierName)' holds another model, it is a member: "
+                    + "name it in the model's @Wiring.", source: binding)
             } else {
                 throw SourceParseDiagnostic(message: "Give the field a type or an initializer with an inferred type.", source: binding)
             }

@@ -134,6 +134,11 @@ extension ModelExpansion {
            let host = declaration.as(StructDeclSyntax.self) {
             return [AttributeSyntax(stringLiteral: "@SwiftTLA.WiringBuilder<\(host.name.text)>")]
         }
+        // The types of a model with members and an own part are the own part's. A model declared inside is a member.
+        if WiredSystemSyntax.recognizes(declaration), let own = (try? WiredSystemSyntax.read(declaration))?.own {
+            if let model = member.as(StructDeclSyntax.self), ModelSourceCompiler.modelAttribute(in: model) != nil { return [] }
+            return try expandMemberAttributes(of: node, attachedTo: own.view, providingAttributesFor: member)
+        }
         if let action = member.as(EnumDeclSyntax.self),
            let host = declaration.asProtocol(NamedDeclSyntax.self),
            ModelSourceCompiler.modelHeader(in: declaration)?.actions == action.name.text, let facts = declarationFacts(declaration) {
@@ -303,10 +308,19 @@ extension ModelExpansion {
             }
             return members
         }
-        // A system names its members through their types: its members are the members' generated machines.
+        // A model with members names them through their types: its machine runs the members' generated machines. Its
+        // own part, when it has one, is compiled as a model of its own, from the struct without its members.
         if WiredSystemSyntax.recognizes(declaration) {
             do {
-                return try SwiftBackend.systemMembers(of: declaration)
+                guard let system = try WiredSystemSyntax.read(declaration), let host = declaration.as(StructDeclSyntax.self)
+                else { return [] }
+                guard let own = system.own else {
+                    return try SwiftBackend.systemMembers(system, typeName: host.name.text, own: nil)
+                }
+                return try compiledMembers(of: node, model: own.view, declaration: declaration,
+                    includeSurface: includeSurface, in: context) { model in
+                    try SwiftBackend.systemMembers(system, typeName: host.name.text, own: model)
+                }
             } catch let diagnostic as SourceParseDiagnostic {
                 context.diagnose(parserDiagnostic(diagnostic, in: declaration))
                 return []
@@ -317,7 +331,17 @@ extension ModelExpansion {
                 message: ModelDiagnostic("model-instance-stored-state", message: ModelSourceCompiler.storedInstanceMessage)))
             return []
         }
-        let helpers = ModelSourceCompiler.helperOverloads(in: declaration)
+        return try compiledMembers(of: node, model: declaration, declaration: declaration, includeSurface: includeSurface,
+            in: context) { try SwiftBackend.members(for: $0) }
+    }
+
+    /// The members generated from `model`, compiled as a model: `declaration` itself, or the own part of a model with
+    /// members, whose offsets are the author's. `emit` writes the machine. A diagnostic is reported at `declaration`.
+    private static func compiledMembers(
+        of node: AttributeSyntax, model: some DeclGroupSyntax, declaration: some DeclGroupSyntax, includeSurface: Bool,
+        in context: any MacroExpansionContext, emit: (MacroCompilation) throws -> [DeclSyntax]
+    ) throws -> [DeclSyntax] {
+        let helpers = ModelSourceCompiler.helperOverloads(in: model)
         do {
             func location(from first: some SyntaxProtocol, through last: some SyntaxProtocol) -> String? {
                 guard let start = context.location(of: first, at: .afterLeadingTrivia, filePathMode: .filePath),
@@ -333,11 +357,11 @@ extension ModelExpansion {
                 return AuthoredBranchLocationSpelling.literal(file: path, line: line, column: column,
                     endLine: endLine, endColumn: endColumn, fileID: fileID)
             }
-            let model = try ModelSourceCompiler.parseAndVerify(declaration, linked: linked,
+            let compiled = try ModelSourceCompiler.parseAndVerify(model, linked: linked,
                 armLocation: { location(from: $0, through: $1) },
                 invariantLocation: { location(from: $0, through: $0) })
-            let surface = includeSurface ? try structModelDeclarations(of: node, declaration, in: context) : []
-            return try helpers + surface + SwiftBackend.members(for: model)
+            let surface = includeSurface ? try structModelDeclarations(of: node, model, in: context) : []
+            return try helpers + surface + emit(compiled)
         } catch let diagnostic as SourceParseDiagnostic {
             context.diagnose(parserDiagnostic(diagnostic, in: declaration))
             return helpers
@@ -556,9 +580,15 @@ extension ModelExpansion {
         attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol,
         conforming: Bool = true, systemMember: Bool = false
     ) throws -> [ExtensionDeclSyntax] {
-        // A wired model is a member of other models: its machine is its `Interleaving`.
+        // A wired model is a member of other models: its machine is its `Interleaving`. Its own part's machine loads
+        // the author's struct like a model's of `@Action` steps.
         if WiredSystemSyntax.recognizes(declaration) {
-            return systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
+            var extensions = systemMember ? [try ExtensionDeclSyntax("extension \(type): SwiftTLA.SystemMemberModel {}")] : []
+            if let own = (try? WiredSystemSyntax.read(declaration))?.own, declarationFacts(own.view)?.loadsAuthoredState == true,
+               let loading = try StructModelSyntax.read(own.view)?.loadingInitializer {
+                extensions.append(try ExtensionDeclSyntax("extension \(type) {\n\(raw: loading)\n}"))
+            }
+            return extensions
         }
         guard let facts = declarationFacts(declaration) else { return [] }
         var extensions: [ExtensionDeclSyntax] = []

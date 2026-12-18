@@ -3,13 +3,17 @@ import SwiftParser
 import SwiftSyntax
 import SwiftTLA
 
-/// Reads the members, the wiring and the claims of a system: a `@TLAModel` struct with one `@Wiring` property.
+/// Reads the members, the wiring, the claims and the own part of a model with a `@Wiring` property.
 ///
-/// A system has no state and no actions of its own. Its stored properties are its members: models declared anywhere,
-/// named by their types. Its wiring has three words: `Wire`, `Passthrough` and `Ignored`. The reader reads only the
-/// system's own syntax. What a member declares (its effects, its actions, their arguments) reaches the system through
-/// the member's generated types, and Swift checks each line against them: whether a passthrough names an action or an
-/// effect, and whether the wiring names every effect of every member. Its claims read the members' state.
+/// Its members are the stored properties that the wiring names by key path: models declared anywhere, named by their
+/// types. Everything else the struct declares (stored state, `@Action` methods, helpers, the effects in
+/// `@TLAModel(effects:)`) is its own part, one more box of the model, with the role `self`. The own part is compiled
+/// as a model of its own, from the struct with the members, the wiring and the claims blanked out (`Own.view`).
+///
+/// The wiring has three words: `Wire`, `Passthrough` and `Ignored`. A `Wire` may start at an effect of the model's
+/// own (`Wire(.alarm, to: \.phone, .ring)`) or end at an action of its own (`Wire(\.device, .low, to: .warn)`). The
+/// reader reads only the model's own syntax. What a member declares reaches the model through the member's generated
+/// types, and Swift checks each line against them. The claims read the whole struct: the own state and the members.
 package enum WiredSystemSyntax {
     package struct System {
         package struct Member {
@@ -31,16 +35,34 @@ package enum WiredSystemSyntax {
             package let declaration: VariableDeclSyntax
         }
 
+        /// The model's own state, actions and effects: the box `self`.
+        package struct Own {
+            /// The struct with its members, its wiring and its claims blanked out. Every source offset is the
+            /// author's, so a diagnostic of the own part points at the authored code.
+            package let view: StructDeclSyntax
+            /// The `@Action` methods, by Swift name, in the order written. Each is an input of the model.
+            package let actions: [String]
+            /// The effects the own part requests (`effects.name(...)`) that no `Wire` carries, in the order first
+            /// written. Each leaves the model under its own name.
+            package let outputs: [String]
+        }
+
         package let members: [Member]
         package let wires: [Wire]
+        /// The `Passthrough` lines, after one implicit passthrough of the box `self` for each own action and output.
         package let passthroughs: [Passthrough]
         package let ignored: [Ignored]
         package let claims: [Claim]
+        package let own: Own?
         /// The `@Wiring` property.
         package let source: Syntax
     }
 
-    /// One `Wire(\.sender, .effect, to: \.receiver, .action, unaccepted: .discard)` statement.
+    /// The role of the model's own part, as a box of its system: `self`.
+    package static let ownRole = "self"
+
+    /// One `Wire(\.sender, .effect, to: \.receiver, .action, unaccepted: .discard)` statement. An end without a key path
+    /// is the model's own: its `handle` is `ownRole`.
     package struct Wire {
         package let senderHandle: String
         package let effect: String
@@ -54,15 +76,17 @@ package enum WiredSystemSyntax {
         package let call: FunctionCallExprSyntax
     }
 
-    /// One `Passthrough(\.member, .name)` or `Passthrough(\.member, .name, as: "publicName")` statement. Only Swift
-    /// knows whether `name` is an action or an effect of the member.
+    /// One `Passthrough(\.member, .name)` or `Passthrough(\.member, .name, as: "publicName")` statement, or the
+    /// implicit passthrough of an own action or output of the model, whose `memberHandle` is `ownRole`. Only Swift
+    /// knows whether a written line's `name` is an action or an effect of the member.
     package struct Passthrough {
         package let memberHandle: String
         /// The member's action or effect.
         package let name: String
         /// The name of the system's action or effect: `name`, or the `as:` string.
         package let publicName: String
-        package let call: FunctionCallExprSyntax
+        /// The line, or the own action or effect it stands for.
+        package let source: Syntax
     }
 
     /// One `Ignored(\.member, .a, .b)` statement: effects of the member that the system drops.
@@ -90,14 +114,14 @@ package enum WiredSystemSyntax {
 
     /// The names `@TLAModel` declares in a system. A member's type with one of them would be hidden by it.
     private static let generatedNames: Set<String> = [
-        "Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem", "SystemActions"
+        "Action", "Property", "Model", "Machine", "Interleaving", "_SwiftTLASystem", "SystemActions", "OwnMachine"
     ]
 
     /// The names of the checks every system with wires has.
     package static let builtInCheckNames: Set<String> = [PairedMachines.overfillCheckName, PairedMachines.unacceptedCheckName]
 
-    private static let shapeMessage = "A system declares only its member models as `private(set) var name = Model()`, "
-        + "one @Wiring property, and @Invariant, @Reachable and @Temporal claims that read the members."
+    private static let shapeMessage = "A model with members declares each member as `private(set) var name = Model()` "
+        + "and names it in its one @Wiring property. Its other stored properties and its @Action methods are its own."
 
     /// The system written in `declaration`, or nil when it has no `@Wiring` property.
     package static func read(_ declaration: some DeclGroupSyntax) throws -> System? {
@@ -105,38 +129,31 @@ package enum WiredSystemSyntax {
         guard let system = declaration.as(StructDeclSyntax.self) else {
             throw SourceParseDiagnostic(message: "Declare a system as a struct holding its models.", source: declaration)
         }
-        var members: [System.Member] = [], claims: [System.Claim] = [], wirings: [VariableDeclSyntax] = []
+        // The stored properties a wiring line may name, the claims and the wiring. Everything else is the own part's.
+        var stored: [(variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String)] = []
+        var claims: [System.Claim] = [], wirings: [VariableDeclSyntax] = []
         for item in system.memberBlock.members {
-            if item.decl.is(StructDeclSyntax.self) || item.decl.is(EnumDeclSyntax.self) || item.decl.is(TypeAliasDeclSyntax.self) {
-                continue
-            }
-            if item.decl.is(FunctionDeclSyntax.self) || item.decl.is(InitializerDeclSyntax.self)
-                || item.decl.is(SubscriptDeclSyntax.self) {
-                throw SourceParseDiagnostic(message: "A system has no actions or methods of its own. " + shapeMessage,
-                    source: item.decl)
-            }
-            guard let variable = item.decl.as(VariableDeclSyntax.self), variable.bindings.count == 1,
-                  let binding = variable.bindings.first,
-                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName else {
-                throw SourceParseDiagnostic(message: shapeMessage, source: item.decl)
-            }
+            guard let variable = item.decl.as(VariableDeclSyntax.self) else { continue }
             if isWiring(variable) {
                 wirings.append(variable)
                 continue
             }
             if let kind = claimKind(variable) {
-                guard let body = singleExpression(binding) else {
-                    throw SourceParseDiagnostic(message: "Write the claim '\(name)' as one expression over the members.",
+                guard variable.bindings.count == 1, let binding = variable.bindings.first,
+                      let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName,
+                      let body = singleExpression(binding) else {
+                    throw SourceParseDiagnostic(message: "Write the claim as one expression over the model's state.",
                         source: variable)
                 }
                 claims.append(.init(kind: kind, name: name, body: body, declaration: variable))
                 continue
             }
-            members.append(try member(variable, binding: binding, name: name, in: system))
+            guard !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
+                  variable.bindings.count == 1, let binding = variable.bindings.first, binding.accessorBlock == nil,
+                  let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.sourceIdentifierName else { continue }
+            stored.append((variable, binding, name))
         }
-        guard let wiring = wirings.first, !members.isEmpty else {
-            throw SourceParseDiagnostic(message: shapeMessage, source: system.name)
-        }
+        guard let wiring = wirings.first else { return nil }
         // The system's own claims and its built-in checks share one property type. Swift keeps a claim's name apart
         // from the roles: both are properties of the system.
         for claim in claims where builtInCheckNames.contains(claim.name) {
@@ -150,24 +167,39 @@ package enum WiredSystemSyntax {
             throw SourceParseDiagnostic(message: "Write the wiring as the body of `@Wiring var wires: Wires<Self> { ... }`.",
                 source: wiring)
         }
-        let handles = Set(members.map(\.handle))
+        let handles = Set(stored.map(\.name))
         let qualifiers: Set<String> = ["Self", system.name.sourceIdentifierName]
-        var wires: [Wire] = [], passthroughs: [Passthrough] = [], ignored: [Ignored] = []
+        var wires: [Wire] = [], lines: [Passthrough] = [], ignored: [Ignored] = []
         for statement in statements {
             guard case .expr(let expression) = statement.item, let call = expression.as(FunctionCallExprSyntax.self) else {
                 throw SourceParseDiagnostic(message: lineMessage, source: statement)
             }
             switch call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text {
             case "Wire": wires.append(try wire(call, handles: handles, qualifiers: qualifiers))
-            case "Passthrough": passthroughs.append(try passthrough(call, handles: handles, qualifiers: qualifiers))
+            case "Passthrough": lines.append(try passthrough(call, handles: handles, qualifiers: qualifiers))
             case "Ignored": ignored.append(try ignoredEffects(call, handles: handles, qualifiers: qualifiers))
             default: throw SourceParseDiagnostic(message: lineMessage, source: statement)
             }
         }
+        // A member is a stored property that a line names. Any other stored property is own state.
+        let named = Set(wires.flatMap { [$0.senderHandle, $0.receiverHandle] } + lines.map(\.memberHandle)
+            + ignored.map(\.memberHandle))
+        let members = try stored.filter { named.contains($0.name) }.map {
+            try member($0.variable, binding: $0.binding, name: $0.name, in: system)
+        }
+        // The own part is the rest: not the members, the wiring, the claims, or the models declared inside.
+        let models = system.memberBlock.members.compactMap { $0.decl.as(StructDeclSyntax.self) }
+            .filter { ModelSourceCompiler.modelAttribute(in: $0) != nil }.map { Syntax($0).id }
+        let removed = Set(members.map(\.site.id) + [Syntax(wiring).id] + claims.map { Syntax($0.declaration).id } + models)
+        let own = try ownPart(of: system, members: members, removed: removed, wires: wires)
+        try checkOwnEnds(of: wires, own: own, in: system)
         if let wire = wires.first(where: { $0.actionOwner.map { generatedNames.contains($0.model) } == true }),
            let owner = wire.actionOwner {
             throw SourceParseDiagnostic(message: "Rename the model '\(owner.model)': a system declares its own '\(owner.model)'.",
                 source: wire.actionExpression)
+        }
+        guard !members.isEmpty else {
+            throw SourceParseDiagnostic(message: shapeMessage, source: system.name)
         }
         var wired: Set<String> = []
         for wire in wires where !wired.insert(wire.senderHandle + "." + wire.effect).inserted {
@@ -175,31 +207,38 @@ package enum WiredSystemSyntax {
                 + "is already wired.", source: wire.call)
         }
         // Every effect is named in exactly one line. A passthrough may name an action; naming it twice is an error too.
-        var named = wired
-        for line in passthroughs where !named.insert(line.memberHandle + "." + line.name).inserted {
+        var namedOnce = wired
+        for line in lines where !namedOnce.insert(line.memberHandle + "." + line.name).inserted {
             throw SourceParseDiagnostic(message: "'\(line.memberHandle).\(line.name)' is already named in the wiring. "
                 + "Name each effect in one Wire, Passthrough or Ignored line, and pass each action through once.",
-                source: line.call)
+                source: line.source)
         }
         for line in ignored {
-            for effect in line.effects where !named.insert(line.memberHandle + "." + effect).inserted {
+            for effect in line.effects where !namedOnce.insert(line.memberHandle + "." + effect).inserted {
                 throw SourceParseDiagnostic(message: "'\(line.memberHandle).\(effect)' is already named in the wiring. "
                     + "Name each effect in one Wire, Passthrough or Ignored line.", source: line.call)
             }
+        }
+        // The own actions and outputs are the model's under their own names, next to the passthroughs.
+        let ownLines = ownPassthroughs(own, in: system)
+        let ownNames = Set(ownLines.map(\.publicName))
+        for line in lines where ownNames.contains(line.publicName) {
+            throw SourceParseDiagnostic(message: "The name '\(line.publicName)' is an action or effect of "
+                + "'\(system.name.text)' itself. Give the passthrough another name with as: \"name\".", source: line.source)
         }
         // The public names share the system's `Action` with the deliveries.
         var publicNames = Set(wires.flatMap { wire in
             [PairedMachines.deliveryStepName(from: wire.senderHandle, effect: wire.effect)]
                 + (wire.unaccepted == .discard ? [PairedMachines.discardStepName(from: wire.senderHandle, effect: wire.effect)] : [])
         })
-        publicNames.formUnion(members.map { insideCaseName($0.handle) })
-        for line in passthroughs where !publicNames.insert(line.publicName).inserted
+        publicNames.formUnion(members.map { insideCaseName($0.handle) } + (own == nil ? [] : [insideCaseName(ownRole)]))
+        for line in ownLines + lines where !publicNames.insert(line.publicName).inserted
             || !publicNames.insert(inputCaseName(line.publicName)).inserted {
             throw SourceParseDiagnostic(message: "The name '\(line.publicName)' is used twice in '\(system.name.text)'. "
-                + "Give the passthrough another name with as: \"name\".", source: line.call)
+                + "Give the passthrough another name with as: \"name\".", source: line.source)
         }
-        return System(members: members, wires: wires, passthroughs: passthroughs, ignored: ignored, claims: claims,
-            source: Syntax(wiring))
+        return System(members: members, wires: wires, passthroughs: ownLines + lines, ignored: ignored, claims: claims,
+            own: own, source: Syntax(wiring))
     }
 
     /// The case of a system's `Action` that holds the member's action that the passthrough `publicName` passes through.
@@ -233,8 +272,7 @@ package enum WiredSystemSyntax {
     /// A stored property that holds one member model: `private(set) var phone = Phone()`.
     private static func member(_ variable: VariableDeclSyntax, binding: PatternBindingSyntax, name: String,
                                in system: StructDeclSyntax) throws -> System.Member {
-        let notState = "'\(name)' is not a member model. A system has no state of its own; "
-            + "its stored properties are its member models."
+        let notState = "'\(name)' is named in the wiring, so it is a member, but it does not hold a model."
         guard !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
               binding.accessorBlock == nil else {
             throw SourceParseDiagnostic(message: notState + " " + shapeMessage, source: variable)
@@ -345,7 +383,7 @@ package enum WiredSystemSyntax {
             }
             publicName = value
         }
-        return Passthrough(memberHandle: member, name: name, publicName: publicName, call: call)
+        return Passthrough(memberHandle: member, name: name, publicName: publicName, source: Syntax(call))
     }
 
     private static func ignoredEffects(_ call: FunctionCallExprSyntax, handles: Set<String>, qualifiers: Set<String>) throws
@@ -367,49 +405,22 @@ package enum WiredSystemSyntax {
         return Ignored(memberHandle: member, effects: effects, call: call)
     }
 
+    /// A wire between two members, `Wire(\.sender, .effect, to: \.receiver, .action)`, from a member to an action of
+    /// the model's own, `Wire(\.sender, .effect, to: .action)`, or from an effect of the model's own to a member,
+    /// `Wire(.effect, to: \.receiver, .action)`. Each may end with `unaccepted:`.
     private static func wire(_ call: FunctionCallExprSyntax, handles: Set<String>, qualifiers: Set<String>) throws -> Wire {
-        let form = "Wire(\\.sender, .effect, to: \\.receiver, .action)"
-        let arguments = Array(call.arguments)
+        let form = "Wire(\\.sender, .effect, to: \\.receiver, .action), Wire(\\.sender, .effect, to: .ownAction) or "
+            + "Wire(.ownEffect, to: \\.receiver, .action)"
+        var arguments = Array(call.arguments)
         if let lossy = arguments.first(where: { $0.label?.text == "lossy" }) {
             throw SourceParseDiagnostic(message: "Lossy wires are not supported yet: a wire delivers every message.",
                 source: lossy)
         }
-        guard arguments.count == 4 || arguments.count == 5, arguments[0].label == nil, arguments[1].label == nil,
-              arguments[2].label?.text == "to", arguments[3].label == nil,
-              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
-            throw SourceParseDiagnostic(message: "Write a wire as \(form).", source: call)
-        }
-        guard let sender = keyPathMember(arguments[0].expression, qualifiers: qualifiers), handles.contains(sender) else {
-            throw SourceParseDiagnostic(message: "Name the sending member with a key path to it: \\.member.", source: arguments[0])
-        }
-        guard let receiver = keyPathMember(arguments[2].expression, qualifiers: qualifiers), handles.contains(receiver) else {
-            throw SourceParseDiagnostic(message: "Name the receiving member with a key path to it: \\.member.",
-                source: arguments[2])
-        }
-        guard let effect = arguments[1].expression.as(MemberAccessExprSyntax.self), effect.base == nil,
-              effect.declName.argumentNames == nil else {
-            throw SourceParseDiagnostic(message: "Name the effect of '\(sender)' as .name.", source: arguments[1])
-        }
-        guard let action = arguments[3].expression.as(MemberAccessExprSyntax.self), action.declName.argumentNames == nil else {
-            throw SourceParseDiagnostic(message: "Name the receiver's action as .name, or as Model.Action.Delivery.name "
-                + "when it takes the effect's values.", source: arguments[3])
-        }
-        var owner: PairedSpecificationSyntax.Delivery.ActionOwner?
-        if let base = action.base {
-            guard let delivery = base.as(MemberAccessExprSyntax.self), delivery.declName.baseName.sourceIdentifierName == "Delivery",
-                  let actionType = delivery.base?.as(MemberAccessExprSyntax.self),
-                  let model = actionType.base?.as(DeclReferenceExprSyntax.self) else {
-                throw SourceParseDiagnostic(message: "Name the payload action as Receiver.Action.Delivery.name.", source: arguments[3])
-            }
-            owner = .init(model: model.baseName.sourceIdentifierName,
-                actionType: actionType.declName.baseName.sourceIdentifierName)
-        }
         var unaccepted = PairedMachines.Unaccepted.wait
-        if arguments.count == 5 {
-            guard arguments[4].label?.text == "unaccepted", let policy = arguments[4].expression.as(MemberAccessExprSyntax.self),
-                  policy.base == nil else {
+        if let last = arguments.last, last.label?.text == "unaccepted" {
+            guard let policy = last.expression.as(MemberAccessExprSyntax.self), policy.base == nil else {
                 throw SourceParseDiagnostic(message: "Write unaccepted: .discard, .fail or .wait, or leave it out to wait.",
-                    source: arguments[4])
+                    source: last)
             }
             switch policy.declName.baseName.text {
             case "discard": unaccepted = .discard
@@ -417,11 +428,219 @@ package enum WiredSystemSyntax {
             case "wait": unaccepted = .wait
             default:
                 throw SourceParseDiagnostic(message: "Write unaccepted: .discard, .fail or .wait, or leave it out to wait.",
-                    source: arguments[4])
+                    source: last)
             }
+            arguments.removeLast()
+        }
+        guard let to = arguments.firstIndex(where: { $0.label?.text == "to" }), (1...2).contains(to),
+              (1...2).contains(arguments.count - to), arguments.count <= 4,
+              arguments.indices.allSatisfy({ $0 == to || arguments[$0].label == nil }),
+              call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty else {
+            throw SourceParseDiagnostic(message: "Write a wire as \(form).", source: call)
+        }
+        var sender = ownRole
+        if to == 2 {
+            guard let member = keyPathMember(arguments[0].expression, qualifiers: qualifiers), handles.contains(member) else {
+                throw SourceParseDiagnostic(message: "Name the sending member with a key path to it: \\.member.",
+                    source: arguments[0])
+            }
+            sender = member
+        }
+        let effectArgument = arguments[to - 1]
+        guard let effect = effectArgument.expression.as(MemberAccessExprSyntax.self), effect.base == nil,
+              effect.declName.argumentNames == nil else {
+            throw SourceParseDiagnostic(message: "Name the effect of '\(sender)' as .name.", source: effectArgument)
+        }
+        var receiver = ownRole
+        if arguments.count - to == 2 {
+            guard let member = keyPathMember(arguments[to].expression, qualifiers: qualifiers), handles.contains(member) else {
+                throw SourceParseDiagnostic(message: "Name the receiving member with a key path to it: \\.member.",
+                    source: arguments[to])
+            }
+            receiver = member
+        }
+        guard sender != ownRole || receiver != ownRole else {
+            throw SourceParseDiagnostic(message: "A wire has a member at one end at least. Write it as \(form).", source: call)
+        }
+        let actionArgument = arguments[arguments.count - 1]
+        guard let action = actionArgument.expression.as(MemberAccessExprSyntax.self), action.declName.argumentNames == nil else {
+            throw SourceParseDiagnostic(message: "Name the receiver's action as .name, or as Model.Action.Delivery.name "
+                + "when it takes the effect's values.", source: actionArgument)
+        }
+        var owner: PairedSpecificationSyntax.Delivery.ActionOwner?
+        if let base = action.base {
+            guard let delivery = base.as(MemberAccessExprSyntax.self), delivery.declName.baseName.sourceIdentifierName == "Delivery",
+                  let actionType = delivery.base?.as(MemberAccessExprSyntax.self),
+                  let model = actionType.base?.as(DeclReferenceExprSyntax.self) else {
+                throw SourceParseDiagnostic(message: "Name the payload action as Receiver.Action.Delivery.name.",
+                    source: actionArgument)
+            }
+            owner = .init(model: model.baseName.sourceIdentifierName,
+                actionType: actionType.declName.baseName.sourceIdentifierName)
         }
         return Wire(senderHandle: sender, effect: effect.declName.baseName.sourceIdentifierName, receiverHandle: receiver,
             action: action.declName.baseName.sourceIdentifierName, actionOwner: owner, actionExpression: action,
             unaccepted: unaccepted, call: call)
+    }
+
+    /// The own part of `system`: the struct with `removed` (its members, its wiring and its claims) blanked out, its
+    /// actions and the effects it requests that no wire carries. Nil when nothing is left but helpers and types.
+    private static func ownPart(of system: StructDeclSyntax, members: [System.Member], removed: Set<SyntaxIdentifier>,
+                                wires: [Wire]) throws -> System.Own? {
+        let kept = Array(system.memberBlock.members).filter { !removed.contains($0.decl.id) }
+        let functions = kept.compactMap { $0.decl.as(FunctionDeclSyntax.self) }
+        let actions = functions.filter { StructModelSyntax.attribute(named: "Action", in: $0.attributes) != nil }
+        let steps = actions.count + functions.filter { StructModelSyntax.attribute(named: "Process", in: $0.attributes) != nil }.count
+        guard steps > 0 else {
+            if let field = kept.compactMap({ $0.decl.as(VariableDeclSyntax.self) }).first(where: isStoredInstance) {
+                throw SourceParseDiagnostic(message: "'\(field.bindings.first?.pattern.trimmedDescription ?? "")' is not named "
+                    + "in the wiring. A model that holds another model names it in its @Wiring; state of the model's own "
+                    + "changes only through @Action methods of its own.", source: field)
+            }
+            return nil
+        }
+        // Phase A: the own part reads and changes its own state only. A member is reached through the wiring.
+        let use = MemberUse(handles: Set(members.map(\.handle)))
+        for item in kept where !(item.decl.is(StructDeclSyntax.self) || item.decl.is(EnumDeclSyntax.self)
+            || item.decl.is(ClassDeclSyntax.self) || item.decl.is(ActorDeclSyntax.self)) {
+            use.walk(item)
+            if let found = use.found {
+                throw SourceParseDiagnostic(message: "An action of this model cannot use its member '\(found.handle)' yet; "
+                    + "wire to it or pass its action through.", source: found.site)
+            }
+        }
+        let requests = EffectRequests()
+        for item in kept where item.decl.is(FunctionDeclSyntax.self) || item.decl.is(VariableDeclSyntax.self)
+            || item.decl.is(InitializerDeclSyntax.self) {
+            requests.walk(item)
+        }
+        let names = actions.map(\.name.sourceIdentifierName)
+        let wired = Set(wires.filter { $0.senderHandle == ownRole }.map(\.effect))
+        if let both = names.first(where: { requests.found.contains($0) || wired.contains($0) }) {
+            throw SourceParseDiagnostic(message: "'\(both)' names both an action and an effect of '\(system.name.text)'. "
+                + "Rename one.", source: system.name)
+        }
+        return System.Own(view: try blanked(system, removing: removed), actions: names,
+            outputs: requests.found.filter { !wired.contains($0) })
+    }
+
+    /// The own actions and outputs, as passthroughs of the box `self` under their own names.
+    private static func ownPassthroughs(_ own: System.Own?, in system: StructDeclSyntax) -> [Passthrough] {
+        guard let own else { return [] }
+        return (own.actions + own.outputs).map {
+            Passthrough(memberHandle: ownRole, name: $0, publicName: $0, source: Syntax(system.name))
+        }
+    }
+
+    /// A wire's own end names the model's own part: an own action that exists, or an effect of a model with an own part.
+    private static func checkOwnEnds(of wires: [Wire], own: System.Own?, in system: StructDeclSyntax) throws {
+        for wire in wires where wire.senderHandle == ownRole || wire.receiverHandle == ownRole {
+            guard let own else {
+                throw SourceParseDiagnostic(message: "'\(system.name.text)' has no @Action methods of its own: "
+                    + "a wire has a member at each end.", source: wire.call)
+            }
+            if wire.receiverHandle == ownRole, !own.actions.contains(wire.action) {
+                throw SourceParseDiagnostic(message: "'\(wire.action)' is not an @Action method of '\(system.name.text)'.",
+                    source: wire.actionExpression)
+            }
+        }
+    }
+
+    private static func isStoredInstance(_ variable: VariableDeclSyntax) -> Bool {
+        !variable.modifiers.contains { $0.name.text == "static" || $0.name.text == "class" }
+            && variable.bindings.contains { $0.accessorBlock == nil }
+    }
+
+    /// `declaration` with the members `removed` replaced by blank space of the same bytes and lines.
+    private static func blanked(_ declaration: StructDeclSyntax, removing removed: Set<SyntaxIdentifier>) throws
+        -> StructDeclSyntax {
+        // The rewriter reads a copy of the tree, so it finds the members by where they start.
+        let starts = Set(declaration.memberBlock.members.compactMap { removed.contains($0.decl.id) ? $0.position : nil })
+        let root = Blanking(removed: starts).rewrite(declaration.root)
+        let start = declaration.positionAfterSkippingLeadingTrivia
+        var node = root.token(at: start).map(Syntax.init)
+        while let current = node {
+            if let view = current.as(StructDeclSyntax.self), view.positionAfterSkippingLeadingTrivia == start { return view }
+            node = current.parent
+        }
+        throw SourceParseDiagnostic(message: "Cannot read the model's own part.", source: declaration.name)
+    }
+
+    private final class Blanking: SyntaxRewriter {
+        private let removed: Set<AbsolutePosition>
+
+        init(removed: Set<AbsolutePosition>) {
+            self.removed = removed
+            super.init(viewMode: .sourceAccurate)
+        }
+
+        override func visit(_ node: MemberBlockSyntax) -> MemberBlockSyntax {
+            guard node.members.contains(where: { removed.contains($0.position) }) else { return super.visit(node) }
+            var pending = Trivia(), items: [MemberBlockItemSyntax] = []
+            for item in node.members {
+                if removed.contains(item.position) {
+                    pending += Self.blank(item.description)
+                    continue
+                }
+                var kept = item
+                kept.leadingTrivia = pending + kept.leadingTrivia
+                pending = Trivia()
+                items.append(kept)
+            }
+            var block = node.with(\.members, MemberBlockItemListSyntax(items))
+            block.rightBrace.leadingTrivia = pending + block.rightBrace.leadingTrivia
+            return block
+        }
+
+        /// Blank space that takes the same bytes and the same lines as `text`.
+        private static func blank(_ text: String) -> Trivia {
+            Trivia(pieces: text.utf8.map { byte in
+                switch byte {
+                case UInt8(ascii: "\n"): .newlines(1)
+                case UInt8(ascii: "\r"): .carriageReturns(1)
+                default: .spaces(1)
+                }
+            })
+        }
+    }
+
+    /// The first reference to a member in the code it walks: `phone`, `self.phone` or `\.phone`.
+    private final class MemberUse: SyntaxVisitor {
+        private let handles: Set<String>
+        private(set) var found: (handle: String, site: Syntax)?
+
+        init(handles: Set<String>) {
+            self.handles = handles
+            super.init(viewMode: .sourceAccurate)
+        }
+
+        override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+            let name = node.baseName.sourceIdentifierName
+            guard found == nil, handles.contains(name) else { return .visitChildren }
+            if let access = node.parent?.as(MemberAccessExprSyntax.self), access.declName.id == node.id,
+               access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind != .keyword(.self) {
+                return .visitChildren
+            }
+            found = (name, Syntax(node))
+            return .skipChildren
+        }
+    }
+
+    /// The effects the code it walks requests, `effects.name(...)`, by base name in the order first written.
+    private final class EffectRequests: SyntaxVisitor {
+        private(set) var found: [String] = []
+
+        init() {
+            super.init(viewMode: .sourceAccurate)
+        }
+
+        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+            if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+               member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "effects" {
+                let name = member.declName.baseName.sourceIdentifierName
+                if !found.contains(name) { found.append(name) }
+            }
+            return .visitChildren
+        }
     }
 }

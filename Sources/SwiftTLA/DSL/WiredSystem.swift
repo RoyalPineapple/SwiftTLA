@@ -30,6 +30,11 @@
 //
 // A wired model is itself a member of other models, to any depth: its actions are its passed-through actions, its
 // effects its passed-through effects, and the deliveries on its wires are steps it takes with no outside input.
+//
+// The same struct may have state, `@Action` methods and effects of its own next to its members: one more box, `self`.
+// Its own actions are inputs and its own effects that no wire carries are outputs, under their own names. A `Wire`
+// may end at an own action, `Wire(\.sensor, .lowBattery, to: .batteryWarning)`, or start at an own effect,
+// `Wire(.alarm, to: \.siren, .ring)`.
 
 /// An effect family that a wire can name: `@Effects` gives each family a static member for each of its effects.
 public protocol WiredEffects {
@@ -80,6 +85,36 @@ public struct Wire<System>: Sendable {
         to receiver: KeyPath<System, Receiver>, _ action: DeliveryAction<Receiver.Machine.Action, repeat each Value>,
         unaccepted: UnacceptedDelivery = .wait
     ) {}
+}
+
+/// The wires with an end at the model's own part: an effect of a member to an action of the model's own, and an effect of
+/// the model's own to an action of a member. `Spec` is the model's generated specification, which names its own actions
+/// and effects (`OwnAction`, `OwnEffect`): Swift finds it through the model's `Machine`.
+extension Wire where System: SystemMemberModel {
+    /// A wire to an own action without arguments: `Wire(\.device, .lowBattery, to: .batteryWarning)`.
+    public init<Sender: SystemMemberModel, Spec>(
+        _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect, to action: Spec.OwnAction,
+        unaccepted: UnacceptedDelivery = .wait
+    ) where System.Machine == SystemMachine<Spec> {}
+
+    /// A wire whose effect carries values to an own action with the same arguments in the same order:
+    /// `Wire(\.meter, .reading, to: Home.Action.Delivery.record)`.
+    public init<Sender: SystemMemberModel, Spec, each Value>(
+        _ sender: KeyPath<System, Sender>, _ effect: Sender.Machine.SystemEffects.Effect,
+        to action: DeliveryAction<Spec.OwnAction, repeat each Value>, unaccepted: UnacceptedDelivery = .wait
+    ) where System.Machine == SystemMachine<Spec> {}
+
+    /// A wire from an own effect to an action of a member without arguments: `Wire(.alarm, to: \.phone, .ring)`.
+    public init<Receiver: SystemMemberModel, Spec>(
+        _ effect: Spec.OwnEffect, to receiver: KeyPath<System, Receiver>, _ action: Receiver.Machine.Action,
+        unaccepted: UnacceptedDelivery = .wait
+    ) where System.Machine == SystemMachine<Spec> {}
+
+    /// A wire whose own effect carries values to an action of a member with the same arguments in the same order.
+    public init<Receiver: SystemMemberModel, Spec, each Value>(
+        _ effect: Spec.OwnEffect, to receiver: KeyPath<System, Receiver>,
+        _ action: DeliveryAction<Receiver.Machine.Action, repeat each Value>, unaccepted: UnacceptedDelivery = .wait
+    ) where System.Machine == SystemMachine<Spec> {}
 }
 
 /// A passthrough of a system: an action of a member becomes an action of the system, or an effect of a member an

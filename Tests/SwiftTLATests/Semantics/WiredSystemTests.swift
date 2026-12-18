@@ -218,7 +218,8 @@ struct WiredSystemTests {
     @Test("Checked by Swift: a member declared elsewhere with a @Process is not a system member")
     func outsideMemberWithProcess() throws {
         let result = try typeCheck(WiredSystemSourceFixture.source(outside: [Self.worker],
-            stored: WiredSystemSourceFixture.stored + "\nprivate(set) var worker = Worker()"))
+            stored: WiredSystemSourceFixture.stored + "\nprivate(set) var worker = Worker()",
+            wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.worker, .finish)"))
         #expect(result.status != 0, "\(result.output)")
         #expect(result.output.contains("SystemMemberModel"), "\(result.output)")
     }
@@ -360,22 +361,23 @@ struct WiredSystemTests {
             """), "An effect has at most one wire")
     }
 
-    @Test("Rule 8: a system has no state of its own")
-    func systemWithOwnState() {
+    @Test("A stored property that no wiring line names, in a model without actions of its own, is reported")
+    func storedPropertyWithoutAction() {
         expectDiagnostic(WiredSystemSourceFixture.source(
-            stored: WiredSystemSourceFixture.stored + "\nprivate(set) var count = 0"), "is not a member model")
+            stored: WiredSystemSourceFixture.stored + "\nprivate(set) var count = 0"), "'count' is not named in the wiring")
     }
 
-    @Test("Rule 8: a system has no actions of its own")
-    func systemWithOwnAction() {
-        expectDiagnostic(WiredSystemSourceFixture.source(extra: "@Action mutating func reset() {}"),
-                         "no actions or methods of its own")
+    @Test("Own state and actions next to the members compile as the model's own part")
+    func ownStateAndAction() {
+        expectDiagnostic(WiredSystemSourceFixture.source(stored: WiredSystemSourceFixture.stored + "\nprivate(set) var count = 0",
+            extra: "@Action mutating func reset() { count = 0 }"), "is not supported yet")
     }
 
     @Test("Members in a dictionary are not supported yet")
     func dictionaryMembers() {
         expectDiagnostic(WiredSystemSourceFixture.source(
-            stored: WiredSystemSourceFixture.stored + "\nprivate(set) var phones: [Int: Phone] = [:]"),
+            stored: WiredSystemSourceFixture.stored + "\nprivate(set) var phones: [Int: Phone] = [:]",
+            wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.phones, .tapPair)"),
             "Members stored in a collection")
     }
 
@@ -391,7 +393,8 @@ struct WiredSystemTests {
     func memberWithProcess() {
         expectDiagnostic(WiredSystemSourceFixture.source(
             models: [WiredSystemSourceFixture.phone, WiredSystemSourceFixture.device, Self.worker],
-            stored: WiredSystemSourceFixture.stored + "\nprivate(set) var worker = Worker()"),
+            stored: WiredSystemSourceFixture.stored + "\nprivate(set) var worker = Worker()",
+            wires: WiredSystemSourceFixture.wires + "\nPassthrough(\\.worker, .finish)"),
             "A member with a @Process is not supported in a system yet")
     }
 
