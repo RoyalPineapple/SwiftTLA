@@ -8,19 +8,19 @@ import SwiftTLACompilerSupport
 ///
 /// The result is the input of the combining pass, `PairedMachines.combined()`.
 package enum PairedModelSource {
-    /// A pair as its declaration states it: the input of the combining pass, and each member's own declarations.
+    /// A pair or a system as its declaration states it: the input of the combining pass, and each member's own
+    /// declarations, in the order of `machines.members`.
     struct Reading {
         let machines: PairedMachines
-        let first: Member
-        let second: Member
+        let members: [Member]
         let ownInvariantLocations: [String: String]
 
-        /// The enums of both members. A type of the pair is named through its model: `Asker.Phase`.
-        var enums: [SourceEnum] { first.enums + second.enums }
+        /// The enums of every member. A type of the composition is named through its model: `Asker.Phase`.
+        var enums: [SourceEnum] { members.flatMap(\.enums) }
 
         var invariantLocations: [String: String] {
             var locations = ownInvariantLocations
-            for member in [first, second] {
+            for member in members {
                 for (name, location) in member.model.parsed.invariantLocations {
                     locations[PairedMachines.stepName(role: member.handle, label: name)] = location
                 }
@@ -37,6 +37,9 @@ package enum PairedModelSource {
 
     static func read(in declaration: some DeclGroupSyntax, linked: LinkedDeclarations,
                      invariantLocation: ((Syntax) -> String?)? = nil) throws -> Reading? {
+        if let system = try WiredSystemSyntax.read(declaration) {
+            return try readSystem(system, in: declaration, linked: linked, invariantLocation: invariantLocation)
+        }
         let members = declaration.memberBlock.members
         guard let specification = try PairedSpecificationSyntax.find(in: members) else { return nil }
         guard let pairDeclaration = declaration.as(StructDeclSyntax.self) else {
@@ -64,68 +67,9 @@ package enum PairedModelSource {
             }
             let delivery = try PairedSpecificationSyntax.delivery(call, in: specification)
             let fromFirst = delivery.senderHandle == first.handle
-            let sender = fromFirst ? first : second, receiver = fromFirst ? second : first
-            guard sender.model.source.effects != nil else {
-                throw SourceParseDiagnostic(message: "'\(sender.typeName)' declares no effects, so it has nothing to deliver.",
-                    source: call)
-            }
-            guard let actions = receiver.model.source.header?.actions,
-                  let declared = receiver.model.sourceMetadata.enums.first(where: {
-                      $0.typeName == actions || $0.typeName == actions + ".Label"
-                  }) else {
-                throw SourceParseDiagnostic(message: "'\(receiver.typeName)' registers no actions, so it cannot take a message.",
-                    source: call)
-            }
-            guard case .string(let label)? = declared.value(named: delivery.action) else {
-                throw SourceParseDiagnostic(
-                    message: "'\(delivery.action)' is not an action of '\(receiver.typeName)'. Its actions: "
-                        + declared.cases.map(\.name).joined(separator: ", ") + ".",
-                    source: call)
-            }
-            let receiverStep = receiver.specification.sourceAtomicSteps.first { $0.model.label.name == label }
-            let hasPayload = receiverStep?.bindings.isEmpty == false
-            let actionDeclaration = receiver.model.members.lazy.compactMap { $0.decl.as(EnumDeclSyntax.self) }
-                .first { $0.name.sourceIdentifierName == actions }
-            let allowsPayloadReference = hasPayload && actionDeclaration.map { action in
-                SourceDeclarationTypes.payloadDeliveryCases(in: action).contains { $0.name.sourceIdentifierName == delivery.action }
-            } == true
-            if let owner = delivery.actionOwner {
-                guard owner.model == receiver.typeName, !localNames.contains(owner.model),
-                      owner.actionType == actions else {
-                    throw SourceParseDiagnostic(message: "Name a payload action of '\(receiver.typeName).\(actions)'.", source: call)
-                }
-                guard allowsPayloadReference else {
-                    throw SourceParseDiagnostic(message: "'\(delivery.action)' is not a generated payload action of '\(receiver.typeName)'.",
-                        source: call)
-                }
-            } else if hasPayload {
-                guard allowsPayloadReference else {
-                    throw SourceParseDiagnostic(message: "This receiver action has no generated payload reference.",
-                        source: delivery.actionExpression, expected: "a generated payload delivery reference",
-                        nextSafeAction: "Declare one unambiguous receiver @Action method.")
-                }
-                let receiverName = try nativeSourceIdentifier(receiver.typeName)
-                let qualifier = receiverName + "." + (try nativeSourceIdentifier(actions))
-                let action = try nativeSourceIdentifier(delivery.action)
-                let spelling = delivery.actionExpression.trimmedDescription
-                let reference = "\(qualifier).Delivery.\(action)"
-                let replacement = spelling == "\(qualifier).\(action)" || spelling == ".\(action)" ? reference : nil
-                throw SourceParseDiagnostic(message: "A payload wire requires the generated delivery reference.",
-                    source: delivery.actionExpression, expected: reference, nextSafeAction: "Replace this reference with \(reference).",
-                    replacementExpression: replacement)
-            } else if let base = delivery.actionExpression.base {
-                // A qualified member expression can compute a different action despite sharing a case name.
-                // Bind the qualifier to the receiver declaration before using that name.
-                guard let path = ParserSession.sourceTypePath(base), let root = path.first, !localNames.contains(root),
-                      path.dropLast().last == receiver.typeName,
-                      path.last == actions,
-                      pairQualifiers.contains(Array(path.dropLast(2))) else {
-                    let receiverType = "\(receiver.typeName).\(actions)"
-                    throw SourceParseDiagnostic(message: "Name a declared payload-free action of '\(receiverType)'.",
-                        source: delivery.actionExpression, expected: "a case of \(receiverType)",
-                        nextSafeAction: "Use a contextual action case or qualify it with '\(receiverType)'.")
-                }
-            }
+            let label = try receiverStep(delivery.action, owner: delivery.actionOwner,
+                expression: delivery.actionExpression, from: fromFirst ? first : second, to: fromFirst ? second : first,
+                localNames: localNames, qualifiers: pairQualifiers, at: call)
             wires.append(.init(from: fromFirst ? .first : .second, effect: delivery.effect, action: label,
                 unaccepted: delivery.discardsUnaccepted ? .discard : .fail))
         }
@@ -133,13 +77,135 @@ package enum PairedModelSource {
             first: .init(role: first.handle, model: first.specification),
             second: .init(role: second.handle, model: second.specification),
             wires: wires, capacity: specification.capacity ?? PairedMachines.defaultCapacity)
-        let read = try Rules(specification: specification, first: first, second: second, quiet: wired.isQuiet,
+        let read = try Rules(specification: specification, members: [first, second], quiet: wired.isQuiet,
             linked: linked, invariantLocation: invariantLocation)
-        return Reading(machines: PairedMachines(name: wired.name, first: wired.first, second: wired.second,
-            wires: wired.wires, capacity: wired.capacity, invariants: read.invariants,
+        return Reading(machines: wired.with(invariants: read.invariants,
             reachabilityProperties: read.reachabilityProperties, temporalProperties: read.temporalProperties,
             ruleLibraryInstances: read.libraryInstances),
-            first: first, second: second, ownInvariantLocations: read.invariantLocations)
+            members: [first, second], ownInvariantLocations: read.invariantLocations)
+    }
+
+    /// The label of the receiver's step that `action` names, after the checks that the name binds to the receiver.
+    private static func receiverStep(_ action: String, owner: PairedSpecificationSyntax.Delivery.ActionOwner?,
+                                     expression: MemberAccessExprSyntax, from sender: Member, to receiver: Member,
+                                     localNames: Set<String>, qualifiers: Set<[String]>,
+                                     at call: some SyntaxProtocol) throws -> String {
+        guard sender.model.source.effects != nil else {
+            throw SourceParseDiagnostic(message: "'\(sender.typeName)' declares no effects, so it has nothing to deliver.",
+                source: call)
+        }
+        guard let actions = receiver.model.source.header?.actions,
+              let declared = receiver.model.sourceMetadata.enums.first(where: {
+                  $0.typeName == actions || $0.typeName == actions + ".Label"
+              }) else {
+            throw SourceParseDiagnostic(message: "'\(receiver.typeName)' registers no actions, so it cannot take a message.",
+                source: call)
+        }
+        guard case .string(let label)? = declared.value(named: action) else {
+            throw SourceParseDiagnostic(
+                message: "'\(action)' is not an action of '\(receiver.typeName)'. Its actions: "
+                    + declared.cases.map(\.name).joined(separator: ", ") + ".",
+                source: call)
+        }
+        let receiverStep = receiver.specification.sourceAtomicSteps.first { $0.model.label.name == label }
+        let hasPayload = receiverStep?.bindings.isEmpty == false
+        let actionDeclaration = receiver.model.members.lazy.compactMap { $0.decl.as(EnumDeclSyntax.self) }
+            .first { $0.name.sourceIdentifierName == actions }
+        let allowsPayloadReference = hasPayload && actionDeclaration.map { declaration in
+            SourceDeclarationTypes.payloadDeliveryCases(in: declaration).contains { $0.name.sourceIdentifierName == action }
+        } == true
+        if let owner {
+            guard owner.model == receiver.typeName, !localNames.contains(owner.model),
+                  owner.actionType == actions else {
+                throw SourceParseDiagnostic(message: "Name a payload action of '\(receiver.typeName).\(actions)'.", source: call)
+            }
+            guard allowsPayloadReference else {
+                throw SourceParseDiagnostic(message: "'\(action)' is not a generated payload action of '\(receiver.typeName)'.",
+                    source: call)
+            }
+        } else if hasPayload {
+            guard allowsPayloadReference else {
+                throw SourceParseDiagnostic(message: "This receiver action has no generated payload reference.",
+                    source: expression, expected: "a generated payload delivery reference",
+                    nextSafeAction: "Declare one unambiguous receiver @Action method.")
+            }
+            let receiverName = try nativeSourceIdentifier(receiver.typeName)
+            let qualifier = receiverName + "." + (try nativeSourceIdentifier(actions))
+            let name = try nativeSourceIdentifier(action)
+            let spelling = expression.trimmedDescription
+            let reference = "\(qualifier).Delivery.\(name)"
+            let replacement = spelling == "\(qualifier).\(name)" || spelling == ".\(name)" ? reference : nil
+            throw SourceParseDiagnostic(message: "A payload wire requires the generated delivery reference.",
+                source: expression, expected: reference, nextSafeAction: "Replace this reference with \(reference).",
+                replacementExpression: replacement)
+        } else if let base = expression.base {
+            // A qualified member expression can compute a different action despite sharing a case name.
+            // Bind the qualifier to the receiver declaration before using that name.
+            guard let path = ParserSession.sourceTypePath(base), let root = path.first, !localNames.contains(root),
+                  path.dropLast().last == receiver.typeName,
+                  path.last == actions,
+                  qualifiers.contains(Array(path.dropLast(2))) else {
+                let receiverType = "\(receiver.typeName).\(actions)"
+                throw SourceParseDiagnostic(message: "Name a declared payload-free action of '\(receiverType)'.",
+                    source: expression, expected: "a case of \(receiverType)",
+                    nextSafeAction: "Use a contextual action case or qualify it with '\(receiverType)'.")
+            }
+        }
+        return label
+    }
+
+    // MARK: Systems
+
+    /// A system: its nested models, its wires and its claims. Each wire is checked alone, so that a problem is
+    /// reported at the wire that has it.
+    private static func readSystem(_ system: WiredSystemSyntax.System, in declaration: some DeclGroupSyntax,
+                                   linked: LinkedDeclarations, invariantLocation: ((Syntax) -> String?)?) throws -> Reading {
+        guard let systemDeclaration = declaration.as(StructDeclSyntax.self) else {
+            throw SourceParseDiagnostic(message: "Declare a system as a struct holding its models.", source: system.source)
+        }
+        let name = systemDeclaration.name.text
+        let declarations = systemDeclaration.memberBlock.members
+        let members = try system.members.map {
+            try member($0.typeName, handle: $0.handle, in: declarations, pair: name, site: $0.site, linked: linked,
+                invariantLocation: invariantLocation)
+        }
+        let index = Dictionary(uniqueKeysWithValues: members.enumerated().map { ($0.element.handle, $0.offset) })
+        let qualified = SourceTypeResolver.qualifiedName(of: systemDeclaration).split(separator: ".").map(String.init)
+        let qualifiers: Set<[String]> = [[], ["Self"], [name], qualified]
+        var wires: [PairedMachines.Wire] = [], seen: Set<String> = []
+        for wire in system.wires {
+            guard let sender = index[wire.senderHandle], let receiver = index[wire.receiverHandle] else {
+                throw SourceParseDiagnostic(message: "Wire two members of '\(name)'.", source: wire.call)
+            }
+            let key = wire.senderHandle + "." + wire.effect
+            guard seen.insert(key).inserted else {
+                throw SourceParseDiagnostic(message: "An effect has at most one wire: '\(key)' is already wired.",
+                    source: wire.call)
+            }
+            let label = try receiverStep(wire.action, owner: wire.actionOwner, expression: wire.actionExpression,
+                from: members[sender], to: members[receiver], localNames: [], qualifiers: qualifiers, at: wire.call)
+            wires.append(.init(from: sender, effect: wire.effect, to: receiver, action: label, unaccepted: wire.unaccepted))
+        }
+        let unwired = PairedMachines(name: name, shape: .system,
+            members: members.map { .init(role: $0.handle, model: $0.specification) }, wires: [])
+        // A member the system cannot combine is reported before its wires.
+        _ = try unwired.combined()
+        let wired = PairedMachines(name: name, shape: .system, members: unwired.members, wires: wires)
+        for (position, wire) in system.wires.enumerated() {
+            do {
+                try wired.checkWire(at: position)
+            } catch let failure as CompilationDiagnostic {
+                throw SourceParseDiagnostic(message: "This wire cannot be delivered: \(failure.actual). "
+                    + "Expected \(failure.expected). \(failure.nextSafeAction)", source: wire.call,
+                    expected: failure.expected, actual: failure.actual, nextSafeAction: failure.nextSafeAction)
+            }
+        }
+        let claims = try SystemClaims(system: system, members: members, quiet: wired.isQuiet, linked: linked,
+            invariantLocation: invariantLocation)
+        return Reading(machines: wired.with(invariants: claims.invariants,
+            reachabilityProperties: claims.reachabilityProperties, temporalProperties: claims.temporalProperties,
+            ruleLibraryInstances: claims.libraryInstances),
+            members: members, ownInvariantLocations: claims.invariantLocations)
     }
 
     // MARK: Rules over both machines
@@ -160,53 +226,19 @@ package enum PairedModelSource {
         var temporalProperties: [NamedTemporal] = []
         var libraryInstances: [FormalModuleInstance] = []
 
-        init(specification: PairedSpecificationSyntax.Specification, first: Member, second: Member, quiet: StateExpr,
+        init(specification: PairedSpecificationSyntax.Specification, members: [Member], quiet: StateExpr,
              linked: LinkedDeclarations, invariantLocation: ((Syntax) -> String?)?) throws {
-            // The two models may each declare a type with the same name, so the pair names a type through its model.
-            let handles = [first.handle, second.handle, specification.linkHandle]
-            let parser = ParserSession(sourceTypes: SourceTypeMetadata(enums: first.enums + second.enums),
-                importedModules: linked.modules, linkedLibraries: ParserSession.readLinkedLibraries(linked.librarySources),
-                scope: .empty.extending(bindings: handles.map { ($0, .variable($0)) }))
-            var scope = ParserSession.TypedFacadeScope.empty
-                .extending(binding: PairedModelSource.bindingName(specification.linkHandle, "isQuiet"), to: quiet, shape: .bool)
-            var known = quiet.freeVariableNames
-            for member in [first, second] {
-                for entry in member.model.parsed.authoredStateFields {
-                    let shape: CompiledValueType
-                    switch entry.type {
-                    case .int, .bool, .string: shape = entry.type
-                    case .named(let name) where member.model.sourceMetadata.enums.contains(where: { $0.typeName == name }):
-                        shape = .named(member.typeName + "." + name)
-                    default: continue
-                    }
-                    let variable = PairedMachines.variableName(role: member.handle, field: entry.field.name)
-                    known.insert(variable)
-                    scope = scope.extending(binding: PairedModelSource.bindingName(member.handle, entry.field.name),
-                        to: .variable(variable), shape: shape)
-                }
-            }
-            let rewriter = HandleRewriter(machines: [first.handle, second.handle], link: specification.linkHandle)
+            let reader = ClaimReader(members: members, link: specification.linkHandle, quiet: quiet,
+                readsThroughState: true, linked: linked)
+            let parser = reader.parser
+            var scope = reader.scope
+            let rewriter = reader.rewriter
             guard let rewritten = rewriter.rewrite(specification.statements).as(CodeBlockItemListSyntax.self),
                   rewritten.count == specification.statements.count else {
                 throw SourceParseDiagnostic(message: "The pair's body could not be read.", source: specification.source)
             }
             func value(_ expression: ExprSyntax, at source: some SyntaxProtocol) throws -> StateExpr {
-                let decoded = parser.decodeTypedFacadeValue(expression, scope: scope)
-                if let diagnostic = parser.linkedLibraryDiagnostic { throw diagnostic }
-                guard let value = decoded else {
-                    throw SourceParseDiagnostic(
-                        message: parser.algorithmParseFailure ?? "A rule of a pair reads Int, Bool, String and enum state fields "
-                            + "of the two machines, link.isQuiet and earlier let bindings.",
-                        source: source)
-                }
-                // The decoder reads an unbound name as a variable. A rule may name the pair's state only.
-                if let unknown = value.freeVariableNames.subtracting(known).min() {
-                    throw SourceParseDiagnostic(
-                        message: "'\(unknown.replacingOccurrences(of: "__pair_", with: ""))' is not a state field of the pair "
-                            + "that a rule can read.",
-                        source: source)
-                }
-                return value
+                try reader.value(expression, scope: scope, at: source)
             }
             for (source, item) in zip(specification.statements, rewritten) {
                 if PairedSpecificationSyntax.deliveryCall(source) != nil { continue }
@@ -263,24 +295,135 @@ package enum PairedModelSource {
         }
     }
 
-    /// Replaces `machine.state.field` and `link.isQuiet` with one name each.
+    /// What reads a claim of a pair or a system: the parser, and the names bound to the members' state fields.
+    ///
+    /// A claim reads `machine.state.field` in a pair and `member.field` in a system, and `link.isQuiet` in a pair.
+    /// Each is rewritten to one name and bound to the combined model's variable, so that the expression decoder for a
+    /// single model reads the claim unchanged.
+    private struct ClaimReader {
+        let parser: ParserSession
+        let scope: ParserSession.TypedFacadeScope
+        let rewriter: HandleRewriter
+        private let known: Set<String>
+
+        init(members: [Member], link: String?, quiet: StateExpr, readsThroughState: Bool, linked: LinkedDeclarations) {
+            // The members may each declare a type with the same name, so a claim names a type through its model.
+            let handles = members.map(\.handle) + (link.map { [$0] } ?? [])
+            parser = ParserSession(sourceTypes: SourceTypeMetadata(enums: members.flatMap(\.enums)),
+                importedModules: linked.modules, linkedLibraries: ParserSession.readLinkedLibraries(linked.librarySources),
+                scope: .empty.extending(bindings: handles.map { ($0, .variable($0)) }))
+            var scope = ParserSession.TypedFacadeScope.empty
+            var known = quiet.freeVariableNames
+            if let link {
+                scope = scope.extending(binding: PairedModelSource.bindingName(link, "isQuiet"), to: quiet, shape: .bool)
+            }
+            for member in members {
+                for entry in member.model.parsed.authoredStateFields {
+                    let shape: CompiledValueType
+                    switch entry.type {
+                    case .int, .bool, .string: shape = entry.type
+                    case .named(let name) where member.model.sourceMetadata.enums.contains(where: { $0.typeName == name }):
+                        shape = .named(member.typeName + "." + name)
+                    default: continue
+                    }
+                    let variable = PairedMachines.variableName(role: member.handle, field: entry.field.name)
+                    known.insert(variable)
+                    scope = scope.extending(binding: PairedModelSource.bindingName(member.handle, entry.field.name),
+                        to: .variable(variable), shape: shape)
+                }
+            }
+            self.scope = scope
+            self.known = known
+            rewriter = HandleRewriter(machines: Set(members.map(\.handle)), link: link, readsThroughState: readsThroughState)
+        }
+
+        /// The value of a rewritten expression. It may read the members' state only.
+        func value(_ expression: ExprSyntax, scope: ParserSession.TypedFacadeScope, at source: some SyntaxProtocol)
+            throws -> StateExpr {
+            let decoded = parser.decodeTypedFacadeValue(expression, scope: scope)
+            if let diagnostic = parser.unorderedFirstDiagnostic ?? parser.linkedLibraryDiagnostic { throw diagnostic }
+            guard let value = decoded else {
+                throw SourceParseDiagnostic(
+                    message: parser.algorithmParseFailure ?? "A claim reads Int, Bool, String and enum state fields "
+                        + "of the machines, and earlier let bindings.",
+                    source: source)
+            }
+            try requireKnown(value.freeVariableNames, at: source)
+            return value
+        }
+
+        /// The decoder reads an unbound name as a variable. A claim may name the composition's state only.
+        func requireKnown(_ names: Set<String>, at source: some SyntaxProtocol) throws {
+            if let unknown = names.subtracting(known).min() {
+                throw SourceParseDiagnostic(
+                    message: "'\(unknown.replacingOccurrences(of: "__pair_", with: ""))' is not a state field of the pair "
+                        + "that a rule can read.",
+                    source: source)
+            }
+        }
+    }
+
+    /// The claims of a system: `@Invariant`, `@Reachable` and `@Temporal` properties that read `member.field`.
+    private struct SystemClaims {
+        var invariants: [NamedStatePredicate] = []
+        var invariantLocations: [String: String] = [:]
+        var reachabilityProperties: [NamedStatePredicate] = []
+        var temporalProperties: [NamedTemporal] = []
+        var libraryInstances: [FormalModuleInstance] = []
+
+        init(system: WiredSystemSyntax.System, members: [Member], quiet: StateExpr, linked: LinkedDeclarations,
+             invariantLocation: ((Syntax) -> String?)?) throws {
+            let reader = ClaimReader(members: members, link: nil, quiet: quiet, readsThroughState: false, linked: linked)
+            for claim in system.claims {
+                let body = reader.rewriter.rewrite(claim.body).as(ExprSyntax.self) ?? claim.body
+                switch claim.kind {
+                case .invariant:
+                    invariants.append(.init(name: claim.name, body: try reader.value(body, scope: reader.scope, at: claim.declaration),
+                        reference: .init(name: claim.name)))
+                    if let location = invariantLocation?(Syntax(claim.declaration)) {
+                        invariantLocations[claim.name] = location
+                    }
+                case .reachable:
+                    reachabilityProperties.append(.init(name: claim.name,
+                        body: try reader.value(body, scope: reader.scope, at: claim.declaration), reference: .init(name: claim.name)))
+                case .temporal:
+                    guard let condition = reader.parser.decodeTemporalCondition(body, scope: reader.scope) else {
+                        if let diagnostic = reader.parser.unorderedFirstDiagnostic ?? reader.parser.linkedLibraryDiagnostic { throw diagnostic }
+                        throw SourceParseDiagnostic(message: reader.parser.algorithmParseFailure
+                            ?? "Write one temporal formula over the members, such as `.leadsTo(a, b)`.", source: claim.declaration)
+                    }
+                    try reader.requireKnown(Set(condition.predicates.flatMap(\.freeVariableNames)), at: claim.declaration)
+                    temporalProperties.append(NamedTemporal(name: claim.name, expr: condition, bindings: [],
+                        reference: .init(name: claim.name)))
+                }
+            }
+            libraryInstances = try reader.parser.linkedLibraryInstances()
+        }
+    }
+
+    /// Replaces `machine.state.field` (or `member.field` in a system) and `link.isQuiet` with one name each.
     private final class HandleRewriter: SyntaxRewriter {
         private let machines: Set<String>
-        private let link: String
+        private let link: String?
+        private let readsThroughState: Bool
 
-        init(machines: Set<String>, link: String) {
+        init(machines: Set<String>, link: String?, readsThroughState: Bool) {
             self.machines = machines
             self.link = link
+            self.readsThroughState = readsThroughState
             super.init()
         }
 
         override func visit(_ node: MemberAccessExprSyntax) -> ExprSyntax {
             let member = node.declName.baseName.sourceIdentifierName
             var handle: String?
-            if let state = node.base?.as(MemberAccessExprSyntax.self), state.declName.baseName.text == "state",
+            if readsThroughState, let state = node.base?.as(MemberAccessExprSyntax.self), state.declName.baseName.text == "state",
                let machine = state.base?.as(DeclReferenceExprSyntax.self)?.baseName.text, machines.contains(machine) {
                 handle = machine
-            } else if member == "isQuiet", node.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == link {
+            } else if !readsThroughState, let machine = node.base?.as(DeclReferenceExprSyntax.self)?.baseName.text,
+                      machines.contains(machine) {
+                handle = machine
+            } else if let link, member == "isQuiet", node.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == link {
                 handle = link
             }
             guard let handle else { return super.visit(node) }

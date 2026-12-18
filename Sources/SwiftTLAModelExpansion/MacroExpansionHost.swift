@@ -94,6 +94,7 @@ package enum MacroExpansionHost {
         "Constraint": MacroSpec(type: FormalNameMacro.self),
         "ActionConstraint": MacroSpec(type: FormalNameMacro.self),
         "Temporal": MacroSpec(type: FormalNameMacro.self),
+        "Wiring": MacroSpec(type: FormalNameMacro.self),
         "Fairness": MacroSpec(type: FormalNameMacro.self),
         "Fair": MacroSpec(type: FormalNameMacro.self),
         "Unfair": MacroSpec(type: FormalNameMacro.self),

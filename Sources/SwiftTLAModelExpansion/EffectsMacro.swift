@@ -119,6 +119,10 @@ extension EffectsExpansion {
             }
             """)
         }
+        // A wire names an effect by its base name. Two effects with one base name share the member, and the reader
+        // reports the wire that names it as ambiguous.
+        var wireNames: [String] = []
+        for (methodName, _) in operations where !wireNames.contains(methodName) { wireNames.append(methodName) }
         let receiver = isProtocol ? "any \(name)" : "(\(name)) -> Void"
         let receiverParameter = isProtocol ? "Receiver" : "@escaping Receiver"
         let requestType = isProtocol ? "Request" : name
@@ -134,8 +138,13 @@ extension EffectsExpansion {
             }
         """ : ""
         return [DeclSyntax(stringLiteral: """
-        \(access)struct \(name)Requests: SwiftTLA.TransitionEffects {
+        \(access)struct \(name)Requests: SwiftTLA.TransitionEffects, SwiftTLA.WiredEffects {
             \(access)init() {}
+            /// The family's effects, as a wire of a system names one: `.name`.
+            \(access)struct Effect: Swift.Sendable {
+                private init() {}
+                \(wireNames.map { "\(access)static var `\($0)`: Effect { Effect() }" }.joined(separator: "\n"))
+            }
             \(access)typealias Declaration = \(isProtocol ? "any " : "")\(name)
             \(access)typealias Receiver = \(receiver)
             \(access)struct _ModelBinding {

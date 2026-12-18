@@ -261,7 +261,7 @@ package final class MacroCompilation: Sendable {
               let effects = program.layout.variables.first(where: { $0.declaration.name == TransitionEffectOperand.root })
         else { return false }
         let fields = Set(pair.members.flatMap { $0.fields.map(\.variable) })
-        let queues = Set(pair.members.map(\.queue))
+        let queues = Set(pair.queues.map(\.id))
         return program.layout.variables.allSatisfy { variable in
             if queues.contains(variable.id) { return program.variableTypes[variable.id] == program.variableTypes[effects.id] }
             // A model's field moves between its struct and State, so it must be a field of State.

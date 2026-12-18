@@ -123,6 +123,11 @@ extension ModelExpansion {
             }
             return []
         }
+        // The wires of a system are a result-builder body. Swift needs the builder before it reads the body.
+        if let wiring = member.as(VariableDeclSyntax.self), WiredSystemSyntax.isWiring(wiring),
+           let host = declaration.as(StructDeclSyntax.self) {
+            return [AttributeSyntax(stringLiteral: "@SwiftTLA.WiringBuilder<\(host.name.text)>")]
+        }
         if let action = member.as(EnumDeclSyntax.self),
            let host = declaration.asProtocol(NamedDeclSyntax.self),
            ModelSourceCompiler.modelHeader(in: declaration)?.actions == action.name.text, let facts = declarationFacts(declaration) {

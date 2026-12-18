@@ -133,6 +133,12 @@ extension FormalNameExpansion {
                 throw SourceParseDiagnostic(message: "Put @\(name) on a Bool property of a @TLAModel struct.", source: node.trimmedDescription)
             }
             return []
+        case "Wiring":
+            guard let variable = declaration.as(VariableDeclSyntax.self), variable.bindings.count == 1,
+                  variable.bindings.first?.accessorBlock != nil, isModelStruct(context.lexicalContext.first) else {
+                throw SourceParseDiagnostic(message: "Put @Wiring on a computed property of a @TLAModel struct.", source: node)
+            }
+            return []
         case "Postcondition":
             guard declaration.is(FunctionDeclSyntax.self), isModelStruct(context.lexicalContext.first) else {
                 throw SourceParseDiagnostic(message: "Put @Postcondition on a summary method of a @TLAModel struct.", source: node)

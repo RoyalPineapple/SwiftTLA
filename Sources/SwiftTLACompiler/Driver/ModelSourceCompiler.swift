@@ -41,8 +41,8 @@ package enum ModelSourceCompiler {
     }
 
     package static func storedInstanceBinding(in declaration: some DeclGroupSyntax) -> PatternBindingSyntax? {
-        // A struct model's stored properties are its configuration and state.
-        if isStructModel(declaration) { return nil }
+        // A struct model's stored properties are its configuration and state; a system's are its member models.
+        if isStructModel(declaration) || WiredSystemSyntax.recognizes(declaration) { return nil }
         for member in declaration.memberBlock.members {
             guard let variable = member.decl.as(VariableDeclSyntax.self),
                   !variable.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
@@ -289,7 +289,7 @@ package enum ModelSourceCompiler {
         }
     }
 
-    /// A pair is one ordinary model built from its two models and their wires. Kept apart from `verifiedModel`,
+    /// A pair or a system is one ordinary model built from its models and their wires. Kept apart from `verifiedModel`,
     /// whose frame is on the stack while the parser recurses.
     private static func pairedModel<Evidence>(
         _ pair: PairedModelSource.Reading, compile: (TLASpec) throws -> (LoweredModule, Evidence)
@@ -302,7 +302,8 @@ package enum ModelSourceCompiler {
         var generated = GeneratedSurface(typeName: pair.machines.name)
         generated.namespace = true
         generated.payloadLabels = surface.payloadLabels
-        generated.effectsType = surface.hasEffects ? PairedModelSurface.requestsName : nil
+        // A system is not run yet, so its unwired effects have no receiver type.
+        generated.effectsType = surface.hasEffects && !surface.isSystem ? PairedModelSurface.requestsName : nil
         generated.pair = surface
         generated.invariantLocations = pair.invariantLocations
         return (try MacroCompilation(program: try Pipeline.typedIR(compilation, types: resolver),

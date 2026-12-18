@@ -37,10 +37,20 @@ public struct PairLink: Sendable {
 
 /// What happens to a message at the front of a queue that the receiver cannot accept.
 public enum UnacceptedDelivery: Sendable {
-    /// The built-in check `NoUnacceptedMessage` reports it. This is the default.
+    /// The built-in check `NoUnacceptedMessage` reports it. This is the default of a pair.
     case fail
     /// The message leaves the queue and the receiver does not change.
     case discard
+    /// The message waits until the receiver accepts it. This is the default of a wire in a system.
+    case wait
+
+    var unaccepted: PairedMachines.Unaccepted {
+        switch self {
+        case .fail: .fail
+        case .discard: .discard
+        case .wait: .wait
+        }
+    }
 }
 
 /// One statement of a pair: a wire or a rule.
@@ -78,7 +88,7 @@ private func wire(_ call: TransitionEffectCall?, toward receiver: PairedMachines
                   unaccepted: UnacceptedDelivery) -> PairedDelivery {
     let signature = call.flatMap { IssuedTransitionEffect($0.append)?.signature } ?? ""
     return PairedDelivery(wire: .init(from: receiver == .first ? .second : .first, effect: signature, action: action,
-        unaccepted: unaccepted == .discard ? .discard : .fail))
+        unaccepted: unaccepted.unaccepted))
 }
 
 // swiftlint:disable identifier_name

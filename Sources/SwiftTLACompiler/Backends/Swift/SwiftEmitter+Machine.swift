@@ -1765,8 +1765,11 @@ extension SwiftEmitter {
             }
             return label.map { "\($0): \(value)" } ?? value
         }.joined(separator: ", ")
-        if let member = pairedStep(of: action.id)?.member {
-            return try pairedAuthoredStepBody(action, member: member, call: "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))")
+        if let paired = pairedStep(of: action.id) {
+            // A system's action with a wire into it is no input: only a delivery runs the author's method.
+            guard paired.step.isInput else { return "return []" }
+            return try pairedAuthoredStepBody(action, member: paired.member,
+                call: "try SwiftTLA._authoredStep($0.`\(name)`(\(arguments)))")
         }
         // `_authoredModel` loads the state. A control field is the author's stored property, which the snapshot keeps outside State.
         let control = program.layout.variables.filter { stateMemberNames[$0.id] == nil && $0.declaration.origin == .source }

@@ -2,9 +2,9 @@ import SwiftSyntax
 import SwiftTLA
 import SwiftTLACompilerSupport
 
-/// The Swift names a pair's generated members need from its two models.
+/// The Swift names the generated members of a pair or a system need from its models.
 package struct PairedModelSurface: Sendable {
-    /// The name of the generated machine that the checker walks: every step of both models and every delivery.
+    /// The name of the generated machine that the checker walks: every step of every model and every delivery.
     static let interleavingName = "Interleaving"
     /// The name of the generated effects family that routes each unwired request to its model's receiver.
     static let requestsName = "Requests"
@@ -24,11 +24,22 @@ package struct PairedModelSurface: Sendable {
         let step: String
         /// The action's arguments in order. A label is `_` for an unlabeled argument.
         let payload: [(label: String, isString: Bool)]
+        /// Whether the outside world may send the action. A system's action with a wire into it is no input:
+        /// its step never runs on its own, and a delivery runs the author's method instead.
+        let isInput: Bool
+    }
+
+    /// One queue of the combined model.
+    struct Queue: Sendable {
+        let id: VariableID
+        /// How a report names the queue.
+        let label: String
+        /// The signatures of the requests the queue takes, sorted.
+        let signatures: [String]
     }
 
     struct Member: Sendable {
         let role: String
-        let queue: VariableID
         let typeName: String
         let stateType: String
         let hasEffects: Bool
@@ -38,30 +49,32 @@ package struct PairedModelSurface: Sendable {
         let steps: [Step]
         /// The model's own struct, when the machine can build it and call its `@Action` methods.
         let authored: GeneratedSurface.AuthoredStruct?
-        /// The signatures of the requests that a wire delivers, sorted. The combined model puts them in `queue`.
-        let wiredEffects: [String]
+        /// The queues that this model's wired requests join: one in a pair, one for each wire from it in a system.
+        let outgoing: [Queue]
     }
 
-    /// A message one model sends and the other takes: the step that delivers it and the step that discards it.
+    /// A message one model sends and another takes: the step that delivers it and the step that discards it.
     struct Delivery: Sendable {
         let deliveryStep: String
-        /// Nil when an unaccepted message is a failure, not a discard.
+        /// Nil when an unaccepted message waits or is a failure, not a discard.
         let discardStep: String?
-        /// The role whose queue holds the message.
-        let sender: String
+        /// The queue that holds the message.
+        let queue: VariableID
         /// The signature the message carries in the queue.
         let signature: String
         /// The combined model's own step of the receiver, whose method takes the message's arguments.
         let receiverStep: String
     }
 
-    let first: Member
-    let second: Member
+    let members: [Member]
+    /// A system has no application machine yet: it is checked, not run.
+    let isSystem: Bool
     let capacity: Int
     /// Each wire, as the combining pass routes it, in the order of its steps.
     let deliveries: [Delivery]
 
-    var members: [Member] { [first, second] }
+    /// Every queue, in the order of the members.
+    var queues: [Queue] { members.flatMap(\.outgoing) }
     /// The delivery and discard steps, in the order the generated session tries them.
     var deliverySteps: [String] { deliveries.flatMap { [$0.deliveryStep] + ($0.discardStep.map { [$0] } ?? []) } }
     var hasEffects: Bool { members.contains(where: \.hasEffects) }
@@ -76,24 +89,40 @@ package struct PairedModelSurface: Sendable {
 
 extension PairedModelSource.Reading {
     func surface(layout: DeclTable) throws -> PairedModelSurface {
-        // The combining pass decided which requests a wire takes: a model's own steps put exactly those in its queue.
+        // The combining pass decided which requests a wire takes and which queue holds them.
         let routes = try machines.routes()
-        func wired(_ sender: PairedMachines.Sender) -> [String] {
-            Set(routes.filter { $0.sender == sender }.map(\.signature)).sorted()
+        func queueID(_ name: String) throws -> VariableID {
+            guard let queue = layout.variables.first(where: { $0.declaration.name == name && $0.declaration.origin == .compiler })
+            else {
+                throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
+                    path: "native.pair.\(name)", expected: "the compiler-owned queue",
+                    actual: "no compiler declaration named '\(name)'", nextSafeAction: "Report the missing queue in the combined model.")
+            }
+            return queue.id
         }
-        let first = try Self.member(self.first, in: layout, wiredEffects: wired(.first))
-        let second = try Self.member(self.second, in: layout, wiredEffects: wired(.second))
-        let deliveries = routes.map { route in
-            let (sender, receiver) = route.sender == .first ? (first, second) : (second, first)
-            return PairedModelSurface.Delivery(deliveryStep: route.deliveryStep, discardStep: route.discardStep,
-                sender: sender.role, signature: route.signature,
-                receiverStep: PairedMachines.stepName(role: receiver.role, label: route.receiverStep))
+        let queues = machines.queues
+        let members = try self.members.enumerated().map { index, member in
+            // A pair has a queue for each member, a system one for each wire; each queue has one sender.
+            let outgoing = try queues.filter { queue in
+                machines.shape == .pair ? queue.name == PairedMachines.queueName(from: member.handle)
+                    : routes.contains { $0.senderIndex == index && $0.queue == queue }
+            }.map { queue in
+                PairedModelSurface.Queue(id: try queueID(queue.name), label: queue.label,
+                    signatures: Set(routes.filter { $0.queue == queue }.map(\.signature)).sorted())
+            }
+            return try Self.member(member, index: index, machines: machines, outgoing: outgoing)
         }
-        return PairedModelSurface(first: first, second: second, capacity: machines.capacity, deliveries: deliveries)
+        let deliveries = try routes.map { route in
+            PairedModelSurface.Delivery(deliveryStep: route.deliveryStep, discardStep: route.discardStep,
+                queue: try queueID(route.queue.name), signature: route.signature,
+                receiverStep: PairedMachines.stepName(role: members[route.receiverIndex].role, label: route.receiverStep))
+        }
+        return PairedModelSurface(members: members, isSystem: machines.shape == .system, capacity: machines.capacity,
+            deliveries: deliveries)
     }
 
-    private static func member(_ member: PairedModelSource.Member, in layout: DeclTable,
-                               wiredEffects: [String]) throws -> PairedModelSurface.Member {
+    private static func member(_ member: PairedModelSource.Member, index: Int, machines: PairedMachines,
+                               outgoing: [PairedModelSurface.Queue]) throws -> PairedModelSurface.Member {
         let model = member.model
         guard let header = model.source.header, let state = header.state, let actions = header.actions,
               let actionDeclaration = model.members.compactMap({ $0.decl.as(EnumDeclSyntax.self) })
@@ -124,20 +153,15 @@ extension PairedModelSource.Reading {
                     source: model.source.closure)
             }
             return .init(caseName: caseName, step: PairedMachines.stepName(role: member.handle, label: label),
-                payload: zip(labels, step.bindings).map { ($0, $1.generatedSwiftType == "String") })
+                payload: zip(labels, step.bindings).map { ($0, $1.generatedSwiftType == "String") },
+                isInput: machines.isInput(member: index, step: label))
         }
-        let queueName = PairedMachines.queueName(from: member.handle)
-        guard let queue = layout.variables.first(where: { $0.declaration.name == queueName && $0.declaration.origin == .compiler }) else {
-            throw CompilationDiagnostic(code: .unsupportedGeneratedValueShape, stage: .validation,
-                path: "native.pair.\(member.handle)", expected: "the compiler-owned outgoing queue for this role",
-                actual: "no compiler declaration named '\(queueName)'", nextSafeAction: "Report the missing queue in the combined model.")
-        }
-        return .init(role: member.handle, queue: queue.id, typeName: member.typeName, stateType: state,
+        return .init(role: member.handle, typeName: member.typeName, stateType: state,
             hasEffects: model.source.effects != nil,
             actionCaseCount: payloadLabels.count,
             fields: member.specification.variables.filter { !$0.isControl }.map {
                 .init(name: $0.name, variable: PairedMachines.variableName(role: member.handle, field: $0.name),
                     isString: $0.resolvedValueType == .string)
-            }, steps: steps, authored: member.authored, wiredEffects: wiredEffects)
+            }, steps: steps, authored: member.authored, outgoing: outgoing)
     }
 }

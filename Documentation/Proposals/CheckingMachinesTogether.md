@@ -147,3 +147,14 @@ One pair, main actor only, payloads `Int`, `String` and `Bool`. A state field of
 - **A step from an empty queue never waits**, so that `NoQueueOverfill` can report a step that issues more than the queue holds.
 - **The seeded bug's real trace** (Bluetooth models, native check): `.central_poweredOn`, `.device_connect`, `.deliver_device_requestLink`, `.central_resetting`. The device does not need to reach `connected`: a connecting device already breaks the rule.
 - **Not built:** many devices for one central. The Bluetooth app still passes the two wired messages by hand, once for each device.
+
+## As built (systems)
+
+A system is a `@TLAModel` struct that holds two or more member models, one `@Wiring` property and its own claims.
+
+- **Members are declared inside the system** (`private(set) var device = Device()` with `struct Device` nested in the system). A macro reads only the declaration it is attached to, so it cannot see a model declared elsewhere.
+- **A wire** is `Wire(\.phone, .pairRequest, to: \.device, .pairRequested)`. The effect is a generated `PhoneOut.Requests.Effect` member. The receiving action is a case of the receiver's `Action`, or `Log.Action.Delivery.record` for a wire with a payload. Swift cannot name an unapplied mutating method, so `Device.pairRequested` is not a spelling.
+- **One queue per wire**, FIFO, at most two messages, delivered in its own weakly fair step. A refused message waits; `unaccepted: .discard` drops it instead.
+- **A wired receiving action is not a system input.** Only the wire takes it. An unwired effect is a system output, and an unwired action is a system input.
+- **Member claims** are checked in the system and reported as `device.neverBoundTwice`.
+- **Not built:** members in a collection, a system as a member, lossy wires, members with a `@Process`, and running a system in an app (`System.Machine` only names the checked machine's `Property` and `ValidationScenario`).

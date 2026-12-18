@@ -10,13 +10,13 @@ import SwiftTLACompilerSupport
 extension SwiftEmitter {
     /// An expression that appends, for each queue that is not empty, the effects that wait in it.
     func waitingMessageReport(_ pair: PairedModelSurface) throws -> String {
-        try pair.members.map { member in
-            guard case .array(let row)? = program.variableTypes[member.queue] else {
-                throw unsupported("outgoing queue of pair role \(member.role)")
+        try pair.queues.map { outgoing in
+            guard case .array(let row)? = program.variableTypes[outgoing.id] else {
+                throw unsupported("queue \(outgoing.label)")
             }
-            let queue = variable(member.queue)
+            let queue = variable(outgoing.id)
             let name = fieldRead("item", type: row, index: 0)
-            let sent = String(reflecting: " · \(member.role) sent ")
+            let sent = String(reflecting: " · \(outgoing.label) sent ")
             return " + (snapshot.\(queue).isEmpty ? \"\" : \(sent) + "
                 + "snapshot.\(queue).map { item in \(name) }.joined(separator: \", \"))"
         }.joined()
@@ -74,7 +74,7 @@ extension SwiftEmitter {
     private func pairedHiddenFields(_ values: [VariableID: String]) throws -> String {
         try program.layout.variables.filter { stateMemberNames[$0.id] == nil }.map { field in
             if let value = values[field.id] { return ", \(variable(field.id)): \(value)" }
-            guard model.pair?.members.contains(where: { $0.queue == field.id }) == true else {
+            guard model.pair?.queues.contains(where: { $0.id == field.id }) == true else {
                 throw unsupported("state outside State in a pair that runs its models' methods")
             }
             return ", \(variable(field.id)): state.\(variable(field.id))"
@@ -98,12 +98,16 @@ extension SwiftEmitter {
                 "_next.`\($0)`"
             } ?? "state.state.\(field.swiftIdentifier)")
         }.joined(separator: ", ")
-        let queue = "state." + variable(member.queue)
         let waits = action.body.waitsOnQueueCapacity
-        guard !waits || (member.hasEffects && !member.wiredEffects.isEmpty) else {
+        // The queues a wire fills from this model. Each starts from the state, or from what `kept` says: a delivery
+        // has taken its message from it.
+        let routed = member.hasEffects ? member.outgoing.filter { !$0.signatures.isEmpty } : []
+        guard !waits || !routed.isEmpty else {
             throw unsupported("a pair step that waits on a queue it cannot add to")
         }
-        var routing = "", rows = "[]", queued = queue
+        let starts = routed.map { kept[$0.id] ?? "state." + variable($0.id) }
+        var routing = "", rows = "[]"
+        var changed = kept
         if member.hasEffects {
             // The same rows as the machine stores requests. The text of a field argument says whether building it can throw.
             let lanes = ["lanes.tag", "lanes.integer", "SwiftTLA._authoredEffectText(lanes.string)", "lanes.boolean"]
@@ -114,16 +118,21 @@ extension SwiftEmitter {
                 return (fields.contains("try ") ? "try " : "") + "\(try swiftType(layout.row))(\(fields))"
             }
             let marked = "_rows.append(\(try request(String(reflecting: member.role + ".") + " + item.signature")))"
-            let route = member.wiredEffects.isEmpty ? marked : """
+            let cases = try routed.enumerated().map { index, queue in
+                """
+                case \(queue.signatures.map { String(reflecting: $0) }.joined(separator: ", ")):
+                    _queue\(index).append(\(try request("item.signature")))
+                """
+            }
+            let route = cases.isEmpty ? marked : """
             switch item.signature {
-            case \(member.wiredEffects.map { String(reflecting: $0) }.joined(separator: ", ")):
-                _queue.append(\(try request("item.signature")))
+            \(cases.joined(separator: "\n"))
             default:
                 \(marked)
             }
             """
             routing = """
-            \(member.wiredEffects.isEmpty ? "" : "var _queue = \(queue)")
+            \(starts.enumerated().map { "var _queue\($0.offset) = \($0.element)" }.joined(separator: "\n"))
             var _rows: \(try swiftType(layout.requests)) = []
             for item in _effects {
                 let _arguments = \(argument.contains("try ") ? "try " : "")item.arguments.map { argument in
@@ -134,16 +143,15 @@ extension SwiftEmitter {
             }
             """
             rows = "_rows"
-            if !member.wiredEffects.isEmpty { queued = "_queue" }
+            for (index, queue) in routed.enumerated() { changed[queue.id] = "_queue\(index)" }
         }
+        let fits = starts.enumerated().map { "SwiftTLA._nativeIsEmpty(\($0.element)) || _queue\($0.offset).count <= \(pair.capacity)" }
         let capacity = !waits ? "" : """
-            guard SwiftTLA._nativeIsEmpty(\(queue)) || _queue.count <= \(pair.capacity) else {
+            guard \(fits.map { "(\($0))" }.joined(separator: ", ")) else {
                 context?._recordQueueCapacityRejection()
                 return
             }
             """
-        var changed = kept
-        changed[member.queue] = queued
         changed[layout.id] = rows
         let hidden = try pairedHiddenFields(changed)
         let visitor = member.hasEffects ? ", effects: { _next, _effects in" : ") { _next in"
@@ -176,12 +184,11 @@ extension SwiftEmitter {
     mutating func pairedDeliveryBody(_ action: CompiledAction, delivery: PairedModelSurface.Delivery, discards: Bool,
                                      method: String, labels: [String?]) throws -> String {
         let layout = try pairedRequestLayout()
-        guard let sender = model.pair?.members.first(where: { $0.role == delivery.sender }),
-              let target = pairedAction(named: delivery.receiverStep), let receiver = pairedStep(of: target)?.member,
+        guard let target = pairedAction(named: delivery.receiverStep), let receiver = pairedStep(of: target)?.member,
               program[target].bindings.count == labels.count else {
             throw unsupported("the receiver of pair step \(action.declaration.name)")
         }
-        let queue = "state." + variable(sender.queue)
+        let queue = "state." + variable(delivery.queue)
         let message = "_message." + fieldName(layout.row, index: 0)
         var lines = [
             "guard let _message = \(queue).first, \(message) == \(String(reflecting: delivery.signature)) else { return [] }",
@@ -217,7 +224,7 @@ extension SwiftEmitter {
         guard discards else {
             lines += tests.isEmpty ? [] : ["guard \(condition) else { return [] }"]
             return try pairedAuthoredStepBody(action, member: receiver, call: call, entry: lines.joined(separator: "\n"),
-                kept: [sender.queue: "_rest"])
+                kept: [delivery.queue: "_rest"])
         }
         // The runs only ask whether the method completes; the receiver's state stays as it is.
         let refused = pairedModelLoad(receiver)
@@ -226,14 +233,25 @@ extension SwiftEmitter {
         return """
         \(lines.joined(separator: "\n"))
         defer { SwiftTLA._nativePublishSingleBranchYield(&context, arm: nil) }
-        try visit(Snapshot(state: state.state\(try pairedHiddenFields([sender.queue: "_rest", layout.id: "[]"]))))
+        try visit(Snapshot(state: state.state\(try pairedHiddenFields([delivery.queue: "_rest", layout.id: "[]"]))))
         return []
         """
     }
 
     func pairedMembers(_ pair: PairedModelSurface) throws -> [DeclSyntax] {
-        let owner = model.typeName
         let checked = PairedModelSurface.interleavingName
+        // A system is checked, not run: it has no application machine yet, so no `send` that drains its queues.
+        if pair.isSystem {
+            return try nativeDeclarations("""
+            /// How a system is checked: every order of its inputs and of the deliveries on its wires.
+            /// The checked machine is `\(checked)`. A system has no application machine yet.
+            public enum Machine {
+                public typealias Property = \(checked).Property
+                public typealias ValidationScenario = \(checked).ValidationScenario
+            }
+            """)
+        }
+        let owner = model.typeName
         let requests = PairedModelSurface.requestsName
         let actions = Dictionary(uniqueKeysWithValues: model.api.actions.map { action in
             (program[action.compiledAction].declaration.name, action)
@@ -300,7 +318,7 @@ extension SwiftEmitter {
         let effectMembers = pair.members.filter(\.hasEffects)
         if !effectMembers.isEmpty {
             func family(_ member: PairedModelSurface.Member) -> String {
-                member.role == pair.first.role ? "_PairFirstEffectFamily" : "_PairSecondEffectFamily"
+                member.role == pair.members[0].role ? "_PairFirstEffectFamily" : "_PairSecondEffectFamily"
             }
             // Resolve the nested model in the pair's scope. Inside Requests, Receiver is the tuple alias.
             let families = effectMembers.map { member in
@@ -376,8 +394,8 @@ extension SwiftEmitter {
             }
             """
         let member = checked.lowercasedFirst
-        let quiet = pair.members.map {
-            "SwiftTLA._nativeIsEmpty(\(member).snapshot.\(variable($0.queue)))"
+        let quiet = pair.queues.map {
+            "SwiftTLA._nativeIsEmpty(\(member).snapshot.\(variable($0.id)))"
         }.joined(separator: " && ")
         declarations += try nativeDeclarations("""
         /// The pair as the application runs it. It takes the actions of the two models only.
