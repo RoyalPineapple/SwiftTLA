@@ -94,7 +94,8 @@ struct HiddenControlAlternatives {
     }
 
     @Step private func select() throws -> Bool {
-        try #oneOf([true, false])
+        let chosen = try #oneOf([true, false])
+        return chosen
     }
 
     @Step private mutating func left() {
