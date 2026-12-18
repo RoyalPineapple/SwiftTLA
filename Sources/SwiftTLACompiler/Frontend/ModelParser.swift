@@ -2083,6 +2083,7 @@ package final class ParserSession {
     /// `xs.first(where: p)!` or `xs.first { p }!` over a set in plain Swift: some member that passes, TLA+'s CHOOSE.
     /// Returned as the receiver and the same test spelled `xs.contains { p }`, which the quantifier decoder reads.
     func chosenMember(_ expression: ExprSyntax) -> (receiver: ExprSyntax, contains: ExprSyntax)? {
+        if let chosen = chooseCall(expression) { return chosen }
         guard decodesHelperBody, let unwrap = expression.as(ForceUnwrapExprSyntax.self),
               let call = unwrap.expression.as(FunctionCallExprSyntax.self),
               let member = call.calledExpression.as(MemberAccessExprSyntax.self),
@@ -2099,6 +2100,27 @@ package final class ParserSession {
         let contains = FunctionCallExprSyntax(
             calledExpression: ExprSyntax(member.with(\.declName, DeclReferenceExprSyntax(baseName: .identifier("contains")))),
             leftParen: nil, arguments: [], rightParen: nil, trailingClosure: closure)
+        return (receiver, ExprSyntax(contains))
+    }
+
+    /// `choose(from: xs) { p }` or `choose(from: xs, where: p)`: the library's CHOOSE, which picks the same member in every run.
+    private func chooseCall(_ expression: ExprSyntax) -> (receiver: ExprSyntax, contains: ExprSyntax)? {
+        guard decodesHelperBody, let call = expression.as(FunctionCallExprSyntax.self),
+              let name = call.calledExpression.as(DeclReferenceExprSyntax.self), name.baseName.text == "choose",
+              let first = call.arguments.first, first.label?.text == "from" else { return nil }
+        let closure: ClosureExprSyntax
+        if let trailing = call.trailingClosure, call.arguments.count == 1 {
+            closure = trailing
+        } else if call.trailingClosure == nil, call.arguments.count == 2, call.arguments.last?.label?.text == "where",
+                  let written = call.arguments.last?.expression.as(ClosureExprSyntax.self) {
+            closure = written
+        } else {
+            return nil
+        }
+        let receiver = first.expression.trimmed
+        let contains = FunctionCallExprSyntax(
+            calledExpression: ExprSyntax(MemberAccessExprSyntax(base: receiver, name: .identifier("contains"))),
+            leftParen: nil, arguments: [], rightParen: nil, trailingClosure: closure.with(\.leadingTrivia, .space))
         return (receiver, ExprSyntax(contains))
     }
 
@@ -2686,6 +2708,7 @@ package final class ParserSession {
             return .int
         }
         if let variant = variantValueType(expression, scope: scope) { return variant }
+        if let chosen = chooseCall(expression) { return typedFacadeValueType(chosen.receiver, scope: scope)?.selectedElement }
         if let call = expression.as(FunctionCallExprSyntax.self) {
             return typedCallValueType(call, scope: scope)
         }

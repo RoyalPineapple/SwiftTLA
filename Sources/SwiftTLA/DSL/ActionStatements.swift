@@ -13,6 +13,22 @@ public func require(_ condition: Bool) throws {
     try SwiftTLADirect.require(condition)
 }
 
+/// One fixed member of `members` that passes `test`: TLA+'s `CHOOSE x \in members : test`. Equal collections give the
+/// same member in every run, because the choice is the first passing member in the order of the formal values. A `Set`
+/// has no such order of its own, so `first(where:)` on a `Set` can give another member each time.
+public func choose<Members: Sequence>(
+    from members: Members, where test: (Members.Element) throws -> Bool
+) rethrows -> Members.Element where Members.Element: TLAValueType {
+    var chosen: (member: Members.Element, value: TLAValue)?
+    for member in members where try test(member) {
+        let value = member.tlaValue
+        if let held = chosen, !(value < held.value) { continue }
+        chosen = (member, value)
+    }
+    guard let chosen else { preconditionFailure("choose(from:where:) found no member that passes the test.") }
+    return chosen.member
+}
+
 /// Chooses any element of `elements`: `let x = try oneOf(s)` is `with (x \in s)`, one successor for each element.
 @inlinable
 public func oneOf<Elements: RandomAccessCollection>(_ elements: Elements) throws -> Elements.Element {

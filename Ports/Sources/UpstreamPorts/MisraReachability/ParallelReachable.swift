@@ -42,7 +42,7 @@ package struct ParallelReachableModel {
     }
 
     var successors: [Node: Set<Node>] {
-        Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 }).first { _ in true }!
+        choose(from: Dictionary.all(from: nodes, to: Set.all(subsetsOf: nodes).filter { $0.count == 2 })) { _ in true }
     }
 
     var allFinished: Bool { workers.allSatisfy { worker in locations[worker]! == .done } }
